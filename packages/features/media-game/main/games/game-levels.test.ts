@@ -295,4 +295,55 @@ describe('createGameLevels (Phase 132 Theme C)', () => {
       expect(JSON.stringify(result)).toContain('2.0 MB');
     });
   });
+  describe('history (Phase 145 Theme B)', () => {
+    const commitLevel = async (value: unknown, subject: string, author?: string) => {
+      await repo.writeFile('levels/level.tmj', `${JSON.stringify(value)}\n`);
+      await repo.git(['add', 'levels/level.tmj']);
+      await repo.git(['commit', `--author=${author ?? 'Ada'} <ada@example.com>`, '-m', subject]);
+    };
+
+    it('B1: lists three level commits newest first, and pages with before', async () => {
+      await commitLevel(level({ width: 3 }), 'second');
+      await commitLevel(level({ width: 4 }), 'third');
+      await repo.writeFile('src/main.js', 'console.log(2);');
+      await repo.git(['add', '.']);
+      await repo.git(['commit', '-m', 'unrelated']);
+      const all = await levels.history({ gameId: 'g1', scene: 'level' });
+      expect(all.ok).toBe(true);
+      if (!all.ok) return;
+      expect(all.value.commits.map((c) => c.subject)).toEqual(['third', 'second', 'Initial commit']);
+      expect(all.value.more).toBe(false);
+      expect(all.value.commits[0]!.sha).toMatch(/^[0-9a-f]{40}$/);
+      const first = await levels.history({ gameId: 'g1', scene: 'level', limit: 2 });
+      expect(first.ok && first.value.commits.map((c) => c.subject)).toEqual(['third', 'second']);
+      expect(first.ok && first.value.more).toBe(true);
+      const page2 = await levels.history({ gameId: 'g1', scene: 'level', limit: 2, before: first.ok ? first.value.commits[1]!.sha : '' });
+      expect(page2.ok && page2.value.commits.map((c) => c.subject)).toEqual(['Initial commit']);
+      expect(page2.ok && page2.value.more).toBe(false);
+    });
+
+    it('B2: a subject with newline-like sequences and a spaced author parse intact', async () => {
+      await commitLevel(level({ width: 3 }), 'fix\\n: "quoted" | pipe %x00', 'Ada  Lovelace Jr.');
+      const result = await levels.history({ gameId: 'g1', scene: 'level', limit: 1 });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.commits[0]).toMatchObject({ subject: 'fix\\n: "quoted" | pipe %x00', author: 'Ada  Lovelace Jr.' });
+      expect(result.value.commits[0]!.date).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    });
+
+    it('B3: level-at returns the old JSON, and an unknown sha or scene fails', async () => {
+      const first = (await repo.git(['rev-parse', 'HEAD'])).trim();
+      await commitLevel(level({ width: 9 }), 'wider');
+      const old = await levels.at('g1', 'level', first);
+      expect(old.ok && (old.value.level as { width: number }).width).toBe(2);
+      expect(old.ok && old.value.issues).toEqual([]);
+      expect(await levels.at('g1', 'level', 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef')).toMatchObject({ ok: false });
+      expect(await levels.at('g1', '../x', first)).toMatchObject({ ok: false });
+      expect(await levels.history({ gameId: 'nope', scene: 'level' })).toMatchObject({ ok: false });
+    });
+
+    it('is empty for a scene with no commits', async () => {
+      expect(await levels.history({ gameId: 'g1', scene: 'ghost' })).toEqual({ ok: true, value: { commits: [], more: false } });
+    });
+  });
 });

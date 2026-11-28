@@ -39,6 +39,8 @@ export const mediaGameManifest = defineFeatureManifest({
     CHANNELS.gamesLevels,
     CHANNELS.gamesLevelGet,
     CHANNELS.gamesLevelSet,
+    CHANNELS.gamesLevelHistory,
+    CHANNELS.gamesLevelAt,
     CHANNELS.gamesLevelMapAsset,
     CHANNELS.gamesLevelModel,
     CHANNELS.gamesLevelPrefabs,

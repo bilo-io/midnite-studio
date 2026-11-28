@@ -202,6 +202,9 @@ export const mediaGameMain = defineFeatureMain<MediaGameMainServices>({
       ({ gameId, scene, level, create }) => service.levels.set(gameId, scene, level, create === undefined ? {} : { create }),
       (issue) => failure(issue),
     );
+    // Phase 145 Theme B: a level's git history.
+    handle(CHANNELS.gamesLevelHistory, schemas.GamesLevelHistoryRequest, (req) => service.levels.history(req), (issue) => failure(issue));
+    handle(CHANNELS.gamesLevelAt, schemas.GamesLevelAtRequest, ({ gameId, scene, sha }) => service.levels.at(gameId, scene, sha), (issue) => failure(issue));
     handle(CHANNELS.gamesLevelMapAsset, schemas.GamesLevelMapAssetRequest, ({ gameId, assetName }) => service.levels.mapAsset(gameId, assetName), (issue) => failure(issue));
     handle(CHANNELS.gamesGoto, schemas.GamesGotoRequest, ({ gameId, scene }) => service.goto(gameId, scene), (issue) => failure(issue));
     // Live entities (Phase 140 Theme D).
