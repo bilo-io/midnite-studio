@@ -13,6 +13,9 @@ import {
   SPAWNER_TYPE,
   PREFAB_PROPS,
   applyLevelOps,
+  autotile,
+  readWangSets,
+  WANG_GID_MASK,
   instantiatePrefab,
   prefabFromObjects,
   prefabOverrides,
@@ -23,6 +26,7 @@ import {
   type LevelOpsContext,
   type LevelOpsResult,
   type PrefabSourceObject,
+  type WangSet,
 } from '@midnite/studio-shared';
 
 import { objectExtentPoints, refKey, sameRef } from './level-selection';
@@ -269,6 +273,48 @@ function setCells(state: EditState, layerId: number, cells: readonly Cell[], gid
 
 export const paint = (state: EditState, layerId: number, cells: readonly Cell[], gid: number): EditState => setCells(state, layerId, cells, gid);
 export const erase = (state: EditState, layerId: number, cells: readonly Cell[]): EditState => setCells(state, layerId, cells, 0);
+
+/** A wangset (terrain set) a level's tileset carries, with the tileset's `firstgid`; `index` is its place in {@link terrainSets}. */
+export type TerrainSet = { index: number; firstgid: number; tileset: string; set: WangSet };
+
+/** Every wangset across the level's tilesets, in tileset order (Phase 143 Theme B). Empty when none has one. */
+export function terrainSets(level: Pick<EditLevel, 'tilesets'>): TerrainSet[] {
+  const out: TerrainSet[] = [];
+  for (const t of level.tilesets) {
+    for (const set of readWangSets(t)) out.push({ index: out.length, firstgid: Number(t.firstgid ?? 1), tileset: String(t.name ?? ''), set });
+  }
+  return out;
+}
+
+/**
+ * The terrain brush: write `colour` of wangset `setIndex` on `cells` and let {@link autotile} re-resolve them and their
+ * neighbours. Inside a stroke it joins the stroke's one undo step; an unknown set or layer changes nothing.
+ */
+export function paintTerrain(state: EditState, layerId: number, cells: readonly Cell[], setIndex: number, colour: number): EditState {
+  const layer = layerById(state.level, layerId);
+  const target = terrainSets(state.level)[setIndex];
+  if (!layer || !isTile(layer) || !layer.data || !target) return state;
+  const grid = { width: state.level.width, height: state.level.height, data: layer.data };
+  const changes = autotile(grid, target.firstgid, target.set, cells.filter((c) => inBounds(state.level, c)), colour);
+  if (changes.length === 0) return state;
+  const data = layer.data.slice();
+  for (const c of changes) data[c.y * state.level.width + c.x] = c.gid;
+  return commit(state, mapLayers(state.level, layerId, (l) => ({ ...l, data })));
+}
+
+/** The wang colour under a cell (the most common one on its wang tile), for Alt-click; `0` when the tile is in no set. */
+export function terrainColourAt(state: EditState, layerId: number, cell: Cell, setIndex: number): number {
+  const target = terrainSets(state.level)[setIndex];
+  const gid = pick(state, layerId, cell) & WANG_GID_MASK;
+  if (!target || gid < target.firstgid) return 0;
+  const wt = target.set.wangtiles.find((w) => w.tileid === gid - target.firstgid);
+  if (!wt) return 0;
+  const counts = new Map<number, number>();
+  for (const c of wt.wangid) if (c > 0) counts.set(c, (counts.get(c) ?? 0) + 1);
+  let best = 0, n = 0;
+  for (const [c, k] of counts) if (k > n) { best = c; n = k; }
+  return best;
+}
 
 /** The cells of the rectangle with corners `from` and `to`, clipped to the map. */
 export function rectCells(level: EditLevel, from: Cell, to: Cell): Cell[] {
