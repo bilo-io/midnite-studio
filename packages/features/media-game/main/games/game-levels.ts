@@ -246,8 +246,8 @@ export function createGameLevels(deps: GameLevelsDeps) {
     const rel = await levelRel(game, req.scene);
     if (!rel.ok) return rel;
     const limit = req.limit ?? GAME_LEVEL_HISTORY_DEFAULT;
-    // `before` is a sha (the schema checks); `<sha>^` starts at its parent.
-    const start = req.before === undefined ? 'HEAD' : `${req.before}^`;
+    // `before` is a sha (the schema checks); `<sha>^@` is all of its parents, so a merge's other side is not skipped.
+    const start = req.before === undefined ? 'HEAD' : `${req.before}^@`;
     const result = await execGit(game.path, ['log', '-z', `-n${limit + 1}`, '--format=%H%x00%an%x00%ae%x00%aI%x00%s', start, '--', rel.value]);
     if (result.exitCode !== 0) {
       // A repo with no commits yet, or a `before` that is the root commit, has no history to list.
