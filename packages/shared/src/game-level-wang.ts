@@ -35,8 +35,8 @@ export type WangCell = { x: number; y: number };
 export type WangChange = { x: number; y: number; gid: number };
 
 /** The typed wangsets of a loosely-parsed tileset; entries that do not parse are skipped. */
-export function readWangSets(tileset: { wangsets?: unknown } | undefined): WangSet[] {
-  const raw = tileset?.wangsets;
+export function readWangSets(tileset: object | undefined): WangSet[] {
+  const raw = (tileset as { wangsets?: unknown } | undefined)?.wangsets;
   if (!Array.isArray(raw)) return [];
   const out: WangSet[] = [];
   for (const entry of raw) {
