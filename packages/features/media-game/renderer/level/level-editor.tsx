@@ -611,10 +611,11 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     const base = entitySchemaFor(manifest, type, is3d ? '3d' : '2d');
     const fields = (base?.fields ?? []).filter((f) => !(is3d && MANAGED_3D.includes(f.name)));
     if (!base || fields.length === 0) return undefined;
-    const objects = selectedObjects(edit).map((s2) => s2.object).filter((o) => (o.type || o.class || '') === type);
+    const same = selectedObjects(edit).filter((s2) => (s2.object.type || s2.object.class || '') === type);
+    const objects = same.map((s2) => s2.object);
     const assets: Record<string, string[]> = {};
     for (const a of manifest?.assets ?? []) (assets[a.kind] ??= []).push(a.name);
-    const refs = selectedObjects(edit).filter((s2) => (s2.object.type || s2.object.class || '') === type).map((s2) => s2.ref);
+    const refs = same.map((s2) => s2.ref);
     return {
       schema: { ...base, fields },
       objects: objects.length ? objects : [selected],
