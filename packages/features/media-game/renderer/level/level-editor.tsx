@@ -26,7 +26,7 @@ import {
 } from 'react-icons/lu';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { GAME_LEVEL_ENTITY_TYPES_2D, GAME_LEVEL_ENTITY_TYPES_3D, SCATTER_STROKE_CAP, SPAWNER_DEFAULT_DENSITY, SPAWNER_KINDS, SPAWNER_TYPE, levelEntityToWorld, levelOrigin, levelProperties, metresPerTile, type GameLevelGetResult, type GamePrefab } from '@midnite/studio-shared';
+import { entitySchemaFor, GAME_LEVEL_ENTITY_TYPES_2D, GAME_LEVEL_ENTITY_TYPES_3D, SCATTER_STROKE_CAP, SPAWNER_DEFAULT_DENSITY, SPAWNER_KINDS, SPAWNER_TYPE, levelEntityToWorld, levelOrigin, levelProperties, metresPerTile, type GameEntityType, type GameLevelGetResult, type GamePrefab } from '@midnite/studio-shared';
 import { EmptyState, EmptyStateButton, KitContextMenu, Skeleton, useFrameChrome, type FrameMenuEntry } from '@midnite/studio-frame';
 
 import { IconButton, useNotify } from '../chrome';
@@ -46,6 +46,7 @@ import { LevelCanvas, type CanvasPointer } from './level-canvas';
 import { levelContextMenu, type LevelMenuTarget } from './level-context-menu';
 import { LevelOutliner } from './level-outliner';
 import { AssetBrowser, type AssetBrowserTab } from './assets/asset-browser';
+import { TypedFields } from './level-fields';
 import { PrefabInspectorRow } from './assets/prefab-inspector';
 import { PrefabList } from './assets/prefab-list';
 import { SavePrefabDialog } from './assets/save-prefab-dialog';
@@ -99,6 +100,8 @@ import {
   setOptionalNumber,
   setOptionalText,
   setProperty,
+  setPropertyOn,
+  selectedObjects,
   setVolume,
   addSpawner,
   drawSpawner,
@@ -597,6 +600,25 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   const objectLayerId = activeLayer?.type === 'objectgroup' ? activeLayer.id! : (level.layers.find((l) => l.type === 'objectgroup')?.id ?? null);
   const tileLayerId = activeLayer?.type === 'tilelayer' ? activeLayer.id! : null;
   const selected = findObject(level, edit.selection);
+  const typedInspector = (() => {
+    if (!selected) return undefined;
+    const type = selected.type || selected.class || '';
+    if (type === SPAWNER_TYPE) return undefined;
+    const base = entitySchemaFor(manifest, type, is3d ? '3d' : '2d');
+    const fields = (base?.fields ?? []).filter((f) => !(is3d && MANAGED_3D.includes(f.name)));
+    if (!base || fields.length === 0) return undefined;
+    const objects = selectedObjects(edit).map((s2) => s2.object).filter((o) => (o.type || o.class || '') === type);
+    const assets: Record<string, string[]> = {};
+    for (const a of manifest?.assets ?? []) (assets[a.kind] ??= []).push(a.name);
+    const refs = selectedObjects(edit).filter((s2) => (s2.object.type || s2.object.class || '') === type).map((s2) => s2.ref);
+    return {
+      schema: { ...base, fields },
+      objects: objects.length ? objects : [selected],
+      level,
+      assets,
+      onSet: (name: string, prop: LevelProperty | null) => update((st) => setPropertyOn(st, refs.length ? refs : [edit.selection!], name, prop)),
+    };
+  })();
   const entityName = entityType === CUSTOM ? custom.trim() : entityType;
   /** A spawner is a zone, so it lands as a rectangle with its two properties; every other entity is a point. */
   const placeEntity = (s: EditState, layerId: number, type: string, at: PlanPoint): EditState =>
@@ -1348,7 +1370,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           ) : (
             <TilePalette tiles={tiles} images={entry.images} gid={gid} onGid={(g) => { setGid(g); if (tool === 'erase') chooseTool('paint'); }} />
           )}
-          {selected && edit.selection ? <Inspector object={selected} readOnly={readOnly} onField={(f, v) => update((s) => setObjectField(s, edit.selection!, f, v))} onProperty={(n, t, v) => update((s) => setProperty(s, edit.selection!, n, t, v))} onRemove={(n) => update((s) => removeProperty(s, edit.selection!, n))} onDelete={() => update((s) => deleteObject(s, edit.selection!))} properties={selected.properties ?? []} onCopyLive={liveOn && liveTwin(ghosts, edit.selection) ? () => copyLiveOf(edit.selection) : undefined} prefab={(() => { const info = prefabInstanceOf(selected); return info ? { info, overrides: overriddenFields(selected), onSelectInstances: () => update((s) => selectInstancesOf(s, info.prefab)), onUpdate: () => void updateFromPrefab(info.prefab), onUnpack: () => update((s) => unpackInstance(s, edit.selection!)), onRevert: (f: string) => void revertField(edit.selection!, info.prefab, f) } : undefined; })()} plan={is3d ? { level, models, onNumber: (n, raw) => update((s) => setOptionalNumber(s, edit.selection!, n, raw)), onText: (n, raw) => update((s) => setOptionalText(s, edit.selection!, n, raw)) } : undefined} /> : null}
+          {selected && edit.selection ? <Inspector object={selected} readOnly={readOnly} typed={typedInspector} onField={(f, v) => update((s) => setObjectField(s, edit.selection!, f, v))} onProperty={(n, t, v) => update((s) => setProperty(s, edit.selection!, n, t, v))} onRemove={(n) => update((s) => removeProperty(s, edit.selection!, n))} onDelete={() => update((s) => deleteObject(s, edit.selection!))} properties={selected.properties ?? []} onCopyLive={liveOn && liveTwin(ghosts, edit.selection) ? () => copyLiveOf(edit.selection) : undefined} prefab={(() => { const info = prefabInstanceOf(selected); return info ? { info, overrides: overriddenFields(selected), onSelectInstances: () => update((s) => selectInstancesOf(s, info.prefab)), onUpdate: () => void updateFromPrefab(info.prefab), onUnpack: () => update((s) => unpackInstance(s, edit.selection!)), onRevert: (f: string) => void revertField(edit.selection!, info.prefab, f) } : undefined; })()} plan={is3d ? { level, models, onNumber: (n, raw) => update((s) => setOptionalNumber(s, edit.selection!, n, raw)), onText: (n, raw) => update((s) => setOptionalText(s, edit.selection!, n, raw)) } : undefined} /> : null}
         </aside>
       </div>
       {savingPrefab ? (
@@ -1439,6 +1461,7 @@ function Inspector({
   plan,
   onCopyLive,
   prefab,
+  typed,
 }: {
   object: LevelObject;
   properties: readonly LevelProperty[];
@@ -1451,6 +1474,8 @@ function Inspector({
   plan?: PlanInspector;
   /** Set while the object has a live twin in the running game (Phase 140 Theme E). */
   onCopyLive?: () => void;
+  /** Set when the object's type has a schema with fields (Phase 142 Theme B). */
+  typed?: { schema: GameEntityType; objects: readonly LevelObject[]; level: EditLevel; assets: Readonly<Record<string, readonly string[]>>; onSet: (name: string, prop: LevelProperty | null) => void };
   /** Set for an object that belongs to a prefab instance (Phase 139 Theme G). */
   prefab?: { info: PrefabInstanceInfo; overrides: readonly string[]; onSelectInstances: () => void; onUpdate: () => void; onUnpack: () => void; onRevert: (field: string) => void };
 }) {
@@ -1488,8 +1513,10 @@ function Inspector({
       ) : null}
       {(object.type || object.class) === SPAWNER_TYPE ? <SpawnerFields object={object} readOnly={readOnly} onProperty={onProperty} onRemove={onRemove} /> : null}
       {plan ? <PlanFields object={object} readOnly={readOnly} plan={plan} /> : null}
+      {typed ? <TypedFields objects={typed.objects} schema={typed.schema} level={typed.level} assets={typed.assets} readOnly={readOnly} onSet={typed.onSet} /> : null}
+      {typed ? <h3 className="text-[11px] uppercase tracking-wide text-muted-foreground">Other</h3> : null}
       <ul aria-label="Custom properties" className="flex flex-col gap-0.5">
-        {properties.filter((p) => (!plan || !MANAGED_3D.includes(p.name)) && !((object.type || object.class) === SPAWNER_TYPE && (p.name === 'spawns' || p.name === 'density'))).map((p) => (
+        {properties.filter((p) => (!plan || !MANAGED_3D.includes(p.name)) && !typed?.schema.fields.some((f) => f.name === p.name) && !((object.type || object.class) === SPAWNER_TYPE && (p.name === 'spawns' || p.name === 'density'))).map((p) => (
           <li key={p.name} className="flex items-center gap-1">
             <span className="min-w-0 flex-1 truncate" title={`${p.name} (${p.type})`}>{p.name}: {String(p.value)}</span>
             <button type="button" aria-label={`Remove property ${p.name}`} disabled={readOnly} onClick={() => onRemove(p.name)} className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-40">

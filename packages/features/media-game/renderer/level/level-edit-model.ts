@@ -27,7 +27,7 @@ import {
 
 import { objectExtentPoints, refKey, sameRef } from './level-selection';
 
-export type LevelProperty = { name: string; type: 'string' | 'int' | 'float' | 'bool' | 'color' | 'file'; value: unknown };
+export type LevelProperty = { name: string; type: 'string' | 'int' | 'float' | 'bool' | 'color' | 'file' | 'object'; value: unknown };
 
 export type LevelObject = {
   id: number;
@@ -291,7 +291,7 @@ export function pick(state: EditState, layerId: number, cell: Cell): number {
 
 // --- objects -------------------------------------------------------------------------
 
-function nextObjectId(level: EditLevel): number {
+export function nextObjectId(level: EditLevel): number {
   let max = 0;
   for (const l of level.layers) for (const o of l.objects ?? []) max = Math.max(max, o.id);
   return Math.max(level.nextobjectid ?? 1, max + 1);
@@ -426,11 +426,26 @@ export const deleteObject = (state: EditState, sel: NonNullable<EditSelection>):
 
 /** Delete every ref that resolves, as one undo step. They leave the selection; the remaining selection keeps its primary. */
 export function deleteObjects(state: EditState, refs: readonly ObjectRef[]): EditState {
-  const level = mapRefs(state.level, refs, (_o) => null);
+  let level = mapRefs(state.level, refs, (_o) => null);
   if (level === state.level) return state;
+  // Links to a deleted object go in the same undo step (Phase 142 Theme C).
+  const gone = new Set<number>(refs.map((r) => r.objectId));
+  level = withoutLinksTo(level, gone);
   const kept = state.selected.filter((s) => !refs.some((r) => sameRef(r, s)));
   const patch = withSelected(state, kept, state.selection);
   return commit(state, level, { selection: patch.selection, selected: patch.selected });
+}
+
+/** `level` without every `object` property that points at one of `ids`; the same level when none does. */
+export function withoutLinksTo(level: EditLevel, ids: ReadonlySet<number>): EditLevel {
+  const dangling = (p: LevelProperty): boolean => p.type === 'object' && typeof p.value === 'number' && ids.has(p.value);
+  let changed = false;
+  const layers = level.layers.map((l) => {
+    if (!l.objects?.some((o) => o.properties?.some(dangling))) return l;
+    changed = true;
+    return { ...l, objects: l.objects.map((o) => (o.properties?.some(dangling) ? { ...o, properties: o.properties.filter((p) => !dangling(p)) } : o)) };
+  });
+  return changed ? { ...level, layers } : level;
 }
 
 export type ObjectField = 'name' | 'type' | 'x' | 'y' | 'width' | 'height' | 'rotation';
@@ -512,6 +527,21 @@ export function removeProperty(state: EditState, target: NonNullable<EditSelecti
     const next = { ...o, properties };
     return isPrefabTag(name) ? next : withOverride(next, `properties.${name}`);
   });
+}
+
+/**
+ * Set (`prop`) or remove (`null`) one property on every ref'd object as ONE undo step (Phase 142 Themes B and C: the
+ * inspector's typed fields and the link tool). Objects already holding that value are left alone.
+ */
+export function setPropertyOn(state: EditState, refs: readonly ObjectRef[], name: string, prop: LevelProperty | null): EditState {
+  const level = mapRefs(state.level, refs, (o) => {
+    const has = o.properties?.find((p) => p.name === name);
+    if (prop === null ? !has : has?.type === prop.type && has.value === prop.value) return o;
+    const properties = prop === null ? o.properties!.filter((p) => p.name !== name) : upsert(o.properties, prop);
+    const next = { ...o, properties };
+    return isPrefabTag(name) ? next : withOverride(next, `properties.${name}`);
+  });
+  return commit(state, level);
 }
 
 // --- on the ground (Phase 141 Theme D) ---------------------------------------------------
