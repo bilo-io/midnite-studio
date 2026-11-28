@@ -26,6 +26,8 @@ const FRAG = `
     float s = max(dot(d, normalize(uSunDir)), 0.0);
     col += uSunColor * (pow(s, 600.0) * 3.0 + pow(s, 24.0) * 0.35 + pow(s, 4.0) * 0.08);
     gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }`;
 
 /** The gradient dome: zenith to horizon to ground, with the sun's glow. Follows the camera; hidden when unlit. */
