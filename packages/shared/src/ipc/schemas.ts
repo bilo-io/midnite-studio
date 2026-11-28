@@ -421,6 +421,10 @@ import {
   GameLevelModelRequestSchema,
   GameLevelModelResultSchema,
   GameLevelSetRequestSchema,
+  GameLevelHistoryRequestSchema,
+  GameLevelHistoryResultSchema,
+  GameLevelAtRequestSchema,
+  GameLevelAtResultSchema,
   GameLevelSetResultSchema,
   GameLevelMapAssetRequestSchema,
   GameLevelMapAssetResultSchema,
@@ -5878,6 +5882,10 @@ export const GamesLevelPreviewResponse = GitOpResultOf(GameLevelPreviewResultSch
 export const GamesLevelPreviewEndRequest = GameLevelPreviewEndRequestSchema;
 export const GamesLevelSetRequest = GameLevelSetRequestSchema;
 export const GamesLevelSetResponse = GitOpResultOf(GameLevelSetResultSchema);
+export const GamesLevelHistoryRequest = GameLevelHistoryRequestSchema;
+export const GamesLevelHistoryResponse = GitOpResultOf(GameLevelHistoryResultSchema);
+export const GamesLevelAtRequest = GameLevelAtRequestSchema;
+export const GamesLevelAtResponse = GitOpResultOf(GameLevelAtResultSchema);
 export const GamesLevelMapAssetRequest = GameLevelMapAssetRequestSchema;
 export const GamesLevelMapAssetResponse = GitOpResultOf(GameLevelMapAssetResultSchema);
 // Phase 138 Theme C — the main -> renderer level-editor bridge.

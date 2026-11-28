@@ -428,6 +428,36 @@ export const GameLevelSetRequestSchema = z.object({
   level: z.unknown(),
   create: z.boolean().optional(),
 });
+/** The most commits one history page lists (Phase 145 Theme B). */
+export const GAME_LEVEL_HISTORY_MAX = 200;
+export const GAME_LEVEL_HISTORY_DEFAULT = 50;
+const CommitShaSchema = z.string().regex(/^[0-9a-f]{7,40}$/i, 'Not a commit sha.');
+
+export const GameLevelHistoryRequestSchema = z.object({
+  gameId: z.string().min(1),
+  scene: GameSceneNameSchema,
+  /** Page size, 1-200; default 50. */
+  limit: z.number().int().min(1).max(GAME_LEVEL_HISTORY_MAX).optional(),
+  /** Page cursor: list only commits older than this one. */
+  before: CommitShaSchema.optional(),
+});
+export const GameLevelHistoryCommitSchema = z.object({
+  sha: z.string(),
+  author: z.string(),
+  email: z.string(),
+  /** ISO 8601 author date. */
+  date: z.string(),
+  subject: z.string(),
+});
+export type GameLevelHistoryCommit = z.infer<typeof GameLevelHistoryCommitSchema>;
+export const GameLevelHistoryResultSchema = z.object({ commits: z.array(GameLevelHistoryCommitSchema), more: z.boolean() });
+export type GameLevelHistoryResult = z.infer<typeof GameLevelHistoryResultSchema>;
+
+export const GameLevelAtRequestSchema = z.object({ gameId: z.string().min(1), scene: GameSceneNameSchema, sha: CommitShaSchema });
+/** A level as an older commit had it: the parsed JSON (null when it is not JSON) and what parsing it as a level found wrong. */
+export const GameLevelAtResultSchema = z.object({ sha: z.string(), level: z.unknown(), issues: z.array(IssueSchema) });
+export type GameLevelAtResult = z.infer<typeof GameLevelAtResultSchema>;
+
 export const GameLevelSetResultSchema = z.object({ sha: z.string().nullable() });
 export type GameLevelSetResult = z.infer<typeof GameLevelSetResultSchema>;
 

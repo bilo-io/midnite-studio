@@ -777,6 +777,8 @@ const bridge: Pick<
       list: (req) => call(CHANNELS.gamesLevels, req),
       get: (req) => call(CHANNELS.gamesLevelGet, req),
       set: (req) => call(CHANNELS.gamesLevelSet, req),
+      history: (req) => call(CHANNELS.gamesLevelHistory, req),
+      at: (req) => call(CHANNELS.gamesLevelAt, req),
       mapAsset: (req) => call(CHANNELS.gamesLevelMapAsset, req),
       model: (req) => call(CHANNELS.gamesLevelModel, req),
       prefabs: {

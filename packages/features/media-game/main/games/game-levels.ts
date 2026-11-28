@@ -7,6 +7,7 @@ import {
   EVENT_CHANNELS,
   failure,
   GAME_LEVEL_EXT,
+  GAME_LEVEL_HISTORY_DEFAULT,
   GAME_LEVEL_IMAGES_MAX_BYTES,
   GAME_LEVEL_MAX_BYTES,
   GAME_LEVEL_MODEL_MAX_BYTES,
@@ -17,7 +18,9 @@ import {
   ok,
   parseGameLevel,
   type GameGotoResult,
+  type GameLevelAtResult,
   type GameLevelGetResult,
+  type GameLevelHistoryResult,
   type GameLevelMapAssetResult,
   type GameLevelAssetThumbResult,
   type GameLevelTerrainDetailResult,
@@ -225,6 +228,64 @@ export function createGameLevels(deps: GameLevelsDeps) {
     return result;
   }
 
+  /** `levels/<scene>.tmj` as git sees it, relative to the repo root's game folder: the pathspec for log and show. */
+  async function levelRel(game: GameSummary, scene: string): Promise<GitOpResult<string>> {
+    const located = await levelPath(game, scene);
+    if (!located.ok) return located;
+    return ok(posix.join(GAME_LEVELS_DIR, `${scene}${GAME_LEVEL_EXT}`));
+  }
+
+  /**
+   * Phase 145 Theme B: the commits that touched one level, newest first. NUL-delimited (`-z`, `%x00`): five fields a
+   * commit, so a subject or author name never has to survive a split on whitespace. One page of `limit`; `more` says
+   * there is an older one, `before` (the last sha of the previous page) fetches it.
+   */
+  async function levelHistory(req: { gameId: string; scene: string; limit?: number | undefined; before?: string | undefined }): Promise<GitOpResult<GameLevelHistoryResult>> {
+    const game = await deps.resolve(req.gameId);
+    if (!game) return failure('That game was not found.');
+    const rel = await levelRel(game, req.scene);
+    if (!rel.ok) return rel;
+    const limit = req.limit ?? GAME_LEVEL_HISTORY_DEFAULT;
+    // `before` is a sha (the schema checks); `<sha>^@` is all of its parents, so a merge's other side is not skipped.
+    const start = req.before === undefined ? 'HEAD' : `${req.before}^@`;
+    const result = await execGit(game.path, ['log', '-z', `-n${limit + 1}`, '--format=%H%x00%an%x00%ae%x00%aI%x00%s', start, '--', rel.value]);
+    if (result.exitCode !== 0) {
+      // A repo with no commits yet, or a `before` that is the root commit, has no history to list.
+      if (/does not have any commits|unknown revision|bad revision|ambiguous argument/i.test(result.stderr)) {
+        return req.before === undefined ? ok({ commits: [], more: false }) : failure('That commit was not found.');
+      }
+      return failure(result.stderr.trim() || 'Could not read the level history.');
+    }
+    const fields = result.stdout.split('\0');
+    const commits: GameLevelHistoryResult['commits'] = [];
+    for (let i = 0; i + 4 < fields.length; i += 5) {
+      // `-z` separates commits with a NUL too, and git adds none after the last one.
+      commits.push({ sha: fields[i]!, author: fields[i + 1]!, email: fields[i + 2]!, date: fields[i + 3]!, subject: fields[i + 4]! });
+    }
+    return ok({ commits: commits.slice(0, limit), more: commits.length > limit });
+  }
+
+  /** Phase 145 Theme B: the level as commit `sha` had it (`git show <sha>:levels/<scene>.tmj`). */
+  async function levelAt(gameId: string, scene: string, sha: string): Promise<GitOpResult<GameLevelAtResult>> {
+    const game = await deps.resolve(gameId);
+    if (!game) return failure('That game was not found.');
+    const rel = await levelRel(game, scene);
+    if (!rel.ok) return rel;
+    const size = await execGit(game.path, ['cat-file', '-s', `${sha}:${rel.value}`]);
+    if (size.exitCode !== 0) return failure(`Level "${scene}" does not exist at commit ${sha.slice(0, 7)}.`);
+    if (Number(size.stdout.trim()) > GAME_LEVEL_MAX_BYTES) return failure(`That level is over ${GAME_LEVEL_MAX_BYTES / 1048576} MB.`);
+    const shown = await execGit(game.path, ['show', `${sha}:${rel.value}`]);
+    if (shown.exitCode !== 0) return failure(shown.stderr.trim() || `Could not read level "${scene}" at ${sha.slice(0, 7)}.`);
+    let level: unknown;
+    try {
+      level = JSON.parse(shown.stdout);
+    } catch (error) {
+      return ok({ sha, level: null, issues: [{ path: '(root)', message: `Not valid JSON: ${message(error)}` }] });
+    }
+    const parsed = parseGameLevel(level);
+    return ok({ sha, level, issues: parsed.ok ? [] : parsed.issues });
+  }
+
   async function mapAsset(gameId: string, assetName: string): Promise<GitOpResult<GameLevelMapAssetResult>> {
     const game = await deps.resolve(gameId);
     if (!game) return failure('That game was not found.');
@@ -366,7 +427,7 @@ export function createGameLevels(deps: GameLevelsDeps) {
     return entries.find((f) => THUMB_TYPES[extname(f).toLowerCase()]) ?? null;
   }
 
-  return { list: levels, get: levelGet, set: levelSet, mapAsset, goto, model: levelModel, assetThumb, terrainDetail };
+  return { list: levels, get: levelGet, set: levelSet, history: levelHistory, at: levelAt, mapAsset, goto, model: levelModel, assetThumb, terrainDetail };
 }
 
 export type GameLevels = ReturnType<typeof createGameLevels>;

@@ -1021,6 +1021,9 @@ export const CHANNELS = {
   gamesLevels: 'mstudio:games:levels',
   gamesLevelGet: 'mstudio:games:level-get',
   gamesLevelSet: 'mstudio:games:level-set',
+  /** Phase 145 Theme B: a level's commit history (`git log -z` over `levels/<scene>.tmj`) and its content at a commit. */
+  gamesLevelHistory: 'mstudio:games:level-history',
+  gamesLevelAt: 'mstudio:games:level-at',
   gamesLevelMapAsset: 'mstudio:games:level-map-asset',
   /** A game's `model` asset bytes for the level editor's 3D view (Phase 136 Theme F). */
   gamesLevelModel: 'mstudio:games:level-model',
