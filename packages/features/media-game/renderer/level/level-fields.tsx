@@ -150,10 +150,10 @@ function FieldRow({ field, objects, primary, level, assets, readOnly, onSet }: {
   }
   return (
     <div key={key} className="flex flex-col gap-0.5">
-      <label className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5">
         <span className="w-14 shrink-0 truncate text-muted-foreground" title={field.name}>{label}</span>
         {control}
-      </label>
+      </div>
       {issue ? (
         <p role="alert" data-testid="field-issue" className="pl-[3.875rem] text-[11px] text-destructive">{issue}</p>
       ) : null}

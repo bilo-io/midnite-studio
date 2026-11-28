@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
   LuEraser,
+  LuLink,
   LuMap,
   LuStethoscope,
   LuMapPin,
@@ -47,6 +48,7 @@ import { levelContextMenu, type LevelMenuTarget } from './level-context-menu';
 import { LevelOutliner } from './level-outliner';
 import { AssetBrowser, type AssetBrowserTab } from './assets/asset-browser';
 import { TypedFields } from './level-fields';
+import { linkDrop, setLink } from './level-links';
 import { PrefabInspectorRow } from './assets/prefab-inspector';
 import { PrefabList } from './assets/prefab-list';
 import { SavePrefabDialog } from './assets/save-prefab-dialog';
@@ -165,7 +167,7 @@ export function useAssetBrowserTabs({ gameId, is3d, onDeletePrefab }: { gameId: 
   );
 }
 
-export type LevelTool = 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter';
+export type LevelTool = 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter' | 'link';
 
 const TOOLS: readonly { tool: LevelTool; label: string; key: string; icon: typeof LuPaintbrush }[] = [
   { tool: 'paint', label: 'Paint', key: 'b', icon: LuPaintbrush },
@@ -174,6 +176,7 @@ const TOOLS: readonly { tool: LevelTool; label: string; key: string; icon: typeo
   { tool: 'pick', label: 'Pick', key: 'i', icon: LuPipette },
   { tool: 'entity', label: 'Entity', key: 'o', icon: LuMapPin },
   { tool: 'select', label: 'Select', key: 'v', icon: LuMousePointer2 },
+  { tool: 'link', label: 'Link', key: 'l', icon: LuLink },
   { tool: 'scatter', label: 'Scatter', key: 's', icon: LuSprout },
 ];
 
@@ -185,6 +188,7 @@ const TOOLS_3D: readonly { tool: LevelTool; label: string; key: string; icon: ty
   { tool: 'spawner', label: 'Spawn zone', key: 'n', icon: LuSquareDashed },
   { tool: 'path', label: 'Path', key: 'p', icon: LuRoute },
   { tool: 'rotate', label: 'Rotate', key: 'y', icon: LuRotateCw },
+  { tool: 'link', label: 'Link', key: 'l', icon: LuLink },
   { tool: 'scatter', label: 'Scatter', key: 's', icon: LuSprout },
 ];
 
@@ -198,7 +202,7 @@ const CUSTOM = '__custom__';
 /** three and the scene load only when a 3D level's 3D view first opens. */
 const Level3dView = lazy(() => import('./3d/level-3d-view'));
 /** The plan-view tools the 3D view has (the rest draw in plan only). */
-const TOOLS_IN_3D: ReadonlySet<LevelTool> = new Set(TOOLS_3D.map((t) => t.tool));
+const TOOLS_IN_3D: ReadonlySet<LevelTool> = new Set(TOOLS_3D.filter((t) => t.tool !== 'link').map((t) => t.tool));
 
 type Updater = (fn: (state: EditState) => EditState) => void;
 
@@ -858,6 +862,29 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     }
   };
 
+  /** The link tool (Phase 142 Theme C): drag from one object onto another. One matching field sets it, several ask, none says so. */
+  const linkFrom = useRef<NonNullable<typeof edit.selection> | null>(null);
+  const linkPointer = (e: CanvasPointer) => {
+    if (e.phase === 'down') {
+      linkFrom.current = e.hit;
+      return;
+    }
+    if (e.phase !== 'up') return;
+    const from = linkFrom.current;
+    linkFrom.current = null;
+    if (!from || !e.hit) return;
+    const drop = linkDrop(manifest, level, from, e.hit);
+    if (drop.kind === 'set') update((s) => setLink(s, from, drop.field, e.hit!.objectId));
+    else if (drop.kind === 'none') notify(drop.message, { danger: true });
+    else {
+      const to = e.hit.objectId;
+      const items = drop.fields.map((f) => ({ label: `Link as ${f}`, icon: LuLink, onSelect: () => update((s) => setLink(s, from, f, to)) }));
+      const at = e.client ?? { x: 0, y: 0 };
+      if (dialogs.openMenu) dialogs.openMenu({ clientX: at.x, clientY: at.y }, items);
+      else setMenuAt({ x: at.x, y: at.y, items });
+    }
+  };
+
   const onPointer = (e: CanvasPointer) => {
     lastPointer.current = e.object;
     if (readOnly) return;
@@ -868,6 +895,10 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     if (e.phase === 'down' && placeArmed(e.object)) return;
     if (tool === 'select') {
       selectPointer(e);
+      return;
+    }
+    if (tool === 'link') {
+      linkPointer(e);
       return;
     }
     if (is3d) {
@@ -1123,6 +1154,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
       case 'tool.path':
       case 'tool.rotate':
       case 'tool.scatter':
+      case 'tool.link':
         if (!readOnly) {
           event.preventDefault();
           chooseTool(cmd.slice('tool.'.length) as LevelTool);

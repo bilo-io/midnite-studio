@@ -32,6 +32,8 @@ export type CanvasPointer = {
   shift: boolean;
   /** Cmd (macOS) or Ctrl held: the toggle modifier of a multi-selection. */
   mod: boolean;
+  /** The pointer's window position, for a menu opened by the gesture. */
+  client?: { x: number; y: number };
 };
 
 /** Plan view (Theme E): a 3D level drawn from above, with the terrain's extent and what the tools are drawing. */
@@ -423,6 +425,7 @@ export function LevelCanvas({
       alt: e.altKey,
       shift: e.shiftKey,
       mod: e.metaKey || e.ctrlKey,
+      client: { x: e.clientX, y: e.clientY },
     });
   };
 
