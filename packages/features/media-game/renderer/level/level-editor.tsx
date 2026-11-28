@@ -3,6 +3,7 @@ import {
   LuEraser,
   LuLink,
   LuMap,
+  LuMountain,
   LuStethoscope,
   LuMapPin,
   LuMousePointer2,
@@ -87,7 +88,10 @@ import {
   moveObjects,
   nudgeObjects,
   paint,
+  paintTerrain,
   pick,
+  terrainColourAt,
+  terrainSets,
   redo,
   removeProperty,
   rotateObject,
@@ -167,13 +171,14 @@ export function useAssetBrowserTabs({ gameId, is3d, onDeletePrefab }: { gameId: 
   );
 }
 
-export type LevelTool = 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter' | 'link';
+export type LevelTool = 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter' | 'link' | 'terrain';
 
 const TOOLS: readonly { tool: LevelTool; label: string; key: string; icon: typeof LuPaintbrush }[] = [
   { tool: 'paint', label: 'Paint', key: 'b', icon: LuPaintbrush },
   { tool: 'erase', label: 'Erase', key: 'e', icon: LuEraser },
   { tool: 'rect', label: 'Rectangle', key: 'r', icon: LuSquare },
   { tool: 'pick', label: 'Pick', key: 'i', icon: LuPipette },
+  { tool: 'terrain', label: 'Terrain', key: 't', icon: LuMountain },
   { tool: 'entity', label: 'Entity', key: 'o', icon: LuMapPin },
   { tool: 'select', label: 'Select', key: 'v', icon: LuMousePointer2 },
   { tool: 'link', label: 'Link', key: 'l', icon: LuLink },
@@ -501,7 +506,11 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   );
   const snapSettings = useLevelViewStore((st) => st.snap);
   const setSnapSettings = useLevelViewStore((st) => st.setSnap);
-  const tools = is3d ? (in3d ? TOOLS_3D.filter((t) => TOOLS_IN_3D.has(t.tool)) : TOOLS_3D) : TOOLS;
+  // The terrain brush needs a wangset (Phase 143 Theme B); without one its tool stays hidden.
+  const terrains = useMemo(() => terrainSets({ tilesets: level.tilesets }), [level.tilesets]);
+  const [terrainSel, setTerrainSel] = useState({ set: 0, colour: 1 });
+  const terrainSet = terrains[Math.min(terrainSel.set, terrains.length - 1)];
+  const tools = is3d ? (in3d ? TOOLS_3D.filter((t) => TOOLS_IN_3D.has(t.tool)) : TOOLS_3D) : TOOLS.filter((t) => t.tool !== 'terrain' || terrains.length > 0);
   const chooseTool = (next: LevelTool) => {
     setDraft([]);
     setVolumeDrag(null);
@@ -908,7 +917,16 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     }
     const snap = (p: CanvasPointer) => (p.alt || !p.cell ? p.object : cellCentre(level, p.cell));
     if (e.phase === 'down') {
-      if (tool === 'paint' || tool === 'erase') {
+      if (tool === 'terrain') {
+        if (tileLayerId === null || !e.cell || !terrainSet) return;
+        if (e.alt) {
+          const picked = terrainColourAt(edit, tileLayerId, e.cell, terrainSet.index);
+          if (picked > 0) setTerrainSel({ set: terrainSet.index, colour: picked });
+          return;
+        }
+        drag.current = { from: e.cell, last: e.cell };
+        update((s) => paintTerrain(beginStroke(s), tileLayerId, [e.cell!], terrainSet.index, terrainSel.colour));
+      } else if (tool === 'paint' || tool === 'erase') {
         if (tileLayerId === null || !e.cell) return;
         drag.current = { from: e.cell, last: e.cell };
         update((s) => (tool === 'paint' ? paint(beginStroke(s), tileLayerId, [e.cell!], gid) : erase(beginStroke(s), tileLayerId, [e.cell!])));
@@ -936,7 +954,9 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
         else if (tileLayerId !== null) {
           const cells = lineCells(d.last, e.cell);
           d.last = e.cell;
-          update((s) => (tool === 'paint' ? paint(s, tileLayerId, cells, gid) : erase(s, tileLayerId, cells)));
+          if (tool === 'terrain') {
+            if (terrainSet) update((s) => paintTerrain(s, tileLayerId, cells, terrainSet.index, terrainSel.colour));
+          } else update((s) => (tool === 'paint' ? paint(s, tileLayerId, cells, gid) : erase(s, tileLayerId, cells)));
         }
       }
     } else {
@@ -1156,7 +1176,8 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
       case 'tool.rotate':
       case 'tool.scatter':
       case 'tool.link':
-        if (!readOnly) {
+      case 'tool.terrain':
+        if (!readOnly && (cmd !== 'tool.terrain' || terrains.length > 0)) {
           event.preventDefault();
           chooseTool(cmd.slice('tool.'.length) as LevelTool);
         }
@@ -1400,8 +1421,13 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
             </div>
           ) : is3d ? (
             <PlanHint tool={tool} drafting={draft.length} />
+          ) : tool === 'terrain' && terrainSet ? (
+            <TerrainPanel sets={terrains} current={terrainSet.index} colour={terrainSel.colour} onChange={(set, colour) => setTerrainSel({ set, colour })} />
           ) : (
-            <TilePalette tiles={tiles} images={entry.images} gid={gid} onGid={(g) => { setGid(g); if (tool === 'erase') chooseTool('paint'); }} />
+            <>
+  <TilePalette tiles={tiles} images={entry.images} gid={gid} onGid={(g) => { setGid(g); if (tool === 'erase') chooseTool('paint'); }} />
+              {terrains.length === 0 && tiles.length > 0 ? <p className="text-muted-foreground" data-testid="terrain-hint">Add a terrain set to this tileset to paint with the terrain brush (T).</p> : null}
+            </>
           )}
           {selected && edit.selection ? <Inspector object={selected} readOnly={readOnly} typed={typedInspector} onField={(f, v) => update((s) => setObjectField(s, edit.selection!, f, v))} onProperty={(n, t, v) => update((s) => setProperty(s, edit.selection!, n, t, v))} onRemove={(n) => update((s) => removeProperty(s, edit.selection!, n))} onDelete={() => update((s) => deleteObject(s, edit.selection!))} properties={selected.properties ?? []} onCopyLive={liveOn && liveTwin(ghosts, edit.selection) ? () => copyLiveOf(edit.selection) : undefined} prefab={(() => { const info = prefabInstanceOf(selected); return info ? { info, overrides: overriddenFields(selected), onSelectInstances: () => update((s) => selectInstancesOf(s, info.prefab)), onUpdate: () => void updateFromPrefab(info.prefab), onUnpack: () => update((s) => unpackInstance(s, edit.selection!)), onRevert: (f: string) => void revertField(edit.selection!, info.prefab, f) } : undefined; })()} plan={is3d ? { level, models, onNumber: (n, raw) => update((s) => setOptionalNumber(s, edit.selection!, n, raw)), onText: (n, raw) => update((s) => setOptionalText(s, edit.selection!, n, raw)) } : undefined} /> : null}
         </aside>
@@ -1620,6 +1646,29 @@ function SpawnerFields({ object, readOnly, onProperty, onRemove }: { object: Lev
         <span className="w-14 shrink-0 text-muted-foreground">Density</span>
         <input aria-label="Density" type="number" step="0.25" min={0} placeholder={String(SPAWNER_DEFAULT_DENSITY)} defaultValue={density} disabled={readOnly} className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5" onKeyDown={stop} onBlur={(e) => (e.target.value.trim() === '' ? onRemove('density') : onProperty('density', 'float', Math.max(0, Number(e.target.value))))} />
       </label>
+    </div>
+  );
+}
+
+/** The terrain brush's palette: the wangset (when there are several) and its colours as swatches; Alt-click on the map picks one. */
+function TerrainPanel({ sets, current, colour, onChange }: { sets: ReturnType<typeof terrainSets>; current: number; colour: number; onChange: (set: number, colour: number) => void }) {
+  const active = sets[current]!;
+  return (
+    <div className="flex flex-col gap-2" data-testid="terrain-panel">
+      {sets.length > 1 ? (
+        <select aria-label="Terrain set" value={current} onChange={(e) => onChange(Number(e.target.value), 1)} className="rounded border border-border bg-background px-1.5 py-0.5">
+          {sets.map((t) => <option key={t.index} value={t.index}>{t.set.name || t.tileset}</option>)}
+        </select>
+      ) : <span className="text-muted-foreground">{active.set.name || active.tileset}</span>}
+      <div role="radiogroup" aria-label="Terrain colour" className="flex flex-col gap-0.5">
+        {active.set.colors.map((c, i) => (
+          <button key={i} type="button" role="radio" aria-checked={colour === i + 1} onClick={() => onChange(current, i + 1)} className={`flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-left ${colour === i + 1 ? 'border-primary text-foreground' : 'border-border text-muted-foreground'}`}>
+            <span aria-hidden className="size-3 shrink-0 rounded-sm border border-border" style={{ background: c.color }} />
+            {c.name || `Colour ${i + 1}`}
+          </button>
+        ))}
+      </div>
+      <p className="text-muted-foreground">Drag to paint; Alt-click picks the colour under the cursor.</p>
     </div>
   );
 }
