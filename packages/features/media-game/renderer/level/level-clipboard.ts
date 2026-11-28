@@ -6,7 +6,7 @@
  */
 import { PREFAB_PROPS } from '@midnite/studio-shared';
 
-import { insertObjects, isLevel3d, type EditState, type LevelObject, type ObjectRef, type PlanPoint } from './level-edit-model';
+import { insertObjects, isLevel3d, nextObjectId, type EditState, type LevelObject, type ObjectRef, type PlanPoint } from './level-edit-model';
 import { selectionBounds } from './level-selection';
 
 const newInstanceId = (): string => crypto.randomUUID().slice(0, 8);
@@ -40,9 +40,25 @@ export type LevelClipboard = {
   origin: PlanPoint;
   /** Deep copies with `id: 0`, positions relative to `origin`. */
   objects: LevelObject[];
+  /** The copied objects' original ids, parallel to `objects`, so links between them can be re-pointed on paste. */
+  ids?: number[];
 };
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/**
+ * Re-point links between copies (Phase 142 Theme C): `objects[i]` will get id `firstId + i`, so an `object` property that
+ * named one of the copied originals (`ids[i]`) now names its copy; links to anything not copied are kept.
+ */
+export function relink<T extends Pick<LevelObject, 'properties'>>(objects: readonly T[], ids: readonly number[] | undefined, firstId: number): T[] {
+  if (!ids) return [...objects];
+  const to = new Map(ids.map((id, i) => [id, firstId + i]));
+  return objects.map((o) =>
+    o.properties?.some((p) => p.type === 'object' && to.has(p.value as number))
+      ? { ...o, properties: o.properties.map((p) => (p.type === 'object' && to.has(p.value as number) ? { ...p, value: to.get(p.value as number) } : p)) }
+      : o,
+  );
+}
 
 const dimensionOf = (state: EditState): '2d' | '3d' => (isLevel3d(state.level) ? '3d' : '2d');
 
@@ -65,6 +81,7 @@ export function copySelection(state: EditState): LevelClipboard | null {
     version: 1,
     dimension: dimensionOf(state),
     origin,
+    ids: objects.map((o) => o.id),
     objects: objects.map((o) => ({ ...clone(o), id: 0, x: o.x - origin.x, y: o.y - origin.y })),
   };
 }
@@ -91,7 +108,7 @@ export function parseClipboard(text: string): LevelClipboard | null {
     const obj = o as Record<string, unknown>;
     if (!isNumber(obj.x) || !isNumber(obj.y) || typeof obj.name !== 'string') return null;
   }
-  return { kind: LEVEL_CLIPBOARD_KIND, version: 1, dimension: c.dimension, origin: { x: origin.x, y: origin.y }, objects: clone(c.objects as LevelObject[]) };
+  return { kind: LEVEL_CLIPBOARD_KIND, version: 1, dimension: c.dimension, origin: { x: origin.x, y: origin.y }, objects: clone(c.objects as LevelObject[]), ...(Array.isArray(c.ids) && c.ids.length === c.objects.length && c.ids.every(isNumber) ? { ids: c.ids as number[] } : {}) };
 }
 
 /**
@@ -102,7 +119,7 @@ export function pasteClipboard(state: EditState, clip: LevelClipboard, layerId: 
   if (clip.dimension !== dimensionOf(state)) return state;
   return insertObjects(
     state,
-    reinstance(clip.objects).map((o) => {
+    relink(reinstance(clip.objects), clip.ids, nextObjectId(state.level)).map((o) => {
       const { id: _id, ...rest } = clone(o);
       return { layerId, object: { ...rest, x: at.x + o.x, y: at.y + o.y } };
     }),
@@ -116,7 +133,7 @@ export function duplicateSelection(state: EditState): EditState {
     const object = state.level.layers.find((l) => l.id === ref.layerId)?.objects?.find((o) => o.id === ref.objectId);
     if (object) found.push({ layerId: ref.layerId, object });
   }
-  const copies = reinstance(found.map((f) => f.object));
+  const copies = relink(reinstance(found.map((f) => f.object)), found.map((f) => f.object.id), nextObjectId(state.level));
   return insertObjects(
     state,
     found.map((f, i) => {
