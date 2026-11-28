@@ -1,13 +1,13 @@
 import { Canvas } from '@react-three/fiber';
 import { DEFAULT_SNAP, TransformModeBar, type SnapSettings, type TransformMode } from '@midnite/studio-frame/viewport3d';
 import { bridge } from '@midnite/studio-frame';
-import { levelOrigin, levelPixelsToWorld, metresPerTile, terrainExtent, type GameLevelTerrain } from '@midnite/studio-shared';
+import { levelEnvironment, levelOrigin, levelPixelsToWorld, metresPerTile, terrainExtent, type GameLevelTerrain } from '@midnite/studio-shared';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
-import { LuActivity, LuBox, LuCrosshair, LuGlobe, LuGroup, LuMountain } from 'react-icons/lu';
+import { LuActivity, LuBox, LuCrosshair, LuGlobe, LuGroup, LuMountain, LuSun, LuSunDim } from 'react-icons/lu';
 import type { Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-import { addObject, addSelected, bakeGroundHeight, dropToGround, select, setActiveLayer, setOptionalNumber, toggleSelected, type EditLevel, type EditSelection, type EditState, type ObjectRef, type PlanPoint, type PlanRect } from '../level-edit-model';
+import { addObject, addSelected, bakeGroundHeight, beginStroke, endStroke, dropToGround, select, setActiveLayer, setOptionalNumber, toggleSelected, type EditLevel, type EditSelection, type EditState, type ObjectRef, type PlanPoint, type PlanRect } from '../level-edit-model';
 import { cameraPosition, orbitPose, planPose, type CameraPose } from './camera-transition';
 import { boxCentre, capturePose, framingSpan, levelWorldBox, type WorldBox } from './level-capture-pose';
 import { pixelsToPng } from './level-capture';
@@ -27,6 +27,7 @@ import { conformElevation, groundUnder, liftItems, reliefOf, reliefPoint } from 
 import { gizmoEdit, gizmoEditGroup, groundY, groupPivot, levelWorldItems, POINT_SIZE, worldItemOf, worldToObjectPoint, type GizmoChange, type GroupDelta, type GroupPivot } from './level-world';
 import { ModelCache } from './model-cache';
 import { OPTIMISATION_PRESETS, presetFor } from './optimisation';
+import { lightingFor } from './level-sky';
 import { SpatialGrid } from './spatial-grid';
 
 /** What the editor asks of the 3D view: ease back to the plan pose, then hand over the pose it ended on. */
@@ -139,6 +140,10 @@ export default function Level3dView(props: Level3dViewProps) {
   const setPivotMode = useLevelViewStore((s) => s.setPivot);
   const setSpace = useLevelViewStore((s) => s.setSpace);
   const conform = useLevelViewStore((s) => s.conform);
+  const lit = useLevelViewStore((s) => s.lit);
+  const shadowsToggle = useLevelViewStore((s) => s.shadows);
+  // Phase 144 Theme C: the level's environment lights the view; Unlit is the neutral editing light.
+  const lighting = useMemo(() => (lit ? lightingFor(levelEnvironment(level)) : null), [lit, level]);
   const setConform = useLevelViewStore((s) => s.setConform);
   const selectedRefs = useMemo(() => selectedIdx.map((i) => items[i]!.sel), [items, selectedIdx]);
   const pivot = useMemo(() => (selectedRefs.length > 1 ? groupPivot(level, selectedRefs, props.selection ?? selectedRefs[0]!, pivotMode) : null), [level, selectedRefs, props.selection, pivotMode]);
@@ -531,6 +536,8 @@ export default function Level3dView(props: Level3dViewProps) {
           gizmo={gizmo}
           snap={snap}
           preset={preset}
+          lighting={lighting}
+          shadows={shadowsToggle}
           placing={placing}
           brush={props.scatter ? { radius: brushRadius, move: brushMove } : undefined}
           cache={cache}
@@ -564,6 +571,13 @@ export default function Level3dView(props: Level3dViewProps) {
               const added = addObject(setActiveLayer(s, layer), layer, { type: props.entityName, x: at.x, y: at.y });
               return drop !== under && added.selection ? setOptionalNumber(added, added.selection, 'elevation', String(drop)) : added;
             });
+          }}
+          onLightRange={(i, range, phase) => {
+            const it = items[i];
+            if (!it) return;
+            if (phase === 'down') update(beginStroke);
+            else if (phase === 'move') update((s) => setOptionalNumber(s, it.sel, 'range', String(range)));
+            else update(endStroke);
           }}
           onGizmoEnd={(change: GizmoChange, inverted: boolean) => {
             const sel = props.selection;
@@ -620,6 +634,11 @@ export function ViewBar({ mode, onMode, snap, onSnap, pivot, onPivot, space, onS
   const statsOn = useLevelViewStore((s) => s.stats);
   const setOptimisation = useLevelViewStore((s) => s.setOptimisation);
   const toggleStats = useLevelViewStore((s) => s.toggleStats);
+  const lit = useLevelViewStore((s) => s.lit);
+  const setLit = useLevelViewStore((s) => s.setLit);
+  const shadows = useLevelViewStore((s) => s.shadows);
+  const setShadows = useLevelViewStore((s) => s.setShadows);
+  const shadowsAllowed = presetFor(step).shadows;
   return (
     <>
       <div className="absolute left-2 top-2 flex flex-wrap items-center gap-2 rounded-md border border-border bg-background/85 px-2 py-1 text-xs backdrop-blur" onKeyDown={(e) => e.stopPropagation()}>
@@ -659,6 +678,29 @@ export function ViewBar({ mode, onMode, snap, onSnap, pivot, onPivot, space, onS
           />
           <span className="w-16 tabular-nums">{`${step} · ${presetFor(step).label}`}</span>
         </label>
+        <button
+          type="button"
+          aria-pressed={lit}
+          aria-label="Lit by environment"
+          title="Light the view from the level's sky and sun; off is the neutral editing light"
+          data-testid="level-lit"
+          onClick={() => setLit(!lit)}
+          className={`rounded p-1 ${lit ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}
+        >
+          <LuSun aria-hidden className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          aria-pressed={shadowsAllowed && shadows}
+          aria-label="Sun shadows"
+          disabled={!shadowsAllowed}
+          title={shadowsAllowed ? "Draw the sun's shadows" : 'The Optimisation preset turns shadows off: pick 1 or 2 to preview them'}
+          data-testid="level-shadows"
+          onClick={() => setShadows(!shadows)}
+          className={`rounded p-1 disabled:cursor-not-allowed disabled:opacity-40 ${shadowsAllowed && shadows ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}
+        >
+          <LuSunDim aria-hidden className="h-3.5 w-3.5" />
+        </button>
         <button
           type="button"
           aria-pressed={statsOn}

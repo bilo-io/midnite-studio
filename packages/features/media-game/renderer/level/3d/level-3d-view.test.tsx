@@ -59,3 +59,22 @@ describe('Level3dView chrome (Phase 137 Theme D)', () => {
     expect(checked('Gizmo space')).toBe('Local');
   });
 });
+
+describe('Level3dView shadow toggle (Phase 144 Theme E)', () => {
+  it('E1 the toggle is disabled when the Optimisation preset has shadows off', () => {
+    useLevelViewStore.setState({ optimisation: 1 });
+    mount();
+    expect((screen.getByTestId('level-shadows') as HTMLButtonElement).disabled).toBe(false);
+    cleanup();
+    useLevelViewStore.setState({ optimisation: 4 });
+    mount();
+    expect((screen.getByTestId('level-shadows') as HTMLButtonElement).disabled).toBe(true);
+    useLevelViewStore.setState({ optimisation: 1 });
+  });
+  it('the Lit toggle flips the store', () => {
+    mount();
+    fireEvent.click(screen.getByTestId('level-lit'));
+    expect(useLevelViewStore.getState().lit).toBe(false);
+    useLevelViewStore.setState({ lit: true });
+  });
+});

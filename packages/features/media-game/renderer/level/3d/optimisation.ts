@@ -43,3 +43,6 @@ export function presetFor(step: number): OptimisationPreset {
 
 /** The canvas pixel ratio a preset allows on a display of `device` pixel ratio. */
 export const pixelRatioFor = (preset: OptimisationPreset, device: number): number => Math.min(preset.pixelRatio, Math.max(0.5, device || 1));
+
+/** Phase 144 Theme E: the sun's shadows are drawn when the view's toggle is on and the preset allows them. */
+export const shadowsOn = (preset: Pick<OptimisationPreset, 'shadows'>, toggle: boolean): boolean => preset.shadows && toggle;
