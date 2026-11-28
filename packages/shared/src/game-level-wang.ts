@@ -160,9 +160,9 @@ export function autotile(
 
   const changes: WangChange[] = [];
   for (const [key, { x, y }] of targets) {
-    const current = tileAt(x, y);
-    if (!painted.has(key) && current > 0 && !byTile.has(current)) continue;
-    if (!painted.has(key) && current === 0 && !byTile.has(0)) continue;
+    // A neighbour holding a tile that is not in this set (another tileset's, or a decoration) is left alone; an empty one is filled.
+    const raw = (inside(x, y) ? grid.data[y * width + x] : 0) ?? 0;
+    if (!painted.has(key) && (raw & WANG_GID_MASK) !== 0 && !byTile.has(tileAt(x, y))) continue;
     const want = slots.map((slot) => lattice.get(slotKey(x, y, slot)) ?? 0);
     let best: { tileid: number; score: number; prob: number }[] = [];
     let bestScore = Infinity;

@@ -100,6 +100,13 @@ describe('wangsets in the model', () => {
     expect(() => autotile(g, 1, cornerSet, [{ x: -4, y: 99 }], 7)).not.toThrow();
   });
 
+  it('leaves a neighbouring tile from outside the set alone', () => {
+    const g = field(5, 5, 1);
+    g.data[1 * 5 + 2] = 99; // another tileset's tile above the painted cell
+    const changes = autotile(g, 1, cornerSet, [{ x: 2, y: 2 }], 2);
+    expect(changes.some((c) => c.x === 2 && c.y === 1)).toBe(false);
+  });
+
   it('a stroke is stable for a given seed', () => {
     const dup: WangSet = { ...cornerSet, wangtiles: [...cornerSet.wangtiles, { tileid: 20, wangid: cornerSet.wangtiles[15]!.wangid }] };
     const a = autotile(field(5, 5, 1), 1, dup, [{ x: 2, y: 2 }], 2, 7);
