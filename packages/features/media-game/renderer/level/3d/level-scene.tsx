@@ -7,6 +7,7 @@ import {
   BufferGeometry,
   Color,
   DirectionalLight,
+  HemisphereLight,
   Euler,
   Float32BufferAttribute,
   Fog,
@@ -47,7 +48,9 @@ import type { SceneExtras } from './level-extras';
 import type { GizmoPivot, GizmoSpace } from './level-view-store';
 import { nearestEuler, type GizmoChange, type GroupDelta, type GroupPivot, type WorldItem } from './level-world';
 import type { ModelCache } from './model-cache';
-import type { OptimisationPreset } from './optimisation';
+import { shadowsOn, type OptimisationPreset } from './optimisation';
+import type { SceneLighting } from './level-sky';
+import { applyLighting, createSkyDome, sunOffset } from './level-sky-lights';
 import type { SpatialGrid } from './spatial-grid';
 
 export const SCENE_BACKGROUND = '#1d1f24';
@@ -108,6 +111,10 @@ export type LevelSceneProps = {
   gizmo: TransformMode | null;
   snap: SnapSettings;
   preset: OptimisationPreset;
+  /** Phase 144 Theme C: the environment's sky, sun and hemisphere; null is the neutral editing light (Unlit). */
+  lighting?: SceneLighting | null;
+  /** Phase 144 Theme E: the sun's shadows, still clamped by the Optimisation preset. */
+  shadows?: boolean;
   placing: boolean;
   /** Phase 139 Theme H: a ground ring of `radius` metres; `move` is set by the ring and moves it (null hides it). */
   brush?: { radius: number; move: MutableRefObject<((at: [number, number] | null) => void) | null> } | undefined;
@@ -260,6 +267,13 @@ export function LevelScene(props: LevelSceneProps) {
     light.shadow.mapSize.set(2048, 2048);
     return light;
   }, []);
+  const hemi = useMemo(() => new HemisphereLight('#dfe7f5', '#3a3326', 0.9), []);
+  const dome = useMemo(() => createSkyDome(), []);
+  const background = useMemo(() => new Color(SCENE_BACKGROUND), []);
+  const lighting = props.lighting ?? null;
+  const lightingRef = useRef(lighting);
+  lightingRef.current = lighting;
+  const castShadows = shadowsOn(preset, props.shadows ?? true);
   const tilesGroup = useRef<Group>(null);
   const relief = props.relief;
   const heightAt = useMemo(() => (relief ? relief.heightAt : () => props.ground), [relief, props.ground]);
@@ -413,20 +427,26 @@ export function LevelScene(props: LevelSceneProps) {
     setDpr(Math.min(preset.pixelRatio, Math.max(0.5, window.devicePixelRatio || 1)));
   }, [preset.pixelRatio, setDpr]);
   useEffect(() => {
-    if (gl.shadowMap.enabled === preset.shadows) return;
-    gl.shadowMap.enabled = preset.shadows;
+    if (gl.shadowMap.enabled === castShadows) return;
+    gl.shadowMap.enabled = castShadows;
     scene.traverse((o) => {
       const mesh = o as Mesh;
       if (mesh.isMesh) for (const mat of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as Material[]) mat.needsUpdate = true;
     });
     invalidate();
-  }, [preset.shadows, gl, scene, invalidate]);
+  }, [castShadows, gl, scene, invalidate]);
   useEffect(() => {
     scene.fog = new Fog(SCENE_BACKGROUND, 1e6, 1e6 + 1);
     return () => {
       scene.fog = null;
     };
   }, [scene]);
+  // Phase 144 Theme C: the environment lights the scene; Unlit (null) restores the neutral editing light.
+  useEffect(() => {
+    scene.background = background;
+    applyLighting({ hemi, sun, dome, fog: scene.fog as Fog | null, background }, lighting);
+    invalidate();
+  }, [lighting, scene, hemi, sun, dome, background, invalidate]);
   useEffect(
     () => () => {
       for (const { object } of clones.current.values()) object.removeFromParent();
@@ -590,10 +610,12 @@ export function LevelScene(props: LevelSceneProps) {
         child.visible = tile ? terrainSpan > 0 || tileInReach(tile, focus, reach) : false;
       });
       if (grids.length > 1) grids[0]!.visible = distance - offset < fineGridReach;
-      sun.position.set(target.x + 40, target.y + 80, target.z + 30);
+      const [sx, sy, sz] = sunOffset(lightingRef.current);
+      sun.position.set(target.x + sx, target.y + sy, target.z + sz);
+      dome.position.copy(camera.position);
       sun.target.position.copy(target);
       sun.target.updateMatrixWorld();
-      sun.castShadow = preset.shadows;
+      sun.castShadow = castShadows;
       const half = Math.min(preset.drawDistance, 120) / 2;
       Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: 400 });
       sun.shadow.camera.updateProjectionMatrix();
@@ -642,9 +664,9 @@ export function LevelScene(props: LevelSceneProps) {
 
   return (
     <>
-      <color attach="background" args={[SCENE_BACKGROUND]} />
       <PerspectiveCamera makeDefault fov={props.initialPose.fov} near={0.1} far={5000} />
-      <hemisphereLight args={['#dfe7f5', '#3a3326', 0.9]} />
+      <primitive object={hemi} />
+      <primitive object={dome} />
       <ambientLight intensity={0.25} />
       <primitive object={sun} />
       <primitive object={sun.target} />

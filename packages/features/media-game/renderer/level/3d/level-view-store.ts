@@ -37,6 +37,12 @@ type State = {
   /** Phase 141 Theme E: the Floorplan's hillshade under the grid. On by default. */
   hillshade: boolean;
   setHillshade: (on: boolean) => void;
+  /** Phase 144 Theme C: light the 3D view from the level's environment (sky, sun, fog colour). Off is the neutral editing light. */
+  lit: boolean;
+  setLit: (on: boolean) => void;
+  /** Phase 144 Theme E: the sun's shadows in the 3D view; the Optimisation preset can still turn them off. */
+  shadows: boolean;
+  setShadows: (on: boolean) => void;
   setSnap: (snap: Partial<LevelSnap>) => void;
   setPivot: (pivot: GizmoPivot) => void;
   setSpace: (space: GizmoSpace) => void;
@@ -61,6 +67,10 @@ export const useLevelViewStore = create<State>()(
       setConform: (conform) => set({ conform }),
       hillshade: true,
       setHillshade: (hillshade) => set({ hillshade }),
+      lit: true,
+      setLit: (lit) => set({ lit }),
+      shadows: true,
+      setShadows: (shadows) => set({ shadows }),
       setSnap: (snap) => set((s) => ({ snap: sanitiseSnap({ ...s.snap, ...snap }) })),
       setPivot: (pivot) => set({ pivot }),
       setSpace: (space) => set({ space }),
@@ -72,7 +82,7 @@ export const useLevelViewStore = create<State>()(
     {
       name: 'midnite-studio.level-view',
       version: 1,
-      partialize: (s) => ({ modeByGame: s.modeByGame, optimisation: s.optimisation, stats: s.stats, snap: s.snap, pivot: s.pivot, space: s.space, overlays: s.overlays, conform: s.conform, hillshade: s.hillshade }),
+      partialize: (s) => ({ modeByGame: s.modeByGame, optimisation: s.optimisation, stats: s.stats, snap: s.snap, pivot: s.pivot, space: s.space, overlays: s.overlays, conform: s.conform, hillshade: s.hillshade, lit: s.lit, shadows: s.shadows }),
       // A hand-edited or older payload never breaks the editor: anything unexpected falls back to the default.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
@@ -80,7 +90,7 @@ export const useLevelViewStore = create<State>()(
         if (p.modeByGame && typeof p.modeByGame === 'object') {
           for (const [id, mode] of Object.entries(p.modeByGame)) if (mode === 'plan' || mode === '3d') modes[id] = mode;
         }
-        return { ...current, modeByGame: modes, optimisation: presetFor(typeof p.optimisation === 'number' ? p.optimisation : DEFAULT_OPTIMISATION).step, stats: p.stats === true, snap: sanitiseSnap(p.snap), pivot: p.pivot === 'centre' ? 'centre' : 'pivot', space: p.space === 'local' ? 'local' : 'world', overlays: sanitiseOverlays(p.overlays), conform: p.conform === true, hillshade: p.hillshade !== false };
+        return { ...current, modeByGame: modes, optimisation: presetFor(typeof p.optimisation === 'number' ? p.optimisation : DEFAULT_OPTIMISATION).step, stats: p.stats === true, snap: sanitiseSnap(p.snap), pivot: p.pivot === 'centre' ? 'centre' : 'pivot', space: p.space === 'local' ? 'local' : 'world', overlays: sanitiseOverlays(p.overlays), conform: p.conform === true, hillshade: p.hillshade !== false, lit: p.lit !== false, shadows: p.shadows !== false };
       },
     },
   ),
