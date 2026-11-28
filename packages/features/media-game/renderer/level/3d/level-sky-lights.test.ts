@@ -3,7 +3,7 @@ import { Color, DirectionalLight, Fog, HemisphereLight, Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { lightingFor } from './level-sky';
-import { applyLighting, createSkyDome, NEUTRAL, sunOffset } from './level-sky-lights';
+import { applyLevelLights, applyLighting, createSkyDome, NEUTRAL, sunOffset } from './level-sky-lights';
 
 const rig = () => {
   const scene = new Scene();
@@ -44,5 +44,26 @@ describe('shadows (Phase 144 Theme E)', () => {
     expect(shadowsOn(presetFor(1), true)).toBe(true);
     expect(shadowsOn(presetFor(1), false)).toBe(false);
     expect(shadowsOn(presetFor(4), true)).toBe(false);
+  });
+});
+
+describe('level lights (Phase 144 Theme D)', () => {
+  it('D2 with 20 lights and maxLights 8, 8 real lights are visible in the scene graph', async () => {
+    const { PointLight } = await import('three');
+    const { cull } = await import('./level-cull');
+    const { SpatialGrid } = await import('./spatial-grid');
+    const { presetFor } = await import('./optimisation');
+    const items = Array.from({ length: 20 }, (_, i) => ({
+      index: i, sel: { layerId: 1, objectId: i + 1 }, kind: 'point' as const, type: 'light', position: [i, 0, 0] as [number, number, number], yaw: 0, pitch: 0, roll: 0, scale: 1,
+      size: [1, 1, 1] as [number, number, number], model: null, grounded: true, bounds: { minX: i - 1, minZ: -1, maxX: i + 1, maxZ: 1 },
+      light: { intensity: 1, range: 5, color: '#ffffff' },
+    }));
+    const preset = { ...presetFor(1), maxLights: 8 };
+    const scene = new Scene();
+    const pool = Array.from({ length: 16 }, () => new PointLight('#ffffff', 0, 10, 2));
+    scene.add(...pool);
+    const result = cull({ items: items as never, grid: new SpatialGrid(items as never), preset, focus: [0, 0, 0], camera: [0, 5, 5], offset: 0, fovDeg: 50, viewportHeight: 800, inFrustum: () => true } as never);
+    applyLevelLights(pool, items as never, result.lights, preset.maxLights);
+    expect(pool.filter((l) => l.visible)).toHaveLength(8);
   });
 });

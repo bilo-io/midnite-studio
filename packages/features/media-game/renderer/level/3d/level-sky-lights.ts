@@ -1,8 +1,9 @@
 // Applies a `SceneLighting` to the editor's lights and sky dome (Phase 144 Theme C). Plain three, so a node test can
 // build a scene and read the graph back; `null` is the neutral editing light (the "Unlit" view).
-import { BackSide, Color, DirectionalLight, Fog, HemisphereLight, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import { BackSide, Color, DirectionalLight, Fog, HemisphereLight, Mesh, ShaderMaterial, SphereGeometry, Vector3, type PointLight } from 'three';
 
 import type { SceneLighting } from './level-sky';
+import type { WorldItem } from './level-world';
 
 export const NEUTRAL = { hemiSky: '#dfe7f5', hemiGround: '#3a3326', hemiIntensity: 0.9, sunColour: '#ffffff', sunIntensity: 1.4, background: '#1d1f24' } as const;
 /** The neutral sun's offset from the focus, in metres. */
@@ -87,4 +88,22 @@ export function applyLighting(t: LightingTargets, lighting: SceneLighting | null
 /** Where the sun sits for a focus: along its direction when lit, the fixed neutral offset otherwise. */
 export function sunOffset(lighting: SceneLighting | null, distance = 100): [number, number, number] {
   return lighting ? [lighting.sunDir[0] * distance, lighting.sunDir[1] * distance, lighting.sunDir[2] * distance] : [...NEUTRAL_SUN];
+}
+
+const cssColour = (c: string): string => (/^#[0-9a-f]{8}$/i.test(c) ? `#${c.slice(3)}` : c);
+
+/** Lights the pooled point lights from the nearest level lights, at most `max` (the preset's `maxLights`); the rest are hidden. */
+export function applyLevelLights(pool: readonly PointLight[], items: readonly WorldItem[], nearest: readonly number[], max: number): void {
+  pool.forEach((light, i) => {
+    const item = i < max ? items[nearest[i] ?? -1] : undefined;
+    if (!item?.light) {
+      light.visible = false;
+      return;
+    }
+    light.visible = true;
+    light.position.set(item.position[0], item.position[1] + item.size[1], item.position[2]);
+    light.color.set(cssColour(item.light.color));
+    light.intensity = item.light.intensity * 20;
+    light.distance = item.light.range;
+  });
 }

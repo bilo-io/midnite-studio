@@ -7,7 +7,7 @@ import { LuActivity, LuBox, LuCrosshair, LuGlobe, LuGroup, LuMountain, LuSun, Lu
 import type { Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-import { addObject, addSelected, bakeGroundHeight, dropToGround, select, setActiveLayer, setOptionalNumber, toggleSelected, type EditLevel, type EditSelection, type EditState, type ObjectRef, type PlanPoint, type PlanRect } from '../level-edit-model';
+import { addObject, addSelected, bakeGroundHeight, beginStroke, endStroke, dropToGround, select, setActiveLayer, setOptionalNumber, toggleSelected, type EditLevel, type EditSelection, type EditState, type ObjectRef, type PlanPoint, type PlanRect } from '../level-edit-model';
 import { cameraPosition, orbitPose, planPose, type CameraPose } from './camera-transition';
 import { boxCentre, capturePose, framingSpan, levelWorldBox, type WorldBox } from './level-capture-pose';
 import { pixelsToPng } from './level-capture';
@@ -571,6 +571,13 @@ export default function Level3dView(props: Level3dViewProps) {
               const added = addObject(setActiveLayer(s, layer), layer, { type: props.entityName, x: at.x, y: at.y });
               return drop !== under && added.selection ? setOptionalNumber(added, added.selection, 'elevation', String(drop)) : added;
             });
+          }}
+          onLightRange={(i, range, phase) => {
+            const it = items[i];
+            if (!it) return;
+            if (phase === 'down') update(beginStroke);
+            else if (phase === 'move') update((s) => setOptionalNumber(s, it.sel, 'range', String(range)));
+            else update(endStroke);
           }}
           onGizmoEnd={(change: GizmoChange, inverted: boolean) => {
             const sel = props.selection;
