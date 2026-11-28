@@ -51,9 +51,9 @@ describe('diffLevels (Phase 145 Theme A)', () => {
   });
 
   it('reports map property and link changes, and survives non-levels', () => {
-    const d = diffLevels(level([obj(1, {}, [{ name: 'midnite.link', value: '2' }])], { properties: [{ name: 'midnite.sky', value: 'day' }] }), level([obj(1, {}, [{ name: 'midnite.link', value: '3' }])], { properties: [{ name: 'midnite.sky', value: 'night' }] }));
+    const d = diffLevels(level([obj(1, {}, [{ name: 'patrol', type: 'object', value: 2 }, { name: 'speed', type: 'float', value: 1 }])], { properties: [{ name: 'midnite.sky', value: 'day' }] }), level([obj(1, {}, [{ name: 'patrol', type: 'object', value: 3 }, { name: 'speed', type: 'float', value: 1 }])], { properties: [{ name: 'midnite.sky', value: 'night' }] }));
     expect(d.properties).toEqual([{ field: 'midnite.sky', from: 'day', to: 'night' }]);
-    expect(d.links).toEqual([{ id: 1, name: 'midnite.link', layer: 'Objects', from: '2', to: '3' }]);
+    expect(d.links).toEqual([{ id: 1, name: 'patrol', layer: 'Objects', from: 2, to: 3 }]);
     expect(d.objects.changed).toEqual([]);
     expect(diffLevels(null, 'x').summary).toBe('No changes');
   });

@@ -29,8 +29,12 @@ const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
-/** Link properties (Phase 142 Theme C): a property named `link`, `links` or `midnite.link…`. */
-const isLinkProp = (name: string): boolean => /^(midnite\.)?links?(\.|$)/i.test(name);
+/** Link properties (Phase 142 Theme C): Tiled `object` properties, whatever their name. */
+function linkNames(...lists: unknown[]): Set<string> {
+  const out = new Set<string>();
+  for (const value of lists) if (Array.isArray(value)) for (const p of value) if (isRec(p) && p.type === 'object' && typeof p.name === 'string') out.add(p.name);
+  return out;
+}
 
 function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -124,14 +128,15 @@ export function diffLevels(a: unknown, b: unknown): LevelDiff {
     if (was === undefined && now !== undefined) added.push(ref(id, now));
     else if (was !== undefined && now === undefined) removed.push(ref(id, was));
     else if (was !== undefined && now !== undefined) {
+      const linkKeys = linkNames(was.obj.properties, now.obj.properties);
       const fields = [
         ...recordDeltas(was.obj, now.obj, '', (n) => OBJECT_SKIP.has(n)),
-        ...recordDeltas(propRecord(was.obj.properties), propRecord(now.obj.properties), 'properties.', isLinkProp),
+        ...recordDeltas(propRecord(was.obj.properties), propRecord(now.obj.properties), 'properties.', (n) => linkKeys.has(n)),
       ];
       if (was.layer !== now.layer) fields.push({ field: 'layer', from: was.layer, to: now.layer });
       const wasLinks = propRecord(was.obj.properties);
       const nowLinks = propRecord(now.obj.properties);
-      for (const d of recordDeltas(wasLinks, nowLinks, '', (n) => !isLinkProp(n))) links.push({ id, name: d.field, layer: now.layer, from: d.from, to: d.to });
+      for (const d of recordDeltas(wasLinks, nowLinks, '', (n) => !linkKeys.has(n))) links.push({ id, name: d.field, layer: now.layer, from: d.from, to: d.to });
       const dx = num(was.obj.x) !== num(now.obj.x);
       const dy = num(was.obj.y) !== num(now.obj.y);
       if (fields.length > 0) {
