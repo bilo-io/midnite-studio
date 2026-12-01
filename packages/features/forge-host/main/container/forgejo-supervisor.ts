@@ -32,7 +32,7 @@ import {
  * network.
  *
  * `start` and `stop` never throw and are serialised: a stop issued mid-start runs after the start
- * settles. The state is a zod-validated {@link ForgeHostStatus} a renderer can poll.
+ * settles. The state is a zod-validated {@link ForgejoStatus} a renderer can poll.
  */
 
 export const ForgeHostStateSchema = z.enum([
@@ -50,7 +50,7 @@ export const ForgeHostStateSchema = z.enum([
 ]);
 export type ForgeHostState = z.infer<typeof ForgeHostStateSchema>;
 
-export const ForgeHostStatusSchema = z.object({
+export const ForgejoStatusSchema = z.object({
   state: ForgeHostStateSchema,
   runtime: RuntimeDetectionSchema.nullable(),
   /** The forge's URL while it is running, else null. */
@@ -61,7 +61,7 @@ export const ForgeHostStatusSchema = z.object({
   message: z.string().nullable(),
   updatedAt: z.number(),
 });
-export type ForgeHostStatus = z.infer<typeof ForgeHostStatusSchema>;
+export type ForgejoStatus = z.infer<typeof ForgejoStatusSchema>;
 
 export type HealthFetch = (url: string, init: { signal: AbortSignal }) => Promise<{ status: number }>;
 
@@ -83,11 +83,11 @@ export type ForgejoSupervisorOptions = {
   healthIntervalMs?: number;
   /** One line per lifecycle step. Never receives a secret, a token or the CLI's stdout. */
   log?: (line: string) => void;
-  onStatus?: (status: ForgeHostStatus) => void;
+  onStatus?: (status: ForgejoStatus) => void;
 };
 
 export interface ForgejoSupervisor {
-  status(): ForgeHostStatus;
+  status(): ForgejoStatus;
   start(): Promise<GitOpResult>;
   stop(): Promise<GitOpResult>;
   /** One `/api/healthz` probe of a running forge, for a periodic check. */
@@ -113,12 +113,12 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
   const log = options.log ?? (() => undefined);
   const healthUrl = `${forgeUrl(port)}api/healthz`;
 
-  let status: ForgeHostStatus = { state: 'idle', runtime: null, url: null, image, message: null, updatedAt: now() };
+  let status: ForgejoStatus = { state: 'idle', runtime: null, url: null, image, message: null, updatedAt: now() };
   let runtime: ContainerRuntime | null = null;
   let queue: Promise<unknown> = Promise.resolve();
 
-  const set = (patch: Partial<Omit<ForgeHostStatus, 'updatedAt' | 'image'>>): void => {
-    status = ForgeHostStatusSchema.parse({ ...status, ...patch, updatedAt: now() });
+  const set = (patch: Partial<Omit<ForgejoStatus, 'updatedAt' | 'image'>>): void => {
+    status = ForgejoStatusSchema.parse({ ...status, ...patch, updatedAt: now() });
     options.onStatus?.(status);
   };
 

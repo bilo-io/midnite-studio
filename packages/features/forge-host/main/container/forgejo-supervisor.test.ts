@@ -5,7 +5,7 @@ import { fakeExec, out, type ExecCall } from './fake-exec.test-helper';
 import { fakeVault } from './fake-vault.test-helper';
 import { FORGE_IMAGES, imageReference } from './forge-images';
 import { forgeAccountKey } from './forgejo-config';
-import { createForgejoSupervisor, ForgeHostStatusSchema, type ForgejoSupervisorOptions } from './forgejo-supervisor';
+import { createForgejoSupervisor, ForgejoStatusSchema, type ForgejoSupervisorOptions } from './forgejo-supervisor';
 
 const TOKEN = 'a'.repeat(40);
 const IMAGE = imageReference(FORGE_IMAGES.forgejo);
@@ -86,7 +86,7 @@ describe('Forgejo supervisor', () => {
     expect(vault.entries.get(`forge-accounts:${forgeAccountKey(3939)}`)).toBe(TOKEN);
     expect(states).toEqual(['detecting', 'detecting', 'pulling', 'starting', 'bootstrapping', 'running']);
     const status = supervisor.status();
-    expect(ForgeHostStatusSchema.parse(status)).toMatchObject({ state: 'running', url: 'http://127.0.0.1:3939/', image: IMAGE });
+    expect(ForgejoStatusSchema.parse(status)).toMatchObject({ state: 'running', url: 'http://127.0.0.1:3939/', image: IMAGE });
     expect(status.runtime?.selected).toBe('docker');
   });
 
