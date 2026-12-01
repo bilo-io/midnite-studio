@@ -1,7 +1,16 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { Forge, ForgeComment, ForgeIssue, ForgeIssueCreateResult, ForgeIssuesResult, ForgeWriteResult, ForgeHostReplayReport } from '@midnite/studio-shared';
+import {
+  FORGE_HOST_REPLAY_LOSSES,
+  type Forge,
+  type ForgeComment,
+  type ForgeHostReplayReport,
+  type ForgeIssue,
+  type ForgeIssueCreateResult,
+  type ForgeIssuesResult,
+  type ForgeWriteResult,
+} from '@midnite/studio-shared';
 
 import { readManifest, verifyManifest } from './mirror-manifest';
 
@@ -26,15 +35,7 @@ export type FailoverWriteAdapter = {
 export type FailoverTarget = { forge: Forge; adapter: FailoverWriteAdapter };
 
 /** What a re-creation can never carry. Stated, not discovered: shown on the dashboard beside every result. */
-export const FAILOVER_LOSSES: readonly string[] = [
-  'Authors: everything is created by the account used for the restore; the original author is named in the text only.',
-  'Timestamps: created and updated times are the restore time; the original date is in the text.',
-  'Issue bodies: the mirror exports titles, state, labels and milestones, not the opening text, so a re-created issue holds a header and its comments only.',
-  'Labels, milestones, assignees: named in the header, not applied.',
-  'Pull requests, reviews and inline review threads: not re-created. They stay readable in the mirror’s metadata files.',
-  'Reactions, releases and their assets, projects, wikis, webhooks, secrets and CI history: not re-created.',
-  'Numbers: issues are numbered by the new remote, so #12 may become #3; the number map says which is which.',
-];
+export const FAILOVER_LOSSES: readonly string[] = FORGE_HOST_REPLAY_LOSSES;
 
 const MAX_PROBLEMS = 20;
 const LIMIT_PROBE = 1;

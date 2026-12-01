@@ -264,3 +264,17 @@ export type ForgeHostReplayReport = {
   /** What the re-creation cannot restore, stated every time. */
   losses: string[];
 };
+
+/**
+ * What a metadata re-creation can never carry (Theme G). One list, read by main (it returns it with every
+ * report), the confirm and the runbook, so the three cannot drift apart.
+ */
+export const FORGE_HOST_REPLAY_LOSSES: readonly string[] = [
+  'Authors: everything is created by the account used for the restore; the original author is named in the text only.',
+  'Timestamps: created and updated times are the restore time; the original date is in the text.',
+  'Issue bodies: the mirror exports titles, state, labels and milestones, not the opening text, so a re-created issue holds a header and its comments only.',
+  'Labels, milestones, assignees: named in the header, not applied.',
+  'Pull requests, reviews and inline review threads: not re-created. They stay readable in the mirror’s metadata files.',
+  'Reactions, releases and their assets, projects, wikis, webhooks, secrets and CI history: not re-created.',
+  'Numbers: issues are numbered by the new remote, so #12 may become #3; the number map says which is which.',
+];
