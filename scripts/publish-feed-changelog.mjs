@@ -165,6 +165,7 @@ export const CHANGELOG_TITLES = {
   agents: 'Midnite Agents',
   browser: 'Midnite Browser',
   gamer: 'Midnite Gamer',
+  git: 'Midnite Git',
   health: 'Midnite Health',
   media: 'Midnite Media',
   mind: 'Midnite Mind',

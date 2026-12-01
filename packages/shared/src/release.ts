@@ -26,6 +26,7 @@ export const CHANGELOG_APP_IDS = [
   'agents',
   'browser',
   'gamer',
+  'git',
   'health',
   'media',
   'mind',

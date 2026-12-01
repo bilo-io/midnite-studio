@@ -69,6 +69,10 @@ const STUDIO_MAIN_ENTRY = 'apps/studio/entry/main.ts';
 const MODULE_RENDERER = 'packages/modules/coder/renderer/coder-view.tsx';
 const MODULE_MAIN = 'packages/modules/coder/main/index.ts';
 const MODULE_MANIFEST = 'packages/modules/coder/manifest.ts';
+// Phase 119 Theme C: forge-host gains a renderer half, and Midnite Git (apps/git) composes it.
+const FORGE_HOST_RENDERER = 'packages/features/forge-host/renderer/views/dashboard-view.tsx';
+const FORGE_HOST_MAIN = 'packages/features/forge-host/main/host-main.ts';
+const GIT_APP = 'apps/git/src/host-app.tsx';
 
 /** [description, file, import specifier, substring the firing message must contain] */
 // Phase 146 Theme B7 — apps/mobile is off the Studio graph (its own eslint block).
@@ -156,6 +160,12 @@ const REJECTED = [
   ['a feature renderer imports its own main half', FEATURE_RENDERER, '../main/index', 'never imports its own main half'],
   ['a feature renderer imports git-engine (renderer rules apply)', FEATURE_RENDERER, '@midnite/studio-git-engine', ''],
   ['a feature main half imports electron', FEATURE_MAIN, 'electron', 'FeatureMainContext'],
+  ['forge-host renderer imports the forge feature', FORGE_HOST_RENDERER, '@midnite/studio-feature-forge/renderer', 'never imports another feature'],
+  ["forge-host's main half imports the forge feature", FORGE_HOST_MAIN, '@midnite/studio-feature-forge/main', 'never imports another feature'],
+  ["forge-host's main half imports electron", FORGE_HOST_MAIN, 'electron', 'FeatureMainContext'],
+  ['forge-host renderer imports an app', FORGE_HOST_RENDERER, '@midnite/studio-app/store/ui-store', 'Nothing below an app imports one'],
+  ['Midnite Git imports another app', GIT_APP, '@midnite/studio-app', 'An app never imports another app'],
+  ["Midnite Git's renderer imports forge-host's main half", GIT_APP, '@midnite/studio-feature-forge-host/main', "feature's main half runs in the main process"],
   ['a feature main half imports an app', FEATURE_MAIN, '@midnite/studio-app', 'Nothing below an app imports one'],
   ['a feature main half imports another feature', FEATURE_MAIN, '@midnite/studio-feature-notes/main', 'never imports another feature'],
   ['a feature main half imports the frame', FEATURE_MAIN, '@midnite/studio-frame', 'no renderer'],
@@ -249,6 +259,9 @@ const ALLOWED = [
   ['an app imports a feature renderer half', APP, '@midnite/studio-feature-optimizer/renderer'],
   ['an app imports the frame', APP, '@midnite/studio-frame'],
   ['a suite app imports the frame', SUITE_APP, '@midnite/studio-frame'],
+  ['forge-host renderer imports the frame', FORGE_HOST_RENDERER, '@midnite/studio-frame'],
+  ['Midnite Git imports the frame', GIT_APP, '@midnite/studio-frame'],
+  ["Midnite Git imports forge-host's renderer half", GIT_APP, '@midnite/studio-feature-forge-host/renderer'],
   ['a suite app imports a feature renderer half', SUITE_APP, '@midnite/studio-feature-optimizer/renderer'],
   ['a suite app imports shared', SUITE_APP, '@midnite/studio-shared'],
   ["an app's composition test imports a feature's testing entry", APP_TEST, '@midnite/studio-feature-optimizer/renderer/testing'],
