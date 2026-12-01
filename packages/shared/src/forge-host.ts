@@ -75,6 +75,11 @@ const storageAbsolutePath = z.string().min(1).max(1024).refine((p) => p.startsWi
 export const StorageSettingsSchema = z.object({
   root: storageAbsolutePath.optional(),
   volumes: z.partialRecord(StorageCategorySchema, storageAbsolutePath).optional(),
+  /**
+   * Space watch (Theme J.5): below this many free bytes on a category's volume, mirrors pause and new LFS uploads
+   * are refused. Absent: no threshold (nothing pauses), as before this theme.
+   */
+  minFreeBytes: z.number().int().positive().optional(),
 });
 export type StorageSettings = z.infer<typeof StorageSettingsSchema>;
 
@@ -187,6 +192,49 @@ export const ForgeHostStorageRootSchema = z.object({
   truncated: z.boolean(),
 });
 
+/** What a volume check found for a folder (Theme J.2): `df` for the mount and space, `diskutil info` for the rest. */
+export const StorageVolumeInfoSchema = z.object({
+  path: z.string(),
+  /** The folder actually checked: `path`, or its nearest existing parent when `path` does not exist yet. */
+  checkedPath: z.string(),
+  mountPoint: z.string().nullable(),
+  /** The volume the folder belongs on is mounted. */
+  online: z.boolean(),
+  /** `diskutil`'s personality (`APFS`, `ExFAT`, …) or `df`'s type; null when unknown. */
+  fileSystem: z.string().nullable(),
+  freeBytes: z.number().int().nonnegative().nullable(),
+  totalBytes: z.number().int().nonnegative().nullable(),
+  removable: z.boolean().nullable(),
+  internal: z.boolean().nullable(),
+  network: z.boolean(),
+  /** False on exFAT/FAT/NTFS: the 0600/0700 guarantees cannot hold there. Null when unknown. */
+  posixPermissions: z.boolean().nullable(),
+  /** One plain sentence each. */
+  warnings: z.array(z.string()),
+  /** Set when this folder must not be used for the category asked about (a network share for the forge). */
+  refused: z.string().optional(),
+});
+export type StorageVolumeInfo = z.infer<typeof StorageVolumeInfoSchema>;
+
+/** One storage category on the dashboard (Theme J.3/J.5). */
+export const StorageCategoryStatusSchema = z.object({
+  category: StorageCategorySchema,
+  path: z.string(),
+  /** On a folder of its own rather than under the root. */
+  ownVolume: z.boolean(),
+  /** False: its volume is not mounted (`volume offline`). */
+  online: z.boolean(),
+  freeBytes: z.number().int().nonnegative().nullable(),
+  /** `null`: the folder does not exist yet (or is offline). */
+  bytes: z.number().int().nonnegative().nullable(),
+  truncated: z.boolean(),
+  /** Growth over the last seven days of samples; null with no older sample. */
+  growthBytes: z.number().int().nullable(),
+  /** Free space is below `storage.minFreeBytes`. */
+  low: z.boolean(),
+});
+export type StorageCategoryStatus = z.infer<typeof StorageCategoryStatusSchema>;
+
 /** One mirror's drill outcome: cloned from the bare mirror, `git fsck`, and the manifest checked. */
 export const ForgeHostDrillResultSchema = z.object({
   key: z.string(),
@@ -216,7 +264,13 @@ export const ForgeHostStatusSchema = z.object({
   forge: ForgeHostForgeStatusSchema,
   runners: ForgeHostRunnersStatusSchema,
   mirrors: ForgeHostMirrorsStatusSchema,
-  storage: z.object({ roots: z.array(ForgeHostStorageRootSchema) }),
+  storage: z.object({
+    roots: z.array(ForgeHostStorageRootSchema),
+    /** Per category (Theme J): where it lives, whether its volume is mounted, space and growth. */
+    categories: z.array(StorageCategoryStatusSchema).optional(),
+    /** Why mirrors (and LFS uploads) are paused right now — a volume offline or space low; absent: not paused. */
+    paused: z.string().optional(),
+  }),
   /** The restore drill (Theme G). Absent from a host that runs none. */
   drill: ForgeHostDrillStatusSchema.optional(),
 });
