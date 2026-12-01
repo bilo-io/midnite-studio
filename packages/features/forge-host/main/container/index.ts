@@ -6,3 +6,5 @@ export * from './forgejo-config';
 export * from './forgejo-secrets';
 export * from './forgejo-supervisor';
 export * from './forgejo-upgrade';
+export * from './forgejo-settings';
+export * from './forgejo-lifecycle';
