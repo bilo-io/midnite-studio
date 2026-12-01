@@ -81,12 +81,20 @@ export function forgejoContainerSpec(options: {
   root: string;
   port: number;
   secrets: ForgejoSecrets;
+  /**
+   * LFS objects on a volume of their own (Theme J): mounted over the image's `data/lfs`, so Forgejo's `[lfs] PATH`
+   * is unchanged. Absent: the objects stay under `root`, as before.
+   */
+  lfsHostPath?: string;
 }): ContainerSpec {
   return {
     name: FORGE_CONTAINER_NAME,
     image: options.image,
     ports: [{ host: '127.0.0.1', hostPort: options.port, containerPort: CONTAINER_HTTP_PORT }],
-    mounts: [{ hostPath: options.root, containerPath: CONTAINER_DATA }],
+    mounts: [
+      { hostPath: options.root, containerPath: CONTAINER_DATA },
+      ...(options.lfsHostPath ? [{ hostPath: options.lfsHostPath, containerPath: `${CONTAINER_DATA}/data/lfs` }] : []),
+    ],
     env: forgejoEnvironment({ port: options.port, secrets: options.secrets }),
   };
 }

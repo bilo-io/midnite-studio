@@ -59,11 +59,32 @@ export const FORGE_HOST_DRILL_CADENCES = ['weekly', 'monthly', 'off'] as const;
 export const ForgeHostDrillCadenceSchema = z.enum(FORGE_HOST_DRILL_CADENCES);
 export type ForgeHostDrillCadence = z.infer<typeof ForgeHostDrillCadenceSchema>;
 
+/** The storage categories that live under the storage root (Phase 119 Theme J). */
+export const STORAGE_CATEGORIES = ['mirrors', 'forge', 'lfs', 'runner'] as const;
+export const StorageCategorySchema = z.enum(STORAGE_CATEGORIES);
+export type StorageCategory = z.infer<typeof StorageCategorySchema>;
+
+const storageAbsolutePath = z.string().min(1).max(1024).refine((p) => p.startsWith('/') && !p.split('/').includes('..'), {
+  message: 'must be an absolute path without ..',
+});
+
+/**
+ * Where Midnite Git keeps its data (Phase 119 Theme J). Absent, or `root` absent: `~/Midnite/Git`, exactly the
+ * paths every install used before. A category with its own volume overrides `<root>/<category>`.
+ */
+export const StorageSettingsSchema = z.object({
+  root: storageAbsolutePath.optional(),
+  volumes: z.partialRecord(StorageCategorySchema, storageAbsolutePath).optional(),
+});
+export type StorageSettings = z.infer<typeof StorageSettingsSchema>;
+
 /** Midnite Git's host settings, shared by Studio and the git app (one forge per Mac). Later themes add fields. */
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
   /** The restore drill's cadence (Theme G). Absent reads as monthly. */
   drill: ForgeHostDrillCadenceSchema.optional(),
+  /** The storage root and per-category volumes (Theme J). Absent: today's `~/Midnite/Git` layout. */
+  storage: StorageSettingsSchema.optional(),
 });
 export type ForgeHostSettings = z.infer<typeof ForgeHostSettingsSchema>;
 

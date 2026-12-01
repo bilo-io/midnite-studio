@@ -20,3 +20,4 @@ export * from './drill-mirror';
 export * from './drill-host';
 export * from './failover-restore';
 export * from './failover-replay';
+export * from './storage';

@@ -9,7 +9,9 @@ import { defaultForgejoSettingsFile, forgejoSettingsStore } from './container/fo
 import { drillMirror } from './drill-mirror';
 import { loadMirrorConfig } from './mirror-config';
 import { isMirrorPresent } from './mirror-git';
-import { defaultMirrorRoot, mirrorPaths } from './mirror-layout';
+import { mirrorPaths } from './mirror-layout';
+import { storageMirrorRoot } from './storage/storage-layout';
+import { loadStorageLayout } from './storage/storage-settings';
 
 /** The drill's period per cadence; `off` has none. */
 export const DRILL_PERIOD_MS: Record<Exclude<ForgeHostDrillCadence, 'off'>, number> = {
@@ -79,7 +81,7 @@ export function createDrillHost(deps: DrillHostDeps) {
   async function runOnce(): Promise<ForgeHostDrillResult[]> {
     aborted = false;
     const config = await loadMirrorConfig(deps.configFile);
-    const root = config.root ?? defaultMirrorRoot(deps.home);
+    const root = storageMirrorRoot(config.root, await loadStorageLayout({ home: deps.home, settingsFile: deps.settingsFile }));
     const results: ForgeHostDrillResult[] = [];
     for (const repo of config.repos) {
       if (aborted) break;

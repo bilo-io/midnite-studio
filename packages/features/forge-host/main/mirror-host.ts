@@ -3,7 +3,9 @@ import type { Forge } from '@midnite/studio-shared';
 import { loadMirrorConfig, updateMirrorConfig, type MirrorConfig, type MirrorConfigRepo } from './mirror-config';
 import { createForgeMetadataSource, type ForgeReadAdapter } from './forge-metadata-source';
 import { remoteDefaultBranch } from './mirror-git';
-import { defaultMirrorRoot, mirrorPaths } from './mirror-layout';
+import { mirrorPaths } from './mirror-layout';
+import { storageMirrorRoot } from './storage/storage-layout';
+import { loadStorageLayout } from './storage/storage-settings';
 import type { MetadataSource } from './mirror-metadata';
 import { refreshMirror, type MirrorResult } from './mirror-refresh';
 import { createMirrorScheduler } from './mirror-scheduler';
@@ -68,7 +70,7 @@ export function createMirrorHost(deps: MirrorHostDeps) {
     },
     warn,
     refresh: async (repo: MirrorConfigRepo, config: MirrorConfig, signal: AbortSignal) => {
-      const root = config.root ?? defaultMirrorRoot(deps.home);
+      const root = storageMirrorRoot(config.root, await loadStorageLayout({ home: deps.home }));
       return refresh({ root, repo, url: repo.url, source: await sourceFor(repo, root, signal), signal });
     },
     now: deps.now,

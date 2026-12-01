@@ -45,6 +45,8 @@ export type RunnerSupervisorOptions = {
   fileExists?: (path: string) => Promise<boolean>;
   removeFile?: (path: string) => Promise<void>;
   root?: string;
+  /** The runner's folder now (Theme J), asked on every start; wins over `root`. */
+  resolveRoot?: () => Promise<string>;
   port?: number;
   image?: string;
   /** One line per step. Never a token. */
@@ -74,7 +76,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
   const fileExists = options.fileExists ?? ((p: string) => stat(p).then(() => true, () => false));
   const removeFile = options.removeFile ?? ((p: string) => rm(p, { force: true }));
   const port = options.port ?? DEFAULT_FORGE_PORT;
-  const root = options.root ?? defaultRunnerRoot(defaultForgeRoot());
+  let root = options.root ?? defaultRunnerRoot(defaultForgeRoot());
   const image = options.image ?? imageReference(FORGE_IMAGES.runner);
   const log = options.log ?? (() => undefined);
   const forgeBase = `http://127.0.0.1:${port}/`;
@@ -129,6 +131,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     }
 
     try {
+      if (options.resolveRoot) root = await options.resolveRoot();
       await ensureDir(root);
     } catch (error) {
       return fail(`Could not create ${root}: ${error instanceof Error ? error.message : String(error)}`);

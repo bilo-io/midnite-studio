@@ -25,7 +25,9 @@ import {
 import { failoverReplayMetadata, type FailoverTarget } from './failover-replay';
 import { failoverRestoreToUrl } from './failover-restore';
 import { loadMirrorConfig, updateMirrorConfig, type MirrorConfig, type MirrorConfigRepo } from './mirror-config';
-import { defaultMirrorRoot, isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
+import { isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
+import { storageMirrorRoot } from './storage/storage-layout';
+import { loadStorageLayout } from './storage/storage-settings';
 import { listRefs } from './mirror-git';
 import { liveMirrorLease } from './mirror-lease';
 import { buildPickerRows, parseRepoUrl, type ReachableGroup } from './mirror-picker';
@@ -166,7 +168,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
-  const root = config?.root ?? defaultMirrorRoot(services.home);
+  const root = storageMirrorRoot(config?.root, await loadStorageLayout({ home: services.home }));
   // A failed row read is an error on the forge row, never a failed dashboard.
   const forgeRows = services.forge
     ? await services.forge.rows().catch((e: unknown) => ({
@@ -192,7 +194,7 @@ async function picker(services: ForgeHostServices): Promise<ForgeHostPicker> {
   const config = await loadMirrorConfig(services.configFile);
   // A failed candidate listing still shows what is configured: the picker must never read as "nothing chosen".
   const candidates = await (services.candidates?.() ?? Promise.resolve<MirrorCandidates>({})).catch((): MirrorCandidates => ({}));
-  const root = config.root ?? defaultMirrorRoot(services.home);
+  const root = storageMirrorRoot(config.root, await loadStorageLayout({ home: services.home }));
   const rows = buildPickerRows({ config, open: candidates.open, reachable: candidates.reachable });
   // Which rows already have a mirror on disk — those can be deleted. Rows are pickable, so the paths are safe.
   const onDisk = await Promise.all(rows.map((row) => exists(mirrorPaths(root, row).bare)));
@@ -211,7 +213,7 @@ function repoOfKey(key: string): { host: string; owner: string; repo: string } {
 
 async function mirrorTarget(services: ForgeHostServices, key: string) {
   const config = await loadMirrorConfig(services.configFile);
-  const root = config.root ?? defaultMirrorRoot(services.home);
+  const root = storageMirrorRoot(config.root, await loadStorageLayout({ home: services.home }));
   const repo = repoOfKey(key);
   return { root, repo, key: mirrorKey(repo), paths: mirrorPaths(root, repo) }; // throws on an unsafe segment
 }

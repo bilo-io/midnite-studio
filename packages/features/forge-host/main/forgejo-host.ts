@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import { createForgejoLifecycle, type ForgejoLifecycle } from './container/forgejo-lifecycle';
 import { FORGE_ADMIN_LOGIN, forgeAccountKey, DEFAULT_FORGE_PORT } from './container/forgejo-config';
 import type { ForgeHostVault } from './container/forgejo-secrets';
@@ -7,6 +9,7 @@ import type { ContainerExec } from './container/exec-port';
 import { importMirrorsToForgejo } from './forgejo-import';
 import type { ForgeHostForgePort } from './host-main';
 import { createRunnerSupervisor, type RunnerSupervisor } from './runner/runner-supervisor';
+import { loadStorageLayout } from './storage/storage-settings';
 
 export type ForgejoHostOptions = {
   exec: ContainerExec;
@@ -54,8 +57,21 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
   const port = DEFAULT_FORGE_PORT;
   let runner: RunnerSupervisor | null = null;
   const follow = forgejoRunnerFollower((status) => runner?.syncWithForge(status));
-  const supervisor = createForgejoSupervisor({ exec: options.exec, vault: options.vault, port, log: options.log, onStatus: follow });
-  runner = createRunnerSupervisor({ exec: options.exec, vault: options.vault, forgeStatus: () => supervisor.status(), port, log: options.log });
+  // Theme J: the storage root is read on every start, so a changed root applies on the next one.
+  const layout = () => loadStorageLayout({ home: options.home });
+  const resolveStorage = async () => {
+    const at = await layout();
+    return { root: at.forge, ...(at.lfs !== join(at.forge, 'data', 'lfs') ? { lfs: at.lfs } : {}) };
+  };
+  const supervisor = createForgejoSupervisor({ exec: options.exec, vault: options.vault, port, log: options.log, onStatus: follow, resolveStorage });
+  runner = createRunnerSupervisor({
+    exec: options.exec,
+    vault: options.vault,
+    forgeStatus: () => supervisor.status(),
+    port,
+    log: options.log,
+    resolveRoot: async () => (await layout()).runner,
+  });
   const lifecycle = createForgejoLifecycle({
     supervisor,
     settings: forgejoSettingsStore(defaultForgejoSettingsFile(options.home)),
