@@ -28,9 +28,20 @@ export function createStudioForgejoHost(userData: string, vault: ForgeHostVault,
 }
 
 let current: ForgejoHost | null = null;
+let mounted = false;
 
-/** Studio's forge once main has composed it (after the vault), else null — for whoever registers `forgeHostMain`. */
-export const studioForgejoHost = (): ForgejoHost | null => current;
+/**
+ * Studio's forge once main has composed it (after the vault), else null — for whoever registers `forgeHostMain`
+ * in Studio, which passes `port` as `forge` and `runners` as `runners`. Taking it marks the forge as having a
+ * screen: until something does, Studio never launches a container the user could not see or stop.
+ */
+export function mountStudioForgejoHost(): ForgejoHost | null {
+  if (current !== null) mounted = true;
+  return current;
+}
+
+/** Whether Studio shows the forge anywhere (its dashboard is mounted), so a launch start is allowed. */
+export const studioForgeMounted = (): boolean => mounted;
 
 /** `host.quit()`, bounded: a hung runtime CLI must not hold the app open. Never rejects. */
 export function forgeQuitWithin(host: Pick<ForgejoHost, 'quit'>, ms: number = FORGE_QUIT_BUDGET_MS): Promise<void> {

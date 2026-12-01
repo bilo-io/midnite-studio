@@ -66,10 +66,9 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     lifecycle,
     runners: runner as RunnerSupervisor,
     async quit() {
-      const owned = supervisor.status().owned;
-      await lifecycle.quit().catch(() => undefined);
+      const stopped = await lifecycle.quit().catch(() => false);
       // The forge went down with this app: wait for its runner too (the sync above only queued the stop).
-      if (owned && supervisor.status().state !== 'running') await (runner as RunnerSupervisor).stop().catch(() => undefined);
+      if (stopped) await (runner as RunnerSupervisor).stop().catch(() => undefined);
     },
     port: {
       rows: () => lifecycle.rows(),

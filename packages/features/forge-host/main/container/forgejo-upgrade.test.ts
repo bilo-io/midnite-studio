@@ -62,6 +62,8 @@ describe('forgejo image record and backup (on disk)', () => {
   it('refuses a malformed record rather than treating it as fresh', async () => {
     await writeFile(join(root, 'image.json'), '{"tag":1}');
     await expect(readForgejoImageRecord(root)).rejects.toThrow(/not a valid image record/);
+    await writeFile(join(root, 'image.json'), '{not json');
+    await expect(readForgejoImageRecord(root)).rejects.toThrow(/not a valid image record/);
   });
 
   it('copies db/ to backups/db-<tag>-<time>', async () => {

@@ -46,8 +46,8 @@ export interface ForgejoLifecycle {
   start(): Promise<GitOpResult>;
   /** From the dashboard: stop now (whoever started it) and cancel any pending restart. */
   stop(): Promise<GitOpResult>;
-  /** On quit: stop what this app started unless the mode is `always`; release an adopted forge. */
-  quit(): Promise<void>;
+  /** On quit: stop what this app started unless the mode is `always`; release an adopted forge. Resolves whether it stopped one. */
+  quit(): Promise<boolean>;
   rows(): Promise<ForgejoRows>;
   settings(): Promise<ForgeHostSettings>;
   saveSettings(settings: ForgeHostSettings): Promise<ForgeHostSettings>;
@@ -115,12 +115,19 @@ export function createForgejoLifecycle(options: ForgejoLifecycleOptions): Forgej
   let healthTimer: unknown = null;
   let strikes = 0;
   let quitting = false;
+  /** Bumped by every dashboard Stop: a health probe that began before it must not schedule a restart after it. */
+  let epoch = 0;
+  /** Why the pending restart is pending, shown on the row while the supervisor reads `stopped`. */
+  let retryReason: string | null = null;
+  /** The pending restart may replace a container that is running but not answering (false: one this app did not start). */
+  let retryReplace = true;
   let detection: { at: number; value: RuntimeDetection } | null = null;
 
   const cancelRetry = (): void => {
     if (retryTimer !== null) clearTimer(retryTimer);
     retryTimer = null;
     retryAt = null;
+    retryReason = null;
   };
   const cancelHealth = (): void => {
     if (healthTimer !== null) clearTimer(healthTimer);
@@ -129,8 +136,10 @@ export function createForgejoLifecycle(options: ForgejoLifecycleOptions): Forgej
   };
 
   /** Schedule the next restart if the budget allows; false when it is spent. */
-  function scheduleRestart(reason: string): boolean {
+  function scheduleRestart(reason: string, replace = true): boolean {
     if (quitting) return false;
+    // One pending restart at a time; a second failure while it waits spends no more of the budget.
+    if (retryTimer !== null) return true;
     const t = now();
     restarts = restarts.filter((at) => t - at < windowMs);
     const delay = backoff[restarts.length];
@@ -139,13 +148,16 @@ export function createForgejoLifecycle(options: ForgejoLifecycleOptions): Forgej
       return false;
     }
     restarts.push(t);
-    cancelRetry();
     retryAt = t + delay;
+    retryReason = reason;
+    retryReplace = replace;
     log(`forge-host: restarting in ${Math.round(delay / 1000)} s (${restarts.length}/${backoff.length}); ${reason}`);
     retryTimer = setTimer(() => {
+      const replaceNow = retryReplace;
       retryTimer = null;
       retryAt = null;
-      void attempt();
+      retryReason = null;
+      void attempt(replaceNow);
     }, delay);
     return true;
   }
@@ -157,6 +169,7 @@ export function createForgejoLifecycle(options: ForgejoLifecycleOptions): Forgej
     };
     const probe = async (): Promise<void> => {
       healthTimer = null;
+      const started = epoch;
       if (quitting || supervisor.status().state !== 'running') return;
       if (await supervisor.checkHealth()) {
         strikes = 0;
@@ -169,24 +182,29 @@ export function createForgejoLifecycle(options: ForgejoLifecycleOptions): Forgej
         return;
       }
       strikes = 0;
-      // An owned forge that stopped answering is stopped first so the restart gets a clean container; an adopted
-      // one belongs to the other app, so this one just tries to start (adopting again, or starting its own).
-      if (supervisor.status().owned) await supervisor.stop();
-      else supervisor.release();
-      scheduleRestart('the forge stopped answering /api/healthz');
+      if (quitting || epoch !== started) return;
+      // An owned forge that stopped answering is stopped first so the restart gets a clean container. An adopted
+      // one belongs to the other app: it is released and later re-adopted, never replaced (that app restarts it).
+      const owned = supervisor.status().owned;
+      if (owned) await supervisor.stop();
+      else await supervisor.release();
+      if (quitting || epoch !== started) return;
+      scheduleRestart('the forge stopped answering /api/healthz', owned);
     };
     tick();
   }
 
-  async function attempt(): Promise<GitOpResult> {
+  async function attempt(replace = true): Promise<GitOpResult> {
     if (quitting) return failure('quitting');
-    const result = await supervisor.start();
+    const started = epoch;
+    const result = await supervisor.start({ replace });
     if (result.ok) {
       watchHealth();
       return result;
     }
     // Only a `failed` start is worth retrying; no runtime or a locked vault waits for the user.
-    if (supervisor.status().state === 'failed') scheduleRestart(supervisor.status().message ?? 'start failed');
+    if (supervisor.status().state === 'failed' && !quitting && epoch === started)
+      scheduleRestart(supervisor.status().message ?? 'start failed', replace);
     return result;
   }
 
@@ -205,6 +223,7 @@ export function createForgejoLifecycle(options: ForgejoLifecycleOptions): Forgej
       return attempt();
     },
     async stop() {
+      epoch += 1;
       cancelRetry();
       cancelHealth();
       return supervisor.stop();
@@ -214,13 +233,9 @@ export function createForgejoLifecycle(options: ForgejoLifecycleOptions): Forgej
       cancelRetry();
       cancelHealth();
       const { startMode } = await settings.load().catch(() => ({ startMode: 'while-open' as const }));
-      const status = supervisor.status();
-      if (status.owned && status.state === 'running' && startMode !== 'always') {
-        await supervisor.stop();
-        return;
-      }
-      // `always`, or a forge another app started: leave it running for the next launch (or that app) to adopt.
-      supervisor.release();
+      // Serialised behind a start in flight: `always` (or a forge another app started) is left for the next launch
+      // or that app to adopt; an owned one otherwise stops.
+      return supervisor.quit(startMode !== 'always');
     },
     async rows() {
       const { startMode } = await settings.load();
@@ -230,7 +245,12 @@ export function createForgejoLifecycle(options: ForgejoLifecycleOptions): Forgej
         if (detection === null || now() - detection.at > DETECTION_TTL_MS) detection = { at: now(), value: await detect(options.exec) };
         runtime = detection.value;
       }
-      return { runtime: forgejoRuntimeRow(runtime), forge: forgejoForgeRow(status, startMode, retryAt) };
+      // A pending restart is the row's news, whatever the supervisor reads meanwhile (a health restart stops first).
+      const forge =
+        retryAt !== null && status.state !== 'running'
+          ? { state: 'error' as const, message: status.message ?? retryReason ?? 'The forge failed.', retryAt: new Date(retryAt).toISOString() }
+          : forgejoForgeRow(status, startMode, retryAt);
+      return { runtime: forgejoRuntimeRow(runtime), forge };
     },
     settings: () => settings.load(),
     saveSettings: (next) => settings.save(next),

@@ -34,8 +34,8 @@ function fakeSupervisor(outcomes: ('ok' | 'failed' | 'no-runtime')[] = ['ok']) {
   const calls: string[] = [];
   const sup: ForgejoSupervisor = {
     status: () => status,
-    async start(): Promise<GitOpResult> {
-      calls.push('start');
+    async start(opts?: { replace?: boolean }): Promise<GitOpResult> {
+      calls.push(opts?.replace === false ? 'start:keep' : 'start');
       const outcome = outcomes.length > 1 ? outcomes.shift()! : outcomes[0]!;
       if (outcome === 'ok') {
         status = { ...status, state: 'running', url: 'http://127.0.0.1:3939/', owned: true, runtime: DOCKER, message: null };
@@ -50,9 +50,19 @@ function fakeSupervisor(outcomes: ('ok' | 'failed' | 'no-runtime')[] = ['ok']) {
       return ok();
     },
     checkHealth: async () => healthy,
-    release() {
+    async release() {
       calls.push('release');
       if (!status.owned) status = { ...status, state: 'stopped', url: null };
+    },
+    async quit(stopOwned: boolean) {
+      calls.push(stopOwned ? 'quit:stop' : 'quit:keep');
+      if (status.owned && status.state === 'running') {
+        if (!stopOwned) return false;
+        status = { ...status, state: 'stopped', url: null, owned: false };
+        return true;
+      }
+      status = { ...status, state: 'stopped', url: null, owned: false };
+      return false;
     },
   };
   return {
@@ -120,21 +130,23 @@ describe('forge lifecycle', () => {
   it('quit stops an owned forge, except in `always`', async () => {
     const a = setup('while-open');
     await a.lifecycle.launch();
-    await a.lifecycle.quit();
-    expect(a.calls).toEqual(['start', 'stop']);
+    expect(await a.lifecycle.quit()).toBe(true);
+    expect(a.calls).toEqual(['start', 'quit:stop']);
+    expect(a.sup.status().state).toBe('stopped');
 
     const b = setup('always');
     await b.lifecycle.launch();
-    await b.lifecycle.quit();
-    expect(b.calls).toEqual(['start', 'release']);
+    expect(await b.lifecycle.quit()).toBe(false);
+    expect(b.calls).toEqual(['start', 'quit:keep']);
     expect(b.sup.status().state).toBe('running');
   });
 
   it('quit releases an adopted forge without stopping it', async () => {
     const { lifecycle, calls, adopt } = setup('while-open');
     adopt();
-    await lifecycle.quit();
-    expect(calls).toEqual(['release']);
+    expect(await lifecycle.quit()).toBe(false);
+    expect(calls).toEqual(['quit:stop']);
+    expect(lifecycle.url()).toBeNull();
   });
 
   it('retries a failed start with backoff until the budget is spent', async () => {
@@ -189,6 +201,37 @@ describe('forge lifecycle', () => {
     await timers.fire();
     expect(calls).toEqual(['start', 'stop', 'start']);
     expect(timers.delays()).toEqual([1_000]);
+  });
+
+  it('an adopted forge that stops answering is released and re-tried without replacing it', async () => {
+    const { lifecycle, calls, timers, setHealthy, adopt } = setup('while-open', ['ok']);
+    await lifecycle.launch();
+    adopt();
+    setHealthy(false);
+    await timers.fire();
+    await timers.fire();
+    expect(calls).toEqual(['start', 'release']);
+    expect(timers.delays()).toEqual([5_000]);
+    await timers.fire();
+    expect(calls.at(-1)).toBe('start:keep');
+  });
+
+  it('while a health restart is pending the row is an error with its retry time, not "stopped"', async () => {
+    const { lifecycle, timers, setHealthy } = setup('while-open', ['ok']);
+    await lifecycle.launch();
+    setHealthy(false);
+    await timers.fire();
+    await timers.fire();
+    expect((await lifecycle.rows()).forge).toMatchObject({ state: 'error', message: 'the forge stopped answering /api/healthz', retryAt: new Date(5_000).toISOString() });
+  });
+
+  it('a second failure while a restart is pending spends no more budget', async () => {
+    const { lifecycle, timers } = setup('while-open', ['failed']);
+    await lifecycle.launch();
+    await lifecycle.launch();
+    expect(timers.delays()).toEqual([5_000]);
+    await timers.fire();
+    expect(timers.delays()).toEqual([30_000]);
   });
 
   it('a dashboard stop cancels a pending restart and the health watch', async () => {

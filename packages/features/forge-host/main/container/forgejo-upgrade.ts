@@ -50,7 +50,13 @@ export async function readForgejoImageRecord(root: string): Promise<ForgejoImage
   } catch {
     return null;
   }
-  const parsed = RecordSchema.safeParse(JSON.parse(text));
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  const parsed = RecordSchema.safeParse(json);
   if (!parsed.success) throw new Error(`${FORGEJO_IMAGE_RECORD} is not a valid image record; move it away to start the forge`);
   return parsed.data;
 }

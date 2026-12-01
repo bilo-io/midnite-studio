@@ -229,7 +229,7 @@ describe('Forgejo supervisor', () => {
     expect(await supervisor.start()).toEqual({ ok: true });
     expect(verbs(calls)).toEqual(['inspect']);
     expect(supervisor.status()).toMatchObject({ state: 'running', owned: false, url: 'http://127.0.0.1:3939/' });
-    supervisor.release();
+    await supervisor.release();
     expect(supervisor.status()).toMatchObject({ state: 'stopped', owned: false });
     expect(calls.some((c) => c.args[0] === 'stop')).toBe(false);
   });
@@ -238,8 +238,48 @@ describe('Forgejo supervisor', () => {
     const { supervisor } = setup();
     await supervisor.start();
     expect(supervisor.status()).toMatchObject({ owned: true, version: '15.0.12', port: 3939 });
-    supervisor.release();
+    await supervisor.release();
     expect(supervisor.status().state).toBe('running');
+  });
+
+  it('quit waits for a start in flight, then stops the forge it started', async () => {
+    const { supervisor, calls } = setup();
+    const started = supervisor.start();
+    const quit = supervisor.quit(true);
+    await started;
+    expect(await quit).toBe(true);
+    expect(supervisor.status()).toMatchObject({ state: 'stopped', owned: false });
+    expect(verbs(calls).at(-1)).toBe('stop');
+  });
+
+  it('quit in `always` leaves an owned forge running; quit releases an adopted one', async () => {
+    const a = setup();
+    await a.supervisor.start();
+    expect(await a.supervisor.quit(false)).toBe(false);
+    expect(a.supervisor.status().state).toBe('running');
+    const b = setup(dockerRules({ 'docker inspect': out('running\n') }), { fetch: async () => ({ status: 200 }) });
+    b.vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, TOKEN);
+    await b.supervisor.start();
+    expect(await b.supervisor.quit(true)).toBe(false);
+    expect(b.calls.some((c) => c.args[0] === 'stop')).toBe(false);
+  });
+
+  it('replace: false never removes a running container that is not answering', async () => {
+    const { supervisor, calls } = setup(dockerRules({ 'docker inspect': out('running\n') }), { fetch: async () => ({ status: 503 }) });
+    const result = await supervisor.start({ replace: false });
+    expect(result.ok).toBe(false);
+    expect(supervisor.status().message).toMatch(/left for that app/);
+    expect(calls.some((c) => ['rm', 'run', 'pull'].includes(c.args[0] ?? ''))).toBe(false);
+  });
+
+  it('a failed image record does not take a healthy forge down', async () => {
+    const { supervisor, images, lines } = setup();
+    images.write = async () => {
+      throw new Error('read-only');
+    };
+    expect(await supervisor.start()).toEqual({ ok: true });
+    expect(supervisor.status().state).toBe('running');
+    expect(lines.join('\n')).toContain('could not record the image: read-only');
   });
 
   describe('upgrades', () => {

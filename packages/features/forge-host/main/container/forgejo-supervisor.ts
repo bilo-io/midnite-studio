@@ -121,15 +121,25 @@ export type ForgejoSupervisorOptions = {
 
 export interface ForgejoSupervisor {
   status(): ForgejoStatus;
-  start(): Promise<GitOpResult>;
+  /**
+   * `replace: false` never removes a container that is running but not answering — one another midnite app
+   * started and is restarting itself. It fails instead, and a later start adopts it once it answers.
+   */
+  start(options?: { replace?: boolean }): Promise<GitOpResult>;
   stop(): Promise<GitOpResult>;
   /** One `/api/healthz` probe of a running forge, for a periodic check. */
   checkHealth(): Promise<boolean>;
   /**
-   * Forget a forge this supervisor did not start: the state becomes `stopped` and nothing is stopped. What
-   * quit does for an adopted forge, so the app that started it keeps it.
+   * Forget a forge this supervisor did not start: the state becomes `stopped` and nothing is stopped, so the app
+   * that started it keeps it. Serialised behind any start in flight; a forge this supervisor owns is left as it is.
    */
-  release(): void;
+  release(): Promise<void>;
+  /**
+   * On app quit, serialised behind any start in flight so a start that lands mid-quit is still seen: an owned,
+   * running forge is stopped when `stopOwned` (else left running), anything else is released. Resolves whether
+   * it stopped a forge.
+   */
+  quit(stopOwned: boolean): Promise<boolean>;
 }
 
 const HEALTH_REQUEST_TIMEOUT_MS = 5_000;
@@ -250,7 +260,7 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     return ok();
   }
 
-  async function doStart(): Promise<GitOpResult> {
+  async function doStart(replace: boolean): Promise<GitOpResult> {
     if (status.state === 'running' && runtime && (await runtime.state(FORGE_CONTAINER_NAME)) === 'running') return ok();
 
     set({ state: 'detecting', message: null });
@@ -272,6 +282,8 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
       set({ state: 'running', url: forgeUrl(port), owned: false, message: null });
       return ok();
     }
+    if (!replace && (await rt.state(FORGE_CONTAINER_NAME)) === 'running')
+      return fail('failed', 'The forge another midnite app started is not answering; it is left for that app to restart.');
 
     const secrets = await ensureForgejoSecrets(options.vault);
     if (!secrets.ok) return fail('vault-unavailable', secrets.message);
@@ -330,7 +342,11 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     }
 
     // Recorded only after a healthy, bootstrapped start: a failed upgrade is backed up and retried next time.
-    if (plan.kind !== 'same') await images.write(root, pinned);
+    // A record that cannot be written leaves a working forge running: the next start backs up and records again.
+    if (plan.kind !== 'same')
+      await images.write(root, pinned).catch((error: unknown) =>
+        log(`forge-host: could not record the image: ${error instanceof Error ? error.message : String(error)}`),
+      );
     log(`forge-host: running at ${forgeUrl(port)}`);
     set({ state: 'running', url: forgeUrl(port), owned: true, message: null });
     return ok();
@@ -362,11 +378,21 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
 
   return {
     status: () => status,
-    start: () => serialise(() => guard(doStart)),
+    start: (opts) => serialise(() => guard(() => doStart(opts?.replace ?? true))),
     stop: () => serialise(() => guard(doStop)),
     checkHealth: healthy,
-    release: () => {
-      if (!status.owned) set({ state: 'stopped', url: null, owned: false, message: null });
-    },
+    release: () =>
+      serialise(async () => {
+        if (!status.owned) set({ state: 'stopped', url: null, owned: false, message: null });
+      }),
+    quit: (stopOwned) =>
+      serialise(async () => {
+        if (status.owned && status.state === 'running') {
+          if (!stopOwned) return false;
+          return (await guard(doStop)).ok;
+        }
+        set({ state: 'stopped', url: null, owned: false, message: null });
+        return false;
+      }),
   };
 }

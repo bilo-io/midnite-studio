@@ -111,7 +111,7 @@ import { probeSetupItems } from './setup-probe';
 import { registerActHandlers } from './ipc/act-handlers';
 import { createStudioForgePoller, registerForgeFeatureHandlers } from './ipc/forge-feature-handlers';
 import { createStudioMirrorHost, MIRROR_START_DELAY_MS } from './ipc/mirror-host-wiring';
-import { createStudioForgejoHost, FORGE_LAUNCH_DELAY_MS, forgeQuitWithin } from './ipc/forge-lifecycle-wiring';
+import { createStudioForgejoHost, FORGE_LAUNCH_DELAY_MS, forgeQuitWithin, studioForgeMounted } from './ipc/forge-lifecycle-wiring';
 import type { ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 import { registerAiHandlers } from './ipc/ai-handlers';
 import { registerFsHandlers } from './ipc/fs-handlers';
@@ -1038,7 +1038,10 @@ export const startStudioMain: StartStudioMain = () => {
       // Phase 119 Theme B: the local forge. `launch()` starts it unless `Settings ▸ Midnite Git` says manual; the
       // delay keeps a container boot off the startup path.
       studioForge = createStudioForgejoHost(userData, studioVault);
-      const forgeLaunchTimer = setTimeout(() => void studioForge?.lifecycle.launch(), FORGE_LAUNCH_DELAY_MS);
+      // Only once Studio mounts the forge's dashboard (`mountStudioForgejoHost`): no container without a screen.
+      const forgeLaunchTimer = setTimeout(() => {
+        if (studioForgeMounted()) void studioForge?.lifecycle.launch();
+      }, FORGE_LAUNCH_DELAY_MS);
       forgeLaunchTimer.unref();
       // Passwords live in this vault's `db-credentials` namespace and are read here, in main, to open a connection.
       registerDatabaseFeatureHandlers(getMainWindow, {

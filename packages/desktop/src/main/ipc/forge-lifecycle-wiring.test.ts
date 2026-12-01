@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { forgeQuitWithin } from './forge-lifecycle-wiring';
+import { forgeQuitWithin, mountStudioForgejoHost, studioForgeMounted } from './forge-lifecycle-wiring';
 
 const lifecycle = (quit: () => Promise<void>) => ({ quit });
 
@@ -24,5 +24,12 @@ describe('forgeQuitWithin', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('mountStudioForgejoHost', () => {
+  it('marks nothing mounted before the forge is composed', () => {
+    expect(mountStudioForgejoHost()).toBeNull();
+    expect(studioForgeMounted()).toBe(false);
   });
 });
