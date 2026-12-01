@@ -34,9 +34,9 @@ export function forgeDirectories(root: string): string[] {
 
 export const forgeUrl = (port: number): string => `http://127.0.0.1:${port}/`;
 
-/** The forge's account key in the vault's `forge-accounts` namespace, found the ordinary way. */
+/** The forge's account key in the vault's `forge-accounts` namespace: the port's colon is written `~`, as the forge feature's account ids do. */
 export const forgeAccountKey = (port: number, login: string = FORGE_ADMIN_LOGIN): string =>
-  `forgejo:127.0.0.1:${port}:${login}`;
+  `forgejo:127.0.0.1~${port}:${login}`;
 
 /** A dotted section name is spelled `_0X2E_` in Forgejo's environment-to-ini. */
 const key = (section: string, name: string): string => `FORGEJO__${section.replaceAll('.', '_0X2E_')}__${name}`;

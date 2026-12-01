@@ -40,6 +40,6 @@ describe('Forgejo configuration', () => {
   });
 
   it('keys the admin account like any other forge account', () => {
-    expect(forgeAccountKey(3939)).toBe('forgejo:127.0.0.1:3939:midnite');
+    expect(forgeAccountKey(3939)).toBe('forgejo:127.0.0.1~3939:midnite');
   });
 });
