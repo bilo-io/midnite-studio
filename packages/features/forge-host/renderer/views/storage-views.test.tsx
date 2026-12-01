@@ -107,4 +107,46 @@ describe('Settings storage section', () => {
     await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Never' })));
     await waitFor(() => expect(saveSettings).toHaveBeenLastCalledWith({ settings: { startMode: 'manual', storage: undefined } }));
   });
+
+  it('moves only through the confirm, which shows the plan, and reports where the old copy stays', async () => {
+    const info = {
+      path: '/Volumes/Ext/Git',
+      checkedPath: '/Volumes/Ext',
+      mountPoint: '/Volumes/Ext',
+      online: true,
+      fileSystem: 'APFS',
+      freeBytes: 500 * GB,
+      totalBytes: 1000 * GB,
+      removable: true,
+      internal: false,
+      network: false,
+      posixPermissions: true,
+      warnings: [],
+    };
+    const storageMove = vi.fn(async () => ({
+      ok: true as const,
+      value: { from: '/Users/me/Midnite/Git', to: '/Volumes/Ext/Git', files: 12, bytes: 3 * GB, fsckChecked: 2, manifest: '/Volumes/Ext/Git/.midnite-storage-move.json', oldCopy: '/Users/me/Midnite/Git' },
+    }));
+    renderWith(
+      {
+        settings: async () => ({ ok: true, value: { startMode: 'manual' } }),
+        storageInspect: async () => ({ ok: true as const, value: info }),
+        storageMovePlan: async () => ({
+          ok: true as const,
+          value: { from: '/Users/me/Midnite/Git', to: '/Volumes/Ext/Git', files: 12, bytes: 3 * GB, moves: ['mirrors', 'forge', 'lfs', 'runner'], stays: [], target: info },
+        }),
+        storageMove,
+      },
+      <ForgejoSettingsView />,
+    );
+    await screen.findByTestId('storage-settings');
+    fireEvent.change(screen.getByLabelText('Folder to check'), { target: { value: '/Volumes/Ext/Git' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Check' })));
+    await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Move data here…' })));
+    expect(await screen.findByText(/from \/Users\/me\/Midnite\/Git/)).toBeTruthy();
+    expect(storageMove).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Move data' })));
+    await waitFor(() => expect(storageMove).toHaveBeenCalledWith({ root: '/Volumes/Ext/Git' }));
+    expect((await screen.findByTestId('storage-moved')).textContent).toMatch(/old copy is still at \/Users\/me\/Midnite\/Git/);
+  });
 });

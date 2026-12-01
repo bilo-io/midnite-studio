@@ -1,5 +1,5 @@
 import { formatBytes, type FrameDialogs } from '@midnite/studio-frame';
-import { FORGE_HOST_REPLAY_LOSSES, type ForgeHostReplayReport, type ForgeHostRestoreResult } from '@midnite/studio-shared';
+import { FORGE_HOST_REPLAY_LOSSES, type ForgeHostReplayReport, type ForgeHostRestoreResult, type StorageMoveResult } from '@midnite/studio-shared';
 
 import { forgeHostBridge, unwrap } from './data/use-forge-host';
 
@@ -174,4 +174,48 @@ export function confirmExposeForge(dialogs: FrameDialogs, mode: 'tailscale' | 'l
     danger: true,
     onConfirm,
   });
+}
+
+/**
+ * Move Midnite Git's data to another drive (Theme J.4): the confirm opens at once and fills in the plan — how many
+ * files and bytes move, what stays where it is, the target's warnings — and refuses Confirm when main refuses
+ * the plan. On Confirm the move runs: stop, copy with checksums, verify, switch. The old copy stays.
+ */
+export function confirmStorageMove(dialogs: FrameDialogs, root: string, onDone: (result: StorageMoveResult) => void): void {
+  let refused: string | null = null;
+  dialogs.confirm({
+    title: `Move Midnite Git's data to ${root}?`,
+    body: 'Mirrors pause and the forge stops while every file is copied and checked. The root then switches to the new place; the old copy stays until you delete it.',
+    confirmLabel: 'Move data',
+    danger: true,
+    blastRadiusKind: 'storageMove',
+    onConfirm: () => {
+      if (refused !== null) return dialogs.notify({ title: 'Couldn’t move the data', body: refused });
+      void (async () => {
+        try {
+          onDone(unwrap(await forgeHostBridge()?.storageMove({ root })));
+        } catch (e) {
+          dialogs.notify({ title: 'Couldn’t move the data', body: e instanceof Error ? e.message : String(e) });
+        }
+      })();
+    },
+  });
+  void (async () => {
+    try {
+      const plan = unwrap(await forgeHostBridge()?.storageMovePlan({ root }));
+      const lines = [
+        `${formatBytes(plan.bytes)} from ${plan.from}.`,
+        ...plan.stays.map((s) => `${s.category} stays at ${s.path}.`),
+        ...plan.target.warnings,
+      ];
+      if (plan.refused) {
+        refused = plan.refused;
+        lines.unshift(`This move cannot run: ${plan.refused}`);
+      }
+      dialogs.setBlastRadius({ count: plan.files, sample: [] }, lines);
+    } catch (e) {
+      refused = e instanceof Error ? e.message : String(e);
+      dialogs.setBlastRadius(null, [`Couldn’t plan the move: ${refused}`]);
+    }
+  })();
 }

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 
-import { formatBytes } from '@midnite/studio-frame';
+import { formatBytes, useFrameChrome } from '@midnite/studio-frame';
 import type { ForgeHostSettings, StorageVolumeInfo } from '@midnite/studio-shared';
 
+import { confirmStorageMove } from '../confirms';
 import { forgeHostBridge, unwrap } from '../data/use-forge-host';
 
 const GB = 1024 ** 3;
@@ -45,11 +46,16 @@ export function StorageSettingsSection({
   draft,
   saving,
   onSave,
+  onMoved,
 }: {
   draft: ForgeHostSettings;
   saving: boolean;
   onSave: (next: ForgeHostSettings) => Promise<void>;
+  /** After a move: re-read settings (the root changed on disk, not through a save). */
+  onMoved?: () => void;
 }) {
+  const dialogs = useFrameChrome().useDialogs();
+  const [moved, setMoved] = useState<string | null>(null);
   const [folder, setFolder] = useState('');
   const [info, setInfo] = useState<StorageVolumeInfo | null>(null);
   const [checking, setChecking] = useState(false);
@@ -114,6 +120,46 @@ export function StorageSettingsSection({
         </p>
       ) : null}
       {info ? <VolumeReport info={info} /> : null}
+      {info && info.online && !info.refused ? (
+        <button
+          type="button"
+          className="self-start rounded-md border px-2 py-1 text-sm"
+          onClick={() =>
+            confirmStorageMove(dialogs, info.path, (result) => {
+              setMoved(`Moved ${result.files} files to ${result.to}. The old copy is still at ${result.oldCopy}; delete it when you are ready.`);
+              onMoved?.();
+            })
+          }
+        >
+          Move data here…
+        </button>
+      ) : null}
+      {moved ? (
+        <p role="status" className="text-xs" data-testid="storage-moved">
+          {moved}
+        </p>
+      ) : null}
+      {storage?.moving ? (
+        <p role="status" className="text-xs text-destructive">
+          A move to <code>{storage.moving.to}</code> is in progress; mirrors and the forge are paused.{' '}
+          <button
+            type="button"
+            className="underline"
+            onClick={() =>
+              void (async () => {
+                try {
+                  unwrap(await forgeHostBridge()?.storageMoveClear());
+                  onMoved?.();
+                } catch (e) {
+                  dialogs.notify({ title: 'Couldn’t clear the move', body: e instanceof Error ? e.message : String(e) });
+                }
+              })()
+            }
+          >
+            Clear an interrupted move
+          </button>
+        </p>
+      ) : null}
       <p className="text-xs opacity-70">
         If the drive is unplugged, mirrors pause and the forge stops; nothing is written to this Mac's disk instead.
       </p>
