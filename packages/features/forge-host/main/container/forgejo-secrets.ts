@@ -59,3 +59,29 @@ export async function ensureForgejoSecrets(vault: ForgeHostVault): Promise<Secre
   }
   return { ok: true, secrets: secrets as ForgejoSecrets, generated };
 }
+
+/**
+ * The LFS server's JWT secret (Phase 119 Theme I), kept beside `SECRET_KEY` under its own key so the three
+ * secrets above stay exactly as they were (a vault written before this theme gains one entry, nothing moves).
+ * The same rule holds: minted only when the vault says *absent*, never while it is locked, denied or unavailable
+ * (a replacement would invalidate every LFS token in flight). 32 bytes, raw-URL base64, as Forgejo expects.
+ */
+export const FORGE_HOST_LFS_VAULT_KEY = 'forgejo.lfs-jwt-secret';
+
+export type LfsSecretOutcome =
+  { ok: true; lfsJwtSecret: string; generated: boolean } | { ok: false; message: string };
+
+export async function ensureForgejoLfsSecret(vault: ForgeHostVault): Promise<LfsSecretOutcome> {
+  if (!vault.isAvailable())
+    return { ok: false, message: 'The vault is unavailable, so the forge cannot keep its keys.' };
+  const read = await vault.read('forge-host', FORGE_HOST_LFS_VAULT_KEY);
+  if (read.ok) return { ok: true, lfsJwtSecret: read.value, generated: false };
+  if (read.kind !== 'absent')
+    return { ok: false, message: `The vault is ${read.kind}; unlock it to start the forge.` };
+  const value = randomBytes(32).toString('base64url');
+  await vault.set('forge-host', FORGE_HOST_LFS_VAULT_KEY, value);
+  const check = await vault.read('forge-host', FORGE_HOST_LFS_VAULT_KEY);
+  if (!check.ok || check.value !== value)
+    return { ok: false, message: 'The vault did not keep the forge key.' };
+  return { ok: true, lfsJwtSecret: value, generated: true };
+}

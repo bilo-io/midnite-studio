@@ -3,6 +3,13 @@ import { execGit, writeQueue } from '@midnite/studio-git-engine';
 import type { ForgeHostImportResult } from '@midnite/studio-shared';
 
 import { loadMirrorConfig, type MirrorConfigRepo } from './mirror-config';
+import {
+  lfsAvailable,
+  lfsMissingMessage,
+  lfsPushAll,
+  lfsUsesLfs,
+  type LfsPushReport,
+} from './lfs/lfs-git';
 import { isMirrorPresent } from './mirror-git';
 import { isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
 import { storageMirrorRoot } from './storage/storage-layout';
@@ -42,7 +49,22 @@ export type ForgejoImportOptions = {
   adminLogin: string;
   fetch?: ForgejoApiFetch;
   push?: ForgejoPush;
+  /**
+   * Phase 119 Theme I: sends a mirror's LFS content to the forge (`git lfs push --all`) after the refs went in.
+   * Runs only for a repo with `filter=lfs`; the default is the real push, the option is the test seam.
+   */
+  lfsPush?: ForgejoLfsPush;
+  /** The per-repo LFS cap in bytes (Settings ▸ Midnite Git); null or absent: no quota. */
+  lfsMaxRepoBytes?: number | null;
 };
+
+/** Sends `bare`'s LFS objects to `target`, authenticated with `token`. */
+export type ForgejoLfsPush = (
+  bare: string,
+  target: string,
+  token: string,
+  maxRepoBytes: number | null,
+) => Promise<{ ok: true; report: LfsPushReport } | { ok: false; message: string }>;
 
 const REQUEST_TIMEOUT_MS = 30_000;
 /** Forgejo's own rule for user, org and repo names. */
@@ -72,6 +94,19 @@ export const forgejoPushMirror: ForgejoPush = async (bare, target, token) => {
   if (!isSafeRemoteUrl(target)) return { ok: false, message: 'unsafe forge URL' };
   const result = await writeQueue.run(bare, () => execGit(bare, forgejoPushArgs(target), { write: true, env: forgejoPushEnv(token) }));
   return result.exitCode === 0 ? { ok: true } : { ok: false, message: lastLine(result.stderr, 'git push failed.') };
+};
+
+/** The real LFS push: skipped (nothing to send) for a repo without `filter=lfs`; needs `git-lfs` otherwise. */
+export const forgejoLfsPushMirror: ForgejoLfsPush = async (bare, target, token, maxRepoBytes) => {
+  if (!(await lfsUsesLfs(bare))) return { ok: true, report: { pushed: 0, missing: [] } };
+  if (!(await lfsAvailable(bare)))
+    return {
+      ok: false,
+      message: 'this repo uses Git LFS but git-lfs is not installed (brew install git-lfs)',
+    };
+  const pushed = await lfsPushAll(bare, target, { env: forgejoPushEnv(token), maxRepoBytes });
+  if (!pushed.ok) return { ok: false, message: pushed.message };
+  return { ok: true, report: pushed.report ?? { pushed: 0, missing: [] } };
 };
 
 /** The mirror's default branch (`HEAD`'s target, short), or null. */
@@ -138,6 +173,16 @@ export async function importMirrorToForgejo(options: ForgejoImportOneOptions): P
       const patched = await api('PATCH', `/repos/${owner}/${name}`, { default_branch: branch });
       if (patched.status !== 200) return refused(`Setting the default branch to ${branch}`, patched);
     }
+    // Refs went in above; LFS content follows them. A repo without `filter=lfs` skips this (no git-lfs call at all).
+    const lfs = await (options.lfsPush ?? forgejoLfsPushMirror)(
+      bare,
+      target,
+      token,
+      options.lfsMaxRepoBytes ?? null,
+    );
+    if (!lfs.ok) return fail(`Refs imported, but the LFS push failed: ${lfs.message}`);
+    if (lfs.report.missing.length > 0)
+      return fail(`Refs imported; ${lfsMissingMessage(lfs.report.missing)}`);
     return { key, ok: true, detail: target };
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
@@ -156,6 +201,9 @@ export type ForgejoImportMirrorsOptions = {
   fetch?: ForgejoApiFetch;
   push?: ForgejoPush;
   isPresent?: (bare: string) => Promise<boolean>;
+  lfsPush?: ForgejoLfsPush;
+  /** Read per import: the per-repo LFS cap in bytes. */
+  lfsMaxRepoBytes?: () => Promise<number | null>;
 };
 
 /** Import the selected mirrors that exist on disk, one at a time. A repo not mirrored yet is reported, not created. */
@@ -190,6 +238,8 @@ export async function importMirrorsToForgejo(options: ForgejoImportMirrorsOption
         adminLogin: options.adminLogin,
         fetch: options.fetch,
         push: options.push,
+        lfsPush: options.lfsPush,
+        lfsMaxRepoBytes: (await options.lfsMaxRepoBytes?.().catch(() => null)) ?? null,
       }),
     );
   }

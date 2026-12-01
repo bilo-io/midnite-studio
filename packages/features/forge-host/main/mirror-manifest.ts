@@ -14,6 +14,11 @@ export const MirrorManifestSchema = z.object({
   files: z.record(z.string(), z.string()),
   adapter: z.string(),
   account: z.string(),
+  /**
+   * Phase 119 Theme I: every LFS object the history points at, OID to bytes. Absent for a repo without
+   * `filter=lfs`, so its manifest is byte-for-byte what it was before.
+   */
+  lfsObjects: z.record(z.string(), z.number().int().nonnegative()).optional(),
 });
 export type MirrorManifest = z.infer<typeof MirrorManifestSchema>;
 

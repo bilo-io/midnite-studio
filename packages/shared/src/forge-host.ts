@@ -84,8 +84,20 @@ export const StorageSettingsSchema = z.object({
 export type StorageSettings = z.infer<typeof StorageSettingsSchema>;
 
 /** Midnite Git's host settings, shared by Studio and the git app (one forge per Mac). Later themes add fields. */
+/**
+ * Git LFS limits (Phase 119 Theme I). There is no quota by default: an absent or null cap means unlimited. The
+ * per-file cap is Forgejo's `LFS_MAX_FILE_SIZE` (applied when the forge next starts); the per-repo cap is checked by
+ * Midnite Git before it pushes a repo's LFS content to the forge.
+ */
+export const ForgeHostLfsLimitsSchema = z.object({
+  maxFileBytes: z.number().int().positive().nullable().optional(),
+  maxRepoBytes: z.number().int().positive().nullable().optional(),
+});
+export type ForgeHostLfsLimits = z.infer<typeof ForgeHostLfsLimitsSchema>;
+
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
+  lfs: ForgeHostLfsLimitsSchema.optional(),
   /** The restore drill's cadence (Theme G). Absent reads as monthly. */
   drill: ForgeHostDrillCadenceSchema.optional(),
   /** The storage root and per-category volumes (Theme J). Absent: today's `~/Midnite/Git` layout. */
@@ -235,6 +247,24 @@ export const StorageCategoryStatusSchema = z.object({
 });
 export type StorageCategoryStatus = z.infer<typeof StorageCategoryStatusSchema>;
 
+
+/** LFS usage per mirrored repo, from the manifests' recorded OIDs (Phase 119 Theme I). Shown only when a repo uses LFS or a cap is set. */
+export const ForgeHostLfsStatusSchema = z.object({
+  repos: z.array(
+    z.object({
+      key: z.string(),
+      objects: z.number().int().nonnegative(),
+      bytes: z.number().int().nonnegative(),
+      /** `true` when `bytes` is over the per-repo cap. */
+      overCap: z.boolean(),
+    }),
+  ),
+  totalBytes: z.number().int().nonnegative(),
+  /** The caps in force (`null`: no cap, the default). */
+  maxFileBytes: z.number().int().positive().nullable(),
+  maxRepoBytes: z.number().int().positive().nullable(),
+});
+export type ForgeHostLfsStatus = z.infer<typeof ForgeHostLfsStatusSchema>;
 /** One mirror's drill outcome: cloned from the bare mirror, `git fsck`, and the manifest checked. */
 export const ForgeHostDrillResultSchema = z.object({
   key: z.string(),
@@ -271,6 +301,7 @@ export const ForgeHostStatusSchema = z.object({
     /** Why mirrors (and LFS uploads) are paused right now — a volume offline or space low; absent: not paused. */
     paused: z.string().optional(),
   }),
+  lfs: ForgeHostLfsStatusSchema.optional(),
   /** The restore drill (Theme G). Absent from a host that runs none. */
   drill: ForgeHostDrillStatusSchema.optional(),
 });
@@ -302,6 +333,8 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('deleteMirror'), key: z.string().min(1).max(700) }),
   /** Run the restore drill now for every selected mirror (Theme G). */
   z.object({ op: z.literal('drillRun') }),
+  /** Theme J.2: what a folder's volume is (filesystem, space, removable, network) before it is chosen. Reads only. */
+  z.object({ op: z.literal('storageInspect'), path: z.string().min(1).max(1024), category: StorageCategorySchema.optional() }),
   /**
    * Restore a mirror to a new, empty remote (Theme G): a URL the user created, or the local forge. The caller
    * confirms the blast radius first (`mirrorBlastRadius`).

@@ -85,7 +85,16 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     follow(status);
     if (status.state === 'running' && status.owned && watch === null) void armWatch();
   };
-  const supervisor = createForgejoSupervisor({ exec: options.exec, vault: options.vault, port, log: options.log, onStatus, resolveStorage });
+  const settingsStore = forgejoSettingsStore(defaultForgejoSettingsFile(options.home));
+  const supervisor = createForgejoSupervisor({
+    exec: options.exec,
+    vault: options.vault,
+    port,
+    log: options.log,
+    onStatus,
+    resolveStorage,
+    lfsMaxFileBytes: async () => (await settingsStore.load()).lfs?.maxFileBytes ?? null,
+  });
   runner = createRunnerSupervisor({
     exec: options.exec,
     vault: options.vault,
@@ -128,7 +137,7 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
   }
   const lifecycle = createForgejoLifecycle({
     supervisor,
-    settings: forgejoSettingsStore(defaultForgejoSettingsFile(options.home)),
+    settings: settingsStore,
     exec: options.exec,
     log: options.log,
   });
@@ -148,7 +157,16 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
       start: () => lifecycle.start(),
       stop: () => lifecycle.stop(),
       settings: () => lifecycle.settings(),
-      saveSettings: (settings) => lifecycle.saveSettings(settings),
+      // Theme J: the root and the per-category volumes change only through a verified move (J.4), never a plain
+      // save: pointing the forge at an empty folder would look like data loss. Everything else saves as before.
+      saveSettings: async (settings) => {
+        const current = (await settingsStore.load()).storage;
+        const { root, volumes } = current ?? {};
+        const minFreeBytes = settings.storage?.minFreeBytes;
+        const storage = { ...(root ? { root } : {}), ...(volumes ? { volumes } : {}), ...(minFreeBytes ? { minFreeBytes } : {}) };
+        const { storage: _ignored, ...rest } = settings;
+        return lifecycle.saveSettings(Object.keys(storage).length > 0 ? { ...rest, storage } : rest);
+      },
       importMirrors: async (keys) => {
         // Theme J: an import writes the forge's repos and LFS objects; offline or low space refuses it, and says so.
         const blocked = await storage.blocked(['forge', 'lfs']);
@@ -158,6 +176,7 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
           home: options.home,
           keys,
           adminLogin: FORGE_ADMIN_LOGIN,
+          lfsMaxRepoBytes: async () => (await settingsStore.load()).lfs?.maxRepoBytes ?? null,
           forge: async () => {
             const url = lifecycle.url();
             if (url === null) return null;

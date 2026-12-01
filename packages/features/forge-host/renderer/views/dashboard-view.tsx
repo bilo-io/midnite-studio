@@ -2,11 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { LuBox, LuCopy, LuHardDrive, LuPlay, LuServer, LuShieldCheck, LuTrash2 } from 'react-icons/lu';
 
 import { formatBytes, useFrameChrome } from '@midnite/studio-frame';
-import type { ForgeHostDrillStatus, ForgeHostImportResult, ForgeHostRunner, ForgeHostRunnersStatus, ForgeHostStatus } from '@midnite/studio-shared';
+import type { ForgeHostDrillStatus, ForgeHostImportResult, ForgeHostRunner, ForgeHostRunnersStatus, ForgeHostStatus, StorageCategoryStatus } from '@midnite/studio-shared';
 
 import { confirmStopForge, removeRunnerWithConfirm } from '../confirms';
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 import { FORGE_HOST_VIEWS } from '../nav';
+import { LfsSummary } from './lfs-views';
 import { FailoverFlow } from './failover-flow';
 import { relativeTime } from './relative-time';
 
@@ -220,6 +221,31 @@ function RunnerList({ runners, onRemoved }: { runners: readonly ForgeHostRunner[
   );
 }
 
+const STORAGE_LABEL: Record<StorageCategoryStatus['category'], string> = { mirrors: 'Mirrors', forge: 'Forge', lfs: 'LFS objects', runner: 'Runner' };
+
+/** Theme J: one line per category — size, growth, what is free on its volume, or `volume offline`. */
+function StorageCategories({ categories }: { categories: StorageCategoryStatus[] }) {
+  return (
+    <span className="flex flex-col gap-0.5" data-testid="storage-categories">
+      {categories.map((c) => (
+        <span key={c.category} className="block" data-testid={`storage-${c.category}`}>
+          {STORAGE_LABEL[c.category]}:{' '}
+          {!c.online ? (
+            <span className="text-destructive">volume offline</span>
+          ) : (
+            <>
+              {c.bytes === null ? 'nothing on disk yet' : `${c.truncated ? 'at least ' : ''}${formatBytes(c.bytes)}`}
+              {c.growthBytes !== null && c.growthBytes !== 0 ? <span className="opacity-70"> ({c.growthBytes > 0 ? '+' : '−'}{formatBytes(Math.abs(c.growthBytes))} this week)</span> : null}
+              {c.freeBytes !== null ? <span className={c.low ? 'text-destructive' : 'opacity-70'}> · {formatBytes(c.freeBytes)} free{c.low ? ', below the threshold' : ''}</span> : null}
+            </>
+          )}{' '}
+          <span className="opacity-60">({c.path})</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function MirrorsSummary({ mirrors }: { mirrors: ForgeHostStatus['mirrors'] }) {
   if (mirrors.error) return <span className="text-destructive">mirrors.json could not be read: {mirrors.error}</span>;
   if (mirrors.selected === 0) return <span>No repos picked yet. Pick the repos to mirror.</span>;
@@ -327,12 +353,26 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
             </Tile>
           ) : null}
           <Tile title="Storage" icon={LuHardDrive} testId="tile-storage">
-            {data.storage.roots.map((root) => (
-              <span key={root.path} className="block">
-                {root.label}: {root.bytes === null ? 'nothing on disk yet' : `${root.truncated ? 'at least ' : ''}${formatBytes(root.bytes)}`} <span className="opacity-60">({root.path})</span>
+            {data.storage.paused ? (
+              <span role="status" className="mb-1 block text-destructive" data-testid="storage-paused">
+                Mirrors paused: {data.storage.paused}
               </span>
-            ))}
+            ) : null}
+            {data.storage.categories ? (
+              <StorageCategories categories={data.storage.categories} />
+            ) : (
+              data.storage.roots.map((root) => (
+                <span key={root.path} className="block">
+                  {root.label}: {root.bytes === null ? 'nothing on disk yet' : `${root.truncated ? 'at least ' : ''}${formatBytes(root.bytes)}`} <span className="opacity-60">({root.path})</span>
+                </span>
+              ))
+            )}
           </Tile>
+          {data.lfs ? (
+            <Tile title="Git LFS" icon={LuHardDrive} testId="tile-lfs">
+              <LfsSummary lfs={data.lfs} />
+            </Tile>
+          ) : null}
         </div>
         <FailoverFlow status={data} reload={reload} />
         </>

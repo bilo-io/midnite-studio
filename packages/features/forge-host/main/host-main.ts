@@ -1,5 +1,5 @@
 import { lstat, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
 import { defineFeatureMain, type FeatureMainContext } from '@midnite/studio-runtime';
 import {
@@ -30,7 +30,10 @@ import { storageMirrorRoot } from './storage/storage-layout';
 import { createStorageGuard, type StorageGuard } from './storage/storage-guard';
 import { loadStorageLayout } from './storage/storage-settings';
 import { storageCategoryStatuses, storagePausedReason } from './storage/storage-status';
+import { inspectStorageVolume } from './storage/storage-volume';
+import { createContainerExec, type ContainerExec } from './container/exec-port';
 import { listRefs } from './mirror-git';
+import { lfsUsage } from './lfs/lfs-usage';
 import { liveMirrorLease } from './mirror-lease';
 import { buildPickerRows, parseRepoUrl, type ReachableGroup } from './mirror-picker';
 
@@ -89,6 +92,8 @@ export type ForgeHostServices = {
   drill?: ForgeHostDrillPort;
   /** Metadata re-creation onto a new remote (Theme G). Absent: `replayMetadata` says this app cannot. */
   failover?: ForgeHostFailoverPort;
+  /** The exec port for `df`/`diskutil` (Theme J.2); the real one when absent. */
+  exec?: ContainerExec;
   /** Theme J's storage guard (offline volumes, low space); built from `home` when absent. */
   storage?: Pick<StorageGuard, 'state'>;
 };
@@ -184,6 +189,9 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     ...(config ? mirrorsStatus(config) : { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily' as const, error }),
     ...(await scheduledBy(services)),
   };
+  // Phase 119 Theme I: LFS usage and caps, only when a repo uses LFS or a cap is set.
+  const limits = (await Promise.resolve().then(() => services.forge?.settings()).catch(() => undefined))?.lfs;
+  const lfs = await lfsUsage({ root, repos: config?.repos ?? [], maxFileBytes: limits?.maxFileBytes, maxRepoBytes: limits?.maxRepoBytes }).catch(() => undefined);
   return {
     runtime: forgeRows.runtime,
     forge: forgeRows.forge,
@@ -191,6 +199,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     mirrors,
     ...(services.drill ? await services.drill.status().then((drill) => ({ drill }), () => ({})) : {}),
     storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }], ...(await storageRows(services)) },
+    ...(lfs ? { lfs } : {}),
   };
 }
 
@@ -371,6 +380,9 @@ async function dispatch(services: ForgeHostServices, ctx: FeatureMainContext, re
       return ok(await mirrorBlastRadius(services, req.key));
     case 'deleteMirror':
       return ok(await deleteMirror(services, ctx, req.key));
+    case 'storageInspect':
+      if (!isAbsolute(req.path)) return fail('Choose an absolute folder.');
+      return ok(await inspectStorageVolume(req.path, { exec: services.exec ?? createContainerExec(), ...(req.category ? { category: req.category } : {}) }));
     case 'drillRun':
       return services.drill ? ok({ results: await services.drill.run() }) : fail('The restore drill is not available in this app.');
     case 'restoreMirror':

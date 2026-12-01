@@ -3,6 +3,7 @@ import { ensurePrivateDir } from '@midnite/studio-runtime';
 import { isSafeRemoteUrl, mirrorKey, mirrorPaths, type MirrorRepo } from './mirror-layout';
 import { hashMetaFiles, readManifest, verifyManifest, writeManifest } from './mirror-manifest';
 import { exportMetadata, type BackoffOptions, type MetadataSource } from './mirror-metadata';
+import { lfsAvailable, lfsFetchAll, lfsListObjects, lfsMissingMessage, lfsMissingOids, lfsUsesLfs, lfsVerifyObjects } from './lfs/lfs-git';
 import { isMirrorPresent, listRefs, mirrorClone, mirrorFsck, mirrorUpdate } from './mirror-git';
 
 export type MirrorStatus = 'ok' | 'degraded' | 'failed';
@@ -68,6 +69,19 @@ async function refreshMirrorUnguarded({ root, repo, url, source, now = () => new
   const refCount = Object.keys(refs).length;
   if (!fsck.ok) return result('degraded', { reason: `git fsck: ${fsck.message}`, refs: refCount });
 
+  // Phase 119 Theme I: a mirror of an LFS repo also carries the LFS content. Nothing below runs without `filter=lfs`.
+  let lfsObjects: Record<string, number> | undefined;
+  if (await lfsUsesLfs(paths.bare)) {
+    if (!(await lfsAvailable(paths.bare))) return result('degraded', { reason: 'this repo uses Git LFS but git-lfs is not installed (brew install git-lfs)', refs: refCount });
+    const lfsFetched = await lfsFetchAll(paths.bare, signal);
+    if (!lfsFetched.ok) return result(signal?.aborted ? 'failed' : 'degraded', { reason: signal?.aborted ? 'aborted' : `git lfs fetch: ${lfsFetched.message}`, refs: refCount });
+    const listed = await lfsListObjects(paths.bare);
+    if (!listed.ok) return result('degraded', { reason: `git lfs ls-files: ${listed.message}`, refs: refCount });
+    const absent = lfsMissingOids(listed.objects);
+    if (absent.length > 0) return result('degraded', { reason: lfsMissingMessage(absent), refs: refCount });
+    lfsObjects = Object.fromEntries(listed.objects.map((o) => [o.oid, o.size ?? 0]));
+  }
+
   if (!source) return result('ok', { refs: refCount });
 
   await ensurePrivateDir(paths.meta);
@@ -85,11 +99,12 @@ async function refreshMirrorUnguarded({ root, repo, url, source, now = () => new
   const since = previous?.fetchedAt ?? null;
   await exportMetadata({ source, metaDir: paths.meta, since, backoff, signal });
   const files = await hashMetaFiles(paths.meta);
-  await writeManifest(paths.meta, { fetchedAt: at, headRefs: refs, files, adapter: source.adapter, account: source.account });
+  await writeManifest(paths.meta, { fetchedAt: at, headRefs: refs, files, adapter: source.adapter, account: source.account, ...(lfsObjects ? { lfsObjects } : {}) });
 
   const written = await readManifest(paths.meta);
   const check = written ? await verifyManifest(paths.meta, written) : ({ ok: false, problems: ['manifest unreadable'] } as const);
-  if (!check.ok) return result('degraded', { reason: check.problems.join(', '), refs: refCount, incremental: since !== null });
+  const lfsCheck = written?.lfsObjects ? await lfsVerifyObjects(paths.bare, written.lfsObjects) : [];
+  if (!check.ok || lfsCheck.length > 0) return result('degraded', { reason: [...(check.ok ? [] : check.problems), ...lfsCheck].join(', '), refs: refCount, incremental: since !== null });
   return result('ok', { refs: refCount, incremental: since !== null });
 }
 

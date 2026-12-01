@@ -1,4 +1,4 @@
-import { LuBot, LuBox, LuBraces, LuCloud, LuContainer, LuSearch } from 'react-icons/lu';
+import { LuBot, LuBox, LuBraces, LuCloud, LuContainer, LuFileBox, LuSearch } from 'react-icons/lu';
 import {
   SiApple,
   SiBun,
@@ -51,6 +51,7 @@ export const SETUP_ICONS: Readonly<Record<string, IconComponent>> = {
   'lu:LuBot': LuBot,
   'lu:LuBox': LuBox,
   'lu:LuContainer': LuContainer,
+  'lu:LuFileBox': LuFileBox,
   'lu:LuSearch': LuSearch,
   'lu:LuBraces': LuBraces,
   'si:SiOllama': SiOllama,

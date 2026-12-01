@@ -41,7 +41,24 @@ export const forgeAccountKey = (port: number, login: string = FORGE_ADMIN_LOGIN)
 /** A dotted section name is spelled `_0X2E_` in Forgejo's environment-to-ini. */
 const key = (section: string, name: string): string => `FORGEJO__${section.replaceAll('.', '_0X2E_')}__${name}`;
 
-export function forgejoEnvironment(options: { port: number; secrets: ForgejoSecrets }): Record<string, string> {
+/** Git LFS on the forge (Phase 119 Theme I): its JWT secret, and the optional per-file size cap in bytes (absent or 0: no cap). */
+export type ForgejoLfsConfig = { jwtSecret: string; maxFileBytes?: number | null };
+
+/**
+ * `[server] LFS_START_SERVER` is the switch; the objects live in `[lfs] PATH`, under `APP_DATA_PATH` and so
+ * under the storage root that is mounted into the container. There is no per-repo quota by default: Forgejo
+ * applies none unless `LFS_MAX_FILE_SIZE` (bytes per file) is set, which only an explicit cap does.
+ */
+export function forgejoLfsEnvironment(lfs: ForgejoLfsConfig): Record<string, string> {
+  return {
+    [key('server', 'LFS_START_SERVER')]: 'true',
+    [key('server', 'LFS_JWT_SECRET')]: lfs.jwtSecret,
+    [key('lfs', 'PATH')]: `${CONTAINER_DATA}/data/lfs`,
+    ...(lfs.maxFileBytes && lfs.maxFileBytes > 0 ? { [key('server', 'LFS_MAX_FILE_SIZE')]: String(Math.floor(lfs.maxFileBytes)) } : {}),
+  };
+}
+
+export function forgejoEnvironment(options: { port: number; secrets: ForgejoSecrets; lfs?: ForgejoLfsConfig }): Record<string, string> {
   const { port, secrets } = options;
   return {
     [key('security', 'INSTALL_LOCK')]: 'true',
@@ -73,6 +90,7 @@ export function forgejoEnvironment(options: { port: number; secrets: ForgejoSecr
     [key('actions', 'DEFAULT_ACTIONS_URL')]: 'github',
     [key('log', 'MODE')]: 'console',
     [key('log', 'LEVEL')]: 'Info',
+    ...(options.lfs ? forgejoLfsEnvironment(options.lfs) : {}),
   };
 }
 
@@ -86,6 +104,7 @@ export function forgejoContainerSpec(options: {
    * is unchanged. Absent: the objects stay under `root`, as before.
    */
   lfsHostPath?: string;
+  lfs?: ForgejoLfsConfig;
 }): ContainerSpec {
   return {
     name: FORGE_CONTAINER_NAME,
@@ -95,6 +114,6 @@ export function forgejoContainerSpec(options: {
       { hostPath: options.root, containerPath: CONTAINER_DATA },
       ...(options.lfsHostPath ? [{ hostPath: options.lfsHostPath, containerPath: `${CONTAINER_DATA}/data/lfs` }] : []),
     ],
-    env: forgejoEnvironment({ port: options.port, secrets: options.secrets }),
+    env: forgejoEnvironment({ port: options.port, secrets: options.secrets, lfs: options.lfs }),
   };
 }

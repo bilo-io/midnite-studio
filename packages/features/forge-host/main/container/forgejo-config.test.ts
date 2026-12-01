@@ -39,6 +39,17 @@ describe('Forgejo configuration', () => {
     expect(spec.mounts).toEqual([{ hostPath: '/r', containerPath: '/var/lib/gitea' }]);
   });
 
+  it('turns the LFS server on under the storage root, with no quota unless a cap is set', () => {
+    const base = forgejoEnvironment({ port: 3939, secrets });
+    expect(Object.keys(base).some((k) => k.includes('LFS'))).toBe(false);
+    const env = forgejoEnvironment({ port: 3939, secrets, lfs: { jwtSecret: 'lj' } });
+    expect(env).toMatchObject({ FORGEJO__server__LFS_START_SERVER: 'true', FORGEJO__server__LFS_JWT_SECRET: 'lj', FORGEJO__lfs__PATH: '/var/lib/gitea/data/lfs' });
+    expect(env['FORGEJO__server__LFS_MAX_FILE_SIZE']).toBeUndefined();
+    expect(forgejoEnvironment({ port: 3939, secrets, lfs: { jwtSecret: 'lj', maxFileBytes: 0 } })['FORGEJO__server__LFS_MAX_FILE_SIZE']).toBeUndefined();
+    expect(forgejoEnvironment({ port: 3939, secrets, lfs: { jwtSecret: 'lj', maxFileBytes: 2_000_000_000 } })['FORGEJO__server__LFS_MAX_FILE_SIZE']).toBe('2000000000');
+    expect(forgejoContainerSpec({ image: 'x@sha256:y', root: '/r', port: 4000, secrets, lfs: { jwtSecret: 'lj' } }).env['FORGEJO__server__LFS_START_SERVER']).toBe('true');
+  });
+
   it('keys the admin account like any other forge account', () => {
     expect(forgeAccountKey(3939)).toBe('forgejo:127.0.0.1~3939:midnite');
   });
