@@ -6,6 +6,11 @@ export type MirrorSchedulerDeps = {
   /** Persist one run's outcome into the config's `state`. */
   record: (result: MirrorResult) => Promise<void>;
   refresh: (repo: MirrorConfigRepo, config: MirrorConfig, signal: AbortSignal) => Promise<MirrorResult>;
+  /**
+   * Asked before a run and before each repo (Phase 119 Theme J): a reason (the storage volume is offline, or space
+   * is low) skips the rest, recording nothing, so the repos stay due and run once the reason clears. Absent: never.
+   */
+  gate?: () => Promise<string | null>;
   /** Where a persist failure goes; the refresh outcome is kept either way. */
   warn?: (message: string) => void;
   now?: () => number;
@@ -35,9 +40,17 @@ export function createMirrorScheduler(deps: MirrorSchedulerDeps) {
   const unsaved = new Map<string, string>();
 
   const keyOf = (r: MirrorConfigRepo) => `${r.host}/${r.owner}/${r.repo}`;
+  // A gate that cannot answer pauses too: not knowing where the drive is must not mean writing anyway.
+  const gated = (): Promise<string | null> =>
+    deps.gate ? deps.gate().catch((error: unknown) => `storage check failed: ${error instanceof Error ? error.message : String(error)}`) : Promise.resolve(null);
 
   async function run(select: (repo: MirrorConfigRepo, config: MirrorConfig) => boolean): Promise<MirrorResult[]> {
     const config = await deps.load();
+    const paused = await gated();
+    if (paused !== null) {
+      deps.warn?.(`mirrors paused: ${paused}`);
+      return [];
+    }
     // Forget unsaved run times of repos no longer selected, so a re-added repo is not treated as freshly run.
     const selected = new Set(config.repos.map(keyOf));
     for (const key of unsaved.keys()) if (!selected.has(key)) unsaved.delete(key);
@@ -49,6 +62,8 @@ export function createMirrorScheduler(deps: MirrorSchedulerDeps) {
         try {
           const signal = controller.signal;
           if (signal.aborted) break;
+          // A drive unplugged mid-run: the rest of the lane waits rather than writing anywhere else.
+          if ((await gated()) !== null) break;
           const result = await deps.refresh(repo, config, signal);
           out.push(result);
           if (signal.aborted) break; // a quit mid-run: nothing to record, and the rest of the lane waits for next boot

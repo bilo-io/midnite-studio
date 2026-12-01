@@ -12,6 +12,7 @@ import { isMirrorPresent } from './mirror-git';
 import { mirrorPaths } from './mirror-layout';
 import { storageMirrorRoot } from './storage/storage-layout';
 import { loadStorageLayout } from './storage/storage-settings';
+import { storageOfflineFolders, storageOfflineMessage, type StorageStat } from './storage/storage-volume';
 
 /** The drill's period per cadence; `off` has none. */
 export const DRILL_PERIOD_MS: Record<Exclude<ForgeHostDrillCadence, 'off'>, number> = {
@@ -34,6 +35,7 @@ export type DrillHostDeps = {
   stateFile?: string;
   warn?: (message: string) => void;
   /** Test seams. */
+  storageStat?: StorageStat;
   drillOne?: typeof drillMirror;
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -82,6 +84,9 @@ export function createDrillHost(deps: DrillHostDeps) {
     aborted = false;
     const config = await loadMirrorConfig(deps.configFile);
     const root = storageMirrorRoot(config.root, await loadStorageLayout({ home: deps.home, settingsFile: deps.settingsFile }));
+    // Theme J.3: an unplugged drive is not "no mirrors on disk"; it is a paused drill, and nothing is recorded.
+    const offline = storageOfflineMessage(await storageOfflineFolders({ mirrors: root }, deps.storageStat));
+    if (offline !== null) throw new Error(`restore drill paused: ${offline}`);
     const results: ForgeHostDrillResult[] = [];
     for (const repo of config.repos) {
       if (aborted) break;

@@ -27,7 +27,9 @@ import { failoverRestoreToUrl } from './failover-restore';
 import { loadMirrorConfig, updateMirrorConfig, type MirrorConfig, type MirrorConfigRepo } from './mirror-config';
 import { isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
 import { storageMirrorRoot } from './storage/storage-layout';
+import { createStorageGuard, type StorageGuard } from './storage/storage-guard';
 import { loadStorageLayout } from './storage/storage-settings';
+import { storageCategoryStatuses, storagePausedReason } from './storage/storage-status';
 import { listRefs } from './mirror-git';
 import { liveMirrorLease } from './mirror-lease';
 import { buildPickerRows, parseRepoUrl, type ReachableGroup } from './mirror-picker';
@@ -87,6 +89,8 @@ export type ForgeHostServices = {
   drill?: ForgeHostDrillPort;
   /** Metadata re-creation onto a new remote (Theme G). Absent: `replayMetadata` says this app cannot. */
   failover?: ForgeHostFailoverPort;
+  /** Theme J's storage guard (offline volumes, low space); built from `home` when absent. */
+  storage?: Pick<StorageGuard, 'state'>;
 };
 
 type Result = GitOpResult<unknown> | GitOpResult;
@@ -186,8 +190,19 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     runners: services.runners ? await services.runners.row() : { state: 'not-set-up', theme: 'D' },
     mirrors,
     ...(services.drill ? await services.drill.status().then((drill) => ({ drill }), () => ({})) : {}),
-    storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }] },
+    storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }], ...(await storageRows(services)) },
   };
+}
+
+/** Theme J's rows: per category, and why mirrors are paused. A failed read leaves them out, never the dashboard. */
+async function storageRows(services: ForgeHostServices): Promise<Pick<ForgeHostStatus['storage'], 'categories' | 'paused'>> {
+  try {
+    const state = await (services.storage ?? createStorageGuard({ home: services.home })).state();
+    const paused = storagePausedReason(state);
+    return { categories: await storageCategoryStatuses(state, { sizeOf: directoryBytes }), ...(paused ? { paused } : {}) };
+  } catch {
+    return {};
+  }
 }
 
 async function picker(services: ForgeHostServices): Promise<ForgeHostPicker> {
