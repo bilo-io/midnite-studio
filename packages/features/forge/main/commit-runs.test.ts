@@ -182,3 +182,69 @@ describe('commit runs lookup', () => {
     expect(result.runs).toEqual({});
   });
 });
+
+describe('createMultiForgeCommitRuns (Phase 119 Theme F)', () => {
+  const LOCAL: Forge = { host: '127.0.0.1:3000', owner: 'bilo', repo: 'widgets', kind: 'forgejo' };
+  const fake = (listRuns: () => Promise<ForgeRunsResult>) => ({ kind: 'x', listRuns: vi.fn(listRuns) }) as unknown as ForgeAdapter;
+  const origin = (forge: Forge) => ({ kind: forge.kind, host: forge.host });
+
+  it("unions both forges' runs for a sha, each tagged with where it ran", async () => {
+    const a = sha('a');
+    const github = fake(async () => ok([run(a, { id: 'g1' })]));
+    const local = fake(async () => ok([run(a, { id: 'l1', conclusion: 'failure' })]));
+    const { createMultiForgeCommitRuns } = await import('./commit-runs');
+    const service = createMultiForgeCommitRuns({
+      resolveAll: async () => [
+        { forge: FORGE, adapter: github, origin: origin(FORGE) },
+        { forge: LOCAL, adapter: local, origin: origin(LOCAL) },
+      ],
+      noForge: () => NO_FORGE,
+    });
+
+    const result = await service.lookup('r', [a]);
+
+    expect(result.error).toBeNull();
+    expect(result.runs[a]?.map((r) => [r.id, r.forge?.kind])).toEqual([
+      ['g1', 'github'],
+      ['l1', 'forgejo'],
+    ]);
+  });
+
+  it("keeps the healthy forge's verdicts when the other is down, and errors only when both are", async () => {
+    const a = sha('a');
+    const down = fake(async () => ({ cli: READY, runs: [], error: 'connection refused' }));
+    const up = fake(async () => ok([run(a, { id: 'g1' })]));
+    const { createMultiForgeCommitRuns } = await import('./commit-runs');
+    const partial = createMultiForgeCommitRuns({
+      resolveAll: async () => [
+        { forge: FORGE, adapter: up, origin: origin(FORGE) },
+        { forge: LOCAL, adapter: down, origin: origin(LOCAL) },
+      ],
+      noForge: () => NO_FORGE,
+    });
+    const first = await partial.lookup('r', [a]);
+    expect(first.error).toBeNull();
+    expect(first.runs[a]).toHaveLength(1);
+
+    const bothDown = createMultiForgeCommitRuns({
+      resolveAll: async () => [
+        { forge: FORGE, adapter: down, origin: origin(FORGE) },
+        { forge: LOCAL, adapter: down, origin: origin(LOCAL) },
+      ],
+      noForge: () => NO_FORGE,
+    });
+    expect((await bothDown.lookup('r', [a])).error).toBe('connection refused');
+  });
+
+  it("answers a one-forge repository as the plain service does, untagged", async () => {
+    const a = sha('a');
+    const { createMultiForgeCommitRuns } = await import('./commit-runs');
+    const service = createMultiForgeCommitRuns({
+      resolveAll: async () => [{ forge: FORGE, adapter: fake(async () => ok([run(a, { id: 'g1' })])), origin: null }],
+      noForge: () => NO_FORGE,
+    });
+    expect((await service.lookup('r', [a])).runs[a]?.[0]?.forge).toBeUndefined();
+    const none = createMultiForgeCommitRuns({ resolveAll: async () => [], noForge: () => NO_FORGE });
+    expect((await none.lookup('r', [a])).cli).toEqual(NO_FORGE);
+  });
+});

@@ -22,6 +22,7 @@ import {
 import type { RuntimeIpc } from '@midnite/studio-runtime';
 
 import { ghStatus } from '../github/gh-shell';
+import { listAcrossForges, mergeListings } from '../multi-forge-lists';
 import { commitRuns, noForgeStatus, resolveAdapter } from '../repo-forge';
 
 /**
@@ -65,12 +66,17 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeRuns,
     schemas.ForgeRunsRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
-      if (!resolved) return { cli: noForgeStatus(), runs: [], error: null };
-      return resolved.adapter.listRuns(resolved.forge, {
-        limit: req.limit,
-        ...(req.branch ? { branch: req.branch } : {}),
-      });
+      const batch = await listAcrossForges(req.repoId, req.forgeHost, (forge, adapter) =>
+        adapter.listRuns(forge, { limit: req.limit, ...(req.branch ? { branch: req.branch } : {}) }),
+      );
+      if (!batch) return { cli: noForgeStatus(), runs: [], error: null };
+      return mergeListings(
+        batch,
+        (r) => r.runs,
+        (base, runs, status) => ({ ...base, runs, ...status }),
+        (run) => run.createdAt,
+        req.limit,
+      );
     },
     (issue) => ({ cli: noForgeStatus(), runs: [], error: issue }),
   );
@@ -79,13 +85,17 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePulls,
     schemas.ForgePullsRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
-      if (!resolved) return { cli: noForgeStatus(), pulls: [], error: null };
-      return resolved.adapter.listPulls(resolved.forge, {
-        limit: req.limit,
-        state: req.state,
-        scope: req.scope,
-      });
+      const batch = await listAcrossForges(req.repoId, req.forgeHost, (forge, adapter) =>
+        adapter.listPulls(forge, { limit: req.limit, state: req.state, scope: req.scope }),
+      );
+      if (!batch) return { cli: noForgeStatus(), pulls: [], error: null };
+      return mergeListings(
+        batch,
+        (r) => r.pulls,
+        (base, pulls, status) => ({ ...base, pulls, ...status }),
+        (pull) => pull.updatedAt ?? pull.createdAt ?? '',
+        req.limit,
+      );
     },
     (issue) => ({ cli: noForgeStatus(), pulls: [], error: issue }),
   );
@@ -101,7 +111,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePullDetail,
     schemas.ForgePullDetailRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return { cli: noForgeStatus(), detail: null, error: null };
       return resolved.adapter.pullDetail(resolved.forge, req.number);
     },
@@ -112,7 +122,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePullFiles,
     schemas.ForgePullFilesRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return { cli: noForgeStatus(), files: null, error: null };
       return resolved.adapter.pullFiles(resolved.forge, req.number);
     },
@@ -123,7 +133,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePullComments,
     schemas.ForgePullCommentsRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return { cli: noForgeStatus(), comments: [], error: null };
       return resolved.adapter.pullComments(resolved.forge, req.number);
     },
@@ -134,7 +144,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePullThreads,
     schemas.ForgePullThreadsRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return { cli: noForgeStatus(), threads: [], error: null };
       return resolved.adapter.pullThreads(resolved.forge, req.number);
     },
@@ -163,7 +173,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeReviewComment,
     schemas.ForgeReviewCommentRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.addReviewComment(resolved.forge, {
         number: req.number,
@@ -182,7 +192,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeReviewReply,
     schemas.ForgeReviewReplyRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.replyToReviewComment(resolved.forge, {
         number: req.number,
@@ -197,7 +207,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeResolveThread,
     schemas.ForgeResolveThreadRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.setThreadResolved(resolved.forge, {
         threadId: req.threadId,
@@ -211,7 +221,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePullReview,
     schemas.ForgePullReviewRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.reviewPull(resolved.forge, req.number, req.event, req.body);
     },
@@ -222,7 +232,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePullComment,
     schemas.ForgePullCommentRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.commentPull(resolved.forge, req.number, req.body);
     },
@@ -233,7 +243,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePullMerge,
     schemas.ForgePullMergeRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.mergePull(resolved.forge, req.number, req.method);
     },
@@ -244,7 +254,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePullRequestReview,
     schemas.ForgePullRequestReviewRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.requestReview(resolved.forge, req.number, req.reviewers);
     },
@@ -255,7 +265,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgePullReady,
     schemas.ForgePullReadyRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.markReady(resolved.forge, req.number);
     },
@@ -281,7 +291,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeRunRerun,
     schemas.ForgeRunRerunRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       const result = await resolved.adapter.rerunChecks(resolved.forge, req.runId, req.failedOnly);
       if (result.ok) resolved.adapter.forgetRun?.(resolved.forge, req.runId);
@@ -294,11 +304,19 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssues,
     schemas.ForgeIssuesRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const batch = await listAcrossForges(req.repoId, req.forgeHost, (forge, adapter) =>
+        adapter.listIssues(forge, { limit: req.limit, state: req.state }),
+      );
       // No adapter is not "issues are disabled" — the repository has no
       // issue tracker to have an opinion about, which the `cli` reason says.
-      if (!resolved) return { cli: noForgeStatus(), issues: [], disabled: false, error: null };
-      return resolved.adapter.listIssues(resolved.forge, { limit: req.limit, state: req.state });
+      if (!batch) return { cli: noForgeStatus(), issues: [], disabled: false, error: null };
+      return mergeListings(
+        batch,
+        (r) => r.issues,
+        (base, issues, status) => ({ ...base, issues, ...status }),
+        (issue) => issue.updatedAt,
+        req.limit,
+      );
     },
     (issue) => ({ cli: noForgeStatus(), issues: [], disabled: false, error: issue }),
   );
@@ -314,7 +332,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssueDetail,
     schemas.ForgeIssueDetailRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return { cli: noForgeStatus(), issue: null, error: null };
       return resolved.adapter.issueDetail(resolved.forge, req.number);
     },
@@ -325,7 +343,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssueComments,
     schemas.ForgeIssueCommentsRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return { cli: noForgeStatus(), comments: [], error: null };
       return resolved.adapter.issueComments(resolved.forge, req.number);
     },
@@ -343,7 +361,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssueComment,
     schemas.ForgeIssueCommentRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.commentIssue(resolved.forge, req.number, req.body);
     },
@@ -354,7 +372,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssueSetState,
     schemas.ForgeIssueSetStateRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.setIssueState(resolved.forge, req.number, req.state);
     },
@@ -365,7 +383,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeRunDetail,
     schemas.ForgeRunDetailRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return { cli: noForgeStatus(), detail: null, error: null };
       return resolved.adapter.runDetail(resolved.forge, req.runId);
     },
@@ -376,7 +394,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeRunLog,
     schemas.ForgeRunLogRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return { cli: noForgeStatus(), log: null, pending: false, error: null };
       return resolved.adapter.runLog(resolved.forge, req.runId, {
         ...(req.jobId ? { jobId: req.jobId } : {}),
@@ -390,7 +408,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeWorkflows,
     schemas.ForgeWorkflowsRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return { cli: noForgeStatus(), workflows: [], error: null };
       return resolved.adapter.listWorkflows(resolved.forge);
     },
@@ -414,7 +432,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssueCreate,
     schemas.ForgeIssueCreateRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeIssueCreate();
       return resolved.adapter.createIssue(resolved.forge, {
         title: req.title,
@@ -431,7 +449,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssueEdit,
     schemas.ForgeIssueEditRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.editIssue(resolved.forge, req.number, {
         ...(req.title === undefined ? {} : { title: req.title }),
@@ -448,7 +466,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssueDelete,
     schemas.ForgeIssueDeleteRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeWrite();
       return resolved.adapter.deleteIssue(resolved.forge, req.number);
     },
@@ -459,7 +477,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssuesLink,
     schemas.ForgeIssuesLinkRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeLinkWrite();
       return resolved.adapter.linkIssues(resolved.forge, {
         kind: req.kind,
@@ -475,7 +493,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     CHANNELS.forgeIssuesUnlink,
     schemas.ForgeIssuesUnlinkRequest,
     async (req) => {
-      const resolved = await resolveAdapter(req.repoId);
+      const resolved = await resolveAdapter(req.repoId, req.forgeHost);
       if (!resolved) return noForgeLinkWrite();
       return resolved.adapter.unlinkIssues(resolved.forge, {
         kind: req.kind,
