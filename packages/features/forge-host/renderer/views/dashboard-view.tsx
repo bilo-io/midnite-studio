@@ -130,12 +130,12 @@ function ForgeSummary({ forge, reload }: { forge: ForgeHostStatus['forge']; relo
       );
       actions = (
         <>
-          <button type="button" className={smallButton} onClick={() => void importAll()} disabled={busy}>
-            Import mirrors
-          </button>
-          <button type="button" className={smallButton} onClick={() => void stop()} disabled={busy}>
-            Stop
-          </button>
+            <button type="button" className={smallButton} onClick={() => void importAll()} disabled={busy}>
+              Import mirrors
+            </button>
+            <button type="button" className={smallButton} onClick={() => void stop()} disabled={busy}>
+              Stop
+            </button>
         </>
       );
       break;
