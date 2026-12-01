@@ -126,6 +126,12 @@ const BLAST_RADIUS_COPY = {
     consequence: 'will be moved to the Trash with the mirror, and the repo stops being mirrored.',
     noEffect: 'The mirror holds no refs; only its folder goes to the Trash.',
   },
+  /** Restoring a mirror to a new remote (Phase 119 Theme G): the refs about to be pushed. */
+  restoreRefs: {
+    subject: (n: number) => `${n} ref${n === 1 ? '' : 's'}`,
+    consequence: 'will be pushed into the new remote, which must be empty. Nothing on the old host is touched.',
+    noEffect: 'The mirror holds no refs; nothing is pushed.',
+  },
   /** Stopping the local forge or removing a runner (Phase 119 Theme C): its running and queued jobs. */
   jobs: {
     subject: (n: number) => `${n} CI job${n === 1 ? '' : 's'}`,

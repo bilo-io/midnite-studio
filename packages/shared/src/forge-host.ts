@@ -54,9 +54,16 @@ export const FORGE_HOST_START_MODES = ['always', 'while-open', 'manual'] as cons
 export const ForgeHostStartModeSchema = z.enum(FORGE_HOST_START_MODES);
 export type ForgeHostStartMode = z.infer<typeof ForgeHostStartModeSchema>;
 
+/** How often the restore drill proves every mirror still opens (Phase 119 Theme G). Monthly unless the user says otherwise. */
+export const FORGE_HOST_DRILL_CADENCES = ['weekly', 'monthly', 'off'] as const;
+export const ForgeHostDrillCadenceSchema = z.enum(FORGE_HOST_DRILL_CADENCES);
+export type ForgeHostDrillCadence = z.infer<typeof ForgeHostDrillCadenceSchema>;
+
 /** Midnite Git's host settings, shared by Studio and the git app (one forge per Mac). Later themes add fields. */
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
+  /** The restore drill's cadence (Theme G). Absent reads as monthly. */
+  drill: ForgeHostDrillCadenceSchema.optional(),
 });
 export type ForgeHostSettings = z.infer<typeof ForgeHostSettingsSchema>;
 
@@ -159,12 +166,38 @@ export const ForgeHostStorageRootSchema = z.object({
   truncated: z.boolean(),
 });
 
+/** One mirror's drill outcome: cloned from the bare mirror, `git fsck`, and the manifest checked. */
+export const ForgeHostDrillResultSchema = z.object({
+  key: z.string(),
+  ok: z.boolean(),
+  at: z.string(),
+  /** What failed, one line each; empty when `ok`. */
+  problems: z.array(z.string()),
+  /** The drill had nothing to verify the metadata against (a refs-only mirror): it checked the git objects only. */
+  refsOnly: z.boolean().optional(),
+});
+export type ForgeHostDrillResult = z.infer<typeof ForgeHostDrillResultSchema>;
+
+/** The dashboard's drill row (Theme G): cadence, when it last ran, and each mirror's outcome. */
+export const ForgeHostDrillStatusSchema = z.object({
+  cadence: ForgeHostDrillCadenceSchema,
+  lastRunAt: z.string().nullable(),
+  /** A drill is running now. */
+  running: z.boolean(),
+  /** When the next scheduled drill is due (ISO); null when off or never run. */
+  nextDueAt: z.string().nullable(),
+  results: z.array(ForgeHostDrillResultSchema),
+});
+export type ForgeHostDrillStatus = z.infer<typeof ForgeHostDrillStatusSchema>;
+
 export const ForgeHostStatusSchema = z.object({
   runtime: ForgeHostRuntimeStatusSchema,
   forge: ForgeHostForgeStatusSchema,
   runners: ForgeHostRunnersStatusSchema,
   mirrors: ForgeHostMirrorsStatusSchema,
   storage: z.object({ roots: z.array(ForgeHostStorageRootSchema) }),
+  /** The restore drill (Theme G). Absent from a host that runs none. */
+  drill: ForgeHostDrillStatusSchema.optional(),
 });
 export type ForgeHostStatus = z.infer<typeof ForgeHostStatusSchema>;
 
@@ -192,6 +225,19 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('mirrorBlastRadius'), key: z.string().min(1).max(700) }),
   /** De-select a mirrored repo and move its bare repo and metadata to the Trash. */
   z.object({ op: z.literal('deleteMirror'), key: z.string().min(1).max(700) }),
+  /** Run the restore drill now for every selected mirror (Theme G). */
+  z.object({ op: z.literal('drillRun') }),
+  /**
+   * Restore a mirror to a new, empty remote (Theme G): a URL the user created, or the local forge. The caller
+   * confirms the blast radius first (`mirrorBlastRadius`).
+   */
+  z.object({
+    op: z.literal('restoreMirror'),
+    key: z.string().min(1).max(700),
+    target: z.discriminatedUnion('kind', [z.object({ kind: z.literal('url'), url: z.string().min(1).max(2048) }), z.object({ kind: z.literal('forgejo') })]),
+  }),
+  /** Re-create a mirror's issues and comments on a new remote through its forge adapter (Theme G); the losses come back in the report. */
+  z.object({ op: z.literal('replayMetadata'), key: z.string().min(1).max(700), targetUrl: z.string().min(1).max(2048) }),
 ]);
 export type ForgeHostRequest = z.infer<typeof ForgeHostRequestSchema>;
 
@@ -202,3 +248,33 @@ export type ForgeHostParsedUrl = { row: ForgeHostPickerRow | null; reason: strin
 export type ForgeHostMirrorBlastRadius = { key: string; exists: boolean; refs: number; bytes: number };
 /** `deleteMirror`'s answer: what went to the Trash. */
 export type ForgeHostMirrorDeleted = { key: string; trashed: number; selected: number };
+
+/** `restoreMirror`'s answer: where it went and how (`mirror` is `push --mirror`; `heads-tags` leaves `refs/pull/*` behind, which GitHub and Forgejo refuse). */
+export type ForgeHostRestoreResult = { key: string; target: string; mode: 'mirror' | 'heads-tags'; refs: number };
+
+/** `replayMetadata`'s answer: what was re-created, what failed, and what a re-creation can never carry. */
+export type ForgeHostReplayReport = {
+  key: string;
+  issues: { created: number; closed: number; failed: number };
+  comments: { created: number; failed: number };
+  /** `old number -> new number`, so a reader can map references. */
+  numberMap: Record<string, number>;
+  /** Failures, one line each (capped). */
+  problems: string[];
+  /** What the re-creation cannot restore, stated every time. */
+  losses: string[];
+};
+
+/**
+ * What a metadata re-creation can never carry (Theme G). One list, read by main (it returns it with every
+ * report), the confirm and the runbook, so the three cannot drift apart.
+ */
+export const FORGE_HOST_REPLAY_LOSSES: readonly string[] = [
+  'Authors: everything is created by the account used for the restore; the original author is named in the text only.',
+  'Timestamps: created and updated times are the restore time; the original date is in the text.',
+  'Issue bodies: the mirror exports titles, state, labels and milestones, not the opening text, so a re-created issue holds a header and its comments only.',
+  'Labels, milestones, assignees: named in the header, not applied.',
+  'Pull requests, reviews and inline review threads: not re-created. They stay readable in the mirror’s metadata files.',
+  'Reactions, releases and their assets, projects, wikis, webhooks, secrets and CI history: not re-created.',
+  'Numbers: issues are numbered by the new remote, so #12 may become #3; the number map says which is which.',
+];

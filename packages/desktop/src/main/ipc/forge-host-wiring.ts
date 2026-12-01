@@ -16,7 +16,7 @@ import { shell } from 'electron';
 import { listRepos } from '../repo-registry';
 import { handle, handleBare, handleSend } from './handle';
 import { mountStudioForgejoHost } from './forge-lifecycle-wiring';
-import type { StudioMirrorHost } from './mirror-host-wiring';
+import { resolveFailoverTarget, type StudioMirrorHost } from './mirror-host-wiring';
 
 /** Where the picker's candidates come from in Studio, injectable for tests. */
 export type MirrorCandidatePorts = {
@@ -150,6 +150,10 @@ export function registerStudioForgeHost(mirrorHost: StudioMirrorHost): void {
       return async () => ({ open: await studioOpenCandidates(), reachable: await reachable().catch((): ReachableGroup[] => []) });
     })(),
     onSelectionSaved: () => void mirrorHost.reschedule(),
+    // The restore drill and failover (Theme G): the drill host the mirror scheduler also starts, and the adapter
+    // for whichever host a replay writes to (the account for that host, exactly as a mirror run resolves one).
+    drill: mirrorHost.drill,
+    failover: { resolveTarget: (url) => resolveFailoverTarget(url) },
     // The local forge (Theme B) and its runner (Theme D): the dashboard's runtime, forge and runners rows,
     // Start/Stop/Import, and Settings ▸ Midnite Git. Manual by default, so nothing starts on its own.
     ...lazyStudioForgePorts(),

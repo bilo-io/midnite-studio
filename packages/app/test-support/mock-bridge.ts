@@ -5140,6 +5140,12 @@ export function buildMockBridge(data: MockFixtures) {
       mirrorBlastRadius: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, exists: false, refs: 0, bytes: 0 } }),
       deleteMirror: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, trashed: 0, selected: 0 } }),
       removeRunner: async () => ({ ok: true as const }),
+      drillRun: async () => ({ ok: true as const, value: { results: [] } }),
+      restoreMirror: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, target: '', mode: 'heads-tags' as const, refs: 0 } }),
+      replayMetadata: async ({ key }: { key: string }) => ({
+        ok: true as const,
+        value: { key, issues: { created: 0, closed: 0, failed: 0 }, comments: { created: 0, failed: 0 }, numberMap: {}, problems: [], losses: [] },
+      }),
     },
     // Crash reporting (Phase 65) — `error` is fire-and-forget per the
     // bridge contract, the other three are invokes the Monitor & Diagnostics
