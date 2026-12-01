@@ -45,7 +45,28 @@ const NotSetUpSchema = z.object({ state: z.literal('not-set-up'), theme: z.enum(
 
 export const ForgeHostRuntimeStatusSchema = z.discriminatedUnion('state', [NotSetUpSchema]);
 export const ForgeHostForgeStatusSchema = z.discriminatedUnion('state', [NotSetUpSchema]);
-export const ForgeHostRunnersStatusSchema = z.discriminatedUnion('state', [NotSetUpSchema]);
+/** One runner as the forge lists it. `id` is the forge's own, which `removeRunner` takes. */
+export const ForgeHostRunnerSchema = z.object({
+  id: z.number().int().nonnegative(),
+  name: z.string().max(200),
+  online: z.boolean(),
+});
+export type ForgeHostRunner = z.infer<typeof ForgeHostRunnerSchema>;
+
+/**
+ * The runners row (Theme D). `not-set-up`: this build has no runner supervisor wired. `stopped`: the forge is
+ * not running, so no runner is either. `unregistered`: the forge is up with no runner on it. `online` and
+ * `offline`: runners are registered (`count`), and at least one / none answers. `error`: the row could not be read.
+ */
+export const ForgeHostRunnersStatusSchema = z.discriminatedUnion('state', [
+  NotSetUpSchema,
+  z.object({ state: z.literal('stopped') }),
+  z.object({ state: z.literal('unregistered') }),
+  z.object({ state: z.literal('online'), count: z.number().int().positive(), runners: z.array(ForgeHostRunnerSchema) }),
+  z.object({ state: z.literal('offline'), count: z.number().int().positive(), runners: z.array(ForgeHostRunnerSchema) }),
+  z.object({ state: z.literal('error'), message: z.string() }),
+]);
+export type ForgeHostRunnersStatus = z.infer<typeof ForgeHostRunnersStatusSchema>;
 
 export const ForgeHostMirrorsStatusSchema = z.object({
   /** Repos selected in `mirrors.json`. */
@@ -84,6 +105,8 @@ export type ForgeHostStatus = z.infer<typeof ForgeHostStatusSchema>;
 export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('status') }),
   z.object({ op: z.literal('picker') }),
+  /** Unregisters one runner from the forge and stops the runner container if it was that runner. The caller confirms first. */
+  z.object({ op: z.literal('removeRunner'), id: z.number().int().nonnegative() }),
   /** Add-by-URL: parsed and checked by main, not saved until `saveSelection`. */
   z.object({ op: z.literal('parseUrl'), url: z.string().min(1).max(2048) }),
   /** Replaces `mirrors.json`'s repo list (and optionally its interval); run state is kept for repos still chosen. */

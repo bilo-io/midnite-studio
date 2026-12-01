@@ -1,0 +1,186 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { ContainerRuntime, ContainerSpec } from '../container/container-runtime';
+import { isDigestReference, validateSpec } from '../container/container-runtime';
+import { FORGE_IMAGES, imageReference } from '../container/forge-images';
+import { forgejoEnvironment, forgeAccountKey } from '../container/forgejo-config';
+import { fakeVault } from '../container/fake-vault.test-helper';
+import type { ForgejoStatus } from '../container/forgejo-supervisor';
+import { createForgejoAdminApi, type AdminFetch } from './forgejo-admin-api';
+import { runnerRunSpec, RUNNER_CONTAINER_NAME, RUNNER_LABELS } from './runner-config';
+import { createRunnerSupervisor } from './runner-supervisor';
+
+const image = imageReference(FORGE_IMAGES.runner);
+
+describe('runner pin and spec', () => {
+  it('is pinned by digest, beside Forgejo', () => {
+    expect(isDigestReference(image)).toBe(true);
+    expect(image).toMatch(/^code\.forgejo\.org\/forgejo\/runner@sha256:/);
+  });
+  it('builds a spec the runtime accepts: no ports, token in env only, Linux labels only', () => {
+    const spec = runnerRunSpec({ image, root: '/r/runner', forgeUrl: 'http://host.docker.internal:3939/', registrationToken: 'tok-9f3a' });
+    expect(validateSpec(spec)).toBeNull();
+    expect(spec.ports).toEqual([]);
+    expect(spec.env['RUNNER_REGISTRATION_TOKEN']).toBe('tok-9f3a');
+    expect(JSON.stringify(spec.command)).not.toContain('tok-9f3a');
+    expect(RUNNER_LABELS.every((l) => l.startsWith('ubuntu-'))).toBe(true);
+  });
+  it('omits the token for an already-registered runner', () => {
+    expect(runnerRunSpec({ image, root: '/r', forgeUrl: 'http://x/' }).env['RUNNER_REGISTRATION_TOKEN']).toBeUndefined();
+  });
+  it('enables Actions on the forge', () => {
+    const env = forgejoEnvironment({ port: 3939, secrets: { secretKey: 'a', internalToken: 'b', jwtSecret: 'c' } });
+    expect(env['FORGEJO__actions__ENABLED']).toBe('true');
+  });
+});
+
+const res = (status: number, body: unknown) => ({ status, json: async () => body });
+
+describe('forgejo admin api', () => {
+  const api = (fetch: AdminFetch) => createForgejoAdminApi({ baseUrl: 'http://127.0.0.1:3939', token: 'T', fetch });
+  it('fetches a registration token, sending the admin token, falling back to the older path', async () => {
+    const urls: string[] = [];
+    const fetch: AdminFetch = vi.fn(async (url, init) => {
+      urls.push(url);
+      expect(init.headers['Authorization']).toBe('token T');
+      return url.includes('/admin/actions/') ? res(404, {}) : res(200, { token: 'REG' });
+    });
+    expect(await api(fetch).registrationToken()).toEqual({ ok: true, value: 'REG' });
+    expect(urls).toEqual([
+      'http://127.0.0.1:3939/api/v1/admin/actions/runners/registration-token',
+      'http://127.0.0.1:3939/api/v1/admin/runners/registration-token',
+    ]);
+  });
+  it('lists runners from either response shape', async () => {
+    const list = [{ id: 1, name: 'a', status: 'idle' }, { id: 2, name: 'b', status: 'offline' }, { nope: true }];
+    for (const body of [list, { runners: list }]) {
+      expect(await api(async () => res(200, body)).listRunners()).toEqual({
+        ok: true,
+        value: [{ id: 1, name: 'a', online: true }, { id: 2, name: 'b', online: false }],
+      });
+    }
+  });
+  it('treats a delete of an absent runner as done, and a refusal as an error', async () => {
+    expect((await api(async () => res(404, {})).deleteRunner(3)).ok).toBe(true);
+    expect((await api(async () => res(500, {})).deleteRunner(3)).ok).toBe(false);
+    expect((await api(async () => res(200, {})).deleteRunner(-1)).ok).toBe(false);
+  });
+  it('answers a failed request as an error, never a throw; rejects a path-smuggling repo', async () => {
+    expect((await api(async () => { throw new Error('refused'); }).listRunners()).ok).toBe(false);
+    expect((await api(async () => res(200, {})).recentRuns('a/../b', 'c')).ok).toBe(false);
+  });
+  it('maps recent runs', async () => {
+    const r = await api(async () => res(200, { workflow_runs: [{ id: 9, name: 'CI', status: 'success', head_sha: 'abc', head_branch: 'main' }] })).recentRuns('o', 'r');
+    expect(r).toEqual({ ok: true, value: [{ id: 9, name: 'CI', status: 'success', sha: 'abc', branch: 'main', url: null }] });
+  });
+});
+
+const FORGE_RUNNING: ForgejoStatus = {
+  state: 'running',
+  runtime: { probes: [], selected: 'docker' },
+  url: 'http://127.0.0.1:3939/',
+  image: 'x',
+  message: null,
+  updatedAt: 0,
+};
+
+/** A scripted runtime: records every call, answers from `containers`. */
+function fakeRuntime(initial: 'running' | 'absent' = 'absent') {
+  const calls: string[] = [];
+  const specs: ContainerSpec[] = [];
+  let state: 'running' | 'absent' | 'stopped' = initial;
+  const rt: ContainerRuntime = {
+    kind: 'docker',
+    pull: async (i) => (calls.push(`pull ${i}`), { ok: true, value: undefined }),
+    run: async (s) => (calls.push('run'), specs.push(s), (state = 'running'), { ok: true, value: undefined }),
+    stop: async (n) => (calls.push(`stop ${n}`), (state = 'absent'), { ok: true, value: undefined }),
+    remove: async (n) => (calls.push(`remove ${n}`), (state = 'absent'), { ok: true, value: undefined }),
+    state: async () => state,
+    logs: async () => '',
+    exec: async () => ({ ok: true, stdout: '', stderr: '', exitCode: 0 }),
+  };
+  return { rt, calls, specs };
+}
+
+function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean } = {}) {
+  const vault = fakeVault();
+  if (over.token !== false) vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, 'ADMIN');
+  const rt = fakeRuntime();
+  const files = new Set<string>(over.registered ? ['/runner/.runner'] : []);
+  const api = {
+    registrationToken: vi.fn(async () => ({ ok: true as const, value: 'REG' })),
+    listRunners: vi.fn(async () => ({ ok: true as const, value: over.runners ?? [] })),
+    deleteRunner: vi.fn(async () => ({ ok: true as const, value: undefined })),
+    recentRuns: vi.fn(async () => ({ ok: true as const, value: [] })),
+  };
+  let forge = over.forge ?? FORGE_RUNNING;
+  const sup = createRunnerSupervisor({
+    exec: async () => ({ ok: true, stdout: '', stderr: '', exitCode: 0 }),
+    vault,
+    forgeStatus: () => forge,
+    runtimeFor: () => rt.rt,
+    adminApi: () => api,
+    ensureDir: async () => undefined,
+    fileExists: async (p) => files.has(p),
+    removeFile: async (p) => void files.delete(p),
+    root: '/runner',
+    image,
+  });
+  return { sup, rt, api, files, setForge: (f: ForgejoStatus) => (forge = f) };
+}
+
+describe('runner supervisor', () => {
+  it('registers a first run: fetches a token, pulls, runs with the token in env', async () => {
+    const { sup, rt, api } = setup();
+    expect(await sup.start()).toEqual({ ok: true, value: undefined });
+    expect(api.registrationToken).toHaveBeenCalledOnce();
+    expect(rt.calls).toEqual([`pull ${image}`, `remove ${RUNNER_CONTAINER_NAME}`, 'run']);
+    expect(rt.specs[0]!.env['RUNNER_REGISTRATION_TOKEN']).toBe('REG');
+    expect(sup.status().state).toBe('running');
+  });
+  it('asks for no token when the runner is already registered', async () => {
+    const { sup, rt, api } = setup({ registered: true });
+    await sup.start();
+    expect(api.registrationToken).not.toHaveBeenCalled();
+    expect(rt.specs[0]!.env['RUNNER_REGISTRATION_TOKEN']).toBeUndefined();
+  });
+  it('does nothing while the forge is not running, and refuses Apple container', async () => {
+    const down = setup({ forge: { ...FORGE_RUNNING, state: 'stopped' } });
+    expect((await down.sup.start()).ok).toBe(false);
+    expect(down.rt.calls).toEqual([]);
+    const apple = setup({ forge: { ...FORGE_RUNNING, runtime: { probes: [], selected: 'apple-container' } } });
+    expect((await apple.sup.start()).ok).toBe(false);
+    expect(apple.sup.status().state).toBe('unsupported');
+  });
+  it('fails soft without an admin token', async () => {
+    const { sup, rt } = setup({ token: false });
+    expect((await sup.start()).ok).toBe(false);
+    expect(rt.calls).toEqual([]);
+    expect(sup.status().state).toBe('failed');
+  });
+  it('follows the forge: running starts it, stopped stops it', async () => {
+    const { sup, rt } = setup();
+    sup.syncWithForge(FORGE_RUNNING);
+    await vi.waitFor(() => expect(sup.status().state).toBe('running'));
+    sup.syncWithForge({ ...FORGE_RUNNING, state: 'stopping' });
+    await vi.waitFor(() => expect(sup.status().state).toBe('stopped'));
+    expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);
+  });
+  it('reports the runners row from the forge', async () => {
+    expect(await setup({ forge: { ...FORGE_RUNNING, state: 'stopped' } }).sup.row()).toEqual({ state: 'stopped' });
+    expect(await setup().sup.row()).toEqual({ state: 'unregistered' });
+    const r = { id: 1, name: 'midnite-local', online: true };
+    expect(await setup({ runners: [r] }).sup.row()).toEqual({ state: 'online', count: 1, runners: [r] });
+    expect(await setup({ runners: [{ ...r, online: false }] }).sup.row()).toMatchObject({ state: 'offline', count: 1 });
+    expect(await setup({ token: false }).sup.row()).toMatchObject({ state: 'error' });
+  });
+  it('removes the local runner: deletes it from the forge, stops the container, forgets the registration', async () => {
+    const { sup, rt, api, files } = setup({ registered: true, runners: [{ id: 7, name: 'midnite-local', online: true }] });
+    await rt.rt.run({} as ContainerSpec); // a runner container left running by a previous launch
+    expect(await sup.remove(7)).toEqual({ ok: true, value: undefined });
+    expect(api.deleteRunner).toHaveBeenCalledWith(7);
+    expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);
+    expect(files.has('/runner/.runner')).toBe(false);
+    expect(sup.status().state).toBe('stopped');
+  });
+});

@@ -9,6 +9,7 @@ import {
   type ForgeHostParsedUrl,
   type ForgeHostPicker,
   type ForgeHostRequest,
+  type ForgeHostRunnersStatus,
   type ForgeHostStatus,
   type GitOpResult,
 } from '@midnite/studio-shared';
@@ -20,6 +21,12 @@ import { buildPickerRows, parseRepoUrl, type ReachableGroup } from './mirror-pic
 /** The repos a host can offer beyond `mirrors.json`: the ones it has open and the ones its accounts reach. */
 export type MirrorCandidates = { open?: readonly MirrorConfigRepo[]; reachable?: readonly ReachableGroup[] };
 
+/** The runner supervisor's slice the host needs (Theme D); structural, so tests pass a fake. */
+export type ForgeHostRunnersPort = {
+  row(): Promise<ForgeHostRunnersStatus>;
+  remove(id: number): Promise<GitOpResult>;
+};
+
 /** What the composing app hands forge-host's main half. */
 export type ForgeHostServices = {
   /** `mirrors.json` — the same file the app's mirror host schedules from. */
@@ -28,6 +35,8 @@ export type ForgeHostServices = {
   home?: string;
   /** The picker's candidates. Absent: only the repos already in `mirrors.json` (plus add-by-URL). */
   candidates?: () => Promise<MirrorCandidates>;
+  /** The forge's runners (Theme D). Absent: the dashboard's runners row stays `not-set-up`. */
+  runners?: ForgeHostRunnersPort;
   /** Told after a selection is saved, so the app's mirror host can run what became due. */
   onSelectionSaved?: () => void;
 };
@@ -109,10 +118,10 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     ? mirrorsStatus(config)
     : { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily', error };
   return {
-    // Themes B (the container supervisor) and D (runners) replace these rows with their own state.
+    // Theme B (the container supervisor) replaces the first two rows with its own state.
     runtime: { state: 'not-set-up', theme: 'B' },
     forge: { state: 'not-set-up', theme: 'B' },
-    runners: { state: 'not-set-up', theme: 'D' },
+    runners: services.runners ? await services.runners.row() : { state: 'not-set-up', theme: 'D' },
     mirrors,
     storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }] },
   };
@@ -186,6 +195,8 @@ async function dispatch(services: ForgeHostServices, req: ForgeHostRequest): Pro
       return ok(await status(services));
     case 'picker':
       return ok(await picker(services));
+    case 'removeRunner':
+      return services.runners ? services.runners.remove(req.id) : fail('Runners are not set up in this build.');
     case 'parseUrl':
       return ok(parseUrl(req.url));
     case 'saveSelection':

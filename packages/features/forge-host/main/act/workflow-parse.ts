@@ -1,5 +1,7 @@
 import type { ActJob, ActSkipReason, ActWorkflow } from '@midnite/studio-shared';
 
+import { expandMatrix, matrixLabel, parseMatrix, substituteMatrix } from './matrix';
+
 /**
  * A deliberately small reader for the part of a GitHub Actions workflow the "Run here" list needs: the
  * workflow `name:` and, under `jobs:`, each job's id, `name:`, `runs-on:` and `needs:`. It is not a YAML
@@ -59,11 +61,28 @@ export function parseWorkflow(file: string, text: string): ActWorkflow {
 
   const jobs: ActJob[] = [];
   let jobIndent = -1;
-  let cur: { id: string; name: string; runsOn: string[]; needs: string[] } | null = null;
+  let cur: { id: string; name: string; runsOn: string[]; needs: string[]; body: string[] } | null = null;
   const flush = (): void => {
     if (!cur) return;
-    const skip = skipReasonFor(cur.runsOn);
-    jobs.push({ id: cur.id, name: cur.name || cur.id, runsOn: cur.runsOn, needs: cur.needs, ...(skip ? { skip } : {}) });
+    const base = { id: cur.id, name: cur.name || cur.id, needs: cur.needs };
+    const spec = parseMatrix(cur.body);
+    const cells = spec ? expandMatrix(spec) : [];
+    if (cells.length === 0) {
+      const skip = skipReasonFor(cur.runsOn);
+      jobs.push({ ...base, runsOn: cur.runsOn, ...(skip ? { skip } : {}) });
+    }
+    // One entry per combination: `runs-on: ${{ matrix.os }}` resolves per cell, so a macOS cell is skipped alone.
+    for (const cell of cells) {
+      const runsOn = cur.runsOn.map((l) => substituteMatrix(l, cell));
+      const skip = skipReasonFor(runsOn);
+      jobs.push({
+        ...base,
+        name: `${substituteMatrix(base.name, cell)} (${matrixLabel(cell)})`,
+        runsOn,
+        matrix: cell,
+        ...(skip ? { skip } : {}),
+      });
+    }
     cur = null;
   };
   // Which list-valued key a following `- item` line belongs to.
@@ -79,12 +98,13 @@ export function parseWorkflow(file: string, text: string): ActWorkflow {
     if (ind === jobIndent) {
       flush();
       const m = /^([^\s:#][^:]*):\s*$/.exec(body);
-      if (m) cur = { id: unquote(m[1]!), name: '', runsOn: [], needs: [] };
+      if (m) cur = { id: unquote(m[1]!), name: '', runsOn: [], needs: [], body: [] };
       listKey = null;
       mappingRunsOn = false;
       continue;
     }
     if (!cur) continue;
+    cur.body.push(l);
     const keyIndent = indentOfFirstChild(lines, i, jobIndent);
     if (ind === keyIndent) {
       listKey = null;

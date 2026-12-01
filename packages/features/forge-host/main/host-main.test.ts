@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createRecordingContext } from '@midnite/studio-runtime';
 import { CHANNELS, ForgeHostStatusSchema } from '@midnite/studio-shared';
@@ -55,6 +55,21 @@ describe('forgeHostMain', () => {
     expect(status.runners).toEqual({ state: 'not-set-up', theme: 'D' });
     expect(status.mirrors).toMatchObject({ selected: 0, pending: 0, lastRunAt: null, interval: 'daily' });
     expect(status.storage.roots[0]).toEqual({ label: 'Mirrors', path: join(dir, 'Midnite', 'Git', 'mirrors'), bytes: null, truncated: false });
+  });
+
+  it('serves the runners row from the runner port and removes a runner through it', async () => {
+    const remove = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const runner = { id: 4, name: 'midnite-local', online: true };
+    const call = mount({ runners: { row: async () => ({ state: 'online', count: 1, runners: [runner] }), remove } });
+    const status = await call({ op: 'status' });
+    expect(ForgeHostStatusSchema.parse(status.value).runners).toEqual({ state: 'online', count: 1, runners: [runner] });
+    expect(await call({ op: 'removeRunner', id: 4 })).toMatchObject({ ok: true });
+    expect(remove).toHaveBeenCalledWith(4);
+    expect(await call({ op: 'removeRunner', id: -1 })).toMatchObject({ ok: false });
+  });
+
+  it('answers removeRunner with an error when no runner port is wired', async () => {
+    expect(await mount()({ op: 'removeRunner', id: 1 })).toMatchObject({ ok: false });
   });
 
   it('reports an unreadable config on the mirrors row instead of failing the dashboard', async () => {

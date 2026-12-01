@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   failure,
   ok,
+  type ActFinding,
   type ActLogEvent,
   type ActRunResult,
   type ActStatus,
@@ -12,6 +13,7 @@ import {
   type GitOpResult,
 } from '@midnite/studio-shared';
 
+import { compatFindings, failedActSteps, type RemoteJobConclusion } from './compat-findings';
 import { detectAct, detectContainerRuntime } from './detect';
 import type { ExecPort, RunningProcess } from './exec-port';
 import { parseWorkflow } from './workflow-parse';
@@ -37,12 +39,14 @@ export type ActServicePorts = {
   /** Receives every output line of a running job. */
   emitLog: (event: ActLogEvent) => void;
   now?: () => number;
+  /** GitHub's result for this job at the checkout's HEAD, to compare a failed local run against. Absent: no findings. */
+  remoteConclusion?: (req: { repoId: string; workflow: string; job: string }) => Promise<RemoteJobConclusion>;
 };
 
 export type ActService = {
   status: () => Promise<GitOpResult<ActStatus>>;
   workflows: (repoId: string) => Promise<GitOpResult<{ workflows: ActWorkflow[] }>>;
-  run: (req: { repoId: string; workflow: string; job: string; runId?: string; event?: string }) => Promise<GitOpResult<ActRunResult>>;
+  run: (req: { repoId: string; workflow: string; job: string; runId?: string; event?: string; matrix?: Record<string, string> }) => Promise<GitOpResult<ActRunResult>>;
   cancel: (runId: string) => Promise<GitOpResult>;
   /** Kill every live run (app quit). */
   dispose: () => void;
@@ -71,6 +75,18 @@ export function createActService(ports: ActServicePorts): ActService {
     return out;
   }
 
+  /** Compares a failed run with GitHub's result; a lookup that throws is no finding, never a failed run. */
+  async function findingsFor(
+    req: { repoId: string; workflow: string; job: string },
+    exitCode: number | null,
+    cancelled: boolean,
+    output: readonly string[],
+  ): Promise<ActFinding[]> {
+    if (cancelled || !ports.remoteConclusion || exitCode === null || exitCode === 0) return [];
+    const remote = await ports.remoteConclusion(req).catch((): RemoteJobConclusion => null);
+    return compatFindings({ workflow: req.workflow, job: req.job, exitCode, steps: failedActSteps(output), remote });
+  }
+
   return {
     status: async () => {
       const [act, runtime] = await Promise.all([detectAct(ports.exec), detectContainerRuntime(ports.exec)]);
@@ -96,8 +112,12 @@ export function createActService(ports: ActServicePorts): ActService {
 
       const text = await readFile(join(cwd, req.workflow), 'utf8').catch(() => null);
       if (text === null) return failure(`Cannot read ${req.workflow}.`);
-      const job = parseWorkflow(req.workflow, text).jobs.find((j) => j.id === req.job);
-      if (!job) return failure(`${req.workflow} has no job "${req.job}".`);
+      const cells = parseWorkflow(req.workflow, text).jobs.filter((j) => j.id === req.job);
+      // A matrix job lists one entry per cell: the request names the cell, or (for a single-cell job) none.
+      const job = req.matrix
+        ? cells.find((j) => j.matrix && Object.entries(req.matrix!).every(([k, v]) => j.matrix![k] === v))
+        : cells[0];
+      if (!job) return failure(`${req.workflow} has no job "${req.job}"${req.matrix ? ' with that matrix combination' : ''}.`);
       // Reported, not run: act has no macOS (or Windows) runner, only Linux containers.
       if (job.skip) {
         ports.emitLog({ runId, stream: 'stderr', line: `Skipped "${job.id}": runs-on ${job.runsOn.join(', ')} cannot run in a Linux container.` });
@@ -110,17 +130,23 @@ export function createActService(ports: ActServicePorts): ActService {
       if (!runtime.running) return failure(`${runtime.kind ?? 'The container runtime'} is installed but not running.`);
 
       const started = now();
+      const output: string[] = [];
+      const matrixArgs = Object.entries(req.matrix ?? {}).flatMap(([k, v]) => ['--matrix', `${k}:${v}`]);
       const entry = {
-        proc: ports.exec.spawn(act.path ?? 'act', [event, '-W', req.workflow, '-j', req.job], {
+        proc: ports.exec.spawn(act.path ?? 'act', [event, '-W', req.workflow, '-j', req.job, ...matrixArgs], {
           cwd,
-          onLine: (stream, line) => ports.emitLog({ runId, stream, line }),
+          onLine: (stream, line) => {
+            if (output.length < 5_000) output.push(line);
+            ports.emitLog({ runId, stream, line });
+          },
         }),
         cancelled: false,
       };
       live.set(runId, entry);
       const { exitCode } = await entry.proc.done;
       live.delete(runId);
-      return ok({ runId, exitCode, cancelled: entry.cancelled, durationMs: now() - started });
+      const findings = await findingsFor(req, exitCode, entry.cancelled, output);
+      return ok({ runId, exitCode, cancelled: entry.cancelled, ...(findings.length > 0 ? { findings } : {}), durationMs: now() - started });
     },
 
     cancel: async (runId) => {

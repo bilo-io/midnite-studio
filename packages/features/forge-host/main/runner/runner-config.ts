@@ -1,0 +1,86 @@
+import { join } from 'node:path';
+
+import type { ContainerSpec } from '../container/container-runtime';
+
+/**
+ * The Forgejo Actions runner, configured (Phase 119 Theme D).
+ *
+ * {@link runnerRunSpec} is the ONE place a runner container's spec is built. Theme E (sandboxing) hardens
+ * the runner by changing this function and nothing around it: it is where the docker-socket decision, the
+ * job images, resource limits, egress and the capability set live. What it gives today is the minimum that
+ * makes a workflow run, and it is deliberately not a security boundary:
+ *
+ *  - the runner starts job containers through the host's Docker socket, which is root-equivalent on the VM
+ *    that runs the runtime (E decides whether that stays, or becomes a dedicated daemon);
+ *  - job containers get the runtime's default network (full egress) and no CPU or memory limit;
+ *  - jobs run in the community images named by {@link RUNNER_LABELS}, pulled by tag.
+ *
+ * The runner publishes no port: it dials the forge (outbound only), so the 127.0.0.1-only rule on
+ * `ContainerSpec.ports` holds trivially.
+ */
+
+export const RUNNER_CONTAINER_NAME = 'midnite-forgejo-runner';
+export const RUNNER_NAME = 'midnite-local';
+/** The runner's persistent state (its `.runner` registration file) inside the container. */
+export const RUNNER_DATA_DIR = '/data';
+/** The runtime socket the runner drives to start job containers. */
+export const RUNNER_DOCKER_SOCKET = '/var/run/docker.sock';
+
+/**
+ * Which `runs-on:` labels this runner takes, and the container image each runs in. Linux only: a
+ * `macos-*` label is deliberately absent, so a macOS job stays queued for Theme L's host runner rather
+ * than being claimed and failing here.
+ */
+export const RUNNER_LABELS = [
+  'ubuntu-latest:docker://catthehacker/ubuntu:act-latest',
+  'ubuntu-24.04:docker://catthehacker/ubuntu:act-24.04',
+  'ubuntu-22.04:docker://catthehacker/ubuntu:act-22.04',
+] as const;
+
+export const defaultRunnerRoot = (forgeRoot: string): string => join(forgeRoot, 'runner');
+/** The file `forgejo-runner register` writes: its presence means this runner is registered with the forge. */
+export const runnerRegistrationFile = (runnerRoot: string): string => join(runnerRoot, '.runner');
+
+/**
+ * Where a job container (not the runner) reaches the forge from. A container cannot use the host's
+ * `127.0.0.1`; `host.docker.internal` is what Docker Desktop and Colima both resolve to the host.
+ */
+export const runnerForgeUrl = (port: number): string => `http://host.docker.internal:${port}/`;
+
+/** Registers on first run (no `.runner` yet), then serves jobs. The token comes from the environment, never an argument. */
+const RUNNER_SCRIPT = [
+  'set -e',
+  `cd ${RUNNER_DATA_DIR}`,
+  'if [ ! -f .runner ]; then',
+  '  forgejo-runner register --no-interactive --instance "$FORGE_INSTANCE" --token "$RUNNER_REGISTRATION_TOKEN" --name "$RUNNER_NAME" --labels "$RUNNER_LABELS"',
+  'fi',
+  'exec forgejo-runner daemon',
+].join('\n');
+
+export function runnerRunSpec(options: {
+  image: string;
+  /** Host directory mounted as the runner's `/data`. */
+  root: string;
+  /** The forge's URL as the runner container reaches it. */
+  forgeUrl: string;
+  /** A registration token; omitted when the runner is already registered. */
+  registrationToken?: string;
+}): ContainerSpec {
+  return {
+    name: RUNNER_CONTAINER_NAME,
+    image: options.image,
+    ports: [],
+    mounts: [
+      { hostPath: options.root, containerPath: RUNNER_DATA_DIR },
+      { hostPath: RUNNER_DOCKER_SOCKET, containerPath: RUNNER_DOCKER_SOCKET },
+    ],
+    env: {
+      FORGE_INSTANCE: options.forgeUrl,
+      RUNNER_NAME,
+      RUNNER_LABELS: RUNNER_LABELS.join(','),
+      DOCKER_HOST: `unix://${RUNNER_DOCKER_SOCKET}`,
+      ...(options.registrationToken ? { RUNNER_REGISTRATION_TOKEN: options.registrationToken } : {}),
+    },
+    command: ['sh', '-c', RUNNER_SCRIPT],
+  };
+}

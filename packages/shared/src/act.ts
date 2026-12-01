@@ -44,6 +44,8 @@ export const ActJobSchema = z.object({
   needs: z.array(z.string()),
   /** Set when `act` cannot run the job in a Linux container; the UI reports it and does not offer Run. */
   skip: ActSkipReasonSchema.optional(),
+  /** Set on one expansion of a `strategy.matrix` job: the combination's values, in key order. */
+  matrix: z.record(z.string(), z.string()).optional(),
 });
 export type ActJob = z.infer<typeof ActJobSchema>;
 
@@ -66,8 +68,23 @@ export const ActRunRequest = z.object({
   runId: z.string().min(1).optional(),
   /** The GitHub event act simulates (default `push`). */
   event: z.string().min(1).optional(),
+  /** One matrix combination of the job (an `ActJob.matrix`); act runs just that cell. */
+  matrix: z.record(z.string().regex(/^[\w-]+$/), z.string().max(200)).optional(),
 });
 export const ActCancelRequest = z.object({ runId: z.string().min(1) });
+
+/**
+ * A compatibility finding: a step that failed in the local run while the same job on GitHub was green
+ * for the same commit. The local container is the suspect (a missing tool, a different image), not the code.
+ */
+export const ActFindingSchema = z.object({
+  kind: z.literal('local-only-failure'),
+  workflow: z.string(),
+  job: z.string(),
+  step: z.string(),
+  message: z.string(),
+});
+export type ActFinding = z.infer<typeof ActFindingSchema>;
 
 export const ActRunResultSchema = z.object({
   runId: z.string(),
@@ -76,6 +93,8 @@ export const ActRunResultSchema = z.object({
   cancelled: z.boolean(),
   /** Set when the job was reported and not run (its `runs-on` act cannot give a Linux container for). */
   skipped: ActSkipReasonSchema.optional(),
+  /** Compatibility findings against GitHub's result for the same commit, when a remote result was available. */
+  findings: z.array(ActFindingSchema).optional(),
   durationMs: z.number(),
 });
 export type ActRunResult = z.infer<typeof ActRunResultSchema>;

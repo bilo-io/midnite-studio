@@ -62,3 +62,60 @@ describe('skipReasonFor', () => {
     expect(skipReasonFor(['ubuntu-latest'])).toBeUndefined();
   });
 });
+
+describe('matrix expansion', () => {
+  const MATRIX = `name: M
+jobs:
+  build:
+    name: Build
+    runs-on: \${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-14]
+        node:
+          - 20
+          - 22
+        exclude:
+          - os: macos-14
+            node: 20
+        include:
+          - os: ubuntu-24.04
+            node: 22
+            extra: yes
+          - os: windows-latest
+            node: 18
+    steps:
+      - run: echo
+  after:
+    runs-on: ubuntu-24.04
+    needs: build
+`;
+  it('expands the cross product minus excludes plus includes', () => {
+    const w = parseWorkflow('.github/workflows/m.yml', MATRIX);
+    const build = w.jobs.filter((j) => j.id === 'build');
+    expect(build.map((j) => j.matrix)).toEqual([
+      { os: 'ubuntu-24.04', node: '20' },
+      { os: 'ubuntu-24.04', node: '22', extra: 'yes' },
+      { os: 'macos-14', node: '22' },
+      { os: 'windows-latest', node: '18' },
+    ]);
+    expect(build[0]!.name).toBe('Build (ubuntu-24.04, 20)');
+    expect(build[0]!.runsOn).toEqual(['ubuntu-24.04']);
+  });
+  it('skips only the macOS and windows cells', () => {
+    const build = parseWorkflow('w.yml', MATRIX).jobs.filter((j) => j.id === 'build');
+    expect(build.map((j) => j.skip)).toEqual([undefined, undefined, 'macos', 'windows']);
+  });
+  it('leaves a job without a matrix, and an expression matrix, as one entry', () => {
+    const w = parseWorkflow(
+      'w.yml',
+      `jobs:\n  a:\n    runs-on: ubuntu-24.04\n  b:\n    runs-on: ubuntu-24.04\n    strategy:\n      matrix:\n        os: \${{ fromJSON(needs.a.outputs.os) }}\n`,
+    );
+    expect(w.jobs.map((j) => [j.id, j.matrix])).toEqual([['a', undefined], ['b', undefined]]);
+  });
+  it('lists a macOS job as not runnable at parse time', () => {
+    const w = parseWorkflow('w.yml', `jobs:\n  mac:\n    runs-on: macos-latest\n`);
+    expect(w.jobs[0]!.skip).toBe('macos');
+  });
+});

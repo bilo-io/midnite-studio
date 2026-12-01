@@ -1,0 +1,233 @@
+import { mkdir, rm, stat } from 'node:fs/promises';
+
+import { failure, ok, type ForgeHostRunnersStatus, type GitOpResult } from '@midnite/studio-shared';
+
+import { containerRuntimeFor, type ContainerRuntime } from '../container/container-runtime';
+import type { ContainerExec } from '../container/exec-port';
+import { FORGE_IMAGES, imageReference } from '../container/forge-images';
+import { DEFAULT_FORGE_PORT, defaultForgeRoot, forgeAccountKey } from '../container/forgejo-config';
+import type { ForgeHostVault } from '../container/forgejo-secrets';
+import type { ForgejoStatus } from '../container/forgejo-supervisor';
+import type { ContainerRuntimeKind } from '../container/runtime-detect';
+import { createForgejoAdminApi, type ForgejoAdminApi } from './forgejo-admin-api';
+import {
+  defaultRunnerRoot,
+  RUNNER_CONTAINER_NAME,
+  RUNNER_NAME,
+  runnerForgeUrl,
+  runnerRegistrationFile,
+  runnerRunSpec,
+} from './runner-config';
+
+/**
+ * The Forgejo runner supervisor (Phase 119 Theme D): once the forge is running, make sure one runner is
+ * registered to it and running, through the same {@link ContainerRuntime} port the forge uses; stop it when
+ * the forge stops. Headless and main-side; every process goes through the injected exec port and every HTTP
+ * request through the injected admin API, so it is tested with neither a runtime nor a forge.
+ *
+ * Lifecycle is tied by {@link RunnerSupervisor.syncWithForge}, which the app wires to the forge
+ * supervisor's `onStatus`: forge `running` starts the runner, `stopping`/`stopped`/`failed` stops it. Calls
+ * are serialised and none throws.
+ */
+
+export type RunnerState = 'idle' | 'starting' | 'running' | 'stopping' | 'stopped' | 'failed' | 'unsupported';
+export type RunnerStatus = { state: RunnerState; message: string | null };
+
+export type RunnerSupervisorOptions = {
+  exec: ContainerExec;
+  vault: ForgeHostVault;
+  /** The forge supervisor's status, read on every call (its runtime is the one the runner uses). */
+  forgeStatus: () => ForgejoStatus;
+  runtimeFor?: (kind: ContainerRuntimeKind, exec: ContainerExec) => ContainerRuntime;
+  /** Builds the admin client for a token. */
+  adminApi?: (token: string) => ForgejoAdminApi;
+  ensureDir?: (path: string) => Promise<void>;
+  fileExists?: (path: string) => Promise<boolean>;
+  removeFile?: (path: string) => Promise<void>;
+  root?: string;
+  port?: number;
+  image?: string;
+  /** One line per step. Never a token. */
+  log?: (line: string) => void;
+  onStatus?: (status: RunnerStatus) => void;
+};
+
+export interface RunnerSupervisor {
+  status(): RunnerStatus;
+  start(): Promise<GitOpResult>;
+  stop(): Promise<GitOpResult>;
+  /** Follow the forge: running starts the runner, anything that ends it stops the runner. */
+  syncWithForge(forge: ForgejoStatus): void;
+  /** The dashboard's runners row, read from the forge. */
+  row(): Promise<ForgeHostRunnersStatus>;
+  /** Unregisters a runner from the forge; if it is the local one, stops its container and forgets its registration. */
+  remove(id: number): Promise<GitOpResult>;
+  runs(owner: string, repo: string): ReturnType<ForgejoAdminApi['recentRuns']>;
+}
+
+/** Apple's `container` has no Docker socket for the runner to drive job containers through. */
+const NEEDS_DOCKER_SOCKET: ReadonlySet<ContainerRuntimeKind> = new Set(['docker', 'colima']);
+
+export function createRunnerSupervisor(options: RunnerSupervisorOptions): RunnerSupervisor {
+  const runtimeFor = options.runtimeFor ?? containerRuntimeFor;
+  const ensureDir = options.ensureDir ?? ((p: string) => mkdir(p, { recursive: true, mode: 0o700 }).then(() => undefined));
+  const fileExists = options.fileExists ?? ((p: string) => stat(p).then(() => true, () => false));
+  const removeFile = options.removeFile ?? ((p: string) => rm(p, { force: true }));
+  const port = options.port ?? DEFAULT_FORGE_PORT;
+  const root = options.root ?? defaultRunnerRoot(defaultForgeRoot());
+  const image = options.image ?? imageReference(FORGE_IMAGES.runner);
+  const log = options.log ?? (() => undefined);
+  const forgeBase = `http://127.0.0.1:${port}/`;
+  const apiFor = options.adminApi ?? ((token: string) => createForgejoAdminApi({ baseUrl: forgeBase, token }));
+
+  let status: RunnerStatus = { state: 'idle', message: null };
+  let runtime: ContainerRuntime | null = null;
+  let queue: Promise<unknown> = Promise.resolve();
+
+  const set = (state: RunnerState, message: string | null = null): void => {
+    status = { state, message };
+    options.onStatus?.(status);
+  };
+  const fail = (message: string, state: RunnerState = 'failed'): GitOpResult => {
+    log(`forge-host: runner ${state}: ${message}`);
+    set(state, message);
+    return failure(message);
+  };
+  const serialise = <T>(task: () => Promise<T>): Promise<T> => {
+    const next = queue.then(task, task);
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  const guard = async (task: () => Promise<GitOpResult>): Promise<GitOpResult> => {
+    try {
+      return await task();
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  /** The admin token the forge supervisor stored, as a client; or why there is none. */
+  async function admin(): Promise<{ ok: true; api: ForgejoAdminApi } | { ok: false; message: string }> {
+    const read = await options.vault.read('forge-accounts', forgeAccountKey(port));
+    if (!read.ok) return { ok: false, message: read.kind === 'absent' ? 'The forge has no admin token yet.' : `The vault is ${read.kind}.` };
+    return { ok: true, api: apiFor(read.value) };
+  }
+
+  async function doStart(): Promise<GitOpResult> {
+    const forge = options.forgeStatus();
+    if (forge.state !== 'running') return fail('The forge is not running, so there is nothing to register a runner to.', 'stopped');
+    const kind = forge.runtime?.selected;
+    if (!kind) return fail('No container runtime is selected.');
+    if (!NEEDS_DOCKER_SOCKET.has(kind))
+      return fail(`${kind} cannot run the Actions runner: it needs a Docker-compatible runtime (Docker or Colima).`, 'unsupported');
+    set('starting');
+    const rt = runtimeFor(kind, options.exec);
+    runtime = rt;
+    if ((await rt.state(RUNNER_CONTAINER_NAME)) === 'running') {
+      set('running');
+      return ok();
+    }
+
+    try {
+      await ensureDir(root);
+    } catch (error) {
+      return fail(`Could not create ${root}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+
+    // A runner already registered (its `.runner` file is on disk) needs no token; a first run fetches one.
+    let registrationToken: string | undefined;
+    if (!(await fileExists(runnerRegistrationFile(root)))) {
+      const a = await admin();
+      if (!a.ok) return fail(a.message);
+      const token = await a.api.registrationToken();
+      if (!token.ok) return fail(token.kind === 'error' ? token.message : 'registration token failed');
+      registrationToken = token.value;
+    }
+
+    log(`forge-host: pulling ${image}`);
+    const pulled = await rt.pull(image);
+    if (!pulled.ok) return fail(pulled.kind === 'error' ? pulled.message : 'pull failed');
+    const cleared = await rt.remove(RUNNER_CONTAINER_NAME);
+    if (!cleared.ok) return fail(cleared.kind === 'error' ? cleared.message : 'remove failed');
+    const ran = await rt.run(
+      runnerRunSpec({ image, root, forgeUrl: runnerForgeUrl(port), ...(registrationToken ? { registrationToken } : {}) }),
+    );
+    if (!ran.ok) return fail(ran.kind === 'error' ? ran.message : 'run failed');
+    log('forge-host: runner started');
+    set('running');
+    return ok();
+  }
+
+  async function doStop(): Promise<GitOpResult> {
+    if (!runtime) {
+      set('stopped');
+      return ok();
+    }
+    set('stopping');
+    if ((await runtime.state(RUNNER_CONTAINER_NAME)) !== 'absent') {
+      const stopped = await runtime.stop(RUNNER_CONTAINER_NAME);
+      if (!stopped.ok) return fail(stopped.kind === 'error' ? stopped.message : 'stop failed');
+    }
+    set('stopped');
+    return ok();
+  }
+
+  return {
+    status: () => status,
+    start: () => serialise(() => guard(doStart)),
+    stop: () => serialise(() => guard(doStop)),
+
+    syncWithForge(forge) {
+      // The forge reports every state change; a runner that is up, or one this runtime cannot run, is left alone.
+      if (forge.state === 'running') {
+        if (status.state !== 'running' && status.state !== 'starting' && status.state !== 'unsupported') void serialise(() => guard(doStart));
+      }
+      else if (forge.state === 'stopping' || forge.state === 'stopped' || forge.state === 'failed')
+        if (status.state === 'running' || status.state === 'starting') void serialise(() => guard(doStop));
+    },
+
+    async row() {
+      try {
+        if (options.forgeStatus().state !== 'running') return { state: 'stopped' };
+        const a = await admin();
+        if (!a.ok) return { state: 'error', message: a.message };
+        const listed = await a.api.listRunners();
+        if (!listed.ok) return { state: 'error', message: listed.kind === 'error' ? listed.message : 'listing failed' };
+        const runners = listed.value;
+        if (runners.length === 0) return { state: 'unregistered' };
+        return { state: runners.some((r) => r.online) ? 'online' : 'offline', count: runners.length, runners };
+      } catch (error) {
+        return { state: 'error', message: error instanceof Error ? error.message : String(error) };
+      }
+    },
+
+    remove: (id) =>
+      serialise(() =>
+        guard(async () => {
+          const a = await admin();
+          if (!a.ok) return failure(a.message);
+          const listed = await a.api.listRunners();
+          const target = listed.ok ? listed.value.find((r) => r.id === id) : undefined;
+          const deleted = await a.api.deleteRunner(id);
+          if (!deleted.ok) return deleted;
+          // The local runner's registration is now void: stop its container and forget the file, so the
+          // next start registers afresh instead of dialling the forge with a runner it no longer knows.
+          if (target?.name === RUNNER_NAME) {
+            // After an app restart this supervisor holds no runtime yet: take the forge's own.
+            const kind = options.forgeStatus().runtime?.selected;
+            const rt = runtime ?? (kind ? runtimeFor(kind, options.exec) : null);
+            if (rt && (await rt.state(RUNNER_CONTAINER_NAME)) !== 'absent') await rt.stop(RUNNER_CONTAINER_NAME);
+            await removeFile(runnerRegistrationFile(root));
+            set('stopped');
+          }
+          log('forge-host: runner removed');
+          return ok();
+        }),
+      ),
+
+    runs: async (owner, repo) => {
+      const a = await admin();
+      return a.ok ? a.api.recentRuns(owner, repo) : failure(a.message);
+    },
+  };
+}
