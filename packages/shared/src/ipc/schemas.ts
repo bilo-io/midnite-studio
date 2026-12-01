@@ -935,6 +935,25 @@ export const ConflictRegionsResponse = z.object({
 export const RemotesListRequest = RepoId;
 export const RemotesListResponse = z.array(RemoteSchema);
 
+/**
+ * "Mirror on push" (Phase 119 Theme F). The state is the remote's own `git config`: enabled means
+ * the remote carries the local forge as a second push URL (git-engine `mirror-push.ts`).
+ */
+export const MirrorPushStatusRequest = RepoId.extend({ remote: SafeArgvString.optional() });
+export const MirrorPushStatusResponse = z.object({
+  remote: z.string(),
+  enabled: z.boolean(),
+  mirrorUrl: z.string().nullable(),
+  pushUrls: z.array(z.string()),
+  fetchUrl: z.string().nullable(),
+});
+/** `mirrorUrl` is required to enable (validated again in git-engine: loopback http, https or ssh, no credentials). */
+export const MirrorPushSetRequest = RepoId.extend({
+  remote: SafeArgvString.optional(),
+  enabled: z.boolean(),
+  mirrorUrl: z.string().min(1).max(2048).optional(),
+}).refine((req) => !req.enabled || req.mirrorUrl !== undefined, { message: 'mirrorUrl is required to enable mirror on push.' });
+
 // --- hooks (Phase 78 Theme E) ------------------------------------------------
 
 export const HooksStatusRequest = RepoId;
