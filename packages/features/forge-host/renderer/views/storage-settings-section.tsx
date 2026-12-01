@@ -122,7 +122,7 @@ export function StorageSettingsSection({
         {STORAGE_THRESHOLDS.map((bytes) => (
           <label key={bytes ?? 'off'} className="flex cursor-pointer items-center gap-1">
             <input type="radio" name="storage-threshold" checked={threshold === bytes} onChange={() => void chooseThreshold(bytes)} />
-            {bytes === null ? 'Off' : formatBytes(bytes)}
+            {bytes === null ? 'Never' : formatBytes(bytes)}
           </label>
         ))}
       </span>
