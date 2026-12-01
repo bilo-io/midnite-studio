@@ -193,6 +193,7 @@ const bridge: Pick<
   | 'capture'
   | 'vanguard'
   | 'toolApproval'
+  | 'act'
   | 'privacy'
   | 'permissions'
   | 'features'
