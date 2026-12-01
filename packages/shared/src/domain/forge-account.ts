@@ -118,8 +118,16 @@ export type ForgeAccountAddResult = z.infer<typeof ForgeAccountAddResultSchema>;
  * vaulted token, if any) instead of creating a second row for it.
  */
 export function forgeAccountId(kind: ForgeKind, host: string, login: string): string {
-  return `${kind}:${host}:${login}`;
+  return `${kind}:${encodeKeyHost(host)}:${login}`;
 }
+
+/**
+ * A host may carry a port (`127.0.0.1:3000`, the local Forgejo), and the id and
+ * vault key are `:`-delimited, so the port's colon is written `~` — a character
+ * no hostname contains — and read back by {@link forgeAccountFromVaultKey}.
+ */
+const encodeKeyHost = (host: string): string => host.replaceAll(':', '~');
+const decodeKeyHost = (host: string): string => host.replaceAll('~', ':');
 
 /**
  * {@link forgeAccountId}'s inverse, as the minimal record a vault entry name stands for: a
@@ -132,7 +140,7 @@ export function forgeAccountFromVaultKey(key: string): ForgeAccount | null {
   const second = key.indexOf(':', first + 1);
   if (first < 1 || second < 0) return null;
   const kind = SupportedForgeKindSchema.safeParse(key.slice(0, first));
-  const host = key.slice(first + 1, second);
+  const host = decodeKeyHost(key.slice(first + 1, second));
   const login = key.slice(second + 1);
   if (!kind.success || !host || !login) return null;
   return { id: key, kind: kind.data, host, login, displayName: login, avatarUrl: null, addedAt: 0, hasToken: true, delegated: null };
@@ -159,7 +167,7 @@ export function forgeAccountVaultKey(
   host: string,
   login: string,
 ): ForgeAccountVaultKey {
-  return ForgeAccountVaultKeySchema.parse(`${kind}:${host}:${login}`);
+  return ForgeAccountVaultKeySchema.parse(`${kind}:${encodeKeyHost(host)}:${login}`);
 }
 
 // --- capability matrix -----------------------------------------------------
@@ -375,11 +383,27 @@ const AZURE_CAPABILITY: ForgeCapability = {
   ops: ISSUE_ONLY_OPS,
 };
 
+/**
+ * Forgejo's row (Phase 119 Theme F). The first slice reads pulls, issues,
+ * commit statuses and comments over the Gitea-compatible `/api/v1`; writes
+ * beyond comments, boards and thread resolution are not built yet, so those
+ * report `none` rather than overpromising. Flip fields to `full` as each lands.
+ */
+const FORGEJO_CAPABILITY: ForgeCapability = {
+  ...FULL_CAPABILITY,
+  projects: 'none',
+  threadResolution: 'none',
+  requestChanges: 'none',
+  repoListing: 'none',
+  ops: ISSUE_ONLY_OPS,
+};
+
 const CAPABILITIES_BY_KIND: Record<ForgeKind, ForgeCapability> = {
   github: FULL_CAPABILITY,
   gitlab: GITLAB_CAPABILITY,
   bitbucket: BITBUCKET_CAPABILITY,
   azure: AZURE_CAPABILITY,
+  forgejo: FORGEJO_CAPABILITY,
   unknown: NO_CAPABILITY,
 };
 

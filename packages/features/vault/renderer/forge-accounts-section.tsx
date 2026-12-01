@@ -2,7 +2,7 @@ import { bridge, useFrameChrome } from '@midnite/studio-frame';
 import type { ForgeAccount } from '@midnite/studio-shared';
 import { useCallback, useEffect, useState } from 'react';
 
-const KINDS = ['github', 'gitlab', 'bitbucket', 'azure'] as const;
+const KINDS = ['github', 'gitlab', 'bitbucket', 'azure', 'forgejo'] as const;
 
 /**
  * Forge accounts: provider, host, login and whether a token is held

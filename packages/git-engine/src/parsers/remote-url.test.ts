@@ -155,3 +155,20 @@ describe('parseRemoteUrl', () => {
     });
   });
 });
+
+describe('parseRemoteUrl — forgejo (Phase 119 F)', () => {
+  it.each([
+    ['http://127.0.0.1:3000/bilo/studio.git', '127.0.0.1'],
+    ['http://localhost:3000/bilo/studio.git', 'localhost'],
+    ['git@127.0.0.1:bilo/studio.git', '127.0.0.1'],
+    ['https://codeberg.org/bilo/studio.git', 'codeberg.org'],
+    ['https://forgejo.example.com/bilo/studio.git', 'forgejo.example.com'],
+  ])('recognises %s', (url, host) => {
+    expect(parseRemoteUrl(url)).toEqual({ host, owner: 'bilo', repo: 'studio', kind: 'forgejo' });
+  });
+
+  it('recognises a configured host, and only when configured', () => {
+    expect(parseRemoteUrl('https://git.acme.dev/o/r.git')?.kind).toBe('unknown');
+    expect(parseRemoteUrl('https://git.acme.dev/o/r.git', { forgejoHosts: ['git.acme.dev'] })?.kind).toBe('forgejo');
+  });
+});

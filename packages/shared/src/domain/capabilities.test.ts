@@ -66,9 +66,18 @@ describe('capabilitiesFor — exhaustive over ForgeKind', () => {
     expect(capability.projects).toBe('partial');
   });
 
+  it('reports forgejo (Phase 119 F) with reads full and boards, threads and request-changes none', () => {
+    const capability = capabilitiesFor('forgejo');
+    expect(capability.pulls).toBe('full');
+    expect(capability.issues).toBe('full');
+    expect(capability.checks).toBe('full');
+    expect(capability.projects).toBe('none');
+    expect(capability.threadResolution).toBe('none');
+  });
+
   it('reports no capability for every kind with no adapter at all', () => {
     for (const kind of ForgeKindSchema.options) {
-      if (kind === 'github' || kind === 'gitlab' || kind === 'bitbucket' || kind === 'azure') continue;
+      if (kind === 'github' || kind === 'gitlab' || kind === 'bitbucket' || kind === 'azure' || kind === 'forgejo') continue;
       const capability = capabilitiesFor(kind);
       expect(Object.values(levelFields(capability)).every((level) => level === 'none')).toBe(true);
       expect(Object.values(capability.ops).every((op) => op === false)).toBe(true);

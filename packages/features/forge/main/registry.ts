@@ -3,6 +3,7 @@ import type { Forge, ForgeAccount } from '@midnite/studio-shared';
 import type { ForgeAdapter } from './adapter';
 import { createAzureAdapter } from './azure/create-azure-adapter';
 import { createBitbucketAdapter } from './bitbucket/create-bitbucket-adapter';
+import { createForgejoAdapter } from './forgejo/create-forgejo-adapter';
 import { createGitHubAdapter } from './github/create-github-adapter';
 import { createGitLabAdapter } from './gitlab/create-gitlab-adapter';
 
@@ -40,6 +41,7 @@ export function adapterFor(forge: Forge, account: ForgeAccount | null): ForgeAda
     gitlab: createGitLabAdapter(account),
     bitbucket: createBitbucketAdapter(account),
     azure: createAzureAdapter(account),
+    forgejo: createForgejoAdapter(account),
     unknown: null,
   };
   return exhaustive[forge.kind];

@@ -178,7 +178,8 @@ export async function forgeAccountToken(account: ForgeAccount): Promise<string |
  *  pure consumer of this registry rather than a second copy of it. */
 export async function activeAccountFor(forge: Forge): Promise<ForgeAccount | null> {
   const active = await getActiveAccount();
-  return active && active.host === forge.host ? active : null;
+  // An account host may carry a port (the local Forgejo, `127.0.0.1:3000`); `Forge.host` never does.
+  return active && active.host.replace(/:\d+$/, '') === forge.host ? active : null;
 }
 
 /** Test seam — module-level state would otherwise leak between cases. */
