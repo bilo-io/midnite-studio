@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 
 import { Tabs, type TabOption } from '@bilo-io/ui';
-import type { ForgePull, ForgePullScope } from '@midnite/studio-shared';
+import type { ForgeOrigin, ForgePull, ForgePullScope } from '@midnite/studio-shared';
 import { LuMessageSquare, LuRefreshCw, LuSearch, LuUsers } from 'react-icons/lu';
 
 import { PrDetail } from './pr-detail';
@@ -10,6 +10,7 @@ import { PrDetailSkeleton, PullListSkeleton } from './reviews-skeletons';
 import { formatNumber, ResizeHandle, RingSpinner as Spinner, useResizable } from '@midnite/studio-frame';
 import type { ForgeMultiSelectOption as MultiSelectOption } from '../host';
 import { useForgePulls, useRefreshForge } from '../queries/forge-queries';
+import { forgeOriginLabel } from '../status/forge-origin';
 import { checksStatus, pullStatus, StatusPill } from '../status/forge-status';
 import { useReviewsStore } from '../stores/reviews-store';
 import { ForgeRefLink, IconButton, MultiSelectMenu, PageDetachMark, TreeSection, useCascadeReveal, usePaneSize, UserAvatar } from '../ui';
@@ -183,6 +184,17 @@ export function ReviewsList({ repoId }: { repoId: string }) {
       (pull) => pull !== undefined,
     ) ?? null;
   const selectedNumber = stored ?? fallback?.number ?? null;
+  const storedHost = useReviewsStore((s) => s.selectedForgeHost[repoId] ?? null);
+  const selectedHost = stored === null ? (fallback?.forge?.host ?? null) : storedHost;
+
+  /*
+    A repository with two forges (Phase 119 Theme F) has a `#1` on each. The detail pane reads the
+    selected forge from the store, so an automatic fallback to a pull on a non-primary forge is
+    written there too, or the pane would fetch that number from the wrong forge.
+  */
+  useEffect(() => {
+    if (stored === null && fallback?.forge) selectPull(repoId, fallback.number, fallback.forge.host);
+  }, [stored, fallback?.number, fallback?.forge?.host, repoId, selectPull]);
 
   return (
     <div className="flex h-full min-h-0">
@@ -254,7 +266,8 @@ export function ReviewsList({ repoId }: { repoId: string }) {
               filter={filter}
               filtering={tab !== 'open' || authors.length > 0 || needle.length > 0}
               selectedNumber={selectedNumber}
-              onSelect={(number) => selectPull(repoId, number)}
+              selectedHost={selectedHost}
+              onSelect={(number, forgeHost) => selectPull(repoId, number, forgeHost)}
               onRows={publish}
             />
           ))}
@@ -306,6 +319,7 @@ function ReviewGroupSection({
   filter,
   filtering,
   selectedNumber,
+  selectedHost,
   onSelect,
   onRows,
 }: {
@@ -315,7 +329,9 @@ function ReviewGroupSection({
   /** Whether the toolbar is narrowing anything — which of two empties to say. */
   filtering: boolean;
   selectedNumber: number | null;
-  onSelect: (number: number) => void;
+  /** The forge of the selection — only meaningful when the repository has two. */
+  selectedHost: string | null;
+  onSelect: (number: number, forgeHost?: string) => void;
   onRows: (scope: ForgePullScope, state: GroupState | null) => void;
 }) {
   const open = useReviewsStore((s) => s.openGroups[group.scope] ?? false);
@@ -413,11 +429,11 @@ function ReviewGroupSection({
       ) : (
         <ul aria-label={group.title} className="py-0.5">
           {filtered.map((pull, index) => (
-            <li key={pull.number}>
+            <li key={`${pull.forge?.host ?? ''}#${pull.number}`}>
               <PullRow
                 pull={pull}
-                selected={pull.number === selectedNumber}
-                onSelect={() => onSelect(pull.number)}
+                selected={pull.number === selectedNumber && (pull.forge?.host ?? null) === selectedHost}
+                onSelect={() => onSelect(pull.number, pull.forge?.host)}
                 cascading={cascade.active}
                 cascadeStyle={cascade.styleFor(index)}
               />
@@ -488,6 +504,7 @@ function PullRow({
         <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground/70">
           <ForgeRefLink url={pull.url} number={pull.number} />
         </span>
+        {pull.forge ? <ForgeBadge forge={pull.forge} /> : null}
       </span>
       <span className="flex w-full min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
         <span className="truncate">{pull.headBranch}</span>
@@ -510,5 +527,19 @@ function PullRow({
         ) : null}
       </span>
     </button>
+  );
+}
+
+/** Which forge a pull request lives on, shown only when the repository has two (Phase 119 Theme F). */
+function ForgeBadge({ forge }: { forge: ForgeOrigin }) {
+  const label = forgeOriginLabel(forge);
+  return (
+    <span
+      data-testid="pull-forge"
+      title={`${label} (${forge.host})`}
+      className="shrink-0 rounded border border-border px-1 text-[10px] uppercase tracking-wide text-muted-foreground"
+    >
+      {label}
+    </span>
   );
 }
