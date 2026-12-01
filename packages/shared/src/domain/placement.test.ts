@@ -19,6 +19,9 @@ describe('placement on host apps (Phase 124 Theme G)', () => {
     for (const [folder, hosts] of Object.entries(FEATURE_HOSTS)) {
       const placement = (FEATURE_PLACEMENT as Record<string, unknown>)[folder];
       if (placement === 'frame') expect(hosts, folder).toEqual([]);
+      // Midnite Git (Phase 119 Theme C) composes its feature directly rather than through a module, so its
+      // folder has no module host; Studio's rail carries it.
+      else if (placement === 'git') expect(hosts, folder).toEqual([]);
       else expect(hosts.length, folder).toBeGreaterThan(0);
     }
   });

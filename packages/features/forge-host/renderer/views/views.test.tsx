@@ -49,6 +49,22 @@ describe('ForgeHostDashboard', () => {
     expect(onView).toHaveBeenCalledWith('git-mirrors');
   });
 
+  it('removes a runner only through the confirm', async () => {
+    const removeRunner = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const withRunner = { ...status(), runners: { state: 'online' as const, count: 1, runners: [{ id: 7, name: 'mac-1', online: true }] } };
+    renderWith({ status: async () => ({ ok: true, value: withRunner }), removeRunner }, <ForgeHostDashboard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove the runner mac-1' }));
+    expect(screen.getByText(/A job it is running now is cancelled/)).toBeTruthy();
+    expect(removeRunner).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Remove runner' })));
+    await waitFor(() => expect(removeRunner).toHaveBeenCalledWith({ id: 7 }));
+  });
+
+  it('names the app running the shared mirror scheduler', async () => {
+    renderWith({ status: async () => ({ ok: true, value: status({ selected: 1, scheduledBy: 'studio' }) }) }, <ForgeHostDashboard />);
+    expect((await screen.findByTestId('tile-mirrors')).textContent).toMatch(/Scheduled by Midnite Studio/);
+  });
+
   it('marks a storage size that hit the walk cap as a floor', async () => {
     const capped = { ...status(), storage: { roots: [{ label: 'Mirrors', path: '/m', bytes: 2048, truncated: true }] } };
     renderWith({ status: async () => ({ ok: true, value: capped }) }, <ForgeHostDashboard />);
@@ -113,6 +129,24 @@ describe('MirrorPickerView', () => {
       ],
       interval: 'weekly',
     });
+    await waitFor(() => expect(picker).toHaveBeenCalledTimes(2));
+  });
+
+  it('deletes an on-disk mirror only through the blast-radius confirm, which shows its refs', async () => {
+    const deleteMirror = vi.fn(async ({ key }: { key: string }) => ({ ok: true as const, value: { key, trashed: 2, selected: 0 } }));
+    const picker = vi.fn(async () => ({ ok: true as const, value: { rows: [row('a', { selected: true, onDisk: true }), row('b')], interval: 'daily' as const, root: '/m' } }));
+    renderWith(
+      { picker, deleteMirror, mirrorBlastRadius: async ({ key }) => ({ ok: true, value: { key, exists: true, refs: 42, bytes: 2048 } }) },
+      <MirrorPickerView />,
+    );
+    await screen.findByText('github.com/bilo-io/a');
+    // Only the row with a mirror on disk offers Delete.
+    expect(screen.queryByRole('button', { name: /Delete the mirror of github.com\/bilo-io\/b/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Delete the mirror of github.com\/bilo-io\/a/ }));
+    expect((await screen.findByRole('status')).textContent).toMatch(/42 mirrored refs will be moved to the Trash/);
+    expect(deleteMirror).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete mirror' })));
+    await waitFor(() => expect(deleteMirror).toHaveBeenCalledWith({ key: 'github.com/bilo-io/a' }));
     await waitFor(() => expect(picker).toHaveBeenCalledTimes(2));
   });
 

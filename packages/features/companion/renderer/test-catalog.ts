@@ -22,6 +22,7 @@ export const TEST_VIEW_LABELS: Record<ViewId, string> = {
   reviews: 'Reviews',
   tasks: 'Tasks',
   history: 'History',
+  'git-host': 'Midnite Git',
   councils: 'Agent Councils',
   workflows: 'Agent Graphs',
   media: 'Media',
@@ -60,6 +61,7 @@ export const TEST_VIEW_KEYWORDS: Record<ViewId, string> = {
   // Tasks absorbed Issues and Projects, so it answers to both old names.
   tasks: 'tasks issues projects board kanban',
   history: 'reflog journal undo ops history',
+  'git-host': 'mirror mirrors backup forgejo runners',
   councils: 'agents council teams debate',
   workflows: 'agent graph workflow pipeline automation',
   media: 'media docs images video audio studio remotion hyperframes render export ffmpeg',
@@ -105,6 +107,7 @@ export const TEST_SETTINGS_PAGES: Array<{ id: SettingsPageId; label: string; gro
   { id: 'health', label: 'System Health', group: 'system' },
   { id: 'monitor', label: 'Monitor & Diagnostics', group: 'system' },
   { id: 'vanguard', label: 'Vanguard', group: 'system' },
+  { id: 'midniteGit', label: 'Midnite Git', group: 'system' },
   { id: 'optimizer', label: 'Workspace Optimizer', group: 'system' },
 ];
 

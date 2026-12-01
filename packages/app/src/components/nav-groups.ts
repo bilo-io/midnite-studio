@@ -137,6 +137,12 @@ export const GIT_NAV_ITEMS: RailNavItem[] = [
     icon: VIEW_ICON.history,
     description: "The reflog and this app's own journal of git writes",
   },
+  {
+    view: 'git-host',
+    label: 'Midnite Git',
+    icon: VIEW_ICON['git-host'],
+    description: 'Mirrors of your repos, and the local forge, runners and storage behind them',
+  },
 ];
 
 export const AGENT_NAV_ITEMS: RailNavItem[] = [

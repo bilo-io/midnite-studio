@@ -8,7 +8,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build && node scripts/bundle-main.mjs"
+    "build": "vite build && node scripts/bundle-main.mjs",
+    "start": "node scripts/start-electron.mjs"
   },
   "dependencies": {
     "@bilo-io/shell": "0.2.0",

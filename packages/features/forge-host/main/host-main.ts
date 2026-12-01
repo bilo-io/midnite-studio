@@ -7,6 +7,8 @@ import {
   ForgeHostRequestSchema,
   type ForgeHostForgeStatus,
   type ForgeHostImportResult,
+  type ForgeHostMirrorBlastRadius,
+  type ForgeHostMirrorDeleted,
   type ForgeHostMirrorsStatus,
   type ForgeHostParsedUrl,
   type ForgeHostPicker,
@@ -20,6 +22,8 @@ import {
 
 import { loadMirrorConfig, updateMirrorConfig, type MirrorConfig, type MirrorConfigRepo } from './mirror-config';
 import { defaultMirrorRoot, isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
+import { listRefs } from './mirror-git';
+import { liveMirrorLease } from './mirror-lease';
 import { buildPickerRows, parseRepoUrl, type ReachableGroup } from './mirror-picker';
 
 /** The repos a host can offer beyond `mirrors.json`: the ones it has open and the ones its accounts reach. */
@@ -57,6 +61,8 @@ export type ForgeHostServices = {
   /** Told after a selection is saved, so the app's mirror host can run what became due. */
   onSelectionSaved?: () => void;
   forge?: ForgeHostForgePort;
+  /** The shared scheduler's lease (`sharedMirrorFiles`): the dashboard names the app that holds it. */
+  lockFile?: string;
 };
 
 type Result = GitOpResult<unknown> | GitOpResult;
@@ -125,6 +131,11 @@ export function mirrorsStatus(config: MirrorConfig): ForgeHostMirrorsStatus {
   return { selected: config.repos.length, ...counts, lastRunAt, interval: config.interval };
 }
 
+async function scheduledBy(services: ForgeHostServices): Promise<{ scheduledBy?: string | null }> {
+  if (services.lockFile === undefined) return {};
+  return { scheduledBy: (await liveMirrorLease({ lockFile: services.lockFile }).catch(() => null))?.owner ?? null };
+}
+
 async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
   let config: MirrorConfig | null = null;
   let error: string | undefined;
@@ -134,9 +145,6 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     error = e instanceof Error ? e.message : String(e);
   }
   const root = config?.root ?? defaultMirrorRoot(services.home);
-  const mirrors: ForgeHostMirrorsStatus = config
-    ? mirrorsStatus(config)
-    : { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily', error };
   // A failed row read is an error on the forge row, never a failed dashboard.
   const forgeRows = services.forge
     ? await services.forge.rows().catch((e: unknown) => ({
@@ -144,6 +152,10 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
         forge: { state: 'error', message: e instanceof Error ? e.message : String(e), retryAt: null } as const,
       }))
     : ({ runtime: { state: 'not-set-up', theme: 'B' }, forge: { state: 'not-set-up', theme: 'B' } } as const);
+  const mirrors: ForgeHostMirrorsStatus = {
+    ...(config ? mirrorsStatus(config) : { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily' as const, error }),
+    ...(await scheduledBy(services)),
+  };
   return {
     runtime: forgeRows.runtime,
     forge: forgeRows.forge,
@@ -157,11 +169,60 @@ async function picker(services: ForgeHostServices): Promise<ForgeHostPicker> {
   const config = await loadMirrorConfig(services.configFile);
   // A failed candidate listing still shows what is configured: the picker must never read as "nothing chosen".
   const candidates = await (services.candidates?.() ?? Promise.resolve<MirrorCandidates>({})).catch((): MirrorCandidates => ({}));
-  return {
-    rows: buildPickerRows({ config, open: candidates.open, reachable: candidates.reachable }),
-    interval: config.interval,
-    root: config.root ?? defaultMirrorRoot(services.home),
-  };
+  const root = config.root ?? defaultMirrorRoot(services.home);
+  const rows = buildPickerRows({ config, open: candidates.open, reachable: candidates.reachable });
+  // Which rows already have a mirror on disk — those can be deleted. Rows are pickable, so the paths are safe.
+  const onDisk = await Promise.all(rows.map((row) => exists(mirrorPaths(root, row).bare)));
+  return { rows: rows.map((row, i) => ({ ...row, onDisk: onDisk[i] as boolean })), interval: config.interval, root };
+}
+
+const exists = (path: string): Promise<boolean> => lstat(path).then((st) => st.isDirectory(), () => false);
+
+/** A picker key (`host/owner/repo`) back into a repo; the segments are re-checked by `mirrorPaths`. */
+function repoOfKey(key: string): { host: string; owner: string; repo: string } {
+  const parts = key.split('/');
+  if (parts.length !== 3 || parts.some((p) => p === '')) throw new Error(`${key}: not a mirror key`);
+  const [host, owner, repo] = parts as [string, string, string];
+  return { host: host.toLowerCase(), owner, repo };
+}
+
+async function mirrorTarget(services: ForgeHostServices, key: string) {
+  const config = await loadMirrorConfig(services.configFile);
+  const root = config.root ?? defaultMirrorRoot(services.home);
+  const repo = repoOfKey(key);
+  return { root, repo, key: mirrorKey(repo), paths: mirrorPaths(root, repo) }; // throws on an unsafe segment
+}
+
+async function mirrorBlastRadius(services: ForgeHostServices, rawKey: string): Promise<ForgeHostMirrorBlastRadius> {
+  const { key, paths } = await mirrorTarget(services, rawKey);
+  if (!(await exists(paths.bare))) return { key, exists: false, refs: 0, bytes: 0 };
+  const refs = Object.keys(await listRefs(paths.bare).catch(() => ({}))).length;
+  const [bare, meta] = await Promise.all([directoryBytes(paths.bare), directoryBytes(paths.meta)]);
+  return { key, exists: true, refs, bytes: (bare?.bytes ?? 0) + (meta?.bytes ?? 0) };
+}
+
+/**
+ * Delete a mirror: de-select it first (through the file's one writer, so the scheduler records nothing more
+ * for it and a run finishing later is dropped), then move its bare repo and its metadata to the Trash —
+ * never `rm`, so a mistaken delete is one Finder "Put Back" away. A run of that repo already in flight (in this
+ * app or the lease holder) is not aborted: its outcome is dropped because the repo is no longer selected, and at
+ * worst a clone finishing after the delete leaves a fresh, unscheduled mirror, which Delete removes again.
+ */
+async function deleteMirror(services: ForgeHostServices, ctx: FeatureMainContext, rawKey: string): Promise<ForgeHostMirrorDeleted> {
+  const { key, paths } = await mirrorTarget(services, rawKey);
+  const saved = await updateMirrorConfig(services.configFile, (config) => ({
+    ...config,
+    repos: config.repos.filter((r) => mirrorKey({ ...r, host: r.host.toLowerCase() }) !== key),
+    state: Object.fromEntries(Object.entries(config.state).filter(([k]) => normalisedKey(k) !== key)),
+  }));
+  let trashed = 0;
+  for (const path of [paths.bare, paths.meta]) {
+    if (!(await exists(path))) continue;
+    await ctx.trashItem(path);
+    trashed += 1;
+  }
+  services.onSelectionSaved?.();
+  return { key, trashed, selected: saved.repos.length };
 }
 
 function parseUrl(url: string): ForgeHostParsedUrl {
@@ -215,7 +276,7 @@ async function saveSelection(services: ForgeHostServices, req: Extract<ForgeHost
   return { selected: saved.repos.length };
 }
 
-async function dispatch(services: ForgeHostServices, req: ForgeHostRequest): Promise<Result> {
+async function dispatch(services: ForgeHostServices, ctx: FeatureMainContext, req: ForgeHostRequest): Promise<Result> {
   switch (req.op) {
     case 'status':
       return ok(await status(services));
@@ -237,6 +298,10 @@ async function dispatch(services: ForgeHostServices, req: ForgeHostRequest): Pro
       return services.forge ? ok(await services.forge.saveSettings(req.settings)) : noForge();
     case 'importMirrors':
       return services.forge ? ok({ results: await services.forge.importMirrors(req.keys) }) : noForge();
+    case 'mirrorBlastRadius':
+      return ok(await mirrorBlastRadius(services, req.key));
+    case 'deleteMirror':
+      return ok(await deleteMirror(services, ctx, req.key));
   }
 }
 
@@ -245,13 +310,13 @@ async function dispatch(services: ForgeHostServices, req: ForgeHostRequest): Pro
  * mirror picker call. Never throws across the boundary — a bad payload or a failed read is `{ ok: false }`.
  */
 export const forgeHostMain = defineFeatureMain<ForgeHostServices>({
-  feature: 'forge',
+  feature: 'git-host',
   channels: [CHANNELS.forgeHost],
   register(ctx: FeatureMainContext, services) {
     ctx.ipc.handle(
       CHANNELS.forgeHost,
       ForgeHostRequestSchema,
-      (req) => dispatch(services, req).catch(fail),
+      (req) => dispatch(services, ctx, req).catch(fail),
       (issue): Result => ({ ok: false, kind: 'error', message: `invalid request: ${issue}` }),
     );
   },

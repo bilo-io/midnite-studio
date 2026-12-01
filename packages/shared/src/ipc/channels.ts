@@ -79,6 +79,9 @@ export const CHANNELS = {
 
   // --- remotes -------------------------------------------------------------
   remotesList: 'mstudio:remotes:list',
+  /** "Mirror on push" (Phase 119 F): whether a remote also pushes to the local forge, and the switch. */
+  remotesMirrorPushStatus: 'mstudio:remotes:mirror-push-status',
+  remotesMirrorPushSet: 'mstudio:remotes:mirror-push-set',
 
   // --- hooks (Phase 78 Theme E, the write-side fingerprint) -----------------
   /** Whether the `prepare-commit-msg` stamp hook is installed for this repo, read off disk. */

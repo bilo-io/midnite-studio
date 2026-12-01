@@ -17,6 +17,24 @@ const deps = (over: Partial<RouterDeps> = {}): RouterDeps => ({
   ...over,
 });
 
+describe('studioUrlFor for Midnite Git (Phase 119 F)', () => {
+  it('lands the git app, and each of its views, on the git action', () => {
+    expect(studioUrlFor({ app: 'git' })).toBe('midnite-studio://git?view=git-host');
+    expect(studioUrlFor({ app: 'git', gitView: 'git-runners' })).toBe('midnite-studio://git?view=git-runners');
+  });
+
+  it('routes a parsed midnite:// git link to Studio with the view intact', async () => {
+    const opened: string[] = [];
+    const decision = await handleMidniteLink(
+      'midnite://open?app=git&view=git-mirrors',
+      { findAppBundle: async () => null, isStudioInstalled: async () => true },
+      { openBundle: async () => undefined, openStudioUrl: async (url) => void opened.push(url), showDetail: () => undefined },
+    );
+    expect(decision).toEqual({ kind: 'studio', url: 'midnite-studio://git?view=git-mirrors' });
+    expect(opened).toEqual(['midnite-studio://git?view=git-mirrors']);
+  });
+});
+
 describe('studioUrlFor', () => {
   it('maps page, view(+tab) and bare app to midnite-studio links', () => {
     expect(studioUrlFor({ app: 'vanguard', module: 'vault', page: 'accounts' })).toBe('midnite-studio://view?id=settings&page=accounts');

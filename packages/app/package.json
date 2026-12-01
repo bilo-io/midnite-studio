@@ -25,6 +25,7 @@
     "@midnite/studio-feature-ledger": "workspace:*",
     "@midnite/studio-feature-tests": "workspace:*",
     "@midnite/studio-feature-forge": "workspace:*",
+    "@midnite/studio-feature-forge-host": "workspace:*",
     "@midnite/studio-feature-browser": "workspace:*",
     "@midnite/studio-feature-api-client": "workspace:*",
     "@midnite/studio-feature-database": "workspace:*",

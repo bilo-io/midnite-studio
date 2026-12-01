@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
 
+import { createForgeHostBridge } from '@midnite/studio-feature-forge-host/bridge';
 import { createReportBridge } from '@midnite/studio-feature-report/bridge';
 import { createWindowChromeBridge } from '@midnite/studio-runtime/app-main/window-chrome-preload';
 
@@ -162,6 +163,7 @@ const bridge: Pick<
   | 'metrics'
   | 'perf'
   | 'report'
+  | 'forgeHost'
   | 'watch'
   | 'settings'
   | 'sync'
@@ -255,6 +257,8 @@ const bridge: Pick<
   },
   remotes: {
     list: (req) => call(CHANNELS.remotesList, req),
+    mirrorPushStatus: (req) => call(CHANNELS.remotesMirrorPushStatus, req),
+    mirrorPushSet: (req) => call(CHANNELS.remotesMirrorPushSet, req),
   },
   hooks: {
     status: (req) => call(CHANNELS.hooksStatus, req),
@@ -1184,6 +1188,8 @@ const bridge: Pick<
   // The report feature's own preload half — the crash channel, the crash log and Report an Issue —
   // so Studio and every extracted app expose exactly the channels its main half registers.
   report: createReportBridge({ call, send: (channel, req) => ipcRenderer.send(channel, req), subscribe }),
+  // Phase 119 Theme C: Midnite Git's host channel, for Studio's `git-host` rail view.
+  forgeHost: createForgeHostBridge({ call }),
   systemHealth: () => call(CHANNELS.systemHealth),
   systemHealthStartSshAgent: () => call(CHANNELS.systemHealthStartSshAgent),
   monitorAgentUsage: () => call(CHANNELS.monitorAgentUsage),

@@ -26,6 +26,8 @@ export const ForgeHostPickerRowSchema = ForgeHostMirrorRepoSchema.extend({
   source: z.enum(['open', 'reachable', 'added']),
   selected: z.boolean(),
   private: z.boolean(),
+  /** A mirror of it is on disk (it can be deleted). Absent from older hosts. */
+  onDisk: z.boolean().optional(),
 });
 export type ForgeHostPickerRow = z.infer<typeof ForgeHostPickerRowSchema>;
 
@@ -140,6 +142,11 @@ export const ForgeHostMirrorsStatusSchema = z.object({
   interval: ForgeHostMirrorIntervalSchema,
   /** `mirrors.json` could not be read: the reason, and the counts are zero. */
   error: z.string().optional(),
+  /**
+   * Which app runs the shared mirror scheduler (`studio`, `git`): the holder of the mirror lease. `null`: no
+   * app holds it right now. Absent: the host keeps no lease.
+   */
+  scheduledBy: z.string().nullable().optional(),
 });
 export type ForgeHostMirrorsStatus = z.infer<typeof ForgeHostMirrorsStatusSchema>;
 
@@ -181,8 +188,17 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('saveSettings'), settings: ForgeHostSettingsSchema }),
   /** Push every selected mirror on disk (or the listed keys) into the running forge; idempotent. */
   z.object({ op: z.literal('importMirrors'), keys: z.array(z.string().min(1).max(700)).max(5000).optional() }),
+  /** What deleting a mirror would lose, for the confirm: its refs and its bytes on disk. */
+  z.object({ op: z.literal('mirrorBlastRadius'), key: z.string().min(1).max(700) }),
+  /** De-select a mirrored repo and move its bare repo and metadata to the Trash. */
+  z.object({ op: z.literal('deleteMirror'), key: z.string().min(1).max(700) }),
 ]);
 export type ForgeHostRequest = z.infer<typeof ForgeHostRequestSchema>;
 
 /** One shape, not a union (`GitOpResult<T>` distributes over a union): a row, or why there is none. */
 export type ForgeHostParsedUrl = { row: ForgeHostPickerRow | null; reason: string | null };
+
+/** `mirrorBlastRadius`'s answer: `exists: false` when there is nothing on disk for that key. */
+export type ForgeHostMirrorBlastRadius = { key: string; exists: boolean; refs: number; bytes: number };
+/** `deleteMirror`'s answer: what went to the Trash. */
+export type ForgeHostMirrorDeleted = { key: string; trashed: number; selected: number };

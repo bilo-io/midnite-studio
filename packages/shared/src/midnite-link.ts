@@ -1,6 +1,6 @@
 /**
  * `midnite://open?app=<id>[&module=<ModuleId>][&view=<ViewId>][&tab=<MediaTab>|&page=<SettingsPageId>]` — the one
- * link that opens any midnite app, spelled once for both ends of it (Phase 113 Theme D).
+ * link that opens any midnite app (Midnite Git too: `midnite://open?app=git[&view=git-host|git-mirrors|git-runners]`), spelled once for both ends of it (Phase 113 Theme D).
  *
  * Where `midnite-studio://` can only ever land in Studio, `midnite://` names the *app* and lets
  * the Midnite Apps launcher decide what that means today: an installed bundle of that app, else
@@ -35,13 +35,22 @@ export const MIDNITE_PROTOCOL = 'midnite:' as const;
  * plus Studio itself. Phase 124 Theme G: the apps merged into a host are no longer here — a
  * link naming one (`RetiredAppId`) is rewritten to host + module by `parseMidniteLink`.
  */
-export type MidniteAppId = ModuleHostId;
+export type MidniteAppId = ModuleHostId | 'git';
 
 /** What a link or a hand-off may *name*: a live app, or a retired one that still resolves to its host. */
 export type HandoffAppId = MidniteAppId | RetiredAppId;
 
 /**
- * The runtime twin of `MidniteAppId`. `midnite-link.test.ts` holds it equal to `MODULE_HOST_IDS`
+ * Midnite Git's own views (Phase 119 Theme F) — the vocabulary of `app=git`'s `view` param. They are
+ * not Studio `ViewId`s (Studio shows them as tabs of one rail row), so they ride in `gitView`, are
+ * validated here against this fixed list whatever vocabulary the caller passes, and reach Studio as
+ * `studioGitLink`.
+ */
+export const GIT_LINK_VIEWS = ['git-host', 'git-mirrors', 'git-runners'] as const;
+export type GitLinkView = (typeof GIT_LINK_VIEWS)[number];
+
+/**
+ * The runtime twin of `MidniteAppId`. `midnite-link.test.ts` holds it equal to `MODULE_HOST_IDS` plus `git`
  * and the two assertions below make a missing or extra id a compile error.
  */
 export const MIDNITE_APP_IDS = [
@@ -56,6 +65,7 @@ export const MIDNITE_APP_IDS = [
   'science',
   'startup',
   'health',
+  'git',
 ] as const satisfies readonly MidniteAppId[];
 type _AllAppsListed = MidniteAppId extends (typeof MIDNITE_APP_IDS)[number] ? true : never;
 export const _allAppsListed: _AllAppsListed = true;
@@ -69,6 +79,8 @@ export type MidniteLinkTarget = {
    */
   module?: ModuleId;
   view?: ViewId;
+  /** Only with `app: 'git'`: which of Midnite Git's views to land on. Never set together with `view`. */
+  gitView?: GitLinkView;
   /** Only with `view: 'media'`, as in `studioViewLink`; ignored by `page`. */
   tab?: MediaTab;
   /** Only with `view: 'settings'` (implied when `view` is absent). */
@@ -107,7 +119,8 @@ export type MidniteLinkVocabulary = {
 export function midniteOpenLink(target: MidniteLinkInput): string {
   const params = new URLSearchParams({ app: target.app });
   if (target.module !== undefined) params.set('module', target.module);
-  if (target.view !== undefined) params.set('view', target.view);
+  if (target.gitView !== undefined && target.app === 'git') params.set('view', target.gitView);
+  else if (target.view !== undefined) params.set('view', target.view);
   if (target.page !== undefined) params.set('page', target.page);
   else if (target.tab !== undefined && target.view === 'media') params.set('tab', target.tab);
   if (target.ref !== undefined && REF_PARAM.test(target.ref)) params.set('ref', target.ref);
@@ -125,10 +138,10 @@ export const MIDNITE_LINK_ARG = '--midnite-link=' as const;
 
 /** `--midnite-link=<url>` for `target`, or `null` when it names neither a module nor a view (nothing to land on). */
 export function midniteLinkArg(target: MidniteLinkInput): string | null {
-  if (target.module === undefined && target.view === undefined) return null;
+  if (target.module === undefined && target.view === undefined && target.gitView === undefined) return null;
   // Only the landing travels: a ref or run never rides a bundle's argv (the router sends those to Studio).
-  const { app, module, view } = target;
-  return `${MIDNITE_LINK_ARG}${midniteOpenLink({ app, ...(module !== undefined ? { module } : {}), ...(view !== undefined ? { view } : {}) })}`;
+  const { app, module, view, gitView } = target;
+  return `${MIDNITE_LINK_ARG}${midniteOpenLink({ app, ...(module !== undefined ? { module } : {}), ...(view !== undefined ? { view } : {}), ...(gitView !== undefined ? { gitView } : {}) })}`;
 }
 
 /** base64url, at most 4 KB — a ref is a few dozen bytes; anything bigger is not one. */
@@ -178,7 +191,9 @@ export function parseMidniteLink(raw: unknown, vocabulary: MidniteLinkVocabulary
     return allowed === undefined || allowed.includes(value) ? value : undefined;
   };
   const module = pick('module', MODULE_IDS);
-  const view = pick('view', vocabulary.views);
+  // Midnite Git's views are a fixed list of its own, not part of any caller's `ViewId` vocabulary.
+  const gitView = app === 'git' ? pick('view', GIT_LINK_VIEWS) : undefined;
+  const view = app === 'git' ? undefined : pick('view', vocabulary.views);
   const tab = pick('tab', vocabulary.tabs);
   const page = pick('page', vocabulary.pages);
 
@@ -190,6 +205,7 @@ export function parseMidniteLink(raw: unknown, vocabulary: MidniteLinkVocabulary
   if (module !== undefined && hostsModule(target.app, module as ModuleId)) target.module = module as ModuleId;
   else if (legacyApp !== undefined) target.module = RETIRED_APP_ALIASES[legacyApp].module;
   if (view !== undefined) target.view = view as ViewId;
+  if (gitView !== undefined) target.gitView = gitView as GitLinkView;
   if (page !== undefined && (view === undefined || view === 'settings')) target.page = page as SettingsPageId;
   else if (tab !== undefined && view === 'media') target.tab = tab as MediaTab;
   return target;

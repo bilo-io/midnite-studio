@@ -1462,6 +1462,9 @@ importers:
       '@midnite/studio-feature-forge':
         specifier: workspace:*
         version: link:../features/forge
+      '@midnite/studio-feature-forge-host':
+        specifier: workspace:*
+        version: link:../features/forge-host
       '@midnite/studio-feature-ledger':
         specifier: workspace:*
         version: link:../features/ledger
