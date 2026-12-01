@@ -12,7 +12,10 @@ import {
   type ForgeHostMirrorBlastRadius,
   type ForgeHostMirrorDeleted,
   type ForgeHostMirrorsStatus,
+  type ForgeHostCreatedUser,
+  type ForgeHostExposureStatus,
   type ForgeHostParsedUrl,
+  type ForgeHostRemoteRunnerSetup,
   type ForgeHostPicker,
   type ForgeHostRequest,
   type ForgeHostRunnersStatus,
@@ -51,6 +54,12 @@ export type ForgeHostForgePort = {
   settings(): Promise<ForgeHostSettings>;
   saveSettings(settings: ForgeHostSettings): Promise<ForgeHostSettings>;
   importMirrors(keys?: readonly string[]): Promise<ForgeHostImportResult[]>;
+  /** The reachability rows (Theme K), or undefined while the forge is loopback-only. Optional: a host without Theme K omits it. */
+  exposure?(): Promise<ForgeHostExposureStatus | undefined>;
+  /** Accounts for other people (Theme K.5). */
+  createUser?(username: string, email: string): Promise<GitOpResult<ForgeHostCreatedUser>>;
+  /** A one-repo runner token and the steps for another machine (Theme K.6). */
+  remoteRunnerSetup?(owner: string, repo: string): Promise<GitOpResult<ForgeHostRemoteRunnerSetup>>;
 };
 
 /** The restore drill's slice the host needs (Theme G, `createDrillHost`); structural, so tests pass a fake. */
@@ -187,6 +196,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     forge: forgeRows.forge,
     runners: services.runners ? await services.runners.row() : { state: 'not-set-up', theme: 'D' },
     mirrors,
+    ...(await Promise.resolve().then(() => services.forge?.exposure?.()).then((exposure) => (exposure ? { exposure } : {}), () => ({}))),
     ...(services.drill ? await services.drill.status().then((drill) => ({ drill }), () => ({})) : {}),
     storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }] },
     ...(lfs ? { lfs } : {}),
@@ -365,6 +375,10 @@ async function dispatch(services: ForgeHostServices, ctx: FeatureMainContext, re
       return restoreMirrorOp(services, req);
     case 'replayMetadata':
       return replayMetadataOp(services, req);
+    case 'createForgeUser':
+      return services.forge?.createUser ? services.forge.createUser(req.username, req.email) : noForge();
+    case 'remoteRunnerSetup':
+      return services.forge?.remoteRunnerSetup ? services.forge.remoteRunnerSetup(req.owner, req.repo) : noForge();
   }
 }
 

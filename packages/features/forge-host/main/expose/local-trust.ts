@@ -1,0 +1,53 @@
+import { request } from 'node:https';
+
+/**
+ * This Mac's own clients in LAN mode (Phase 119 Theme K.6). The forge then serves HTTPS from a certificate issued by
+ * the local CA, which this Mac does not trust system-wide, so a plain request from the mirror import, the admin API or
+ * the runner would fail verification. They never skip verification: each is handed the CA and the name to verify
+ * (`pinned*`), and connects over loopback, so it works with no mDNS and no keychain change.
+ */
+
+export type PinnedResponse = { status: number; json(): Promise<unknown>; text(): Promise<string> };
+export type PinnedFetch = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal },
+) => Promise<PinnedResponse>;
+
+/** An HTTPS client for the loopback forge that trusts only `caPem` and verifies the certificate for `serverName`. */
+export function lanTlsClientFetch(caPem: string, serverName: string, port: number): PinnedFetch {
+  return (url, init) =>
+    new Promise((resolve, reject) => {
+      const u = new URL(url);
+      const req = request(
+        { host: '127.0.0.1', port, path: `${u.pathname}${u.search}`, method: init.method, headers: init.headers, ca: caPem, servername: serverName, signal: init.signal },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => {
+            const text = Buffer.concat(chunks).toString('utf8');
+            resolve({ status: res.statusCode ?? 0, json: async () => JSON.parse(text) as unknown, text: async () => text });
+          });
+          res.on('error', reject);
+        },
+      );
+      req.on('error', reject);
+      req.end(init.body);
+    });
+}
+
+/** What this Mac's own clients use in LAN mode instead of plain loopback HTTP. */
+export type LocalForgeEndpoint = {
+  /** The forge as this Mac's clients open it (HTTPS, the `.local` name). */
+  baseUrl: string;
+  fetch: PinnedFetch;
+  /** The CA certificate file, for `GIT_SSL_CAINFO` and the runner container's trust mount. */
+  caCertPath: string;
+  /** The URL a job container or the runner reaches the forge by (`host.docker.internal`, a name on the certificate). */
+  runnerUrl: string;
+};
+
+/** The runner container's read-only mount of the CA, and the file inside it. */
+export const RUNNER_CA_DIR = '/etc/midnite-ca';
+export const RUNNER_CA_FILE = `${RUNNER_CA_DIR}/ca.pem`;
+/** A name the local certificate covers so the runner container can verify it. */
+export const RUNNER_HOST_NAME = 'host.docker.internal';

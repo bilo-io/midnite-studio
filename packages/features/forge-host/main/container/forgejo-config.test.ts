@@ -56,6 +56,30 @@ describe('Forgejo configuration', () => {
   });
 });
 
+describe('Git over SSH (Phase 119 Theme K.4)', () => {
+  const lan = { kind: 'lan', rootUrl: 'https://m.local:3939/', domain: 'm.local', address: '192.168.1.20', tlsDir: '/t', ssh: { hostPort: 3940 } } as const;
+
+  it('stays disabled with no exposure, and with exposure but no ssh', () => {
+    expect(forgejoEnvironment({ port: 3939, secrets })['FORGEJO__server__DISABLE_SSH']).toBe('true');
+    expect(forgejoEnvironment({ port: 3939, secrets, exposure: { ...lan, ssh: undefined } })['FORGEJO__server__DISABLE_SSH']).toBe('true');
+    expect(forgejoContainerSpec({ image: 'x', root: '/r', port: 3939, secrets }).ports).toHaveLength(1);
+  });
+
+  it('with ssh, turns the built-in server on at a non-22 port and publishes it beside HTTPS', () => {
+    const env = forgejoEnvironment({ port: 3939, secrets, exposure: lan });
+    expect(env).toMatchObject({ FORGEJO__server__DISABLE_SSH: 'false', FORGEJO__server__START_SSH_SERVER: 'true', FORGEJO__server__SSH_PORT: '3940', FORGEJO__server__SSH_DOMAIN: 'm.local' });
+    const spec = forgejoContainerSpec({ image: 'registry.x/y@sha256:' + 'a'.repeat(64), root: '/r', port: 3939, secrets, exposure: lan });
+    expect(spec.ports.map((p) => `${p.host}:${p.hostPort}:${p.containerPort}`)).toEqual(['127.0.0.1:3939:3000', '127.0.0.1:3940:2222', '192.168.1.20:3939:3000', '192.168.1.20:3940:2222']);
+    expect(validateSpec(spec)).toBeNull();
+  });
+
+  it('tailscale publishes the SSH port on loopback only', () => {
+    const ts = { kind: 'tailscale', rootUrl: 'https://m.ts.net:3939/', domain: 'm.ts.net', ssh: { hostPort: 3940 } } as const;
+    const spec = forgejoContainerSpec({ image: 'registry.x/y@sha256:' + 'a'.repeat(64), root: '/r', port: 3939, secrets, exposure: ts });
+    expect(spec.ports.every((p) => p.host === '127.0.0.1')).toBe(true);
+  });
+});
+
 describe('exposure (Phase 119 Theme K)', () => {
   const lan = { kind: 'lan' as const, rootUrl: 'https://mac.local:3939/', domain: 'mac.local', address: '192.168.1.20', tlsDir: '/r/tls' };
   const tailnet = { kind: 'tailscale' as const, rootUrl: 'https://mac.ts.net/', domain: 'mac.ts.net' };

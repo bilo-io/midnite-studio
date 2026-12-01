@@ -84,6 +84,8 @@ export const ForgeHostExposureSchema = z.object({
   mode: ForgeHostExposureModeSchema,
   /** LAN mode: the IPv4 address of the interface to bind (never `0.0.0.0`). */
   lanAddress: z.string().optional(),
+  /** Git over SSH on a non-22 port beside HTTPS (Theme K.4). Absent reads as on while exposure is on; `false` opts out. Never applies when off. */
+  ssh: z.boolean().optional(),
 });
 export type ForgeHostExposure = z.infer<typeof ForgeHostExposureSchema>;
 
@@ -237,6 +239,23 @@ export const ForgeHostDrillStatusSchema = z.object({
 });
 export type ForgeHostDrillStatus = z.infer<typeof ForgeHostDrillStatusSchema>;
 
+/**
+ * The dashboard's reachability rows (Theme K): what other machines open, the CA to trust (LAN), and the lines that say
+ * how. Present only while the forge runs with exposure on; absent is the loopback-only forge.
+ */
+export const ForgeHostExposureStatusSchema = z.object({
+  mode: z.enum(['tailscale', 'lan']),
+  url: z.string(),
+  /** `ssh://git@host:port/` when Git over SSH is up, else null. */
+  sshUrl: z.string().nullable(),
+  /** LAN: the local CA's SHA-256, for comparing on the other machine. */
+  caFingerprint: z.string().optional(),
+  trustSteps: z.array(z.string()).optional(),
+  /** Hardening advice shown beside the URL (lockout, two-factor). */
+  advice: z.array(z.string()),
+});
+export type ForgeHostExposureStatus = z.infer<typeof ForgeHostExposureStatusSchema>;
+
 export const ForgeHostStatusSchema = z.object({
   runtime: ForgeHostRuntimeStatusSchema,
   forge: ForgeHostForgeStatusSchema,
@@ -244,6 +263,8 @@ export const ForgeHostStatusSchema = z.object({
   mirrors: ForgeHostMirrorsStatusSchema,
   storage: z.object({ roots: z.array(ForgeHostStorageRootSchema) }),
   lfs: ForgeHostLfsStatusSchema.optional(),
+  /** Reachability from other machines (Theme K). Absent: loopback only. */
+  exposure: ForgeHostExposureStatusSchema.optional(),
   /** The restore drill (Theme G). Absent from a host that runs none. */
   drill: ForgeHostDrillStatusSchema.optional(),
 });
@@ -284,10 +305,22 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
     key: z.string().min(1).max(700),
     target: z.discriminatedUnion('kind', [z.object({ kind: z.literal('url'), url: z.string().min(1).max(2048) }), z.object({ kind: z.literal('forgejo') })]),
   }),
+  /**
+   * Accounts for other people (Theme K.5): the admin creates a user; registration stays off. The password is returned
+   * once and the user must change it at first sign-in.
+   */
+  z.object({ op: z.literal('createForgeUser'), username: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,38}$/), email: z.string().email().max(254) }),
+  /** A one-repo runner registration token and the commands to register a runner on another machine (Theme K.6). */
+  z.object({ op: z.literal('remoteRunnerSetup'), owner: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/), repo: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/) }),
   /** Re-create a mirror's issues and comments on a new remote through its forge adapter (Theme G); the losses come back in the report. */
   z.object({ op: z.literal('replayMetadata'), key: z.string().min(1).max(700), targetUrl: z.string().min(1).max(2048) }),
 ]);
 export type ForgeHostRequest = z.infer<typeof ForgeHostRequestSchema>;
+
+/** `createForgeUser`'s answer; the password is shown once. */
+export type ForgeHostCreatedUser = { username: string; password: string; signInUrl: string };
+/** `remoteRunnerSetup`'s answer: lines to run on the other machine. The token is single-repo and shown once. */
+export type ForgeHostRemoteRunnerSetup = { instance: string; steps: string[] };
 
 /** One shape, not a union (`GitOpResult<T>` distributes over a union): a row, or why there is none. */
 export type ForgeHostParsedUrl = { row: ForgeHostPickerRow | null; reason: string | null };

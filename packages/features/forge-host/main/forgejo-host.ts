@@ -5,7 +5,13 @@ import type { ForgeHostVault } from './container/forgejo-secrets';
 import { defaultForgejoSettingsFile, forgejoSettingsStore } from './container/forgejo-settings';
 import { createForgejoSupervisor, type ForgejoStatus } from './container/forgejo-supervisor';
 import type { ContainerExec } from './container/exec-port';
+import { randomBytes } from 'node:crypto';
+
+import { failure, ok, type ForgeHostExposureStatus } from '@midnite/studio-shared';
+
 import { importMirrorsToForgejo } from './forgejo-import';
+import { RUNNER_LABELS } from './runner/runner-config';
+import { createForgejoAdminApi } from './runner/forgejo-admin-api';
 import type { ForgeHostForgePort } from './host-main';
 import { createRunnerSupervisor, type RunnerSupervisor } from './runner/runner-supervisor';
 
@@ -71,7 +77,22 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
         tlsDir: defaultExposureTlsDir(defaultForgeRoot()),
       }),
   });
-  runner = createRunnerSupervisor({ exec: options.exec, vault: options.vault, forgeStatus: () => supervisor.status(), port, log: options.log });
+  runner = createRunnerSupervisor({
+    exec: options.exec,
+    vault: options.vault,
+    forgeStatus: () => supervisor.status(),
+    port,
+    log: options.log,
+    // LAN mode: this Mac's own runner trusts the local CA instead of speaking plain HTTP to a TLS forge (Theme K.6).
+    localEndpoint: () => supervisor.exposure()?.local ?? null,
+  });
+  /** An admin client for the forge as this Mac reaches it: loopback HTTP, or LAN HTTPS with the local CA pinned. */
+  const adminApi = async () => {
+    const token = await options.vault.read('forge-accounts', forgeAccountKey(port));
+    if (!token.ok) return null;
+    const local = supervisor.exposure()?.local;
+    return createForgejoAdminApi(local ? { baseUrl: local.baseUrl, token: token.value, fetch: local.fetch } : { baseUrl: `http://127.0.0.1:${port}/`, token: token.value });
+  };
   const lifecycle = createForgejoLifecycle({
     supervisor,
     settings: settingsStore,
@@ -92,6 +113,43 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
       stop: () => lifecycle.stop(),
       settings: () => lifecycle.settings(),
       saveSettings: (settings) => lifecycle.saveSettings(settings),
+      async exposure(): Promise<ForgeHostExposureStatus | undefined> {
+        const plan = supervisor.exposure();
+        if (!plan) return undefined;
+        return {
+          mode: plan.mode,
+          url: plan.url,
+          sshUrl: plan.sshUrl,
+          ...(plan.tls ? { caFingerprint: plan.tls.caFingerprint } : {}),
+          ...(plan.trustSteps ? { trustSteps: [...plan.trustSteps] } : {}),
+          advice: [...plan.advice],
+        };
+      },
+      async createUser(username, email) {
+        if (!supervisor.exposure()) return failure('Turn on “Reachable from other machines” first: accounts are for people who can reach the forge.');
+        const api = await adminApi();
+        if (!api) return failure('The forge’s admin token is not in the vault.');
+        const password = randomBytes(18).toString('base64url');
+        const created = await api.createUser({ username, email, password });
+        return created.ok ? ok({ username, password, signInUrl: supervisor.exposure()?.url ?? '' }) : created;
+      },
+      async remoteRunnerSetup(owner, repo) {
+        const plan = supervisor.exposure();
+        if (!plan) return failure('Turn on “Reachable from other machines” first: a runner on another machine needs the exposed URL.');
+        const api = await adminApi();
+        if (!api) return failure('The forge’s admin token is not in the vault.');
+        const token = await api.repoRegistrationToken(owner, repo);
+        if (!token.ok) return token;
+        return ok({
+          instance: plan.url,
+          steps: [
+            ...(plan.trustSteps ? ['First trust the forge’s certificate authority on that machine:', ...plan.trustSteps] : []),
+            `forgejo-runner register --no-interactive --instance ${plan.url} --token ${token.value} --name ${owner}-${repo}-remote --labels ${RUNNER_LABELS.join(',')}`,
+            'forgejo-runner daemon',
+            `The token is scoped to ${owner}/${repo} only and is shown once; it registers one runner.`,
+          ],
+        });
+      },
       importMirrors: (keys) =>
         importMirrorsToForgejo({
           configFile: options.configFile,
@@ -104,7 +162,8 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
             if (url === null) return null;
             const token = await options.vault.read('forge-accounts', forgeAccountKey(port));
             if (!token.ok) throw new Error(`The forge's admin token is ${token.kind} in the vault.`);
-            return { forgeUrl: url, token: token.value };
+            const local = supervisor.exposure()?.local;
+            return local ? { forgeUrl: url, token: token.value, fetch: local.fetch, caCertPath: local.caCertPath } : { forgeUrl: url, token: token.value };
           },
         }),
     },

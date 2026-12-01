@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 
 import type { ContainerSpec } from '../container/container-runtime';
+import { RUNNER_CA_FILE } from '../expose/local-trust';
 
 /**
  * The Forgejo Actions runner, configured (Phase 119 Theme D).
@@ -65,6 +66,11 @@ export function runnerRunSpec(options: {
   forgeUrl: string;
   /** A registration token; omitted when the runner is already registered. */
   registrationToken?: string;
+  /**
+   * LAN mode (Theme K.6): the forge serves HTTPS from the local CA, so the runner is handed that CA (read-only) and
+   * told to trust only it. Absent, the spec is exactly what it was.
+   */
+  trust?: { caCertPath: string };
 }): ContainerSpec {
   return {
     name: RUNNER_CONTAINER_NAME,
@@ -73,12 +79,14 @@ export function runnerRunSpec(options: {
     mounts: [
       { hostPath: options.root, containerPath: RUNNER_DATA_DIR },
       { hostPath: RUNNER_DOCKER_SOCKET, containerPath: RUNNER_DOCKER_SOCKET },
+      ...(options.trust ? [{ hostPath: options.trust.caCertPath, containerPath: RUNNER_CA_FILE }] : []),
     ],
     env: {
       FORGE_INSTANCE: options.forgeUrl,
       RUNNER_NAME,
       RUNNER_LABELS: RUNNER_LABELS.join(','),
       DOCKER_HOST: `unix://${RUNNER_DOCKER_SOCKET}`,
+      ...(options.trust ? { SSL_CERT_FILE: RUNNER_CA_FILE } : {}),
       ...(options.registrationToken ? { RUNNER_REGISTRATION_TOKEN: options.registrationToken } : {}),
     },
     command: ['sh', '-c', RUNNER_SCRIPT],

@@ -34,6 +34,7 @@ function fakeSupervisor(outcomes: ('ok' | 'failed' | 'no-runtime')[] = ['ok']) {
   const calls: string[] = [];
   const sup: ForgejoSupervisor = {
     status: () => status,
+    exposure: () => null,
     async start(opts?: { replace?: boolean }): Promise<GitOpResult> {
       calls.push(opts?.replace === false ? 'start:keep' : 'start');
       const outcome = outcomes.length > 1 ? outcomes.shift()! : outcomes[0]!;

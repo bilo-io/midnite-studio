@@ -115,6 +115,8 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     listRunners: vi.fn(async () => ({ ok: true as const, value: over.runners ?? [] })),
     deleteRunner: vi.fn(async () => ({ ok: true as const, value: undefined })),
     recentRuns: vi.fn(async () => ({ ok: true as const, value: [] })),
+    repoRegistrationToken: vi.fn(async () => ({ ok: true as const, value: 'repo-token' })),
+    createUser: vi.fn(async () => ({ ok: true as const, value: undefined })),
   };
   let forge = over.forge ?? FORGE_RUNNING;
   const sup = createRunnerSupervisor({

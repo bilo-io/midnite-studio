@@ -356,6 +356,8 @@ describe('Forgejo supervisor exposure (Phase 119 Theme K)', () => {
       mode: 'tailscale',
       exposure: { kind: 'tailscale', rootUrl: 'https://mac.ts.net:3939/', domain: 'mac.ts.net' },
       url: 'https://mac.ts.net:3939/',
+      sshUrl: null,
+      advice: [],
       activate: async () => {
         events.push('activate');
         return { ok: true };

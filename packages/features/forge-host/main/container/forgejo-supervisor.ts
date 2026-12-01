@@ -141,6 +141,8 @@ export interface ForgejoSupervisor {
   stop(): Promise<GitOpResult>;
   /** One `/api/healthz` probe of a running forge, for a periodic check. */
   checkHealth(): Promise<boolean>;
+  /** The exposure this start brought up (Theme K), or null: the loopback-only forge. */
+  exposure(): ExposurePlan | null;
   /**
    * Forget a forge this supervisor did not start: the state becomes `stopped` and nothing is stopped, so the app
    * that started it keeps it. Serialised behind any start in flight; a forge this supervisor owns is left as it is.
@@ -445,6 +447,7 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     start: (opts) => serialise(() => guard(() => doStart(opts?.replace ?? true))),
     stop: () => serialise(() => guard(doStop)),
     checkHealth: healthy,
+    exposure: () => activePlan,
     release: () =>
       serialise(async () => {
         if (!status.owned) set({ state: 'stopped', url: null, owned: false, message: null });
