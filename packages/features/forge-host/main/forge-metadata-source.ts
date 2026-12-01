@@ -17,6 +17,17 @@ import { RateLimitError, type MetadataRecord, type MetadataSource, type NdjsonKi
  * because a feature never imports another: the real adapter (`forge/main/adapter.ts`) satisfies it
  * as is, so the app that composes both hands `forge-host` an adapter and nothing here names `forge`.
  */
+export type ForgeReleaseRecord = {
+  tag: string;
+  name: string | null;
+  draft: boolean;
+  prerelease: boolean;
+  latest: boolean;
+  createdAt: string | null;
+  publishedAt: string | null;
+  url: string | null;
+};
+
 export type ForgeReadAdapter = {
   readonly kind: string;
   listIssues(forge: Forge, options: { limit: number; state: 'open' | 'closed' | 'all' }): Promise<ForgeIssuesResult>;
@@ -24,6 +35,11 @@ export type ForgeReadAdapter = {
   issueComments(forge: Forge, number: number): Promise<ForgeIssueCommentsResult>;
   pullComments(forge: Forge, number: number): Promise<ForgePullCommentsResult>;
   pullThreads(forge: Forge, number: number): Promise<ForgePullThreadsResult>;
+  /** Optional: a provider without it exports an empty `releases` snapshot. */
+  listReleases?(
+    forge: Forge,
+    options: { limit: number },
+  ): Promise<{ cli: { reason: string; hint?: string }; releases: ForgeReleaseRecord[]; error: string | null }>;
 };
 
 export type ForgeMetadataSourceOptions = {
@@ -69,7 +85,8 @@ const isAfter = (iso: string | null | undefined, since: string | null): boolean 
  *   since the last run;
  * - `reviews` holds review verdicts and inline threads; `comments` holds the discussion on both;
  * - labels and milestones are what issues carry (the adapter has no listing of either);
- * - releases are empty for now (GitHub releases need `gh-cli.ts`, tracked in the phase doc).
+ * - releases come from the adapter's optional `listReleases` (GitHub has it); a provider without it
+ *   exports none.
  */
 export function createForgeMetadataSource(options: ForgeMetadataSourceOptions): MetadataSource {
   const { adapter, forge, account } = options;
@@ -157,7 +174,12 @@ export function createForgeMetadataSource(options: ForgeMetadataSourceOptions): 
       return out;
     },
     async snapshot(kind: SnapshotKind): Promise<unknown> {
-      if (kind === 'releases') return [];
+      if (kind === 'releases') {
+        if (!adapter.listReleases) return [];
+        const found = unwrap(await adapter.listReleases(forge, { limit }), 'releases').releases;
+        if (found.length >= limit) throw truncated('releases');
+        return [...found].sort((a, b) => a.tag.localeCompare(b.tag));
+      }
       const all = await listIssues();
       if (kind === 'labels') {
         const byName = new Map<string, { name: string; color: string }>();

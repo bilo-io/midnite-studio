@@ -6,6 +6,7 @@ import {
   issueComments,
   issueDetail,
   listIssues,
+  listReleases,
   listRuns,
   listWorkflows,
   pullComments,
@@ -70,6 +71,7 @@ export function createGitHubAdapter(): ForgeAdapter {
     pullThreads,
 
     listIssues,
+    listReleases,
     issueDetail,
     issueComments,
 

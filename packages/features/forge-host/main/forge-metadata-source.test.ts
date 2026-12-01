@@ -54,6 +54,23 @@ describe('createForgeMetadataSource', () => {
     expect(await source.snapshot('releases')).toEqual([]);
   });
 
+  it('exports releases through the optional adapter method, sorted by tag', async () => {
+    const rel = (tag: string) => ({ tag, name: tag, draft: false, prerelease: false, latest: false, createdAt: null, publishedAt: '2026-01-01T00:00:00Z', url: null });
+    const listReleases = vi.fn(async () => ({ cli, releases: [rel('v2'), rel('v1')], error: null }));
+    const source = createForgeMetadataSource({ adapter: fake({ listReleases }), forge, account: 'a' });
+    expect(((await source.snapshot('releases')) as { tag: string }[]).map((r) => r.tag)).toEqual(['v1', 'v2']);
+    expect(listReleases).toHaveBeenCalledWith(forge, { limit: 1000 });
+  });
+
+  it('maps a releases error and a rate limit, and flags a capped listing', async () => {
+    const failing = fake({ listReleases: async () => ({ cli, releases: [], error: 'boom' }) });
+    await expect(createForgeMetadataSource({ adapter: failing, forge, account: 'a' }).snapshot('releases')).rejects.toThrow('releases: boom');
+    const limited = fake({ listReleases: async () => ({ cli, releases: [], error: 'HTTP 429: too many requests' }) });
+    await expect(createForgeMetadataSource({ adapter: limited, forge, account: 'a' }).snapshot('releases')).rejects.toBeInstanceOf(RateLimitError);
+    const capped = fake({ listReleases: async () => ({ cli, releases: [{ tag: 'v1', name: null, draft: false, prerelease: false, latest: false, createdAt: null, publishedAt: null, url: null }], error: null }) });
+    await expect(createForgeMetadataSource({ adapter: capped, forge, account: 'a', limit: 1 }).snapshot('releases')).rejects.toThrow('cap');
+  });
+
   it('treats a disabled issue tracker as empty', async () => {
     const adapter = fake({ listIssues: async () => ({ cli, issues: [], disabled: true, error: null }) });
     expect(await createForgeMetadataSource({ adapter, forge, account: 'a' }).records('issues', null)).toEqual([]);
