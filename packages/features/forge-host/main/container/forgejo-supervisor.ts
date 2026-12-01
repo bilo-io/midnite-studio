@@ -1,4 +1,4 @@
-import { ensurePrivateDir } from '@midnite/studio-runtime';
+import { ensurePrivateDir, guardedFetch } from '@midnite/studio-runtime';
 import { failure, ok, type GitOpResult } from '@midnite/studio-shared';
 import { z } from 'zod';
 
@@ -150,7 +150,7 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
   const detect = options.detect ?? detectForgeRuntime;
   const runtimeFor = options.runtimeFor ?? containerRuntimeFor;
   const ensureDir = options.ensureDir ?? ensurePrivateDir;
-  const fetchHealth: HealthFetch = options.fetch ?? ((url, init) => fetch(url, init));
+  const fetchHealth: HealthFetch = options.fetch ?? ((url, init) => guardedFetch('forge-host', url, init));
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = options.now ?? Date.now;
   const root = options.root ?? defaultForgeRoot();

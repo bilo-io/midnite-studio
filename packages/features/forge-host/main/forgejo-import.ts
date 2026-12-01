@@ -1,3 +1,4 @@
+import { guardedFetch } from '@midnite/studio-runtime';
 import { execGit, writeQueue } from '@midnite/studio-git-engine';
 import type { ForgeHostImportResult } from '@midnite/studio-shared';
 
@@ -94,7 +95,7 @@ export async function importMirrorToForgejo(options: ForgejoImportOneOptions): P
     if (!FORGE_NAME.test(repo.owner) || !FORGE_NAME.test(repo.repo))
       return fail(`${repo.owner}/${repo.repo} is not a name Forgejo accepts`);
     const base = options.forgeUrl.endsWith('/') ? options.forgeUrl : `${options.forgeUrl}/`;
-    const doFetch: ForgejoApiFetch = options.fetch ?? ((url, init) => fetch(url, init));
+    const doFetch: ForgejoApiFetch = options.fetch ?? ((url, init) => guardedFetch('forge-host', url, init));
     const api = (method: string, path: string, body?: unknown) =>
       doFetch(`${base}api/v1${path}`, {
         method,
