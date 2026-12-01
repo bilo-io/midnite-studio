@@ -16,12 +16,12 @@ import {
   type GuardScheduler,
   type GuardSweepsStore,
 } from '@midnite/studio-runtime';
-import { type LoopRunFindingsSummary, type LoopSchedule } from '@midnite/studio-shared';
+import { privacySwitchOn, type LoopRunFindingsSummary, type LoopSchedule } from '@midnite/studio-shared';
 
 import { getFindingsLedger } from './ipc/vanguard-handlers';
 import { defaultLogger } from './log';
 import { listRepos } from './repo-registry';
-import { agentHistoryReadsEnabled, currentSettings, onSettingsChange } from './settings-mirror';
+import { agentHistoryReadsEnabled, currentSettings, onSettingsChange, settingsSynced } from './settings-mirror';
 
 const execFileAsync = promisify(execFile);
 
@@ -75,6 +75,8 @@ export function startGuardSweeps(options: { userData: string }): void {
             repos: async () => (await listRepos()).map((repo) => repo.path),
             fetch: guardedFetchFor('guard'),
             allowConfigRead: agentHistoryReadsEnabled,
+            // `softwareupdate -l` is Apple egress the guarded fetch cannot see, so the same switch gates it here (fails closed until settings sync).
+            allowUpdateCheck: () => settingsSynced() && privacySwitchOn(currentSettings().egress, 'guard-feeds'),
             readVanguardFindings: (since) => getFindingsLedger().list({ source: 'vanguard', since }),
             exec: async (file, args) => (await execFileAsync(file, [...args], { timeout: 60_000, maxBuffer: 16 * 1024 * 1024 })).stdout,
           }),

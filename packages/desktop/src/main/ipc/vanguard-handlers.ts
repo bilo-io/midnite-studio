@@ -189,6 +189,16 @@ export async function startVanguardSensors(userData: string): Promise<void> {
       sessions: liveAgentSessions,
       interrupt: interruptSession,
       revokeMcpServer,
+      // Guard Theme D: only ever handed an `x-apple.systempreferences:` URL from the planner's pane table.
+      openSystemSettings: async (url) => {
+        if (!url.startsWith('x-apple.systempreferences:')) return false;
+        try {
+          await shell.openExternal(url);
+          return true;
+        } catch {
+          return false;
+        }
+      },
     },
     log: (level, message) =>
       defaultLogger[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'info'](message),

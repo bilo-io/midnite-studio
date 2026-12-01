@@ -66,6 +66,8 @@ export interface VanguardResponseOptions {
   interrupt?: (sessionId: string) => Promise<boolean>;
   /** Clears a server from the MCP allowlist (Phase 121 Theme C); absent in an app that keeps none. */
   revokeMcpServer?: (serverName: string, repoId?: string) => Promise<number>;
+  /** Opens an `x-apple.systempreferences:` URL (Phase 122 Theme D); absent where the app cannot. */
+  openSystemSettings?: (url: string) => Promise<boolean>;
   /** The issue form's App value; Studio's by default. */
   issueApp?: string;
 }
@@ -157,6 +159,7 @@ export async function createVanguardService(
     ...(r.sessions ? { sessions: r.sessions } : {}),
     ...(r.interrupt ? { interrupt: r.interrupt } : {}),
     ...(r.revokeMcpServer ? { revokeMcpServer: r.revokeMcpServer } : {}),
+    ...(r.openSystemSettings ? { openSystemSettings: r.openSystemSettings } : {}),
     ...(r.issueApp ? { issueApp: r.issueApp } : {}),
     userData: options.userData,
     retentionDays,
