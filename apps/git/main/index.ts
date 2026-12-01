@@ -68,7 +68,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       ipcMain,
       app: 'git',
       appVersion: app.getVersion(),
-      runtimeDirectory,
+      runtimeDirectory: suiteRuntimeDirectory(app.getPath('appData'), process.env[USER_DATA_ENV]),
       getWindow: () => win,
       argv: process.argv,
       warn: (message) => process.stderr.write(`${message}\n`),
@@ -144,7 +144,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       send: sendToWindow,
       userData: app.getPath('userData'),
       home: app.getPath('home'),
-      runtimeDirectory: suiteRuntimeDirectory(app.getPath('appData'), process.env[USER_DATA_ENV]),
+      runtimeDirectory,
       warn: (message) => crashLog?.write('warn', `[mirror] ${message}`),
     }, forge ?? undefined);
     // A smoke run proves the window loads; it never clones.

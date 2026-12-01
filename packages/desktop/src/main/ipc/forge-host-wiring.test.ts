@@ -3,10 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ shell: { trashItem: vi.fn() } }));
 vi.mock('../repo-registry', () => ({ listRepos: vi.fn(async () => []) }));
 vi.mock('./handle', () => ({ handle: vi.fn(), handleBare: vi.fn(), handleSend: vi.fn() }));
+vi.mock('./forge-lifecycle-wiring', () => ({ mountStudioForgejoHost: () => null }));
 
 import type { ForgeAccount, Remote } from '@midnite/studio-shared';
 
-import { cachedCandidates, MIRROR_CANDIDATES_TTL_MS, studioMirrorCandidates, type MirrorCandidatePorts } from './forge-host-wiring';
+import type { ForgejoHost } from '@midnite/studio-feature-forge-host/main';
+
+import { cachedCandidates, lazyStudioForgePorts, MIRROR_CANDIDATES_TTL_MS, studioMirrorCandidates, type MirrorCandidatePorts } from './forge-host-wiring';
 
 const remote = (name: string, owner: string, repo: string, kind = 'github'): Remote =>
   ({ name, fetchUrl: `https://github.com/${owner}/${repo}.git`, pushUrl: '', forge: { host: 'github.com', owner, repo, kind } }) as Remote;
@@ -59,5 +62,24 @@ describe('cachedCandidates', () => {
     await expect(get2()).rejects.toThrow('rate limited');
     await get2();
     expect(failing).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('lazyStudioForgePorts', () => {
+  it('reads not-set-up and refuses ops until the forge is composed, then delegates', async () => {
+    let host: ForgejoHost | null = null;
+    const { forge, runners } = lazyStudioForgePorts(() => host);
+    expect(await forge.rows()).toEqual({ runtime: { state: 'not-set-up', theme: 'B' }, forge: { state: 'not-set-up', theme: 'B' } });
+    expect(await runners.row()).toEqual({ state: 'not-set-up', theme: 'D' });
+    expect(await forge.start()).toMatchObject({ ok: false });
+    expect(await forge.settings()).toEqual({ startMode: 'manual' });
+    await expect(forge.saveSettings({ startMode: 'always' })).rejects.toThrow(/not ready/);
+
+    const start = vi.fn(async () => ({ ok: true as const }));
+    host = { port: { start, settings: async () => ({ startMode: 'while-open' }) }, runners: { remove: async () => ({ ok: true }) } } as unknown as ForgejoHost;
+    expect(await forge.start()).toEqual({ ok: true });
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(await forge.settings()).toEqual({ startMode: 'while-open' });
+    expect(await runners.remove(3)).toEqual({ ok: true });
   });
 });

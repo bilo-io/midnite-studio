@@ -14,7 +14,12 @@ const kit = createFrameChrome();
 
 function renderWith(bridge: Partial<ForgeHostBridge>, ui: ReactElement) {
   (window as unknown as { midniteStudio?: unknown }).midniteStudio = { forgeHost: bridge };
-  return render(<FrameChromeProvider chrome={kit.chrome}>{ui}</FrameChromeProvider>);
+  return render(
+    <FrameChromeProvider chrome={kit.chrome}>
+      {ui}
+      <kit.DialogHost />
+    </FrameChromeProvider>,
+  );
 }
 
 afterEach(() => {
@@ -48,7 +53,11 @@ describe('the runtime and forge rows (Theme B)', () => {
     expect(forge.textContent).toMatch(/Started by the other midnite app/);
     fireEvent.click(screen.getByRole('button', { name: 'Import mirrors' }));
     expect((await screen.findByTestId('forge-import-result')).textContent).toMatch(/Imported 1 of 2\.github\.com\/a\/c: Not mirrored yet/);
+    // Stop goes through the blast-radius confirm (Theme C): nothing stops until it is confirmed.
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(screen.getByText(/Any CI job running on it now is cancelled/)).toBeTruthy();
+    expect(forgeStop).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop forge' }));
     await waitFor(() => expect(forgeStop).toHaveBeenCalledOnce());
   });
 

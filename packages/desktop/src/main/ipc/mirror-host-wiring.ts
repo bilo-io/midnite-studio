@@ -69,9 +69,13 @@ export function createStudioMirrorHost(userData: string, runtimeDirectory: strin
   const warn = (message: string) => defaultLogger.warn(`[mirror] ${message}`);
   const host = createMirrorHost({ configFile, warn, resolve: (repo) => resolveMirrorForge(repo) });
   const shared = createSharedMirrorHost({ host, configFile, lockFile, owner: 'studio', warn });
+  // The old per-app file is copied in at once, so the first picker read already shows it.
+  const adopted = adoptLegacyMirrorConfig(configFile, join(userData, 'mirrors.json')).catch((e: unknown) =>
+    warn(`mirrors.json adopt: ${e instanceof Error ? e.message : String(e)}`),
+  );
   return {
     start: async () => {
-      await adoptLegacyMirrorConfig(configFile, join(userData, 'mirrors.json')).catch((e: unknown) => warn(`mirrors.json adopt: ${e instanceof Error ? e.message : String(e)}`));
+      await adopted;
       await shared.start();
     },
     stop: shared.stop,

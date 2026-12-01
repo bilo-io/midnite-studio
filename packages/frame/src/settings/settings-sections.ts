@@ -170,6 +170,7 @@ export const SETTINGS_SECTIONS: Record<SettingsPageId, readonly SettingsSection[
     section('App Updates'),
   ],
   health: [],
+  midniteGit: [],
   vanguard: [
     section('Sensors'),
     section('Scanning'),

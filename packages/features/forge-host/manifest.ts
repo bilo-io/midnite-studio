@@ -18,7 +18,7 @@ export const forgeHostManifest = defineFeatureManifest({
       rail: { group: 'git', label: 'Midnite Git', description: 'Mirrors of your repos, and the local forge, runners and storage behind them' },
     },
   ],
-  settingsPages: [],
+  settingsPages: ['midniteGit'],
   ipc: [CHANNELS.forgeHost],
   events: [],
   mcpTools: [],

@@ -1,5 +1,13 @@
 import { forgeFromRemotes, listForgeAccounts, listReachableRepos, readGitConfigRemotes } from '@midnite/studio-feature-forge/main';
-import { forgeHostMain, type MirrorCandidates, type MirrorConfigRepo, type ReachableGroup } from '@midnite/studio-feature-forge-host/main';
+import {
+  forgeHostMain,
+  type ForgeHostForgePort,
+  type ForgeHostRunnersPort,
+  type ForgejoHost,
+  type MirrorCandidates,
+  type MirrorConfigRepo,
+  type ReachableGroup,
+} from '@midnite/studio-feature-forge-host/main';
 import type { FeatureMainContext } from '@midnite/studio-runtime';
 import type { ForgeAccount, ReachableReposResult, Remote } from '@midnite/studio-shared';
 
@@ -7,6 +15,7 @@ import { shell } from 'electron';
 
 import { listRepos } from '../repo-registry';
 import { handle, handleBare, handleSend } from './handle';
+import { mountStudioForgejoHost } from './forge-lifecycle-wiring';
 import type { StudioMirrorHost } from './mirror-host-wiring';
 
 /** Where the picker's candidates come from in Studio, injectable for tests. */
@@ -77,10 +86,43 @@ export function cachedCandidates(load: () => Promise<MirrorCandidates>, now: () 
   };
 }
 
+const NOT_YET = 'The local forge is not ready yet: Studio composes it once the vault is open.';
+
+/**
+ * The local forge and its runners as forge-host's ports, resolved on each call (Phase 119 Theme B's
+ * `mountStudioForgejoHost`): the channel registers at boot, before the vault is open and the forge composed, so
+ * until then the rows read `not-set-up` and the ops answer that the forge is not ready — nothing launches.
+ */
+export function lazyStudioForgePorts(get: () => ForgejoHost | null = mountStudioForgejoHost): { forge: ForgeHostForgePort; runners: ForgeHostRunnersPort } {
+  const notReady = async () => ({ ok: false as const, kind: 'error' as const, message: NOT_YET });
+  return {
+    forge: {
+      rows: async () => get()?.port.rows() ?? { runtime: { state: 'not-set-up', theme: 'B' }, forge: { state: 'not-set-up', theme: 'B' } },
+      start: async () => get()?.port.start() ?? notReady(),
+      stop: async () => get()?.port.stop() ?? notReady(),
+      settings: async () => get()?.port.settings() ?? { startMode: 'manual' },
+      saveSettings: async (settings) => {
+        const host = get();
+        if (host === null) throw new Error(NOT_YET);
+        return host.port.saveSettings(settings);
+      },
+      importMirrors: async (keys) => {
+        const host = get();
+        if (host === null) throw new Error(NOT_YET);
+        return host.port.importMirrors(keys);
+      },
+    },
+    runners: {
+      row: async () => get()?.runners.row() ?? { state: 'not-set-up', theme: 'D' },
+      remove: async (id) => get()?.runners.remove(id) ?? notReady(),
+    },
+  };
+}
+
 /**
  * Studio's composition of forge-host's `forgeHost` channel (Phase 119 Theme C), for the `git-host` rail view:
  * the same shared `mirrors.json` and lease as the mirror host (and as Midnite Git), the picker's candidates
- * from Studio's open repos and accounts, and the OS Trash for a deleted mirror.
+ * from Studio's open repos and accounts, the OS Trash for a deleted mirror, and the local forge's ports.
  */
 export function registerStudioForgeHost(mirrorHost: StudioMirrorHost): void {
   const ctx: FeatureMainContext = {
@@ -93,5 +135,8 @@ export function registerStudioForgeHost(mirrorHost: StudioMirrorHost): void {
     lockFile: mirrorHost.lockFile,
     candidates: cachedCandidates(() => studioMirrorCandidates()),
     onSelectionSaved: () => void mirrorHost.reschedule(),
+    // The local forge (Theme B) and its runner (Theme D): the dashboard's runtime, forge and runners rows,
+    // Start/Stop/Import, and Settings ▸ Midnite Git. Manual by default, so nothing starts on its own.
+    ...lazyStudioForgePorts(),
   });
 }

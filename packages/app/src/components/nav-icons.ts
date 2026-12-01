@@ -187,4 +187,5 @@ export const SETTINGS_PAGE_ICON: Record<SettingsPageId, IconType> = {
   updates: LuDownload,
   health: LuStethoscope,
   vanguard: LuShield,
+  midniteGit: LuServer,
 };

@@ -112,7 +112,7 @@ import { registerActHandlers } from './ipc/act-handlers';
 import { createStudioForgePoller, registerForgeFeatureHandlers } from './ipc/forge-feature-handlers';
 import { registerStudioForgeHost } from './ipc/forge-host-wiring';
 import { createStudioMirrorHost, MIRROR_START_DELAY_MS } from './ipc/mirror-host-wiring';
-import { createStudioForgejoHost, FORGE_LAUNCH_DELAY_MS, forgeQuitWithin, studioForgeMounted } from './ipc/forge-lifecycle-wiring';
+import { createStudioForgejoHost, FORGE_LAUNCH_DELAY_MS, forgeQuitWithin, mountStudioForgejoHost, studioForgeMounted } from './ipc/forge-lifecycle-wiring';
 import type { ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 import { registerAiHandlers } from './ipc/ai-handlers';
 import { registerFsHandlers } from './ipc/fs-handlers';
@@ -1042,8 +1042,10 @@ export const startStudioMain: StartStudioMain = () => {
       const studioVault = vaultService.forApp('studio');
       // Phase 119 Theme B: the local forge. `launch()` starts it unless `Settings ▸ Midnite Git` says manual; the
       // delay keeps a container boot off the startup path.
-      studioForge = createStudioForgejoHost(userData, studioVault);
-      // Only once Studio mounts the forge's dashboard (`mountStudioForgejoHost`): no container without a screen.
+      studioForge = createStudioForgejoHost(studioRuntimeDirectory(app.getPath('appData'), userData), studioVault);
+      // Only once Studio mounts the forge's dashboard (`mountStudioForgejoHost`, taken by the `git-host` rail
+      // view's channel in `forge-host-wiring.ts`): no container without a screen.
+      mountStudioForgejoHost();
       const forgeLaunchTimer = setTimeout(() => {
         if (studioForgeMounted()) void studioForge?.lifecycle.launch();
       }, FORGE_LAUNCH_DELAY_MS);
