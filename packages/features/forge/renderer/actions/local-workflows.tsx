@@ -48,7 +48,7 @@ export function LocalWorkflows({ repoId }: { repoId: string | null }) {
     return () => off?.();
   }, []);
 
-  const start = async (workflow: string, job: string) => {
+  const start = async (workflow: string, job: string, matrix?: Record<string, string>) => {
     const api = bridge()?.act;
     if (!api || !repoId) return;
     const id = crypto.randomUUID();
@@ -56,13 +56,18 @@ export function LocalWorkflows({ repoId }: { repoId: string | null }) {
     setRunId(id);
     setLog([]);
     setOutcome(null);
-    const result = await api.run({ repoId, workflow, job, runId: id });
+    const result = await api.run({ repoId, workflow, job, runId: id, ...(matrix ? { matrix } : {}) });
     runRef.current = null;
     setRunId(null);
     if (!result.ok) setOutcome(result.kind === 'error' ? result.message : 'Failed.');
     else if (result.value.skipped) setOutcome(`Skipped (${result.value.skipped}).`);
     else if (result.value.cancelled) setOutcome('Cancelled.');
-    else setOutcome(result.value.exitCode === 0 ? 'Passed.' : `Failed (exit ${result.value.exitCode ?? '?'}).`);
+    else {
+      const verdict = result.value.exitCode === 0 ? 'Passed.' : `Failed (exit ${result.value.exitCode ?? '?'}).`;
+      // A step that failed here while GitHub ran it green is the local environment's doing, not the code's.
+      const finding = result.value.findings?.[0];
+      setOutcome(finding ? `${verdict} ${finding.message}` : verdict);
+    }
   };
 
   const st = status.data && status.data.ok ? status.data.value : null;
@@ -101,7 +106,7 @@ export function LocalWorkflows({ repoId }: { repoId: string | null }) {
                     {wf.name}
                   </div>
                   {wf.jobs.map((job) => (
-                    <div key={job.id} className="flex items-center gap-2 py-0.5 pl-3">
+                    <div key={`${job.id}:${Object.values(job.matrix ?? {}).join('/')}`} className="flex items-center gap-2 py-0.5 pl-3">
                       <span className="min-w-0 flex-1 truncate" title={job.runsOn.join(', ')}>
                         {job.name}
                       </span>
@@ -112,7 +117,7 @@ export function LocalWorkflows({ repoId }: { repoId: string | null }) {
                           type="button"
                           className="inline-flex shrink-0 items-center gap-1 rounded border border-border px-1.5 py-0.5 hover:bg-accent disabled:opacity-50"
                           disabled={runId !== null || !st?.act.found || !st.runtime.running}
-                          onClick={() => void start(wf.file, job.id)}
+                          onClick={() => void start(wf.file, job.id, job.matrix)}
                           aria-label={`Run ${job.name} here`}
                         >
                           <LuPlay /> Run
