@@ -157,6 +157,8 @@ export async function pullDetail(
       createdAt: typeof raw['created_at'] === 'string' ? raw['created_at'] : null,
       updatedAt: typeof raw['updated_at'] === 'string' ? raw['updated_at'] : null,
       mergeable: typeof raw['mergeable'] === 'boolean' ? (raw['mergeable'] ? 'MERGEABLE' : 'CONFLICTING') : null,
+      // The sampled page's length, not the total: Merge is unsupported here, so no blast-radius
+      // dialog reads it yet. Read `X-Total-Count` before wiring `mergePull`.
       commitCount: commitRows.length,
       commits: commitRows.slice(0, PULL_COMMIT_SAMPLE).map((c) => ({
         sha: typeof c['sha'] === 'string' ? c['sha'] : '',
