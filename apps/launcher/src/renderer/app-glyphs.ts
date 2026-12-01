@@ -9,6 +9,7 @@ import {
   PiFlaskFill,
   PiGameControllerFill,
   PiGlobeFill,
+  PiGitBranchFill,
   PiHeartbeatFill,
   PiMonitorPlayFill,
   PiPaletteFill,
@@ -45,6 +46,7 @@ export const APP_GLYPHS: Record<AppId, IconType> = {
   science: PiFlaskFill,
   startup: PiBuildingsFill,
   health: PiHeartbeatFill,
+  git: PiGitBranchFill,
   vanguard: PiShieldCheckFill,
 };
 

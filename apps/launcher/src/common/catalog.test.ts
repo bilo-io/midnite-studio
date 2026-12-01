@@ -14,9 +14,9 @@ import {
   tileIdFor,
 } from './catalog';
 
-describe('the 11-app catalog (Phase 124 Theme F)', () => {
-  it('lists eleven apps, in one section, with none of the merged apps as a tile', () => {
-    expect(APP_IDS).toHaveLength(11);
+describe('the 12-app catalog (Phase 124 Theme F, Midnite Git Phase 119 H)', () => {
+  it('lists twelve apps, in one section, with none of the merged apps as a tile', () => {
+    expect(APP_IDS).toHaveLength(12);
     expect(SECTION_ORDER).toEqual(['suite']);
     expect(APPS.every((a) => a.section === 'suite')).toBe(true);
     for (const id of RETIRED_APP_IDS) expect(APP_IDS as readonly string[]).not.toContain(id);
@@ -90,5 +90,21 @@ describe('retired ids', () => {
     expect(tileIdFor('gamer')).toBe('gamer');
     expect(tileIdFor('toString')).toBeNull();
     expect(tileIdFor('nope')).toBeNull();
+  });
+});
+
+describe('Midnite Git (Phase 119 Theme H)', () => {
+  it('is a suite app that runs in Studio and lands on its own rail tabs', () => {
+    const git = appById('git');
+    expect(git.section).toBe('suite');
+    expect(git.runsIn).toBe('studio');
+    expect(git.modules).toEqual([]);
+    expect(git.home).toEqual({ kind: 'git', view: 'git-host' });
+    expect(git.features.map((f) => f.target)).toEqual([
+      { kind: 'git', view: 'git-host' },
+      { kind: 'git', view: 'git-mirrors' },
+      { kind: 'git', view: 'git-runners' },
+    ]);
+    expect(BUNDLE_APP_IDS).toContain('git');
   });
 });

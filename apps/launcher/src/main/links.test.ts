@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIEW_IDS } from '@midnite/studio-shared/domain/view';
+import { GIT_LINK_VIEWS } from '@midnite/studio-shared/midnite-link';
 import { MEDIA_TABS } from '@midnite/studio-shared/media';
 import { VANGUARD_TABS } from '@midnite/studio-shared/vanguard';
 
@@ -23,6 +24,11 @@ describe('catalog → midnite-studio links', () => {
         expect(url.protocol).toBe('midnite-studio:');
         if (target.kind === 'browser') {
           expect(url.hostname).toBe('reveal');
+          continue;
+        }
+        if (target.kind === 'git') {
+          expect(url.hostname).toBe('git');
+          expect(GIT_LINK_VIEWS).toContain(url.searchParams.get('view'));
           continue;
         }
         expect(url.hostname).toBe('view');
