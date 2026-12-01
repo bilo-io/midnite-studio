@@ -71,8 +71,26 @@ export const ForgeHostLfsLimitsSchema = z.object({
 });
 export type ForgeHostLfsLimits = z.infer<typeof ForgeHostLfsLimitsSchema>;
 
+/**
+ * Reaching the forge from other machines (Phase 119 Theme K). Off by default: the forge listens on 127.0.0.1
+ * only. `tailscale` puts it on the tailnet over HTTPS through `tailscale serve`; `lan` binds the chosen
+ * interface address with TLS from a locally generated CA. There is no plain HTTP off this Mac in either mode.
+ */
+export const FORGE_HOST_EXPOSURE_MODES = ['off', 'tailscale', 'lan'] as const;
+export const ForgeHostExposureModeSchema = z.enum(FORGE_HOST_EXPOSURE_MODES);
+export type ForgeHostExposureMode = z.infer<typeof ForgeHostExposureModeSchema>;
+
+export const ForgeHostExposureSchema = z.object({
+  mode: ForgeHostExposureModeSchema,
+  /** LAN mode: the IPv4 address of the interface to bind (never `0.0.0.0`). */
+  lanAddress: z.string().optional(),
+});
+export type ForgeHostExposure = z.infer<typeof ForgeHostExposureSchema>;
+
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
+  /** Reachability from other machines (Theme K). Absent reads as off: 127.0.0.1 only. */
+  exposure: ForgeHostExposureSchema.optional(),
   lfs: ForgeHostLfsLimitsSchema.optional(),
   /** The restore drill's cadence (Theme G). Absent reads as monthly. */
   drill: ForgeHostDrillCadenceSchema.optional(),
