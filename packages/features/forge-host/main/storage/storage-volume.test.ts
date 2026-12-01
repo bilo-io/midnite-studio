@@ -37,6 +37,11 @@ describe('storageVolumeOnline', () => {
     expect(await storageVolumeOnline('/Volumes/Ext Drive/Git', disks({ '/Volumes/Ext Drive': 1 }))).toBe(false);
   });
 
+  it('treats the startup disk\'s own /Volumes link as online', async () => {
+    const stat = async (path: string) => (path === '/' ? { dev: 1 } : path === '/Volumes/Macintosh HD' ? { dev: 1, symlink: true } : null);
+    expect(await storageVolumeOnline('/Volumes/Macintosh HD/Users/me/Git', stat)).toBe(true);
+  });
+
   it('names the offline volumes and their categories', async () => {
     const offline = await storageOfflineFolders(
       { mirrors: '/Volumes/Ext/Git/mirrors', forge: '/Volumes/Ext/Git/forge', lfs: '/Volumes/Big/lfs', runner: '/Users/me/r' },
