@@ -1,10 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ForgejoLifecycle } from '@midnite/studio-feature-forge-host/main';
-
 import { forgeQuitWithin } from './forge-lifecycle-wiring';
 
-const lifecycle = (quit: () => Promise<void>) => ({ quit }) as unknown as ForgejoLifecycle;
+const lifecycle = (quit: () => Promise<void>) => ({ quit });
 
 describe('forgeQuitWithin', () => {
   it('resolves when the quit does', async () => {

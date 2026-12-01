@@ -1440,7 +1440,7 @@ export const startStudioMain: StartStudioMain = () => {
 
       event.preventDefault();
       // The forge stops (or is released, per its start mode) alongside the terminal flush, within its own budget.
-      void Promise.all([shutdownTerminals(), studioForge ? forgeQuitWithin(studioForge.lifecycle) : undefined]).finally(() => {
+      void Promise.all([shutdownTerminals(), studioForge ? forgeQuitWithin(studioForge) : undefined]).finally(() => {
         flushed = true;
         // Detach from broker without killing background sessions
         detachAll();

@@ -32,7 +32,11 @@ const status = (rows: Pick<ForgeHostStatus, 'runtime' | 'forge'>): ForgeHostStat
 describe('the runtime and forge rows (Theme B)', () => {
   it('shows a detected runtime and a running forge, with Stop and Import', async () => {
     const forgeStop = vi.fn(async () => ({ ok: true }) as const);
-    const importMirrors = vi.fn(async () => ({ ok: true, value: { results: [{ key: 'github.com/a/b', ok: true, detail: 'u' }, { key: 'github.com/a/c', ok: false, detail: 'Not mirrored yet' }] } }) as const);
+    const results = [
+      { key: 'github.com/a/b', ok: true, detail: 'u' },
+      { key: 'github.com/a/c', ok: false, detail: 'Not mirrored yet' },
+    ];
+    const importMirrors = vi.fn(async () => ({ ok: true as const, value: { results } }));
     const running = status({
       runtime: { state: 'detected', kind: 'apple-container', version: '0.6.0' },
       forge: { state: 'running', url: 'http://127.0.0.1:3939/', port: 3939, version: '15.0.12', owned: false },

@@ -21,4 +21,10 @@ export function gitUserData(appData: string, override?: string): string {
   return join(runtimeDataDirectory(appData), 'apps', 'git');
 }
 
+/** Where the runtime vault host's socket lives — the runtime's data directory (a throwaway run's `override/runtime`). */
+export function gitVaultDirectory(appData: string, override?: string): string {
+  if (override !== undefined && override !== '') return join(override, 'runtime');
+  return runtimeDataDirectory(appData);
+}
+
 export const isSmoke = (env: NodeJS.ProcessEnv): boolean => env[SMOKE_ENV] === '1';
