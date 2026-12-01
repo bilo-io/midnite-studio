@@ -54,6 +54,25 @@ import type {
  * shape) the moved `gh-*.ts` functions already took — the adapter is a thin
  * dispatch layer, not a new abstraction over the data.
  */
+/** One release, as the mirror's metadata export reads it (Phase 119 Theme A). Not on the wire: main only. */
+export type ForgeRelease = {
+  tag: string;
+  name: string | null;
+  draft: boolean;
+  prerelease: boolean;
+  latest: boolean;
+  createdAt: string | null;
+  publishedAt: string | null;
+  url: string | null;
+};
+
+/** The `{cli, …, error}` envelope every read answers with. */
+export type ForgeReleasesResult = {
+  cli: ForgeIssuesResult['cli'];
+  releases: ForgeRelease[];
+  error: string | null;
+};
+
 export interface ForgeAdapter {
   readonly kind: ForgeKind;
 
@@ -93,6 +112,12 @@ export interface ForgeAdapter {
   ): Promise<ForgeIssuesResult>;
   issueDetail(forge: Forge, number: number): Promise<ForgeIssueDetailResult>;
   issueComments(forge: Forge, number: number): Promise<ForgeIssueCommentsResult>;
+
+  /**
+   * Releases of the repository, newest first. Optional: only the mirror's metadata export reads it,
+   * and a provider without it exports an empty `releases` snapshot.
+   */
+  listReleases?(forge: Forge, options: { limit: number }): Promise<ForgeReleasesResult>;
 
   listBoards(forge: Forge): Promise<ForgeProjectsResult>;
   boardFields(forge: Forge, projectId: string): Promise<ForgeProjectFieldsResult>;
