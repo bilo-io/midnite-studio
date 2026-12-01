@@ -8,8 +8,8 @@ import { APP_MODULES, MODULE_HOST_IDS, RETIRED_APP_ALIASES, RETIRED_APP_IDS } fr
 const vocab = { views: VIEW_IDS, tabs: MEDIA_TABS, pages: SETTINGS_PAGE_IDS };
 
 describe('midnite:// links', () => {
-  it('names exactly the module hosts, and no retired app', () => {
-    expect([...MIDNITE_APP_IDS].sort()).toEqual([...MODULE_HOST_IDS].sort());
+  it('names exactly the module hosts plus Midnite Git, and no retired app', () => {
+    expect([...MIDNITE_APP_IDS].sort()).toEqual([...MODULE_HOST_IDS, 'git'].sort());
     for (const retired of RETIRED_APP_IDS) expect(MIDNITE_APP_IDS as readonly string[]).not.toContain(retired);
   });
 
@@ -147,5 +147,33 @@ describe('midniteLinkArg', () => {
   });
   it('is null when there is no module or view to land on', () => {
     expect(midniteLinkArg({ app: 'agents' })).toBeNull();
+  });
+});
+
+describe('midnite://open?app=git (Phase 119 Theme F)', () => {
+  it('names git as an app, outside the module hosts', () => {
+    expect(MIDNITE_APP_IDS as readonly string[]).toContain('git');
+    expect(MODULE_HOST_IDS as readonly string[]).not.toContain('git');
+  });
+
+  it('opens the app, and each of its views', () => {
+    expect(parseMidniteLink('midnite://open?app=git', vocab)).toEqual({ app: 'git' });
+    for (const view of ['git-host', 'git-mirrors', 'git-runners'] as const) {
+      expect(parseMidniteLink(`midnite://open?app=git&view=${view}`, vocab)).toEqual({ app: 'git', gitView: view });
+      expect(midniteOpenLink({ app: 'git', gitView: view })).toBe(`midnite://open?app=git&view=${view}`);
+    }
+  });
+
+  it('reads the view whatever vocabulary the caller passes, and drops an unknown one', () => {
+    expect(parseMidniteLink('midnite://open?app=git&view=git-mirrors')).toEqual({ app: 'git', gitView: 'git-mirrors' });
+    expect(parseMidniteLink('midnite://open?app=git&view=sessions', vocab)).toEqual({ app: 'git' });
+    expect(parseMidniteLink('midnite://open?app=git&view=bogus', vocab)).toEqual({ app: 'git' });
+    // a git view name means nothing on another app
+    expect(parseMidniteLink('midnite://open?app=agents&view=git-mirrors', vocab)).toEqual({ app: 'agents' });
+  });
+
+  it('hands a bundle the landing, and only the landing', () => {
+    expect(midniteLinkArg({ app: 'git', gitView: 'git-runners' })).toBe('--midnite-link=midnite://open?app=git&view=git-runners');
+    expect(midniteLinkArg({ app: 'git' })).toBeNull();
   });
 });

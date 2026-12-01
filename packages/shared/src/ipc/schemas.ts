@@ -275,7 +275,7 @@ import {
   WorktreeSchema,
 } from '../domain';
 import { isCommandId } from '../keybindings';
-import { parseMidniteLink } from '../midnite-link';
+import { GIT_LINK_VIEWS, parseMidniteLink } from '../midnite-link';
 import { AgentRunHandoffSchema } from '../agent-run-handoff';
 import {
   ClaudeInfoSchema,
@@ -3660,6 +3660,8 @@ export const DeepLinkSchema = z.discriminatedUnion('kind', [
    * a proposal — the renderer asks before importing that capture.
    */
   z.object({ kind: z.literal('capture'), id: CaptureIdSchema.nullable() }),
+  /** `midnite-studio://git?view=…` — Midnite Git's views (Phase 119 Theme F); `null` lands on the front door. */
+  z.object({ kind: z.literal('git'), view: z.enum(GIT_LINK_VIEWS).nullable() }),
 ]);
 export type DeepLink = z.infer<typeof DeepLinkSchema>;
 export const DeepLinkEventSchema = z.object({

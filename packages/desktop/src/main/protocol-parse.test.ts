@@ -80,3 +80,12 @@ describe('parseDeepLink', () => {
     expect(parseDeepLink('midnite-studio://view?id=sessions&tab=game')).toEqual({ kind: 'view', view: 'sessions' });
   });
 });
+
+describe('parseDeepLink git (Phase 119 Theme F)', () => {
+  it('reads Midnite Git views and degrades an unknown one to the front door', () => {
+    expect(parseDeepLink('midnite-studio://git?view=git-mirrors')).toEqual({ kind: 'git', view: 'git-mirrors' });
+    expect(parseDeepLink('midnite-studio://git?view=git-runners')).toEqual({ kind: 'git', view: 'git-runners' });
+    expect(parseDeepLink('midnite-studio://git')).toEqual({ kind: 'git', view: null });
+    expect(parseDeepLink('midnite-studio://git?view=bogus')).toEqual({ kind: 'git', view: null });
+  });
+});

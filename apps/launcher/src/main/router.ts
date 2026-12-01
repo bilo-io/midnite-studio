@@ -3,7 +3,7 @@ import { MEDIA_TABS } from '@midnite/studio-shared/media';
 import { midniteLinkArg, parseMidniteLink, type MidniteAppId, type MidniteLinkTarget } from '@midnite/studio-shared/midnite-link';
 import type { RetiredAppId } from '@midnite/studio-shared/modules';
 import type { LinkRateLimiter } from '@midnite/studio-shared/page-deep-link';
-import { studioRevealLinkFromParam, studioRunLinkFromParam, studioSettingsLink, studioViewLink } from '@midnite/studio-shared/studio-link';
+import { studioGitLink, studioRevealLinkFromParam, studioRunLinkFromParam, studioSettingsLink, studioViewLink } from '@midnite/studio-shared/studio-link';
 
 import { findInstalled } from './bundles/state';
 import { MODULE_FEATURE_PREFIX } from '../common/catalog';
@@ -63,6 +63,8 @@ export function studioUrlFor(target: MidniteLinkTarget): string {
   // A hand-off's resource next: Studio's reveal engine selects the thing, and opens its view itself.
   if (target.ref !== undefined) return studioRevealLinkFromParam(target.ref);
   if (target.page !== undefined) return studioSettingsLink(target.page);
+  // Midnite Git's own views (Phase 119 F): `app=git&view=git-mirrors`, or the bare app on its front door.
+  if (target.app === 'git') return studioGitLink(target.gitView ?? 'git-host');
   if (target.view !== undefined) return studioViewLink(target.view, target.tab);
   // A module link lands on that module's own front door, a bare app link on the app's.
   return appLink(target.app, target.module === undefined ? undefined : `${MODULE_FEATURE_PREFIX}${target.module}`);

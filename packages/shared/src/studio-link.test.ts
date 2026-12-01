@@ -27,3 +27,11 @@ describe('studio-link', () => {
     );
   });
 });
+
+describe('studioGitLink (Phase 119 Theme F)', () => {
+  it('builds the git action with its view', async () => {
+    const { studioGitLink } = await import('./studio-link');
+    expect(studioGitLink('git-mirrors')).toBe('midnite-studio://git?view=git-mirrors');
+    expect(studioGitLink('git-host')).toBe('midnite-studio://git?view=git-host');
+  });
+});

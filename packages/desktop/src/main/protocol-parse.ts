@@ -1,6 +1,8 @@
 import {
   CaptureIdSchema,
   decodeAgentRunParam,
+  GIT_LINK_VIEWS,
+  type GitLinkView,
   decodeResourceRefParam,
   type AgentRunHandoff,
   MEDIA_TABS,
@@ -20,7 +22,9 @@ export type DeepLink =
   | { kind: 'reveal'; ref: ResourceRef | null }
   | { kind: 'run'; run: AgentRunHandoff | null }
   | { kind: 'view'; view: ViewId; tab?: MediaTab | VanguardTab; page?: SettingsPageId }
-  | { kind: 'capture'; id: string | null };
+  | { kind: 'capture'; id: string | null }
+  /** Midnite Git's views (Phase 119 Theme F); an unknown view is `null`, which lands on the front door. */
+  | { kind: 'git'; view: GitLinkView | null };
 
 /**
  * Pure deep-link URL parser (Phase 33 Theme C).
@@ -37,6 +41,8 @@ export type DeepLink =
  * - midnite-studio://view?id=<ViewId>[&tab=<MediaTab>|&page=<SettingsPageId>] — the Midnite Apps launcher's
  *   tiles (`studioViewLink`). An unknown view is `null`; an unknown or misplaced
  *   `tab` (or `page`, valid only on `settings`) is dropped rather than failing the whole link.
+ * - midnite-studio://git?view=<git-host|git-mirrors|git-runners> (Phase 119 Theme F) — `studioGitLink`, Midnite Git's
+ *   dashboard, mirrors and runners. An unknown `view` is `null`: the link still lands on Midnite Git.
  * - midnite-studio://capture?id=<CaptureId> (Phase 113 Theme K) — Midnite Capture's "Open in Midnite
  *   Studio" (`studioCaptureLink`). Only the id travels; one that fails `CaptureIdSchema` yields
  *   `id: null`, which the renderer refuses with a toast. A valid one is still only a proposal — the
@@ -97,6 +103,11 @@ export function parseDeepLink(raw: string): DeepLink | null {
         return { kind: 'view', view, page: page as SettingsPageId };
       }
       return { kind: 'view', view };
+    }
+
+    if (action === 'git') {
+      const view = parsed.searchParams.get('view');
+      return { kind: 'git', view: (GIT_LINK_VIEWS as readonly string[]).includes(view ?? '') ? (view as GitLinkView) : null };
     }
 
     if (action === 'capture') {
