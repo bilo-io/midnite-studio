@@ -121,8 +121,8 @@ describe('filterFor', () => {
 });
 
 describe('view ids', () => {
-  it('lists all twenty-eight, the landing page first and Dashboard behind it', () => {
-    expect(VIEW_IDS).toHaveLength(28);
+  it('lists all twenty-nine, the landing page first and Dashboard behind it', () => {
+    expect(VIEW_IDS).toHaveLength(29);
     // `landing` is the app's root (`/`) and has no rail row; `dashboard` is
     // still the first rail entry, which is what `NavConfig.pinned` renders.
     expect(VIEW_IDS[0]).toBe('landing');
@@ -156,6 +156,7 @@ describe('view ids', () => {
       reviews: false,
       tasks: false,
       history: false,
+      'git-host': false,
       councils: false,
       workflows: false,
       media: false,

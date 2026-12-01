@@ -16,6 +16,7 @@ export * from './ignore';
 export * from './init';
 export * from './list-files';
 export * from './log';
+export * from './mirror-push';
 export * from './rebase';
 export * from './revert';
 export * from './reflog';

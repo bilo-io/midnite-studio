@@ -43,6 +43,7 @@ const LEGACY_VIEW_IDS = [
   'actions',
   'reviews',
   'history',
+  'git-host',
   'councils',
   'workflows',
   'media',
@@ -84,6 +85,7 @@ const LEGACY_SETTINGS_PAGE_IDS = [
   'web-apps',
   'accounts',
   'vanguard',
+  'midniteGit',
 ];
 
 describe('Studio composition', () => {

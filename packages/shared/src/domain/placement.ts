@@ -108,6 +108,8 @@ export const FEATURE_PLACEMENT = {
   models: 'agents',
   'agent-profiles': 'agents',
   workflows: 'agents',
+  // Phase 119 Theme C: Midnite Git's host views (forge-host), also on Studio's rail.
+  'git-host': 'git',
   actions: 'coder',
   'api-client': 'coder',
   database: 'coder',
@@ -149,7 +151,7 @@ export const FEATURE_PACKAGE_SPLITS = {
   // The MCP server's Tools view (Phase 113 Theme N): a package out of the `agent` folder, which the Agents app owns.
   'mcp-tools': { folder: 'agent', placement: 'agents' },
   // Phase 119: Midnite Git's engine (Theme A) and its dashboard and mirror picker (Theme C), owned by the git app.
-  'forge-host': { folder: 'forge', placement: 'git' },
+  'forge-host': { folder: 'git-host', placement: 'git' },
 } as const satisfies Readonly<Record<string, { folder: PlacedFeature; placement: Placement }>>;
 
 /**

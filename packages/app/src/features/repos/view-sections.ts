@@ -220,6 +220,8 @@ export const VIEW_FILTERS: Record<ViewId, ViewFilter> = {
    */
   tasks: WORK_IN_PROGRESS,
   history: WORK_IN_PROGRESS,
+  // Midnite Git's mirrors are machine-wide, not one checkout's: nothing in the sidebar narrows them.
+  'git-host': WORK_IN_PROGRESS,
   councils: WORK_IN_PROGRESS,
   workflows: WORK_IN_PROGRESS,
   media: WORK_IN_PROGRESS,

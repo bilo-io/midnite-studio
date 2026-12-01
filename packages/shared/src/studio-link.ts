@@ -16,6 +16,7 @@
 
 import type { SettingsPageId, ViewId } from './domain/view';
 import type { MediaTab } from './media';
+import type { GitLinkView } from './midnite-link';
 import type { VanguardTab } from './vanguard';
 
 export const STUDIO_PROTOCOL = 'midnite-studio:' as const;
@@ -31,6 +32,15 @@ export function studioViewLink(view: ViewId, tab?: MediaTab | VanguardTab): stri
 export function studioSettingsLink(page: SettingsPageId): string {
   const params = new URLSearchParams({ id: 'settings', page });
   return `${STUDIO_PROTOCOL}//view?${params.toString()}`;
+}
+
+/**
+ * Midnite Git's views in Studio (Phase 119 Theme F): `midnite-studio://git?view=<git-host|git-mirrors|git-runners>`.
+ * Its own action rather than a `view?id=` link because the three are tabs of one rail row, not
+ * `ViewId`s; the desktop's `parseDeepLink` reads it back as `{ kind: 'git', view }`.
+ */
+export function studioGitLink(view: GitLinkView): string {
+  return `${STUDIO_PROTOCOL}//git?${new URLSearchParams({ view }).toString()}`;
 }
 
 /**

@@ -72,6 +72,8 @@ describe('VIEW_COMPONENT', () => {
         'chats',
         // Phase 129: books are files on this computer, not one checkout's.
         'books',
+        // Phase 119 Theme C: mirrors and the local forge are machine-wide.
+        'git-host',
       ]),
     );
   });

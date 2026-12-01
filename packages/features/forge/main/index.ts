@@ -46,6 +46,8 @@ export {
   resolveAdapter,
   type RepoRemotesResolver,
 } from './repo-forge';
+// Phase 119 Theme C: the mirror picker's "from your accounts" candidates.
+export { listReachableRepos } from './reachable-repos';
 export { adapterFor } from './registry';
 export { githubWhoami } from './whoami';
 

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { selectCapture } from '@midnite/studio-feature-capture/renderer';
 import { useVanguardUi } from '@midnite/studio-feature-vanguard/renderer';
-import type { MediaTab, VanguardTab, ViewId } from '@midnite/studio-shared';
+import { VIEW_IDS, type MediaTab, type VanguardTab, type ViewId } from '@midnite/studio-shared';
 
 import { useDialogs } from '../components/dialog-host';
 import { useUiStore } from '../store/ui-store';
@@ -119,6 +119,18 @@ export function useDeepLinks(): void {
           else if (link.tab !== undefined) useUiStore.getState().setMediaTab(link.tab as MediaTab);
           if (link.page !== undefined && view === 'settings') useUiStore.getState().setSettingsPage(link.page);
         });
+        return;
+      }
+
+      if (link.kind === 'git') {
+        // Phase 119 Theme F — Midnite Git's views. They are tabs of one rail row, registered by the
+        // git-host rail view; a build without that view says so rather than landing somewhere else.
+        const gitHost = 'git-host' as ViewId;
+        if (!(VIEW_IDS as readonly string[]).includes(gitHost)) {
+          addToast({ message: 'Midnite Git is not available in this window.', status: 'error' });
+          return;
+        }
+        land(gitHost);
         return;
       }
 

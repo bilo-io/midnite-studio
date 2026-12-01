@@ -18,10 +18,13 @@ describe('createForgeHostBridge', () => {
     await b.saveSettings({ settings: { startMode: 'while-open' } });
     await b.importMirrors();
     await b.importMirrors({ keys: ['github.com/a/b'] });
+    await b.mirrorBlastRadius({ key: 'github.com/a/b' });
+    await b.deleteMirror({ key: 'github.com/a/b' });
+    await b.removeRunner({ id: 3 });
     for (const [channel, req] of call.mock.calls as unknown as [string, unknown][]) {
       expect(channel).toBe(CHANNELS.forgeHost);
       expect(ForgeHostRequestSchema.safeParse(req).success).toBe(true);
     }
-    expect(call).toHaveBeenCalledTimes(10);
+    expect(call).toHaveBeenCalledTimes(13);
   });
 });
