@@ -122,6 +122,14 @@ export const EGRESS_ENTRIES: readonly EgressHost[] = [
   entry({ host: '*', owner: 'media-images', sends: 'the image prompt to the Ollama server you configured (this Mac, unless OLLAMA_HOST says otherwise)', trigger: 'user' }),
   entry({ host: '*', owner: 'monitor', sends: 'GET only: the version of the Ollama server you configured, for the health probe', trigger: 'user' }),
   entry({ host: '*', owner: 'forge', sends: 'API requests with your access token, to the forge host you added (GitHub, GitLab, Bitbucket, Azure DevOps or a self-hosted one)', trigger: 'user' }),
+  // Midnite Git's local forge (Phase 119 Theme H). The container runtime, not Studio, pulls these images, so they are
+  // registered to document the egress; the loopback entry is the forge's own HTTP API on this Mac (the port is the
+  // user's setting, and a host match ignores it).
+  entry({ host: 'codeberg.org', owner: 'forge-host', sends: 'GET only: the pinned Forgejo image, pulled by digest when the local forge is first started', trigger: 'user' }),
+  entry({ host: 'code.forgejo.org', owner: 'forge-host', sends: 'GET only: the pinned Forgejo Actions runner image, pulled by digest when a runner is first set up', trigger: 'user' }),
+  entry({ host: 'registry-1.docker.io', owner: 'forge-host', sends: 'GET only: the Docker Hub images a workflow job runs in, pulled when a job first needs them', trigger: 'user' }),
+  entry({ host: 'auth.docker.io', owner: 'forge-host', sends: 'an anonymous pull token request, no credentials, before a Docker Hub image pull', trigger: 'user' }),
+  entry({ host: '127.0.0.1', owner: 'forge-host', sends: 'API requests with the local forge’s token, to the Forgejo container on this Mac; nothing leaves the machine', trigger: 'user' }),
   entry({ host: 'api.kraken.com', owner: 'finance', sends: 'read-only balance requests, signed with the Kraken key you added', trigger: 'user' }),
   entry({ host: 'api.alpaca.markets', owner: 'finance', sends: 'read-only account and position requests, with the Alpaca key you added', trigger: 'user' }),
   entry({ host: 'paper-api.alpaca.markets', owner: 'finance', sends: 'read-only paper-account requests, with the Alpaca key you added', trigger: 'user' }),

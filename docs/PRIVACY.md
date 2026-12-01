@@ -92,6 +92,11 @@ These happen because you started something: a search, a download, a request you 
 | any address you type | media-images | the image prompt to the Ollama server you configured (this Mac, unless OLLAMA_HOST says otherwise) |
 | any address you type | monitor | GET only: the version of the Ollama server you configured, for the health probe |
 | any address you type | forge | API requests with your access token, to the forge host you added (GitHub, GitLab, Bitbucket, Azure DevOps or a self-hosted one) |
+| `codeberg.org` | forge-host | GET only: the pinned Forgejo image, pulled by digest when the local forge is first started |
+| `code.forgejo.org` | forge-host | GET only: the pinned Forgejo Actions runner image, pulled by digest when a runner is first set up |
+| `registry-1.docker.io` | forge-host | GET only: the Docker Hub images a workflow job runs in, pulled when a job first needs them |
+| `auth.docker.io` | forge-host | an anonymous pull token request, no credentials, before a Docker Hub image pull |
+| `127.0.0.1` | forge-host | API requests with the local forge’s token, to the Forgejo container on this Mac; nothing leaves the machine |
 | `api.kraken.com` | finance | read-only balance requests, signed with the Kraken key you added |
 | `api.alpaca.markets` | finance | read-only account and position requests, with the Alpaca key you added |
 | `paper-api.alpaca.markets` | finance | read-only paper-account requests, with the Alpaca key you added |
