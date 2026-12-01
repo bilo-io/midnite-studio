@@ -108,6 +108,7 @@ import { createNotesStore } from '@midnite/studio-feature-notes/main';
 import { registerScaffoldHandlers } from './ipc/scaffold-handlers';
 import { handle, handleBare } from './ipc/handle';
 import { probeSetupItems } from './setup-probe';
+import { registerActHandlers } from './ipc/act-handlers';
 import { createStudioForgePoller, registerForgeFeatureHandlers } from './ipc/forge-feature-handlers';
 import { createStudioMirrorHost, MIRROR_START_DELAY_MS } from './ipc/mirror-host-wiring';
 import { registerAiHandlers } from './ipc/ai-handlers';
@@ -569,6 +570,9 @@ export const startStudioMain: StartStudioMain = () => {
         clearTimeout(mirrorStartTimer);
         mirrorHost.stop();
       });
+      // Phase 119 Theme D: local CI with `act`. A quit kills any job still running.
+      const actService = registerActHandlers();
+      app.on('will-quit', () => actService.dispose());
       registerSettingsHandlers();
       registerConfinementHandlers();
       registerDiagHandlers();

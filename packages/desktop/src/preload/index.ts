@@ -193,6 +193,7 @@ const bridge: Pick<
   | 'capture'
   | 'vanguard'
   | 'toolApproval'
+  | 'act'
   | 'privacy'
   | 'permissions'
   | 'features'
@@ -1054,6 +1055,13 @@ const bridge: Pick<
     start: (req) => call(CHANNELS.loopRunsStart, req),
     stop: (req) => call(CHANNELS.loopRunsStop, req),
     onChanged: (handler) => subscribe(EVENT_CHANNELS.loopRunsChanged, handler),
+  },
+  act: {
+    status: () => call(CHANNELS.actStatus),
+    workflows: (req) => call(CHANNELS.actWorkflows, req),
+    run: (req) => call(CHANNELS.actRun, req),
+    cancel: (req) => call(CHANNELS.actCancel, req),
+    onLog: (handler) => subscribe(EVENT_CHANNELS.actLog, handler),
   },
   chats: {
     list: () => call(CHANNELS.chatsList),

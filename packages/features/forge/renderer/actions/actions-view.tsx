@@ -1,6 +1,7 @@
 import { LuRefreshCw } from 'react-icons/lu';
 
 import { GoPlay } from 'react-icons/go';
+import { LocalWorkflows } from './local-workflows';
 import { RunDetailPanel } from './run-detail-panel';
 import { RunList } from './run-list';
 import { pickInitialRun } from './run-groups';
@@ -22,6 +23,19 @@ import { IconButton, PageDetachMark, useActiveWorktree, usePaneSize } from '../u
  * would cost a hundred of them for information the user can ask for once.
  */
 export function ActionsView() {
+  const { repoId } = useActiveWorktree();
+  // The local half needs no forge, so it stays under the view even where the forge notices below replace it.
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ForgeActionsView />
+      </div>
+      <LocalWorkflows repoId={repoId} />
+    </div>
+  );
+}
+
+function ForgeActionsView() {
   const { repoId } = useActiveWorktree();
   const pane = usePaneSize('actionsListWidth');
 
