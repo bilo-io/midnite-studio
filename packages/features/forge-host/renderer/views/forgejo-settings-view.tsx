@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react';
+
+import { FORGE_HOST_START_MODES, type ForgeHostSettings, type ForgeHostStartMode } from '@midnite/studio-shared';
+
+import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
+
+const readSettings = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.settings();
+
+const START_MODE_COPY: Record<ForgeHostStartMode, { label: string; detail: string }> = {
+  always: { label: 'Always', detail: 'Start the forge when the app opens and leave it running after you quit.' },
+  'while-open': { label: 'While the app is open', detail: 'Start the forge when the app opens and stop it when you quit.' },
+  manual: { label: 'Manually', detail: 'Start the forge only from the Host dashboard. It still stops when you quit.' },
+};
+
+/**
+ * Settings ▸ Midnite Git (Phase 119 Theme B): when the local forge starts. The file it saves is shared by Studio
+ * and Midnite Git (one forge per Mac). A change applies from the next launch; the dashboard starts or stops the
+ * forge now.
+ */
+export function ForgejoSettingsView() {
+  const { data, error, loading } = useForgeHostRead(readSettings);
+  const [draft, setDraft] = useState<ForgeHostSettings | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (data) setDraft(data);
+  }, [data]);
+
+  const choose = async (startMode: ForgeHostStartMode): Promise<void> => {
+    if (!draft || draft.startMode === startMode) return;
+    const previous = draft;
+    setDraft({ ...draft, startMode });
+    setSaving(true);
+    setSaveError(null);
+    try {
+      setDraft(unwrap(await forgeHostBridge()?.saveSettings({ settings: { ...previous, startMode } })));
+    } catch (e) {
+      setDraft(previous);
+      setSaveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col gap-4 overflow-auto p-6" data-testid="git-settings">
+      <h2 className="text-lg font-semibold">Midnite Git</h2>
+      {error ?? saveError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error ?? saveError}
+        </p>
+      ) : null}
+      {draft ? (
+        <fieldset className="flex flex-col gap-2" disabled={saving}>
+          <legend className="mb-1 text-sm font-semibold">Start the local forge</legend>
+          {FORGE_HOST_START_MODES.map((mode) => (
+            <label key={mode} className="flex cursor-pointer items-start gap-2 rounded-md p-2 text-sm hover:bg-accent">
+              <input type="radio" name="forge-start-mode" value={mode} checked={draft.startMode === mode} onChange={() => void choose(mode)} className="mt-1" />
+              <span className="flex flex-col">
+                <span>{START_MODE_COPY[mode].label}</span>
+                <span className="text-xs opacity-70">{START_MODE_COPY[mode].detail}</span>
+              </span>
+            </label>
+          ))}
+          <p className="text-xs opacity-70">Studio and Midnite Git share this setting.</p>
+        </fieldset>
+      ) : loading && !error ? (
+        <p className="text-sm opacity-70">Loading…</p>
+      ) : null}
+    </div>
+  );
+}

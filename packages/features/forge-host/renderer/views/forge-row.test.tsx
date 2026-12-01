@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+// vitest/jsdom: DOM text, roles and clicks over a fake bridge — no browser capability needed.
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
+import type { ForgeHostBridge, ForgeHostStatus } from '@midnite/studio-shared';
+
+import { ForgeHostDashboard } from './dashboard-view';
+import { ForgejoSettingsView } from './forgejo-settings-view';
+
+const kit = createFrameChrome();
+
+function renderWith(bridge: Partial<ForgeHostBridge>, ui: ReactElement) {
+  (window as unknown as { midniteStudio?: unknown }).midniteStudio = { forgeHost: bridge };
+  return render(<FrameChromeProvider chrome={kit.chrome}>{ui}</FrameChromeProvider>);
+}
+
+afterEach(() => {
+  cleanup();
+  delete (window as unknown as { midniteStudio?: unknown }).midniteStudio;
+});
+
+const status = (rows: Pick<ForgeHostStatus, 'runtime' | 'forge'>): ForgeHostStatus => ({
+  ...rows,
+  runners: { state: 'not-set-up', theme: 'D' },
+  mirrors: { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily' },
+  storage: { roots: [] },
+});
+
+describe('the runtime and forge rows (Theme B)', () => {
+  it('shows a detected runtime and a running forge, with Stop and Import', async () => {
+    const forgeStop = vi.fn(async () => ({ ok: true }) as const);
+    const importMirrors = vi.fn(async () => ({ ok: true, value: { results: [{ key: 'github.com/a/b', ok: true, detail: 'u' }, { key: 'github.com/a/c', ok: false, detail: 'Not mirrored yet' }] } }) as const);
+    const running = status({
+      runtime: { state: 'detected', kind: 'apple-container', version: '0.6.0' },
+      forge: { state: 'running', url: 'http://127.0.0.1:3939/', port: 3939, version: '15.0.12', owned: false },
+    });
+    renderWith({ status: async () => ({ ok: true, value: running }), forgeStop, importMirrors }, <ForgeHostDashboard />);
+    const forge = await screen.findByTestId('tile-forge');
+    expect(screen.getByTestId('tile-runtime').textContent).toBe('Container runtimeApple container 0.6.0 · running');
+    expect(forge.textContent).toMatch(/Forgejo 15\.0\.12 at http:\/\/127\.0\.0\.1:3939\//);
+    expect(forge.textContent).toMatch(/Started by the other midnite app/);
+    fireEvent.click(screen.getByRole('button', { name: 'Import mirrors' }));
+    expect((await screen.findByTestId('forge-import-result')).textContent).toMatch(/Imported 1 of 2\.github\.com\/a\/c: Not mirrored yet/);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(forgeStop).toHaveBeenCalledOnce());
+  });
+
+  it('a stopped forge offers Start; a missing runtime shows why', async () => {
+    const forgeStart = vi.fn(async () => ({ ok: false, kind: 'error', message: 'No container runtime is running.' }) as const);
+    const stopped = status({
+      runtime: { state: 'missing', reason: 'Docker is not installed.' },
+      forge: { state: 'stopped', startMode: 'manual' },
+    });
+    renderWith({ status: async () => ({ ok: true, value: stopped }), forgeStart }, <ForgeHostDashboard />);
+    expect((await screen.findByTestId('tile-runtime')).textContent).toBe('Container runtimeDocker is not installed.');
+    expect(screen.getByTestId('tile-forge').textContent).toMatch(/Stopped\. Starts only from here\./);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('No container runtime is running.');
+  });
+
+  it('starting shows its step; an error shows the retry', async () => {
+    const retryAt = new Date(Date.now() + 30_000).toISOString();
+    const failing = status({ runtime: { state: 'not-set-up', theme: 'B' }, forge: { state: 'error', message: 'pull failed', retryAt } });
+    renderWith({ status: async () => ({ ok: true, value: failing }) }, <ForgeHostDashboard />);
+    const forge = await screen.findByTestId('tile-forge');
+    expect(forge.textContent).toMatch(/pull failed/);
+    expect(forge.textContent).toMatch(/Retrying/);
+    expect(screen.getByRole('button', { name: 'Start again' })).toBeTruthy();
+  });
+});
+
+describe('ForgejoSettingsView', () => {
+  it('reads the start mode and saves a change', async () => {
+    const saveSettings = vi.fn(async (req: { settings: { startMode: string } }) => ({ ok: true, value: req.settings }) as never);
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), saveSettings }, <ForgejoSettingsView />);
+    const manual = await screen.findByRole('radio', { name: /Manually/ });
+    expect((manual as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: /While the app is open/ }));
+    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settings: { startMode: 'while-open' } }));
+    expect((screen.getByRole('radio', { name: /While the app is open/ }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('rolls back and shows the error when a save fails', async () => {
+    const saveSettings = vi.fn(async () => ({ ok: false, kind: 'error', message: 'disk full' }) as const);
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), saveSettings }, <ForgejoSettingsView />);
+    fireEvent.click(await screen.findByRole('radio', { name: /Always/ }));
+    expect((await screen.findByRole('alert')).textContent).toBe('disk full');
+    expect((screen.getByRole('radio', { name: /Manually/ }) as HTMLInputElement).checked).toBe(true);
+  });
+});

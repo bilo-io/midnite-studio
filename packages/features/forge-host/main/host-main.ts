@@ -5,11 +5,15 @@ import { defineFeatureMain, type FeatureMainContext } from '@midnite/studio-runt
 import {
   CHANNELS,
   ForgeHostRequestSchema,
+  type ForgeHostForgeStatus,
+  type ForgeHostImportResult,
   type ForgeHostMirrorsStatus,
   type ForgeHostParsedUrl,
   type ForgeHostPicker,
   type ForgeHostRequest,
   type ForgeHostRunnersStatus,
+  type ForgeHostRuntimeStatus,
+  type ForgeHostSettings,
   type ForgeHostStatus,
   type GitOpResult,
 } from '@midnite/studio-shared';
@@ -27,6 +31,19 @@ export type ForgeHostRunnersPort = {
   remove(id: number): Promise<GitOpResult>;
 };
 
+/**
+ * The local forge, as the composing app supplies it (Phase 119 Theme B): the lifecycle over the Forgejo
+ * supervisor, plus the mirror import. Absent in a host that runs no forge — its rows then read `not-set-up`.
+ */
+export type ForgeHostForgePort = {
+  rows(): Promise<{ runtime: ForgeHostRuntimeStatus; forge: ForgeHostForgeStatus }>;
+  start(): Promise<GitOpResult>;
+  stop(): Promise<GitOpResult>;
+  settings(): Promise<ForgeHostSettings>;
+  saveSettings(settings: ForgeHostSettings): Promise<ForgeHostSettings>;
+  importMirrors(keys?: readonly string[]): Promise<ForgeHostImportResult[]>;
+};
+
 /** What the composing app hands forge-host's main half. */
 export type ForgeHostServices = {
   /** `mirrors.json` — the same file the app's mirror host schedules from. */
@@ -39,12 +56,15 @@ export type ForgeHostServices = {
   runners?: ForgeHostRunnersPort;
   /** Told after a selection is saved, so the app's mirror host can run what became due. */
   onSelectionSaved?: () => void;
+  forge?: ForgeHostForgePort;
 };
 
 type Result = GitOpResult<unknown> | GitOpResult;
 
 const ok = (value: unknown): Result => ({ ok: true, value });
 const fail = (error: unknown): Result => ({ ok: false, kind: 'error', message: error instanceof Error ? error.message : String(error) });
+
+const noForge = (): Result => ({ ok: false, kind: 'error', message: 'This app runs no local forge.' });
 
 /** Directories and entries looked at, at most, so a huge mirror root cannot stall the dashboard. */
 const MAX_DIRS = 20_000;
@@ -117,10 +137,16 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
   const mirrors: ForgeHostMirrorsStatus = config
     ? mirrorsStatus(config)
     : { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily', error };
+  // A failed row read is an error on the forge row, never a failed dashboard.
+  const forgeRows = services.forge
+    ? await services.forge.rows().catch((e: unknown) => ({
+        runtime: { state: 'not-set-up', theme: 'B' } as const,
+        forge: { state: 'error', message: e instanceof Error ? e.message : String(e), retryAt: null } as const,
+      }))
+    : ({ runtime: { state: 'not-set-up', theme: 'B' }, forge: { state: 'not-set-up', theme: 'B' } } as const);
   return {
-    // Theme B (the container supervisor) replaces the first two rows with its own state.
-    runtime: { state: 'not-set-up', theme: 'B' },
-    forge: { state: 'not-set-up', theme: 'B' },
+    runtime: forgeRows.runtime,
+    forge: forgeRows.forge,
     runners: services.runners ? await services.runners.row() : { state: 'not-set-up', theme: 'D' },
     mirrors,
     storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }] },
@@ -201,6 +227,16 @@ async function dispatch(services: ForgeHostServices, req: ForgeHostRequest): Pro
       return ok(parseUrl(req.url));
     case 'saveSelection':
       return ok(await saveSelection(services, req));
+    case 'forgeStart':
+      return services.forge ? services.forge.start() : noForge();
+    case 'forgeStop':
+      return services.forge ? services.forge.stop() : noForge();
+    case 'settings':
+      return services.forge ? ok(await services.forge.settings()) : noForge();
+    case 'saveSettings':
+      return services.forge ? ok(await services.forge.saveSettings(req.settings)) : noForge();
+    case 'importMirrors':
+      return services.forge ? ok({ results: await services.forge.importMirrors(req.keys) }) : noForge();
   }
 }
 
