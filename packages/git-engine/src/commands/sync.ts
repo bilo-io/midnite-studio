@@ -154,8 +154,10 @@ export async function push(worktreePath: string, options: PushOptions = {}): Pro
   return res.exitCode === 0 ? ok() : pushFailure(res.stderr, options);
 }
 
-function pushFailure(stderr: string, options: PushOptions): GitOpResult {
-  return failure(describePushFailure(stderr, !!options.forceWithLease), stderr, pushFailureCode(stderr, !!options.forceWithLease));
+type PushError = Extract<GitOpResult, { ok: false; kind: 'error' }>;
+
+function pushFailure(stderr: string, options: PushOptions): PushError {
+  return failure(describePushFailure(stderr, !!options.forceWithLease), stderr, pushFailureCode(stderr, !!options.forceWithLease)) as PushError;
 }
 
 /**
@@ -186,7 +188,7 @@ async function pushToEachTarget(
   const pushSpecs = await configValues(worktreePath, `remote.${remote}.push`);
   const primaries = pushUrls.filter((url) => url !== mirrorUrl);
   const targets = [...primaries.map((url) => ({ url, mirror: false })), { url: mirrorUrl, mirror: true }];
-  const outcomes: { mirror: boolean; failed: GitOpResult | null }[] = [];
+  const outcomes: { mirror: boolean; failed: PushError | null }[] = [];
   for (const target of targets) {
     const targetOptions: PushOptions = {
       ...options,
@@ -209,17 +211,17 @@ async function pushToEachTarget(
     await run(worktreePath, ['branch', `--set-upstream-to=${remote}/${options.branch}`]);
   }
   if (primaryFailure === null && mirrorFailure === null) return ok();
-  const text = (r: GitOpResult | null) => (r !== null && !r.ok ? r.message : '');
+  const text = (r: PushError | null) => r?.message ?? '';
   if (primaryFailure !== null && mirrorFailure === null) {
-    return { ...primaryFailure, message: `Push to ${remote} failed: ${text(primaryFailure)} The local forge mirror was updated.` } as GitOpResult;
+    return { ...primaryFailure, message: `Push to ${remote} failed: ${text(primaryFailure)} The local forge mirror was updated.` };
   }
   if (primaryFailure === null) {
     return failure(
       `Pushed to ${remote}, but the push to the local forge failed: ${text(mirrorFailure)}`,
-      mirrorFailure !== null && !mirrorFailure.ok ? mirrorFailure.stderr : undefined,
+      mirrorFailure?.stderr,
     );
   }
-  return { ...primaryFailure, message: `Push to ${remote} failed: ${text(primaryFailure)} The push to the local forge failed too: ${text(mirrorFailure)}` } as GitOpResult;
+  return { ...primaryFailure, message: `Push to ${remote} failed: ${text(primaryFailure)} The push to the local forge failed too: ${text(mirrorFailure)}` };
 }
 
 async function configValues(worktreePath: string, key: string): Promise<string[]> {

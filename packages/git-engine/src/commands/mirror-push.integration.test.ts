@@ -140,7 +140,7 @@ describe('mirror on push', () => {
 
       expect(await tip(origin)).toBe((await work.git(['rev-parse', 'HEAD'])).toString().trim());
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.message).toMatch(/^Pushed to origin, but the push to the local forge failed/);
+      if (result.ok === false && result.kind === 'error') expect(result.message).toMatch(/^Pushed to origin, but the push to the local forge failed/);
     });
 
     it('a dead origin does not block the mirror, and is reported on its own', async () => {
@@ -151,7 +151,7 @@ describe('mirror on push', () => {
 
       expect(await tip(mirror)).toBe((await work.git(['rev-parse', 'HEAD'])).toString().trim());
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.message).toMatch(/^Push to origin failed: .*The local forge mirror was updated\.$/);
+      if (result.ok === false && result.kind === 'error') expect(result.message).toMatch(/^Push to origin failed: .*The local forge mirror was updated\.$/);
     });
   });
 });
