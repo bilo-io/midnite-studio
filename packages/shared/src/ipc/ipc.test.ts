@@ -771,6 +771,8 @@ describe('forge schemas', () => {
         'ForgeAccountReachableReposRequest',
         'ForgeAccountReachableReposResponse',
       ],
+      // Midnite Git (Phase 119 Theme C) — one `op` union; each op's result is a `GitOpResult`.
+      forgeHost: ['ForgeHostOpRequest'],
     };
     const channelKeys = Object.keys(CHANNELS).filter((key) => key.startsWith('forge'));
     expect(channelKeys.sort()).toEqual(Object.keys(expected).sort());
