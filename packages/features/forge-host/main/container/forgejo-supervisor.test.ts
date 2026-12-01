@@ -3,11 +3,29 @@ import { describe, expect, it } from 'vitest';
 import type { ContainerExecResult } from './exec-port';
 import { fakeExec, out, type ExecCall } from './fake-exec.test-helper';
 import { fakeVault } from './fake-vault.test-helper';
-import { FORGE_IMAGES, imageReference } from './forge-images';
+import { FORGE_IMAGES, imageReference, type PinnedImage } from './forge-images';
+import type { ForgejoImageRecord } from './forgejo-upgrade';
 import { forgeAccountKey } from './forgejo-config';
 import { createForgejoSupervisor, ForgejoStatusSchema, type ForgejoSupervisorOptions } from './forgejo-supervisor';
 
 const TOKEN = 'a'.repeat(40);
+
+/** The image record in memory, with every backup it was asked for. */
+function fakeImages(record: ForgejoImageRecord | null = null) {
+  const store = {
+    record,
+    backups: [] as string[],
+    read: async () => store.record,
+    write: async (_root: string, image: PinnedImage) => {
+      store.record = { repository: image.repository, tag: image.tag, digest: image.digest, at: 'now' };
+    },
+    backup: async (_root: string, from: ForgejoImageRecord) => {
+      store.backups.push(from.tag);
+      return `/backups/${from.tag}`;
+    },
+  };
+  return store;
+}
 const IMAGE = imageReference(FORGE_IMAGES.forgejo);
 
 function dockerRules(over: Record<string, ContainerExecResult | ((c: ExecCall) => ContainerExecResult)> = {}) {
@@ -43,9 +61,11 @@ function setup(
   const states: string[] = [];
   let clock = 0;
   let healthAnswers = 0;
+  const images = fakeImages();
   const supervisor = createForgejoSupervisor({
     exec,
     vault,
+    images,
     root: '/home/me/Midnite/Git/forge',
     port: 3939,
     ensureDir: async (p) => {
@@ -62,7 +82,7 @@ function setup(
     onStatus: (s) => states.push(s.state),
     ...over,
   });
-  return { supervisor, calls, vault, dirs, lines, states };
+  return { supervisor, calls, vault, dirs, lines, states, images };
 }
 
 const verbs = (calls: ExecCall[]) =>
@@ -73,7 +93,7 @@ describe('Forgejo supervisor', () => {
     const { supervisor, calls, vault, dirs, states } = setup();
     expect(await supervisor.start()).toEqual({ ok: true });
 
-    expect(verbs(calls)).toEqual(['pull', 'inspect', 'run', 'exec', 'exec']);
+    expect(verbs(calls)).toEqual(['inspect', 'pull', 'inspect', 'run', 'exec', 'exec']);
     expect(calls.find((c) => c.args[0] === 'pull')?.args[1]).toBe(IMAGE);
     const run = calls.find((c) => c.args[0] === 'run')!;
     expect(run.args).toContain('127.0.0.1:3939:3000');
@@ -200,5 +220,122 @@ describe('Forgejo supervisor', () => {
     });
     expect(await supervisor.checkHealth()).toBe(true);
     expect(urls).toEqual(['http://127.0.0.1:3939/api/healthz']);
+  });
+
+  it('adopts a healthy forge another app started: no pull, no remove, not owned; release leaves it running', async () => {
+    const rules = dockerRules({ 'docker inspect': out('running\n') });
+    const { supervisor, calls, vault } = setup(rules, { fetch: async () => ({ status: 200 }) });
+    vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, TOKEN);
+    expect(await supervisor.start()).toEqual({ ok: true });
+    expect(verbs(calls)).toEqual(['inspect']);
+    expect(supervisor.status()).toMatchObject({ state: 'running', owned: false, url: 'http://127.0.0.1:3939/' });
+    await supervisor.release();
+    expect(supervisor.status()).toMatchObject({ state: 'stopped', owned: false });
+    expect(calls.some((c) => c.args[0] === 'stop')).toBe(false);
+  });
+
+  it('a forge it started is owned, and release does not forget it', async () => {
+    const { supervisor } = setup();
+    await supervisor.start();
+    expect(supervisor.status()).toMatchObject({ owned: true, version: '15.0.12', port: 3939 });
+    await supervisor.release();
+    expect(supervisor.status().state).toBe('running');
+  });
+
+  it('quit waits for a start in flight, then stops the forge it started', async () => {
+    const { supervisor, calls } = setup();
+    const started = supervisor.start();
+    const quit = supervisor.quit(true);
+    await started;
+    expect(await quit).toBe(true);
+    expect(supervisor.status()).toMatchObject({ state: 'stopped', owned: false });
+    expect(verbs(calls).at(-1)).toBe('stop');
+  });
+
+  it('quit in `always` leaves an owned forge running; quit releases an adopted one', async () => {
+    const a = setup();
+    await a.supervisor.start();
+    expect(await a.supervisor.quit(false)).toBe(false);
+    expect(a.supervisor.status().state).toBe('running');
+    const b = setup(dockerRules({ 'docker inspect': out('running\n') }), { fetch: async () => ({ status: 200 }) });
+    b.vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, TOKEN);
+    await b.supervisor.start();
+    expect(await b.supervisor.quit(true)).toBe(false);
+    expect(b.calls.some((c) => c.args[0] === 'stop')).toBe(false);
+  });
+
+  it('replace: false never removes a running container that is not answering', async () => {
+    const { supervisor, calls } = setup(dockerRules({ 'docker inspect': out('running\n') }), { fetch: async () => ({ status: 503 }) });
+    const result = await supervisor.start({ replace: false });
+    expect(result.ok).toBe(false);
+    expect(supervisor.status().message).toMatch(/left for that app/);
+    expect(calls.some((c) => ['rm', 'run', 'pull'].includes(c.args[0] ?? ''))).toBe(false);
+  });
+
+  it('a failed image record does not take a healthy forge down', async () => {
+    const { supervisor, images, lines } = setup();
+    images.write = async () => {
+      throw new Error('read-only');
+    };
+    expect(await supervisor.start()).toEqual({ ok: true });
+    expect(supervisor.status().state).toBe('running');
+    expect(lines.join('\n')).toContain('could not record the image: read-only');
+  });
+
+  describe('upgrades', () => {
+    const old = (tag: string, digest = 'sha256:' + '0'.repeat(64)): ForgejoImageRecord => ({
+      repository: 'codeberg.org/forgejo/forgejo',
+      tag,
+      digest,
+      at: 'then',
+    });
+
+    it('records the image after a first start', async () => {
+      const { supervisor, images } = setup();
+      await supervisor.start();
+      expect(images.record?.digest).toBe(FORGE_IMAGES.forgejo.digest);
+      expect(images.backups).toEqual([]);
+    });
+
+    it('backs the database up before starting a newer pin, then records it', async () => {
+      const { supervisor, images, states, calls } = setup();
+      images.record = old('15.0.3-rootless');
+      expect(await supervisor.start()).toEqual({ ok: true });
+      expect(images.backups).toEqual(['15.0.3-rootless']);
+      expect(states).toContain('backing-up');
+      // The backup happens while nothing runs: before `run`.
+      expect(states.indexOf('backing-up')).toBeLessThan(states.indexOf('bootstrapping'));
+      expect(calls.some((c) => c.args[0] === 'run')).toBe(true);
+      expect(images.record?.tag).toBe(FORGE_IMAGES.forgejo.tag);
+    });
+
+    it('refuses a downgrade before pulling anything', async () => {
+      const { supervisor, images, calls } = setup();
+      images.record = old('17.0.1-rootless');
+      const result = await supervisor.start();
+      expect(result.ok).toBe(false);
+      expect(supervisor.status().message).toMatch(/older than the 17\.0\.1-rootless/);
+      expect(calls.some((c) => ['pull', 'run'].includes(c.args[0] ?? ''))).toBe(false);
+      expect(images.backups).toEqual([]);
+    });
+
+    it('the same digest neither backs up nor rewrites the record', async () => {
+      const { supervisor, images } = setup();
+      images.record = old(FORGE_IMAGES.forgejo.tag, FORGE_IMAGES.forgejo.digest);
+      await supervisor.start();
+      expect(images.backups).toEqual([]);
+      expect(images.record?.at).toBe('then');
+    });
+
+    it('a failed backup stops the start', async () => {
+      const { supervisor, images, calls } = setup();
+      images.record = old('15.0.3-rootless');
+      images.backup = async () => {
+        throw new Error('disk full');
+      };
+      expect((await supervisor.start()).ok).toBe(false);
+      expect(supervisor.status().message).toContain('disk full');
+      expect(calls.some((c) => c.args[0] === 'run')).toBe(false);
+    });
   });
 });

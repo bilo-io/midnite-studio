@@ -14,5 +14,10 @@ export function createForgeHostBridge({ call }: ForgeHostBridgeSlice): ForgeHost
     picker: () => call(CHANNELS.forgeHost, { op: 'picker' }),
     parseUrl: (req) => call(CHANNELS.forgeHost, { op: 'parseUrl', ...req }),
     saveSelection: (req) => call(CHANNELS.forgeHost, { op: 'saveSelection', ...req }),
+    forgeStart: () => call(CHANNELS.forgeHost, { op: 'forgeStart' }),
+    forgeStop: () => call(CHANNELS.forgeHost, { op: 'forgeStop' }),
+    settings: () => call(CHANNELS.forgeHost, { op: 'settings' }),
+    saveSettings: (req) => call(CHANNELS.forgeHost, { op: 'saveSettings', ...req }),
+    importMirrors: (req) => call(CHANNELS.forgeHost, { op: 'importMirrors', ...(req ?? {}) }),
   };
 }

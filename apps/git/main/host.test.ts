@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { forgeHostMain } from '@midnite/studio-feature-forge-host/main';
+import { forgeHostMain, type ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 import { CHANNELS } from '@midnite/studio-shared';
 
 import { mirrorsFile, registerGitHost } from './host';
@@ -46,5 +46,29 @@ describe('registerGitHost', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it('hands the local forge to forge-host: its rows answer status', async () => {
+    let handler: ((event: unknown, payload: unknown) => Promise<unknown>) | undefined;
+    const forge = {
+      port: {
+        rows: async () => ({ runtime: { state: 'missing', reason: 'none' }, forge: { state: 'stopped', startMode: 'manual' } }),
+      },
+      runners: { row: async () => ({ state: 'stopped' }), remove: async () => ({ ok: true }) },
+    } as unknown as ForgejoHost;
+    const host = registerGitHost(
+      {
+        ipcMain: { handle: (_c, h) => void (handler = h as typeof handler), on: () => undefined },
+        trashItem: async () => undefined,
+        send: () => undefined,
+        userData: '/tmp/git-host-forge-test',
+        home: '/tmp/git-host-forge-test',
+        warn: () => undefined,
+      },
+      forge,
+    );
+    const res = (await handler?.({}, { op: 'status' })) as { ok: boolean; value: Record<string, unknown> };
+    host.stop();
+    expect(res.value).toMatchObject({ runtime: { state: 'missing' }, forge: { state: 'stopped' }, runners: { state: 'stopped' } });
   });
 });

@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { containerRuntimeFor, type ContainerRuntime } from './container-runtime';
 import { failureText, succeeded, type ContainerExec } from './exec-port';
-import { FORGE_IMAGES, imageReference } from './forge-images';
+import { FORGE_IMAGES, imageReference, type PinnedImage } from './forge-images';
 import {
   DEFAULT_FORGE_PORT,
   defaultForgeRoot,
@@ -16,6 +16,14 @@ import {
   forgeUrl,
 } from './forgejo-config';
 import { ensureForgejoSecrets, type ForgeHostVault } from './forgejo-secrets';
+import {
+  backupForgejoDatabase,
+  forgejoImageVersion,
+  planForgejoUpgrade,
+  readForgejoImageRecord,
+  writeForgejoImageRecord,
+  type ForgejoImageRecord,
+} from './forgejo-upgrade';
 import {
   detectForgeRuntime,
   RuntimeDetectionSchema,
@@ -42,6 +50,7 @@ export const ForgeHostStateSchema = z.enum([
   'vault-unavailable',
   'pulling',
   'starting',
+  'backing-up',
   'bootstrapping',
   'running',
   'stopping',
@@ -57,11 +66,33 @@ export const ForgejoStatusSchema = z.object({
   url: z.string().nullable(),
   /** The digest reference this build runs. */
   image: z.string(),
+  /** The Forgejo release the pinned image carries (`15.0.12`), or null when its tag names none. */
+  version: z.string().nullable(),
+  port: z.number().int().positive(),
+  /**
+   * This supervisor started the running container. False when it adopted one another midnite app (Studio or
+   * Midnite Git) had already started: one forge per Mac, and the app that started it is the one that stops it.
+   */
+  owned: z.boolean(),
   /** Why the forge is not running, in a sentence; null when there is nothing to explain. */
   message: z.string().nullable(),
   updatedAt: z.number(),
 });
 export type ForgejoStatus = z.infer<typeof ForgejoStatusSchema>;
+
+/** Where the supervisor keeps the record of the image the data was last run with (`forgejo-upgrade.ts`); tests pass a map. */
+export type ForgejoImageStore = {
+  read(root: string): Promise<ForgejoImageRecord | null>;
+  write(root: string, image: PinnedImage): Promise<void>;
+  /** Copies the database aside before an upgrade; returns where. */
+  backup(root: string, from: ForgejoImageRecord): Promise<string>;
+};
+
+export const forgejoImageStore: ForgejoImageStore = {
+  read: readForgejoImageRecord,
+  write: (root, image) => writeForgejoImageRecord(root, image),
+  backup: (root, from) => backupForgejoDatabase(root, from),
+};
 
 export type HealthFetch = (url: string, init: { signal: AbortSignal }) => Promise<{ status: number }>;
 
@@ -77,7 +108,9 @@ export type ForgejoSupervisorOptions = {
   now?: () => number;
   root?: string;
   port?: number;
-  image?: string;
+  /** The pinned image to run; `FORGE_IMAGES.forgejo` by default. */
+  pinned?: PinnedImage;
+  images?: ForgejoImageStore;
   /** How long a fresh start may take to answer `/api/healthz` (first boot migrates the database). */
   healthTimeoutMs?: number;
   healthIntervalMs?: number;
@@ -88,10 +121,25 @@ export type ForgejoSupervisorOptions = {
 
 export interface ForgejoSupervisor {
   status(): ForgejoStatus;
-  start(): Promise<GitOpResult>;
+  /**
+   * `replace: false` never removes a container that is running but not answering — one another midnite app
+   * started and is restarting itself. It fails instead, and a later start adopts it once it answers.
+   */
+  start(options?: { replace?: boolean }): Promise<GitOpResult>;
   stop(): Promise<GitOpResult>;
   /** One `/api/healthz` probe of a running forge, for a periodic check. */
   checkHealth(): Promise<boolean>;
+  /**
+   * Forget a forge this supervisor did not start: the state becomes `stopped` and nothing is stopped, so the app
+   * that started it keeps it. Serialised behind any start in flight; a forge this supervisor owns is left as it is.
+   */
+  release(): Promise<void>;
+  /**
+   * On app quit, serialised behind any start in flight so a start that lands mid-quit is still seen: an owned,
+   * running forge is stopped when `stopOwned` (else left running), anything else is released. Resolves whether
+   * it stopped a forge.
+   */
+  quit(stopOwned: boolean): Promise<boolean>;
 }
 
 const HEALTH_REQUEST_TIMEOUT_MS = 5_000;
@@ -107,24 +155,36 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
   const now = options.now ?? Date.now;
   const root = options.root ?? defaultForgeRoot();
   const port = options.port ?? DEFAULT_FORGE_PORT;
-  const image = options.image ?? imageReference(FORGE_IMAGES.forgejo);
+  const pinned = options.pinned ?? FORGE_IMAGES.forgejo;
+  const image = imageReference(pinned);
+  const images = options.images ?? forgejoImageStore;
   const healthTimeoutMs = options.healthTimeoutMs ?? 120_000;
   const healthIntervalMs = options.healthIntervalMs ?? 1_000;
   const log = options.log ?? (() => undefined);
   const healthUrl = `${forgeUrl(port)}api/healthz`;
 
-  let status: ForgejoStatus = { state: 'idle', runtime: null, url: null, image, message: null, updatedAt: now() };
+  let status: ForgejoStatus = {
+    state: 'idle',
+    runtime: null,
+    url: null,
+    image,
+    version: forgejoImageVersion(pinned.tag),
+    port,
+    owned: false,
+    message: null,
+    updatedAt: now(),
+  };
   let runtime: ContainerRuntime | null = null;
   let queue: Promise<unknown> = Promise.resolve();
 
-  const set = (patch: Partial<Omit<ForgejoStatus, 'updatedAt' | 'image'>>): void => {
+  const set = (patch: Partial<Omit<ForgejoStatus, 'updatedAt' | 'image' | 'version' | 'port'>>): void => {
     status = ForgejoStatusSchema.parse({ ...status, ...patch, updatedAt: now() });
     options.onStatus?.(status);
   };
 
   const fail = (state: ForgeHostState, message: string): GitOpResult => {
     log(`forge-host: ${state}: ${message}`);
-    set({ state, url: null, message });
+    set({ state, url: null, owned: false, message });
     return failure(message);
   };
 
@@ -200,7 +260,7 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     return ok();
   }
 
-  async function doStart(): Promise<GitOpResult> {
+  async function doStart(replace: boolean): Promise<GitOpResult> {
     if (status.state === 'running' && runtime && (await runtime.state(FORGE_CONTAINER_NAME)) === 'running') return ok();
 
     set({ state: 'detecting', message: null });
@@ -213,6 +273,18 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     const rt = runtimeFor(detection.selected, exec);
     runtime = rt;
 
+    // One forge per Mac: a healthy container another midnite app started is adopted, never replaced.
+    if ((await rt.state(FORGE_CONTAINER_NAME)) === 'running' && (await healthy())) {
+      set({ state: 'bootstrapping' });
+      const admin = await bootstrapAdmin(rt);
+      if (!admin.ok) return fail('failed', admin.kind === 'error' ? admin.message : 'bootstrap failed');
+      log(`forge-host: adopted the forge already running at ${forgeUrl(port)}`);
+      set({ state: 'running', url: forgeUrl(port), owned: false, message: null });
+      return ok();
+    }
+    if (!replace && (await rt.state(FORGE_CONTAINER_NAME)) === 'running')
+      return fail('failed', 'The forge another midnite app started is not answering; it is left for that app to restart.');
+
     const secrets = await ensureForgejoSecrets(options.vault);
     if (!secrets.ok) return fail('vault-unavailable', secrets.message);
     if (secrets.generated) log('forge-host: generated the forge keys into the vault');
@@ -223,6 +295,16 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
       return fail('failed', `Could not create ${root}: ${error instanceof Error ? error.message : String(error)}`);
     }
 
+    // Upgrades: a pin that moved backwards is refused before anything runs; one that moved forwards backs the
+    // database up while the container is down, and Forgejo migrates it on boot.
+    const record = await images.read(root);
+    const plan = planForgejoUpgrade(record, pinned);
+    if (plan.kind === 'downgrade')
+      return fail(
+        'failed',
+        `This build pins Forgejo ${pinned.tag}, older than the ${plan.from.tag} that last ran on ${root}. Forgejo cannot run on a newer database; update the app instead.`,
+      );
+
     set({ state: 'pulling' });
     log(`forge-host: pulling ${image} with ${rt.kind}`);
     const pulled = await rt.pull(image);
@@ -232,6 +314,16 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     // A container left by a crash would hold the name (and the port); it is disposable by design.
     const cleared = await rt.remove(FORGE_CONTAINER_NAME);
     if (!cleared.ok) return fail('failed', cleared.kind === 'error' ? cleared.message : 'remove failed');
+    if (plan.kind === 'upgrade') {
+      set({ state: 'backing-up' });
+      try {
+        const where = await images.backup(root, plan.from);
+        log(`forge-host: upgrading Forgejo ${plan.from.tag} → ${pinned.tag}; database backed up to ${where}`);
+      } catch (error) {
+        return fail('failed', `Backing up the forge database before the upgrade failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      set({ state: 'starting' });
+    }
     const ran = await rt.run(forgejoContainerSpec({ image, root, port, secrets: secrets.secrets }));
     if (!ran.ok) return fail('failed', ran.kind === 'error' ? ran.message : 'run failed');
 
@@ -249,14 +341,20 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
       return fail('failed', admin.kind === 'error' ? admin.message : 'bootstrap failed');
     }
 
+    // Recorded only after a healthy, bootstrapped start: a failed upgrade is backed up and retried next time.
+    // A record that cannot be written leaves a working forge running: the next start backs up and records again.
+    if (plan.kind !== 'same')
+      await images.write(root, pinned).catch((error: unknown) =>
+        log(`forge-host: could not record the image: ${error instanceof Error ? error.message : String(error)}`),
+      );
     log(`forge-host: running at ${forgeUrl(port)}`);
-    set({ state: 'running', url: forgeUrl(port), message: null });
+    set({ state: 'running', url: forgeUrl(port), owned: true, message: null });
     return ok();
   }
 
   async function doStop(): Promise<GitOpResult> {
     if (!runtime) {
-      set({ state: 'stopped', url: null });
+      set({ state: 'stopped', url: null, owned: false });
       return ok();
     }
     const rt = runtime;
@@ -266,7 +364,7 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
       if (!stopped.ok) return fail('failed', stopped.kind === 'error' ? stopped.message : 'stop failed');
     }
     log('forge-host: stopped');
-    set({ state: 'stopped', url: null, message: null });
+    set({ state: 'stopped', url: null, owned: false, message: null });
     return ok();
   }
 
@@ -280,8 +378,21 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
 
   return {
     status: () => status,
-    start: () => serialise(() => guard(doStart)),
+    start: (opts) => serialise(() => guard(() => doStart(opts?.replace ?? true))),
     stop: () => serialise(() => guard(doStop)),
     checkHealth: healthy,
+    release: () =>
+      serialise(async () => {
+        if (!status.owned) set({ state: 'stopped', url: null, owned: false, message: null });
+      }),
+    quit: (stopOwned) =>
+      serialise(async () => {
+        if (status.owned && status.state === 'running') {
+          if (!stopOwned) return false;
+          return (await guard(doStop)).ok;
+        }
+        set({ state: 'stopped', url: null, owned: false, message: null });
+        return false;
+      }),
   };
 }
