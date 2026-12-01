@@ -348,3 +348,92 @@ describe('Forgejo supervisor', () => {
     });
   });
 });
+
+describe('Forgejo supervisor exposure (Phase 119 Theme K)', () => {
+  const fakePlan = (over: Partial<import('../expose/expose-plan').ExposurePlan> = {}) => {
+    const events: string[] = [];
+    const plan: import('../expose/expose-plan').ExposurePlan = {
+      mode: 'tailscale',
+      exposure: { kind: 'tailscale', rootUrl: 'https://mac.ts.net:3939/', domain: 'mac.ts.net' },
+      url: 'https://mac.ts.net:3939/',
+      activate: async () => {
+        events.push('activate');
+        return { ok: true };
+      },
+      deactivate: async () => {
+        events.push('deactivate');
+      },
+      ...over,
+    };
+    return { plan, events };
+  };
+
+  it('with the setting off (no plan) is the loopback start, byte for byte', async () => {
+    const plain = setup();
+    await plain.supervisor.start();
+    const off = setup(dockerRules(), { exposure: async () => ({ plan: null }) });
+    await off.supervisor.start();
+    const args = (c: ExecCall[]) => c.find((x) => x.args[0] === 'run')!.args;
+    expect(args(off.calls)).toEqual(args(plain.calls));
+    expect(off.supervisor.status()).toMatchObject({ url: 'http://127.0.0.1:3939/', message: null });
+  });
+
+  it('brings tailscale serve up after the forge is healthy, shows the tailnet URL, and takes it down on stop', async () => {
+    const { plan, events } = fakePlan();
+    const { supervisor, calls } = setup(dockerRules(), { exposure: async () => ({ plan }) });
+    await supervisor.start();
+    const run = calls.find((c) => c.args[0] === 'run')!;
+    expect(run.args).toContain('127.0.0.1:3939:3000');
+    expect(events).toEqual(['activate']);
+    expect(supervisor.status().url).toBe('https://mac.ts.net:3939/');
+    await supervisor.stop();
+    expect(events).toEqual(['activate', 'deactivate']);
+  });
+
+  it('keeps the forge running here and says so when the exposure step fails', async () => {
+    const { plan } = fakePlan({ activate: async () => ({ ok: false, kind: 'error', message: 'serve is not enabled' }) });
+    const { supervisor } = setup(dockerRules(), { exposure: async () => ({ plan }) });
+    expect(await supervisor.start()).toEqual({ ok: true });
+    expect(supervisor.status()).toMatchObject({ state: 'running', url: 'http://127.0.0.1:3939/', message: 'serve is not enabled' });
+  });
+
+  it('starts loopback-only with a note when the requested exposure cannot come up', async () => {
+    const { supervisor } = setup(dockerRules(), { exposure: async () => ({ plan: null, warning: 'Tailscale is not installed' }) });
+    await supervisor.start();
+    expect(supervisor.status()).toMatchObject({ state: 'running', url: 'http://127.0.0.1:3939/', message: 'Tailscale is not installed' });
+  });
+
+  it('publishes the LAN address (with the grant) and probes health through the plan', async () => {
+    const probes: string[] = [];
+    const { plan } = fakePlan({
+      mode: 'lan',
+      exposure: { kind: 'lan', rootUrl: 'https://mac.local:3939/', domain: 'mac.local', address: '192.168.1.20', tlsDir: '/home/me/Midnite/Git/forge/tls' },
+      url: 'https://mac.local:3939/',
+      health: {
+        url: 'https://mac.local:3939/api/healthz',
+        fetch: async (u) => {
+          probes.push(u);
+          return { status: 200 };
+        },
+      },
+    });
+    const { supervisor, calls } = setup(dockerRules(), { exposure: async () => ({ plan }) });
+    await supervisor.start();
+    const run = calls.find((c) => c.args[0] === 'run')!;
+    expect(run.args).toContain('127.0.0.1:3939:3000');
+    expect(run.args).toContain('192.168.1.20:3939:3000');
+    expect(run.args).toContain('/home/me/Midnite/Git/forge/tls:/etc/midnite-tls');
+    expect(probes.length).toBeGreaterThan(0);
+    expect(supervisor.status().url).toBe('https://mac.local:3939/');
+  });
+
+  it('a resolver that throws degrades to loopback', async () => {
+    const { supervisor } = setup(dockerRules(), {
+      exposure: async () => {
+        throw new Error('disk full');
+      },
+    });
+    expect(await supervisor.start()).toEqual({ ok: true });
+    expect(supervisor.status().message).toContain('disk full');
+  });
+});

@@ -11,6 +11,7 @@ export * from './mirror-picker';
 export * from './mirror-host';
 export * from './act';
 export * from './container';
+export * from './expose';
 export * from './host-main';
 export * from './runner';
 export * from './forgejo-import';

@@ -97,9 +97,10 @@ export function validateSpec(spec: ContainerSpec): string | null {
 export function isExposableAddress(host: string): boolean {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (!m) return false;
-  const o = m.slice(1).map(Number);
-  if (o.some((n) => n > 255) || m.slice(1).some((x) => x.length > 1 && x.startsWith('0'))) return false;
-  return !(o[0] === 0 || o[0] === 127 || o[0] >= 224 || (o[0] === 169 && o[1] === 254));
+  const parts = m.slice(1);
+  const [a = 0, b = 0] = parts.map(Number);
+  if (parts.some((x) => Number(x) > 255 || (x.length > 1 && x.startsWith('0')))) return false;
+  return !(a === 0 || a === 127 || a >= 224 || (a === 169 && b === 254));
 }
 
 const validPort = (n: number): boolean => Number.isInteger(n) && n > 0 && n < 65_536;
