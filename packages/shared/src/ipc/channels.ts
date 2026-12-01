@@ -1855,6 +1855,16 @@ export const CHANNELS = {
   // --- startup (Phase 130 Theme B) --------------------------------------------
   /** Midnite Startup's one channel: a `StartupRequest` (`op` union) in, a `StartupResult` out. */
   startup: 'mstudio:startup:op',
+
+  // --- local CI with act (Phase 119 Theme D) ------------------------------------
+  /** Is `act` installed (path, version) and is a container runtime up. */
+  actStatus: 'mstudio:act:status',
+  /** A repo's `.github/workflows` files and their jobs. */
+  actWorkflows: 'mstudio:act:workflows',
+  /** Run one job with `act`; resolves with the final result, log lines arrive on `EVENT_CHANNELS.actLog`. */
+  actRun: 'mstudio:act:run',
+  /** Kill a run's child process. */
+  actCancel: 'mstudio:act:cancel',
 } as const;
 
 /** One-way pushes from main → renderer (`webContents.send`). */
@@ -2036,6 +2046,8 @@ export const EVENT_CHANNELS = {
   mediaSpriteRenderRequest: 'mstudio:media:sprite-render-request',
   /** A chat turn's text or state advanced — see `ChatEventSchema`. */
   chatsEvent: 'mstudio:chats:event',
+  /** One output line of an in-flight local `act` run - see `ActLogEventSchema`. */
+  actLog: 'mstudio:act:log',
   /** An export advanced — see `MediaExportProgressEventSchema`. */
   mediaExportProgress: 'mstudio:media:export-progress',
   /** Smart Scan's walk advanced — `{done, total}` — see `OptimizerScanProgressEventSchema`. */

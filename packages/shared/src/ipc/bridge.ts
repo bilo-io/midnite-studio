@@ -1,5 +1,7 @@
 import type { z } from 'zod';
 
+import type { ActLogEvent, ActRunResult, ActStatus, ActWorkflow } from '../act';
+
 import type {
   ApiRunDoneEvent,
   ApiRunEvent,
@@ -1270,6 +1272,14 @@ export type MidniteStudioBridge = {
     onChanged: (handler: () => void) => Unsubscribe;
   };
 
+  /** Local CI with `act` (Phase 119 Theme D): probe, list a repo's workflows, run one job, cancel. */
+  act: {
+    status: () => Promise<GitOpResult<ActStatus>>;
+    workflows: (req: { repoId: string }) => Promise<GitOpResult<{ workflows: ActWorkflow[] }>>;
+    run: (req: { repoId: string; workflow: string; job: string; runId?: string; event?: string }) => Promise<GitOpResult<ActRunResult>>;
+    cancel: (req: { runId: string }) => Promise<GitOpResult>;
+    onLog: (handler: (e: ActLogEvent) => void) => Unsubscribe;
+  };
   /**
    * Chats — conversations with the roster's agent CLIs and local Ollama models.
    * Stored and run in main; `send` resolves once the turn has STARTED and its

@@ -1055,6 +1055,13 @@ const bridge: Pick<
     stop: (req) => call(CHANNELS.loopRunsStop, req),
     onChanged: (handler) => subscribe(EVENT_CHANNELS.loopRunsChanged, handler),
   },
+  act: {
+    status: () => call(CHANNELS.actStatus),
+    workflows: (req) => call(CHANNELS.actWorkflows, req),
+    run: (req) => call(CHANNELS.actRun, req),
+    cancel: (req) => call(CHANNELS.actCancel, req),
+    onLog: (handler) => subscribe(EVENT_CHANNELS.actLog, handler),
+  },
   chats: {
     list: () => call(CHANNELS.chatsList),
     get: (req) => call(CHANNELS.chatsGet, req),
