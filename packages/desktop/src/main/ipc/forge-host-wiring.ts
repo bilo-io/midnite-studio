@@ -43,27 +43,38 @@ async function openCandidate(path: string, ports: MirrorCandidatePorts): Promise
   return remote ? { host: forge.host, owner: forge.owner, repo: forge.repo, url: remote.fetchUrl } : null;
 }
 
+/** Every open repo with a forge remote. Cheap (a config read per repo), so it is read fresh on every picker open. */
+export async function studioOpenCandidates(ports: MirrorCandidatePorts = realPorts): Promise<MirrorConfigRepo[]> {
+  return ports
+    .repos()
+    .then((repos) => Promise.allSettled(repos.map((r) => openCandidate(r.path, ports))))
+    .then((all) => all.flatMap((r) => (r.status === 'fulfilled' && r.value !== null ? [r.value] : [])))
+    .catch((): MirrorConfigRepo[] => []);
+}
+
+/** Every repo each signed-in account can reach: a `gh repo list` or a paged API walk per account. */
+export async function studioReachableCandidates(ports: MirrorCandidatePorts = realPorts): Promise<ReachableGroup[]> {
+  return ports
+    .accounts()
+    .then((accounts) =>
+      Promise.allSettled(
+        accounts.map(async (a): Promise<ReachableGroup | null> => {
+          const res = await ports.reachable(a);
+          return res.ok ? { host: a.host, repos: res.repos } : null;
+        }),
+      ),
+    )
+    .then((all) => all.flatMap((r) => (r.status === 'fulfilled' && r.value !== null ? [r.value] : [])))
+    .catch((): ReachableGroup[] => []);
+}
+
 /**
  * The mirror picker's candidates in Studio (Phase 119 Theme C): every open repo with a forge remote, and every
  * repo each signed-in account can reach. A repo or account that fails is left out, never the whole list — the
  * picker still shows what is configured. The picker's own guards drop anything unsafe as a mirror path.
  */
 export async function studioMirrorCandidates(ports: MirrorCandidatePorts = realPorts): Promise<MirrorCandidates> {
-  const [open, reachable] = await Promise.all([
-    ports
-      .repos()
-      .then((repos) => Promise.allSettled(repos.map((r) => openCandidate(r.path, ports))))
-      .then((all) => all.flatMap((r) => (r.status === 'fulfilled' && r.value !== null ? [r.value] : [])))
-      .catch((): MirrorConfigRepo[] => []),
-    ports
-      .accounts()
-      .then((accounts) => Promise.allSettled(accounts.map(async (a): Promise<ReachableGroup | null> => {
-        const res = await ports.reachable(a);
-        return res.ok ? { host: a.host, repos: res.repos } : null;
-      })))
-      .then((all) => all.flatMap((r) => (r.status === 'fulfilled' && r.value !== null ? [r.value] : [])))
-      .catch((): ReachableGroup[] => []),
-  ]);
+  const [open, reachable] = await Promise.all([studioOpenCandidates(ports), studioReachableCandidates(ports)]);
   return { open, reachable };
 }
 
@@ -71,8 +82,8 @@ export async function studioMirrorCandidates(ports: MirrorCandidatePorts = realP
 export const MIRROR_CANDIDATES_TTL_MS = 5 * 60_000;
 
 /** One listing at a time, reused for {@link MIRROR_CANDIDATES_TTL_MS}, so reopening the picker is instant. */
-export function cachedCandidates(load: () => Promise<MirrorCandidates>, now: () => number = Date.now): () => Promise<MirrorCandidates> {
-  let cached: { at: number; value: Promise<MirrorCandidates> } | null = null;
+export function cachedCandidates<T>(load: () => Promise<T>, now: () => number = Date.now): () => Promise<T> {
+  let cached: { at: number; value: Promise<T> } | null = null;
   return () => {
     if (cached === null || now() - cached.at > MIRROR_CANDIDATES_TTL_MS) {
       const value = load();
@@ -133,7 +144,11 @@ export function registerStudioForgeHost(mirrorHost: StudioMirrorHost): void {
   forgeHostMain.register(ctx, {
     configFile: mirrorHost.configFile,
     lockFile: mirrorHost.lockFile,
-    candidates: cachedCandidates(() => studioMirrorCandidates()),
+    // Open repos are read fresh (a repo opened a minute ago shows at once); the accounts' listings are cached.
+    candidates: (() => {
+      const reachable = cachedCandidates(() => studioReachableCandidates());
+      return async () => ({ open: await studioOpenCandidates(), reachable: await reachable().catch((): ReachableGroup[] => []) });
+    })(),
     onSelectionSaved: () => void mirrorHost.reschedule(),
     // The local forge (Theme B) and its runner (Theme D): the dashboard's runtime, forge and runners rows,
     // Start/Stop/Import, and Settings ▸ Midnite Git. Manual by default, so nothing starts on its own.

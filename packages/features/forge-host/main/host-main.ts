@@ -204,7 +204,9 @@ async function mirrorBlastRadius(services: ForgeHostServices, rawKey: string): P
 /**
  * Delete a mirror: de-select it first (through the file's one writer, so the scheduler records nothing more
  * for it and a run finishing later is dropped), then move its bare repo and its metadata to the Trash —
- * never `rm`, so a mistaken delete is one Finder "Put Back" away.
+ * never `rm`, so a mistaken delete is one Finder "Put Back" away. A run of that repo already in flight (in this
+ * app or the lease holder) is not aborted: its outcome is dropped because the repo is no longer selected, and at
+ * worst a clone finishing after the delete leaves a fresh, unscheduled mirror, which Delete removes again.
  */
 async function deleteMirror(services: ForgeHostServices, ctx: FeatureMainContext, rawKey: string): Promise<ForgeHostMirrorDeleted> {
   const { key, paths } = await mirrorTarget(services, rawKey);
