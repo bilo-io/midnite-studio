@@ -35,6 +35,8 @@ export const PlacementAppIdSchema = z.enum([
   'science',
   'startup',
   'health',
+  // Phase 119 Theme C: Midnite Git, the forge-host feature's own app.
+  'git',
 ]);
 export type PlacementAppId = z.infer<typeof PlacementAppIdSchema>;
 
@@ -146,8 +148,8 @@ export const FEATURE_PACKAGE_SPLITS = {
   'media-library': { folder: 'media', placement: 'media' },
   // The MCP server's Tools view (Phase 113 Theme N): a package out of the `agent` folder, which the Agents app owns.
   'mcp-tools': { folder: 'agent', placement: 'agents' },
-  // Phase 119 Theme A: Midnite Git's engine. Coder owns it until Theme C gives the git app its own placement.
-  'forge-host': { folder: 'forge', placement: 'coder' },
+  // Phase 119: Midnite Git's engine (Theme A) and its dashboard and mirror picker (Theme C), owned by the git app.
+  'forge-host': { folder: 'forge', placement: 'git' },
 } as const satisfies Readonly<Record<string, { folder: PlacedFeature; placement: Placement }>>;
 
 /**

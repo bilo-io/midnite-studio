@@ -1,0 +1,91 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# Midnite Git (Phase 119 Theme C) — a feature host: `packages/features/forge-host` + `packages/frame` + `shared`,
+# composed in src/. No `resources/icon.icns` yet, so a release does not pack it: the catalog entry, icon and
+# feed entry are Theme H.
+id: 'app-git'
+language: 'typescript'
+
+tags:
+  - 'layer-app'
+  - 'app-git'
+
+dependsOn:
+  - 'shared'
+  - 'frame'
+  - 'runtime'
+  - 'feature-report'
+  - 'git-engine'
+  - 'feature-forge-host'
+
+tasks:
+  build:
+    command: 'pnpm run build'
+    options:
+      mergeArgs: 'replace'
+    deps:
+      - 'root:install'
+    inputs:
+      - 'src/**/*'
+      - 'main/**/*'
+      - 'scripts/bundle-main.mjs'
+      - 'vite.config.ts'
+      - 'tailwind.config.ts'
+      - 'postcss.config.js'
+      - 'tsconfig.json'
+      - 'package.json'
+      - '/packages/shared/src/**/*'
+      - '/packages/frame/src/**/*'
+      - '/packages/features/report/renderer/**/*'
+      - '/packages/features/report/manifest.ts'
+      - '/packages/features/report/bridge.ts'
+      - '/packages/features/report/main/**/*'
+      - '/packages/runtime/src/**/*'
+      - '/packages/features/forge-host/main/**/*'
+      - '/packages/features/forge-host/renderer/**/*'
+      - '/packages/features/forge-host/manifest.ts'
+      - '/packages/features/forge-host/bridge.ts'
+      - '/packages/git-engine/src/**/*'
+      - '/packages/modules/coder/main/system-git.ts'
+    outputs:
+      - 'dist'
+
+  typecheck:
+    inputs:
+      - '@group(sources)'
+      - '@group(configs)'
+      - 'vite.config.ts'
+      - 'vitest.config.ts'
+      - 'tailwind.config.ts'
+      - '/packages/shared/src/**/*'
+      - '/packages/frame/src/**/*'
+      - '/packages/features/report/renderer/**/*'
+      - '/packages/features/report/manifest.ts'
+      - '/packages/features/report/bridge.ts'
+      - '/packages/features/report/main/**/*'
+      - 'main/**/*'
+      - '/packages/runtime/src/**/*'
+      - '/packages/features/forge-host/main/**/*'
+      - '/packages/features/forge-host/renderer/**/*'
+      - '/packages/features/forge-host/manifest.ts'
+      - '/packages/features/forge-host/bridge.ts'
+      - '/packages/git-engine/src/**/*'
+
+  test:
+    inputs:
+      - 'src/**/*'
+      - 'vitest.config.ts'
+      - 'package.json'
+      - '/packages/shared/src/**/*'
+      - '/packages/frame/src/**/*'
+      - '/packages/features/report/renderer/**/*'
+      - '/packages/features/report/manifest.ts'
+      - '/packages/features/report/bridge.ts'
+      - '/packages/features/report/main/**/*'
+      - 'main/**/*'
+      - '/packages/runtime/src/**/*'
+      - '/packages/features/forge-host/main/**/*'
+      - '/packages/features/forge-host/renderer/**/*'
+      - '/packages/features/forge-host/manifest.ts'
+      - '/packages/features/forge-host/bridge.ts'
+      - '/packages/git-engine/src/**/*'

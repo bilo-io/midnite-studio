@@ -53,6 +53,7 @@ export const PLACEMENT_APPS = [
   'science',
   'startup',
   'health',
+  'git',
 ];
 
 /** Studio, the internal superset that composes every feature (Decision 5). */

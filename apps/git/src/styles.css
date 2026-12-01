@@ -1,0 +1,13 @@
+/* Design tokens (HSL custom properties + the `.dark` block) from @bilo-io/ui, the same
+ * token source Studio uses, so the forge-host feature wears identical colours here. */
+@import '@bilo-io/ui/styles';
+@import '@bilo-io/shell/appearance.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Midnite Git's accent (`FORGE_HOST_ACCENT`). */
+  --git-accent: #f05033;
+}

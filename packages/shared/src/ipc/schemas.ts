@@ -11,6 +11,7 @@ import {
   MapCaptureResultSchema,
 } from '../media-map-capture';
 import { MapOpenEventSchema } from '../media-map-mcp';
+import { ForgeHostRequestSchema } from '../forge-host';
 import {
   APP_ISSUE_URL_MAX,
   APP_ISSUES_URL_PREFIX,
@@ -5969,3 +5970,6 @@ export {
   StartupRequestSchema as StartupOpRequest,
   StartupSnapshotSchema as StartupSnapshotResponse,
 } from '../startup';
+
+/** Midnite Git's one `forgeHost` channel (Phase 119 Theme C): its `op` union, validated in main. */
+export const ForgeHostOpRequest = ForgeHostRequestSchema;

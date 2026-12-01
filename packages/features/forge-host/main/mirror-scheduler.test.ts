@@ -159,4 +159,30 @@ describe('mirror scheduler', () => {
     expect(seen?.aborted).toBe(true);
     expect(recorded).toEqual([]);
   });
+
+  it('reschedule is a no-op before start, and keeps the controller so stop still aborts a run in flight', async () => {
+    const cfg = MirrorConfigSchema.parse({ repos: [repo('a.com', 'x')] });
+    const signals: AbortSignal[] = [];
+    let release: () => void = () => {};
+    const scheduler = createMirrorScheduler({
+      load: async () => cfg,
+      record: async () => {},
+      refresh: async (r, _c, signal) => {
+        signals.push(signal);
+        await new Promise<void>((res) => (release = res));
+        return ok(`${r.host}/${r.owner}/${r.repo}`, 'x');
+      },
+      setTimer: () => 1,
+      clearTimer: () => {},
+    });
+    await scheduler.reschedule();
+    expect(signals).toEqual([]); // not started: nothing runs
+    const started = scheduler.start();
+    await new Promise((res) => setImmediate(res));
+    const again = scheduler.reschedule(); // a saved selection while the first run is in flight
+    scheduler.stop();
+    expect(signals[0]?.aborted).toBe(true);
+    release();
+    await Promise.all([started, again]);
+  });
 });
