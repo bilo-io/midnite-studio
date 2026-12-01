@@ -1,8 +1,8 @@
 $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # Midnite Git (Phase 119 Theme C) — a feature host: `packages/features/forge-host` + `packages/frame` + `shared`,
-# composed in src/. No `resources/icon.icns` yet, so a release does not pack it: the catalog entry, icon and
-# feed entry are Theme H.
+# composed in src/. `resources/icon.icns` (from the launcher's app-logos master) puts it in the release matrix,
+# as for every sibling app; the catalog entry and docs are Theme H.
 id: 'app-git'
 language: 'typescript'
 
