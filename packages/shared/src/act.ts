@@ -74,6 +74,8 @@ export const ActRunResultSchema = z.object({
   exitCode: z.number().nullable(),
   /** The run was cancelled (killed) rather than finished on its own. */
   cancelled: z.boolean(),
+  /** Set when the job was reported and not run (its `runs-on` act cannot give a Linux container for). */
+  skipped: ActSkipReasonSchema.optional(),
   durationMs: z.number(),
 });
 export type ActRunResult = z.infer<typeof ActRunResultSchema>;

@@ -9,3 +9,4 @@ export * from './mirror-scheduler';
 export * from './forge-metadata-source';
 export * from './mirror-picker';
 export * from './mirror-host';
+export * from './act';
