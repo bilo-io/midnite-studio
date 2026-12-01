@@ -2,7 +2,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { execGit } from '@midnite/studio-git-engine';
+import { execGit, writeQueue } from '@midnite/studio-git-engine';
 import type { ForgeHostDrillResult } from '@midnite/studio-shared';
 
 import { isMirrorPresent, mirrorFsck } from './mirror-git';
@@ -47,7 +47,8 @@ export async function drillMirror({ root, repo, now = () => new Date(), tmp }: D
     const problems: string[] = [];
     scratch = await mkdtemp(join(tmp ?? tmpdir(), 'midnite-drill-'));
     const clone = join(scratch, 'clone.git');
-    const cloned = await execGit(scratch, ['clone', '--mirror', '--no-hardlinks', '--quiet', '--', paths.bare, clone]);
+    // Through the mirror's write queue: a refresh of the same mirror is not mid-update while it is copied.
+    const cloned = await writeQueue.run(paths.bare, () => execGit(scratch as string, ['clone', '--mirror', '--no-hardlinks', '--quiet', '--', paths.bare, clone]));
     if (cloned.exitCode !== 0) {
       problems.push(`clone failed: ${firstLines(`${cloned.stderr}\n${cloned.stdout}`) || 'git clone failed'}`);
     } else {

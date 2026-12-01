@@ -20,6 +20,9 @@ import { isSafeRemoteUrl } from './mirror-layout';
  */
 export const FAILOVER_PUSH_REFSPECS = ['+refs/heads/*:refs/heads/*', '+refs/tags/*:refs/tags/*'] as const;
 
+/** No credential prompt: this runs without a terminal, so an unauthenticated remote must fail, not wait. */
+const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0' };
+
 const lastLine = (text: string, fallback: string): string => text.trim().split('\n').filter(Boolean).pop()?.trim() ?? fallback;
 
 /** A destination on this Mac's disk, where `--mirror` is exact and safe. */
@@ -38,7 +41,7 @@ export type FailoverRestoreOutcome = { ok: true; value: ForgeHostRestoreResult }
 
 export async function failoverRestoreToUrl({ key, bare, url, mode }: FailoverRestoreOptions): Promise<FailoverRestoreOutcome> {
   if (!isSafeRemoteUrl(url)) return { ok: false, message: 'That is not a remote URL this app will push to.' };
-  const remote = await execGit(bare, ['ls-remote', '--', url]);
+  const remote = await execGit(bare, ['ls-remote', '--', url], { env: NO_PROMPT });
   if (remote.exitCode !== 0) {
     return { ok: false, message: `Could not read ${url}: ${lastLine(remote.stderr, 'git ls-remote failed')}. Create the empty repository first, and check you are signed in to that host.` };
   }
@@ -52,7 +55,7 @@ export async function failoverRestoreToUrl({ key, bare, url, mode }: FailoverRes
     const pushed = await restoreMirror(bare, url);
     return pushed.ok ? { ok: true, value: { key, target: url, mode: 'mirror', refs: Object.keys(refs).length } } : { ok: false, message: pushed.message };
   }
-  const result = await writeQueue.run(bare, () => execGit(bare, ['push', '--porcelain', '--', url, ...FAILOVER_PUSH_REFSPECS], { write: true }));
+  const result = await writeQueue.run(bare, () => execGit(bare, ['push', '--porcelain', '--', url, ...FAILOVER_PUSH_REFSPECS], { write: true, env: NO_PROMPT }));
   if (result.exitCode !== 0) return { ok: false, message: lastLine(result.stderr, 'git push failed.') };
   const pushedRefs = Object.keys(refs).filter((r) => r.startsWith('refs/heads/') || r.startsWith('refs/tags/')).length;
   return { ok: true, value: { key, target: url, mode: 'heads-tags', refs: pushedRefs } };
