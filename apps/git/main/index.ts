@@ -2,12 +2,13 @@ import { join } from 'node:path';
 
 import { app, BrowserWindow, ipcMain, shell, clipboard, Menu, type MenuItemConstructorOptions } from 'electron';
 
-import { guardAppWindow, createFileSink, installCrashLogging, type LogSink } from '@midnite/studio-runtime';
+import { guardAppWindow, createFileSink, installCrashLogging, connectRuntimeVault, vaultHostSocketPath, type LogSink } from '@midnite/studio-runtime';
 
-import type { MirrorHost } from '@midnite/studio-feature-forge-host/main';
+import { createContainerExec, createForgejoHost, type ForgejoHost, type MirrorHost } from '@midnite/studio-feature-forge-host/main';
 
-import { registerGitHost } from './host';
-import { GIT_NAME, SMOKE_READY_LINE, USER_DATA_ENV, gitUserData, isSmoke } from './identity';
+import { mirrorsFile, registerGitHost } from './host';
+import { GIT_NAME, SMOKE_READY_LINE, USER_DATA_ENV, gitUserData, gitVaultDirectory, isSmoke } from './identity';
+import { gitPairing } from './pairing';
 import { registerReport, reportMenuTemplate } from './report';
 import { bindMetricsToWindow, registerSuiteMain, suiteRuntimeDirectory, suiteWindowOptions, type SuiteMain } from '@midnite/studio-runtime';
 import { registerSuiteMonitor, type MetricsService } from '@midnite/studio-feature-monitor/main';
@@ -27,6 +28,15 @@ let metrics: MetricsService | null = null;
 let crashLog: LogSink | null = null;
 /** forge-host's mirror scheduler over this app's `mirrors.json`. */
 let mirrors: MirrorHost | null = null;
+
+/** The local forge (Phase 119 Theme B): launched per its start mode, stopped (or released) before quit. */
+let forge: ForgejoHost | null = null;
+/** Set once the forge has been let go, so the second `before-quit` passes straight through. */
+let forgeReleased = false;
+/** Quit waits this long for the forge and its runner to stop, then lets go. */
+const FORGE_QUIT_BUDGET_MS = 15_000;
+/** A container boot stays off the startup path. */
+const FORGE_LAUNCH_DELAY_MS = 10_000;
 
 /** Let the window and the first status read settle before the first mirror run starts cloning. */
 const MIRROR_START_DELAY_MS = 60_000;
@@ -104,6 +114,27 @@ if (!smoke && !app.requestSingleInstanceLock()) {
         }) as MenuItemConstructorOptions[],
       ),
     );
+    // The forge's keys and admin token live in Studio's vault, reached through its host under the user's grants;
+    // with no Studio running the forge reports the vault as unavailable and does not start. A smoke run never
+    // composes it.
+    if (!smoke) {
+      const vault = connectRuntimeVault({
+        socketPath: vaultHostSocketPath(gitVaultDirectory(app.getPath('appData'), process.env[USER_DATA_ENV])),
+        appId: 'git',
+        identity: gitPairing(app.getPath('userData'), smoke),
+      });
+      app.on('will-quit', () => vault.close());
+      forge = createForgejoHost({
+        exec: createContainerExec(),
+        vault,
+        configFile: mirrorsFile(app.getPath('userData')),
+        home: app.getPath('home'),
+        log: (line) => crashLog?.write('info', line),
+      });
+      const forgeLaunch = setTimeout(() => void forge?.lifecycle.launch(), FORGE_LAUNCH_DELAY_MS);
+      forgeLaunch.unref();
+      app.on('will-quit', () => clearTimeout(forgeLaunch));
+    }
     mirrors = registerGitHost({
       ipcMain,
       trashItem: (path) => shell.trashItem(path),
@@ -111,7 +142,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       userData: app.getPath('userData'),
       home: app.getPath('home'),
       warn: (message) => crashLog?.write('warn', `[mirror] ${message}`),
-    });
+    }, forge ?? undefined);
     // A smoke run proves the window loads; it never clones.
     if (!smoke) {
       const mirrorStart = setTimeout(() => void mirrors?.start(), MIRROR_START_DELAY_MS);
@@ -122,6 +153,22 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       });
     }
     openWindow();
+  });
+
+  // Quit waits (within a budget) for the forge to stop or be released: `before-quit` is synchronous, so the first
+  // one is cancelled, the forge let go, and the quit issued again.
+  app.on('before-quit', (event) => {
+    if (forge === null || forgeReleased) return;
+    event.preventDefault();
+    const host = forge;
+    const budget = setTimeout(finish, FORGE_QUIT_BUDGET_MS);
+    function finish(): void {
+      if (forgeReleased) return;
+      clearTimeout(budget);
+      forgeReleased = true;
+      app.quit();
+    }
+    void host.quit().finally(finish);
   });
 
   app.on('window-all-closed', () => app.quit());

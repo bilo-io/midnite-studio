@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createRecordingContext } from '@midnite/studio-runtime';
-import { CHANNELS, ForgeHostStatusSchema } from '@midnite/studio-shared';
+import { CHANNELS, ForgeHostStatusSchema, type ForgeHostSettings } from '@midnite/studio-shared';
 
 import { saveMirrorConfig, MirrorConfigSchema } from './mirror-config';
-import { directoryBytes, forgeHostMain, mirrorsStatus, type ForgeHostServices } from './host-main';
+import { directoryBytes, forgeHostMain, mirrorsStatus, type ForgeHostForgePort, type ForgeHostServices } from './host-main';
 
 const repo = (name: string) => ({ host: 'github.com', owner: 'bilo-io', repo: name, url: `https://github.com/bilo-io/${name}.git` });
 
@@ -140,6 +140,65 @@ describe('forgeHostMain', () => {
     const call = mount();
     expect((await call({ op: 'parseUrl', url: 'git@github.com:bilo-io/notes.git' })).value).toMatchObject({ reason: null, row: { key: 'github.com/bilo-io/notes', source: 'added', selected: true } });
     expect((await call({ op: 'parseUrl', url: '--upload-pack=x' })).value).toMatchObject({ row: null, reason: expect.any(String) });
+  });
+});
+
+describe('forgeHostMain — the local forge (Theme B)', () => {
+  function forgePort(over: Partial<ForgeHostForgePort> = {}): ForgeHostForgePort & { calls: string[] } {
+    const calls: string[] = [];
+    let settings: ForgeHostSettings = { startMode: 'manual' };
+    return {
+      calls,
+      rows: async () => ({
+        runtime: { state: 'detected', kind: 'docker', version: '29.8.2' },
+        forge: { state: 'running', url: 'http://127.0.0.1:3939/', port: 3939, version: '15.0.12', owned: true },
+      }),
+      start: async () => (calls.push('start'), { ok: true }),
+      stop: async () => (calls.push('stop'), { ok: true }),
+      settings: async () => settings,
+      saveSettings: async (s) => (settings = s),
+      importMirrors: async (keys) => (calls.push(`import:${keys?.join(',') ?? 'all'}`), [{ key: 'github.com/a/b', ok: true, detail: 'http://127.0.0.1:3939/a/b.git' }]),
+      ...over,
+    };
+  }
+
+  it('serves the runtime and forge rows from the port, schema-valid', async () => {
+    const call = mount({ forge: forgePort() });
+    const res = await call({ op: 'status' });
+    expect(ForgeHostStatusSchema.parse(res.value)).toMatchObject({
+      runtime: { state: 'detected', kind: 'docker' },
+      forge: { state: 'running', port: 3939, owned: true },
+    });
+  });
+
+  it('a failing rows read becomes an error on the forge row, not a failed dashboard', async () => {
+    const call = mount({ forge: forgePort({ rows: async () => Promise.reject(new Error('boom')) }) });
+    const res = await call({ op: 'status' });
+    expect(res.ok).toBe(true);
+    expect(res.value.forge).toEqual({ state: 'error', message: 'boom', retryAt: null });
+  });
+
+  it('routes start, stop, settings and import to the port', async () => {
+    const port = forgePort();
+    const call = mount({ forge: port });
+    expect((await call({ op: 'forgeStart' })).ok).toBe(true);
+    expect((await call({ op: 'forgeStop' })).ok).toBe(true);
+    expect((await call({ op: 'saveSettings', settings: { startMode: 'always' } })).value).toEqual({ startMode: 'always' });
+    expect((await call({ op: 'settings' })).value).toEqual({ startMode: 'always' });
+    expect((await call({ op: 'importMirrors', keys: ['github.com/a/b'] })).value.results).toHaveLength(1);
+    await call({ op: 'importMirrors' });
+    expect(port.calls).toEqual(['start', 'stop', 'import:github.com/a/b', 'import:all']);
+  });
+
+  it('refuses an unknown start mode at the boundary', async () => {
+    const call = mount({ forge: forgePort() });
+    expect((await call({ op: 'saveSettings', settings: { startMode: 'sometimes' } })).ok).toBe(false);
+  });
+
+  it('without a forge, the ops answer an error and the rows stay not-set-up', async () => {
+    const call = mount();
+    expect(await call({ op: 'forgeStart' })).toMatchObject({ ok: false, message: 'This app runs no local forge.' });
+    expect((await call({ op: 'status' })).value.forge).toEqual({ state: 'not-set-up', theme: 'B' });
   });
 });
 

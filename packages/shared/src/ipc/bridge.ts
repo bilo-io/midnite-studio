@@ -66,7 +66,15 @@ import type {
   HealthPlanId,
   HealthProfile,
 } from '../health';
-import type { ForgeHostParsedUrl, ForgeHostMirrorInterval, ForgeHostMirrorRepo, ForgeHostPicker, ForgeHostStatus } from '../forge-host';
+import type {
+  ForgeHostImportResult,
+  ForgeHostParsedUrl,
+  ForgeHostMirrorInterval,
+  ForgeHostMirrorRepo,
+  ForgeHostPicker,
+  ForgeHostSettings,
+  ForgeHostStatus,
+} from '../forge-host';
 import type { ScienceDiscipline, ScienceNotebook, ScienceNotebookId, ScienceNotebookSummary, ScienceCell } from '../science';
 import type { SfxGenerateRequest, SfxGenerateResult, SfxProgressEvent, SfxStatus } from '../media-sfx';
 import type { PerfMark } from '../perf';
@@ -156,6 +164,11 @@ export type ForgeHostBridge = {
   picker: () => Promise<GitOpResult<ForgeHostPicker>>;
   parseUrl: (req: { url: string }) => Promise<GitOpResult<ForgeHostParsedUrl>>;
   saveSelection: (req: { repos: ForgeHostMirrorRepo[]; interval?: ForgeHostMirrorInterval }) => Promise<GitOpResult<{ selected: number }>>;
+  forgeStart: () => Promise<GitOpResult>;
+  forgeStop: () => Promise<GitOpResult>;
+  settings: () => Promise<GitOpResult<ForgeHostSettings>>;
+  saveSettings: (req: { settings: ForgeHostSettings }) => Promise<GitOpResult<ForgeHostSettings>>;
+  importMirrors: (req?: { keys?: string[] }) => Promise<GitOpResult<{ results: ForgeHostImportResult[] }>>;
 };
 
 /** `science`'s `op` union (Science notebooks, Phase 126), one typed method per op. */

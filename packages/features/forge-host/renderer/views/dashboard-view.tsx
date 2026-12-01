@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { LuBox, LuCopy, LuHardDrive, LuPlay, LuServer } from 'react-icons/lu';
 
 import { formatBytes } from '@midnite/studio-frame';
-import type { ForgeHostRunnersStatus, ForgeHostStatus } from '@midnite/studio-shared';
+import type { ForgeHostImportResult, ForgeHostRunnersStatus, ForgeHostStatus } from '@midnite/studio-shared';
 
-import { useForgeHostRead } from '../data/use-forge-host';
+import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 import { FORGE_HOST_VIEWS } from '../nav';
 import { relativeTime } from './relative-time';
 
@@ -55,6 +55,134 @@ function Tile({ title, icon: Icon, children, onOpen, testId }: { title: string; 
   );
 }
 
+const RUNTIME_NAMES: Record<'apple-container' | 'colima' | 'docker', string> = {
+  'apple-container': 'Apple container',
+  colima: 'Colima',
+  docker: 'Docker',
+};
+
+const START_MODE_LINE: Record<'always' | 'while-open' | 'manual', string> = {
+  always: 'Starts with the app and keeps running after quit.',
+  'while-open': 'Starts with the app and stops on quit.',
+  manual: 'Starts only from here.',
+};
+
+function RuntimeSummary({ runtime }: { runtime: ForgeHostStatus['runtime'] }) {
+  switch (runtime.state) {
+    case 'not-set-up':
+      return <>{NOT_SET_UP[runtime.theme]}</>;
+    case 'detected':
+      return (
+        <span>
+          {RUNTIME_NAMES[runtime.kind]}
+          {runtime.version ? ` ${runtime.version}` : ''} · running
+        </span>
+      );
+    case 'missing':
+      return <span className="text-destructive">{runtime.reason}</span>;
+  }
+}
+
+const smallButton = 'rounded border border-border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50';
+
+/** The forge row: its state, Start / Stop, and an import of the mirrors into it once it runs. */
+function ForgeSummary({ forge, reload }: { forge: ForgeHostStatus['forge']; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [imported, setImported] = useState<ForgeHostImportResult[] | null>(null);
+  const act = async (run: () => Promise<unknown>): Promise<void> => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await run();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+      reload();
+    }
+  };
+  const start = () => act(async () => unwrap(await forgeHostBridge()?.forgeStart()));
+  const stop = () => act(async () => unwrap(await forgeHostBridge()?.forgeStop()));
+  const importAll = () =>
+    act(async () => {
+      setImported(unwrap(await forgeHostBridge()?.importMirrors()).results);
+    });
+
+  let body: ReactNode;
+  let actions: ReactNode = null;
+  switch (forge.state) {
+    case 'not-set-up':
+      return <>{NOT_SET_UP[forge.theme]}</>;
+    case 'running':
+      body = (
+        <span className="flex flex-col gap-1">
+          <span>
+            Forgejo {forge.version} at <span className="font-mono">{forge.url}</span>
+          </span>
+          {forge.owned ? null : <span className="opacity-70">Started by the other midnite app.</span>}
+        </span>
+      );
+      actions = (
+        <>
+          <button type="button" className={smallButton} onClick={() => void importAll()} disabled={busy}>
+            Import mirrors
+          </button>
+          <button type="button" className={smallButton} onClick={() => void stop()} disabled={busy}>
+            Stop
+          </button>
+        </>
+      );
+      break;
+    case 'starting':
+      body = <span>{forge.step}…</span>;
+      break;
+    case 'stopped':
+      body = <span>Stopped. {START_MODE_LINE[forge.startMode]}</span>;
+      actions = (
+        <button type="button" className={smallButton} onClick={() => void start()} disabled={busy}>
+          Start
+        </button>
+      );
+      break;
+    case 'error':
+      body = (
+        <span className="flex flex-col gap-1">
+          <span className="text-destructive">{forge.message}</span>
+          {forge.retryAt ? <span className="opacity-70">Retrying {relativeTime(forge.retryAt)}.</span> : null}
+        </span>
+      );
+      actions = (
+        <button type="button" className={smallButton} onClick={() => void start()} disabled={busy}>
+          Start again
+        </button>
+      );
+      break;
+  }
+  const failedImports = imported?.filter((r) => !r.ok) ?? [];
+  return (
+    <span className="flex flex-col gap-2">
+      {body}
+      {actions ? <span className="flex gap-2">{actions}</span> : null}
+      {actionError ? (
+        <span role="alert" className="text-destructive">
+          {actionError}
+        </span>
+      ) : null}
+      {imported ? (
+        <span data-testid="forge-import-result">
+          Imported {imported.length - failedImports.length} of {imported.length}.
+          {failedImports.map((r) => (
+            <span key={r.key} className="block opacity-80">
+              {r.key}: {r.detail}
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function MirrorsSummary({ mirrors }: { mirrors: ForgeHostStatus['mirrors'] }) {
   if (mirrors.error) return <span className="text-destructive">mirrors.json could not be read: {mirrors.error}</span>;
   if (mirrors.selected === 0) return <span>No repos picked yet. Pick the repos to mirror.</span>;
@@ -94,10 +222,10 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
       {data ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <Tile title="Container runtime" icon={LuBox} testId="tile-runtime">
-            {NOT_SET_UP[data.runtime.theme]}
+            <RuntimeSummary runtime={data.runtime} />
           </Tile>
           <Tile title="Forge" icon={LuServer} testId="tile-forge">
-            {NOT_SET_UP[data.forge.theme]}
+            <ForgeSummary forge={data.forge} reload={reload} />
           </Tile>
           <Tile title="Runners" icon={LuPlay} testId="tile-runners">
             {runnersText(data.runners)}

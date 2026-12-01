@@ -1,5 +1,6 @@
 import { FORGE_HOST_VIEWS } from './nav';
 import { ForgeHostDashboard } from './views/dashboard-view';
+import { ForgejoSettingsView } from './views/forgejo-settings-view';
 import { MirrorPickerView } from './views/mirror-picker-view';
 
 /**
@@ -7,5 +8,7 @@ import { MirrorPickerView } from './views/mirror-picker-view';
  * host); an unknown view id renders the dashboard.
  */
 export function ForgeHostPane({ view, onView }: { view: string; onView: (view: string) => void }) {
-  return view === FORGE_HOST_VIEWS.mirrors ? <MirrorPickerView /> : <ForgeHostDashboard onView={onView} />;
+  if (view === FORGE_HOST_VIEWS.mirrors) return <MirrorPickerView />;
+  if (view === FORGE_HOST_VIEWS.settings) return <ForgejoSettingsView />;
+  return <ForgeHostDashboard onView={onView} />;
 }

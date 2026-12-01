@@ -43,8 +43,67 @@ export type ForgeHostPicker = z.infer<typeof ForgeHostPickerSchema>;
  */
 const NotSetUpSchema = z.object({ state: z.literal('not-set-up'), theme: z.enum(['B', 'D']) });
 
-export const ForgeHostRuntimeStatusSchema = z.discriminatedUnion('state', [NotSetUpSchema]);
-export const ForgeHostForgeStatusSchema = z.discriminatedUnion('state', [NotSetUpSchema]);
+/**
+ * When the local forge starts (Phase 119 Theme B, `Settings ▸ Midnite Git`): `always` starts it on launch and
+ * leaves it running after quit; `while-open` starts it on launch and stops it on quit; `manual` starts it only
+ * from the dashboard (and still stops it on quit).
+ */
+export const FORGE_HOST_START_MODES = ['always', 'while-open', 'manual'] as const;
+export const ForgeHostStartModeSchema = z.enum(FORGE_HOST_START_MODES);
+export type ForgeHostStartMode = z.infer<typeof ForgeHostStartModeSchema>;
+
+/** Midnite Git's host settings, shared by Studio and the git app (one forge per Mac). Later themes add fields. */
+export const ForgeHostSettingsSchema = z.object({
+  startMode: ForgeHostStartModeSchema,
+});
+export type ForgeHostSettings = z.infer<typeof ForgeHostSettingsSchema>;
+
+/** The runtime row: what detection found (Phase 119 Theme B). */
+export const ForgeHostRuntimeStatusSchema = z.discriminatedUnion('state', [
+  NotSetUpSchema,
+  z.object({
+    state: z.literal('detected'),
+    kind: z.enum(['apple-container', 'colima', 'docker']),
+    version: z.string().nullable(),
+  }),
+  /** No runtime can run a container now; `reason` says what each probe found. */
+  z.object({ state: z.literal('missing'), reason: z.string() }),
+]);
+export type ForgeHostRuntimeStatus = z.infer<typeof ForgeHostRuntimeStatusSchema>;
+
+/** The forge row, mapped from the supervisor's `ForgejoStatus` (Phase 119 Theme B). */
+export const ForgeHostForgeStatusSchema = z.discriminatedUnion('state', [
+  NotSetUpSchema,
+  z.object({
+    state: z.literal('running'),
+    url: z.string(),
+    port: z.number().int().positive(),
+    /** The Forgejo release the pinned image carries (`15.0.12`). */
+    version: z.string(),
+    /** This app started the container (and stops it on quit), or adopted one another midnite app started. */
+    owned: z.boolean(),
+  }),
+  /** On its way up: detecting, pulling, starting, backing up before an upgrade, or creating the admin. */
+  z.object({ state: z.literal('starting'), step: z.string() }),
+  z.object({ state: z.literal('stopped'), startMode: ForgeHostStartModeSchema }),
+  z.object({
+    state: z.literal('error'),
+    message: z.string(),
+    /** A restart is scheduled at this time (ISO); null when the restart budget is spent or the cause needs the user. */
+    retryAt: z.string().nullable(),
+  }),
+]);
+export type ForgeHostForgeStatus = z.infer<typeof ForgeHostForgeStatusSchema>;
+
+/** One mirror's import into the local forge. */
+export const ForgeHostImportResultSchema = z.object({
+  key: z.string(),
+  ok: z.boolean(),
+  /** The forge repo's clone URL when ok, else why not. */
+  detail: z.string(),
+});
+export type ForgeHostImportResult = z.infer<typeof ForgeHostImportResultSchema>;
+
 /** One runner as the forge lists it. `id` is the forge's own, which `removeRunner` takes. */
 export const ForgeHostRunnerSchema = z.object({
   id: z.number().int().nonnegative(),
@@ -115,6 +174,13 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
     repos: z.array(ForgeHostMirrorRepoSchema).max(5000),
     interval: ForgeHostMirrorIntervalSchema.optional(),
   }),
+  /** The local forge (Phase 119 Theme B): start or stop it now, whatever the start mode says. */
+  z.object({ op: z.literal('forgeStart') }),
+  z.object({ op: z.literal('forgeStop') }),
+  z.object({ op: z.literal('settings') }),
+  z.object({ op: z.literal('saveSettings'), settings: ForgeHostSettingsSchema }),
+  /** Push every selected mirror on disk (or the listed keys) into the running forge; idempotent. */
+  z.object({ op: z.literal('importMirrors'), keys: z.array(z.string().min(1).max(700)).max(5000).optional() }),
 ]);
 export type ForgeHostRequest = z.infer<typeof ForgeHostRequestSchema>;
 
