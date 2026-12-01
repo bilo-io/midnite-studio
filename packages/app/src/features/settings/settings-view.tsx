@@ -10,6 +10,7 @@ import {
   type SettingsGroupId,
   type SettingsPageId,
 } from '../../store/ui-store';
+import { ForgejoSettingsView } from '@midnite/studio-feature-forge-host/renderer';
 import { VanguardSettingsPage } from '@midnite/studio-feature-vanguard/renderer';
 
 import { AccountsPage } from './settings-pages/accounts-page';
@@ -85,6 +86,8 @@ const PAGE_CONTENT: Record<SettingsPageId, () => React.ReactNode> = {
   'web-apps': () => <WebAppsPage />,
   accounts: () => <AccountsPage />,
   vanguard: () => <VanguardSettingsPage />,
+  // Phase 119: the local forge's start mode, shared with Midnite Git's own Settings.
+  midniteGit: () => <ForgejoSettingsView />,
   cli: () => <CliPage />,
   updates: () => <UpdatesPage />,
   health: () => <HealthPage />,

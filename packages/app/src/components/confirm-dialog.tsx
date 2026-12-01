@@ -120,6 +120,18 @@ const BLAST_RADIUS_COPY = {
     consequence: 'will be ended, with every process running in it.',
     noEffect: 'The broker holds no sessions; only its own process ends.',
   },
+  /** Deleting a mirror (Phase 119 Theme C): its bare repo and metadata go to the Trash. */
+  mirrorRefs: {
+    subject: (n: number) => `${n} mirrored ref${n === 1 ? '' : 's'}`,
+    consequence: 'will be moved to the Trash with the mirror, and the repo stops being mirrored.',
+    noEffect: 'The mirror holds no refs; only its folder goes to the Trash.',
+  },
+  /** Stopping the local forge or removing a runner (Phase 119 Theme C): its running and queued jobs. */
+  jobs: {
+    subject: (n: number) => `${n} CI job${n === 1 ? '' : 's'}`,
+    consequence: 'will be cancelled — running ones stop mid-step, queued ones never start.',
+    noEffect: 'No job is running or queued.',
+  },
 } as const satisfies Record<BlastRadiusKind, { subject: (n: number) => string; consequence: string; noEffect: string }>;
 
 export type { ConfirmRequest } from '@midnite/studio-frame';

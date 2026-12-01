@@ -70,6 +70,7 @@ const loadModelsView = () => modelsViews.models();
 const ModelsView = lazy(() => loadModelsView().then((Component) => ({ default: Component })));
 const loadDatabaseView = () => databaseViews.database();
 const DatabaseView = lazy(() => loadDatabaseView().then((Component) => ({ default: Component })));
+const GitHostView = lazy(() => import('../compose/midnite-git-view').then((m) => ({ default: m.GitHostView })));
 const loadBooksView = () => import('@midnite/studio-feature-ledger/renderer');
 const BooksView = lazy(() => loadBooksView().then((m) => ({ default: m.LedgerWorkspace })));
 const loadDashboardView = () => import('../features/dashboard/dashboard-view');
@@ -212,6 +213,8 @@ export const VIEW_COMPONENT: Record<ViewId, ViewEntry> = {
   actions: { Component: ActionsView, cascade: true },
   reviews: { Component: ReviewsView, cascade: true },
   history: { Component: HistoryView },
+  // Global (Phase 119 Theme C): mirrors and the local forge are machine-wide, not a checkout's.
+  'git-host': { Component: GitHostView, global: true },
   // Global, like Settings — a council is not scoped to a repo, so it renders
   // whether or not one is selected/open.
   councils: { Component: CouncilsView, global: true },

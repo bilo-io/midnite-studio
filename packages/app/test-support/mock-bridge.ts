@@ -5122,6 +5122,25 @@ export function buildMockBridge(data: MockFixtures) {
     // Present but off: the renderer only marks when the preload says the
     // MSTUDIO_PERF flag was set, and an e2e run never sets it.
     perf: { enabled: false, mark: () => {} },
+    // Midnite Git's host channel (Phase 119 Theme C): an empty profile — nothing picked, nothing on disk.
+    forgeHost: {
+      status: async () => ({
+        ok: true as const,
+        value: {
+          runtime: { state: 'not-set-up' as const, theme: 'B' as const },
+          forge: { state: 'not-set-up' as const, theme: 'B' as const },
+          runners: { state: 'not-set-up' as const, theme: 'D' as const },
+          mirrors: { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily' as const, scheduledBy: 'studio' },
+          storage: { roots: [{ label: 'Mirrors', path: '/Users/me/Midnite/Git/mirrors', bytes: null, truncated: false }] },
+        },
+      }),
+      picker: async () => ({ ok: true as const, value: { rows: [], interval: 'daily' as const, root: '/Users/me/Midnite/Git/mirrors' } }),
+      parseUrl: async () => ({ ok: true as const, value: { row: null, reason: 'expected host/owner/repo' } }),
+      saveSelection: async (req: { repos: unknown[] }) => ({ ok: true as const, value: { selected: req.repos.length } }),
+      mirrorBlastRadius: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, exists: false, refs: 0, bytes: 0 } }),
+      deleteMirror: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, trashed: 0, selected: 0 } }),
+      removeRunner: async () => ({ ok: true as const }),
+    },
     // Crash reporting (Phase 65) — `error` is fire-and-forget per the
     // bridge contract, the other three are invokes the Monitor & Diagnostics
     // settings page reads on mount. No fixture drives these: a spec that

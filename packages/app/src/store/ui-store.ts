@@ -313,6 +313,7 @@ export const SETTINGS_PAGES: { id: SettingsPageId; label: string; group: Setting
   { id: 'health', label: 'System Health', group: 'system' },
   { id: 'monitor', label: 'Monitor & Diagnostics', group: 'system' },
   { id: 'vanguard', label: 'Vanguard', group: 'system' },
+  { id: 'midniteGit', label: 'Midnite Git', group: 'system' },
   { id: 'optimizer', label: 'Workspace Optimizer', group: 'system' },
 ];
 

@@ -55,6 +55,7 @@ export const FEATURE_VIEWS = {
   actions: ['actions'],
   reviews: ['reviews'],
   history: ['history'],
+  'git-host': ['git-host'],
   councils: ['councils'],
   workflows: ['workflows'],
   media: ['media'],
@@ -106,6 +107,8 @@ export const FEATURE_SETTINGS_PAGES = {
   'web-apps': ['web-apps'],
   forge: ['accounts'],
   vanguard: ['vanguard'],
+  // Phase 119 Theme C: Settings ▸ Midnite Git (the local forge's start mode), Theme B's settings view.
+  'git-host': ['midniteGit'],
 } as const satisfies Partial<Record<PlacedFeature, FeatureIds>>;
 
 type IdsOf<R> = R[keyof R] extends readonly (infer Id)[] ? Id : never;
@@ -141,6 +144,7 @@ export const STUDIO_VIEW_ORDER = [
   'actions',
   'reviews',
   'history',
+  'git-host',
   'councils',
   'workflows',
   'media',
@@ -190,6 +194,7 @@ export const STUDIO_SETTINGS_PAGE_ORDER = [
   'web-apps',
   'forge',
   'vanguard',
+  'git-host',
 ] as const satisfies readonly (keyof typeof FEATURE_SETTINGS_PAGES)[];
 
 /**

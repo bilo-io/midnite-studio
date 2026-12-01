@@ -11,7 +11,7 @@
     "moduleResolution": "node",
     "types": ["node"]
   },
-  "include": ["main/**/*", "manifest.ts"],
+  "include": ["main/**/*", "manifest.ts", "bridge.ts"],
   "exclude": ["dist", "node_modules"],
   "references": [{ "path": "../../shared" }, { "path": "../../runtime" }, { "path": "../../git-engine" }]
 }

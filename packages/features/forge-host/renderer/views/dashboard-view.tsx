@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { LuBox, LuCopy, LuHardDrive, LuPlay, LuServer } from 'react-icons/lu';
+import { LuBox, LuCopy, LuHardDrive, LuPlay, LuServer, LuTrash2 } from 'react-icons/lu';
 
-import { formatBytes } from '@midnite/studio-frame';
-import type { ForgeHostImportResult, ForgeHostRunnersStatus, ForgeHostStatus } from '@midnite/studio-shared';
+import { formatBytes, useFrameChrome } from '@midnite/studio-frame';
+import type { ForgeHostImportResult, ForgeHostRunner, ForgeHostRunnersStatus, ForgeHostStatus } from '@midnite/studio-shared';
 
+import { confirmStopForge, removeRunnerWithConfirm } from '../confirms';
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 import { FORGE_HOST_VIEWS } from '../nav';
 import { relativeTime } from './relative-time';
@@ -103,7 +104,10 @@ function ForgeSummary({ forge, reload }: { forge: ForgeHostStatus['forge']; relo
     }
   };
   const start = () => act(async () => unwrap(await forgeHostBridge()?.forgeStart()));
-  const stop = () => act(async () => unwrap(await forgeHostBridge()?.forgeStop()));
+  const dialogs = useFrameChrome().useDialogs();
+  // Stopping cuts short whatever CI is running on it: always through the blast-radius confirm. The forge's
+  // status carries no job counts yet, so the confirm says so rather than showing a number.
+  const stop = () => confirmStopForge(dialogs, {}, () => void act(async () => unwrap(await forgeHostBridge()?.forgeStop())));
   const importAll = () =>
     act(async () => {
       setImported(unwrap(await forgeHostBridge()?.importMirrors()).results);
@@ -183,6 +187,38 @@ function ForgeSummary({ forge, reload }: { forge: ForgeHostStatus['forge']; relo
   );
 }
 
+const APP_NAME: Record<string, string> = { studio: 'Midnite Studio', git: 'Midnite Git' };
+
+/** Studio and Midnite Git share one scheduler; the mirror lease names which app runs it. */
+function scheduler(owner: string | null): string {
+  return owner === null ? 'Scheduler: no app is running it' : `Scheduled by ${APP_NAME[owner] ?? owner}`;
+}
+
+/** Each registered runner, with Remove behind the blast-radius confirm (Theme D's `removeRunner`). */
+function RunnerList({ runners, onRemoved }: { runners: readonly ForgeHostRunner[]; onRemoved: () => void }) {
+  const dialogs = useFrameChrome().useDialogs();
+  return (
+    <ul className="mt-1 flex flex-col gap-1" aria-label="Runners">
+      {runners.map((runner) => (
+        <li key={runner.id} className="flex items-center justify-between gap-2">
+          <span>
+            {runner.name} <span className="opacity-60">{runner.online ? 'online' : 'offline'}</span>
+          </span>
+          <button
+            type="button"
+            aria-label={`Remove the runner ${runner.name}`}
+            title="Remove this runner"
+            onClick={() => removeRunnerWithConfirm(dialogs, runner, onRemoved)}
+            className="rounded p-1 text-destructive hover:bg-destructive/10"
+          >
+            <LuTrash2 aria-hidden className="h-3.5 w-3.5" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function MirrorsSummary({ mirrors }: { mirrors: ForgeHostStatus['mirrors'] }) {
   if (mirrors.error) return <span className="text-destructive">mirrors.json could not be read: {mirrors.error}</span>;
   if (mirrors.selected === 0) return <span>No repos picked yet. Pick the repos to mirror.</span>;
@@ -196,6 +232,7 @@ function MirrorsSummary({ mirrors }: { mirrors: ForgeHostStatus['mirrors'] }) {
       <span className="opacity-70">
         {mirrors.lastRunAt ? `Last run ${relativeTime(mirrors.lastRunAt)}` : 'No run yet'} · {mirrors.interval}
       </span>
+      {mirrors.scheduledBy !== undefined ? <span className="opacity-70">{scheduler(mirrors.scheduledBy)}</span> : null}
     </span>
   );
 }
@@ -229,6 +266,7 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
           </Tile>
           <Tile title="Runners" icon={LuPlay} testId="tile-runners">
             {runnersText(data.runners)}
+            {data.runners.state === 'online' || data.runners.state === 'offline' ? <RunnerList runners={data.runners.runners} onRemoved={reload} /> : null}
           </Tile>
           <Tile title="Mirrors" icon={LuCopy} testId="tile-mirrors" onOpen={onView ? () => onView(FORGE_HOST_VIEWS.mirrors) : undefined}>
             <MirrorsSummary mirrors={data.mirrors} />

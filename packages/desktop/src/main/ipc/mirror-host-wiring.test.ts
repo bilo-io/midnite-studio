@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }));
@@ -55,8 +58,14 @@ describe('resolveMirrorForge', () => {
 
 describe('studio mirror host', () => {
   it('builds a host whose start and stop are safe with no mirrors.json', async () => {
-    const host = createStudioMirrorHost('/nonexistent-mirror-host-dir');
-    await expect(host.start()).resolves.toBeUndefined();
-    host.stop(); // clears the re-arm timer start() left for the default (daily) interval
+    const dir = await mkdtemp(join(tmpdir(), 'studio-mirror-'));
+    try {
+      const host = createStudioMirrorHost(join(dir, 'userData'), join(dir, 'runtime'));
+      expect(host.configFile).toBe(join(dir, 'runtime', 'git', 'mirrors.json'));
+      await expect(host.start()).resolves.toBeUndefined();
+      host.stop(); // clears the lease poll and the re-arm timer start() left for the default (daily) interval
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

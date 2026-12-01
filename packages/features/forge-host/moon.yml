@@ -35,6 +35,7 @@ tasks:
     inputs:
       - 'main/**/*'
       - 'manifest.ts'
+      - 'bridge.ts'
       - 'tsconfig.main.json'
       - 'package.json'
       - '/packages/shared/src/**/*'

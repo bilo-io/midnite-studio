@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LuLock, LuPlus } from 'react-icons/lu';
+import { LuLock, LuPlus, LuTrash2 } from 'react-icons/lu';
 
 import { useFrameChrome } from '@midnite/studio-frame';
 import { FORGE_HOST_MIRROR_INTERVALS, type ForgeHostMirrorInterval, type ForgeHostPickerRow } from '@midnite/studio-shared';
 
+import { confirmDeleteMirror } from '../confirms';
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 
 const readPicker = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.picker();
@@ -24,8 +25,9 @@ const selectionKey = (rows: readonly ForgeHostPickerRow[]): string =>
 /**
  * Theme A's mirror picker, as a view (Phase 119 Theme C): the headless `buildPickerRows` model from main,
  * toggled here, saved back to `mirrors.json` in one `saveSelection`. Add-by-URL is parsed by main (the same
- * guards as the mirror layout) and only joins the file on Save. De-selecting a repo stops its refreshes; the
- * mirror on disk stays, so there is nothing to confirm.
+ * guards as the mirror layout) and only joins the file on Save. De-selecting a repo stops its refreshes and
+ * keeps the mirror on disk, so it needs no confirm; a row with a mirror on disk also offers Delete, which
+ * goes through the blast-radius confirm (its refs) and moves the mirror to the Trash.
  */
 export function MirrorPickerView() {
   const { data, error, loading, reload } = useForgeHostRead(readPicker);
@@ -156,6 +158,17 @@ export function MirrorPickerView() {
               {row.private ? <LuLock aria-label="private" className="h-3 w-3 opacity-60" /> : null}
             </label>
             <span className="opacity-60">{SOURCE_LABEL[row.source]}</span>
+            {row.onDisk ? (
+              <button
+                type="button"
+                aria-label={`Delete the mirror of ${row.key}`}
+                title="Delete this mirror"
+                onClick={() => confirmDeleteMirror(dialogs, row.key, reload)}
+                className="rounded p-1 text-destructive hover:bg-destructive/10"
+              >
+                <LuTrash2 aria-hidden className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>

@@ -110,8 +110,9 @@ import { handle, handleBare } from './ipc/handle';
 import { probeSetupItems } from './setup-probe';
 import { registerActHandlers } from './ipc/act-handlers';
 import { createStudioForgePoller, registerForgeFeatureHandlers } from './ipc/forge-feature-handlers';
+import { registerStudioForgeHost } from './ipc/forge-host-wiring';
 import { createStudioMirrorHost, MIRROR_START_DELAY_MS } from './ipc/mirror-host-wiring';
-import { createStudioForgejoHost, FORGE_LAUNCH_DELAY_MS, forgeQuitWithin, studioForgeMounted } from './ipc/forge-lifecycle-wiring';
+import { createStudioForgejoHost, FORGE_LAUNCH_DELAY_MS, forgeQuitWithin, mountStudioForgejoHost, studioForgeMounted } from './ipc/forge-lifecycle-wiring';
 import type { ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 import { registerAiHandlers } from './ipc/ai-handlers';
 import { registerFsHandlers } from './ipc/fs-handlers';
@@ -567,7 +568,11 @@ export const startStudioMain: StartStudioMain = () => {
       // Phase 119 Theme A: the mirror scheduler. Idle until the user has picked repos in mirrors.json;
       // started after a delay so a due first run does not compete with boot. On quit stop() also aborts a run
       // in flight: git children are killed, and a cut clone leaves only a `.partial` dir, never a mirror.
-      const mirrorHost = createStudioMirrorHost(app.getPath('userData'));
+      // Phase 119 Theme C: one scheduler per machine — it runs only while Studio holds the mirror lease that
+      // Midnite Git also polls for, over the shared `mirrors.json` under the runtime directory.
+      const mirrorHost = createStudioMirrorHost(app.getPath('userData'), studioRuntimeDirectory(app.getPath('appData'), app.getPath('userData')));
+      // Studio's `git-host` rail view reads and writes the same shared file through forge-host's channel.
+      registerStudioForgeHost(mirrorHost);
       const mirrorStartTimer = setTimeout(() => void mirrorHost.start(), MIRROR_START_DELAY_MS);
       mirrorStartTimer.unref();
       app.on('will-quit', () => {
@@ -1037,8 +1042,10 @@ export const startStudioMain: StartStudioMain = () => {
       const studioVault = vaultService.forApp('studio');
       // Phase 119 Theme B: the local forge. `launch()` starts it unless `Settings ▸ Midnite Git` says manual; the
       // delay keeps a container boot off the startup path.
-      studioForge = createStudioForgejoHost(userData, studioVault);
-      // Only once Studio mounts the forge's dashboard (`mountStudioForgejoHost`): no container without a screen.
+      studioForge = createStudioForgejoHost(studioRuntimeDirectory(app.getPath('appData'), userData), studioVault);
+      // Only once Studio mounts the forge's dashboard (`mountStudioForgejoHost`, taken by the `git-host` rail
+      // view's channel in `forge-host-wiring.ts`): no container without a screen.
+      mountStudioForgejoHost();
       const forgeLaunchTimer = setTimeout(() => {
         if (studioForgeMounted()) void studioForge?.lifecycle.launch();
       }, FORGE_LAUNCH_DELAY_MS);

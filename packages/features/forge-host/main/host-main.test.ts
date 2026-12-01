@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -199,6 +200,84 @@ describe('forgeHostMain — the local forge (Theme B)', () => {
     const call = mount();
     expect(await call({ op: 'forgeStart' })).toMatchObject({ ok: false, message: 'This app runs no local forge.' });
     expect((await call({ op: 'status' })).value.forge).toEqual({ state: 'not-set-up', theme: 'B' });
+  });
+});
+
+describe('forgeHostMain — deleting a mirror', () => {
+  function mountWith(extra: Partial<ForgeHostServices> = {}) {
+    const ctx = createRecordingContext();
+    forgeHostMain.register(ctx, { configFile, home: dir, ...extra });
+    return { ctx, call: (payload: unknown) => ctx.invoke(CHANNELS.forgeHost, payload) as Promise<{ ok: boolean; value: Answer; message?: string }> };
+  }
+
+  /** A real bare mirror with one commit on `main`, where the layout puts `github.com/bilo-io/<name>`. */
+  async function realMirror(root: string, name: string): Promise<string> {
+    const work = join(dir, `work-${name}`);
+    await mkdir(work, { recursive: true });
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: work, stdio: 'ignore', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+    git('init', '-q', '-b', 'main');
+    await writeFile(join(work, 'a.txt'), 'a');
+    git('add', '.');
+    git('commit', '-q', '-m', 'a');
+    git('tag', 'v1');
+    const parent = join(root, 'github.com', 'bilo-io');
+    await mkdir(parent, { recursive: true });
+    execFileSync('git', ['clone', '-q', '--mirror', work, join(parent, `${name}.git`)], { stdio: 'ignore' });
+    await mkdir(join(parent, `${name}.meta`));
+    await writeFile(join(parent, `${name}.meta`, 'issues.ndjson'), '{}\n');
+    return parent;
+  }
+
+  it('counts the refs and bytes a delete would lose, and says when nothing is on disk', async () => {
+    const root = join(dir, 'Midnite', 'Git', 'mirrors');
+    await realMirror(root, 'a');
+    const { call } = mountWith();
+    const radius = await call({ op: 'mirrorBlastRadius', key: 'github.com/bilo-io/a' });
+    expect(radius.value).toMatchObject({ key: 'github.com/bilo-io/a', exists: true, refs: 2 });
+    expect(radius.value.bytes).toBeGreaterThan(0);
+    expect((await call({ op: 'mirrorBlastRadius', key: 'github.com/bilo-io/none' })).value).toEqual({ key: 'github.com/bilo-io/none', exists: false, refs: 0, bytes: 0 });
+  });
+
+  it('marks picker rows with a mirror on disk', async () => {
+    const root = join(dir, 'Midnite', 'Git', 'mirrors');
+    await realMirror(root, 'a');
+    await saveMirrorConfig(configFile, MirrorConfigSchema.parse({ repos: [repo('a'), repo('b')], picked: true }));
+    const rows = (await mountWith().call({ op: 'picker' })).value.rows as Answer[];
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.onDisk]))).toEqual({ 'github.com/bilo-io/a': true, 'github.com/bilo-io/b': false });
+  });
+
+  it('de-selects the repo, moves its bare repo and metadata to the Trash, and tells the host', async () => {
+    const root = join(dir, 'Midnite', 'Git', 'mirrors');
+    const parent = await realMirror(root, 'a');
+    await saveMirrorConfig(
+      configFile,
+      MirrorConfigSchema.parse({ repos: [repo('a'), repo('b')], picked: true, state: { 'github.com/bilo-io/a': { at: '2026-12-01T00:00:00Z', status: 'ok' } } }),
+    );
+    let told = 0;
+    const { ctx, call } = mountWith({ onSelectionSaved: () => (told += 1) });
+    const res = await call({ op: 'deleteMirror', key: 'github.com/bilo-io/a' });
+    expect(res.value).toEqual({ key: 'github.com/bilo-io/a', trashed: 2, selected: 1 });
+    expect(ctx.trashed).toEqual([join(parent, 'a.git'), join(parent, 'a.meta')]);
+    const saved = JSON.parse(await readFile(configFile, 'utf8'));
+    expect(saved.repos.map((r: { repo: string }) => r.repo)).toEqual(['b']);
+    expect(saved.state).toEqual({});
+    expect(told).toBe(1);
+  });
+
+  it('refuses a key that is not host/owner/repo or would escape the mirror root', async () => {
+    const { ctx, call } = mountWith();
+    for (const key of ['github.com/bilo-io', 'github.com/../x', 'github.com/a/b/c', '../../etc/passwd/x']) {
+      expect(await call({ op: 'deleteMirror', key })).toMatchObject({ ok: false });
+    }
+    expect(ctx.trashed).toEqual([]);
+  });
+
+  it('names the app holding the mirror lease on the status row', async () => {
+    const lockFile = join(dir, 'mirrors.lock');
+    const { call } = mountWith({ lockFile });
+    expect((await call({ op: 'status' })).value.mirrors.scheduledBy).toBeNull();
+    await writeFile(lockFile, JSON.stringify({ owner: 'studio', pid: process.pid, at: new Date().toISOString() }));
+    expect((await call({ op: 'status' })).value.mirrors.scheduledBy).toBe('studio');
   });
 });
 

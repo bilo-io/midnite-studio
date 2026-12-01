@@ -68,6 +68,8 @@ import type {
 } from '../health';
 import type {
   ForgeHostImportResult,
+  ForgeHostMirrorBlastRadius,
+  ForgeHostMirrorDeleted,
   ForgeHostParsedUrl,
   ForgeHostMirrorInterval,
   ForgeHostMirrorRepo,
@@ -169,6 +171,9 @@ export type ForgeHostBridge = {
   settings: () => Promise<GitOpResult<ForgeHostSettings>>;
   saveSettings: (req: { settings: ForgeHostSettings }) => Promise<GitOpResult<ForgeHostSettings>>;
   importMirrors: (req?: { keys?: string[] }) => Promise<GitOpResult<{ results: ForgeHostImportResult[] }>>;
+  mirrorBlastRadius: (req: { key: string }) => Promise<GitOpResult<ForgeHostMirrorBlastRadius>>;
+  deleteMirror: (req: { key: string }) => Promise<GitOpResult<ForgeHostMirrorDeleted>>;
+  removeRunner: (req: { id: number }) => Promise<GitOpResult>;
 };
 
 /** `science`'s `op` union (Science notebooks, Phase 126), one typed method per op. */
