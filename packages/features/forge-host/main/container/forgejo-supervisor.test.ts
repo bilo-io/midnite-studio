@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ExecResult } from './exec-port';
+import { fakeExec, out, type ExecCall } from './fake-exec.test-helper';
+import { fakeVault } from './fake-vault.test-helper';
+import { FORGE_IMAGES, imageReference } from './forge-images';
+import { forgeAccountKey } from './forgejo-config';
+import { createForgejoSupervisor, ForgeHostStatusSchema, type ForgejoSupervisorOptions } from './forgejo-supervisor';
+
+const TOKEN = 'a'.repeat(40);
+const IMAGE = imageReference(FORGE_IMAGES.forgejo);
+
+function dockerRules(over: Record<string, ExecResult | ((c: ExecCall) => ExecResult)> = {}) {
+  let running = false;
+  return {
+    'docker version': out('29.8.2\n'),
+    'docker info': out('29.8.2\n'),
+    'docker pull': out(''),
+    'docker inspect': () => (running ? out('running\n') : out('', 1, 'No such object')),
+    'docker run': () => {
+      running = true;
+      return out('cid\n');
+    },
+    'docker stop': () => {
+      running = false;
+      return out('');
+    },
+    'docker logs': out('', 0, '2026/12/01 boot\n2026/12/01 [F] database is locked\n'),
+    'docker exec midnite-forgejo forgejo admin user create': out('New user created\npassword: hunter2\n'),
+    'docker exec midnite-forgejo forgejo admin user generate-access-token': out(`${TOKEN}\n`),
+    ...over,
+  };
+}
+
+function setup(
+  rules: Record<string, ExecResult | ((c: ExecCall) => ExecResult)> = dockerRules(),
+  over: Partial<ForgejoSupervisorOptions> = {},
+) {
+  const { exec, calls } = fakeExec(rules);
+  const vault = fakeVault();
+  const dirs: string[] = [];
+  const lines: string[] = [];
+  const states: string[] = [];
+  let clock = 0;
+  let healthAnswers = 0;
+  const supervisor = createForgejoSupervisor({
+    exec,
+    vault,
+    root: '/home/me/Midnite/Git/forge',
+    port: 3939,
+    ensureDir: async (p) => {
+      dirs.push(p);
+    },
+    fetch: async () => ({ status: ++healthAnswers >= 2 ? 200 : 503 }),
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    now: () => clock,
+    healthTimeoutMs: 10_000,
+    healthIntervalMs: 1_000,
+    log: (l) => lines.push(l),
+    onStatus: (s) => states.push(s.state),
+    ...over,
+  });
+  return { supervisor, calls, vault, dirs, lines, states };
+}
+
+const verbs = (calls: ExecCall[]) =>
+  calls.filter((c) => c.command === 'docker' && !['version', 'info'].includes(c.args[0] ?? '')).map((c) => c.args.slice(0, 1).join(' '));
+
+describe('Forgejo supervisor', () => {
+  it('starts: keys, directories, pull by digest, run on loopback, health, admin token into the vault', async () => {
+    const { supervisor, calls, vault, dirs, states } = setup();
+    expect(await supervisor.start()).toEqual({ ok: true });
+
+    expect(verbs(calls)).toEqual(['pull', 'inspect', 'run', 'exec', 'exec']);
+    expect(calls.find((c) => c.args[0] === 'pull')?.args[1]).toBe(IMAGE);
+    const run = calls.find((c) => c.args[0] === 'run')!;
+    expect(run.args).toContain('127.0.0.1:3939:3000');
+    expect(dirs).toEqual([
+      '/home/me/Midnite/Git/forge',
+      '/home/me/Midnite/Git/forge/data',
+      '/home/me/Midnite/Git/forge/repos',
+      '/home/me/Midnite/Git/forge/db',
+    ]);
+    expect(vault.entries.get(`forge-accounts:${forgeAccountKey(3939)}`)).toBe(TOKEN);
+    expect(states).toEqual(['detecting', 'detecting', 'pulling', 'starting', 'bootstrapping', 'running']);
+    const status = supervisor.status();
+    expect(ForgeHostStatusSchema.parse(status)).toMatchObject({ state: 'running', url: 'http://127.0.0.1:3939/', image: IMAGE });
+    expect(status.runtime?.selected).toBe('docker');
+  });
+
+  it('never puts a secret or the token in an argument vector or a log line', async () => {
+    const { supervisor, calls, vault, lines } = setup();
+    await supervisor.start();
+    const secrets = [...vault.entries.values()];
+    expect(secrets.length).toBe(4);
+    const argv = calls.map((c) => c.args.join(' ')).join('\n');
+    for (const s of secrets) {
+      expect(argv).not.toContain(s);
+      expect(lines.join('\n')).not.toContain(s);
+    }
+    expect(lines.join('\n')).not.toContain('hunter2');
+    expect(JSON.stringify(calls.find((c) => c.args[0] === 'run')?.options?.env)).toContain(
+      vault.entries.get('forge-host:forgejo.secret-key'),
+    );
+  });
+
+  it('skips the admin bootstrap once the account token is in the vault', async () => {
+    const { supervisor, calls, vault } = setup();
+    vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, TOKEN);
+    await supervisor.start();
+    expect(calls.some((c) => c.args[0] === 'exec')).toBe(false);
+  });
+
+  it('carries on when the admin already exists but its token was lost', async () => {
+    const { supervisor, vault } = setup(
+      dockerRules({
+        'docker exec midnite-forgejo forgejo admin user create': out('', 1, 'user already exists [name: midnite]'),
+      }),
+    );
+    expect(await supervisor.start()).toEqual({ ok: true });
+    expect(vault.entries.get(`forge-accounts:${forgeAccountKey(3939)}`)).toBe(TOKEN);
+  });
+
+  it('reports no runtime with the probes’ reasons, and pulls nothing', async () => {
+    const { supervisor, calls } = setup({});
+    const result = await supervisor.start();
+    expect(result.ok).toBe(false);
+    expect(supervisor.status().state).toBe('no-runtime');
+    expect(supervisor.status().message).toContain('Docker is not installed');
+    expect(calls.some((c) => c.args[0] === 'pull')).toBe(false);
+  });
+
+  it('stops at a locked vault before touching the runtime', async () => {
+    const { exec, calls } = fakeExec(dockerRules());
+    const supervisor = createForgejoSupervisor({
+      exec,
+      vault: fakeVault({ readFailure: 'locked' }),
+      ensureDir: async () => undefined,
+      fetch: async () => ({ status: 200 }),
+    });
+    expect((await supervisor.start()).ok).toBe(false);
+    expect(supervisor.status().state).toBe('vault-unavailable');
+    expect(calls.some((c) => ['pull', 'run'].includes(c.args[0] ?? ''))).toBe(false);
+  });
+
+  it('gives up on a forge that never turns healthy: stops it and shows the last log line', async () => {
+    const { supervisor, calls } = setup(dockerRules(), { fetch: async () => ({ status: 503 }) });
+    const result = await supervisor.start();
+    expect(result.ok).toBe(false);
+    expect(supervisor.status().state).toBe('failed');
+    expect(supervisor.status().message).toContain('database is locked');
+    expect(calls.some((c) => c.args[0] === 'stop')).toBe(true);
+  });
+
+  it('treats a fetch that throws as unhealthy, not as a crash', async () => {
+    const { supervisor } = setup(dockerRules(), {
+      fetch: async () => {
+        throw new Error('ECONNREFUSED');
+      },
+    });
+    expect((await supervisor.start()).ok).toBe(false);
+    expect(supervisor.status().state).toBe('failed');
+  });
+
+  it('refuses a token the CLI did not print', async () => {
+    const { supervisor, vault } = setup(
+      dockerRules({ 'docker exec midnite-forgejo forgejo admin user generate-access-token': out('Error: nope\n') }),
+    );
+    expect((await supervisor.start()).ok).toBe(false);
+    expect(vault.entries.has(`forge-accounts:${forgeAccountKey(3939)}`)).toBe(false);
+  });
+
+  it('stops, and serialises a stop issued mid-start behind it', async () => {
+    const { supervisor, calls } = setup();
+    const started = supervisor.start();
+    const stopped = supervisor.stop();
+    expect(await started).toEqual({ ok: true });
+    expect(await stopped).toEqual({ ok: true });
+    expect(supervisor.status()).toMatchObject({ state: 'stopped', url: null });
+    expect(verbs(calls).slice(-2)).toEqual(['inspect', 'stop']);
+  });
+
+  it('a second start while running is a no-op', async () => {
+    const { supervisor, calls } = setup();
+    await supervisor.start();
+    const before = calls.length;
+    expect(await supervisor.start()).toEqual({ ok: true });
+    expect(calls.length).toBe(before + 1);
+  });
+
+  it('checkHealth probes /api/healthz on loopback', async () => {
+    const urls: string[] = [];
+    const { supervisor } = setup(dockerRules(), {
+      fetch: async (url) => {
+        urls.push(url);
+        return { status: 200 };
+      },
+    });
+    expect(await supervisor.checkHealth()).toBe(true);
+    expect(urls).toEqual(['http://127.0.0.1:3939/api/healthz']);
+  });
+});

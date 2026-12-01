@@ -45,8 +45,8 @@ export function parseVersion(text: string): string | null {
 async function version(exec: ContainerExec, command: string, args: readonly string[]): Promise<string | null | false> {
   const r = await exec(command, args, { timeoutMs: PROBE_TIMEOUT_MS });
   if (!r.ok) return false;
-  if (r.exitCode !== 0) return null;
-  return parseVersion(r.stdout) ?? null;
+  // `docker version` prints the client's version and then exits 1 when no daemon answers.
+  return parseVersion(r.stdout);
 }
 
 async function probeAppleContainer(exec: ContainerExec): Promise<RuntimeProbe> {

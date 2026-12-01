@@ -121,7 +121,7 @@ export function createDockerCliRuntime(
     },
     async state(name) {
       const r = await exec('docker', ['inspect', '--format', '{{.State.Status}}', name]);
-      if (!succeeded(r)) return 'absent';
+      if (!r.ok || r.exitCode !== 0) return 'absent';
       return r.stdout.trim() === 'running' ? 'running' : 'stopped';
     },
     async logs(name, tail) {
@@ -159,7 +159,7 @@ export function createAppleContainerRuntime(exec: ContainerExec): ContainerRunti
     },
     async state(name) {
       const r = await exec('container', ['inspect', name]);
-      if (!succeeded(r)) return 'absent';
+      if (!r.ok || r.exitCode !== 0) return 'absent';
       return parseAppleInspectStatus(r.stdout);
     },
     async logs(name, tail) {

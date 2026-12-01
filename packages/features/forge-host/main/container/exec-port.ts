@@ -67,7 +67,7 @@ export function createContainerExec(
 }
 
 /** `ok` and exit 0 — the common "did it work" question. */
-export const succeeded = (r: ExecResult): r is Extract<ExecResult, { ok: true }> => r.ok && r.exitCode === 0;
+export const succeeded = (r: ExecResult): boolean => r.ok && r.exitCode === 0;
 
 /** The most useful single line to show for a failed call — never the stdout, which may carry a token. */
 export function failureText(r: ExecResult): string {
