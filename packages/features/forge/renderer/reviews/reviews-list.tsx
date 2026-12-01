@@ -193,8 +193,9 @@ export function ReviewsList({ repoId }: { repoId: string }) {
     written there too, or the pane would fetch that number from the wrong forge.
   */
   useEffect(() => {
-    if (stored === null && fallback?.forge) selectPull(repoId, fallback.number, fallback.forge.host);
-  }, [stored, fallback?.number, fallback?.forge?.host, repoId, selectPull]);
+    const forge = fallback?.forge;
+    if (stored === null && fallback && forge) selectPull(repoId, fallback.number, forge.host);
+  }, [stored, fallback, repoId, selectPull]);
 
   return (
     <div className="flex h-full min-h-0">
