@@ -88,6 +88,12 @@ export const VAULT_NAMESPACES = {
    * finding if one is found there. Reserved: the per-engine key Theme I hands an agent at spawn never comes from here.
    */
   canaries: { fileName: 'canaries.vault.json', fingerprinted: false, whenUnavailable: 'session' },
+  /**
+   * The local forge's own secrets (Phase 119 Theme B): Forgejo's `SECRET_KEY`, `INTERNAL_TOKEN` and JWT secrets,
+   * generated once. `drop`, never `session`: a key held only for the session would be regenerated on the next
+   * launch and lock the forge out of its own data, so the supervisor refuses to start without a working vault.
+   */
+  'forge-host': { fileName: 'forge-host.vault.json', fingerprinted: false, whenUnavailable: 'drop' },
 } as const satisfies Record<string, VaultNamespaceSpec>;
 
 type VaultNamespaceSpec = {
