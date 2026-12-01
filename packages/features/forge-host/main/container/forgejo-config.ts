@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import type { ContainerSpec } from './container-runtime';
+import type { ContainerSpec, ExposedPortBinding, PortBinding, VolumeMount } from './container-runtime';
 import type { ForgejoSecrets } from './forgejo-secrets';
 
 /**
@@ -58,7 +58,35 @@ export function forgejoLfsEnvironment(lfs: ForgejoLfsConfig): Record<string, str
   };
 }
 
-export function forgejoEnvironment(options: { port: number; secrets: ForgejoSecrets; lfs?: ForgejoLfsConfig }): Record<string, string> {
+/** Where the LAN certificate directory is mounted (read-only) inside the container. */
+export const FORGEJO_TLS_MOUNT = '/etc/midnite-tls';
+
+/**
+ * Reaching the forge from other machines (Phase 119 Theme K). Absent — the default — and every environment
+ * variable, binding and mount below is exactly what it was before this existed.
+ *
+ * - `tailscale`: only the public URL changes. The forge keeps listening on 127.0.0.1; `tailscale serve` fronts it.
+ * - `lan`: the forge also publishes on one chosen interface address, and serves HTTPS itself from the
+ *   certificate directory (never plain HTTP off the Mac).
+ */
+export type ForgejoExposure =
+  | { kind: 'tailscale'; rootUrl: string; domain: string }
+  | { kind: 'lan'; rootUrl: string; domain: string; address: string; tlsDir: string };
+
+function exposureEnvironment(exposure: ForgejoExposure): Record<string, string> {
+  const env: Record<string, string> = {
+    [key('server', 'DOMAIN')]: exposure.domain,
+    [key('server', 'ROOT_URL')]: exposure.rootUrl,
+  };
+  if (exposure.kind === 'lan') {
+    env[key('server', 'PROTOCOL')] = 'https';
+    env[key('server', 'CERT_FILE')] = `${FORGEJO_TLS_MOUNT}/server.pem`;
+    env[key('server', 'KEY_FILE')] = `${FORGEJO_TLS_MOUNT}/server.key`;
+  }
+  return env;
+}
+
+export function forgejoEnvironment(options: { port: number; secrets: ForgejoSecrets; lfs?: ForgejoLfsConfig; exposure?: ForgejoExposure }): Record<string, string> {
   const { port, secrets } = options;
   return {
     [key('security', 'INSTALL_LOCK')]: 'true',
@@ -91,6 +119,7 @@ export function forgejoEnvironment(options: { port: number; secrets: ForgejoSecr
     [key('log', 'MODE')]: 'console',
     [key('log', 'LEVEL')]: 'Info',
     ...(options.lfs ? forgejoLfsEnvironment(options.lfs) : {}),
+    ...(options.exposure ? exposureEnvironment(options.exposure) : {}),
   };
 }
 
@@ -105,15 +134,22 @@ export function forgejoContainerSpec(options: {
    */
   lfsHostPath?: string;
   lfs?: ForgejoLfsConfig;
+  exposure?: ForgejoExposure;
 }): ContainerSpec {
+  const { exposure } = options;
+  const ports: (PortBinding | ExposedPortBinding)[] = [{ host: '127.0.0.1', hostPort: options.port, containerPort: CONTAINER_HTTP_PORT }];
+  const mounts: VolumeMount[] = [{ hostPath: options.root, containerPath: CONTAINER_DATA }];
+  if (options.lfsHostPath) mounts.push({ hostPath: options.lfsHostPath, containerPath: `${CONTAINER_DATA}/data/lfs` });
+  if (exposure?.kind === 'lan') {
+    ports.push({ host: exposure.address, hostPort: options.port, containerPort: CONTAINER_HTTP_PORT, exposed: true });
+    mounts.push({ hostPath: exposure.tlsDir, containerPath: FORGEJO_TLS_MOUNT });
+  }
   return {
     name: FORGE_CONTAINER_NAME,
     image: options.image,
-    ports: [{ host: '127.0.0.1', hostPort: options.port, containerPort: CONTAINER_HTTP_PORT }],
-    mounts: [
-      { hostPath: options.root, containerPath: CONTAINER_DATA },
-      ...(options.lfsHostPath ? [{ hostPath: options.lfsHostPath, containerPath: `${CONTAINER_DATA}/data/lfs` }] : []),
-    ],
-    env: forgejoEnvironment({ port: options.port, secrets: options.secrets, lfs: options.lfs }),
+    ports,
+    mounts,
+    env: forgejoEnvironment({ port: options.port, secrets: options.secrets, lfs: options.lfs, exposure }),
+    ...(exposure?.kind === 'lan' ? { exposure: { bindHosts: [exposure.address] } } : {}),
   };
 }

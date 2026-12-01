@@ -2,6 +2,7 @@ import { ensurePrivateDir, guardedFetch } from '@midnite/studio-runtime';
 import { failure, ok, type GitOpResult } from '@midnite/studio-shared';
 import { z } from 'zod';
 
+import type { ExposurePlan, ExposureResolution } from '../expose/expose-plan';
 import { containerRuntimeFor, type ContainerRuntime } from './container-runtime';
 import { failureText, succeeded, type ContainerExec } from './exec-port';
 import { FORGE_IMAGES, imageReference, type PinnedImage } from './forge-images';
@@ -128,6 +129,11 @@ export type ForgejoSupervisorOptions = {
   onStatus?: (status: ForgejoStatus) => void;
   /** The per-file LFS size cap in bytes (Settings ▸ Midnite Git), read at each start; null or absent: no cap. */
   lfsMaxFileBytes?: () => Promise<number | null>;
+  /**
+   * Reachability from other machines (Phase 119 Theme K), read at each start. Absent, or resolving to no plan (the
+   * setting is off), the start is exactly the loopback-only one.
+   */
+  exposure?: () => Promise<ExposureResolution>;
 };
 
 export interface ForgejoSupervisor {
@@ -173,7 +179,11 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
   const healthTimeoutMs = options.healthTimeoutMs ?? 120_000;
   const healthIntervalMs = options.healthIntervalMs ?? 1_000;
   const log = options.log ?? (() => undefined);
-  const healthUrl = `${forgeUrl(port)}api/healthz`;
+  const loopbackHealthUrl = `${forgeUrl(port)}api/healthz`;
+  let healthUrl = loopbackHealthUrl;
+  let probe: HealthFetch = fetchHealth;
+  /** The exposure this start brought up, undone on stop. */
+  let activePlan: ExposurePlan | null = null;
 
   let status: ForgejoStatus = {
     state: 'idle',
@@ -208,7 +218,7 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
 
   async function healthy(): Promise<boolean> {
     try {
-      const response = await fetchHealth(healthUrl, { signal: AbortSignal.timeout(HEALTH_REQUEST_TIMEOUT_MS) });
+      const response = await probe(healthUrl, { signal: AbortSignal.timeout(HEALTH_REQUEST_TIMEOUT_MS) });
       return response.status === 200;
     } catch {
       return false;
@@ -275,6 +285,8 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
   async function doStart(replace: boolean): Promise<GitOpResult> {
     if (status.state === 'running' && runtime && (await runtime.state(FORGE_CONTAINER_NAME)) === 'running') return ok();
 
+    healthUrl = loopbackHealthUrl;
+    probe = fetchHealth;
     set({ state: 'detecting', message: null });
     const detection = await detect(exec);
     set({ runtime: detection });
@@ -349,6 +361,18 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
       }
       set({ state: 'starting' });
     }
+    let resolution: ExposureResolution = { plan: null };
+    if (options.exposure) {
+      try {
+        resolution = await options.exposure();
+      } catch (error) {
+        resolution = { plan: null, warning: `Reachability could not be set up (${error instanceof Error ? error.message : String(error)}); the forge is reachable from this Mac only.` };
+      }
+    }
+    const exposed = resolution.plan;
+    if (resolution.warning) log(`forge-host: ${resolution.warning}`);
+    healthUrl = exposed?.health?.url ?? loopbackHealthUrl;
+    probe = exposed?.health?.fetch ?? fetchHealth;
     const ran = await rt.run(
       forgejoContainerSpec({
         image,
@@ -357,6 +381,7 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
         secrets: secrets.secrets,
         lfs: { jwtSecret: lfsSecret.lfsJwtSecret, maxFileBytes: lfsMaxFileBytes },
         ...(lfsHostPath ? { lfsHostPath } : {}),
+        ...(exposed ? { exposure: exposed.exposure } : {}),
       }),
     );
     if (!ran.ok) return fail('failed', ran.kind === 'error' ? ran.message : 'run failed');
@@ -381,8 +406,21 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
       await images.write(root, pinned).catch((error: unknown) =>
         log(`forge-host: could not record the image: ${error instanceof Error ? error.message : String(error)}`),
       );
-    log(`forge-host: running at ${forgeUrl(port)}`);
-    set({ state: 'running', url: forgeUrl(port), owned: true, message: null });
+    let url = forgeUrl(port);
+    let note: string | null = resolution.warning ?? null;
+    if (exposed) {
+      const up = await exposed.activate();
+      if (up.ok) {
+        activePlan = exposed;
+        url = exposed.url;
+      } else {
+        // The forge itself is fine: it stays reachable here, and the row says why it is not reachable elsewhere.
+        note = up.kind === 'error' ? up.message : 'Reachability could not be brought up.';
+        log(`forge-host: ${note}`);
+      }
+    }
+    log(`forge-host: running at ${url}`);
+    set({ state: 'running', url, owned: true, message: note });
     return ok();
   }
 
@@ -393,6 +431,11 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     }
     const rt = runtime;
     set({ state: 'stopping' });
+    if (activePlan) {
+      const down = activePlan;
+      activePlan = null;
+      await down.deactivate().catch(() => undefined);
+    }
     if ((await rt.state(FORGE_CONTAINER_NAME)) !== 'absent') {
       const stopped = await rt.stop(FORGE_CONTAINER_NAME);
       if (!stopped.ok) return fail('failed', stopped.kind === 'error' ? stopped.message : 'stop failed');

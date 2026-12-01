@@ -146,3 +146,27 @@ describe('Apple container runtime', () => {
     expect(containerRuntimeFor('docker', exec).kind).toBe('docker');
   });
 });
+
+describe('exposure guard (Phase 119 Theme K)', () => {
+  const base = {
+    name: 'midnite-forgejo',
+    image: `codeberg.org/forgejo/forgejo@sha256:${'a'.repeat(64)}`,
+    mounts: [],
+    env: {},
+  };
+  it('still refuses any non-loopback binding by default', () => {
+    expect(validateSpec({ ...base, ports: [{ host: '192.168.1.20', hostPort: 1, containerPort: 2, exposed: true }] })).toBe('ports must bind to 127.0.0.1');
+    expect(validateSpec({ ...base, ports: [{ host: '0.0.0.0' as never, hostPort: 1, containerPort: 2 }] })).toBe('ports must bind to 127.0.0.1');
+  });
+  it('accepts an exposed binding only with a matching grant', () => {
+    const port = { host: '192.168.1.20', hostPort: 3939, containerPort: 3000, exposed: true as const };
+    expect(validateSpec({ ...base, ports: [port], exposure: { bindHosts: ['192.168.1.20'] } })).toBeNull();
+    expect(validateSpec({ ...base, ports: [port], exposure: { bindHosts: ['10.0.0.1'] } })).toBe('ports must bind to 127.0.0.1');
+  });
+  it('never exposes a wildcard, loopback-alias or link-local address even when granted', () => {
+    for (const host of ['0.0.0.0', '127.0.0.2', '169.254.1.1', '::', 'localhost', '192.168.01.1']) {
+      const r = validateSpec({ ...base, ports: [{ host, hostPort: 1, containerPort: 2, exposed: true }], exposure: { bindHosts: [host] } });
+      expect(r, host).not.toBeNull();
+    }
+  });
+});

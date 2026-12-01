@@ -258,3 +258,43 @@ describe('relativeTime', () => {
     expect(relativeTime('x', now)).toBe('x');
   });
 });
+
+describe('ForgejoSettingsView reachability (Phase 119 Theme K)', () => {
+  const saved = () => vi.fn(async ({ settings }: { settings: unknown }) => ({ ok: true as const, value: settings as never }));
+
+  it('is off by default, and nothing saves until a mode is chosen and confirmed', async () => {
+    const saveSettings = saved();
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), saveSettings }, <ForgejoSettingsView />);
+    const off = (await screen.findByRole('radio', { name: /This Mac only/ })) as HTMLInputElement;
+    expect(off.checked).toBe(true);
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('choosing Tailscale asks first, saying what becomes reachable, and saves only on Confirm', async () => {
+    const saveSettings = saved();
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), saveSettings }, <ForgejoSettingsView />);
+    const radio = await screen.findByRole('radio', { name: /Tailscale/ });
+    await act(async () => fireEvent.click(radio));
+    expect(screen.getByText(/Every device signed in to your Tailscale network/)).toBeTruthy();
+    expect(saveSettings).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Make reachable' })));
+    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settings: { startMode: 'manual', exposure: { mode: 'tailscale' } } }));
+  });
+
+  it('Local network needs an interface address and names the network in the confirm', async () => {
+    const saveSettings = saved();
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), saveSettings }, <ForgejoSettingsView />);
+    const radio = await screen.findByRole('radio', { name: /Local network/ });
+    await act(async () => fireEvent.click(radio));
+    expect(screen.getByText('Enter an interface address first')).toBeTruthy();
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('turning it off saves without a confirm', async () => {
+    const saveSettings = saved();
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual', exposure: { mode: 'tailscale' } } }), saveSettings }, <ForgejoSettingsView />);
+    const radio = await screen.findByRole('radio', { name: /This Mac only/ });
+    await act(async () => fireEvent.click(radio));
+    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settings: { startMode: 'manual', exposure: { mode: 'off' } } }));
+  });
+});
