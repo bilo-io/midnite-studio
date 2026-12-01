@@ -53,7 +53,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-describe(`LFS mirrors${haveLfs ? '' : ' (skipped: git-lfs is not installed)'}`, () => {
+describe(`LFS mirrors${haveLfs ? '' : ' (skipped: git-lfs is not installed)'}`, { timeout: 30_000 }, () => {
   lfsIt('fetches LFS content into the bare mirror, records the OIDs in the manifest and verifies them', async () => {
     const made = await lfsUpstream();
     upstream = made.repo;

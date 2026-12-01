@@ -180,7 +180,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     ...(await scheduledBy(services)),
   };
   // Phase 119 Theme I: LFS usage and caps, only when a repo uses LFS or a cap is set.
-  const limits = (await services.forge?.settings().catch(() => undefined))?.lfs;
+  const limits = (await Promise.resolve().then(() => services.forge?.settings()).catch(() => undefined))?.lfs;
   const lfs = await lfsUsage({ root, repos: config?.repos ?? [], maxFileBytes: limits?.maxFileBytes, maxRepoBytes: limits?.maxRepoBytes }).catch(() => undefined);
   return {
     runtime: forgeRows.runtime,
