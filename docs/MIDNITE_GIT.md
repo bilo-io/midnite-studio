@@ -40,6 +40,16 @@ Midnite pulls these images on the user's machine at the user's request; the app 
 | Runtime vault, `forge-host` namespace | Forgejo's `SECRET_KEY`, internal token and JWT secret. Generated once; a locked or unavailable vault stops the start rather than minting replacements. |
 | Runtime vault, `forge-accounts` namespace | The local forge's API token, keyed like every other forge account. |
 
+## Git LFS
+
+`git clone --mirror` and `push --mirror` carry refs, never LFS objects, so Midnite Git handles them itself (Phase 119 Theme I).
+
+- **The forge** starts with `LFS_START_SERVER=true` and its objects in `forge/data/lfs`, under the storage root. The LFS JWT secret is a fourth vault key beside `SECRET_KEY` (`forgejo.lfs-jwt-secret`), minted only when the vault says it is absent.
+- **No quota by default.** `Settings ▸ Midnite Git ▸ Git LFS limits` takes an optional per-file cap (Forgejo's `LFS_MAX_FILE_SIZE`, applied when the forge next starts) and a per-repo cap (checked before a repo's LFS content is pushed to the forge). The Host dashboard shows a Git LFS tile with bytes per repo once a repo uses LFS or a cap is set.
+- **Mirrors** run `git lfs fetch --all` after the ref fetch, only when the default branch has `filter=lfs` in a `.gitattributes`. The manifest records `lfsObjects` (OID to bytes) and verification checks them; a repo without LFS gets neither the call nor the manifest key.
+- **Restore and import** run `git lfs push --all` to the new remote after the refs, and report any object the mirror never fetched by OID.
+- **`git-lfs`** is an optional row in Setup (`brew install git-lfs`), needed only once a repo uses LFS; a mirror of an LFS repo without it is `degraded` and says so.
+
 ## Threat model, as built
 
 - **Loopback only.** The forge publishes one port, bound to `127.0.0.1` (default 3939); the container runtime port refuses any other address. SSH is disabled.

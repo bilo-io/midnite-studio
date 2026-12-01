@@ -1,6 +1,7 @@
 import { execGit, writeQueue } from '@midnite/studio-git-engine';
 import type { ForgeHostRestoreResult } from '@midnite/studio-shared';
 
+import { lfsAvailable, lfsMissingMessage, lfsPushAll, lfsUsesLfs } from './lfs/lfs-git';
 import { listRefs, restoreMirror } from './mirror-git';
 import { isSafeRemoteUrl } from './mirror-layout';
 
@@ -57,6 +58,14 @@ export async function failoverRestoreToUrl({ key, bare, url, mode }: FailoverRes
   }
   const result = await writeQueue.run(bare, () => execGit(bare, ['push', '--porcelain', '--', url, ...FAILOVER_PUSH_REFSPECS], { write: true, env: NO_PROMPT }));
   if (result.exitCode !== 0) return { ok: false, message: lastLine(result.stderr, 'git push failed.') };
+  // Phase 119 Theme I: the refs push carries no LFS objects. A repo with `filter=lfs` sends them next and reports
+  // any the mirror never fetched by OID; a repo without LFS skips all of this.
+  if (await lfsUsesLfs(bare)) {
+    if (!(await lfsAvailable(bare))) return { ok: false, message: 'Refs restored, but git-lfs is not installed, so the LFS objects were not sent. Install it and restore again.' };
+    const lfs = await lfsPushAll(bare, url, { env: NO_PROMPT });
+    if (!lfs.ok) return { ok: false, message: `Refs restored, but the LFS push failed: ${lfs.message}` };
+    if (lfs.report && lfs.report.missing.length > 0) return { ok: false, message: `Refs restored; ${lfsMissingMessage(lfs.report.missing)}` };
+  }
   const pushedRefs = Object.keys(refs).filter((r) => r.startsWith('refs/heads/') || r.startsWith('refs/tags/')).length;
   return { ok: true, value: { key, target: url, mode: 'heads-tags', refs: pushedRefs } };
 }

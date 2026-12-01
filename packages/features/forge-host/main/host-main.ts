@@ -27,6 +27,7 @@ import { failoverRestoreToUrl } from './failover-restore';
 import { loadMirrorConfig, updateMirrorConfig, type MirrorConfig, type MirrorConfigRepo } from './mirror-config';
 import { defaultMirrorRoot, isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
 import { listRefs } from './mirror-git';
+import { lfsUsage } from './lfs/lfs-usage';
 import { liveMirrorLease } from './mirror-lease';
 import { buildPickerRows, parseRepoUrl, type ReachableGroup } from './mirror-picker';
 
@@ -178,6 +179,9 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     ...(config ? mirrorsStatus(config) : { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily' as const, error }),
     ...(await scheduledBy(services)),
   };
+  // Phase 119 Theme I: LFS usage and caps, only when a repo uses LFS or a cap is set.
+  const limits = (await Promise.resolve().then(() => services.forge?.settings()).catch(() => undefined))?.lfs;
+  const lfs = await lfsUsage({ root, repos: config?.repos ?? [], maxFileBytes: limits?.maxFileBytes, maxRepoBytes: limits?.maxRepoBytes }).catch(() => undefined);
   return {
     runtime: forgeRows.runtime,
     forge: forgeRows.forge,
@@ -185,6 +189,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     mirrors,
     ...(services.drill ? await services.drill.status().then((drill) => ({ drill }), () => ({})) : {}),
     storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }] },
+    ...(lfs ? { lfs } : {}),
   };
 }
 

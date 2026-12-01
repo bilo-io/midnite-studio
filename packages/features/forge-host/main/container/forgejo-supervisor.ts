@@ -15,7 +15,11 @@ import {
   forgejoContainerSpec,
   forgeUrl,
 } from './forgejo-config';
-import { ensureForgejoSecrets, type ForgeHostVault } from './forgejo-secrets';
+import {
+  ensureForgejoLfsSecret,
+  ensureForgejoSecrets,
+  type ForgeHostVault,
+} from './forgejo-secrets';
 import {
   backupForgejoDatabase,
   forgejoImageVersion,
@@ -117,6 +121,8 @@ export type ForgejoSupervisorOptions = {
   /** One line per lifecycle step. Never receives a secret, a token or the CLI's stdout. */
   log?: (line: string) => void;
   onStatus?: (status: ForgejoStatus) => void;
+  /** The per-file LFS size cap in bytes (Settings ▸ Midnite Git), read at each start; null or absent: no cap. */
+  lfsMaxFileBytes?: () => Promise<number | null>;
 };
 
 export interface ForgejoSupervisor {
@@ -288,6 +294,13 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     const secrets = await ensureForgejoSecrets(options.vault);
     if (!secrets.ok) return fail('vault-unavailable', secrets.message);
     if (secrets.generated) log('forge-host: generated the forge keys into the vault');
+    // Phase 119 Theme I: the LFS server's JWT secret sits beside them, and is never re-minted while the vault is locked.
+    const lfsSecret = await ensureForgejoLfsSecret(options.vault);
+    if (!lfsSecret.ok) return fail('vault-unavailable', lfsSecret.message);
+    if (lfsSecret.generated) log('forge-host: generated the LFS key into the vault');
+    const lfsMaxFileBytes = await (options.lfsMaxFileBytes?.() ?? Promise.resolve(null)).catch(
+      () => null,
+    );
 
     try {
       for (const dir of forgeDirectories(root)) await ensureDir(dir);
@@ -324,7 +337,15 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
       }
       set({ state: 'starting' });
     }
-    const ran = await rt.run(forgejoContainerSpec({ image, root, port, secrets: secrets.secrets }));
+    const ran = await rt.run(
+      forgejoContainerSpec({
+        image,
+        root,
+        port,
+        secrets: secrets.secrets,
+        lfs: { jwtSecret: lfsSecret.lfsJwtSecret, maxFileBytes: lfsMaxFileBytes },
+      }),
+    );
     if (!ran.ok) return fail('failed', ran.kind === 'error' ? ran.message : 'run failed');
 
     if (!(await waitHealthy())) {

@@ -60,8 +60,20 @@ export const ForgeHostDrillCadenceSchema = z.enum(FORGE_HOST_DRILL_CADENCES);
 export type ForgeHostDrillCadence = z.infer<typeof ForgeHostDrillCadenceSchema>;
 
 /** Midnite Git's host settings, shared by Studio and the git app (one forge per Mac). Later themes add fields. */
+/**
+ * Git LFS limits (Phase 119 Theme I). There is no quota by default: an absent or null cap means unlimited. The
+ * per-file cap is Forgejo's `LFS_MAX_FILE_SIZE` (applied when the forge next starts); the per-repo cap is checked by
+ * Midnite Git before it pushes a repo's LFS content to the forge.
+ */
+export const ForgeHostLfsLimitsSchema = z.object({
+  maxFileBytes: z.number().int().positive().nullable().optional(),
+  maxRepoBytes: z.number().int().positive().nullable().optional(),
+});
+export type ForgeHostLfsLimits = z.infer<typeof ForgeHostLfsLimitsSchema>;
+
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
+  lfs: ForgeHostLfsLimitsSchema.optional(),
   /** The restore drill's cadence (Theme G). Absent reads as monthly. */
   drill: ForgeHostDrillCadenceSchema.optional(),
 });
@@ -166,6 +178,23 @@ export const ForgeHostStorageRootSchema = z.object({
   truncated: z.boolean(),
 });
 
+/** LFS usage per mirrored repo, from the manifests' recorded OIDs (Phase 119 Theme I). Shown only when a repo uses LFS or a cap is set. */
+export const ForgeHostLfsStatusSchema = z.object({
+  repos: z.array(
+    z.object({
+      key: z.string(),
+      objects: z.number().int().nonnegative(),
+      bytes: z.number().int().nonnegative(),
+      /** `true` when `bytes` is over the per-repo cap. */
+      overCap: z.boolean(),
+    }),
+  ),
+  totalBytes: z.number().int().nonnegative(),
+  /** The caps in force (`null`: no cap, the default). */
+  maxFileBytes: z.number().int().positive().nullable(),
+  maxRepoBytes: z.number().int().positive().nullable(),
+});
+export type ForgeHostLfsStatus = z.infer<typeof ForgeHostLfsStatusSchema>;
 /** One mirror's drill outcome: cloned from the bare mirror, `git fsck`, and the manifest checked. */
 export const ForgeHostDrillResultSchema = z.object({
   key: z.string(),
@@ -196,6 +225,7 @@ export const ForgeHostStatusSchema = z.object({
   runners: ForgeHostRunnersStatusSchema,
   mirrors: ForgeHostMirrorsStatusSchema,
   storage: z.object({ roots: z.array(ForgeHostStorageRootSchema) }),
+  lfs: ForgeHostLfsStatusSchema.optional(),
   /** The restore drill (Theme G). Absent from a host that runs none. */
   drill: ForgeHostDrillStatusSchema.optional(),
 });

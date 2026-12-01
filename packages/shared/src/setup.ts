@@ -318,6 +318,22 @@ export const SETUP_CATALOGUE: readonly SetupItem[] = [
     brandColor: '#2088FF',
     optional: true,
   },
+  // Phase 119 Theme I: Git LFS. Needed only once a mirrored repo's `.gitattributes` uses `filter=lfs`, so the
+  // row is optional and the picker never selects it unprompted.
+  {
+    id: 'git-lfs',
+    label: 'Git LFS',
+    group: 'git-host',
+    probe: {
+      bin: 'git-lfs',
+      versionArg: 'version',
+      paths: ['/opt/homebrew/bin/git-lfs', '/usr/local/bin/git-lfs'],
+    },
+    install: { brew: { formula: 'git-lfs' } },
+    icon: { set: 'lu', name: 'LuFileBox' },
+    brandColor: '#F64935',
+    optional: true,
+  },
   {
     id: 'ffmpeg',
     label: 'ffmpeg',

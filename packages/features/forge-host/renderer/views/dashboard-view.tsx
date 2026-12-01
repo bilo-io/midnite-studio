@@ -7,6 +7,7 @@ import type { ForgeHostDrillStatus, ForgeHostImportResult, ForgeHostRunner, Forg
 import { confirmStopForge, removeRunnerWithConfirm } from '../confirms';
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 import { FORGE_HOST_VIEWS } from '../nav';
+import { LfsSummary } from './lfs-views';
 import { FailoverFlow } from './failover-flow';
 import { relativeTime } from './relative-time';
 
@@ -333,6 +334,11 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
               </span>
             ))}
           </Tile>
+          {data.lfs ? (
+            <Tile title="Git LFS" icon={LuHardDrive} testId="tile-lfs">
+              <LfsSummary lfs={data.lfs} />
+            </Tile>
+          ) : null}
         </div>
         <FailoverFlow status={data} reload={reload} />
         </>
