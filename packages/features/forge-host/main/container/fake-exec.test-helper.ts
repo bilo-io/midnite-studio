@@ -1,4 +1,4 @@
-import type { ContainerExec, ExecOptions, ExecResult } from './exec-port';
+import type { ContainerExec, ExecOptions, ContainerExecResult } from './exec-port';
 
 export type ExecCall = { command: string; args: readonly string[]; options?: ExecOptions };
 
@@ -6,7 +6,7 @@ export type ExecCall = { command: string; args: readonly string[]; options?: Exe
  * A scripted exec port: each rule matches `command args…` by prefix and answers; an unmatched call
  * answers as a missing binary. Every call is recorded.
  */
-export function fakeExec(rules: Record<string, ExecResult | ((call: ExecCall) => ExecResult)>): {
+export function fakeExec(rules: Record<string, ContainerExecResult | ((call: ExecCall) => ContainerExecResult)>): {
   exec: ContainerExec;
   calls: ExecCall[];
 } {
@@ -24,4 +24,4 @@ export function fakeExec(rules: Record<string, ExecResult | ((call: ExecCall) =>
   return { exec, calls };
 }
 
-export const out = (stdout: string, exitCode = 0, stderr = ''): ExecResult => ({ ok: true, stdout, stderr, exitCode });
+export const out = (stdout: string, exitCode = 0, stderr = ''): ContainerExecResult => ({ ok: true, stdout, stderr, exitCode });

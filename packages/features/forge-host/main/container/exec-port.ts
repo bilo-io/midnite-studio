@@ -11,7 +11,7 @@ import { runProcess, type SpawnFn } from '@midnite/studio-runtime';
  * non-zero exit is still `ok: true` with its `exitCode` — whether that is a failure is the caller's
  * call (`colima status` exits 1 for "stopped", which detection reads as an answer, not an error).
  */
-export type ExecResult =
+export type ContainerExecResult =
   | { ok: true; stdout: string; stderr: string; exitCode: number | null }
   | { ok: false; reason: 'not-installed' | 'timed-out' | 'failed'; hint: string };
 
@@ -25,7 +25,7 @@ export type ExecOptions = {
   env?: Readonly<Record<string, string>>;
 };
 
-export type ContainerExec = (command: string, args: readonly string[], options?: ExecOptions) => Promise<ExecResult>;
+export type ContainerExec = (command: string, args: readonly string[], options?: ExecOptions) => Promise<ContainerExecResult>;
 
 /** A probe answers in seconds; a pull of a few hundred MB does not, so callers raise this per call. */
 export const DEFAULT_EXEC_TIMEOUT_MS = 30_000;
@@ -67,10 +67,10 @@ export function createContainerExec(
 }
 
 /** `ok` and exit 0 — the common "did it work" question. */
-export const succeeded = (r: ExecResult): boolean => r.ok && r.exitCode === 0;
+export const succeeded = (r: ContainerExecResult): boolean => r.ok && r.exitCode === 0;
 
 /** The most useful single line to show for a failed call — never the stdout, which may carry a token. */
-export function failureText(r: ExecResult): string {
+export function failureText(r: ContainerExecResult): string {
   if (!r.ok) return r.hint;
   const line = r.stderr.trim().split('\n').filter(Boolean).pop();
   return line ?? `exited with code ${r.exitCode ?? 'unknown'}`;

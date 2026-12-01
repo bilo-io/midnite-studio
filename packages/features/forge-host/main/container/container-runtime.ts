@@ -1,6 +1,6 @@
 import { failure, ok, type GitOpResult } from '@midnite/studio-shared';
 
-import { failureText, succeeded, type ContainerExec, type ExecResult } from './exec-port';
+import { failureText, succeeded, type ContainerExec, type ContainerExecResult } from './exec-port';
 import type { ContainerRuntimeKind } from './runtime-detect';
 
 /**
@@ -49,7 +49,7 @@ export interface ContainerRuntime {
   state(name: string): Promise<ContainerState>;
   /** The last `tail` lines of output, or '' when unreadable. */
   logs(name: string, tail: number): Promise<string>;
-  exec(name: string, args: readonly string[]): Promise<ExecResult>;
+  exec(name: string, args: readonly string[]): Promise<ContainerExecResult>;
 }
 
 /** A pull of a few hundred MB on a slow link. */
@@ -79,7 +79,7 @@ export function validateSpec(spec: ContainerSpec): string | null {
 
 const validPort = (n: number): boolean => Number.isInteger(n) && n > 0 && n < 65_536;
 
-function result(r: ExecResult, what: string): GitOpResult {
+function result(r: ContainerExecResult, what: string): GitOpResult {
   return succeeded(r) ? ok() : failure(`${what} failed: ${failureText(r)}`, r.ok ? r.stderr : undefined);
 }
 

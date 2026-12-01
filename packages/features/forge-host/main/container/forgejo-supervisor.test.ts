@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ExecResult } from './exec-port';
+import type { ContainerExecResult } from './exec-port';
 import { fakeExec, out, type ExecCall } from './fake-exec.test-helper';
 import { fakeVault } from './fake-vault.test-helper';
 import { FORGE_IMAGES, imageReference } from './forge-images';
@@ -10,7 +10,7 @@ import { createForgejoSupervisor, ForgejoStatusSchema, type ForgejoSupervisorOpt
 const TOKEN = 'a'.repeat(40);
 const IMAGE = imageReference(FORGE_IMAGES.forgejo);
 
-function dockerRules(over: Record<string, ExecResult | ((c: ExecCall) => ExecResult)> = {}) {
+function dockerRules(over: Record<string, ContainerExecResult | ((c: ExecCall) => ContainerExecResult)> = {}) {
   let running = false;
   return {
     'docker version': out('29.8.2\n'),
@@ -33,7 +33,7 @@ function dockerRules(over: Record<string, ExecResult | ((c: ExecCall) => ExecRes
 }
 
 function setup(
-  rules: Record<string, ExecResult | ((c: ExecCall) => ExecResult)> = dockerRules(),
+  rules: Record<string, ContainerExecResult | ((c: ExecCall) => ContainerExecResult)> = dockerRules(),
   over: Partial<ForgejoSupervisorOptions> = {},
 ) {
   const { exec, calls } = fakeExec(rules);

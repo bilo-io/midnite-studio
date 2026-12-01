@@ -94,7 +94,7 @@ const stopped = (kind: ContainerRuntimeKind, v: string | null, reason: string): 
 });
 
 /** Probes all three (Docker first, since Colima's answer depends on its CLI) and picks one. */
-export async function detectContainerRuntime(exec: ContainerExec): Promise<RuntimeDetection> {
+export async function detectForgeRuntime(exec: ContainerExec): Promise<RuntimeDetection> {
   const [apple, docker] = await Promise.all([probeAppleContainer(exec), probeDocker(exec)]);
   const colima = await probeColima(exec, docker.installed);
   const byKind: Record<ContainerRuntimeKind, RuntimeProbe> = { 'apple-container': apple, colima, docker };

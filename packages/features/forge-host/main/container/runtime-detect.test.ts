@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { fakeExec, out } from './fake-exec.test-helper';
-import { detectContainerRuntime, parseVersion } from './runtime-detect';
+import { detectForgeRuntime, parseVersion } from './runtime-detect';
 
 const docker = {
   'docker version': out('29.8.2\n'),
   'docker info': out('29.8.2\n'),
 };
 
-describe('detectContainerRuntime', () => {
+describe('detectForgeRuntime', () => {
   it('reports every runtime missing, and selects none, on a bare Mac', async () => {
     const { exec } = fakeExec({});
-    const result = await detectContainerRuntime(exec);
+    const result = await detectForgeRuntime(exec);
     expect(result.selected).toBeNull();
     expect(result.probes.map((p) => [p.kind, p.installed, p.ok])).toEqual([
       ['apple-container', false, false],
@@ -27,7 +27,7 @@ describe('detectContainerRuntime', () => {
       'container system status': out('apiserver is running\n'),
       ...docker,
     });
-    const result = await detectContainerRuntime(exec);
+    const result = await detectForgeRuntime(exec);
     expect(result.selected).toBe('apple-container');
     expect(result.probes[0]).toEqual({ kind: 'apple-container', installed: true, version: '0.6.0', ok: true, reason: null });
     expect(result.probes[2]?.ok).toBe(true);
@@ -41,7 +41,7 @@ describe('detectContainerRuntime', () => {
       'colima status': out('', 0, 'colima is running'),
       ...docker,
     });
-    const result = await detectContainerRuntime(exec);
+    const result = await detectForgeRuntime(exec);
     expect(result.selected).toBe('colima');
     expect(result.probes[0]).toMatchObject({ installed: true, ok: false });
     expect(result.probes[0]?.reason).toContain('container system start');
@@ -50,7 +50,7 @@ describe('detectContainerRuntime', () => {
 
   it('does not select Colima without the docker CLI that drives it', async () => {
     const { exec } = fakeExec({ 'colima version': out('colima version 0.8.1\n'), 'colima status': out('') });
-    const result = await detectContainerRuntime(exec);
+    const result = await detectForgeRuntime(exec);
     expect(result.selected).toBeNull();
     expect(result.probes[1]?.reason).toContain('docker CLI');
   });
@@ -60,14 +60,14 @@ describe('detectContainerRuntime', () => {
       'docker version': out('29.8.2\n', 1, 'Cannot connect to the Docker daemon'),
       'docker info': out('', 1, 'Cannot connect to the Docker daemon'),
     });
-    const result = await detectContainerRuntime(exec);
+    const result = await detectForgeRuntime(exec);
     expect(result.selected).toBeNull();
     expect(result.probes[2]).toMatchObject({ installed: true, version: '29.8.2', ok: false });
   });
 
   it('probes with a deadline and installs nothing', async () => {
     const { exec, calls } = fakeExec(docker);
-    await detectContainerRuntime(exec);
+    await detectForgeRuntime(exec);
     expect(calls.every((c) => (c.options?.timeoutMs ?? 0) > 0)).toBe(true);
     const verbs = calls.map((c) => [c.command, c.args[0]].join(' '));
     expect(verbs.some((v) => /install|start|pull|run/.test(v))).toBe(false);

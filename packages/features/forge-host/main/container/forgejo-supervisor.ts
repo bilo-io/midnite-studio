@@ -17,7 +17,7 @@ import {
 } from './forgejo-config';
 import { ensureForgejoSecrets, type ForgeHostVault } from './forgejo-secrets';
 import {
-  detectContainerRuntime,
+  detectForgeRuntime,
   RuntimeDetectionSchema,
   type ContainerRuntimeKind,
   type RuntimeDetection,
@@ -99,7 +99,7 @@ const LOG_TAIL_LINES = 40;
 
 export function createForgejoSupervisor(options: ForgejoSupervisorOptions): ForgejoSupervisor {
   const exec = options.exec;
-  const detect = options.detect ?? detectContainerRuntime;
+  const detect = options.detect ?? detectForgeRuntime;
   const runtimeFor = options.runtimeFor ?? containerRuntimeFor;
   const ensureDir = options.ensureDir ?? ensurePrivateDir;
   const fetchHealth: HealthFetch = options.fetch ?? ((url, init) => fetch(url, init));
