@@ -26,7 +26,7 @@ describe('toolchainGroups', () => {
     expect(groups[1]!.items.map((i) => i.id)).toEqual(['node', 'pnpm', 'bun', 'proto']);
     expect(groups[2]!.items.map((i) => i.id)).toEqual(['docker', 'orbstack']);
     expect(groups[3]!.title).toBe('Midnite Git (optional)');
-    expect(groups[3]!.items.map((i) => i.id)).toEqual(['colima', 'container', 'act']);
+    expect(groups[3]!.items.map((i) => i.id)).toEqual(['colima', 'container', 'act', 'git-lfs']);
     expect(groups[3]!.items.every((i) => i.optional === true)).toBe(true);
     expect(groups[4]!.items.map((i) => i.id)).toEqual(['ffmpeg', 'ripgrep', 'jq']);
   });

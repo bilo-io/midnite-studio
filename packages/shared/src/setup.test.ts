@@ -41,12 +41,13 @@ describe('SETUP_CATALOGUE', () => {
 
   it('lists Midnite Git\'s tools as optional rows in their own group, and leaves the runtime pair alone', () => {
     const rows = SETUP_CATALOGUE.filter((r) => r.group === 'git-host');
-    expect(rows.map((r) => r.id)).toEqual(['colima', 'container', 'act']);
+    expect(rows.map((r) => r.id)).toEqual(['colima', 'container', 'act', 'git-lfs']);
     expect(rows.every((r) => r.optional === true)).toBe(true);
     expect(rows.map((r) => r.install)).toEqual([
       { brew: { formula: 'colima' } },
       { brew: { formula: 'container' } },
       { brew: { formula: 'act' } },
+      { brew: { formula: 'git-lfs' } },
     ]);
     expect(SETUP_CATALOGUE.filter((r) => r.group !== 'git-host').some((r) => r.optional)).toBe(false);
     expect([...CONTAINER_RUNTIME_IDS]).toEqual(['docker', 'orbstack']);
