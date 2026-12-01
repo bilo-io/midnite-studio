@@ -2,7 +2,7 @@ import { join, relative } from 'node:path';
 
 import type { StorageCategory, StorageCategoryStatus } from '@midnite/studio-shared';
 
-import { realStorageFree, storageLowMessage, type StorageFree, type StorageGuardState } from './storage-guard';
+import { realStorageFree, storageLowMessage, storageMovingMessage, type StorageFree, type StorageGuardState } from './storage-guard';
 import { storageOfflineMessage } from './storage-volume';
 
 type Size = { bytes: number; truncated: boolean } | null;
@@ -77,6 +77,7 @@ function defaultPlace(category: StorageCategory, layout: StorageGuardState['layo
 
 /** Why mirrors are paused right now, for the dashboard: the mirrors volume offline, or space low. */
 export function storagePausedReason(state: StorageGuardState): string | null {
+  if (state.moving) return storageMovingMessage(state.moving);
   return storageOfflineMessage(state.offline.filter((o) => o.category === 'mirrors')) ?? storageLowMessage(state, ['mirrors']);
 }
 

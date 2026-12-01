@@ -20,6 +20,7 @@ export const BLAST_RADIUS_COPY: Record<BlastRadiusKind, { noun: string; conseque
   sessions: { noun: 'terminal session', consequence: 'will be ended, with every process running in it.' },
   mirrorRefs: { noun: 'mirrored ref', consequence: 'will be moved to the Trash with the mirror, and the repo stops being mirrored.' },
   restoreRefs: { noun: 'ref', consequence: 'will be pushed into the new remote, which must be empty. Nothing on the old host is touched.' },
+  storageMove: { noun: 'file', consequence: 'will be copied to the new drive and checked; the old copy stays until you delete it.' },
   jobs: { noun: 'CI job', consequence: 'will be cancelled — running ones stop mid-step, queued ones never start.' },
   cookies: { noun: 'cookie', consequence: 'will be cleared with the rest of the app’s site data — you will be signed out.' },
 };

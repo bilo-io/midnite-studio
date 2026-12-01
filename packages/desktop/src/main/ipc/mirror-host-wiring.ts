@@ -72,6 +72,8 @@ export type StudioMirrorHost = {
   lockFile: string;
   /** The restore drill (Phase 119 Theme G): runs while Studio holds the mirror lease; the dashboard asks it directly. */
   drill: DrillHost;
+  /** Resolves once this app's mirror run in flight has finished (Phase 119 Theme J.4's move waits for it). */
+  idle: () => Promise<void>;
 };
 
 /**
@@ -103,5 +105,6 @@ export function createStudioMirrorHost(userData: string, runtimeDirectory: strin
     configFile,
     lockFile,
     drill,
+    idle: host.idle,
   };
 }

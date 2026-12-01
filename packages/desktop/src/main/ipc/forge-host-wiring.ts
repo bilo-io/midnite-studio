@@ -153,6 +153,7 @@ export function registerStudioForgeHost(mirrorHost: StudioMirrorHost): void {
     // The restore drill and failover (Theme G): the drill host the mirror scheduler also starts, and the adapter
     // for whichever host a replay writes to (the account for that host, exactly as a mirror run resolves one).
     drill: mirrorHost.drill,
+    mirrorsIdle: mirrorHost.idle,
     failover: { resolveTarget: (url) => resolveFailoverTarget(url) },
     // The local forge (Theme B) and its runner (Theme D): the dashboard's runtime, forge and runners rows,
     // Start/Stop/Import, and Settings ▸ Midnite Git. Manual by default, so nothing starts on its own.

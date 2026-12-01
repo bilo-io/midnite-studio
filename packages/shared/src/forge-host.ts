@@ -80,6 +80,11 @@ export const StorageSettingsSchema = z.object({
    * are refused. Absent: no threshold (nothing pauses), as before this theme.
    */
   minFreeBytes: z.number().int().positive().optional(),
+  /**
+   * A move between drives is running (Theme J.4): every writer in either app pauses until it ends. `pid` is the
+   * process running it, so a marker left by a crash can be cleared once that process is gone.
+   */
+  moving: z.object({ to: storageAbsolutePath, startedAt: z.string(), pid: z.number().int().positive() }).optional(),
 });
 export type StorageSettings = z.infer<typeof StorageSettingsSchema>;
 
@@ -247,6 +252,35 @@ export const StorageCategoryStatusSchema = z.object({
 });
 export type StorageCategoryStatus = z.infer<typeof StorageCategoryStatusSchema>;
 
+/** The blast radius of a move between drives (Theme J.4), shown before anything stops. */
+export const StorageMovePlanSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  files: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  /** Categories that move with the root; one on a folder of its own (or a `mirrors.json` root) stays put. */
+  moves: z.array(StorageCategorySchema),
+  stays: z.array(z.object({ category: StorageCategorySchema, path: z.string() })),
+  target: StorageVolumeInfoSchema,
+  /** Why the move cannot run; absent: it can. */
+  refused: z.string().optional(),
+});
+export type StorageMovePlan = z.infer<typeof StorageMovePlanSchema>;
+
+export const StorageMoveResultSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  files: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  /** Bare mirrors `git fsck` checked at the new place. */
+  fsckChecked: z.number().int().nonnegative(),
+  /** The manifest written beside the copy (path, size, sha256 of every file). */
+  manifest: z.string(),
+  /** The old copy, kept until the user deletes it. */
+  oldCopy: z.string(),
+});
+export type StorageMoveResult = z.infer<typeof StorageMoveResultSchema>;
+
 
 /** LFS usage per mirrored repo, from the manifests' recorded OIDs (Phase 119 Theme I). Shown only when a repo uses LFS or a cap is set. */
 export const ForgeHostLfsStatusSchema = z.object({
@@ -335,6 +369,12 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('drillRun') }),
   /** Theme J.2: what a folder's volume is (filesystem, space, removable, network) before it is chosen. Reads only. */
   z.object({ op: z.literal('storageInspect'), path: z.string().min(1).max(1024), category: StorageCategorySchema.optional() }),
+  /** Theme J.4: what moving the storage root to `root` would copy, and whether it can. Reads only. */
+  z.object({ op: z.literal('storageMovePlan'), root: z.string().min(1).max(1024) }),
+  /** Stop, copy with checksums, verify, switch the root; the old copy stays. The caller confirms the plan first. */
+  z.object({ op: z.literal('storageMove'), root: z.string().min(1).max(1024) }),
+  /** Clears a move marker whose process is gone (a crash mid-move); refuses while that move still runs. */
+  z.object({ op: z.literal('storageMoveClear') }),
   /**
    * Restore a mirror to a new, empty remote (Theme G): a URL the user created, or the local forge. The caller
    * confirms the blast radius first (`mirrorBlastRadius`).
