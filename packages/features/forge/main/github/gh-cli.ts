@@ -30,10 +30,12 @@ import {
   parsePullList,
   parsePullReviews,
   parseRunDetail,
+  parseReleaseList,
   parseRunList,
   parseRunLog,
   parseWorkflowList,
 } from './gh-parse';
+import type { ForgeReleasesResult } from '../adapter';
 import {
   apiHostFlag,
   describeFailure,
@@ -466,6 +468,30 @@ export async function listIssues(
     return { cli, issues: [], disabled: false, error: describeFailure(result.output) };
   }
   return { cli, issues: parseIssueList(payload), disabled: false, error: null };
+}
+
+/**
+ * `gh release list` — every release, newest first, for the mirror's metadata export (Phase 119
+ * Theme A). A repository with none answers an empty list, not an error.
+ */
+export async function listReleases(forge: Forge, options: { limit: number }): Promise<ForgeReleasesResult> {
+  const cli = await ghStatus();
+  if (cli.reason !== 'ready') return { cli, releases: [], error: null };
+
+  const command =
+    `gh release list ${repoFlag(forge)} --limit ${Math.max(1, Math.floor(options.limit))}` +
+    ' --json tagName,name,isDraft,isPrerelease,isLatest,createdAt,publishedAt';
+  const result = await runInShell(command, LIST_TIMEOUT_MS);
+  const payload = parseJsonPayload(result.output);
+  if (payload === null) {
+    invalidateGhProbe();
+    return { cli, releases: [], error: describeFailure(result.output) };
+  }
+  const releases = parseReleaseList(payload).map((r) => ({
+    ...r,
+    url: `https://${forge.host}/${forge.owner}/${forge.repo}/releases/tag/${encodeURIComponent(r.tag)}`,
+  }));
+  return { cli, releases, error: null };
 }
 
 /**

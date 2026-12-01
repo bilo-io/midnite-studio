@@ -111,6 +111,8 @@ import { probeSetupItems } from './setup-probe';
 import { registerActHandlers } from './ipc/act-handlers';
 import { createStudioForgePoller, registerForgeFeatureHandlers } from './ipc/forge-feature-handlers';
 import { createStudioMirrorHost, MIRROR_START_DELAY_MS } from './ipc/mirror-host-wiring';
+import { createStudioForgejoHost, FORGE_LAUNCH_DELAY_MS, forgeQuitWithin, studioForgeMounted } from './ipc/forge-lifecycle-wiring';
+import type { ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 import { registerAiHandlers } from './ipc/ai-handlers';
 import { registerFsHandlers } from './ipc/fs-handlers';
 import { registerFsSearchHandlers } from './ipc/fs-search-handlers';
@@ -261,6 +263,8 @@ let gameAgentService: ReturnType<typeof createGameAgentService> | null = null;
 
 /** The vault host other apps read through (`runtime-host.ts`); closed at quit so its socket goes with it. */
 let runtimeHost: VaultHost | null = null;
+/** The local forge (Phase 119 Theme B): launched per its start mode, stopped (or released) in the quit flush. */
+let studioForge: ForgejoHost | null = null;
 
 /**
  * Open repositories named by `MSTUDIO_OPEN_REPOS` (a colon-separated path list).
@@ -1031,6 +1035,14 @@ export const startStudioMain: StartStudioMain = () => {
       }, 30_000);
 
       const studioVault = vaultService.forApp('studio');
+      // Phase 119 Theme B: the local forge. `launch()` starts it unless `Settings ▸ Midnite Git` says manual; the
+      // delay keeps a container boot off the startup path.
+      studioForge = createStudioForgejoHost(userData, studioVault);
+      // Only once Studio mounts the forge's dashboard (`mountStudioForgejoHost`): no container without a screen.
+      const forgeLaunchTimer = setTimeout(() => {
+        if (studioForgeMounted()) void studioForge?.lifecycle.launch();
+      }, FORGE_LAUNCH_DELAY_MS);
+      forgeLaunchTimer.unref();
       // Passwords live in this vault's `db-credentials` namespace and are read here, in main, to open a connection.
       registerDatabaseFeatureHandlers(getMainWindow, {
         connections: createConnectionsStore(userData),
@@ -1430,7 +1442,8 @@ export const startStudioMain: StartStudioMain = () => {
       }
 
       event.preventDefault();
-      void shutdownTerminals().finally(() => {
+      // The forge stops (or is released, per its start mode) alongside the terminal flush, within its own budget.
+      void Promise.all([shutdownTerminals(), studioForge ? forgeQuitWithin(studioForge) : undefined]).finally(() => {
         flushed = true;
         // Detach from broker without killing background sessions
         detachAll();

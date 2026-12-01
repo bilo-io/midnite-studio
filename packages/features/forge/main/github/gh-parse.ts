@@ -24,6 +24,8 @@ import {
   logGapMarker,
 } from '@midnite/studio-shared';
 
+import type { ForgeRelease } from '../adapter';
+
 /**
  * Turning `gh --json` output into the app's own shapes.
  *
@@ -517,6 +519,29 @@ export function parseWorkflowList(payload: unknown): ForgeWorkflow[] {
     if (parsed.success) workflows.push(parsed.data);
   }
   return workflows;
+}
+
+/** `gh release list --json tagName,name,isDraft,isPrerelease,isLatest,createdAt,publishedAt`. */
+export function parseReleaseList(payload: unknown): ForgeRelease[] {
+  if (!Array.isArray(payload)) return [];
+  const releases: ForgeRelease[] = [];
+  for (const raw of payload) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const row = raw as Record<string, unknown>;
+    const tag = asString(row['tagName']);
+    if (!tag) continue;
+    releases.push({
+      tag,
+      name: asString(row['name']),
+      draft: row['isDraft'] === true,
+      prerelease: row['isPrerelease'] === true,
+      latest: row['isLatest'] === true,
+      createdAt: asTimestamp(row['createdAt']),
+      publishedAt: asTimestamp(row['publishedAt']),
+      url: null,
+    });
+  }
+  return releases;
 }
 
 /** Bytes kept from the start and the end of an over-long log. */

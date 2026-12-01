@@ -80,6 +80,9 @@ const FORGE_RUNNING: ForgejoStatus = {
   runtime: { probes: [], selected: 'docker' },
   url: 'http://127.0.0.1:3939/',
   image: 'x',
+  version: '15.0.12',
+  port: 3939,
+  owned: true,
   message: null,
   updatedAt: 0,
 };
