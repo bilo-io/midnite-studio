@@ -1,4 +1,4 @@
-import { studioBrowserLink, studioViewLink } from '@midnite/studio-shared/studio-link';
+import { studioBrowserLink, studioGitLink, studioViewLink } from '@midnite/studio-shared/studio-link';
 
 import {
   LEGACY_APP_HOSTS,
@@ -11,7 +11,9 @@ import {
 } from '../common/catalog';
 
 export function targetLink(target: StudioTarget): string {
-  return target.kind === 'browser' ? studioBrowserLink(target.url) : studioViewLink(target.view, target.tab);
+  if (target.kind === 'browser') return studioBrowserLink(target.url);
+  if (target.kind === 'git') return studioGitLink(target.view);
+  return studioViewLink(target.view, target.tab);
 }
 
 /**

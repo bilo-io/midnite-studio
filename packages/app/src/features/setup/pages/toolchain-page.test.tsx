@@ -6,7 +6,7 @@ import * as Si from 'react-icons/si';
 import { SETUP_CATALOGUE } from '@midnite/studio-shared';
 
 import { installSetupBridge, wrapper } from './setup-eh-harness';
-import { ToolchainPage, toolchainGroups } from './toolchain-page';
+import { ToolchainPage, toolchainGroups, toolchainSatisfied } from './toolchain-page';
 
 /** Phase 98 Theme H — the grouped toolchain checklist. */
 const submitCommand = vi.hoisted(() => vi.fn(() => 'session-1'));
@@ -19,19 +19,30 @@ afterEach(() => {
 });
 
 describe('toolchainGroups', () => {
-  it('groups agent CLIs, JS, containers and media in page order', () => {
+  it('groups agent CLIs, JS, containers, Midnite Git and media in page order', () => {
     const groups = toolchainGroups();
-    expect(groups.map((g) => g.group)).toEqual(['agent-cli', 'js', 'containers', 'media']);
+    expect(groups.map((g) => g.group)).toEqual(['agent-cli', 'js', 'containers', 'git-host', 'media']);
     expect(groups[0]!.items.map((i) => i.id)).toEqual(['claude', 'codex', 'gemini']);
     expect(groups[1]!.items.map((i) => i.id)).toEqual(['node', 'pnpm', 'bun', 'proto']);
     expect(groups[2]!.items.map((i) => i.id)).toEqual(['docker', 'orbstack']);
-    expect(groups[3]!.items.map((i) => i.id)).toEqual(['ffmpeg', 'ripgrep', 'jq']);
+    expect(groups[3]!.title).toBe('Midnite Git (optional)');
+    expect(groups[3]!.items.map((i) => i.id)).toEqual(['colima', 'container', 'act']);
+    expect(groups[3]!.items.every((i) => i.optional === true)).toBe(true);
+    expect(groups[4]!.items.map((i) => i.id)).toEqual(['ffmpeg', 'ripgrep', 'jq']);
   });
 
   it('names only real react-icons exports, with a brand colour each', () => {
     const sets: Record<string, Record<string, unknown>> = { lu: Lu, si: Si };
     for (const item of SETUP_CATALOGUE)
       expect(sets[item.icon.set]?.[item.icon.name], item.id).toBeDefined();
+  });
+});
+
+describe('Midnite Git rows', () => {
+  it('leave the container-runtime rule alone: Colima or Apple container do not satisfy the Docker/OrbStack row', () => {
+    const docker = SETUP_CATALOGUE.find((i) => i.id === 'docker')!;
+    expect(toolchainSatisfied(docker, { colima: { installed: true }, container: { installed: true } } as never)).toBe(false);
+    expect(toolchainSatisfied(docker, { orbstack: { installed: true } } as never)).toBe(true);
   });
 });
 

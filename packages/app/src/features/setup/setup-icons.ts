@@ -1,10 +1,12 @@
-import { LuBot, LuBox, LuBraces, LuCloud, LuSearch } from 'react-icons/lu';
+import { LuBot, LuBox, LuBraces, LuCloud, LuContainer, LuSearch } from 'react-icons/lu';
 import {
+  SiApple,
   SiBun,
   SiClaude,
   SiDocker,
   SiFfmpeg,
   SiGit,
+  SiGithubactions,
   SiGithub,
   SiGitlab,
   SiGooglegemini,
@@ -48,9 +50,12 @@ export const SETUP_ICONS: Readonly<Record<string, IconComponent>> = {
   'lu:LuCloud': LuCloud,
   'lu:LuBot': LuBot,
   'lu:LuBox': LuBox,
+  'lu:LuContainer': LuContainer,
   'lu:LuSearch': LuSearch,
   'lu:LuBraces': LuBraces,
   'si:SiOllama': SiOllama,
+  'si:SiApple': SiApple,
+  'si:SiGithubactions': SiGithubactions,
 };
 
 /** A catalogue row's icon, or a neutral box for one missing from the map. */

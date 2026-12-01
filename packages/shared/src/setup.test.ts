@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   composeBrewInstall,
+  CONTAINER_RUNTIME_IDS,
   FORGE_CLI_ITEM,
   versionAtLeast,
   HOMEBREW_INSTALL_COMMAND,
@@ -36,6 +37,19 @@ describe('SETUP_CATALOGUE', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(setupItem(id)?.id).toBe(id);
     expect(setupItem('nope')).toBeUndefined();
+  });
+
+  it('lists Midnite Git\'s tools as optional rows in their own group, and leaves the runtime pair alone', () => {
+    const rows = SETUP_CATALOGUE.filter((r) => r.group === 'git-host');
+    expect(rows.map((r) => r.id)).toEqual(['colima', 'container', 'act']);
+    expect(rows.every((r) => r.optional === true)).toBe(true);
+    expect(rows.map((r) => r.install)).toEqual([
+      { brew: { formula: 'colima' } },
+      { brew: { formula: 'container' } },
+      { brew: { formula: 'act' } },
+    ]);
+    expect(SETUP_CATALOGUE.filter((r) => r.group !== 'git-host').some((r) => r.optional)).toBe(false);
+    expect([...CONTAINER_RUNTIME_IDS]).toEqual(['docker', 'orbstack']);
   });
 
   it('rejects shell-shaped probes and a brew install naming both a formula and a cask', () => {

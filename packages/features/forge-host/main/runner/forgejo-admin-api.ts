@@ -1,3 +1,4 @@
+import { guardedFetch } from '@midnite/studio-runtime';
 import { failure, ok, type GitOpResult } from '@midnite/studio-shared';
 
 /**
@@ -27,7 +28,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const SEGMENT = /^[A-Za-z0-9_.-]+$/;
 
 export function createForgejoAdminApi(options: { baseUrl: string; token: string; fetch?: AdminFetch }): ForgejoAdminApi {
-  const doFetch: AdminFetch = options.fetch ?? ((url, init) => fetch(url, init));
+  const doFetch: AdminFetch = options.fetch ?? ((url, init) => guardedFetch('forge-host', url, init));
   const base = options.baseUrl.endsWith('/') ? options.baseUrl : `${options.baseUrl}/`;
 
   async function call(method: string, path: string): Promise<{ status: number; body: unknown } | { error: string }> {

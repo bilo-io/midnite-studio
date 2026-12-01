@@ -1,6 +1,7 @@
 // Type-only, by source path: erased at build, so neither bundle pulls `shared`'s zod.
 import type { ViewId } from '@midnite/studio-shared/domain/view';
 import type { MediaTab } from '@midnite/studio-shared/media';
+import type { GitLinkView } from '@midnite/studio-shared/midnite-link';
 import type { ModuleId } from '@midnite/studio-shared/modules';
 import type { VanguardTab } from '@midnite/studio-shared/vanguard';
 import type { SuiteAppId } from '@midnite/studio-shared/suite-apps';
@@ -23,7 +24,9 @@ import type { SuiteAppId } from '@midnite/studio-shared/suite-apps';
 export type StudioTarget =
   | { kind: 'view'; view: ViewId; tab?: MediaTab | VanguardTab }
   /** Studio's browser panel, opened on a page. */
-  | { kind: 'browser'; url: string };
+  | { kind: 'browser'; url: string }
+  /** One of Midnite Git's rail tabs in Studio (Phase 119): `midnite-studio://git?view=…`. */
+  | { kind: 'git'; view: GitLinkView };
 
 export type AppFeature = {
   id: string;
@@ -107,6 +110,7 @@ export const APP_IDS = [
   'vanguard',
   'startup',
   'health',
+  'git',
 ] as const satisfies readonly SuiteAppId[];
 export type AppId = (typeof APP_IDS)[number];
 
@@ -571,6 +575,24 @@ const RAW_APPS: readonly RawApp[] = [
       'Track your personal wellness with total privacy: log biometrics, record meals and calories, plan progressive workout routines, and analyze long-term trends.',
     home: view('landing'),
     modules: [MODULES.health],
+    runsIn: 'studio',
+  },
+  {
+    id: 'git',
+    name: 'Git',
+    section: 'suite',
+    accent: '#f05133',
+    tagline: 'A local forge on your Mac, with mirrors of your repos',
+    like: 'Like Gitea and Forgejo',
+    vision:
+      'Keep your repositories on a forge that lives on your own Mac: read-only mirrors of your repos, a Forgejo forge in a container, and workflow runs that execute locally, with nothing leaving the machine.',
+    home: { kind: 'git', view: 'git-host' },
+    modules: [],
+    features: [
+      { id: 'forge', label: 'Local forge', blurb: 'A Forgejo forge in a container, on this Mac', target: { kind: 'git', view: 'git-host' } },
+      { id: 'mirrors', label: 'Mirrors', blurb: 'Read-only copies of your repositories', target: { kind: 'git', view: 'git-mirrors' } },
+      { id: 'runners', label: 'Runners', blurb: 'Run workflows locally with act or a Forgejo runner', target: { kind: 'git', view: 'git-runners' } },
+    ],
     runsIn: 'studio',
   },
 ];

@@ -26,6 +26,8 @@ export const SETUP_ITEM_GROUPS = [
   'agent-cli',
   'js',
   'containers',
+  /** Midnite Git's optional tools (Phase 119 Theme H): a container runtime and `act`. */
+  'git-host',
   'media',
 ] as const;
 export const SetupItemGroupSchema = z.enum(SETUP_ITEM_GROUPS);
@@ -72,6 +74,8 @@ export const SetupItemSchema = z.object({
   icon: SetupIconRefSchema,
   /** The tool's brand colour, `#rrggbb`, painted on its icon. */
   brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  /** Only a feature uses it (Midnite Git): the page labels the row optional. Absent means a core tool. */
+  optional: z.boolean().optional(),
 });
 export type SetupItem = z.infer<typeof SetupItemSchema>;
 
@@ -268,6 +272,51 @@ export const SETUP_CATALOGUE: readonly SetupItem[] = [
     install: { brew: { cask: 'orbstack' } },
     icon: { set: 'lu', name: 'LuBox' },
     brandColor: '#0F9BF1',
+  },
+  // --- Phase 119 Theme H: Midnite Git's optional tools. Colima and Apple `container` are the two runtimes besides
+  // Docker/OrbStack that the local forge can run on; they are NOT in CONTAINER_RUNTIME_IDS (that pair is the
+  // toolchain page's "either one is enough" rule), and `act` runs a repo's workflows locally. ---
+  {
+    id: 'colima',
+    label: 'Colima',
+    group: 'git-host',
+    probe: {
+      bin: 'colima',
+      versionArg: 'version',
+      paths: ['/opt/homebrew/bin/colima', '/usr/local/bin/colima'],
+    },
+    install: { brew: { formula: 'colima' } },
+    icon: { set: 'lu', name: 'LuContainer' },
+    brandColor: '#6B7280',
+    optional: true,
+  },
+  {
+    id: 'container',
+    label: 'Apple container',
+    group: 'git-host',
+    probe: {
+      bin: 'container',
+      versionArg: '--version',
+      paths: ['/opt/homebrew/bin/container', '/usr/local/bin/container'],
+    },
+    install: { brew: { formula: 'container' } },
+    icon: { set: 'si', name: 'SiApple' },
+    brandColor: '#A2AAAD',
+    optional: true,
+  },
+  {
+    id: 'act',
+    label: 'act',
+    group: 'git-host',
+    probe: {
+      bin: 'act',
+      versionArg: '--version',
+      paths: ['/opt/homebrew/bin/act', '/usr/local/bin/act'],
+    },
+    install: { brew: { formula: 'act' } },
+    icon: { set: 'si', name: 'SiGithubactions' },
+    brandColor: '#2088FF',
+    optional: true,
   },
   {
     id: 'ffmpeg',

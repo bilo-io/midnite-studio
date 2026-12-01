@@ -38,6 +38,7 @@ const APP_PATTERNS: Record<AppId, RegExp> = {
   vanguard: /\b(vanguard|antivirus|malware|vault|cleaner|monitor|quarantine|supply-chain|sensors?|egress|slopsquat|threat|cisa|osv)\b/i,
   startup: /\b(startup|founder|pitch)\b/i,
   health: /\b(health|wellness|ergonomics)\b/i,
+  git: /\b(forgejo|forge-host|local forge|mirrors?|midnite git)\b/i,
 };
 
 /** Normalizes a category heading into a standard ChangelogCategory. */

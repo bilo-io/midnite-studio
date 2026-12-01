@@ -39,6 +39,7 @@ describe('launcher model', () => {
       'Agents',
       'Browser',
       'Gamer',
+      'Git',
       'Health',
       'Media',
       'Mind',

@@ -399,6 +399,7 @@ MCP tool owners are derived from it. The host's own module comes first.
 | Science | Science, Simulator |
 | Startup | Startup, Accountant (coming soon) |
 | Health | Health |
+| Git | none: a feature host (`forge-host`), see [`MIDNITE_GIT.md`](MIDNITE_GIT.md) |
 | Browser | Browser |
 | Studio | every module |
 
@@ -547,6 +548,10 @@ and respawns the worker. `import`, `createUnit`, `reviver`, `evaluate`, `parse` 
 a guard on the parsed expression. Molecule files are read by main through a native picker, capped at 10 MB.
 
 **Simulator (Phase 127).** Five deterministic sandboxes behind one `SimEngine` contract (`init`/`step`/`snapshot`/`serialise`/`restore`): Life-like and elementary cellular automata (Emergence), n-body gravity (Virtual worlds), and boids and predator-prey (Agent environments). Engines run in a Web Worker on a fixed timestep; the worker and the renderer ping-pong two transferable buffers, so a frame is never copied, and every random draw goes through a seeded `mulberry32` (`Math.random` is banned in sim code). Scenarios are one `sim-<12 chars>.json` per scenario under `<userData>/simulations/` through the same `createJsonDirStore`, on the channel `mstudio:simulator:scenario` (`shared/src/simulator.ts`, versioned, 8 MB cap, remove goes to the Trash); `simulator?` on `MidniteStudioBridge` is optional like `science?`. Params and state are opaque on the wire and validated per kind by the renderer on load (`sims/scenario-codec.ts`; cell grids travel as base64).
+
+### App: Git (`apps/git`) — Phase 119
+
+Midnite Git, the local mirror, forge and CI app ([`MIDNITE_GIT.md`](MIDNITE_GIT.md)). Not a module host: it composes the `forge-host` feature (`packages/features/forge-host`) with the frame and `shared`, and Studio mounts the same feature as its `git-host` rail view. The launcher lists it as the twelfth suite app (`runsIn: 'studio'`); its Open lands on a Git tab through a `{ kind: 'git' }` catalog target, `midnite-studio://git?view=…`. `apps/git/resources/icon.icns` is what puts it in the release bundle matrix. Its optional tools (Colima, Apple `container`, `act`) are the setup wizard's `git-host` group.
 
 ### App: Health (`apps/health`) — Phase 128
 
