@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import {
   adoptLegacyMirrorConfig,
+  createDrillHost,
   createMirrorHost,
   createSharedMirrorHost,
   forgeHostMain,
@@ -42,12 +43,14 @@ export function registerGitHost(el: GitHostElectron, forge?: ForgejoHost): GitMi
   const adopted = adoptLegacyMirrorConfig(configFile, mirrorsFile(el.userData)).catch((e: unknown) =>
     el.warn(`mirrors.json adopt: ${e instanceof Error ? e.message : String(e)}`),
   );
-  const mirrors = createMirrorHost({ configFile, home: el.home, warn: el.warn, resolve: async () => null });
+  const drill = createDrillHost({ configFile, home: el.home, warn: el.warn });
+  const mirrors = createMirrorHost({ configFile, home: el.home, warn: el.warn, drill, resolve: async () => null });
   const shared = createSharedMirrorHost({ host: mirrors, configFile, lockFile, owner: 'git', warn: el.warn });
   forgeHostMain.register(createIpcContext(el), {
     configFile,
     lockFile,
     home: el.home,
+    drill,
     // A saved selection may make repos due now or change the interval: the holder re-runs what is due; a
     // follower does nothing here, because the holder sees the file change on its next lease poll.
     onSelectionSaved: () => void shared.reschedule(),

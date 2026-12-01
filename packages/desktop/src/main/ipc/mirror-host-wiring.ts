@@ -4,9 +4,12 @@ import { parseRemoteUrl } from '@midnite/studio-git-engine';
 import { activeAccountFor, adapterFor, githubWhoami } from '@midnite/studio-feature-forge/main';
 import {
   adoptLegacyMirrorConfig,
+  createDrillHost,
   createMirrorHost,
   createSharedMirrorHost,
   sharedMirrorFiles,
+  type DrillHost,
+  type FailoverTarget,
   type MirrorConfigRepo,
   type ResolvedMirrorForge,
 } from '@midnite/studio-feature-forge-host/main';
@@ -46,6 +49,20 @@ export async function resolveMirrorForge(repo: MirrorConfigRepo, ports: MirrorFo
   return { forge, adapter, account: login };
 }
 
+/**
+ * The forge adapter a metadata replay (Phase 119 Theme G) writes through: the active account for the target's
+ * host. Unlike a mirror run there is no `gh` fallback to guess at for a non-GitHub host, and a host with no
+ * account has nothing to authenticate with, so it is `null` and the dashboard says to add the account first.
+ */
+export async function resolveFailoverTarget(url: string, ports: MirrorForgePorts = realPorts): Promise<FailoverTarget | null> {
+  const forge = ports.parse(url);
+  if (!forge) return null;
+  const account = await ports.activeAccountFor(forge);
+  if (account === null && forge.kind !== 'github') return null;
+  const adapter = ports.adapterFor(forge, account);
+  return adapter ? { forge, adapter } : null;
+}
+
 /** What Studio's main drives: start after boot settles, stop on quit; plus the files the `forgeHost` channel reads. */
 export type StudioMirrorHost = {
   start: () => Promise<void>;
@@ -53,6 +70,8 @@ export type StudioMirrorHost = {
   reschedule: () => Promise<void>;
   configFile: string;
   lockFile: string;
+  /** The restore drill (Phase 119 Theme G): runs while Studio holds the mirror lease; the dashboard asks it directly. */
+  drill: DrillHost;
 };
 
 /**
@@ -67,7 +86,8 @@ export type StudioMirrorHost = {
 export function createStudioMirrorHost(userData: string, runtimeDirectory: string): StudioMirrorHost {
   const { configFile, lockFile } = sharedMirrorFiles(runtimeDirectory);
   const warn = (message: string) => defaultLogger.warn(`[mirror] ${message}`);
-  const host = createMirrorHost({ configFile, warn, resolve: (repo) => resolveMirrorForge(repo) });
+  const drill = createDrillHost({ configFile, warn });
+  const host = createMirrorHost({ configFile, warn, drill, resolve: (repo) => resolveMirrorForge(repo) });
   const shared = createSharedMirrorHost({ host, configFile, lockFile, owner: 'studio', warn });
   // The old per-app file is copied in at once, so the first picker read already shows it.
   const adopted = adoptLegacyMirrorConfig(configFile, join(userData, 'mirrors.json')).catch((e: unknown) =>
@@ -82,5 +102,6 @@ export function createStudioMirrorHost(userData: string, runtimeDirectory: strin
     reschedule: shared.reschedule,
     configFile,
     lockFile,
+    drill,
   };
 }

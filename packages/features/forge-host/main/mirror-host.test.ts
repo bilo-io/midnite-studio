@@ -122,3 +122,15 @@ describe('mirror host', () => {
     expect(warnings.join('\n')).toMatch(/could not be saved/);
   });
 });
+
+describe('mirror host drill', () => {
+  it('starts the drill with the scheduler and stops it with it', async () => {
+    const events: string[] = [];
+    const dir = await mkdtemp(join(tmpdir(), 'mirror-host-drill-'));
+    await saveMirrorConfig(join(dir, 'mirrors.json'), MirrorConfigSchema.parse({ root: join(dir, 'm'), interval: 'manual', picked: true }));
+    const host = createMirrorHost({ configFile: join(dir, 'mirrors.json'), resolve: async () => null, drill: { start: () => void events.push('start'), stop: () => void events.push('stop') } });
+    await host.start();
+    host.stop();
+    expect(events).toEqual(['start', 'stop']);
+  });
+});
