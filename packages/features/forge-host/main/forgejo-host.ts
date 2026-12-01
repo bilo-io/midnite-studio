@@ -1,5 +1,6 @@
+import { defaultExposureTlsDir, exposureResolve } from './expose/expose-plan';
 import { createForgejoLifecycle, type ForgejoLifecycle } from './container/forgejo-lifecycle';
-import { FORGE_ADMIN_LOGIN, forgeAccountKey, DEFAULT_FORGE_PORT } from './container/forgejo-config';
+import { FORGE_ADMIN_LOGIN, forgeAccountKey, DEFAULT_FORGE_PORT, defaultForgeRoot } from './container/forgejo-config';
 import type { ForgeHostVault } from './container/forgejo-secrets';
 import { defaultForgejoSettingsFile, forgejoSettingsStore } from './container/forgejo-settings';
 import { createForgejoSupervisor, type ForgejoStatus } from './container/forgejo-supervisor';
@@ -62,6 +63,13 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     log: options.log,
     onStatus: follow,
     lfsMaxFileBytes: async () => (await settingsStore.load()).lfs?.maxFileBytes ?? null,
+    // Theme K: read at each start. Off (the default) resolves to no plan, so the start is the loopback one.
+    exposure: async () =>
+      exposureResolve((await settingsStore.load()).exposure, {
+        exec: options.exec,
+        port,
+        tlsDir: defaultExposureTlsDir(defaultForgeRoot()),
+      }),
   });
   runner = createRunnerSupervisor({ exec: options.exec, vault: options.vault, forgeStatus: () => supervisor.status(), port, log: options.log });
   const lifecycle = createForgejoLifecycle({
