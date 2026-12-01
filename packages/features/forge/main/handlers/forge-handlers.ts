@@ -93,7 +93,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
         batch,
         (r) => r.pulls,
         (base, pulls, status) => ({ ...base, pulls, ...status }),
-        (pull) => pull.updatedAt ?? pull.createdAt ?? '',
+        null,
         req.limit,
       );
     },

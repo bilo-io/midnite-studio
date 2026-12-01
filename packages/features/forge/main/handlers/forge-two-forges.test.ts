@@ -82,6 +82,18 @@ describe('forgePulls across two forges', () => {
     ]);
   });
 
+  it('lets each forge keep its share when the limit cuts the merged list', async () => {
+    adapters.github.listPulls.mockResolvedValue({ cli: OK_CLI, pulls: [pull(1, 'a'), pull(2, 'a'), pull(3, 'a')], error: null });
+    adapters.forgejo.listPulls.mockResolvedValue({ cli: OK_CLI, pulls: [pull(10, 'a')], error: null });
+
+    const result = (await invoke('mstudio:forge:pulls', { repoId: 'r', limit: 2 })) as PullsOut;
+
+    expect(result.pulls.map((p) => [p.number, p.forge?.kind])).toEqual([
+      [1, 'github'],
+      [10, 'forgejo'],
+    ]);
+  });
+
   it('keeps the other forge on screen when one is down, and errors only when all are', async () => {
     adapters.github.listPulls.mockResolvedValue({ cli: OK_CLI, pulls: [pull(7, '2026-12-01T10:00:00Z')], error: null });
     adapters.forgejo.listPulls.mockResolvedValue({ cli: OK_CLI, pulls: [], error: 'connection refused' });
