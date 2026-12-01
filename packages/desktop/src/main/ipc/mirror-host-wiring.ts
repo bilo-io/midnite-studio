@@ -2,7 +2,14 @@ import { join } from 'node:path';
 
 import { parseRemoteUrl } from '@midnite/studio-git-engine';
 import { activeAccountFor, adapterFor, githubWhoami } from '@midnite/studio-feature-forge/main';
-import { createMirrorHost, type MirrorConfigRepo, type MirrorHost, type ResolvedMirrorForge } from '@midnite/studio-feature-forge-host/main';
+import {
+  adoptLegacyMirrorConfig,
+  createMirrorHost,
+  createSharedMirrorHost,
+  sharedMirrorFiles,
+  type MirrorConfigRepo,
+  type ResolvedMirrorForge,
+} from '@midnite/studio-feature-forge-host/main';
 
 import { defaultLogger } from '../log';
 
@@ -39,16 +46,37 @@ export async function resolveMirrorForge(repo: MirrorConfigRepo, ports: MirrorFo
   return { forge, adapter, account: login };
 }
 
+/** What Studio's main drives: start after boot settles, stop on quit; plus the files the `forgeHost` channel reads. */
+export type StudioMirrorHost = {
+  start: () => Promise<void>;
+  stop: () => void;
+  reschedule: () => Promise<void>;
+  configFile: string;
+  lockFile: string;
+};
+
 /**
- * Studio's composition of the forge-host mirror scheduler (Phase 119 Theme A): `mirrors.json` under
- * userData, and an adapter per configured repo from the forge feature's registry, acting as the
- * active account for that repo's host. `forge-host` never imports `forge`, so this is the seam. A repo
- * whose forge has no adapter or no account is still mirrored (refs only).
+ * Studio's composition of the forge-host mirror scheduler (Phase 119 Themes A and C): the machine's one shared
+ * `mirrors.json` under the runtime directory (Midnite Git reads the same file), and an adapter per configured
+ * repo from the forge feature's registry, acting as the active account for that repo's host. `forge-host`
+ * never imports `forge`, so this is the seam. A repo whose forge has no adapter or no account is still
+ * mirrored (refs only). The scheduler runs only while Studio holds the mirror lease (`createSharedMirrorHost`),
+ * so Studio and Midnite Git running side by side never both clone; Studio's old userData `mirrors.json` is
+ * adopted into the shared one once.
  */
-export function createStudioMirrorHost(userData: string): MirrorHost {
-  return createMirrorHost({
-    configFile: join(userData, 'mirrors.json'),
-    warn: (message) => defaultLogger.warn(`[mirror] ${message}`),
-    resolve: (repo) => resolveMirrorForge(repo),
-  });
+export function createStudioMirrorHost(userData: string, runtimeDirectory: string): StudioMirrorHost {
+  const { configFile, lockFile } = sharedMirrorFiles(runtimeDirectory);
+  const warn = (message: string) => defaultLogger.warn(`[mirror] ${message}`);
+  const host = createMirrorHost({ configFile, warn, resolve: (repo) => resolveMirrorForge(repo) });
+  const shared = createSharedMirrorHost({ host, configFile, lockFile, owner: 'studio', warn });
+  return {
+    start: async () => {
+      await adoptLegacyMirrorConfig(configFile, join(userData, 'mirrors.json')).catch((e: unknown) => warn(`mirrors.json adopt: ${e instanceof Error ? e.message : String(e)}`));
+      await shared.start();
+    },
+    stop: shared.stop,
+    reschedule: shared.reschedule,
+    configFile,
+    lockFile,
+  };
 }

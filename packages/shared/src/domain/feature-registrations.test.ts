@@ -43,6 +43,7 @@ const LEGACY_VIEW_IDS = [
   'actions',
   'reviews',
   'history',
+  'git-host',
   'councils',
   'workflows',
   'media',

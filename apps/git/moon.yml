@@ -19,6 +19,13 @@ dependsOn:
   - 'feature-forge-host'
 
 tasks:
+  # Build, then open the app in a stock Electron (no bundle stub, so the Dock reads "Electron").
+  start:
+    command: 'node scripts/start-electron.mjs'
+    preset: 'server'
+    deps:
+      - '~:build'
+
   build:
     command: 'pnpm run build'
     options:

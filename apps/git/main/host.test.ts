@@ -1,12 +1,12 @@
 // @vitest-environment node
 // vitest, not Playwright: mounting is logic over an injected ipcMain — no browser needed.
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { forgeHostMain, type ForgejoHost } from '@midnite/studio-feature-forge-host/main';
+import { forgeHostMain, readMirrorLease, sharedMirrorFiles, type ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 import { CHANNELS } from '@midnite/studio-shared';
 
 import { mirrorsFile, registerGitHost } from './host';
@@ -20,13 +20,14 @@ describe('registerGitHost', () => {
       send: () => undefined,
       userData: '/tmp/git-host-test',
       home: '/tmp/git-host-test',
+      runtimeDirectory: '/tmp/git-host-test/runtime',
       warn: () => undefined,
     });
     expect([...handlers.keys()].sort()).toEqual([...forgeHostMain.channels].sort());
     for (const n of handlers.values()) expect(n).toBe(1);
   });
 
-  it('saves a selection to its own mirrors.json under userData', async () => {
+  it('saves a selection to the shared mirrors.json under the runtime directory', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'git-host-'));
     try {
       let handler: ((event: unknown, payload: unknown) => Promise<unknown>) | undefined;
@@ -36,12 +37,13 @@ describe('registerGitHost', () => {
         send: () => undefined,
         userData: dir,
         home: dir,
+        runtimeDirectory: join(dir, 'runtime'),
         warn: () => undefined,
       });
       const res = await handler?.({}, { op: 'saveSelection', repos: [], interval: 'manual' });
       host.stop();
       expect(res).toEqual({ ok: true, value: { selected: 0 } });
-      expect(JSON.parse(await readFile(mirrorsFile(dir), 'utf8'))).toMatchObject({ picked: true, interval: 'manual', repos: [] });
+      expect(JSON.parse(await readFile(sharedMirrorFiles(join(dir, 'runtime')).configFile, 'utf8'))).toMatchObject({ picked: true, interval: 'manual', repos: [] });
       expect(CHANNELS.forgeHost).toBe('mstudio:forge-host:op');
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -63,6 +65,7 @@ describe('registerGitHost', () => {
         send: () => undefined,
         userData: '/tmp/git-host-forge-test',
         home: '/tmp/git-host-forge-test',
+        runtimeDirectory: '/tmp/git-host-forge-test/runtime',
         warn: () => undefined,
       },
       forge,
@@ -70,5 +73,25 @@ describe('registerGitHost', () => {
     const res = (await handler?.({}, { op: 'status' })) as { ok: boolean; value: Record<string, unknown> };
     host.stop();
     expect(res.value).toMatchObject({ runtime: { state: 'missing' }, forge: { state: 'stopped' }, runners: { state: 'stopped' } });
+  });
+
+  it('adopts its old userData mirrors.json once, takes the free lease and releases it on stop', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'git-host-'));
+    try {
+      await mkdir(dir, { recursive: true });
+      await writeFile(mirrorsFile(dir), JSON.stringify({ repos: [], picked: true, interval: 'manual' }));
+      const runtimeDirectory = join(dir, 'runtime');
+      const host = registerGitHost({ ipcMain: { handle: () => undefined, on: () => undefined }, trashItem: async () => undefined, send: () => undefined, userData: dir, home: dir, runtimeDirectory, warn: () => undefined });
+      await host.start();
+      const files = sharedMirrorFiles(runtimeDirectory);
+      expect(JSON.parse(await readFile(files.configFile, 'utf8'))).toMatchObject({ interval: 'manual' });
+      expect(host.holding()).toBe(true);
+      expect(await readMirrorLease(files.lockFile)).toMatchObject({ owner: 'git', pid: process.pid });
+      host.stop();
+      await new Promise((r) => setTimeout(r, 20)); // allow-timeout: the release is fire-and-forget on quit
+      expect(await readMirrorLease(files.lockFile)).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

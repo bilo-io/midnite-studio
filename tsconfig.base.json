@@ -92,6 +92,7 @@
       "@midnite/studio-feature-companion/main/*": ["./packages/features/companion/main/*.ts"],
       "@midnite/studio-feature-report/main": ["./packages/features/report/main/index.ts"],
       "@midnite/studio-feature-report/bridge": ["./packages/features/report/bridge.ts"],
+      "@midnite/studio-feature-forge-host/bridge": ["./packages/features/forge-host/bridge.ts"],
       "@midnite/studio-feature-vanguard/main": ["./packages/features/vanguard/main/index.ts"],
       "@midnite/studio-feature-models/main": ["./packages/features/models/main/index.ts"],
       "@midnite/studio-feature-chats/main": ["./packages/features/chats/main/index.ts"],

@@ -85,6 +85,7 @@ The apps, grouped by owner:
 | `workflows` | agents | user decision; the engine, executors, stores, trigger scheduler and demo API (main) and the Graphs view (renderer) are the `workflows` package |
 | `web-apps` | browser | Phase 83 third-party rail, renamed from `apps` |
 | `optimizer` | cleaner | Cleaner |
+| `agent-profiles` | agents | the Agents view (`packages/features/agent-profiles`) |
 | `actions` | coder |  |
 | `api-client` | coder |  |
 | `database` | coder |  |
@@ -93,6 +94,8 @@ The apps, grouped by owner:
 | `sessions` | coder |  |
 | `tasks` | coder | user decision; now `packages/features/tasks` behind `TasksHost`. Studio's terminal-backed card parts (live session, Play, composer, Auto-mate), the issue modal and Plan with AI stay in `packages/app` as optional host members |
 | `tests` | coder |  |
+| `git-host` | git | Phase 119 Theme C: the `forge-host` package (Midnite Git's dashboard and mirrors), also Studio's `git-host` rail view. Studio and Midnite Git share one `mirrors.json` under the runtime directory (`<runtime>/git/`), and only the app holding the `mirrors.lock` lease (`O_EXCL`, renewed every minute, stale after five minutes or a dead pid) runs the scheduler |
+| `ledger` | money, startup | Phase 129: the books (`packages/features/ledger`), Studio's `books` view |
 | `slides` | creator |  |
 | `media` | creator, media, gamer | tabs split: doc/image/audio/video to Creator, map/terrain/model/sprite/game to Gamer, library to Media (`media-library`, Theme R) |
 | `notes` | mind |  |

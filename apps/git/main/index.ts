@@ -4,9 +4,9 @@ import { app, BrowserWindow, ipcMain, shell, clipboard, Menu, type MenuItemConst
 
 import { guardAppWindow, createFileSink, installCrashLogging, connectRuntimeVault, vaultHostSocketPath, type LogSink } from '@midnite/studio-runtime';
 
-import { createContainerExec, createForgejoHost, type ForgejoHost, type MirrorHost } from '@midnite/studio-feature-forge-host/main';
+import { createContainerExec, createForgejoHost, sharedMirrorFiles, type ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 
-import { mirrorsFile, registerGitHost } from './host';
+import { registerGitHost, type GitMirrorHost } from './host';
 import { GIT_NAME, SMOKE_READY_LINE, USER_DATA_ENV, gitUserData, gitVaultDirectory, isSmoke } from './identity';
 import { gitPairing } from './pairing';
 import { registerReport, reportMenuTemplate } from './report';
@@ -16,8 +16,9 @@ import { registerSuiteMonitor, type MetricsService } from '@midnite/studio-featu
 /**
  * Midnite Git's main process (Phase 119 Theme C) — the entry the bundle's `package.json` names (`main.cjs`).
  * One window over forge-host's dashboard and mirror picker, mounted through `registerGitHost`. Its
- * `mirrors.json` lives under userData (`Midnite Runtime/apps/git/`); the mirror host starts a minute after
- * launch and stops on quit, aborting a run in flight.
+ * `mirrors.json` is the machine's shared one (`Midnite Runtime/git/`, Studio's too); a minute after launch
+ * it polls for the mirror lease and runs the scheduler only while it holds it, and on quit it stops,
+ * aborting a run in flight, and lets the lease go.
  */
 const smoke = isSmoke(process.env);
 let win: BrowserWindow | null = null;
@@ -26,8 +27,8 @@ let suite: SuiteMain | null = null;
 /** Monitor's sampler (the status bar's segment), paused while the window is not in view. */
 let metrics: MetricsService | null = null;
 let crashLog: LogSink | null = null;
-/** forge-host's mirror scheduler over this app's `mirrors.json`. */
-let mirrors: MirrorHost | null = null;
+/** forge-host's mirror scheduler over the shared `mirrors.json`, behind the lease Studio also takes. */
+let mirrors: GitMirrorHost | null = null;
 
 /** The local forge (Phase 119 Theme B): launched per its start mode, stopped (or released) before quit. */
 let forge: ForgejoHost | null = null;
@@ -67,7 +68,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       ipcMain,
       app: 'git',
       appVersion: app.getVersion(),
-      runtimeDirectory: suiteRuntimeDirectory(app.getPath('appData'), process.env[USER_DATA_ENV]),
+      runtimeDirectory,
       getWindow: () => win,
       argv: process.argv,
       warn: (message) => process.stderr.write(`${message}\n`),
@@ -117,6 +118,8 @@ if (!smoke && !app.requestSingleInstanceLock()) {
     // The forge's keys and admin token live in Studio's vault, reached through its host under the user's grants;
     // with no Studio running the forge reports the vault as unavailable and does not start. A smoke run never
     // composes it.
+    // The one `mirrors.json` Studio also reads (and schedules from while it holds the mirror lease).
+    const runtimeDirectory = suiteRuntimeDirectory(app.getPath('appData'), process.env[USER_DATA_ENV]);
     if (!smoke) {
       const vault = connectRuntimeVault({
         socketPath: vaultHostSocketPath(gitVaultDirectory(app.getPath('appData'), process.env[USER_DATA_ENV])),
@@ -127,7 +130,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       forge = createForgejoHost({
         exec: createContainerExec(),
         vault,
-        configFile: mirrorsFile(app.getPath('userData')),
+        configFile: sharedMirrorFiles(runtimeDirectory).configFile,
         home: app.getPath('home'),
         log: (line) => crashLog?.write('info', line),
       });
@@ -141,6 +144,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       send: sendToWindow,
       userData: app.getPath('userData'),
       home: app.getPath('home'),
+      runtimeDirectory: suiteRuntimeDirectory(app.getPath('appData'), process.env[USER_DATA_ENV]),
       warn: (message) => crashLog?.write('warn', `[mirror] ${message}`),
     }, forge ?? undefined);
     // A smoke run proves the window loads; it never clones.

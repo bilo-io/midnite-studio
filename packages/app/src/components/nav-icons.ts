@@ -100,6 +100,8 @@ export const VIEW_ICON: Record<ViewId, IconType> = {
    */
   tasks: LuListTodo,
   history: LuHistory,
+  // Phase 119 Theme C — Midnite Git's host dashboard and mirrors.
+  'git-host': LuServer,
   // Lucide's `circle-pile`, not in the installed react-icons `lu` set — see
   // `icons/circle-pile-icon.tsx` for why it's a local mark instead.
   councils: CirclePileIcon,
