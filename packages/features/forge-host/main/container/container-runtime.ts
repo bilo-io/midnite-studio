@@ -21,13 +21,23 @@ export function isDigestReference(ref: string): boolean {
 }
 
 export type PortBinding = { host: '127.0.0.1'; hostPort: number; containerPort: number };
+/**
+ * A publish on another interface (Phase 119 Theme K). The default stays {@link PortBinding}: it is only ever
+ * accepted when the spec also carries a matching {@link ContainerExposure} grant, so nothing reaches a LAN
+ * address by accident.
+ */
+export type ExposedPortBinding = { host: string; hostPort: number; containerPort: number; exposed: true };
+/** The explicit, typed permission for a spec to publish on non-loopback addresses: exactly these, nothing else. */
+export type ContainerExposure = { bindHosts: readonly string[] };
 export type VolumeMount = { hostPath: string; containerPath: string };
 
 export type ContainerSpec = {
   name: string;
   /** A digest reference ({@link isDigestReference}). */
   image: string;
-  ports: readonly PortBinding[];
+  ports: readonly (PortBinding | ExposedPortBinding)[];
+  /** Absent (the default): every port must be a loopback {@link PortBinding}. */
+  exposure?: ContainerExposure;
   mounts: readonly VolumeMount[];
   /**
    * Passed to the CLI as `-e NAME` with the value in the CLI's own environment, so a secret is never
@@ -67,7 +77,10 @@ export function validateSpec(spec: ContainerSpec): string | null {
   if (!NAME.test(spec.name)) return `invalid container name: ${spec.name}`;
   if (!isDigestReference(spec.image)) return `image must be pinned by digest: ${spec.image}`;
   for (const p of spec.ports) {
-    if (p.host !== '127.0.0.1') return 'ports must bind to 127.0.0.1';
+    if (p.host !== '127.0.0.1') {
+      if (!('exposed' in p) || p.exposed !== true || !spec.exposure?.bindHosts.includes(p.host)) return 'ports must bind to 127.0.0.1';
+      if (!isExposableAddress(p.host)) return `cannot publish on ${p.host}`;
+    }
     if (!validPort(p.hostPort) || !validPort(p.containerPort)) return 'invalid port';
   }
   for (const m of spec.mounts) {
@@ -78,6 +91,16 @@ export function validateSpec(spec: ContainerSpec): string | null {
   if (spec.command?.some((c) => c === '' || c.includes('\0'))) return 'invalid command';
   for (const key of Object.keys(spec.env)) if (!ENV_NAME.test(key)) return `invalid environment name: ${key}`;
   return null;
+}
+
+/** A specific, routable IPv4 address: never a wildcard, loopback or link-local one. */
+export function isExposableAddress(host: string): boolean {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return false;
+  const parts = m.slice(1);
+  const [a = 0, b = 0] = parts.map(Number);
+  if (parts.some((x) => Number(x) > 255 || (x.length > 1 && x.startsWith('0')))) return false;
+  return !(a === 0 || a === 127 || a >= 224 || (a === 169 && b === 254));
 }
 
 const validPort = (n: number): boolean => Number.isInteger(n) && n > 0 && n < 65_536;

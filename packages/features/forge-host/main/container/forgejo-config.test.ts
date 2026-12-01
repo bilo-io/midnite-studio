@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { validateSpec } from './container-runtime';
 import {
   defaultForgeRoot,
   forgeAccountKey,
@@ -52,5 +53,55 @@ describe('Forgejo configuration', () => {
 
   it('keys the admin account like any other forge account', () => {
     expect(forgeAccountKey(3939)).toBe('forgejo:127.0.0.1~3939:midnite');
+  });
+});
+
+describe('exposure (Phase 119 Theme K)', () => {
+  const lan = { kind: 'lan' as const, rootUrl: 'https://mac.local:3939/', domain: 'mac.local', address: '192.168.1.20', tlsDir: '/r/tls' };
+  const tailnet = { kind: 'tailscale' as const, rootUrl: 'https://mac.ts.net/', domain: 'mac.ts.net' };
+
+  it('with no exposure is exactly the loopback configuration', () => {
+    const plain = forgejoContainerSpec({ image: 'x@sha256:y', root: '/r', port: 4000, secrets });
+    const off = forgejoContainerSpec({ image: 'x@sha256:y', root: '/r', port: 4000, secrets, exposure: undefined });
+    expect(off).toEqual(plain);
+    expect('exposure' in plain).toBe(false);
+    expect(plain.env['FORGEJO__server__PROTOCOL']).toBeUndefined();
+    expect(plain.env['FORGEJO__server__DOMAIN']).toBe('127.0.0.1');
+    expect(plain.env['FORGEJO__server__DISABLE_SSH']).toBe('true');
+  });
+
+  it('tailscale changes the public URL only: still loopback-published, no TLS in the container', () => {
+    const spec = forgejoContainerSpec({ image: 'x@sha256:y', root: '/r', port: 4000, secrets, exposure: tailnet });
+    expect(spec.ports).toEqual([{ host: '127.0.0.1', hostPort: 4000, containerPort: 3000 }]);
+    expect(spec.exposure).toBeUndefined();
+    expect(spec.env['FORGEJO__server__ROOT_URL']).toBe('https://mac.ts.net/');
+    expect(spec.env['FORGEJO__server__DOMAIN']).toBe('mac.ts.net');
+    expect(spec.env['FORGEJO__server__PROTOCOL']).toBeUndefined();
+  });
+
+  it('lan publishes on the one chosen address with HTTPS from the mounted certificate, and carries the grant', () => {
+    const image = `codeberg.org/forgejo/forgejo@sha256:${'a'.repeat(64)}`;
+    const spec = forgejoContainerSpec({ image, root: '/r', port: 4000, secrets, exposure: lan });
+    expect(spec.ports).toEqual([
+      { host: '127.0.0.1', hostPort: 4000, containerPort: 3000 },
+      { host: '192.168.1.20', hostPort: 4000, containerPort: 3000, exposed: true },
+    ]);
+    expect(spec.mounts).toContainEqual({ hostPath: '/r/tls', containerPath: '/etc/midnite-tls' });
+    expect(spec.exposure).toEqual({ bindHosts: ['192.168.1.20'] });
+    expect(spec.env).toMatchObject({
+      FORGEJO__server__PROTOCOL: 'https',
+      FORGEJO__server__CERT_FILE: '/etc/midnite-tls/server.pem',
+      FORGEJO__server__KEY_FILE: '/etc/midnite-tls/server.key',
+      FORGEJO__server__ROOT_URL: 'https://mac.local:3939/',
+    });
+    expect(validateSpec(spec)).toBeNull();
+  });
+
+  it('registration stays off and sign-in required in every mode', () => {
+    for (const exposure of [undefined, tailnet, lan]) {
+      const env = forgejoEnvironment({ port: 1, secrets, exposure });
+      expect(env['FORGEJO__service__DISABLE_REGISTRATION']).toBe('true');
+      expect(env['FORGEJO__service__REQUIRE_SIGNIN_VIEW']).toBe('true');
+    }
   });
 });

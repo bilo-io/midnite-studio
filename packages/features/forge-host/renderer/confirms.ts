@@ -157,3 +157,21 @@ export function confirmReplayMetadata(dialogs: FrameDialogs, key: string, target
     },
   });
 }
+
+/**
+ * Turn on reachability from other machines (Phase 119 Theme K): says what becomes reachable and from where, and
+ * that nothing else changes. Turning it off needs no confirm: it only narrows the forge back to this Mac.
+ */
+export function confirmExposeForge(dialogs: FrameDialogs, mode: 'tailscale' | 'lan', lanAddress: string | undefined, onConfirm: () => void): void {
+  const where =
+    mode === 'tailscale'
+      ? 'Every device signed in to your Tailscale network can open the forge over HTTPS at this Mac’s Tailscale name.'
+      : `Every device on the network of ${lanAddress ?? 'the chosen interface'} can open the forge over HTTPS at this Mac’s .local name, once it trusts the local certificate authority.`;
+  dialogs.confirm({
+    title: 'Make the local forge reachable from other machines?',
+    body: `${where} Sign-in is still required and registration stays off, but anyone who can reach the forge can try to sign in. The forge stays on this Mac’s own address only until you confirm. It applies the next time the forge starts.`,
+    confirmLabel: 'Make reachable',
+    danger: true,
+    onConfirm,
+  });
+}
