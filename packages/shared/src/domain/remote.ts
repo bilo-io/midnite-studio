@@ -9,7 +9,7 @@ import { z } from 'zod';
  * plain text rather than to invent a link that 404s. Every consumer therefore has
  * to handle `unknown`, which is exactly the point of spelling it out in the type.
  */
-export const ForgeKindSchema = z.enum(['github', 'gitlab', 'bitbucket', 'azure', 'unknown']);
+export const ForgeKindSchema = z.enum(['github', 'gitlab', 'bitbucket', 'azure', 'forgejo', 'unknown']);
 export type ForgeKind = z.infer<typeof ForgeKindSchema>;
 
 /** Whether this forge kind is one the app integrates with (everything except `unknown`). */
@@ -87,7 +87,15 @@ function forgeRepoBaseUrl(forge: Forge): string | null {
   if (forge.kind === 'azure') {
     return `https://${forge.host}/${forge.owner}/_git/${forge.repo}`;
   }
-  return `https://${forge.host}/${forge.owner}/${forge.repo}`;
+  // Forgejo (and Gitea) serve the local forge over plain http on loopback.
+  const scheme = forge.kind === 'forgejo' && isLocalForgeHost(forge.host) ? 'http' : 'https';
+  return `${scheme}://${forge.host}/${forge.owner}/${forge.repo}`;
+}
+
+/** `localhost`, `127.0.0.1` and `::1` — the hosts the local Forgejo container answers on. */
+export function isLocalForgeHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1';
 }
 
 /** The forge's own project page. */
@@ -111,6 +119,7 @@ export function forgeIssueUrl(forge: Forge, issue: number): string | null {
     case 'gitlab':
       return `${base}/-/issues/${issue}`;
     case 'bitbucket':
+    case 'forgejo':
       return `${base}/issues/${issue}`;
     case 'azure':
       return `https://${forge.host}/${forge.owner}/_workitems/edit/${issue}`;
@@ -125,6 +134,7 @@ export function forgePullsUrl(forge: Forge): string | null {
   if (base === null) return null;
   switch (forge.kind) {
     case 'github':
+    case 'forgejo':
       return `${base}/pulls`;
     case 'gitlab':
       return `${base}/-/merge_requests`;
@@ -143,6 +153,7 @@ export function forgeActionsUrl(forge: Forge): string | null {
   if (base === null) return null;
   switch (forge.kind) {
     case 'github':
+    case 'forgejo':
       return `${base}/actions`;
     case 'gitlab':
       return `${base}/-/pipelines`;
@@ -167,6 +178,7 @@ export function forgeBoardsUrl(forge: Forge): string | null {
       return base === null ? null : `${base}/-/boards`;
     }
     case 'bitbucket':
+    case 'forgejo':
       return null;
     case 'azure':
       return `https://${forge.host}/${forge.owner}/_boards`;

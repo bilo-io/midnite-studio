@@ -1,4 +1,4 @@
-import type { ForgeKind } from '@midnite/studio-shared';
+import { isLocalForgeHost, type ForgeKind } from '@midnite/studio-shared';
 
 import { runInShell } from './github/gh-shell';
 import { currentForgeFetch } from './http';
@@ -163,6 +163,24 @@ export async function azureWhoami(token: string): Promise<WhoamiResult | null> {
   };
 }
 
+/**
+ * Forgejo `GET /api/v1/user` — `Authorization: token <PAT>`. `host` may carry a port
+ * (the local forge, `127.0.0.1:3000`), and loopback speaks plain http. Exported so
+ * `forgejo/create-forgejo-adapter.ts` binds it as `ForgeAdapter.whoami`.
+ */
+export async function forgejoWhoami(host: string, token: string): Promise<WhoamiResult | null> {
+  const scheme = isLocalForgeHost(host) ? 'http' : 'https';
+  const row = await fetchJson(`${scheme}://${host}/api/v1/user`, { Authorization: `token ${token}` });
+  const login = row && asString(row['login']);
+  if (!row || !login) return null;
+  return {
+    login,
+    displayName: asString(row['full_name']) ?? login,
+    avatarUrl: sanitizeAvatarUrl(row['avatar_url']),
+    email: asString(row['email']),
+  };
+}
+
 /** Dispatch by kind. `github` is the one path that can validate with no
  *  token at all — see `forge-accounts.ts` for when that happens. */
 export async function whoami(
@@ -179,6 +197,8 @@ export async function whoami(
       return token ? bitbucketWhoami(token) : null;
     case 'azure':
       return token ? azureWhoami(token) : null;
+    case 'forgejo':
+      return token ? forgejoWhoami(host, token) : null;
     case 'unknown':
       return null;
   }

@@ -328,12 +328,13 @@ export const CONTAINER_RUNTIME_IDS = ['docker', 'orbstack'] as const;
 
 /** Forge → the catalogue CLI it uses; Bitbucket has no official CLI (`null`). Azure also needs the `azure-devops` extension. */
 export const FORGE_CLI_ITEM: Readonly<
-  Record<'github' | 'gitlab' | 'bitbucket' | 'azure', string | null>
+  Record<'github' | 'gitlab' | 'bitbucket' | 'azure' | 'forgejo', string | null>
 > = {
   github: 'gh',
   gitlab: 'glab',
   bitbucket: null,
   azure: 'az',
+  forgejo: null,
 };
 
 /** The oldest git the app's graph and worktree features are tested against. */

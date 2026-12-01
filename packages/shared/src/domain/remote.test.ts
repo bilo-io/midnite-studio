@@ -12,6 +12,7 @@ import {
   type Forge,
   type Remote,
 } from './remote';
+import { forgeAccountFromVaultKey, forgeAccountId, forgeAccountVaultKey } from './forge-account';
 
 const forge = (over: Partial<Forge> = {}): Forge => ({
   host: 'github.com',
@@ -179,5 +180,23 @@ describe('forgeBoardsUrl (Phase 90 Theme A)', () => {
         forge({ kind: 'azure', host: 'dev.azure.com', owner: 'org/proj', repo: 'svc' }),
       ),
     ).toBe('https://dev.azure.com/org/proj/_boards');
+  });
+});
+
+describe('forgejo remotes (Phase 119 F)', () => {
+  const forgejo = { host: '127.0.0.1', owner: 'bilo', repo: 'studio', kind: 'forgejo' } as const;
+
+  it('builds web urls over http for the loopback local forge and https elsewhere', () => {
+    expect(forgeProjectUrl(forgejo)).toBe('http://127.0.0.1/bilo/studio');
+    expect(forgeIssueUrl(forgejo, 7)).toBe('http://127.0.0.1/bilo/studio/issues/7');
+    expect(forgePullsUrl(forgejo)).toBe('http://127.0.0.1/bilo/studio/pulls');
+    expect(forgeProjectUrl({ ...forgejo, host: 'codeberg.org' })).toBe('https://codeberg.org/bilo/studio');
+  });
+
+  it('round-trips a host with a port through the account id and vault key', () => {
+    const id = forgeAccountId('forgejo', '127.0.0.1:3000', 'bilo');
+    expect(id).toBe('forgejo:127.0.0.1~3000:bilo');
+    expect(forgeAccountVaultKey('forgejo', '127.0.0.1:3000', 'bilo')).toBe(id);
+    expect(forgeAccountFromVaultKey(id)?.host).toBe('127.0.0.1:3000');
   });
 });

@@ -1,4 +1,4 @@
-import { SiBitbucket, SiGithub, SiGitlab } from 'react-icons/si';
+import { SiBitbucket, SiForgejo, SiGithub, SiGitlab } from 'react-icons/si';
 import { VscAzureDevops } from 'react-icons/vsc';
 
 import type { ForgeKind } from '@midnite/studio-shared';
@@ -35,6 +35,8 @@ export const PROVIDER_HOST: Record<SupportedKind, string> = {
   gitlab: 'gitlab.com',
   bitbucket: 'bitbucket.org',
   azure: 'dev.azure.com',
+  // The local forge's default listener; the host field is editable for any other Forgejo/Gitea.
+  forgejo: '127.0.0.1:3000',
 };
 
 export const PROVIDER_LABEL: Record<SupportedKind, string> = {
@@ -42,6 +44,7 @@ export const PROVIDER_LABEL: Record<SupportedKind, string> = {
   gitlab: 'GitLab',
   bitbucket: 'Bitbucket',
   azure: 'Azure DevOps',
+  forgejo: 'Forgejo',
 };
 
 /** Each provider's own logo, not a generic forge glyph — the same reasoning
@@ -56,6 +59,7 @@ export const PROVIDER_ICON: Record<SupportedKind, IconComponent> = {
   gitlab: SiGitlab,
   bitbucket: SiBitbucket,
   azure: VscAzureDevops,
+  forgejo: SiForgejo,
 };
 
 /**
@@ -82,6 +86,7 @@ export const PROVIDER_BRAND_COLOR: Record<SupportedKind, ForgeBrandColor> = {
   gitlab: { light: '#FC6D26', dark: '#FC6D26' },
   bitbucket: { light: '#0052CC', dark: '#0052CC' },
   azure: { light: '#0078D7', dark: '#0078D7' },
+  forgejo: { light: '#FB923C', dark: '#FB923C' },
 };
 
 /** The exact scopes each provider needs, spelled out — `projects-page.tsx`'s
@@ -94,9 +99,11 @@ export const PROVIDER_TOKEN_HINT: Record<SupportedKind, string> = {
     'A workspace API token, or an App Password, with repository read access (Personal settings ▸ App passwords).',
   azure:
     'A personal access token with Code (Read), Work Items (Read & Write) and Build (Read) scopes (User settings ▸ Personal access tokens).',
+  forgejo:
+    'A personal access token with read:repository, write:issue and read:user scopes (Settings ▸ Applications on your Forgejo or Gitea, including the local forge).',
 };
 
-const PROVIDER_KINDS: readonly SupportedKind[] = ['github', 'gitlab', 'bitbucket', 'azure'];
+const PROVIDER_KINDS: readonly SupportedKind[] = ['github', 'gitlab', 'bitbucket', 'azure', 'forgejo'];
 
 /** The picker's rows, in display order — what Studio's vault host hands the vault's add-account form. */
 export const FORGE_PROVIDERS: readonly VaultForgeProvider[] = PROVIDER_KINDS.map((kind) => ({

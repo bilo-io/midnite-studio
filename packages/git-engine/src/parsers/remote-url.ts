@@ -1,6 +1,14 @@
 import type { Forge, ForgeKind } from '@midnite/studio-shared';
 
 /**
+ * Extra knowledge a caller can hand the parser. `forgejoHosts` are hostnames
+ * (no port) the user configured as Forgejo/Gitea instances — an account's host,
+ * or the local forge's — so a self-hosted forge with an arbitrary name still
+ * resolves, without the parser guessing from the name alone.
+ */
+export type ParseRemoteOptions = { forgejoHosts?: readonly string[] };
+
+/**
  * Normalise a git remote URL into `{host, owner, repo, kind}`.
  *
  * Git accepts five syntaxes for the same remote and they do not share a grammar:
@@ -23,7 +31,7 @@ import type { Forge, ForgeKind } from '@midnite/studio-shared';
  * could not work out what this is" and "this is a forge we have no scheme for"
  * stay distinguishable — the latter comes back as `kind: 'unknown'`.
  */
-export function parseRemoteUrl(raw: string): Forge | null {
+export function parseRemoteUrl(raw: string, options: ParseRemoteOptions = {}): Forge | null {
   const url = raw.trim();
   if (url.length === 0) return null;
 
@@ -33,7 +41,7 @@ export function parseRemoteUrl(raw: string): Forge | null {
   const { host, path } = parts;
   if (host.length === 0) return null;
 
-  const kind = kindFor(host);
+  const kind = kindFor(host, options.forgejoHosts);
 
   let segments = path
     .split('/')
@@ -101,10 +109,26 @@ const CANONICAL: readonly (readonly [ForgeKind, string])[] = [
  * points back at that same host — a misclassification changes the path shape of
  * a link to a server they already clone from, not who receives it.
  */
-function kindFor(host: string): ForgeKind {
+function kindFor(host: string, forgejoHosts: readonly string[] = []): ForgeKind {
   // A trailing dot is a legal fully-qualified hostname and would defeat every
   // suffix comparison below.
   const lower = host.toLowerCase().replace(/\.$/, '');
+
+  // Forgejo: the local forge (loopback), Codeberg, a `forgejo.`/`gitea.` leading
+  // label, or a host the caller configured. Checked first so `127.0.0.1` never
+  // falls through to `unknown`.
+  if (
+    lower === 'localhost' ||
+    lower === '127.0.0.1' ||
+    lower === '::1' ||
+    lower === '[::1]' ||
+    lower === 'codeberg.org' ||
+    lower.startsWith('forgejo.') ||
+    lower.startsWith('gitea.') ||
+    forgejoHosts.some((h) => h.toLowerCase().replace(/\.$/, '') === lower)
+  ) {
+    return 'forgejo';
+  }
 
   for (const [kind, canonical] of CANONICAL) {
     if (lower === canonical || lower.endsWith(`.${canonical}`)) return kind;
