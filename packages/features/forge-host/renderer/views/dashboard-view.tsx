@@ -7,6 +7,7 @@ import type { ForgeHostImportResult, ForgeHostRunner, ForgeHostRunnersStatus, Fo
 import { confirmStopForge, removeRunnerWithConfirm } from '../confirms';
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 import { FORGE_HOST_VIEWS } from '../nav';
+import { LfsSummary } from './lfs-views';
 import { relativeTime } from './relative-time';
 
 const readStatus = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.status();
@@ -278,6 +279,11 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
               </span>
             ))}
           </Tile>
+          {data.lfs ? (
+            <Tile title="Git LFS" icon={LuHardDrive} testId="tile-lfs">
+              <LfsSummary lfs={data.lfs} />
+            </Tile>
+          ) : null}
         </div>
       ) : loading && !error ? (
         <p className="text-sm opacity-70">Loading…</p>

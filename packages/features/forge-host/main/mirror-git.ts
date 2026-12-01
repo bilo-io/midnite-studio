@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { execGit, writeQueue } from '@midnite/studio-git-engine';
 
+import { lfsAvailable, lfsMissingMessage, lfsPushAll, lfsUsesLfs, type LfsPushReport } from './lfs/lfs-git';
 import { isSafeRemoteUrl } from './mirror-layout';
 
 /** The git half of a mirror: clone, refresh, check, list and restore. Everything is argv, never a shell. */
@@ -106,9 +107,27 @@ export async function listRefs(bare: string): Promise<Record<string, string>> {
  * force-updates every ref and deletes any the mirror lacks (the Phase 119 Theme G runbook uses
  * per-ref leases for a live repo instead).
  */
-export async function restoreMirror(bare: string, targetUrl: string): Promise<GitStep> {
+export type RestoreOptions = {
+  /** Extra environment for the LFS push (a forge token as `http.extraHeader`). */
+  lfsEnv?: Record<string, string>;
+  /** Refuse the LFS push when the repo's LFS bytes exceed this (Midnite Git's per-repo cap). */
+  lfsMaxRepoBytes?: number | null;
+};
+
+/**
+ * `push --mirror` carries refs, never LFS objects (Phase 119 Theme I): for a repo with `filter=lfs` the restore
+ * then runs `git lfs push --all` to the same target and reports any object the mirror never fetched, by OID. A repo
+ * without LFS gets exactly the result it always did.
+ */
+export async function restoreMirror(bare: string, targetUrl: string, options: RestoreOptions = {}): Promise<GitStep & { lfs?: LfsPushReport }> {
   if (!isSafeRemoteUrl(targetUrl)) return { ok: false, message: 'unsafe restore target' };
   const result = await writeQueue.run(bare, () => execGit(bare, ['push', '--mirror', '--', targetUrl], { write: true }));
-  return result.exitCode === 0 ? { ok: true } : { ok: false, message: lastLine(result.stderr, 'git push --mirror failed.') };
+  if (result.exitCode !== 0) return { ok: false, message: lastLine(result.stderr, 'git push --mirror failed.') };
+  if (!(await lfsUsesLfs(bare))) return { ok: true };
+  if (!(await lfsAvailable(bare))) return { ok: false, message: 'Refs restored, but git-lfs is not installed, so the LFS objects were not sent. Install it and restore again.' };
+  const pushed = await lfsPushAll(bare, targetUrl, { env: options.lfsEnv, maxRepoBytes: options.lfsMaxRepoBytes });
+  if (!pushed.ok) return { ok: false, message: `Refs restored, but the LFS push failed: ${pushed.message}`, ...(pushed.report ? { lfs: pushed.report } : {}) };
+  if (pushed.report && pushed.report.missing.length > 0) return { ok: false, message: `Refs restored; ${lfsMissingMessage(pushed.report.missing)}`, lfs: pushed.report };
+  return { ok: true, ...(pushed.report ? { lfs: pushed.report } : {}) };
 }
 

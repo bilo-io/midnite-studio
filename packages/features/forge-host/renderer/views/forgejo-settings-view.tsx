@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 
-import { FORGE_HOST_START_MODES, type ForgeHostSettings, type ForgeHostStartMode } from '@midnite/studio-shared';
+import { FORGE_HOST_START_MODES, type ForgeHostLfsLimits, type ForgeHostSettings, type ForgeHostStartMode } from '@midnite/studio-shared';
 
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
+import { LfsLimitsSection } from './lfs-views';
 
 const readSettings = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.settings();
 
@@ -42,6 +43,21 @@ export function ForgejoSettingsView() {
     }
   };
 
+  const saveLfs = async (lfs: ForgeHostLfsLimits): Promise<void> => {
+    if (!draft) return;
+    const previous = draft;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      setDraft(unwrap(await forgeHostBridge()?.saveSettings({ settings: { ...previous, lfs } })));
+    } catch (e) {
+      setDraft(previous);
+      setSaveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col gap-4 overflow-auto p-6" data-testid="git-settings">
       <h2 className="text-lg font-semibold">Midnite Git</h2>
@@ -51,6 +67,7 @@ export function ForgejoSettingsView() {
         </p>
       ) : null}
       {draft ? (
+        <>
         <fieldset className="flex flex-col gap-2" disabled={saving}>
           <legend className="mb-1 text-sm font-semibold">Start the local forge</legend>
           {FORGE_HOST_START_MODES.map((mode) => (
@@ -64,6 +81,8 @@ export function ForgejoSettingsView() {
           ))}
           <p className="text-xs opacity-70">Studio and Midnite Git share this setting.</p>
         </fieldset>
+        <LfsLimitsSection key={JSON.stringify(draft.lfs ?? null)} limits={draft.lfs} onSave={(lfs) => void saveLfs(lfs)} disabled={saving} />
+        </>
       ) : loading && !error ? (
         <p className="text-sm opacity-70">Loading…</p>
       ) : null}

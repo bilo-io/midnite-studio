@@ -54,11 +54,19 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
   const port = DEFAULT_FORGE_PORT;
   let runner: RunnerSupervisor | null = null;
   const follow = forgejoRunnerFollower((status) => runner?.syncWithForge(status));
-  const supervisor = createForgejoSupervisor({ exec: options.exec, vault: options.vault, port, log: options.log, onStatus: follow });
+  const settingsStore = forgejoSettingsStore(defaultForgejoSettingsFile(options.home));
+  const supervisor = createForgejoSupervisor({
+    exec: options.exec,
+    vault: options.vault,
+    port,
+    log: options.log,
+    onStatus: follow,
+    lfsMaxFileBytes: async () => (await settingsStore.load()).lfs?.maxFileBytes ?? null,
+  });
   runner = createRunnerSupervisor({ exec: options.exec, vault: options.vault, forgeStatus: () => supervisor.status(), port, log: options.log });
   const lifecycle = createForgejoLifecycle({
     supervisor,
-    settings: forgejoSettingsStore(defaultForgejoSettingsFile(options.home)),
+    settings: settingsStore,
     exec: options.exec,
     log: options.log,
   });
@@ -82,6 +90,7 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
           home: options.home,
           keys,
           adminLogin: FORGE_ADMIN_LOGIN,
+          lfsMaxRepoBytes: async () => (await settingsStore.load()).lfs?.maxRepoBytes ?? null,
           forge: async () => {
             const url = lifecycle.url();
             if (url === null) return null;

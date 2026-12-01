@@ -113,8 +113,8 @@ describe('Forgejo supervisor', () => {
   it('never puts a secret or the token in an argument vector or a log line', async () => {
     const { supervisor, calls, vault, lines } = setup();
     await supervisor.start();
-    const secrets = [...vault.entries.values()];
-    expect(secrets.length).toBe(4);
+    const secrets = [...vault.entries.values()]; // 3 forge keys + the LFS JWT secret (Theme I) + the admin token
+    expect(secrets.length).toBe(5);
     const argv = calls.map((c) => c.args.join(' ')).join('\n');
     for (const s of secrets) {
       expect(argv).not.toContain(s);
@@ -124,6 +124,15 @@ describe('Forgejo supervisor', () => {
     expect(JSON.stringify(calls.find((c) => c.args[0] === 'run')?.options?.env)).toContain(
       vault.entries.get('forge-host:forgejo.secret-key'),
     );
+  });
+
+  it('starts the LFS server with its JWT secret from the vault', async () => {
+    const { supervisor, calls, vault } = setup();
+    await supervisor.start();
+    const env = calls.find((c) => c.args[0] === 'run')?.options?.env as Record<string, string> | undefined;
+    expect(env?.['FORGEJO__server__LFS_START_SERVER']).toBe('true');
+    expect(env?.['FORGEJO__server__LFS_JWT_SECRET']).toBe(vault.entries.get('forge-host:forgejo.lfs-jwt-secret'));
+    expect(env?.['FORGEJO__server__LFS_MAX_FILE_SIZE']).toBeUndefined();
   });
 
   it('skips the admin bootstrap once the account token is in the vault', async () => {

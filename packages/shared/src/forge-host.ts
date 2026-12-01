@@ -55,8 +55,20 @@ export const ForgeHostStartModeSchema = z.enum(FORGE_HOST_START_MODES);
 export type ForgeHostStartMode = z.infer<typeof ForgeHostStartModeSchema>;
 
 /** Midnite Git's host settings, shared by Studio and the git app (one forge per Mac). Later themes add fields. */
+/**
+ * Git LFS limits (Phase 119 Theme I). There is no quota by default: an absent or null cap means unlimited. The
+ * per-file cap is Forgejo's `LFS_MAX_FILE_SIZE` (applied when the forge next starts); the per-repo cap is checked by
+ * Midnite Git before it pushes a repo's LFS content to the forge.
+ */
+export const ForgeHostLfsLimitsSchema = z.object({
+  maxFileBytes: z.number().int().positive().nullable().optional(),
+  maxRepoBytes: z.number().int().positive().nullable().optional(),
+});
+export type ForgeHostLfsLimits = z.infer<typeof ForgeHostLfsLimitsSchema>;
+
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
+  lfs: ForgeHostLfsLimitsSchema.optional(),
 });
 export type ForgeHostSettings = z.infer<typeof ForgeHostSettingsSchema>;
 
@@ -159,12 +171,31 @@ export const ForgeHostStorageRootSchema = z.object({
   truncated: z.boolean(),
 });
 
+/** LFS usage per mirrored repo, from the manifests' recorded OIDs (Phase 119 Theme I). Shown only when a repo uses LFS or a cap is set. */
+export const ForgeHostLfsStatusSchema = z.object({
+  repos: z.array(
+    z.object({
+      key: z.string(),
+      objects: z.number().int().nonnegative(),
+      bytes: z.number().int().nonnegative(),
+      /** `true` when `bytes` is over the per-repo cap. */
+      overCap: z.boolean(),
+    }),
+  ),
+  totalBytes: z.number().int().nonnegative(),
+  /** The caps in force (`null`: no cap, the default). */
+  maxFileBytes: z.number().int().positive().nullable(),
+  maxRepoBytes: z.number().int().positive().nullable(),
+});
+export type ForgeHostLfsStatus = z.infer<typeof ForgeHostLfsStatusSchema>;
+
 export const ForgeHostStatusSchema = z.object({
   runtime: ForgeHostRuntimeStatusSchema,
   forge: ForgeHostForgeStatusSchema,
   runners: ForgeHostRunnersStatusSchema,
   mirrors: ForgeHostMirrorsStatusSchema,
   storage: z.object({ roots: z.array(ForgeHostStorageRootSchema) }),
+  lfs: ForgeHostLfsStatusSchema.optional(),
 });
 export type ForgeHostStatus = z.infer<typeof ForgeHostStatusSchema>;
 
