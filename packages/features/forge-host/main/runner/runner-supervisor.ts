@@ -178,7 +178,10 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     stop: () => serialise(() => guard(doStop)),
 
     syncWithForge(forge) {
-      if (forge.state === 'running') void serialise(() => guard(doStart));
+      // The forge reports every state change; a runner that is up, or one this runtime cannot run, is left alone.
+      if (forge.state === 'running') {
+        if (status.state !== 'running' && status.state !== 'starting' && status.state !== 'unsupported') void serialise(() => guard(doStart));
+      }
       else if (forge.state === 'stopping' || forge.state === 'stopped' || forge.state === 'failed')
         if (status.state === 'running' || status.state === 'starting') void serialise(() => guard(doStop));
     },
@@ -210,7 +213,10 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
           // The local runner's registration is now void: stop its container and forget the file, so the
           // next start registers afresh instead of dialling the forge with a runner it no longer knows.
           if (target?.name === RUNNER_NAME) {
-            if (runtime && (await runtime.state(RUNNER_CONTAINER_NAME)) !== 'absent') await runtime.stop(RUNNER_CONTAINER_NAME);
+            // After an app restart this supervisor holds no runtime yet: take the forge's own.
+            const kind = options.forgeStatus().runtime?.selected;
+            const rt = runtime ?? (kind ? runtimeFor(kind, options.exec) : null);
+            if (rt && (await rt.state(RUNNER_CONTAINER_NAME)) !== 'absent') await rt.stop(RUNNER_CONTAINER_NAME);
             await removeFile(runnerRegistrationFile(root));
             set('stopped');
           }

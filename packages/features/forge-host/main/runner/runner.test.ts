@@ -176,7 +176,7 @@ describe('runner supervisor', () => {
   });
   it('removes the local runner: deletes it from the forge, stops the container, forgets the registration', async () => {
     const { sup, rt, api, files } = setup({ registered: true, runners: [{ id: 7, name: 'midnite-local', online: true }] });
-    await sup.start();
+    await rt.rt.run({} as ContainerSpec); // a runner container left running by a previous launch
     expect(await sup.remove(7)).toEqual({ ok: true, value: undefined });
     expect(api.deleteRunner).toHaveBeenCalledWith(7);
     expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);
