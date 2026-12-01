@@ -33,6 +33,8 @@ import type {
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import { useReviewsStore } from '../stores/reviews-store';
+
 
 /*
   The forge's renderer data layer (Phase 113 Theme O): the query keys and the
@@ -132,12 +134,12 @@ export const forgeKeys = {
    * Three keys rather than one, because they are three fetches: a reader who
    * only ever opens the Files tab should never pay for the conversation.
    */
-  forgePullDetail: (repoId: string, number: number) =>
-    ['repos', repoId, 'forge', 'pull-detail', number] as const,
-  forgePullFiles: (repoId: string, number: number) =>
-    ['repos', repoId, 'forge', 'pull-files', number] as const,
-  forgePullComments: (repoId: string, number: number) =>
-    ['repos', repoId, 'forge', 'pull-comments', number] as const,
+  forgePullDetail: (repoId: string, number: number, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'pull-detail', number, forgeHost ?? ''] as const,
+  forgePullFiles: (repoId: string, number: number, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'pull-files', number, forgeHost ?? ''] as const,
+  forgePullComments: (repoId: string, number: number, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'pull-comments', number, forgeHost ?? ''] as const,
   /**
    * One PR's inline threads.
    *
@@ -146,8 +148,8 @@ export const forgeKeys = {
    * would make either tab's fetch serve the other's payload. It is the key a
    * successful comment, reply or resolve invalidates.
    */
-  forgePullThreads: (repoId: string, number: number) =>
-    ['repos', repoId, 'forge', 'pull-threads', number] as const,
+  forgePullThreads: (repoId: string, number: number, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'pull-threads', number, forgeHost ?? ''] as const,
   /** Whether `gh` is installed and signed in. Not repo-scoped — it is machine state. */
   forgeCli: ['forge', 'cli'] as const,
   /** The account registry (Phase 90 Theme B). Not repo-scoped — an account
@@ -394,6 +396,16 @@ export function useForgePulls(
   });
 }
 
+/** The forge of the pull request the Reviews view has selected, when it is not the primary one. */
+export function useSelectedForgeHost(repoId: string | null): string | undefined {
+  return useReviewsStore((s) => (repoId === null ? undefined : s.selectedForgeHost[repoId]));
+}
+
+/** `{ forgeHost }` for a request, or nothing — a request with no host means the primary forge. */
+function forgeHostArg(forgeHost: string | undefined | null): { forgeHost?: string } {
+  return forgeHost ? { forgeHost } : {};
+}
+
 /**
  * One PR's metadata, fetched when it is opened and never for a list.
  *
@@ -402,12 +414,13 @@ export function useForgePulls(
  * user's rate limit.
  */
 export function useForgePullDetail(repoId: string | null, number: number | null, enabled = true) {
+  const forgeHost = useSelectedForgeHost(repoId);
   return useQuery<ForgePullDetailResult>({
-    queryKey: forgeKeys.forgePullDetail(repoId ?? '', number ?? 0),
+    queryKey: forgeKeys.forgePullDetail(repoId ?? '', number ?? 0, forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || number === null) return EMPTY_PULL_DETAIL;
-      return api.forge.pullDetail({ repoId, number });
+      return api.forge.pullDetail({ repoId, ...forgeHostArg(forgeHost), number });
     },
     enabled: enabled && repoId !== null && number !== null,
     staleTime: FORGE_STALE_MS,
@@ -421,12 +434,13 @@ export function useForgePullDetail(repoId: string | null, number: number | null,
  * a reader who opens a PR straight onto Conversation never fetches its patch.
  */
 export function useForgePullFiles(repoId: string | null, number: number | null, enabled: boolean) {
+  const forgeHost = useSelectedForgeHost(repoId);
   return useQuery<ForgePullFilesResult>({
-    queryKey: forgeKeys.forgePullFiles(repoId ?? '', number ?? 0),
+    queryKey: forgeKeys.forgePullFiles(repoId ?? '', number ?? 0, forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || number === null) return EMPTY_PULL_FILES;
-      return api.forge.pullFiles({ repoId, number });
+      return api.forge.pullFiles({ repoId, ...forgeHostArg(forgeHost), number });
     },
     enabled: enabled && repoId !== null && number !== null,
     staleTime: FORGE_STALE_MS,
@@ -439,12 +453,13 @@ export function useForgePullComments(
   number: number | null,
   enabled: boolean,
 ) {
+  const forgeHost = useSelectedForgeHost(repoId);
   return useQuery<ForgePullCommentsResult>({
-    queryKey: forgeKeys.forgePullComments(repoId ?? '', number ?? 0),
+    queryKey: forgeKeys.forgePullComments(repoId ?? '', number ?? 0, forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || number === null) return EMPTY_PULL_COMMENTS;
-      return api.forge.pullComments({ repoId, number });
+      return api.forge.pullComments({ repoId, ...forgeHostArg(forgeHost), number });
     },
     enabled: enabled && repoId !== null && number !== null,
     staleTime: FORGE_STALE_MS,
@@ -463,12 +478,13 @@ export function useForgePullThreads(
   number: number | null,
   enabled: boolean,
 ) {
+  const forgeHost = useSelectedForgeHost(repoId);
   return useQuery<ForgePullThreadsResult>({
-    queryKey: forgeKeys.forgePullThreads(repoId ?? '', number ?? 0),
+    queryKey: forgeKeys.forgePullThreads(repoId ?? '', number ?? 0, forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || number === null) return EMPTY_PULL_THREADS;
-      return api.forge.pullThreads({ repoId, number });
+      return api.forge.pullThreads({ repoId, ...forgeHostArg(forgeHost), number });
     },
     enabled: enabled && repoId !== null && number !== null,
     staleTime: FORGE_STALE_MS,
@@ -490,6 +506,7 @@ export function useForgePullThreads(
 
 /** Start a new inline thread on a line of a PR's diff. */
 export function useAddReviewComment(repoId: string | null, number: number | null) {
+  const forgeHost = useSelectedForgeHost(repoId);
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -501,31 +518,33 @@ export function useAddReviewComment(repoId: string | null, number: number | null
     }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.reviewComment({ repoId, number, side: 'RIGHT', ...input });
+      return api.forge.reviewComment({ repoId, ...forgeHostArg(forgeHost), number, side: 'RIGHT', ...input });
     },
     onSuccess: (result) => {
-      if (result.ok) invalidateThreads(client, repoId, number);
+      if (result.ok) invalidateThreads(client, repoId, number, forgeHost);
     },
   });
 }
 
 /** Reply into an existing inline thread, keyed by a comment's REST id. */
 export function useReplyToReviewComment(repoId: string | null, number: number | null) {
+  const forgeHost = useSelectedForgeHost(repoId);
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: { commentId: string; body: string }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.reviewReply({ repoId, number, ...input });
+      return api.forge.reviewReply({ repoId, ...forgeHostArg(forgeHost), number, ...input });
     },
     onSuccess: (result) => {
-      if (result.ok) invalidateThreads(client, repoId, number);
+      if (result.ok) invalidateThreads(client, repoId, number, forgeHost);
     },
   });
 }
 
 /** Mark an inline thread resolved, or reopen it. */
 export function useSetThreadResolved(repoId: string | null, number: number | null) {
+  const forgeHost = useSelectedForgeHost(repoId);
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -534,17 +553,17 @@ export function useSetThreadResolved(repoId: string | null, number: number | nul
     }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId) return NO_FORGE_WRITE;
-      return api.forge.resolveThread({ repoId, ...input });
+      return api.forge.resolveThread({ repoId, ...forgeHostArg(forgeHost), ...input });
     },
     onSuccess: (result) => {
-      if (result.ok) invalidateThreads(client, repoId, number);
+      if (result.ok) invalidateThreads(client, repoId, number, forgeHost);
     },
   });
 }
 
-export function invalidateThreads(client: QueryClient, repoId: string | null, number: number | null): void {
+export function invalidateThreads(client: QueryClient, repoId: string | null, number: number | null, forgeHost?: string | null): void {
   if (!repoId || number === null) return;
-  void client.invalidateQueries({ queryKey: forgeKeys.forgePullThreads(repoId, number) });
+  void client.invalidateQueries({ queryKey: forgeKeys.forgePullThreads(repoId, number, forgeHost) });
 }
 
 /*
@@ -576,10 +595,11 @@ export function invalidatePullState(
   client: QueryClient,
   repoId: string | null,
   number: number | null,
+  forgeHost?: string | null,
 ): void {
   if (!repoId) return;
   if (number !== null) {
-    void client.invalidateQueries({ queryKey: forgeKeys.forgePullDetail(repoId, number) });
+    void client.invalidateQueries({ queryKey: forgeKeys.forgePullDetail(repoId, number, forgeHost) });
   }
   /*
     Prefix-matched, not exact.
@@ -594,6 +614,7 @@ export function invalidatePullState(
 
 /** Submit a review: approve, request changes, or comment. */
 export function useReviewPull(repoId: string | null, number: number | null) {
+  const forgeHost = useSelectedForgeHost(repoId);
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
@@ -602,10 +623,10 @@ export function useReviewPull(repoId: string | null, number: number | null) {
     }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.pullReview({ repoId, number, ...input });
+      return api.forge.pullReview({ repoId, ...forgeHostArg(forgeHost), number, ...input });
     },
     onSuccess: (result) => {
-      if (result.ok) invalidatePullState(client, repoId, number);
+      if (result.ok) invalidatePullState(client, repoId, number, forgeHost);
     },
   });
 }
@@ -618,61 +639,65 @@ export function useReviewPull(repoId: string | null, number: number | null) {
  * pill is the same as it was.
  */
 export function useCommentPull(repoId: string | null, number: number | null) {
+  const forgeHost = useSelectedForgeHost(repoId);
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: { body: string }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.pullComment({ repoId, number, ...input });
+      return api.forge.pullComment({ repoId, ...forgeHostArg(forgeHost), number, ...input });
     },
     onSuccess: (result) => {
       if (!result.ok || !repoId || number === null) return;
-      void client.invalidateQueries({ queryKey: forgeKeys.forgePullComments(repoId, number) });
+      void client.invalidateQueries({ queryKey: forgeKeys.forgePullComments(repoId, number, forgeHost) });
     },
   });
 }
 
 /** Merge the pull request. The dialog confirms before this is reached. */
 export function useMergePull(repoId: string | null, number: number | null) {
+  const forgeHost = useSelectedForgeHost(repoId);
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: { method: ForgeMergeMethod }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.pullMerge({ repoId, number, ...input });
+      return api.forge.pullMerge({ repoId, ...forgeHostArg(forgeHost), number, ...input });
     },
     onSuccess: (result) => {
-      if (result.ok) invalidatePullState(client, repoId, number);
+      if (result.ok) invalidatePullState(client, repoId, number, forgeHost);
     },
   });
 }
 
 /** Ask one or more logins for a review — the same call re-asks an existing one. */
 export function useRequestReview(repoId: string | null, number: number | null) {
+  const forgeHost = useSelectedForgeHost(repoId);
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: { reviewers: string[] }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.pullRequestReview({ repoId, number, ...input });
+      return api.forge.pullRequestReview({ repoId, ...forgeHostArg(forgeHost), number, ...input });
     },
     onSuccess: (result) => {
-      if (result.ok) invalidatePullState(client, repoId, number);
+      if (result.ok) invalidatePullState(client, repoId, number, forgeHost);
     },
   });
 }
 
 /** Take a draft pull request out of draft. */
 export function useMarkPullReady(repoId: string | null, number: number | null) {
+  const forgeHost = useSelectedForgeHost(repoId);
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.pullReady({ repoId, number });
+      return api.forge.pullReady({ repoId, ...forgeHostArg(forgeHost), number });
     },
     onSuccess: (result) => {
-      if (result.ok) invalidatePullState(client, repoId, number);
+      if (result.ok) invalidatePullState(client, repoId, number, forgeHost);
     },
   });
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { FileDiffSchema } from './diff';
+import { ForgeKindSchema } from './remote';
 
 /**
  * What a forge's CI and review surfaces have to say about a repository.
@@ -68,6 +69,15 @@ export const ForgeRunConclusionSchema = z.enum([
 ]);
 export type ForgeRunConclusion = z.infer<typeof ForgeRunConclusionSchema>;
 
+/**
+ * Which forge a listed item lives on (Phase 119 Theme F). Set by the main process only when a
+ * repository has more than one forge (an `origin` on GitHub and a `midnite` remote on the local one);
+ * absent — so every older payload and fixture parses and compares unchanged — means "the repository's
+ * one forge". `host` is also what a follow-up request sends back as `forgeHost` to reach that forge.
+ */
+export const ForgeOriginSchema = z.object({ kind: ForgeKindSchema, host: z.string().min(1) });
+export type ForgeOrigin = z.infer<typeof ForgeOriginSchema>;
+
 /** One workflow run. */
 export const ForgeRunSchema = z.object({
   /** The forge's own id, as a string — GitHub's run ids exceed 2^53 on busy orgs. */
@@ -115,6 +125,8 @@ export const ForgeRunSchema = z.object({
   /** The run's number within its workflow, and the attempt within the run. */
   number: z.number().int().nullable().default(null),
   attempt: z.number().int().nullable().default(null),
+  /** Which forge it ran on, when the repository has two. */
+  forge: ForgeOriginSchema.optional(),
 });
 export type ForgeRun = z.infer<typeof ForgeRunSchema>;
 
@@ -163,6 +175,8 @@ export type ForgeChecksRollup = z.infer<typeof ForgeChecksRollupSchema>;
 
 /** One pull request. */
 export const ForgePullSchema = z.object({
+  /** Which forge it lives on, when the repository has two (see `ForgeOriginSchema`). */
+  forge: ForgeOriginSchema.optional(),
   /**
    * The GraphQL global node id — `gh pr list/view --json id` — never the
    * plain `number` above. `addItemToProject`'s `contentId` (Phase 50 Theme E)
@@ -308,6 +322,8 @@ export type ForgeMilestone = z.infer<typeof ForgeMilestoneSchema>;
 
 /** One issue. */
 export const ForgeIssueSchema = z.object({
+  /** Which forge it lives on, when the repository has two (see `ForgeOriginSchema`). */
+  forge: ForgeOriginSchema.optional(),
   /**
    * The GraphQL global node id — `gh issue list/view --json id` — never the
    * plain `number` below. Same shape and same reason as `ForgePullSchema.id`:

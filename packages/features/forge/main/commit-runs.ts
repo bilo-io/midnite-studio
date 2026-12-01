@@ -3,6 +3,7 @@ import {
   type Forge,
   type ForgeCliStatus,
   type ForgeCommitRunsResult,
+  type ForgeOrigin,
   type ForgeRun,
 } from '@midnite/studio-shared';
 
@@ -208,4 +209,63 @@ export function createCommitRunsService(deps: CommitRunsDeps): CommitRunsService
       recent.clear();
     },
   };
+}
+
+export type MultiForgeCommitRunsDeps = {
+  /** Every forge of the repository with its adapter, primary first (`repo-forge.ts`'s `resolveAdapters`). */
+  resolveAll: (repoId: string) => Promise<{ forge: Forge; adapter: ForgeAdapter; origin: ForgeOrigin | null }[]>;
+  noForge: () => ForgeCliStatus;
+  now?: () => number;
+};
+
+/**
+ * The CI column for a repository with more than one forge (Phase 119 Theme F: `origin` on GitHub plus
+ * the local forge). One {@link createCommitRunsService} per forge, so each keeps its own recent listing
+ * and cache; a sha's runs are the union, every run tagged with the forge it ran on. A forge that is
+ * down (the local container stopped) does not blank the other's verdicts: the answer carries an
+ * `error` only when every forge failed. One forge behaves exactly as the plain service does.
+ */
+export function createMultiForgeCommitRuns(deps: MultiForgeCommitRunsDeps): CommitRunsService {
+  const services = new Map<string, CommitRunsService>();
+
+  const serviceFor = (repoId: string, entry: { forge: Forge; adapter: ForgeAdapter }): CommitRunsService => {
+    const key = `${repoId}|${entry.forge.host}|${entry.forge.owner}/${entry.forge.repo}`;
+    let service = services.get(key);
+    if (!service) {
+      service = createCommitRunsService({
+        resolve: async () => entry,
+        noForge: deps.noForge,
+        ...(deps.now ? { now: deps.now } : {}),
+      });
+      services.set(key, service);
+    }
+    return service;
+  };
+
+  async function lookup(repoId: string, shas: readonly string[]): Promise<ForgeCommitRunsResult> {
+    let entries: Awaited<ReturnType<MultiForgeCommitRunsDeps['resolveAll']>>;
+    try {
+      entries = await deps.resolveAll(repoId);
+    } catch (error) {
+      return { cli: deps.noForge(), runs: {}, error: message(error) };
+    }
+    if (entries.length === 0) return { cli: deps.noForge(), runs: {}, error: null };
+    const results = await Promise.all(entries.map((entry) => serviceFor(repoId, entry).lookup(repoId, shas)));
+    const [only] = results;
+    if (results.length === 1 && only) return only;
+
+    const runs: Record<string, ForgeRun[]> = {};
+    results.forEach((result, index) => {
+      const origin = entries[index]?.origin ?? null;
+      for (const [sha, list] of Object.entries(result.runs)) {
+        (runs[sha] ??= []).push(...list.map((run) => (origin ? { ...run, forge: origin } : run)));
+      }
+    });
+    const healthy = results.filter((result) => result.error === null && result.cli.reason === 'ready');
+    const cli = (healthy[0] ?? results[0])?.cli ?? deps.noForge();
+    const error = healthy.length > 0 ? null : (results.find((result) => result.error !== null)?.error ?? null);
+    return { cli, runs, error };
+  }
+
+  return { lookup, clear: () => services.forEach((service) => service.clear()) };
 }
