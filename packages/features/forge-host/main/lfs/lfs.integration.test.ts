@@ -14,6 +14,7 @@ import { mirrorPaths } from '../mirror-layout';
 import { readManifest } from '../mirror-manifest';
 import type { MetadataSource } from '../mirror-metadata';
 import { refreshMirror } from '../mirror-refresh';
+import { failoverRestoreToUrl } from '../failover-restore';
 import { forgejoLfsPushMirror, importMirrorToForgejo } from '../forgejo-import';
 import { lfsAvailable, lfsListObjects, lfsMissingOids, lfsObjectPath, lfsPushAll, lfsUsesLfs, lfsVerifyObjects } from './lfs-git';
 import { lfsUsage } from './lfs-usage';
@@ -125,6 +126,22 @@ describe(`LFS mirrors${haveLfs ? '' : ' (skipped: git-lfs is not installed)'}`, 
     expect(await listRefs(target)).toEqual(await listRefs(bare));
     const listed = await lfsListObjects(bare);
     expect(listed.ok && lfsMissingOids(listed.objects)).toEqual([made.oid]);
+  });
+
+  lfsIt('the guided failover restore (heads and tags mode) also sends LFS content and reports a missing OID', async () => {
+    const made = await lfsUpstream();
+    upstream = made.repo;
+    await refreshMirror({ root, repo, url: upstream.path });
+    const { bare } = mirrorPaths(root, repo);
+    const target = join(root, 'failover.git');
+    await execGit(root, ['init', '--bare', '--', target], { write: true, throwOnError: true });
+    expect(await failoverRestoreToUrl({ key: 'k', bare, url: target, mode: 'heads-tags' })).toMatchObject({ ok: true });
+    expect(existsSync(lfsObjectPath(target, made.oid))).toBe(true);
+    const empty = join(root, 'failover2.git');
+    await execGit(root, ['init', '--bare', '--', empty], { write: true, throwOnError: true });
+    await rename(lfsObjectPath(bare, made.oid), join(root, 'saved.obj'));
+    const lost = await failoverRestoreToUrl({ key: 'k', bare, url: empty, mode: 'heads-tags' });
+    expect(lost.ok === false && lost.message).toContain(made.oid.slice(0, 12));
   });
 
   lfsIt('a per-repo cap refuses the LFS push before anything is sent', async () => {

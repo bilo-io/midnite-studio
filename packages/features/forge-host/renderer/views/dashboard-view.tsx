@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { LuBox, LuCopy, LuHardDrive, LuPlay, LuServer, LuTrash2 } from 'react-icons/lu';
+import { LuBox, LuCopy, LuHardDrive, LuPlay, LuServer, LuShieldCheck, LuTrash2 } from 'react-icons/lu';
 
 import { formatBytes, useFrameChrome } from '@midnite/studio-frame';
-import type { ForgeHostImportResult, ForgeHostRunner, ForgeHostRunnersStatus, ForgeHostStatus } from '@midnite/studio-shared';
+import type { ForgeHostDrillStatus, ForgeHostImportResult, ForgeHostRunner, ForgeHostRunnersStatus, ForgeHostStatus } from '@midnite/studio-shared';
 
 import { confirmStopForge, removeRunnerWithConfirm } from '../confirms';
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 import { FORGE_HOST_VIEWS } from '../nav';
 import { LfsSummary } from './lfs-views';
+import { FailoverFlow } from './failover-flow';
 import { relativeTime } from './relative-time';
 
 const readStatus = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.status();
@@ -130,12 +131,12 @@ function ForgeSummary({ forge, reload }: { forge: ForgeHostStatus['forge']; relo
       );
       actions = (
         <>
-          <button type="button" className={smallButton} onClick={() => void importAll()} disabled={busy}>
-            Import mirrors
-          </button>
-          <button type="button" className={smallButton} onClick={() => void stop()} disabled={busy}>
-            Stop
-          </button>
+            <button type="button" className={smallButton} onClick={() => void importAll()} disabled={busy}>
+              Import mirrors
+            </button>
+            <button type="button" className={smallButton} onClick={() => void stop()} disabled={busy}>
+              Stop
+            </button>
         </>
       );
       break;
@@ -238,6 +239,54 @@ function MirrorsSummary({ mirrors }: { mirrors: ForgeHostStatus['mirrors'] }) {
   );
 }
 
+/** The restore drill's tile body (Theme G): cadence, last run, and each failing mirror with what failed. */
+function DrillSummary({ drill, reload }: { drill: ForgeHostDrillStatus; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      unwrap(await forgeHostBridge()?.drillRun());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+      reload();
+    }
+  };
+  const failed = drill.results.filter((r) => !r.ok);
+  return (
+    <span className="flex flex-col gap-2">
+      <span>
+        {drill.lastRunAt === null
+          ? 'Not run yet.'
+          : failed.length === 0
+            ? `Passed on all ${drill.results.length} mirror${drill.results.length === 1 ? '' : 's'}, ${relativeTime(drill.lastRunAt)}.`
+            : `${failed.length} of ${drill.results.length} failed, ${relativeTime(drill.lastRunAt)}.`}
+        <span className="block opacity-70">
+          {drill.cadence === 'off' ? 'Scheduled drills are off.' : `Runs ${drill.cadence}${drill.nextDueAt ? `, next ${relativeTime(drill.nextDueAt)}` : ''}.`}
+        </span>
+      </span>
+      {failed.map((r) => (
+        <span key={r.key} className="text-destructive" data-testid="drill-failure">
+          {r.key}: {r.problems.join('; ')}
+        </span>
+      ))}
+      {error ? (
+        <span role="alert" className="text-destructive">
+          {error}
+        </span>
+      ) : null}
+      <span>
+        <button type="button" className={smallButton} onClick={() => void run()} disabled={busy || drill.running}>
+          {busy || drill.running ? 'Running…' : 'Run drill now'}
+        </button>
+      </span>
+    </span>
+  );
+}
+
 /**
  * Midnite Git's host dashboard (Phase 119 Theme C): one screen over the runtime, the forge, runners, mirrors
  * and storage. Rows whose theme has not landed say so instead of pretending; the mirrors tile opens the picker.
@@ -258,6 +307,7 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
         </p>
       ) : null}
       {data ? (
+        <>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <Tile title="Container runtime" icon={LuBox} testId="tile-runtime">
             <RuntimeSummary runtime={data.runtime} />
@@ -272,6 +322,11 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
           <Tile title="Mirrors" icon={LuCopy} testId="tile-mirrors" onOpen={onView ? () => onView(FORGE_HOST_VIEWS.mirrors) : undefined}>
             <MirrorsSummary mirrors={data.mirrors} />
           </Tile>
+          {data.drill ? (
+            <Tile title="Restore drill" icon={LuShieldCheck} testId="tile-drill">
+              <DrillSummary drill={data.drill} reload={reload} />
+            </Tile>
+          ) : null}
           <Tile title="Storage" icon={LuHardDrive} testId="tile-storage">
             {data.storage.roots.map((root) => (
               <span key={root.path} className="block">
@@ -285,6 +340,8 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
             </Tile>
           ) : null}
         </div>
+        <FailoverFlow status={data} reload={reload} />
+        </>
       ) : loading && !error ? (
         <p className="text-sm opacity-70">Loading…</p>
       ) : null}

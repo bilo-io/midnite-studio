@@ -8,6 +8,7 @@ import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
 import type { ForgeHostBridge, ForgeHostPickerRow, ForgeHostStatus } from '@midnite/studio-shared';
 
 import { ForgeHostDashboard } from './dashboard-view';
+import { ForgejoSettingsView } from './forgejo-settings-view';
 import { MirrorPickerView } from './mirror-picker-view';
 import { relativeTime } from './relative-time';
 
@@ -92,6 +93,98 @@ const row = (repo: string, extra: Partial<ForgeHostPickerRow> = {}): ForgeHostPi
   selected: false,
   private: false,
   ...extra,
+});
+
+const drill = (over: Partial<NonNullable<ForgeHostStatus['drill']>> = {}): NonNullable<ForgeHostStatus['drill']> => ({
+  cadence: 'monthly',
+  lastRunAt: new Date().toISOString(),
+  running: false,
+  nextDueAt: null,
+  results: [],
+  ...over,
+});
+
+describe('restore drill tile', () => {
+  it('is absent when the host runs no drill', async () => {
+    renderWith({ status: async () => ({ ok: true, value: status() }) }, <ForgeHostDashboard />);
+    await screen.findByTestId('tile-mirrors');
+    expect(screen.queryByTestId('tile-drill')).toBeNull();
+  });
+
+  it('reports a pass, names each failing mirror with its problem, and runs the drill on demand', async () => {
+    const results = [
+      { key: 'github.com/a/ok', ok: true, at: 'x', problems: [] },
+      { key: 'github.com/a/bad', ok: false, at: 'x', problems: ['fsck of the clone: missing blob 1234'] },
+    ];
+    const drillRun = vi.fn(async () => ({ ok: true as const, value: { results } }));
+    renderWith({ status: async () => ({ ok: true, value: { ...status(), drill: drill({ results }) } }), drillRun }, <ForgeHostDashboard />);
+    const tile = await screen.findByTestId('tile-drill');
+    expect(tile.textContent).toMatch(/1 of 2 failed/);
+    expect(screen.getByTestId('drill-failure').textContent).toBe('github.com/a/bad: fsck of the clone: missing blob 1234');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Run drill now' })));
+    await waitFor(() => expect(drillRun).toHaveBeenCalledTimes(1));
+  });
+
+  it('says a never-run drill is not run yet, and when scheduled drills are off', async () => {
+    renderWith({ status: async () => ({ ok: true, value: { ...status(), drill: drill({ lastRunAt: null, cadence: 'off' }) } }) }, <ForgeHostDashboard />);
+    const text = (await screen.findByTestId('tile-drill')).textContent;
+    expect(text).toMatch(/Not run yet/);
+    expect(text).toMatch(/Scheduled drills are off/);
+  });
+});
+
+describe('failover flow', () => {
+  const picker = { ok: true as const, value: { rows: [{ host: 'github.com', owner: 'a', repo: 'b', url: 'https://github.com/a/b.git', key: 'github.com/a/b', source: 'added' as const, selected: true, private: false, onDisk: true }], interval: 'daily' as const, root: '/m' } };
+
+  it('walks "every token is burnt": restore needs a URL, goes through the confirm and shows the refs', async () => {
+    const restoreMirror = vi.fn(async () => ({ ok: true as const, value: { key: 'github.com/a/b', target: 'https://new.example/a/b.git', mode: 'heads-tags' as const, refs: 4 } }));
+    const mirrorBlastRadius = vi.fn(async () => ({ ok: true as const, value: { key: 'github.com/a/b', exists: true, refs: 4, bytes: 2048 } }));
+    renderWith({ status: async () => ({ ok: true, value: status() }), picker: async () => picker, restoreMirror, mirrorBlastRadius }, <ForgeHostDashboard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Every token is burnt' }));
+    const restoreButton = (await screen.findByRole('button', { name: 'Restore…' })) as HTMLButtonElement;
+    expect(restoreButton.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('New remote URL'), { target: { value: 'https://new.example/a/b.git' } });
+    await waitFor(() => expect(restoreButton.disabled).toBe(false));
+    fireEvent.click(restoreButton);
+    await waitFor(() => expect(mirrorBlastRadius).toHaveBeenCalledWith({ key: 'github.com/a/b' }));
+    expect(restoreMirror).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Restore' })));
+    await waitFor(() => expect(restoreMirror).toHaveBeenCalledWith({ key: 'github.com/a/b', target: { kind: 'url', url: 'https://new.example/a/b.git' } }));
+    expect((await screen.findByTestId('failover-restored')).textContent).toMatch(/Restored 4 refs.*branches and tags/);
+  });
+
+  it('"GitHub is down" restores into the local forge once it runs, and the issue replay lists what is lost', async () => {
+    const running = { ...status(), forge: { state: 'running' as const, url: 'http://127.0.0.1:3000/', port: 3000, version: '15', owned: true } };
+    const replayMetadata = vi.fn(async () => ({
+      ok: true as const,
+      value: { key: 'github.com/a/b', issues: { created: 2, closed: 1, failed: 0 }, comments: { created: 3, failed: 0 }, numberMap: {}, problems: [], losses: ['Authors: gone'] },
+    }));
+    renderWith({ status: async () => ({ ok: true, value: running }), picker: async () => picker, replayMetadata }, <ForgeHostDashboard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'GitHub is down' }));
+    expect(((await screen.findByRole('button', { name: 'Restore…' })) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Re-create issues…' }));
+    expect(screen.getByText(/Authors: everything is created by the account used for the restore/)).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Re-create' })));
+    await waitFor(() => expect(replayMetadata).toHaveBeenCalledWith({ key: 'github.com/a/b', targetUrl: 'http://127.0.0.1:3000/a/b.git' }));
+    expect((await screen.findByTestId('failover-replayed')).textContent).toMatch(/2 issues \(1 closed, 0 failed\), 3 comments.*Authors: gone/s);
+  });
+
+  it('survives a bridge with no picker', async () => {
+    renderWith({ status: async () => ({ ok: true, value: status() }) }, <ForgeHostDashboard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'GitHub is down' }));
+    expect(screen.getByRole('option', { name: 'No mirror on disk yet' })).toBeTruthy();
+  });
+});
+
+describe('ForgejoSettingsView drill cadence', () => {
+  it('defaults to monthly and saves the chosen cadence beside the start mode', async () => {
+    const saveSettings = vi.fn(async ({ settings }: { settings: unknown }) => ({ ok: true as const, value: settings as never }));
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), saveSettings }, <ForgejoSettingsView />);
+    const monthly = (await screen.findByRole('radio', { name: /Monthly/ })) as HTMLInputElement;
+    expect(monthly.checked).toBe(true);
+    await act(async () => fireEvent.click(screen.getByRole('radio', { name: /Off/ })));
+    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settings: { startMode: 'manual', drill: 'off' } }));
+  });
 });
 
 describe('MirrorPickerView', () => {

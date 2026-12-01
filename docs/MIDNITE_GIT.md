@@ -59,6 +59,85 @@ Midnite pulls these images on the user's machine at the user's request; the app 
 - **Imports go in from the host side.** Forgejo's local-path migration stays off.
 - **Not yet a sandbox (Theme E).** Runner jobs today reach the runtime's Docker socket, have full network egress and no resource caps; `act` bind-mounts the checkout read-write, so a step can modify the working tree. Ephemeral job containers, a default-deny egress allowlist and per-job tokens are Theme E, so treat the local CI as running code you already trust.
 
+## Failover
+
+What to do when the forge you depend on goes away, and how to know your backup is good before that day.
+The dashboard's **If a forge goes away** panel (Midnite Git ▸ Host) walks the same steps and has buttons for
+the ones the app can do. Everything here works from the **mirrors** (`~/Midnite/Git/mirrors/<host>/<owner>/<repo>.git`,
+a bare `--mirror` clone, with `<repo>.meta/` beside it holding issues, comments, pull requests, reviews and
+releases as files). A mirror is on this Mac and needs no token to be read.
+
+### Before: the drill
+
+The restore drill proves a mirror opens. For every mirror on disk it clones the bare repo into a temp folder,
+runs `git fsck` on the clone and the mirror, checks that every ref the manifest recorded still resolves to an
+object, and verifies each metadata file against the manifest's checksums. Any one problem fails that mirror,
+and the dashboard's **Restore drill** tile names it and says what failed. A refs-only mirror (no account for
+its host, so no metadata) is checked on its git objects alone.
+
+- **When**: `Settings ▸ Midnite Git ▸ Restore drill`: weekly, **monthly (default)** or off. It runs inside whichever
+  app holds the mirror lease (Studio or Midnite Git), and **Run drill now** on the dashboard runs it on demand.
+- **What it never does**: write to a mirror, or leave the temp clone behind.
+- **Where the last result lives**: `drill.json` beside `mirrors.json`.
+
+### Scenario 1 — "GitHub is down"
+
+The forge is unreachable or your account is locked, but the tokens still exist.
+
+1. **Check the mirrors are fresh.** The Mirrors tile shows the last run; a mirror holds every branch and tag as of
+   then. A failed drill on a mirror means: restore from another copy before trusting it.
+2. **Start the local forge** (Forge tile ▸ Start). One Forgejo per Mac, in a container, on `127.0.0.1`.
+3. **Restore the mirror into it** (Restore… ▸ confirm). The repository is created in the local forge and the
+   mirror's branches and tags are pushed to it.
+4. **Re-create the issues you need** (Re-create issues… ▸ confirm), best effort — see *What a re-creation loses*.
+5. **Work against the local forge.** The repo gets a second remote there; pushes go to both once GitHub is back
+   (Theme F's dual-forge lists and mirror-on-push).
+
+### Scenario 2 — "every token is burnt"
+
+Credentials leaked, or the account is gone, so nothing may talk to the old host as you.
+
+1. **Your mirrors need no token.** They are local bare repositories.
+2. **Make a new, empty repository** on the host you want (a new GitHub account, GitLab, your own server) with **no
+   README or licence**, and sign in to that host so `git push` works.
+3. **Restore the mirror into it** (Restore… ▸ paste the new URL ▸ confirm).
+4. **Re-create the issues you need**, best effort.
+5. **Point your clones at it**: `git remote set-url origin <new URL>`. Add the new host's account in Studio so the
+   mirror refreshes from it, and rotate every credential that was exposed.
+
+### How a restore pushes
+
+The target must be an **empty** repository: the app runs `git ls-remote` first and refuses anything that already
+has refs, so a restore can never rewrite a live repo. (Restoring *into* a live repo is a per-ref, lease-guarded
+operation this version does not offer.) The app does not create the repository itself: forge adapters have no
+"create repository" write, so you make the empty one and paste its URL; the local forge is the exception, because
+its import creates the repo.
+
+| Target | Push | Why |
+|---|---|---|
+| A local path or `file://` URL (a USB disk) | `git push --mirror`: every ref, exactly | nothing reserves a ref there |
+| Any other remote, and the local forge | `refs/heads/*` and `refs/tags/*` | GitHub, GitLab and Forgejo reserve `refs/pull/*` for their own pull requests and refuse it from a client; one refused ref fails the whole push |
+
+Pull-request refs therefore stay in the mirror. The blast-radius confirm shows how many refs and how many bytes
+are about to be pushed; the old host is never touched.
+
+### What a re-creation loses
+
+Issues and their comments are written back through the target forge's adapter (the local forge's adapter has issue
+create, comment and state writes), oldest first, as the signed-in account. It only goes into a repository with **no
+issues**, so a second run cannot duplicate. It is not a restore of the original, and the report says so every time:
+
+- **Authors**: everything is created by the account used for the restore; the original author is named in the text.
+- **Timestamps**: created and updated times are the restore time; the original date is in the text.
+- **Issue bodies**: the mirror exports titles, state, labels and milestones, not the opening text, so a re-created
+  issue holds a header and its comments only.
+- **Labels, milestones, assignees**: named in the header, not applied.
+- **Pull requests, reviews and inline threads**: not re-created; they stay readable in `<repo>.meta/`.
+- **Reactions, releases and assets, projects, wikis, webhooks, secrets, CI history**: not re-created.
+- **Numbers**: the new remote numbers issues itself, so `#12` may become `#3`; the report's number map says which.
+
+A mirror whose metadata no longer matches its manifest is not replayed at all: the report says what changed.
+
 ## Where it is wired
 
 Catalog and release: the launcher lists Midnite Git as a suite app that runs in Studio; `apps/git/resources/icon.icns` puts it in the release bundle matrix; its deep links are `midnite://open?app=git[&view=git-host|git-mirrors|git-runners]`. See [`APPS.md`](APPS.md) for the layers and [`PRIVACY.md`](PRIVACY.md) for the egress list.

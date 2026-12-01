@@ -21,10 +21,14 @@ describe('createForgeHostBridge', () => {
     await b.mirrorBlastRadius({ key: 'github.com/a/b' });
     await b.deleteMirror({ key: 'github.com/a/b' });
     await b.removeRunner({ id: 3 });
+    await b.drillRun();
+    await b.restoreMirror({ key: 'github.com/a/b', target: { kind: 'forgejo' } });
+    await b.restoreMirror({ key: 'github.com/a/b', target: { kind: 'url', url: 'https://example.com/a/b.git' } });
+    await b.replayMetadata({ key: 'github.com/a/b', targetUrl: 'https://example.com/a/b.git' });
     for (const [channel, req] of call.mock.calls as unknown as [string, unknown][]) {
       expect(channel).toBe(CHANNELS.forgeHost);
       expect(ForgeHostRequestSchema.safeParse(req).success).toBe(true);
     }
-    expect(call).toHaveBeenCalledTimes(13);
+    expect(call).toHaveBeenCalledTimes(17);
   });
 });

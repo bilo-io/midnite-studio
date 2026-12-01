@@ -17,3 +17,7 @@ export * from './forgejo-import';
 export * from './forgejo-host';
 export * from './mirror-lease';
 export * from './lfs';
+export * from './drill-mirror';
+export * from './drill-host';
+export * from './failover-restore';
+export * from './failover-replay';

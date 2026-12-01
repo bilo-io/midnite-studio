@@ -5,6 +5,8 @@ import { defineFeatureMain, type FeatureMainContext } from '@midnite/studio-runt
 import {
   CHANNELS,
   ForgeHostRequestSchema,
+  type ForgeHostDrillResult,
+  type ForgeHostDrillStatus,
   type ForgeHostForgeStatus,
   type ForgeHostImportResult,
   type ForgeHostMirrorBlastRadius,
@@ -20,6 +22,8 @@ import {
   type GitOpResult,
 } from '@midnite/studio-shared';
 
+import { failoverReplayMetadata, type FailoverTarget } from './failover-replay';
+import { failoverRestoreToUrl } from './failover-restore';
 import { loadMirrorConfig, updateMirrorConfig, type MirrorConfig, type MirrorConfigRepo } from './mirror-config';
 import { defaultMirrorRoot, isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
 import { listRefs } from './mirror-git';
@@ -49,6 +53,20 @@ export type ForgeHostForgePort = {
   importMirrors(keys?: readonly string[]): Promise<ForgeHostImportResult[]>;
 };
 
+/** The restore drill's slice the host needs (Theme G, `createDrillHost`); structural, so tests pass a fake. */
+export type ForgeHostDrillPort = {
+  status(): Promise<ForgeHostDrillStatus>;
+  run(): Promise<ForgeHostDrillResult[]>;
+};
+
+/**
+ * Failover, as the composing app supplies it (Theme G): which forge adapter, acting as which account, can
+ * write to a remote URL. `null`: no signed-in account for that host, or no adapter for its kind.
+ */
+export type ForgeHostFailoverPort = {
+  resolveTarget(url: string): Promise<FailoverTarget | null>;
+};
+
 /** What the composing app hands forge-host's main half. */
 export type ForgeHostServices = {
   /** `mirrors.json` — the same file the app's mirror host schedules from. */
@@ -64,6 +82,10 @@ export type ForgeHostServices = {
   forge?: ForgeHostForgePort;
   /** The shared scheduler's lease (`sharedMirrorFiles`): the dashboard names the app that holds it. */
   lockFile?: string;
+  /** The restore drill (Theme G). Absent: the dashboard shows no drill row and `drillRun` says so. */
+  drill?: ForgeHostDrillPort;
+  /** Metadata re-creation onto a new remote (Theme G). Absent: `replayMetadata` says this app cannot. */
+  failover?: ForgeHostFailoverPort;
 };
 
 type Result = GitOpResult<unknown> | GitOpResult;
@@ -165,6 +187,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     forge: forgeRows.forge,
     runners: services.runners ? await services.runners.row() : { state: 'not-set-up', theme: 'D' },
     mirrors,
+    ...(services.drill ? await services.drill.status().then((drill) => ({ drill }), () => ({})) : {}),
     storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }] },
     ...(lfs ? { lfs } : {}),
   };
@@ -228,6 +251,35 @@ async function deleteMirror(services: ForgeHostServices, ctx: FeatureMainContext
   }
   services.onSelectionSaved?.();
   return { key, trashed, selected: saved.repos.length };
+}
+
+/** The mirror's bare repo for a key, or why a restore cannot start from it. */
+async function restoreSource(services: ForgeHostServices, rawKey: string): Promise<{ key: string; paths: ReturnType<typeof mirrorPaths> } | string> {
+  const { key, paths } = await mirrorTarget(services, rawKey);
+  return (await exists(paths.bare)) ? { key, paths } : `There is no mirror of ${key} on disk to restore from.`;
+}
+
+async function restoreMirrorOp(services: ForgeHostServices, req: Extract<ForgeHostRequest, { op: 'restoreMirror' }>): Promise<Result> {
+  const source = await restoreSource(services, req.key);
+  if (typeof source === 'string') return fail(source);
+  if (req.target.kind === 'url') {
+    const done = await failoverRestoreToUrl({ key: source.key, bare: source.paths.bare, url: req.target.url });
+    return done.ok ? ok(done.value) : fail(done.message);
+  }
+  if (!services.forge) return noForge();
+  const [imported] = await services.forge.importMirrors([source.key]);
+  if (!imported) return fail(`${source.key} is not selected for mirroring, so it cannot be imported.`);
+  if (!imported.ok) return fail(imported.detail);
+  const refs = Object.keys(await listRefs(source.paths.bare)).filter((r) => r.startsWith('refs/heads/') || r.startsWith('refs/tags/')).length;
+  return ok({ key: source.key, target: imported.detail, mode: 'heads-tags', refs });
+}
+
+async function replayMetadataOp(services: ForgeHostServices, req: Extract<ForgeHostRequest, { op: 'replayMetadata' }>): Promise<Result> {
+  if (!services.failover) return fail('Re-creating metadata is not available in this app. Use Midnite Studio.');
+  const { key, paths } = await mirrorTarget(services, req.key);
+  const target = await services.failover.resolveTarget(req.targetUrl);
+  if (!target) return fail('No signed-in account can write to that host. Add its account in Studio first.');
+  return ok(await failoverReplayMetadata({ key, metaDir: paths.meta, target }));
 }
 
 function parseUrl(url: string): ForgeHostParsedUrl {
@@ -307,6 +359,12 @@ async function dispatch(services: ForgeHostServices, ctx: FeatureMainContext, re
       return ok(await mirrorBlastRadius(services, req.key));
     case 'deleteMirror':
       return ok(await deleteMirror(services, ctx, req.key));
+    case 'drillRun':
+      return services.drill ? ok({ results: await services.drill.run() }) : fail('The restore drill is not available in this app.');
+    case 'restoreMirror':
+      return restoreMirrorOp(services, req);
+    case 'replayMetadata':
+      return replayMetadataOp(services, req);
   }
 }
 

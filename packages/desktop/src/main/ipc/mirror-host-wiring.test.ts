@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }));
 vi.mock('../log', () => ({ defaultLogger: { warn: vi.fn(), info: vi.fn() } }));
 
-import { createStudioMirrorHost, resolveMirrorForge, type MirrorForgePorts } from './mirror-host-wiring';
+import { createStudioMirrorHost, resolveFailoverTarget, resolveMirrorForge, type MirrorForgePorts } from './mirror-host-wiring';
 
 const repoOf = (url: string) => ({ host: new URL(url).host, owner: 'o', repo: 'r', url });
 const adapter = { kind: 'x' };
@@ -67,5 +67,20 @@ describe('studio mirror host', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('resolveFailoverTarget', () => {
+  it('hands the adapter and forge for a host the active account can write to', async () => {
+    const account = { login: 'glbilo' } as never;
+    const got = await resolveFailoverTarget('https://gitlab.com/o/r.git', ports({ kind: 'gitlab', activeAccountFor: async () => account }));
+    expect(got?.adapter).toBe(adapter);
+    expect(got?.forge.host).toBe('gitlab.com');
+  });
+
+  it('is null with no account for a non-GitHub host, no adapter, or an unparseable URL', async () => {
+    expect(await resolveFailoverTarget('https://gitlab.com/o/r.git', ports({ kind: 'gitlab' }))).toBeNull();
+    expect(await resolveFailoverTarget('https://github.com/o/r.git', ports({ adapterFor: (() => null) as never }))).toBeNull();
+    expect(await resolveFailoverTarget('nope', ports({ parse: () => null }))).toBeNull();
   });
 });

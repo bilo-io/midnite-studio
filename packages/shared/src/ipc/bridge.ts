@@ -67,6 +67,9 @@ import type {
   HealthProfile,
 } from '../health';
 import type {
+  ForgeHostDrillResult,
+  ForgeHostReplayReport,
+  ForgeHostRestoreResult,
   ForgeHostImportResult,
   ForgeHostMirrorBlastRadius,
   ForgeHostMirrorDeleted,
@@ -174,6 +177,9 @@ export type ForgeHostBridge = {
   mirrorBlastRadius: (req: { key: string }) => Promise<GitOpResult<ForgeHostMirrorBlastRadius>>;
   deleteMirror: (req: { key: string }) => Promise<GitOpResult<ForgeHostMirrorDeleted>>;
   removeRunner: (req: { id: number }) => Promise<GitOpResult>;
+  drillRun: () => Promise<GitOpResult<{ results: ForgeHostDrillResult[] }>>;
+  restoreMirror: (req: { key: string; target: { kind: 'url'; url: string } | { kind: 'forgejo' } }) => Promise<GitOpResult<ForgeHostRestoreResult>>;
+  replayMetadata: (req: { key: string; targetUrl: string }) => Promise<GitOpResult<ForgeHostReplayReport>>;
 };
 
 /** `science`'s `op` union (Science notebooks, Phase 126), one typed method per op. */

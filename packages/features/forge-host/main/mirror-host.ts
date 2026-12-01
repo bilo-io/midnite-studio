@@ -21,6 +21,8 @@ export type MirrorHostDeps = {
   resolve: (repo: MirrorConfigRepo) => Promise<ResolvedMirrorForge | null>;
   home?: string;
   warn?: (message: string) => void;
+  /** The restore drill (Phase 119 Theme G): started and stopped with the scheduler, so only the app holding the mirror lease drills. */
+  drill?: { start(): void; stop(): void };
   /** Test seams. */
   defaultBranch?: typeof remoteDefaultBranch;
   refresh?: typeof refreshMirror;
@@ -76,8 +78,14 @@ export function createMirrorHost(deps: MirrorHostDeps) {
 
   return {
     /** Idempotent enough for boot: errors are reported, never thrown. */
-    start: (): Promise<void> => scheduler.start().catch((error) => warn(`mirror scheduler: ${error instanceof Error ? error.message : String(error)}`)),
-    stop: scheduler.stop,
+    start: (): Promise<void> => {
+      deps.drill?.start();
+      return scheduler.start().catch((error) => warn(`mirror scheduler: ${error instanceof Error ? error.message : String(error)}`));
+    },
+    stop: () => {
+      deps.drill?.stop();
+      scheduler.stop();
+    },
     /** A changed config: due repos now, timer re-armed; nothing before `start()`. Reports errors, never throws. */
     reschedule: (): Promise<void> => scheduler.reschedule().catch((error) => warn(`mirror scheduler: ${error instanceof Error ? error.message : String(error)}`)),
     runNow: scheduler.runNow,

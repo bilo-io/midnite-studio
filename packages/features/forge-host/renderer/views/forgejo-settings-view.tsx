@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { FORGE_HOST_START_MODES, type ForgeHostLfsLimits, type ForgeHostSettings, type ForgeHostStartMode } from '@midnite/studio-shared';
+import { FORGE_HOST_DRILL_CADENCES, FORGE_HOST_START_MODES, type ForgeHostLfsLimits, type ForgeHostDrillCadence, type ForgeHostSettings, type ForgeHostStartMode } from '@midnite/studio-shared';
 
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 import { LfsLimitsSection } from './lfs-views';
@@ -11,6 +11,12 @@ const START_MODE_COPY: Record<ForgeHostStartMode, { label: string; detail: strin
   always: { label: 'Always', detail: 'Start the forge when the app opens and leave it running after you quit.' },
   'while-open': { label: 'While the app is open', detail: 'Start the forge when the app opens and stop it when you quit.' },
   manual: { label: 'Manually', detail: 'Start the forge only from the Host dashboard. It still stops when you quit.' },
+};
+
+const DRILL_COPY: Record<ForgeHostDrillCadence, { label: string; detail: string }> = {
+  weekly: { label: 'Weekly', detail: 'Clone every mirror to a temp folder and check it, once a week.' },
+  monthly: { label: 'Monthly', detail: 'The same check, once a month. The default.' },
+  off: { label: 'Off', detail: 'Never on a schedule. “Run drill now” on the dashboard still works.' },
 };
 
 /**
@@ -58,6 +64,22 @@ export function ForgejoSettingsView() {
     }
   };
 
+  const chooseDrill = async (drill: ForgeHostDrillCadence): Promise<void> => {
+    if (!draft || (draft.drill ?? 'monthly') === drill) return;
+    const previous = draft;
+    setDraft({ ...draft, drill });
+    setSaving(true);
+    setSaveError(null);
+    try {
+      setDraft(unwrap(await forgeHostBridge()?.saveSettings({ settings: { ...previous, drill } })));
+    } catch (e) {
+      setDraft(previous);
+      setSaveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col gap-4 overflow-auto p-6" data-testid="git-settings">
       <h2 className="text-lg font-semibold">Midnite Git</h2>
@@ -85,6 +107,20 @@ export function ForgejoSettingsView() {
         </>
       ) : loading && !error ? (
         <p className="text-sm opacity-70">Loading…</p>
+      ) : null}
+      {draft ? (
+        <fieldset className="flex flex-col gap-2" disabled={saving}>
+          <legend className="mb-1 text-sm font-semibold">Restore drill</legend>
+          {FORGE_HOST_DRILL_CADENCES.map((cadence) => (
+            <label key={cadence} className="flex cursor-pointer items-start gap-2 rounded-md p-2 text-sm hover:bg-accent">
+              <input type="radio" name="forge-drill-cadence" value={cadence} checked={(draft.drill ?? 'monthly') === cadence} onChange={() => void chooseDrill(cadence)} className="mt-1" />
+              <span className="flex flex-col">
+                <span>{DRILL_COPY[cadence].label}</span>
+                <span className="text-xs opacity-70">{DRILL_COPY[cadence].detail}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
       ) : null}
     </div>
   );

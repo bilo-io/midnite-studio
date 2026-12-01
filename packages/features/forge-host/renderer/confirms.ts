@@ -1,4 +1,5 @@
 import { formatBytes, type FrameDialogs } from '@midnite/studio-frame';
+import { FORGE_HOST_REPLAY_LOSSES, type ForgeHostReplayReport, type ForgeHostRestoreResult } from '@midnite/studio-shared';
 
 import { forgeHostBridge, unwrap } from './data/use-forge-host';
 
@@ -96,5 +97,63 @@ export function removeRunnerWithConfirm(dialogs: FrameDialogs, runner: { id: num
         dialogs.notify({ title: 'Couldn’t remove the runner', body: e instanceof Error ? e.message : String(e) });
       }
     })();
+  });
+}
+
+/** Where a restore goes: an empty repository the user created, or the local forge. */
+export type RestoreTarget = { kind: 'url'; url: string } | { kind: 'forgejo' };
+
+/**
+ * Restore a mirror to a new remote (Phase 119 Theme G), behind the blast-radius confirm: the refs about to be
+ * pushed and the size, counted by main while the dialog is open. The remote must be empty (main checks); the
+ * old host is never touched.
+ */
+export function confirmRestoreMirror(dialogs: FrameDialogs, key: string, target: RestoreTarget, onDone: (result: ForgeHostRestoreResult) => void): void {
+  const where = target.kind === 'forgejo' ? 'the local forge' : target.url;
+  dialogs.confirm({
+    title: `Restore ${key} to ${where}?`,
+    body:
+      target.kind === 'forgejo'
+        ? 'Its branches and tags are pushed into the local forge, which creates the repository if it is not there yet. Pull-request refs stay in the mirror: the forge reserves them.'
+        : 'Its branches and tags are pushed into that remote, which must be a new, empty repository (it is checked first). Pull-request refs stay in the mirror: forges reserve them.',
+    confirmLabel: 'Restore',
+    blastRadiusKind: 'restoreRefs',
+    onConfirm: () => {
+      void (async () => {
+        try {
+          onDone(unwrap(await forgeHostBridge()?.restoreMirror({ key, target })));
+        } catch (e) {
+          dialogs.notify({ title: 'Couldn’t restore the mirror', body: e instanceof Error ? e.message : String(e) });
+        }
+      })();
+    },
+  });
+  void (async () => {
+    try {
+      const radius = unwrap(await forgeHostBridge()?.mirrorBlastRadius({ key }));
+      if (!radius.exists) return dialogs.setBlastRadius(null, ['There is no mirror of this repository on disk to restore from.']);
+      dialogs.setBlastRadius({ count: radius.refs, sample: [] }, [`${formatBytes(radius.bytes)} to copy.`]);
+    } catch (e) {
+      dialogs.setBlastRadius(null, [`Couldn’t count what would be pushed: ${e instanceof Error ? e.message : String(e)}`]);
+    }
+  })();
+}
+
+/** Re-create a mirror's issues and comments on a new remote (Theme G); the losses are in the confirm and again in the report. */
+export function confirmReplayMetadata(dialogs: FrameDialogs, key: string, targetUrl: string, onDone: (report: ForgeHostReplayReport) => void): void {
+  dialogs.confirm({
+    title: `Re-create the issues of ${key} on ${targetUrl}?`,
+    body: 'Best effort, and not the original. It only goes into a repository that has no issues yet. What it cannot carry:',
+    confirmLabel: 'Re-create',
+    warnings: [...FORGE_HOST_REPLAY_LOSSES],
+    onConfirm: () => {
+      void (async () => {
+        try {
+          onDone(unwrap(await forgeHostBridge()?.replayMetadata({ key, targetUrl })));
+        } catch (e) {
+          dialogs.notify({ title: 'Couldn’t re-create the metadata', body: e instanceof Error ? e.message : String(e) });
+        }
+      })();
+    },
   });
 }
