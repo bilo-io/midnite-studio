@@ -18,7 +18,13 @@ type ByRepo<T> = Record<string, T>;
 export type ReviewsState = {
   /** Explicit selection. Absent means "whatever the view auto-selects". */
   selectedPull: ByRepo<number>;
-  selectPull: (repoId: string, number: number) => void;
+  /**
+   * The forge the selected pull request lives on (Phase 119 Theme F: `#1` on GitHub and `#1` on the
+   * local forge are two pull requests). Absent for the repository's primary forge, which is what every
+   * caller that knows only a number means.
+   */
+  selectedForgeHost: ByRepo<string>;
+  selectPull: (repoId: string, number: number, forgeHost?: string | null) => void;
 
   /**
    * Which of the Reviews view's scope groups are expanded.
@@ -42,10 +48,16 @@ export type ReviewsState = {
 
 export const useReviewsStore = create<ReviewsState>((set) => ({
   selectedPull: {},
+  selectedForgeHost: {},
   openGroups: {},
 
-  selectPull: (repoId, number) =>
-    set((state) => ({ selectedPull: { ...state.selectedPull, [repoId]: number } })),
+  selectPull: (repoId, number, forgeHost) =>
+    set((state) => {
+      const selectedForgeHost = { ...state.selectedForgeHost };
+      if (forgeHost) selectedForgeHost[repoId] = forgeHost;
+      else delete selectedForgeHost[repoId];
+      return { selectedPull: { ...state.selectedPull, [repoId]: number }, selectedForgeHost };
+    }),
 
   toggleGroup: (scope) =>
     set((state) => ({ openGroups: { ...state.openGroups, [scope]: !state.openGroups[scope] } })),

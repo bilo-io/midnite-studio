@@ -973,7 +973,15 @@ export const ForgeCliStatusResponse = ForgeCliStatusSchema;
  * through a `gh` subprocess, and an unbounded page size turns a sidebar
  * section into a multi-second spawn that also burns the user's API quota.
  */
-const ForgeListRequest = RepoId.extend({
+/**
+ * A forge request: the repository, plus — when it has more than one forge (an `origin` on GitHub and a
+ * `midnite` remote on the local forge, Phase 119 Theme F) — which one the request is about. `forgeHost` is the
+ * `forge.host` a listed pull, run or issue carries; omitted, a list merges every forge of the repo and
+ * anything else goes to the primary one (`origin` first), exactly as before.
+ */
+const ForgeRepoId = RepoId.extend({ forgeHost: z.string().min(1).max(253).optional() });
+
+const ForgeListRequest = ForgeRepoId.extend({
   limit: z.number().int().min(1).max(100).default(20),
 });
 
@@ -1025,7 +1033,7 @@ export const ForgeIssuesResponse = ForgeIssuesResultSchema;
  */
 const IssueNumber = z.number().int().positive();
 
-const ForgeIssueRequest = RepoId.extend({ number: IssueNumber });
+const ForgeIssueRequest = ForgeRepoId.extend({ number: IssueNumber });
 
 export const ForgeIssueDetailRequest = ForgeIssueRequest;
 export const ForgeIssueDetailResponse = ForgeIssueDetailResultSchema;
@@ -1043,7 +1051,7 @@ export const ForgeIssueCommentsResponse = ForgeIssueCommentsResultSchema;
  */
 const RunId = z.string().regex(/^\d+$/, 'a run id is digits only');
 
-export const ForgeRunDetailRequest = RepoId.extend({ runId: RunId });
+export const ForgeRunDetailRequest = ForgeRepoId.extend({ runId: RunId });
 export const ForgeRunDetailResponse = ForgeRunDetailResultSchema;
 
 /**
@@ -1054,7 +1062,7 @@ export const ForgeRunDetailResponse = ForgeRunDetailResultSchema;
  * shipping that across IPC unasked would stall the renderer for the sake of a
  * middle section that is almost always matrix noise.
  */
-export const ForgeRunLogRequest = RepoId.extend({
+export const ForgeRunLogRequest = ForgeRepoId.extend({
   runId: RunId,
   /** Restrict to one job's log. Omitted means the whole run's. */
   jobId: RunId.optional(),
@@ -1062,7 +1070,7 @@ export const ForgeRunLogRequest = RepoId.extend({
 });
 export const ForgeRunLogResponse = ForgeRunLogResultSchema;
 
-export const ForgeWorkflowsRequest = RepoId;
+export const ForgeWorkflowsRequest = ForgeRepoId;
 export const ForgeWorkflowsResponse = ForgeWorkflowsResultSchema;
 
 /**
@@ -1159,7 +1167,7 @@ export const ForgeAccountReachableReposResponse = ReachableReposResultSchema;
  */
 const PullNumber = z.number().int().positive();
 
-const ForgePullRequest = RepoId.extend({ number: PullNumber });
+const ForgePullRequest = ForgeRepoId.extend({ number: PullNumber });
 
 export const ForgePullDetailRequest = ForgePullRequest;
 export const ForgePullDetailResponse = ForgePullDetailResultSchema;
@@ -1246,7 +1254,7 @@ export const ForgeReviewReplyResponse = ForgeWriteResultSchema;
  * the UI has: one toggle. `threadId` is a GraphQL node id — opaque base64-ish
  * text, so it is bounded by charset rather than by shape.
  */
-export const ForgeResolveThreadRequest = RepoId.extend({
+export const ForgeResolveThreadRequest = ForgeRepoId.extend({
   threadId: z
     .string()
     .min(1)
@@ -1351,7 +1359,7 @@ export const ForgePullReadyResponse = ForgeWriteResultSchema;
  * `failedOnly` defaults to false — "re-run this run" is the unsurprising reading
  * of the verb, and the narrower one is the opt-in.
  */
-export const ForgeRunRerunRequest = RepoId.extend({
+export const ForgeRunRerunRequest = ForgeRepoId.extend({
   runId: RunId,
   failedOnly: z.boolean().default(false),
 });
@@ -1457,7 +1465,7 @@ const MilestoneTitle = z.string().min(1).max(200);
  * GitHub's own "New issue" form accepts a title alone, and requiring a body
  * here would refuse a request the forge itself would accept.
  */
-export const ForgeIssueCreateRequest = RepoId.extend({
+export const ForgeIssueCreateRequest = ForgeRepoId.extend({
   title: z.string().trim().min(1, 'an issue needs a title'),
   body: ForgeBody.default(''),
   labels: z.array(IssueLabel).max(50).default([]),
@@ -1504,7 +1512,7 @@ export const ForgeIssueDeleteResponse = ForgeWriteResultSchema;
  * `Blocked by owner/name#N` line is exactly what `parseBlockerRefs`
  * (`forge-graph.ts`) already reads for a foreign reference.
  */
-export const ForgeIssuesLinkRequest = RepoId.extend({
+export const ForgeIssuesLinkRequest = ForgeRepoId.extend({
   kind: ForgeLinkKindSchema,
   number: IssueNumber,
   targetNumber: IssueNumber,
