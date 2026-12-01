@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 
-import { FORGE_HOST_DRILL_CADENCES, FORGE_HOST_START_MODES, type ForgeHostLfsLimits, type ForgeHostDrillCadence, type ForgeHostSettings, type ForgeHostStartMode } from '@midnite/studio-shared';
+import { FORGE_HOST_DRILL_CADENCES, FORGE_HOST_START_MODES, type ForgeHostExposure, type ForgeHostLfsLimits, type ForgeHostDrillCadence, type ForgeHostSettings, type ForgeHostStartMode } from '@midnite/studio-shared';
 
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
+import { ExposureSection } from './exposure-views';
 import { LfsLimitsSection } from './lfs-views';
 
 const readSettings = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.settings();
@@ -64,6 +65,21 @@ export function ForgejoSettingsView() {
     }
   };
 
+  const saveExposure = async (exposure: ForgeHostExposure): Promise<void> => {
+    if (!draft) return;
+    const previous = draft;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      setDraft(unwrap(await forgeHostBridge()?.saveSettings({ settings: { ...previous, exposure } })));
+    } catch (e) {
+      setDraft(previous);
+      setSaveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const chooseDrill = async (drill: ForgeHostDrillCadence): Promise<void> => {
     if (!draft || (draft.drill ?? 'monthly') === drill) return;
     const previous = draft;
@@ -103,6 +119,7 @@ export function ForgejoSettingsView() {
           ))}
           <p className="text-xs opacity-70">Studio and Midnite Git share this setting.</p>
         </fieldset>
+        <ExposureSection key={JSON.stringify(draft.exposure ?? null)} exposure={draft.exposure} onSave={(next) => void saveExposure(next)} disabled={saving} />
         <LfsLimitsSection key={JSON.stringify(draft.lfs ?? null)} limits={draft.lfs} onSave={(lfs) => void saveLfs(lfs)} disabled={saving} />
         </>
       ) : loading && !error ? (
