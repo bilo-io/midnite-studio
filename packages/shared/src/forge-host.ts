@@ -68,6 +68,8 @@ export const ForgeHostStorageRootSchema = z.object({
   path: z.string(),
   /** `null`: the folder does not exist yet. */
   bytes: z.number().int().nonnegative().nullable(),
+  /** The walk hit its cap: `bytes` is a floor. */
+  truncated: z.boolean(),
 });
 
 export const ForgeHostStatusSchema = z.object({

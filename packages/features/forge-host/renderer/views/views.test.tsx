@@ -33,7 +33,7 @@ const status = (mirrors: Partial<ForgeHostStatus['mirrors']> = {}): ForgeHostSta
   forge: { state: 'not-set-up', theme: 'B' },
   runners: { state: 'not-set-up', theme: 'D' },
   mirrors: { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily', ...mirrors },
-  storage: { roots: [{ label: 'Mirrors', path: '/home/me/Midnite/Git/mirrors', bytes: null }] },
+  storage: { roots: [{ label: 'Mirrors', path: '/home/me/Midnite/Git/mirrors', bytes: null, truncated: false }] },
 });
 
 describe('ForgeHostDashboard', () => {
@@ -47,6 +47,12 @@ describe('ForgeHostDashboard', () => {
     expect(screen.getByTestId('tile-storage').textContent).toMatch(/nothing on disk yet/);
     fireEvent.click(screen.getByTestId('tile-mirrors'));
     expect(onView).toHaveBeenCalledWith('git-mirrors');
+  });
+
+  it('marks a storage size that hit the walk cap as a floor', async () => {
+    const capped = { ...status(), storage: { roots: [{ label: 'Mirrors', path: '/m', bytes: 2048, truncated: true }] } };
+    renderWith({ status: async () => ({ ok: true, value: capped }) }, <ForgeHostDashboard />);
+    expect((await screen.findByTestId('tile-storage')).textContent).toMatch(/Mirrors: at least 2/);
   });
 
   it('renders a failed status as an alert', async () => {

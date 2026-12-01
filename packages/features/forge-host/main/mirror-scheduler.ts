@@ -120,6 +120,11 @@ export function createMirrorScheduler(deps: MirrorSchedulerDeps) {
       if (handle !== null) clearTimer(handle);
       handle = null;
     },
+    /**
+     * After the config changed (a saved selection or interval): run what is now due and re-arm, keeping the
+     * running controller so `stop()` still aborts a run in flight. A no-op before `start()` and after `stop()`.
+     */
+    reschedule: (): Promise<void> => tick(),
     /** Manual: every selected repo now, due or not. */
     runNow: (): Promise<MirrorResult[]> => exclusive(() => true),
   };

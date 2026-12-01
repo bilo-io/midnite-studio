@@ -78,6 +78,8 @@ export function createMirrorHost(deps: MirrorHostDeps) {
     /** Idempotent enough for boot: errors are reported, never thrown. */
     start: (): Promise<void> => scheduler.start().catch((error) => warn(`mirror scheduler: ${error instanceof Error ? error.message : String(error)}`)),
     stop: scheduler.stop,
+    /** A changed config: due repos now, timer re-armed; nothing before `start()`. Reports errors, never throws. */
+    reschedule: (): Promise<void> => scheduler.reschedule().catch((error) => warn(`mirror scheduler: ${error instanceof Error ? error.message : String(error)}`)),
     runNow: scheduler.runNow,
   };
 }

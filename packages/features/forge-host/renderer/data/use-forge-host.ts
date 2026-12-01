@@ -27,7 +27,8 @@ export function useForgeHostRead<T>(read: (b: ForgeHostBridge | undefined) => Pr
       .then((res) => unwrap<T>(res))
       .then(
         (data) => live && setState({ data, error: null, loading: false }),
-        (error: unknown) => live && setState({ data: null, error: error instanceof Error ? error.message : String(error), loading: false }),
+        // A failed re-read keeps the last good data on screen beside the error.
+        (error: unknown) => live && setState((s) => ({ data: s.data, error: error instanceof Error ? error.message : String(error), loading: false })),
       );
     return () => {
       live = false;

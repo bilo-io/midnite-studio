@@ -12,7 +12,7 @@ const STATUS = {
   forge: { state: 'not-set-up', theme: 'B' },
   runners: { state: 'not-set-up', theme: 'D' },
   mirrors: { selected: 0, ok: 0, degraded: 0, failed: 0, pending: 0, lastRunAt: null, interval: 'daily' },
-  storage: { roots: [{ label: 'Mirrors', path: '/m', bytes: null }] },
+  storage: { roots: [{ label: 'Mirrors', path: '/m', bytes: null, truncated: false }] },
 };
 
 beforeEach(() => {

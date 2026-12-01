@@ -37,35 +37,47 @@ type Result = GitOpResult<unknown> | GitOpResult;
 const ok = (value: unknown): Result => ({ ok: true, value });
 const fail = (error: unknown): Result => ({ ok: false, kind: 'error', message: error instanceof Error ? error.message : String(error) });
 
-/** Directories walked at most, so a huge mirror root cannot stall the dashboard: past it the size is a floor. */
+/** Directories and entries looked at, at most, so a huge mirror root cannot stall the dashboard. */
 const MAX_DIRS = 20_000;
+const MAX_ENTRIES = 200_000;
 
-/** Bytes under `root`, symlinks not followed; `null` when `root` does not exist. Unreadable entries count as zero. */
-export async function directoryBytes(root: string): Promise<number | null> {
+export type DirectorySize = { bytes: number; truncated: boolean };
+
+/**
+ * Bytes under `root`, symlinks not followed; `null` when `root` does not exist. Unreadable entries count
+ * as zero. Past the caps the walk stops and `truncated` says the number is a floor.
+ */
+export async function directoryBytes(root: string): Promise<DirectorySize | null> {
   try {
     if (!(await lstat(root)).isDirectory()) return null;
   } catch {
     return null;
   }
-  let total = 0;
-  let walked = 0;
+  let bytes = 0;
+  let dirs = 0;
+  let entries = 0;
   const stack = [root];
-  while (stack.length > 0 && walked < MAX_DIRS) {
+  while (stack.length > 0) {
+    if (dirs >= MAX_DIRS || entries >= MAX_ENTRIES) return { bytes, truncated: true };
     const dir = stack.pop() as string;
-    walked += 1;
-    let entries;
+    dirs += 1;
+    let list;
     try {
-      entries = await readdir(dir, { withFileTypes: true });
+      list = await readdir(dir, { withFileTypes: true });
     } catch {
       continue;
     }
-    for (const entry of entries) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) stack.push(path);
-      else if (entry.isFile()) total += await lstat(path).then((s) => s.size, () => 0);
+    entries += list.length;
+    const files: string[] = [];
+    for (const entry of list) {
+      if (entry.isDirectory()) stack.push(join(dir, entry.name));
+      else if (entry.isFile()) files.push(join(dir, entry.name));
     }
+    // One directory's files at once: a bare repo's `objects/xx` folders hold many small files.
+    const sizes = await Promise.all(files.map((path) => lstat(path).then((st) => st.size, () => 0)));
+    for (const size of sizes) bytes += size;
   }
-  return total;
+  return { bytes, truncated: false };
 }
 
 /** The dashboard's mirrors row from a config: counts by last outcome, and the newest run. */
@@ -102,7 +114,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     forge: { state: 'not-set-up', theme: 'B' },
     runners: { state: 'not-set-up', theme: 'D' },
     mirrors,
-    storage: { roots: [{ label: 'Mirrors', path: root, bytes: await directoryBytes(root) }] },
+    storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }] },
   };
 }
 
@@ -123,15 +135,30 @@ function parseUrl(url: string): ForgeHostParsedUrl {
   return { row: { ...parsed.repo, key: mirrorKey(parsed.repo), source: 'added', selected: true, private: false }, reason: null };
 }
 
+/** `mirrorKey` with the host lowercased, so a key written before hosts were normalised still matches. */
+function normalisedKey(key: string): string {
+  const slash = key.indexOf('/');
+  return slash < 0 ? key.toLowerCase() : key.slice(0, slash).toLowerCase() + key.slice(slash);
+}
+
 async function saveSelection(services: ForgeHostServices, req: Extract<ForgeHostRequest, { op: 'saveSelection' }>): Promise<{ selected: number }> {
-  // Every repo is re-checked against the layout's guards before it reaches the file (the wire only bounds sizes).
+  // Every repo is re-checked before it reaches the file (the wire only bounds sizes): its segments must be
+  // path-safe, its URL a safe remote, and the URL must name that same repo — so a payload cannot file one
+  // remote (a local path, another host) under an unrelated key. A URL `parseRepoUrl` cannot read (a nested
+  // GitLab group, a hand-edited entry) is accepted only when it is a row the picker itself offers.
   const repos: MirrorConfigRepo[] = [];
   const seen = new Set<string>();
+  let offered: Map<string, string> | null = null;
   for (const repo of req.repos) {
     const candidate = { ...repo, host: repo.host.toLowerCase() };
-    if (!isSafeRemoteUrl(candidate.url)) throw new Error(`${mirrorKey(candidate)}: not a safe remote URL`);
-    mirrorPaths('/', candidate); // throws on a host, owner or repo that cannot be a path segment
     const key = mirrorKey(candidate);
+    if (!isSafeRemoteUrl(candidate.url)) throw new Error(`${key}: not a safe remote URL`);
+    mirrorPaths('/', candidate); // throws on a host, owner or repo that cannot be a path segment
+    const parsed = parseRepoUrl(candidate.url);
+    if (!parsed.ok || mirrorKey(parsed.repo) !== key) {
+      offered ??= new Map((await picker(services)).rows.map((row) => [row.key, row.url]));
+      if (offered.get(key) !== candidate.url) throw new Error(`${key}: the URL does not name this repository`);
+    }
     if (seen.has(key)) continue;
     seen.add(key);
     repos.push(candidate);
@@ -142,8 +169,12 @@ async function saveSelection(services: ForgeHostServices, req: Extract<ForgeHost
     repos,
     picked: true,
     interval: req.interval ?? config.interval,
-    // Run state survives for repos still chosen; a de-selected repo's entry goes.
-    state: Object.fromEntries(Object.entries(config.state).filter(([key]) => seen.has(key))),
+    // Run state survives for repos still chosen (keys normalised like the repos); a de-selected repo's entry goes.
+    state: Object.fromEntries(
+      Object.entries(config.state)
+        .map(([key, entry]) => [normalisedKey(key), entry] as const)
+        .filter(([key]) => seen.has(key)),
+    ),
   }));
   services.onSelectionSaved?.();
   return { selected: saved.repos.length };

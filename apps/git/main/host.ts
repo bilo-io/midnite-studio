@@ -21,9 +21,10 @@ export function registerGitHost(el: GitHostElectron): MirrorHost {
   forgeHostMain.register(createIpcContext(el), {
     configFile,
     home: el.home,
-    // A saved selection may make repos due now (a new repo has never run) or change the interval: `start`
-    // runs only what is due and re-arms the timer. It reports its own errors, never throws.
-    onSelectionSaved: () => void mirrors.start(),
+    // A saved selection may make repos due now (a new repo has never run) or change the interval: `reschedule`
+    // runs only what is due and re-arms the timer, keeping the abort signal `stop()` cancels on quit. Before
+    // the delayed first `start()` it does nothing, so the window still settles first.
+    onSelectionSaved: () => void mirrors.reschedule(),
   });
   return mirrors;
 }

@@ -5,6 +5,7 @@ import { formatBytes } from '@midnite/studio-frame';
 import type { ForgeHostStatus } from '@midnite/studio-shared';
 
 import { useForgeHostRead } from '../data/use-forge-host';
+import { FORGE_HOST_VIEWS } from '../nav';
 import { relativeTime } from './relative-time';
 
 const readStatus = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.status();
@@ -83,13 +84,13 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
           <Tile title="Runners" icon={LuPlay} testId="tile-runners">
             {NOT_SET_UP[data.runners.theme]}
           </Tile>
-          <Tile title="Mirrors" icon={LuCopy} testId="tile-mirrors" onOpen={onView ? () => onView('git-mirrors') : undefined}>
+          <Tile title="Mirrors" icon={LuCopy} testId="tile-mirrors" onOpen={onView ? () => onView(FORGE_HOST_VIEWS.mirrors) : undefined}>
             <MirrorsSummary mirrors={data.mirrors} />
           </Tile>
           <Tile title="Storage" icon={LuHardDrive} testId="tile-storage">
             {data.storage.roots.map((root) => (
               <span key={root.path} className="block">
-                {root.label}: {root.bytes === null ? 'nothing on disk yet' : formatBytes(root.bytes)} <span className="opacity-60">({root.path})</span>
+                {root.label}: {root.bytes === null ? 'nothing on disk yet' : `${root.truncated ? 'at least ' : ''}${formatBytes(root.bytes)}`} <span className="opacity-60">({root.path})</span>
               </span>
             ))}
           </Tile>

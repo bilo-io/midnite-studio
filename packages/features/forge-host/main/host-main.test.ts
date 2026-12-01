@@ -54,7 +54,7 @@ describe('forgeHostMain', () => {
     expect(status.forge).toEqual({ state: 'not-set-up', theme: 'B' });
     expect(status.runners).toEqual({ state: 'not-set-up', theme: 'D' });
     expect(status.mirrors).toMatchObject({ selected: 0, pending: 0, lastRunAt: null, interval: 'daily' });
-    expect(status.storage.roots[0]).toEqual({ label: 'Mirrors', path: join(dir, 'Midnite', 'Git', 'mirrors'), bytes: null });
+    expect(status.storage.roots[0]).toEqual({ label: 'Mirrors', path: join(dir, 'Midnite', 'Git', 'mirrors'), bytes: null, truncated: false });
   });
 
   it('reports an unreadable config on the mirrors row instead of failing the dashboard', async () => {
@@ -85,6 +85,31 @@ describe('forgeHostMain', () => {
     const res = await mount()({ op: 'saveSelection', repos: [{ ...repo('a'), owner: '..' }] });
     expect(res.ok).toBe(false);
     await expect(readFile(configFile, 'utf8')).rejects.toThrow();
+  });
+
+  it('refuses a repo whose URL names a different repository than its key', async () => {
+    const call = mount();
+    for (const url of ['file:///Users/me/secret.git', 'https://evil.example/x/y.git', '/Users/me/secret']) {
+      const res = await call({ op: 'saveSelection', repos: [{ ...repo('a'), url }] });
+      expect(res.ok, url).toBe(false);
+    }
+    await expect(readFile(configFile, 'utf8')).rejects.toThrow();
+  });
+
+  it('accepts a URL it cannot parse only when the picker offers that exact row', async () => {
+    const nested = { host: 'gitlab.com', owner: 'group', repo: 'proj', url: 'https://gitlab.com/group/sub/proj.git' };
+    expect((await mount()({ op: 'saveSelection', repos: [nested] })).ok).toBe(false);
+    const offered = mount({ candidates: async () => ({ open: [nested] }) });
+    expect(await offered({ op: 'saveSelection', repos: [nested] })).toEqual({ ok: true, value: { selected: 1 } });
+  });
+
+  it('keeps run state written under a mixed-case host', async () => {
+    await saveMirrorConfig(configFile, MirrorConfigSchema.parse({
+      repos: [{ ...repo('a'), host: 'GitHub.com' }],
+      state: { 'GitHub.com/bilo-io/a': { at: '2026-11-30T00:00:00Z', status: 'ok' } },
+    }));
+    await mount()({ op: 'saveSelection', repos: [repo('a')] });
+    expect(Object.keys(JSON.parse(await readFile(configFile, 'utf8')).state)).toEqual(['github.com/bilo-io/a']);
   });
 
   it('lists picker rows from the config and the host candidates, surviving a failed listing', async () => {
@@ -122,7 +147,7 @@ describe('directoryBytes', () => {
     await mkdir(join(dir, 'm', 'x'), { recursive: true });
     await writeFile(join(dir, 'm', 'a'), '12345');
     await writeFile(join(dir, 'm', 'x', 'b'), '123');
-    expect(await directoryBytes(join(dir, 'm'))).toBe(8);
+    expect(await directoryBytes(join(dir, 'm'))).toEqual({ bytes: 8, truncated: false });
     expect(await directoryBytes(join(dir, 'missing'))).toBeNull();
   });
 });
