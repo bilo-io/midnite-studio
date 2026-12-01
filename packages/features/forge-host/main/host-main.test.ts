@@ -1,0 +1,124 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { createRecordingContext } from '@midnite/studio-runtime';
+import { CHANNELS, ForgeHostStatusSchema } from '@midnite/studio-shared';
+
+import { saveMirrorConfig, MirrorConfigSchema } from './mirror-config';
+import { directoryBytes, forgeHostMain, mirrorsStatus, type ForgeHostServices } from './host-main';
+
+const repo = (name: string) => ({ host: 'github.com', owner: 'bilo-io', repo: name, url: `https://github.com/bilo-io/${name}.git` });
+
+let dir: string;
+let configFile: string;
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'forge-host-main-'));
+  configFile = join(dir, 'mirrors.json');
+});
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+function mount(extra: Partial<ForgeHostServices> = {}) {
+  const ctx = createRecordingContext();
+  forgeHostMain.register(ctx, { configFile, home: dir, ...extra });
+  return (payload: unknown) => ctx.invoke(CHANNELS.forgeHost, payload) as Promise<{ ok: boolean; value?: any; message?: string }>;
+}
+
+describe('forgeHostMain', () => {
+  it('registers exactly its declared channel', () => {
+    const ctx = createRecordingContext();
+    forgeHostMain.register(ctx, { configFile });
+    expect(ctx.channels).toEqual([...forgeHostMain.channels]);
+  });
+
+  it('answers a bad payload with an error envelope, never a throw', async () => {
+    const call = mount();
+    expect(await call({ op: 'nope' })).toMatchObject({ ok: false });
+    expect(await call({ op: 'saveSelection', repos: 'x' })).toMatchObject({ ok: false });
+  });
+
+  it('reports status on a fresh profile: stubs for B and D, zero mirrors, no storage yet', async () => {
+    const res = await mount()({ op: 'status' });
+    expect(res.ok).toBe(true);
+    const status = ForgeHostStatusSchema.parse(res.value);
+    expect(status.runtime).toEqual({ state: 'not-set-up', theme: 'B' });
+    expect(status.forge).toEqual({ state: 'not-set-up', theme: 'B' });
+    expect(status.runners).toEqual({ state: 'not-set-up', theme: 'D' });
+    expect(status.mirrors).toMatchObject({ selected: 0, pending: 0, lastRunAt: null, interval: 'daily' });
+    expect(status.storage.roots[0]).toEqual({ label: 'Mirrors', path: join(dir, 'Midnite', 'Git', 'mirrors'), bytes: null });
+  });
+
+  it('reports an unreadable config on the mirrors row instead of failing the dashboard', async () => {
+    await writeFile(configFile, '{not json');
+    const res = await mount()({ op: 'status' });
+    expect(res.ok).toBe(true);
+    expect(res.value.mirrors.error).toBeTruthy();
+  });
+
+  it('saves a selection to mirrors.json, keeps state only for repos still chosen, and tells the host', async () => {
+    await saveMirrorConfig(configFile, MirrorConfigSchema.parse({
+      repos: [repo('a'), repo('b')],
+      state: { 'github.com/bilo-io/a': { at: '2026-11-30T00:00:00Z', status: 'ok' }, 'github.com/bilo-io/b': { at: '2026-11-29T00:00:00Z', status: 'failed' } },
+    }));
+    let saved = 0;
+    const call = mount({ onSelectionSaved: () => void (saved += 1) });
+    const res = await call({ op: 'saveSelection', repos: [repo('a'), repo('c'), repo('a')], interval: 'weekly' });
+    expect(res).toEqual({ ok: true, value: { selected: 2 } });
+    expect(saved).toBe(1);
+    const file = JSON.parse(await readFile(configFile, 'utf8'));
+    expect(file.repos.map((r: { repo: string }) => r.repo)).toEqual(['a', 'c']);
+    expect(file.picked).toBe(true);
+    expect(file.interval).toBe('weekly');
+    expect(Object.keys(file.state)).toEqual(['github.com/bilo-io/a']);
+  });
+
+  it('refuses a repo whose segments cannot be a mirror path, and writes nothing', async () => {
+    const res = await mount()({ op: 'saveSelection', repos: [{ ...repo('a'), owner: '..' }] });
+    expect(res.ok).toBe(false);
+    await expect(readFile(configFile, 'utf8')).rejects.toThrow();
+  });
+
+  it('lists picker rows from the config and the host candidates, surviving a failed listing', async () => {
+    const call = mount({ candidates: async () => ({ open: [repo('open-one')] }) });
+    const res = await call({ op: 'picker' });
+    expect(res.value.rows.map((r: { key: string; selected: boolean }) => [r.key, r.selected])).toEqual([['github.com/bilo-io/open-one', true]]);
+    expect(res.value.root).toBe(join(dir, 'Midnite', 'Git', 'mirrors'));
+    const failing = mount({ candidates: async () => { throw new Error('offline'); } });
+    expect((await failing({ op: 'picker' })).value.rows).toEqual([]);
+  });
+
+  it('parses an add-by-URL into a selected row, or a reason', async () => {
+    const call = mount();
+    expect((await call({ op: 'parseUrl', url: 'git@github.com:bilo-io/notes.git' })).value).toMatchObject({ ok: true, row: { key: 'github.com/bilo-io/notes', source: 'added', selected: true } });
+    expect((await call({ op: 'parseUrl', url: '--upload-pack=x' })).value).toMatchObject({ ok: false });
+  });
+});
+
+describe('mirrorsStatus', () => {
+  it('counts each selected repo by its last outcome and finds the newest run', () => {
+    const config = MirrorConfigSchema.parse({
+      repos: [repo('a'), repo('b'), repo('c'), repo('d')],
+      state: {
+        'github.com/bilo-io/a': { at: '2026-11-30T00:00:00Z', status: 'ok' },
+        'github.com/bilo-io/b': { at: '2026-12-01T00:00:00Z', status: 'degraded', reason: 'fsck' },
+        'github.com/bilo-io/c': { at: '2026-11-01T00:00:00Z', status: 'failed' },
+      },
+    });
+    expect(mirrorsStatus(config)).toEqual({ selected: 4, ok: 1, degraded: 1, failed: 1, pending: 1, lastRunAt: '2026-12-01T00:00:00Z', interval: 'daily' });
+  });
+});
+
+describe('directoryBytes', () => {
+  it('sums file sizes under a root, and is null for a missing one', async () => {
+    await mkdir(join(dir, 'm', 'x'), { recursive: true });
+    await writeFile(join(dir, 'm', 'a'), '12345');
+    await writeFile(join(dir, 'm', 'x', 'b'), '123');
+    expect(await directoryBytes(join(dir, 'm'))).toBe(8);
+    expect(await directoryBytes(join(dir, 'missing'))).toBeNull();
+  });
+});

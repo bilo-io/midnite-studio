@@ -1117,6 +1117,8 @@ export const CHANNELS = {
   science: 'mstudio:science:notebook',
   /** Health logs, foods and plans (Phase 128) — one `op` union; see `HealthRequestSchema`. */
   health: 'mstudio:health:op',
+  /** Midnite Git's dashboard and mirror picker (Phase 119 Theme C) — one `op` union; see `ForgeHostRequestSchema`. */
+  forgeHost: 'mstudio:forge-host:op',
   /** Simulator scenarios (Phase 127) — one `op` union; see `SimulatorRequestSchema`. */
   simulator: 'mstudio:simulator:scenario',
   /** Double-entry books (Phase 129) — one `op` union; see `LedgerRequestSchema`. */

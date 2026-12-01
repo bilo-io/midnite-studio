@@ -66,6 +66,7 @@ import type {
   HealthPlanId,
   HealthProfile,
 } from '../health';
+import type { ForgeHostParsedUrl, ForgeHostMirrorInterval, ForgeHostMirrorRepo, ForgeHostPicker, ForgeHostStatus } from '../forge-host';
 import type { ScienceDiscipline, ScienceNotebook, ScienceNotebookId, ScienceNotebookSummary, ScienceCell } from '../science';
 import type { SfxGenerateRequest, SfxGenerateResult, SfxProgressEvent, SfxStatus } from '../media-sfx';
 import type { PerfMark } from '../perf';
@@ -147,6 +148,14 @@ export type HealthBridge = {
   removePlan: (req: { id: HealthPlanId }) => Promise<GitOpResult>;
   exportAll: () => Promise<GitOpResult<{ path: string } | { cancelled: true }>>;
   eraseAll: () => Promise<GitOpResult>;
+};
+
+/** `forgeHost`'s `op` union (Midnite Git, Phase 119 Theme C), one typed method per op. */
+export type ForgeHostBridge = {
+  status: () => Promise<GitOpResult<ForgeHostStatus>>;
+  picker: () => Promise<GitOpResult<ForgeHostPicker>>;
+  parseUrl: (req: { url: string }) => Promise<GitOpResult<ForgeHostParsedUrl>>;
+  saveSelection: (req: { repos: ForgeHostMirrorRepo[]; interval?: ForgeHostMirrorInterval }) => Promise<GitOpResult<{ selected: number }>>;
 };
 
 /** `science`'s `op` union (Science notebooks, Phase 126), one typed method per op. */
@@ -1238,6 +1247,9 @@ export type MidniteStudioBridge = {
 
   /** Health logs, foods and plans (Phase 128). Optional, like `science?`: only the Health host carries it. */
   health?: HealthBridge;
+
+  /** Midnite Git's dashboard and mirror picker (Phase 119 Theme C). Optional: only a host mounting forge-host's views carries it. */
+  forgeHost?: ForgeHostBridge;
 
   /** Simulator scenarios (Phase 127). Optional, like `science?`: only a host mounting the Simulator module carries it. */
   simulator?: SimulatorBridge;

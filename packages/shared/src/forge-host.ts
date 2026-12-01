@@ -1,0 +1,96 @@
+import { z } from 'zod';
+
+/**
+ * Midnite Git's host contract (Phase 119 Theme C): the dashboard's status and the mirror picker, over one
+ * channel (`CHANNELS.forgeHost`) with an `op` union. The forge-host feature's main half answers it; the
+ * paths and the safe-segment rules stay in main, which re-validates every repo before it writes
+ * `mirrors.json`, so the wire only bounds sizes.
+ */
+
+export const FORGE_HOST_MIRROR_INTERVALS = ['hourly', 'daily', 'weekly', 'manual'] as const;
+export const ForgeHostMirrorIntervalSchema = z.enum(FORGE_HOST_MIRROR_INTERVALS);
+export type ForgeHostMirrorInterval = z.infer<typeof ForgeHostMirrorIntervalSchema>;
+
+/** One repo as `mirrors.json` lists it. */
+export const ForgeHostMirrorRepoSchema = z.object({
+  host: z.string().min(1).max(253),
+  owner: z.string().min(1).max(200),
+  repo: z.string().min(1).max(200),
+  url: z.string().min(1).max(2048),
+});
+export type ForgeHostMirrorRepo = z.infer<typeof ForgeHostMirrorRepoSchema>;
+
+/** One picker row: a candidate repo, where it came from, and whether it is chosen. */
+export const ForgeHostPickerRowSchema = ForgeHostMirrorRepoSchema.extend({
+  key: z.string(),
+  source: z.enum(['open', 'reachable', 'added']),
+  selected: z.boolean(),
+  private: z.boolean(),
+});
+export type ForgeHostPickerRow = z.infer<typeof ForgeHostPickerRowSchema>;
+
+export const ForgeHostPickerSchema = z.object({
+  rows: z.array(ForgeHostPickerRowSchema),
+  interval: ForgeHostMirrorIntervalSchema,
+  /** The mirror root on disk, for the view to name. */
+  root: z.string(),
+});
+export type ForgeHostPicker = z.infer<typeof ForgeHostPickerSchema>;
+
+/**
+ * A dashboard row whose theme has not landed in this build. Theme B (runtime, forge) and Theme D (runners)
+ * add their own `state` variants to the unions below; the row keys stay.
+ */
+const NotSetUpSchema = z.object({ state: z.literal('not-set-up'), theme: z.enum(['B', 'D']) });
+
+export const ForgeHostRuntimeStatusSchema = z.discriminatedUnion('state', [NotSetUpSchema]);
+export const ForgeHostForgeStatusSchema = z.discriminatedUnion('state', [NotSetUpSchema]);
+export const ForgeHostRunnersStatusSchema = z.discriminatedUnion('state', [NotSetUpSchema]);
+
+export const ForgeHostMirrorsStatusSchema = z.object({
+  /** Repos selected in `mirrors.json`. */
+  selected: z.number().int().nonnegative(),
+  ok: z.number().int().nonnegative(),
+  degraded: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  /** Selected repos with no run recorded yet. */
+  pending: z.number().int().nonnegative(),
+  /** The newest recorded run, ISO. */
+  lastRunAt: z.string().nullable(),
+  interval: ForgeHostMirrorIntervalSchema,
+  /** `mirrors.json` could not be read: the reason, and the counts are zero. */
+  error: z.string().optional(),
+});
+export type ForgeHostMirrorsStatus = z.infer<typeof ForgeHostMirrorsStatusSchema>;
+
+export const ForgeHostStorageRootSchema = z.object({
+  label: z.string(),
+  path: z.string(),
+  /** `null`: the folder does not exist yet. */
+  bytes: z.number().int().nonnegative().nullable(),
+});
+
+export const ForgeHostStatusSchema = z.object({
+  runtime: ForgeHostRuntimeStatusSchema,
+  forge: ForgeHostForgeStatusSchema,
+  runners: ForgeHostRunnersStatusSchema,
+  mirrors: ForgeHostMirrorsStatusSchema,
+  storage: z.object({ roots: z.array(ForgeHostStorageRootSchema) }),
+});
+export type ForgeHostStatus = z.infer<typeof ForgeHostStatusSchema>;
+
+export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('status') }),
+  z.object({ op: z.literal('picker') }),
+  /** Add-by-URL: parsed and checked by main, not saved until `saveSelection`. */
+  z.object({ op: z.literal('parseUrl'), url: z.string().min(1).max(2048) }),
+  /** Replaces `mirrors.json`'s repo list (and optionally its interval); run state is kept for repos still chosen. */
+  z.object({
+    op: z.literal('saveSelection'),
+    repos: z.array(ForgeHostMirrorRepoSchema).max(5000),
+    interval: ForgeHostMirrorIntervalSchema.optional(),
+  }),
+]);
+export type ForgeHostRequest = z.infer<typeof ForgeHostRequestSchema>;
+
+export type ForgeHostParsedUrl = { ok: true; row: ForgeHostPickerRow } | { ok: false; reason: string };

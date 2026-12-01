@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { featurePackagePlacement } from '@midnite/studio-shared';
+import { CHANNELS, featurePackagePlacement } from '@midnite/studio-shared';
 
 import { forgeHostManifest } from './manifest';
+import { forgeHostMain } from './main/host-main';
 
 describe('forge-host manifest', () => {
-  it('is placed with the coder app until the git app exists, and contributes no view yet', () => {
-    expect(featurePackagePlacement('forge-host')).toBe(forgeHostManifest.owner);
+  it('is placed with the git app, and contributes no Studio rail view yet', () => {
+    expect(featurePackagePlacement('forge-host')).toBe('git');
+    expect(forgeHostManifest.owner).toBe('git');
     expect(forgeHostManifest.views).toEqual([]);
+  });
+
+  it('lists exactly the channels the main half registers', () => {
+    expect([...forgeHostManifest.ipc]).toEqual([CHANNELS.forgeHost]);
+    expect([...forgeHostMain.channels]).toEqual([...forgeHostManifest.ipc]);
   });
 });

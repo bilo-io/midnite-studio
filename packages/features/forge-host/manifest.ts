@@ -1,16 +1,18 @@
-import { defineFeatureManifest } from '@midnite/studio-shared';
+import { CHANNELS, defineFeatureManifest } from '@midnite/studio-shared';
 
 /**
- * The forge-host feature (Phase 119): Midnite Git's engine. Theme A lands the mirror and backup half
- * (`main/`), Theme B the Forgejo supervisor (`main/container/`); the views and the channels arrive with Theme C, which is why this
- * contributes nothing to the rail yet. Imports `@midnite/studio-shared` and nothing else.
+ * The forge-host feature (Phase 119): Midnite Git's engine and host views. Theme A landed the mirror and
+ * backup half (`main/`), Theme B the Forgejo supervisor (`main/container/`) and Theme D local CI (`main/act/`);
+ * Theme C adds the `forgeHost` channel (dashboard status and the mirror picker) and the renderer half the git
+ * app mounts. Its views are not Studio rail views yet, so `views` stays empty. Imports
+ * `@midnite/studio-shared` and nothing else.
  */
 export const forgeHostManifest = defineFeatureManifest({
   feature: 'forge',
-  owner: 'coder',
+  owner: 'git',
   views: [],
   settingsPages: [],
-  ipc: [],
+  ipc: [CHANNELS.forgeHost],
   events: [],
   mcpTools: [],
 });

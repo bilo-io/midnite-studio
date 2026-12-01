@@ -11,3 +11,4 @@ export * from './mirror-picker';
 export * from './mirror-host';
 export * from './act';
 export * from './container';
+export * from './host-main';
