@@ -93,4 +93,5 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
 ]);
 export type ForgeHostRequest = z.infer<typeof ForgeHostRequestSchema>;
 
-export type ForgeHostParsedUrl = { ok: true; row: ForgeHostPickerRow } | { ok: false; reason: string };
+/** One shape, not a union (`GitOpResult<T>` distributes over a union): a row, or why there is none. */
+export type ForgeHostParsedUrl = { row: ForgeHostPickerRow | null; reason: string | null };

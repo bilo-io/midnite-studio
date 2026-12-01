@@ -109,7 +109,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
 async function picker(services: ForgeHostServices): Promise<ForgeHostPicker> {
   const config = await loadMirrorConfig(services.configFile);
   // A failed candidate listing still shows what is configured: the picker must never read as "nothing chosen".
-  const candidates = await (services.candidates?.() ?? Promise.resolve({})).catch((): MirrorCandidates => ({}));
+  const candidates = await (services.candidates?.() ?? Promise.resolve<MirrorCandidates>({})).catch((): MirrorCandidates => ({}));
   return {
     rows: buildPickerRows({ config, open: candidates.open, reachable: candidates.reachable }),
     interval: config.interval,
@@ -119,8 +119,8 @@ async function picker(services: ForgeHostServices): Promise<ForgeHostPicker> {
 
 function parseUrl(url: string): ForgeHostParsedUrl {
   const parsed = parseRepoUrl(url);
-  if (!parsed.ok) return parsed;
-  return { ok: true, row: { ...parsed.repo, key: mirrorKey(parsed.repo), source: 'added', selected: true, private: false } };
+  if (!parsed.ok) return { row: null, reason: parsed.reason };
+  return { row: { ...parsed.repo, key: mirrorKey(parsed.repo), source: 'added', selected: true, private: false }, reason: null };
 }
 
 async function saveSelection(services: ForgeHostServices, req: Extract<ForgeHostRequest, { op: 'saveSelection' }>): Promise<{ selected: number }> {

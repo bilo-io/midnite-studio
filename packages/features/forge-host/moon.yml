@@ -17,11 +17,12 @@ tags:
 
 dependsOn:
   - 'shared'
+  - 'frame'
   - 'runtime'
   - 'git-engine'
 
 tasks:
-  # Only the main half emits; the renderer half is compiled by the app.
+  # Only the main half emits; the renderer half is compiled by the app that composes it.
   build:
     command: 'pnpm exec tsc -b tsconfig.main.json'
     options:
@@ -55,28 +56,33 @@ tasks:
       - 'git-engine:build'
     inputs:
       - 'main/**/*'
+      - 'renderer/**/*'
       - 'manifest.ts'
       - 'manifest.test.ts'
       - 'tsconfig.json'
       - 'tsconfig.main.json'
       - 'package.json'
       - '/packages/shared/src/**/*'
+      - '/packages/frame/src/**/*'
       - '/packages/runtime/src/**/*'
       - '/packages/git-engine/src/**/*'
 
   test:
     inputs:
       - 'main/**/*'
+      - 'renderer/**/*'
       - 'manifest.ts'
       - 'manifest.test.ts'
       - 'vitest.config.ts'
       - 'package.json'
       - '/packages/shared/src/**/*'
+      - '/packages/frame/src/**/*'
       - '/packages/runtime/src/**/*'
       - '/packages/git-engine/src/**/*'
 
   lint:
     inputs:
       - 'main/**/*'
+      - 'renderer/**/*'
       - '*.ts'
       - '/eslint.config.mjs'

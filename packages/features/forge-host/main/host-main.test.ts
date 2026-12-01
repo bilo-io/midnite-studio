@@ -23,10 +23,14 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+// The answers are asserted structurally per op; a loose record keeps each assertion readable.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- test-only: one shape per op
+type Answer = Record<string, any>;
+
 function mount(extra: Partial<ForgeHostServices> = {}) {
   const ctx = createRecordingContext();
   forgeHostMain.register(ctx, { configFile, home: dir, ...extra });
-  return (payload: unknown) => ctx.invoke(CHANNELS.forgeHost, payload) as Promise<{ ok: boolean; value?: any; message?: string }>;
+  return (payload: unknown) => ctx.invoke(CHANNELS.forgeHost, payload) as Promise<{ ok: boolean; value: Answer; message?: string }>;
 }
 
 describe('forgeHostMain', () => {
@@ -94,8 +98,8 @@ describe('forgeHostMain', () => {
 
   it('parses an add-by-URL into a selected row, or a reason', async () => {
     const call = mount();
-    expect((await call({ op: 'parseUrl', url: 'git@github.com:bilo-io/notes.git' })).value).toMatchObject({ ok: true, row: { key: 'github.com/bilo-io/notes', source: 'added', selected: true } });
-    expect((await call({ op: 'parseUrl', url: '--upload-pack=x' })).value).toMatchObject({ ok: false });
+    expect((await call({ op: 'parseUrl', url: 'git@github.com:bilo-io/notes.git' })).value).toMatchObject({ reason: null, row: { key: 'github.com/bilo-io/notes', source: 'added', selected: true } });
+    expect((await call({ op: 'parseUrl', url: '--upload-pack=x' })).value).toMatchObject({ row: null, reason: expect.any(String) });
   });
 });
 

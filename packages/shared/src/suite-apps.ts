@@ -20,6 +20,7 @@ export const SUITE_APP_IDS = [
   'startup',
   'simulator',
   'health',
+  'git',
 ] as const;
 
 export type SuiteAppId = (typeof SUITE_APP_IDS)[number];
