@@ -4,6 +4,7 @@ import { failure, ok } from '@midnite/studio-shared';
 import { execGit } from '../exec/git-exec';
 import { writeQueue } from '../exec/write-queue';
 import { conflictedPaths } from './status';
+import { mirrorPushStatus } from './mirror-push';
 import { listRemotes } from './remotes';
 import { gitErrorLine } from './worktree-ops';
 
@@ -143,12 +144,89 @@ export function buildPushArgs(options: PushOptions = {}): string[] {
 export async function push(worktreePath: string, options: PushOptions = {}): Promise<GitOpResult> {
   const bad = await unknownRemote(worktreePath, options.remote);
   if (bad) return bad;
-  const args = buildPushArgs(options);
 
-  const res = await run(worktreePath, args);
-  return res.exitCode === 0
-    ? ok()
-    : failure(describePushFailure(res.stderr, !!options.forceWithLease), res.stderr, pushFailureCode(res.stderr, !!options.forceWithLease));
+  const mirror = await mirrorPushStatus(worktreePath, options.remote ?? 'origin');
+  if (mirror.enabled && mirror.mirrorUrl !== null && mirror.pushUrls.includes(mirror.mirrorUrl)) {
+    return pushToEachTarget(worktreePath, options, mirror.remote, mirror.pushUrls, mirror.mirrorUrl);
+  }
+
+  const res = await run(worktreePath, buildPushArgs(options));
+  return res.exitCode === 0 ? ok() : pushFailure(res.stderr, options);
+}
+
+type PushError = Extract<GitOpResult, { ok: false; kind: 'error' }>;
+
+function pushFailure(stderr: string, options: PushOptions): PushError {
+  return failure(describePushFailure(stderr, !!options.forceWithLease), stderr, pushFailureCode(stderr, !!options.forceWithLease)) as PushError;
+}
+
+/**
+ * "Mirror on push" (`mirror-push.ts`): the remote carries a second push URL, and git's own fan-out
+ * stops at the first target that fails — a dead local forge would keep GitHub from ever being pushed.
+ * (Resetting the list with an empty `-c remote.<name>.pushurl=` is not an option: the git dugite
+ * bundles reads the empty value as a URL.) So each target is pushed on its own, through a throwaway
+ * remote *defined by `-c` for that one invocation* and never written to config, so the command line
+ * still carries a remote name and never a URL. The primary's throwaway copies the real remote's
+ * fetch and push refspecs, so its push updates `refs/remotes/<remote>/*` exactly as a push to the
+ * real name would; the mirror's has no fetch refspec, so it never touches them.
+ *
+ * Primaries go first and alone carry `--force-with-lease` (its `expect` sha is the primary's, and a
+ * lease is never copied onto a second host); `--set-upstream` is applied afterwards by hand. The
+ * mirror always gets a plain push, so a diverged mirror reports non-fast-forward rather than being
+ * forced. The outcome says which target failed.
+ */
+const TARGET_REMOTE = 'midnite-push-target';
+
+async function pushToEachTarget(
+  worktreePath: string,
+  options: PushOptions,
+  remote: string,
+  pushUrls: readonly string[],
+  mirrorUrl: string,
+): Promise<GitOpResult> {
+  const fetchSpecs = await configValues(worktreePath, `remote.${remote}.fetch`);
+  const pushSpecs = await configValues(worktreePath, `remote.${remote}.push`);
+  const primaries = pushUrls.filter((url) => url !== mirrorUrl);
+  const targets = [...primaries.map((url) => ({ url, mirror: false })), { url: mirrorUrl, mirror: true }];
+  const outcomes: { mirror: boolean; failed: PushError | null }[] = [];
+  for (const target of targets) {
+    const targetOptions: PushOptions = {
+      ...options,
+      remote: TARGET_REMOTE,
+      setUpstream: false,
+      ...(target.mirror ? { forceWithLease: undefined } : {}),
+    };
+    const overrides = [`remote.${TARGET_REMOTE}.url=${target.url}`];
+    if (!target.mirror) {
+      for (const spec of fetchSpecs) overrides.push(`remote.${TARGET_REMOTE}.fetch=${spec}`);
+      for (const spec of pushSpecs) overrides.push(`remote.${TARGET_REMOTE}.push=${spec}`);
+    }
+    const args = [...overrides.flatMap((entry) => ['-c', entry]), ...buildPushArgs(targetOptions)];
+    const res = await run(worktreePath, args);
+    outcomes.push({ mirror: target.mirror, failed: res.exitCode === 0 ? null : pushFailure(res.stderr, targetOptions) });
+  }
+  const primaryFailure = outcomes.find((o) => !o.mirror && o.failed !== null)?.failed ?? null;
+  const mirrorFailure = outcomes.find((o) => o.mirror)?.failed ?? null;
+  if (primaryFailure === null && options.setUpstream && options.branch !== undefined) {
+    await run(worktreePath, ['branch', `--set-upstream-to=${remote}/${options.branch}`]);
+  }
+  if (primaryFailure === null && mirrorFailure === null) return ok();
+  const text = (r: PushError | null) => r?.message ?? '';
+  if (primaryFailure !== null && mirrorFailure === null) {
+    return { ...primaryFailure, message: `Push to ${remote} failed: ${text(primaryFailure)} The local forge mirror was updated.` };
+  }
+  if (primaryFailure === null) {
+    return failure(
+      `Pushed to ${remote}, but the push to the local forge failed: ${text(mirrorFailure)}`,
+      mirrorFailure?.stderr,
+    );
+  }
+  return { ...primaryFailure, message: `Push to ${remote} failed: ${text(primaryFailure)} The push to the local forge failed too: ${text(mirrorFailure)}` };
+}
+
+async function configValues(worktreePath: string, key: string): Promise<string[]> {
+  const res = await execGit(worktreePath, ['config', '--get-all', '--', key]);
+  return res.exitCode === 0 ? res.stdout.split('\n').filter((line) => line.length > 0) : [];
 }
 
 const run = (worktreePath: string, args: string[]) =>

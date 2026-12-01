@@ -1,8 +1,8 @@
 import { shell } from 'electron';
 
-import { listRemotes } from '@midnite/studio-git-engine';
+import { disableMirrorPush, enableMirrorPush, listRemotes, mirrorPushStatus } from '@midnite/studio-git-engine';
 import { registerHandoffOpener } from '@midnite/studio-runtime';
-import { CHANNELS, schemas, type Remote } from '@midnite/studio-shared';
+import { CHANNELS, failure, ok, schemas, type GitOpResult, type Remote } from '@midnite/studio-shared';
 
 import { resolveWorkdir } from '../repo-registry';
 import { handle, handleBare, handleSend } from './handle';
@@ -25,6 +25,35 @@ export function registerRemoteHandlers(): void {
       return listRemotes(cwd);
     },
     () => [],
+  );
+
+  /** Mirror on push (Phase 119 F). An unknown repo reads as "off", the same quiet answer as `remotesList`. */
+  handle(
+    CHANNELS.remotesMirrorPushStatus,
+    schemas.MirrorPushStatusRequest,
+    async (req) => {
+      const cwd = await resolveWorkdir(req.repoId);
+      const remote = req.remote ?? 'origin';
+      if (!cwd) return { remote, enabled: false, mirrorUrl: null, pushUrls: [], fetchUrl: null };
+      return mirrorPushStatus(cwd, remote);
+    },
+    () => ({ remote: 'origin', enabled: false, mirrorUrl: null, pushUrls: [], fetchUrl: null }),
+  );
+
+  /** The switch. Goes through git-engine's write queue; the engine re-validates the URL. */
+  handle<typeof schemas.MirrorPushSetRequest, GitOpResult>(
+    CHANNELS.remotesMirrorPushSet,
+    schemas.MirrorPushSetRequest,
+    async (req) => {
+      const cwd = await resolveWorkdir(req.repoId);
+      if (!cwd) return failure('That repository is not open.');
+      const remote = req.remote ?? 'origin';
+      const result = req.enabled
+        ? await enableMirrorPush(cwd, { remote, mirrorUrl: req.mirrorUrl ?? '' })
+        : await disableMirrorPush(cwd, { remote });
+      return result.ok ? ok() : result;
+    },
+    (issue) => failure(issue),
   );
 
   /**

@@ -445,6 +445,9 @@ export type MidniteStudioBridge = {
    */
   remotes: {
     list: (req: In<typeof S.RemotesListRequest>) => Promise<Remote[]>;
+    /** Mirror on push (Phase 119 F): is the local forge a second push target of this remote. */
+    mirrorPushStatus: (req: In<typeof S.MirrorPushStatusRequest>) => Promise<z.infer<typeof S.MirrorPushStatusResponse>>;
+    mirrorPushSet: (req: In<typeof S.MirrorPushSetRequest>) => Promise<GitOpResult>;
   };
 
   /**

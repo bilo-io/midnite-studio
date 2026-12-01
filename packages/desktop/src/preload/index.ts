@@ -257,6 +257,8 @@ const bridge: Pick<
   },
   remotes: {
     list: (req) => call(CHANNELS.remotesList, req),
+    mirrorPushStatus: (req) => call(CHANNELS.remotesMirrorPushStatus, req),
+    mirrorPushSet: (req) => call(CHANNELS.remotesMirrorPushSet, req),
   },
   hooks: {
     status: (req) => call(CHANNELS.hooksStatus, req),
