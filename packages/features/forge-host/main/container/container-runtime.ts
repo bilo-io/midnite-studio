@@ -34,6 +34,8 @@ export type ContainerSpec = {
    * in an argument vector. Both CLIs inherit a bare name from their environment.
    */
   env: Readonly<Record<string, string>>;
+  /** Replaces the image's default command (after the image name). Never carries a secret: use `env`. */
+  command?: readonly string[];
 };
 
 export type ContainerState = 'running' | 'stopped' | 'absent';
@@ -73,6 +75,7 @@ export function validateSpec(spec: ContainerSpec): string | null {
     if (m.hostPath.includes(':') || m.containerPath.includes(':') || m.hostPath.includes(','))
       return 'mount paths may not contain ":" or ","';
   }
+  if (spec.command?.some((c) => c === '' || c.includes('\0'))) return 'invalid command';
   for (const key of Object.keys(spec.env)) if (!ENV_NAME.test(key)) return `invalid environment name: ${key}`;
   return null;
 }
@@ -89,7 +92,7 @@ function runArgs(spec: ContainerSpec): string[] {
   for (const p of spec.ports) args.push('--publish', `${p.host}:${p.hostPort}:${p.containerPort}`);
   for (const m of spec.mounts) args.push('--volume', `${m.hostPath}:${m.containerPath}`);
   for (const key of Object.keys(spec.env).sort()) args.push('--env', key);
-  args.push(spec.image);
+  args.push(spec.image, ...(spec.command ?? []));
   return args;
 }
 

@@ -2,13 +2,31 @@ import type { ReactNode } from 'react';
 import { LuBox, LuCopy, LuHardDrive, LuPlay, LuServer } from 'react-icons/lu';
 
 import { formatBytes } from '@midnite/studio-frame';
-import type { ForgeHostStatus } from '@midnite/studio-shared';
+import type { ForgeHostRunnersStatus, ForgeHostStatus } from '@midnite/studio-shared';
 
 import { useForgeHostRead } from '../data/use-forge-host';
 import { FORGE_HOST_VIEWS } from '../nav';
 import { relativeTime } from './relative-time';
 
 const readStatus = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.status();
+
+/** The runners tile's sentence for each state (Theme D); the other rows are owned by their own themes. */
+function runnersText(r: ForgeHostRunnersStatus): string {
+  switch (r.state) {
+    case 'not-set-up':
+      return NOT_SET_UP[r.theme];
+    case 'stopped':
+      return 'The forge is stopped, so no runner is running.';
+    case 'unregistered':
+      return 'No runner is registered yet.';
+    case 'online':
+      return `${r.count} runner${r.count === 1 ? '' : 's'} registered, online.`;
+    case 'offline':
+      return `${r.count} runner${r.count === 1 ? '' : 's'} registered, offline.`;
+    case 'error':
+      return `Runners unavailable: ${r.message}`;
+  }
+}
 
 const NOT_SET_UP: Record<'B' | 'D', string> = {
   B: 'Not set up — the local forge arrives with its container supervisor.',
@@ -82,7 +100,7 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
             {NOT_SET_UP[data.forge.theme]}
           </Tile>
           <Tile title="Runners" icon={LuPlay} testId="tile-runners">
-            {NOT_SET_UP[data.runners.theme]}
+            {runnersText(data.runners)}
           </Tile>
           <Tile title="Mirrors" icon={LuCopy} testId="tile-mirrors" onOpen={onView ? () => onView(FORGE_HOST_VIEWS.mirrors) : undefined}>
             <MirrorsSummary mirrors={data.mirrors} />

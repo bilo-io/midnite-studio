@@ -67,6 +67,10 @@ export function forgejoEnvironment(options: { port: number; secrets: ForgejoSecr
     [key('service', 'REQUIRE_SIGNIN_VIEW')]: 'true',
     [key('migrations', 'ALLOW_LOCALNETWORKS')]: 'false',
     [key('cron.update_checker', 'ENABLED')]: 'false',
+    // Actions on, and a bare `uses: actions/checkout@v4` resolves against GitHub: a repo's .github/workflows
+    // run here unchanged (Theme D). The runner that executes them is `runner/`.
+    [key('actions', 'ENABLED')]: 'true',
+    [key('actions', 'DEFAULT_ACTIONS_URL')]: 'github',
     [key('log', 'MODE')]: 'console',
     [key('log', 'LEVEL')]: 'Info',
   };

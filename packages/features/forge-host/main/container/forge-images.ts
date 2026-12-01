@@ -9,7 +9,6 @@
  * The digest is the multi-arch OCI index (linux/amd64, linux/arm64, linux/arm/v6) as served by
  * codeberg.org on 2026-12-01.
  *
- * The runner and job base images (Theme D) join this table when they land.
  */
 export type PinnedImage = {
   /** `registry/repo`, no tag. */
@@ -24,6 +23,16 @@ export const FORGE_IMAGES = {
     repository: 'codeberg.org/forgejo/forgejo',
     tag: '15.0.12-rootless',
     digest: 'sha256:b670d7724274e1d5c7801b76017b7267e6e5432aa4fe8bed49f781d09476b9dd',
+  },
+  /**
+   * The Forgejo Actions runner (Theme D). 13.x registers against Forgejo 15; the digest is the multi-arch OCI
+   * index as served by code.forgejo.org on 2026-12-01. The images a job itself runs in are chosen by the
+   * runner's labels (`runner/runner-config.ts`), not pinned here: Theme E decides how those are sandboxed.
+   */
+  runner: {
+    repository: 'code.forgejo.org/forgejo/runner',
+    tag: '13.2.2',
+    digest: 'sha256:a8543a45fe62bebef0534d5c223cf485d3294e6dd2e42a82dbcbfd40c54a6a22',
   },
 } as const satisfies Record<string, PinnedImage>;
 
