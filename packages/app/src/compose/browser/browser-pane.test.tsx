@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { emptySiteVerdict, type MidniteStudioBridge, type SiteVerdict } from '@midnite/studio-shared';
@@ -22,6 +22,7 @@ let eventHandlers: ((event: unknown) => void)[] = [];
 let setVisibleMock = vi.fn();
 let setSiteSafetyMock = vi.fn();
 let proceedSiteMock = vi.fn();
+let stopMock = vi.fn();
 
 function pushBrowserEvent(event: unknown) {
   for (const handler of [...eventHandlers]) handler(event);
@@ -32,6 +33,7 @@ beforeEach(() => {
   setVisibleMock = vi.fn();
   setSiteSafetyMock = vi.fn();
   proceedSiteMock = vi.fn();
+  stopMock = vi.fn();
   (window as unknown as { midniteStudio: Partial<MidniteStudioBridge> }).midniteStudio = {
     browser: {
       setVisible: setVisibleMock,
@@ -45,6 +47,7 @@ beforeEach(() => {
       proceedSite: proceedSiteMock,
       back: vi.fn(),
       reload: vi.fn(),
+      stop: stopMock,
       setTrackerException: vi.fn(),
       onEvent: vi.fn((handler: (event: unknown) => void) => {
         eventHandlers.push(handler);
@@ -187,6 +190,37 @@ describe('a failed navigation (Theme G)', () => {
   });
 });
 
+describe('loading state (Phase 82 C wave 6, from e2e)', () => {
+  it('Stop replaces Reload while the active tab is loading, and calls browser.stop', async () => {
+    seedActivePageTab();
+    renderPane();
+    expect(screen.queryByRole('button', { name: 'Stop loading' })).toBeNull();
+
+    pushBrowserEvent({ kind: 'loading', tabId: 'tab-1', loading: true });
+
+    const stop = await screen.findByRole('button', { name: 'Stop loading' });
+    // Scoped to the pane: the app's own title bar carries an unrelated Reload.
+    expect(within(pane()).queryByRole('button', { name: 'Reload' })).toBeNull();
+    fireEvent.click(stop);
+    expect(stopMock).toHaveBeenCalledWith({ tabId: 'tab-1' });
+  });
+
+  it('a discarded tab shows the sleeping glyph, and its next loading event clears it (Phase 84 Theme F)', async () => {
+    seedActivePageTab();
+    renderPane();
+    const tab = within(screen.getByRole('tablist', { name: 'Browser tabs' })).getAllByRole('tab')[0]!;
+    expect(tab.closest('div')?.querySelector('[data-tab-sleeping]')).toBeNull();
+
+    // Main decided this on its own: the renderer never asked, unlike a close.
+    pushBrowserEvent({ kind: 'discarded', tabId: 'tab-1' });
+    await waitFor(() => expect(tab.closest('div')?.querySelector('[data-tab-sleeping]')).not.toBeNull());
+
+    // Reactivation re-creates the view, whose first `loading: true` clears the glyph.
+    pushBrowserEvent({ kind: 'loading', tabId: 'tab-1', loading: true });
+    await waitFor(() => expect(tab.closest('div')?.querySelector('[data-tab-sleeping]')).toBeNull());
+  });
+});
+
 describe('address bar behaviour (Theme G)', () => {
   const addressInput = () => screen.getByLabelText('Address') as HTMLInputElement;
 
@@ -255,6 +289,46 @@ describe('address bar behaviour (Theme G)', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(addressInput());
     });
+  });
+});
+
+describe('blank tab (Phase 82 C wave 6, from e2e)', () => {
+  const newTab = {
+    id: 'new-1',
+    kind: 'newtab' as const,
+    url: '',
+    title: 'New tab',
+    loading: false,
+    canGoBack: false,
+    canGoForward: false,
+  };
+
+  it('typing a URL and pressing Enter navigates the blank tab and clears the placeholder', async () => {
+    useBrowserStore.setState({ activeTabId: 'new-1', tabs: [newTab] });
+    renderPane();
+    expect(screen.getByTestId('browser-newtab')).toBeDefined();
+
+    const address = screen.getByRole('textbox', { name: 'Address' }) as HTMLInputElement;
+    fireEvent.change(address, { target: { value: 'https://example.com' } });
+    // Enter in a form's lone text field submits it; jsdom does not synthesise that from a keydown.
+    fireEvent.submit(address.form!);
+
+    await waitFor(() => expect(screen.queryByTestId('browser-newtab')).toBeNull());
+    await waitFor(() => expect(address.value).toBe('example.com'));
+  });
+
+  it('closing the only tab leaves one fresh blank tab, not zero', async () => {
+    useBrowserStore.setState({ activeTabId: 'new-1', tabs: [newTab] });
+    renderPane();
+    const strip = screen.getByRole('tablist', { name: 'Browser tabs' });
+    expect(within(strip).getAllByRole('tab')).toHaveLength(1);
+
+    fireEvent.click(within(strip).getByRole('button', { name: /^Close / }));
+
+    await waitFor(() => expect(useBrowserStore.getState().tabs).toHaveLength(1));
+    expect(useBrowserStore.getState().tabs[0]?.id).not.toBe('new-1');
+    expect(within(strip).getAllByRole('tab')).toHaveLength(1);
+    expect(screen.getByTestId('browser-newtab')).toBeDefined();
   });
 });
 

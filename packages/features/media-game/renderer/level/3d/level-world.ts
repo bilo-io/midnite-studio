@@ -4,7 +4,7 @@
  * the game builds it; {@link gizmoEdit} is its inverse, turning a gizmo result back into Tiled fields and the 3D
  * props the plan inspector writes, as one undo step.
  */
-import { GAME_LEVEL_PROPS, levelEntityToWorld, levelPixelsToWorld, levelWorldToPixels, levelProperties, metresPerTile as levelMetresPerTile } from '@midnite/studio-shared';
+import { GAME_LEVEL_PROPS, levelEntityToWorld, levelFloorOf, levelPixelsToWorld, levelWorldToPixels, levelProperties, metresPerTile as levelMetresPerTile } from '@midnite/studio-shared';
 
 import {
   beginStroke,
@@ -33,6 +33,8 @@ export type WorldItem = {
   position: [number, number, number];
   /** No `elevation` of its own: it sits on the ground, which on a terrain with relief is the ground under it. */
   grounded?: boolean;
+  /** Phase 144 G: metres its floor lifts it (`floor × floorHeight`); already in `position[1]`, and added to the ground height of a grounded item. Absent on floor 0. */
+  floorOffset?: number;
   /** Radians, three's Euler in `YXZ` order: yaw about Y first, then pitch, then roll. */
   yaw: number;
   pitch: number;
@@ -66,8 +68,17 @@ function kindOf(o: LevelObject): WorldKind {
   return 'box';
 }
 
+/** The floor an object's layer stands on (floor 0 for a level with no `midnite.floor`). */
+function floorOf(level: EditLevel, layerId: number) {
+  const layer = level.layers.find((l) => l.id === layerId);
+  // The common case, a level with no tagged or grouped layer, skips the floor walk: it cannot lift anything.
+  if (!layer || (layer.properties === undefined && !level.layers.some((l) => l.type === 'group'))) return undefined;
+  return levelFloorOf(level, layer);
+}
+
 function buildItem(level: EditLevel, layerId: number, o: LevelObject, index: number, ground: number): WorldItem {
-  const placed = levelEntityToWorld(o, level);
+  const placed = levelEntityToWorld(o, level, floorOf(level, layerId));
+  const lift = placed.floorOffset ?? 0;
   const props = levelProperties(o);
   const kind = kindOf(o);
   const [px, py, pz] = placed.position;
@@ -81,8 +92,9 @@ function buildItem(level: EditLevel, layerId: number, o: LevelObject, index: num
     sel: { layerId, objectId: o.id },
     kind,
     type: String(o.type ?? o.class ?? ''),
-    position: [px, py ?? ground, pz],
+    position: [px, py ?? ground + lift, pz],
     grounded: py === undefined || py === null,
+    ...(lift !== 0 ? { floorOffset: lift } : {}),
     yaw: placed.yaw,
     pitch: placed.pitch,
     roll: placed.roll,
@@ -190,7 +202,7 @@ function applyGizmo(state: EditState, sel: NonNullable<EditSelection>, change: G
   const mpt = levelMetresPerTile(level);
   const props = levelProperties(o);
   const scale = typeof props.scale === 'number' && props.scale > 0 ? props.scale : 1;
-  const placed = levelEntityToWorld(o, level);
+  const placed = levelEntityToWorld(o, level, floorOf(level, sel.layerId));
   const isPoint = kindOf(o) === 'point';
 
   let rotation = o.rotation ?? 0;
@@ -218,7 +230,7 @@ function applyGizmo(state: EditState, sel: NonNullable<EditSelection>, change: G
     if (value === undefined || (typeof current === 'number' && !moved(value, current))) return;
     s = setOptionalNumber(s, sel, name, String(value));
   };
-  num('elevation', change.elevation === undefined ? undefined : round(change.elevation), props.elevation);
+  num('elevation', change.elevation === undefined ? undefined : round(change.elevation - (placed.floorOffset ?? 0)), props.elevation);
   num('pitch', change.pitch === undefined ? undefined : round(deg(change.pitch), 3), props.pitch ?? 0);
   num('roll', change.roll === undefined ? undefined : round(deg(change.roll), 3), props.roll ?? 0);
   num('sizeY', sizeY, props.sizeY ?? 3);

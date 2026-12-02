@@ -1,4 +1,4 @@
-import type { GameLevelTerrain, GameLevelTerrainDetail } from '@midnite/studio-shared';
+import { levelSections, type GameLevelTerrain, type GameLevelTerrainDetail } from '@midnite/studio-shared';
 
 import { objectCentre, type EditLevel, type EditSelection, type LevelObject, type ObjectRef, type PlanPoint, type PlanRect } from './level-edit-model';
 import { footprintCorners, gridLines, metresToPlan, pathPoints, planBounds, terrainRect, yawTipPoint } from './level-plan';
@@ -191,6 +191,32 @@ export function prefersReducedMotion(): boolean {
 }
 
 /** The ring at `now`: `null` once the pulse is over; reduced motion is a static, full-strength ring. */
+/**
+ * Each `midnite.section` group's box (Phase 144 H), dashed, with its name in the corner: where the sections of a
+ * level sit in plan. A level with none draws nothing here, so an older level looks exactly as it did.
+ */
+export function drawSections(ctx: CanvasRenderingContext2D, level: EditLevel, px: number, colour: string): void {
+  const sections = levelSections(level);
+  if (sections.length === 0) return;
+  ctx.save();
+  ctx.strokeStyle = colour;
+  ctx.fillStyle = colour;
+  ctx.lineWidth = 1.5 * px;
+  ctx.setLineDash([8 * px, 5 * px]);
+  ctx.font = `${11 * px}px sans-serif`;
+  ctx.textAlign = 'left';
+  for (const s of sections) {
+    if (!s.bounds) continue;
+    const { minX, minY, maxX, maxY } = s.bounds;
+    ctx.strokeRect(minX, minY, maxX - minX, maxY - minY);
+    ctx.fillText(s.name, minX + 4 * px, minY - 4 * px);
+  }
+  ctx.restore();
+}
+
+/** How faint an object on another floor is drawn. */
+export const GHOST_ALPHA = 0.25;
+
 export function pulseFrame(highlight: PlanHighlight, now: number, reduced: boolean): { grow: number; alpha: number } | null {
   const t = (now - highlight.startedAt) / PULSE_MS;
   if (t < 0 || t >= 1) return null;
@@ -238,7 +264,7 @@ const typeOf = (o: { type?: string; class?: string }): string => o.type || o.cla
  */
 export function drawPlan(
   ctx: CanvasRenderingContext2D,
-  input: { level: EditLevel; view: View; selection: EditSelection; selected?: readonly ObjectRef[]; marquee?: PlanRect | null; hidden?: ReadonlySet<string>; overlay: PlanOverlay; outline: string; text: string; highlight?: PlanHighlight | null; now?: number },
+  input: { level: EditLevel; view: View; selection: EditSelection; selected?: readonly ObjectRef[]; marquee?: PlanRect | null; hidden?: ReadonlySet<string>; ghosted?: ReadonlySet<number>; overlay: PlanOverlay; outline: string; text: string; highlight?: PlanHighlight | null; now?: number },
 ): void {
   const { level, view, selection, overlay, outline, text } = input;
   const selected = input.selected ?? (selection ? [selection] : []);
@@ -312,11 +338,15 @@ export function drawPlan(
   ctx.lineWidth = 1.5 * px;
   ctx.strokeRect(0, 0, mapW, mapH);
 
+  drawSections(ctx, level, px, input.outline);
+
   ctx.font = `${11 * px}px sans-serif`;
   ctx.textAlign = 'center';
   const markerR = 5 * px;
   for (const layer of level.layers) {
     if (layer.type !== 'objectgroup' || layer.visible === false) continue;
+    // A layer on another floor (Phase 144 G) is drawn faint, so the floor being edited reads on its own.
+    ctx.globalAlpha = typeof layer.id === 'number' && input.ghosted?.has(layer.id) ? GHOST_ALPHA : 1;
     for (const o of layer.objects ?? []) {
       // An object hidden in the outliner (Phase 137 Theme H) is editor-only: not drawn, never in the file.
       if (input.hidden?.has(`${layer.id}:${o.id}`)) continue;
@@ -371,6 +401,7 @@ export function drawPlan(
       ctx.fillText(o.name, o.x, o.y + markerR + 12 * px);
     }
   }
+  ctx.globalAlpha = 1;
 
   drawSelectionExtras(ctx, { level, view, selected, marquee: input.marquee ?? null, outline });
   if (input.highlight) drawHighlight(ctx, { level, view, highlight: input.highlight, now: input.now ?? Date.now(), reduced: prefersReducedMotion() });

@@ -57,7 +57,16 @@ export const GAME_LEVEL_PROPS = {
   fogFar: 'midnite.fogFar',
   /** Post-processing preset (`LEVEL_POST_PRESETS`); absent = the game's own. */
   post: 'midnite.post',
+  /** On a layer or group layer (Phase 144 G): the integer floor its objects stand on; absent = 0. */
+  floor: 'midnite.floor',
+  /** Metres between floors, on a layer or the map; absent = {@link LEVEL_FLOOR_HEIGHT_DEFAULT}. */
+  floorHeight: 'midnite.floorHeight',
+  /** On a Tiled group layer (Phase 144 H): the group is a named section of the level. */
+  section: 'midnite.section',
 } as const;
+
+/** Metres between floors when neither the layer nor the map says. */
+export const LEVEL_FLOOR_HEIGHT_DEFAULT = 3;
 
 /** The weather value meaning "the game decides". */
 export const LEVEL_WEATHER_AUTO = 'auto';
@@ -223,17 +232,39 @@ export type LevelWorldPlacement = {
   scale: number;
   /** Metres: footprint x, `sizeY` (default 3), footprint z. A point has a zero footprint. */
   size: [number, number, number];
+  /** Phase 144 G: metres the object's floor lifts it (`floor × floorHeight`), present only when non-zero. Already in `position[1]` when there is an `elevation`; add it to the ground height when `position[1]` is `null`. */
+  floorOffset?: number;
 };
 
 const DEG = Math.PI / 180;
 
+/** A layer's floor and the metres between floors, as {@link levelEntityToWorld} adds them. */
+export type LevelFloorRef = { floor: number; floorHeight: number };
+
+type PropHolder = { properties?: ReadonlyArray<{ name: string; value?: unknown }> | undefined };
+
+/** The floor a layer's own properties name (`midnite.floor`, an integer) or `null` when untagged. */
+export function layerOwnFloor(layer: PropHolder): number | null {
+  const v = levelProperties(layer)[GAME_LEVEL_PROPS.floor];
+  return typeof v === 'number' && Number.isInteger(v) ? v : null;
+}
+
+/** The metres between floors for a layer: its own `midnite.floorHeight`, else the map's, else the default. Non-positive reads as unset. */
+export function layerFloorHeight(level: PropHolder, layer?: PropHolder): number {
+  const pick = (h: PropHolder | undefined): number | null => {
+    const v = h ? levelProperties(h)[GAME_LEVEL_PROPS.floorHeight] : undefined;
+    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+  };
+  return pick(layer) ?? pick(level) ?? LEVEL_FLOOR_HEIGHT_DEFAULT;
+}
+
 /**
  * Decision 3's mapping from a plan-view Tiled object to world metres: `worldX = x / tilewidth × mpt`,
  * `worldZ = y / tileheight × mpt`, each plus the level's {@link levelOrigin} (0 unless `midnite.originX/Y` say so). A rectangle's position is its centre, computed with Tiled's rotation about
- * the object's own origin (clockwise on screen). The kit's `toWorld3d` is the same function in JS;
+ * the object's own origin (clockwise on screen). `floor` (its layer's, from `levelFloorOf`) lifts it by `floor × floorHeight` (Phase 144 G). The kit's `toWorld3d` is the same function in JS;
  * `kit-level.test.ts` pins them together.
  */
-export function levelEntityToWorld(entity: LevelEntityInput, level: { tilewidth: number; tileheight: number; properties?: ReadonlyArray<{ name: string; value?: unknown }> | undefined }): LevelWorldPlacement {
+export function levelEntityToWorld(entity: LevelEntityInput, level: { tilewidth: number; tileheight: number; properties?: ReadonlyArray<{ name: string; value?: unknown }> | undefined }, floor?: LevelFloorRef): LevelWorldPlacement {
   const mpt = metresPerTile(level);
   const props = levelProperties(entity);
   const origin = levelOrigin(level);
@@ -244,13 +275,15 @@ export function levelEntityToWorld(entity: LevelEntityInput, level: { tilewidth:
   const cx = entity.x + (w / 2) * Math.cos(theta) - (h / 2) * Math.sin(theta);
   const cy = entity.y + (w / 2) * Math.sin(theta) + (h / 2) * Math.cos(theta);
   const elevation = props.elevation;
+  const floorOffset = floor ? floor.floor * floor.floorHeight : 0;
   return {
-    position: [origin.x + (cx / level.tilewidth) * mpt, typeof elevation === 'number' && Number.isFinite(elevation) ? elevation : null, origin.z + (cy / level.tileheight) * mpt],
+    position: [origin.x + (cx / level.tilewidth) * mpt, typeof elevation === 'number' && Number.isFinite(elevation) ? elevation + floorOffset : null, origin.z + (cy / level.tileheight) * mpt],
     yaw: -rotation * DEG,
     pitch: finite(props.pitch, 0) * DEG,
     roll: finite(props.roll, 0) * DEG,
     scale: finite(props.scale, 1),
     size: [(w / level.tilewidth) * mpt, finite(props.sizeY, 3), (h / level.tileheight) * mpt],
+    ...(floorOffset !== 0 ? { floorOffset } : {}),
   };
 }
 

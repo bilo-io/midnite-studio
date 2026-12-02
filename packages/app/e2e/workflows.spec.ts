@@ -14,6 +14,9 @@ import { clickRailLink, installMockBridge, type MockFixtures } from '../test-sup
  * assembled app can show is the canvas itself: adding/connecting/selecting/
  * deleting/undoing nodes, and the list's create/duplicate/delete/import.
  *
+ * Phase 82 Theme C wave 6: the list-only cases (empty state, duplicate, delete-with-confirm) moved
+ * to `src/compose/workflows/workflow-list.test.tsx`; what stays needs the real canvas.
+ *
  * A wider viewport than the project default (Phase 95 Theme I): the
  * Workflows view now stacks five panels side by side — the repo rail, the
  * workflow list, the new node palette, the canvas and the inspector — and at
@@ -109,11 +112,6 @@ async function connect(page: Page, fromNodeId: string, toNodeId: string): Promis
   await page.mouse.up();
 }
 
-test('the empty state renders with no workflows', async ({ page }) => {
-  await open(page);
-  await expect(page.getByText('No graphs yet')).toBeVisible();
-});
-
 test('creating a workflow selects it and shows the canvas', async ({ page }) => {
   await open(page);
   await createWorkflow(page);
@@ -187,39 +185,6 @@ test('Undo restores a deleted node and Redo removes it again', async ({ page }) 
 
   await page.getByRole('button', { name: 'Redo' }).click();
   await expect(page.locator('[data-node-id]')).toHaveCount(0);
-});
-
-test('duplicates a workflow from the list context menu', async ({ page }) => {
-  await open(page);
-  await createWorkflow(page);
-  await addNode(page, 'Note');
-
-  // Wait for the auto-save to land before duplicating — the list row's own
-  // node count is the signal, since `Duplicate` clones the list's last
-  // *saved* copy of the workflow, not the canvas's in-progress edit.
-  await expect(page.getByText('1 node', { exact: true })).toBeVisible();
-
-  await page.getByText('Untitled graph').first().click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
-
-  // `.first()`: the same name now also appears in the toolbar's "Edit
-  // workflow details" trigger (Phase 95 Theme I), which shows the open
-  // workflow's own name — the list row is first in DOM order, same as the
-  // pre-duplicate `.first()` a few lines up.
-  await expect(page.getByText('Untitled graph (copy)').first()).toBeVisible();
-  // The duplicate carries its own node, with a fresh id — not the original.
-  await expect(page.locator('[data-node-id]')).toHaveCount(1);
-});
-
-test('deletes a workflow from the list after the destructive confirm', async ({ page }) => {
-  await open(page);
-  await createWorkflow(page);
-
-  await page.getByText('Untitled graph').first().click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await page.getByRole('button', { name: 'Delete' }).click();
-
-  await expect(page.getByText('No graphs yet')).toBeVisible();
 });
 
 /**

@@ -2,7 +2,7 @@
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { GAME_KIT_VERSION, GAME_LEVEL_PARAM, GAME_SPAWN_PARAM, levelEntityToWorld } from '@midnite/studio-shared';
+import { GAME_KIT_VERSION, GAME_LEVEL_PARAM, GAME_SPAWN_PARAM, levelEntityToWorld, levelFloorOf } from '@midnite/studio-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -98,6 +98,27 @@ describe('kit/core/level.js', () => {
     const [a1] = levelEntities(moved).map((e: unknown) => toWorld3d(e, moved));
     expect(a1.position[0]).toBeCloseTo(a0.position[0] - 1950, 9);
     expect(a1.position[2]).toBeCloseTo(a0.position[2] - 2145, 9);
+  });
+
+  it('toWorld3d lifts a floor-tagged layer exactly as shared levelEntityToWorld does, and an untagged map gains no field (Phase 144 G)', async () => {
+    const { levelEntities, toWorld3d } = await load('level.js');
+    const plain = map3d(2);
+    const tag = (floor: number, height?: number) => [{ name: 'midnite.floor', type: 'int', value: floor }, ...(height ? [{ name: 'midnite.floorHeight', type: 'float', value: height }] : [])];
+    // Tagged directly, and inherited from a group layer that wraps the objects.
+    const direct = { ...plain, layers: plain.layers.map((l, i) => (i === 0 ? { ...l, properties: tag(2, 4) } : l)) };
+    const grouped = { ...plain, layers: [{ type: 'group', name: 'upstairs', properties: tag(2, 4), layers: plain.layers }] };
+    for (const m of [direct, grouped]) {
+      const objectLayer = (m.layers[0] as { layers?: unknown[] }).layers?.[0] ?? m.layers[0];
+      const raw = (objectLayer as { objects: Parameters<typeof levelEntityToWorld>[0][] }).objects;
+      const entities = levelEntities(m);
+      expect(entities).toHaveLength(raw.length);
+      entities.forEach((entity: unknown, i: number) => {
+        expect(toWorld3d(entity, m)).toEqual(levelEntityToWorld(raw[i]!, m as never, levelFloorOf(m as never, objectLayer as never)));
+      });
+      expect(toWorld3d(entities[1], m).position[1]).toBe(1 + 8);
+      expect(toWorld3d(entities[0], m).floorOffset).toBe(8);
+    }
+    for (const e of levelEntities(plain)) expect('floorOffset' in toWorld3d(e, plain)).toBe(false);
   });
 
   it.each([1, 2])('toWorld3d equals shared levelEntityToWorld (metresPerTile %i)', async (mpt) => {
