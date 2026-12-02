@@ -10,7 +10,7 @@ import { studioMcpTrustPort } from '../mcp-trust-wiring';
 import { answerToolApproval } from '../tool-policy-wiring';
 
 import { getMcpCallLog } from '../mcp/audit';
-import { getMcpStatus, setMcpAllowCompanionSettings, setMcpAllowGames, setMcpAllowGateDecide, setMcpAllowMaps, setMcpAllowModels, setMcpAllowMusic, setMcpAllowSprites, setMcpAllowTerrains, setMcpAllowUi, setMcpEnabled } from '../mcp';
+import { getMcpStatus, setMcpAllowCompanionSettings, setMcpAllowGames, setMcpAllowGateDecide, setMcpAllowMaps, setMcpAllowModels, setMcpAllowMusic, setMcpAllowSettings, setMcpAllowSprites, setMcpAllowTerrains, setMcpAllowUi, setMcpEnabled } from '../mcp';
 import { handle, handleBare, handleSend } from './handle';
 
 /**
@@ -42,6 +42,7 @@ const SWITCHES = [
   ['allowMaps', setMcpAllowMaps],
   ['allowMusic', setMcpAllowMusic],
   ['allowCompanionSettings', setMcpAllowCompanionSettings],
+  ['allowSettings', setMcpAllowSettings],
 ] as const satisfies readonly (readonly [keyof McpToolsSetRequest, (next: boolean) => Promise<{ ok: true } | { ok: false; message: string }>])[];
 
 const studioMcpServer: McpToolsServer = {

@@ -28,6 +28,15 @@ import {
   CompanionVoicesListOutputSchema,
 } from './companion-mcp';
 import { ResourceKindSchema, ResourceRefSchema } from './domain/resource-ref';
+import {
+  SettingsGetInputSchema,
+  SettingsGetOutputSchema,
+  SettingsListInputSchema,
+  SettingsListOutputSchema,
+  SettingsResetInputSchema,
+  SettingsSetInputSchema,
+  SettingsSetOutputSchema,
+} from './settings-mcp';
 import { isCommandId } from './keybindings';
 import {
   GameCreateInputSchema,
@@ -448,6 +457,10 @@ type McpToolEntry = {
     | 'companion_agent_get'
     | 'companion_agent_set'
     | 'companion_models_list'
+    | 'settings_list'
+    | 'settings_get'
+    | 'settings_set'
+    | 'settings_reset'
     | 'startup_summary'
     | 'startup_runway'
     | 'startup_milestones'
@@ -2085,6 +2098,48 @@ export const MCP_TOOLS = {
     input: CompanionModelsListInputSchema,
     output: CompanionModelsListOutputSchema,
     readOnly: true,
+  },
+  /*
+   * Every app setting in the registry (Phase 114 Theme E), behind its own switch, reads included —
+   * `Settings ▸ MCP ▸ Let agents change app settings` (`allowSettings`), off by default and independent
+   * of `allowCompanionSettings`. A confirm-tier change waits for the user's answer in the app; a
+   * never-tier key is refused. Schemas and the full flow: `settings-mcp.ts`.
+   */
+  settings_list: {
+    id: 'settings_list',
+    title: 'List the app settings',
+    description:
+      'Lists every app setting with its page, tier, allowed values, whether it is settable and its value — call before `settings_set` instead of guessing a key; refused unless its Settings switch is on.',
+    input: SettingsListInputSchema,
+    output: SettingsListOutputSchema,
+    readOnly: true,
+  },
+  settings_get: {
+    id: 'settings_get',
+    title: 'Read one app setting',
+    description:
+      'Reads one app setting by key with its help text, tier, allowed values, default and value — use after `settings_list` instead of reading the app’s storage; refused unless its Settings switch is on.',
+    input: SettingsGetInputSchema,
+    output: SettingsGetOutputSchema,
+    readOnly: true,
+  },
+  settings_set: {
+    id: 'settings_set',
+    title: 'Change an app setting',
+    description:
+      'Changes one app setting by key, showing the control and waiting up to 30 s for the user’s yes when the key needs one — call `settings_list` first to see what is settable.',
+    input: SettingsSetInputSchema,
+    output: SettingsSetOutputSchema,
+    readOnly: false,
+  },
+  settings_reset: {
+    id: 'settings_reset',
+    title: 'Reset an app setting',
+    description:
+      'Puts one app setting back to its default by key, asking the user first when the key needs a yes — see `settings_get` for the default it restores.',
+    input: SettingsResetInputSchema,
+    output: SettingsSetOutputSchema,
+    readOnly: false,
   },
   /*
    * Midnite Startup (Phase 153 Theme C). Served from Startup's own socket, so they are listed only while

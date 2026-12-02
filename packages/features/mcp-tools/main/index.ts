@@ -138,6 +138,7 @@ export function createNoMcpServer(reason = 'This app does not run the MCP server
     allowMaps: false,
     allowMusic: false,
     allowCompanionSettings: false,
+    allowSettings: false,
   };
   return {
     status: () => status,
