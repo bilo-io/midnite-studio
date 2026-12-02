@@ -3,6 +3,8 @@ import {
   COMPANION_MCP_DIRECT_REPLY_MS,
   COMPANION_SETTING_KEYS,
   describeSettingForMcp,
+  isCompanionSettingKey,
+  SETTINGS_MCP_COMPANION_OFF_MESSAGE,
   settingValueWithheld,
   type CompanionSettingKey,
   type CompanionUiAction,
@@ -34,7 +36,8 @@ import { inSettingOrder, revealSettingChange, type RevealPreview } from './setti
  * - every applied change takes the one undo slot and is announced as "Your agent changed …" with an
  *   Undo toast;
  * - the companion's own keys go through Phase 109's `companion_settings_set` path unchanged, so a mute
- *   or a rename still reads back before it applies;
+ *   or a rename still reads back before it applies — and only when main says `allowCompanionSettings`
+ *   is on too, so neither switch widens the other;
  * - a withheld value (a `never` key, About me) never leaves this window.
  */
 
@@ -70,6 +73,9 @@ function specFor(reg: Registry, key: string): SettingSpec | undefined {
   return Object.hasOwn(reg.byKey, key) ? reg.byKey[key] : undefined;
 }
 
+/** The companion's own keys need main's `allowCompanionSettings` too (Decision 6); absent reads as off. */
+const isCompanionSpec = (spec: SettingSpec): boolean => spec.storage === 'companion' || isCompanionSettingKey(spec.key);
+
 /** `settings_list` (a page, or all) and `settings_get` (one `key`): each row with its help, values withheld where they must be. */
 export function buildAppSettingsListReply(action: ListAction): ListReply {
   const locked = useUiStore.getState().screensaverLocked;
@@ -83,6 +89,7 @@ export function buildAppSettingsListReply(action: ListAction): ListReply {
     specs = reg.port.specs();
   }
   if (action.page !== undefined) specs = specs.filter((spec) => spec.page === action.page);
+  if (action.companion !== true) specs = specs.filter((spec) => !isCompanionSpec(spec));
   return {
     did: 'settingsList',
     settings: specs.map((spec) => ({ ...describeSettingForMcp(spec, reg.port.read(spec.key)), help: spec.help })),
@@ -134,6 +141,7 @@ export async function resolveAppSettingApply(action: ApplyAction, deps: AppSetti
   const spec = specFor(reg, action.key);
   if (spec === undefined) return refused(action.key, 'unknown', UNKNOWN_MESSAGE);
   if (spec.tier === 'never') return refused(spec.key, 'never', NEVER_MESSAGE);
+  if (isCompanionSpec(spec) && action.companion !== true) return refused(spec.key, 'never', SETTINGS_MCP_COMPANION_OFF_MESSAGE);
   const withheld = settingValueWithheld(spec);
   const value = action.reset === true ? spec.default : action.value;
 
@@ -149,6 +157,8 @@ export async function resolveAppSettingApply(action: ApplyAction, deps: AppSetti
 
   const { port } = reg;
   const now = deps.now ?? Date.now;
+  // Both deadlines count from the request's arrival, as main's wait counts from sending it.
+  const started = now();
   const ask = deps.ask ?? askToConfirmMcpRegistrySetting;
   const announce = deps.announce ?? announceRegistrySettingChange;
   const preview = (change: { key: string; value: unknown; confirmed?: boolean }): RevealPreview => port.preview(change, 'mcp');
@@ -156,7 +166,7 @@ export async function resolveAppSettingApply(action: ApplyAction, deps: AppSetti
   // Theme C: show the control only where `ui.navigate` could (main sends `allowUi` as `reveal`).
   const quietly = action.reveal !== true;
   // Main may stop waiting `COMPANION_MCP_DIRECT_REPLY_MS` after it sent the request; nothing is written past that.
-  const replyBy = now() + COMPANION_MCP_DIRECT_REPLY_MS - MCP_REPLY_MARGIN_MS;
+  const replyBy = started + COMPANION_MCP_DIRECT_REPLY_MS - MCP_REPLY_MARGIN_MS;
   const first = await inSettingOrder(async () => {
     if (now() > replyBy) return null;
     await revealSettingChange(change, 'mcp', quietly, preview);
@@ -176,7 +186,7 @@ export async function resolveAppSettingApply(action: ApplyAction, deps: AppSetti
   if (!confirmed.ok) return answer('refused', confirmed, withheld);
   if (JSON.stringify(confirmed.previous) === JSON.stringify(confirmed.next)) return answer('applied', confirmed, withheld);
 
-  const deadline = now() + COMPANION_MCP_CONFIRM_MS;
+  const deadline = started + COMPANION_MCP_CONFIRM_MS;
   const said = await ask({ spec, previous: confirmed.previous, next: confirmed.next, deadline });
   if (said !== 'approved') return { did: 'settingApply', status: said, key: spec.key };
 

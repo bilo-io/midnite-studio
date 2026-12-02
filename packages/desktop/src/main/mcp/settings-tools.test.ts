@@ -1,4 +1,4 @@
-import { SETTINGS_MCP_CONFIRM_TIMEOUT_MS, SETTINGS_MCP_OFF_MESSAGE } from '@midnite/studio-shared';
+import { SETTINGS_MCP_COMPANION_OFF_MESSAGE, SETTINGS_MCP_CONFIRM_TIMEOUT_MS, SETTINGS_MCP_OFF_MESSAGE } from '@midnite/studio-shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as uiBridge from '@midnite/studio-feature-companion/main/ui-bridge';
@@ -90,11 +90,29 @@ describe('mcp.json switches are never a setting', () => {
   });
 });
 
+describe('companion keys need the companion switch too (Decision 6)', () => {
+  it('refuses them with allowCompanionSettings off, without asking the window', async () => {
+    for (const key of ['companionVolume', 'companionVoices.local']) {
+      expect(await settingsSet({ key, value: 0.5 })).toMatchObject({ status: 'refused', reason: 'never', message: SETTINGS_MCP_COMPANION_OFF_MESSAGE });
+      expect(await settingsReset({ key })).toMatchObject({ status: 'refused' });
+      expect((await refusal(settingsGet({ key }))).message).toBe(SETTINGS_MCP_COMPANION_OFF_MESSAGE);
+    }
+    expect(requestUiAction).not.toHaveBeenCalled();
+  });
+
+  it('forwards them, flagged, with both switches on', async () => {
+    setMcpAllowCompanionSettingsState(true);
+    requestUiAction.mockResolvedValue({ ok: true, value: { did: 'settingApply', status: 'applied', key: 'companionVolume' } });
+    await settingsSet({ key: 'companionVolume', value: 0.5 });
+    expect(requestUiAction).toHaveBeenCalledWith({ kind: 'settingApply', key: 'companionVolume', value: 0.5, reveal: false, companion: true }, {});
+  });
+});
+
 describe('settings_list / settings_get', () => {
   it('lists the rows without help, and passes the page filter', async () => {
     requestUiAction.mockResolvedValue({ ok: true, value: { did: 'settingsList', settings: [ROW], locked: false } });
     const listed = await settingsList({ page: 'terminal' });
-    expect(requestUiAction).toHaveBeenCalledWith({ kind: 'settingsList', page: 'terminal' });
+    expect(requestUiAction).toHaveBeenCalledWith({ kind: 'settingsList', page: 'terminal', companion: false });
     expect(listed.settings[0]).not.toHaveProperty('help');
     expect(listed.settings[0]).toMatchObject({ key: 'terminalFontSize', value: 13 });
   });
@@ -102,7 +120,7 @@ describe('settings_list / settings_get', () => {
   it('gets one row with its help, and refuses a key the registry does not have', async () => {
     requestUiAction.mockResolvedValueOnce({ ok: true, value: { did: 'settingsList', settings: [ROW], locked: true } });
     expect(await settingsGet({ key: 'terminalFontSize' })).toMatchObject({ help: 'The terminal font size.', locked: true });
-    expect(requestUiAction).toHaveBeenCalledWith({ kind: 'settingsList', key: 'terminalFontSize' });
+    expect(requestUiAction).toHaveBeenCalledWith({ kind: 'settingsList', key: 'terminalFontSize', companion: false });
 
     requestUiAction.mockResolvedValueOnce({ ok: true, value: { did: 'settingsList', settings: [], locked: false } });
     expect((await refusal(settingsGet({ key: 'nope' }))).kind).toBe('refused');
@@ -122,14 +140,14 @@ describe('settings_set / settings_reset', () => {
       previous: 13,
       next: 14,
     });
-    expect(requestUiAction).toHaveBeenCalledWith({ kind: 'settingApply', key: 'terminalFontSize', value: 14, reveal: true }, {});
+    expect(requestUiAction).toHaveBeenCalledWith({ kind: 'settingApply', key: 'terminalFontSize', value: 14, reveal: true, companion: false }, {});
   });
 
   it('resets with reset: true, and reveal off without allowUi', async () => {
     requestUiAction.mockResolvedValue({ ok: true, value: { did: 'settingApply', status: 'applied', key: 'terminalFontSize' } });
     await settingsReset({ key: 'terminalFontSize' });
     expect(requestUiAction).toHaveBeenCalledWith(
-      { kind: 'settingApply', key: 'terminalFontSize', value: undefined, reset: true, reveal: false },
+      { kind: 'settingApply', key: 'terminalFontSize', value: undefined, reset: true, reveal: false, companion: false },
       {},
     );
   });

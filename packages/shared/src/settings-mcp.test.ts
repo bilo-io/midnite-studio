@@ -5,6 +5,7 @@ import { CompanionUiActionSchema, McpSetRequest } from './ipc/schemas';
 import { SETTING_SPECS } from './settings';
 import {
   describeSettingForMcp,
+  isCompanionSettingKey,
   SETTINGS_MCP_CONFIRM_TIMEOUT_MS,
   SettingKeyInputSchema,
   settingApplyTimeoutMs,
@@ -78,6 +79,14 @@ describe('describeSettingForMcp', () => {
     const rows = SETTING_SPECS.map((row) => describeSettingForMcp(row, row.default));
     expect(SettingsListOutputSchema.safeParse({ settings: rows, locked: false }).success).toBe(true);
     expect(SettingsGetOutputSchema.safeParse({ ...rows[0], help: 'h', locked: true }).success).toBe(true);
+  });
+});
+
+describe('isCompanionSettingKey', () => {
+  it('knows the companion keys and their sub-keys, and nothing else', () => {
+    expect(isCompanionSettingKey('companionVolume')).toBe(true);
+    expect(isCompanionSettingKey('companionVoices.local')).toBe(true);
+    expect(isCompanionSettingKey('terminalFontSize')).toBe(false);
   });
 });
 

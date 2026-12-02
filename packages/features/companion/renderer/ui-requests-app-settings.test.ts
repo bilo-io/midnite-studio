@@ -90,13 +90,13 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-const list = async (filter: { page?: 'terminal'; key?: string } = {}) => {
+const list = async (filter: { page?: 'terminal'; key?: string; companion?: boolean } = {}) => {
   const result = await resolveUiAction({ kind: 'settingsList', ...filter });
   if (!result.ok || result.value.did !== 'settingsList') throw new Error('wrong arm');
   return result.value;
 };
 
-const apply = async (key: string, value: unknown, extra: { reset?: boolean; reveal?: boolean } = {}) => {
+const apply = async (key: string, value: unknown, extra: { reset?: boolean; reveal?: boolean; companion?: boolean } = {}) => {
   const result = await resolveUiAction({ kind: 'settingApply', key, value, ...extra });
   if (!result.ok || result.value.did !== 'settingApply') throw new Error('wrong arm');
   return result.value;
@@ -104,8 +104,12 @@ const apply = async (key: string, value: unknown, extra: { reset?: boolean; reve
 
 describe('settingsList', () => {
   it('lists the live registry with values, and filters by page', async () => {
-    const all = await list();
+    const all = await list({ companion: true });
     expect(all.settings).toHaveLength(SETTING_SPECS.length);
+    // Without main's companion flag the companion's own keys are left out (Decision 6).
+    const without = await list();
+    expect(without.settings.some((row) => row.key.startsWith('companion') || row.key === 'voiceConversation')).toBe(false);
+    expect(without.settings.length).toBeLessThan(all.settings.length);
     const terminal = await list({ page: 'terminal' });
     expect(terminal.settings.every((row) => row.page === 'terminal')).toBe(true);
     expect(terminal.settings.find((row) => row.key === 'terminalFontSize')).toMatchObject({ value: 13, settable: true });
@@ -213,14 +217,19 @@ describe('settingApply — confirm', () => {
 
 describe('settingApply — companion keys', () => {
   it('take Phase 109’s companion path, not the registry write', async () => {
-    expect(await apply('companionVolume', 0.8)).toMatchObject({ status: 'applied', key: 'companionVolume', previous: 0.5, next: 0.8 });
+    expect(await apply('companionVolume', 0.8, { companion: true })).toMatchObject({ status: 'applied', key: 'companionVolume', previous: 0.5, next: 0.8 });
     expect(useUiStore.getState().companionVolume).toBe(0.8);
     expect(writes).toEqual([]);
   });
 
+  it('are refused without main’s companion flag, and nothing changes', async () => {
+    expect(await apply('companionVolume', 0.8)).toMatchObject({ status: 'refused', reason: 'never' });
+    expect(useUiStore.getState().companionVolume).toBe(0.5);
+  });
+
   it('never return About me, even on a refusal or an approval', async () => {
     useUiStore.setState({ screensaverLocked: true, companionAboutUser: 'likes tea' } as Parameters<typeof useUiStore.setState>[0]);
-    const answer = await apply('companionAboutUser', 'likes coffee');
+    const answer = await apply('companionAboutUser', 'likes coffee', { companion: true });
     expect(answer).toMatchObject({ status: 'refused', reason: 'locked' });
     expect(JSON.stringify(answer)).not.toContain('tea');
   });

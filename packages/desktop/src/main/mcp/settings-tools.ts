@@ -1,5 +1,7 @@
 import {
+  isCompanionSettingKey,
   McpSetRequest,
+  SETTINGS_MCP_COMPANION_OFF_MESSAGE,
   SETTINGS_MCP_OFF_MESSAGE,
   settingApplyTimeoutMs,
   settingParentKey,
@@ -11,7 +13,7 @@ import {
 
 import { requestUiAction, UI_BRIDGE_TIMEOUT_MESSAGE } from '@midnite/studio-feature-companion/main/ui-bridge';
 import { McpToolError } from './errors';
-import { getMcpAllowSettings, getMcpAllowUi } from './ui-gate';
+import { getMcpAllowCompanionSettings, getMcpAllowSettings, getMcpAllowUi } from './ui-gate';
 
 /**
  * The `settings_*` tools on the `midnite` MCP server (Phase 114 Theme E).
@@ -23,6 +25,8 @@ import { getMcpAllowSettings, getMcpAllowUi } from './ui-gate';
  *
  * - **One switch, all four.** `allowSettings` refuses every tool here, reads included, before any IPC
  *   is sent. It is independent of `allowCompanionSettings`.
+ * - **Neither switch widens the other.** The companion's own keys also need `allowCompanionSettings`:
+ *   main refuses them here and tells the renderer to leave them out of a list.
  * - **Main-side switches are never a setting.** A key naming an `mcp.json` switch is refused here as
  *   well as being absent from the registry, so the surface cannot widen its own authority.
  * - **A change that may ask waits for a person** (35 s), and a backstop timeout comes back as the
@@ -47,7 +51,11 @@ function isMainSideSwitch(key: string): boolean {
 
 export async function settingsList(input: McpToolInput<'settings_list'>): Promise<McpToolOutput<'settings_list'>> {
   requireSwitch();
-  const result = await requestUiAction({ kind: 'settingsList', ...(input.page === undefined ? {} : { page: input.page }) });
+  const result = await requestUiAction({
+    kind: 'settingsList',
+    ...(input.page === undefined ? {} : { page: input.page }),
+    companion: getMcpAllowCompanionSettings(),
+  });
   refuseIfFailed(result);
   if (result.value.did !== 'settingsList') throw new McpToolError('error', 'unexpected reply shape for settings_list');
   return {
@@ -59,7 +67,10 @@ export async function settingsList(input: McpToolInput<'settings_list'>): Promis
 export async function settingsGet(input: McpToolInput<'settings_get'>): Promise<McpToolOutput<'settings_get'>> {
   requireSwitch();
   if (isMainSideSwitch(input.key)) throw new McpToolError('refused', `${input.key} is not an app setting.`);
-  const result = await requestUiAction({ kind: 'settingsList', key: input.key });
+  if (isCompanionSettingKey(input.key) && !getMcpAllowCompanionSettings()) {
+    throw new McpToolError('refused', SETTINGS_MCP_COMPANION_OFF_MESSAGE);
+  }
+  const result = await requestUiAction({ kind: 'settingsList', key: input.key, companion: getMcpAllowCompanionSettings() });
   refuseIfFailed(result);
   if (result.value.did !== 'settingsList') throw new McpToolError('error', 'unexpected reply shape for settings_get');
   const entry = result.value.settings.find((row) => row.key === input.key);
@@ -72,10 +83,14 @@ async function applyOverMcp(key: string, value: unknown, reset: boolean, tool: s
   if (isMainSideSwitch(key)) {
     return { status: 'refused', key, reason: 'never', message: 'Only the user can change MCP switches, on Settings ▸ MCP.' };
   }
+  const companion = getMcpAllowCompanionSettings();
+  if (isCompanionSettingKey(key) && !companion) {
+    return { status: 'refused', key, reason: 'never', message: SETTINGS_MCP_COMPANION_OFF_MESSAGE };
+  }
   const timeoutMs = settingApplyTimeoutMs(key, value, reset);
   const result = await requestUiAction(
     // `reveal` follows `allowUi`: a change may only navigate the window when `ui.navigate` could.
-    { kind: 'settingApply', key, value, ...(reset ? { reset: true } : {}), reveal: getMcpAllowUi() },
+    { kind: 'settingApply', key, value, ...(reset ? { reset: true } : {}), reveal: getMcpAllowUi(), companion },
     timeoutMs === undefined ? {} : { timeoutMs },
   );
   // The backstop fired: the renderer never answered even its own prompt's deadline, after which nothing applies.

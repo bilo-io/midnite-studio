@@ -552,7 +552,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
             <SettingsSwitchRow
               id="mcp-allow-settings"
               label="Let agents change app settings"
-              description="An eleventh switch — off by default, and disabled until the master switch is on. It gates reads too: settings_list, settings_get, settings_set and settings_reset all refuse while it is off, and turning on the companion switch above does not turn this on. Every change shows its control first (when agents may steer the UI), says “Your agent changed …”, and can be undone for a minute. A setting that changes what the app installs, reads or reaches waits up to 30 seconds for you to allow it. Secrets, the screen lock, permissions and every switch on this page stay yours alone."
+              description="An eleventh switch — off by default, and disabled until the master switch is on. It gates reads too: settings_list, settings_get, settings_set and settings_reset all refuse while it is off. The two switches stay apart: the companion switch above does not turn this on, and the companion’s own settings are reachable here only while that one is on too. Every change shows its control first (when agents may steer the UI), says “Your agent changed …”, and can be undone for a minute. A setting that changes what the app installs, reads or reaches waits up to 30 seconds for you to allow it. API keys, accounts, the passcode and its requirements, permissions and every switch on this page stay yours alone."
               on={allowSettings}
               onToggle={(_id, next) => setAllowSettings.mutate(next)}
               testId="mcp-allow-settings"

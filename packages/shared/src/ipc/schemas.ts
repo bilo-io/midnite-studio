@@ -5262,6 +5262,8 @@ export const CompanionUiActionSchema = z.discriminatedUnion('kind', [
     kind: z.literal('settingsList'),
     page: z.enum(SETTINGS_PAGE_IDS).optional(),
     key: SettingKeyInputSchema.optional(),
+    /** Main's `allowCompanionSettings`: the companion's own keys are listed only when it is on. Absent is off. */
+    companion: z.boolean().optional(),
   }),
   z.object({
     kind: z.literal('settingApply'),
@@ -5270,6 +5272,8 @@ export const CompanionUiActionSchema = z.discriminatedUnion('kind', [
     reset: z.boolean().optional(),
     /** Main's `allowUi`, as on `setting`: the control is revealed only when `ui.navigate` could. */
     reveal: z.boolean().optional(),
+    /** Main's `allowCompanionSettings`: a companion key is refused unless it is on. Absent is off. */
+    companion: z.boolean().optional(),
   }),
   /*
    * Phase 112 Theme A — reveal one resource, or find candidates for a

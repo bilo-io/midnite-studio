@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 import { COMPANION_MCP_CONFIRM_MS, COMPANION_MCP_REPLY_GRACE_MS, CompanionSettingAllowedSchema } from './companion-mcp';
+import { COMPANION_SETTING_KEYS } from './companion';
 import { SETTINGS_PAGE_IDS } from './domain/view';
-import { SETTING_SPECS } from './settings';
+import { SETTING_SPECS, settingParentKey } from './settings';
 import type { SettingSpec } from './settings/setting-spec';
 
 /**
@@ -16,7 +17,8 @@ import type { SettingSpec } from './settings/setting-spec';
  *
  * - **One switch, all four, reads included**: `Settings ▸ MCP ▸ Let agents change app settings`
  *   (`allowSettings`, `mcp.json` v11), off by default and independent of `allowCompanionSettings`
- *   (Decision 6), so an existing companion grant does not widen.
+ *   (Decision 6), so an existing companion grant does not widen. Nor does this one widen that: the
+ *   companion's own keys are listed and settable here only while `allowCompanionSettings` is on too.
  * - **A `confirm` key asks in the app** and the call waits up to {@link COMPANION_MCP_CONFIRM_MS},
  *   as `companion_settings_set` does; after that nothing applies. A `never` key is listed
  *   `settable: false` with a note, and its value is withheld (only `hasValue`).
@@ -35,8 +37,19 @@ export const SETTINGS_MCP_CONFIRM_TIMEOUT_MS = COMPANION_MCP_CONFIRM_MS + COMPAN
 /**
  * Keys whose value an agent is told exists but never sees: every `never` spec, plus the companion's
  * "About me", which is personal (Phase 109 Decision 13). A write to About me still asks the user.
+ * (The downloads folder, a home path, is page-only and so not listed at all.)
  */
 export const SETTINGS_MCP_WITHHELD_KEYS: readonly string[] = ['companionAboutUser'];
+
+/** The refusal for a companion key while `allowCompanionSettings` is off: `allowSettings` does not widen it (Decision 6). */
+export const SETTINGS_MCP_COMPANION_OFF_MESSAGE =
+  'That is a companion setting — Settings ▸ MCP ▸ Let agents change companion settings must be on too';
+
+/** Whether a key (or sub-key) is one of the companion's own, which also needs `allowCompanionSettings`. */
+export function isCompanionSettingKey(key: string): boolean {
+  const keys = COMPANION_SETTING_KEYS as readonly string[];
+  return keys.includes(key) || keys.includes(settingParentKey(key));
+}
 
 /** A registry key or dotted sub-key path. Checked against the registry with `Object.hasOwn` in the renderer. */
 export const SettingKeyInputSchema = z
