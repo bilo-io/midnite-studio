@@ -6,6 +6,7 @@ import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-hos
 import { StorageSettingsSection } from './storage-settings-section';
 import { ExposureSection } from './exposure-views';
 import { LfsLimitsSection } from './lfs-views';
+import { RunnerEgressSection } from './egress-views';
 
 const readSettings = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.settings();
 
@@ -156,6 +157,14 @@ export function ForgejoSettingsView() {
               </span>
             </span>
           </label>
+          {draft.runnerSandbox === true ? (
+            <RunnerEgressSection
+              key={JSON.stringify(draft.runnerEgress ?? null)}
+              egress={draft.runnerEgress}
+              onSave={(runnerEgress) => void saveAll({ ...draft, runnerEgress })}
+              disabled={saving}
+            />
+          ) : null}
         </fieldset>
         </>
       ) : loading && !error ? (

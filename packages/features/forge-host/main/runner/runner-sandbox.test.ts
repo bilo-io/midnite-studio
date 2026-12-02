@@ -6,10 +6,12 @@ import { artifactQuarantineValue, artifactRunDir, quarantineRunArtifacts } from 
 import { SANDBOX_RUNNER_LABELS as RUNNER_LABELS, runnerRunSpec } from './runner-config';
 import {
   egressPolicyAllows,
+  egressPolicyEffective,
   egressPolicyNormalize,
   SANDBOX_DEFAULT_CAPS,
   SANDBOX_DEFAULT_EGRESS_ALLOWLIST,
   SANDBOX_NETWORK,
+  sandboxChoiceFromSettings,
   sandboxExecutorSpec,
   sandboxGuarantees,
   sandboxProxySpec,
@@ -107,6 +109,11 @@ describe('sandbox: egress policy', () => {
     expect(conf).toContain('acl sandbox_allowed dstdomain -n registry.npmjs.org .pypi.org');
     expect(conf).toContain('acl sandbox_forge dstdomain -n host.docker.internal');
     expect(conf).toContain('acl sandbox_forge_port port 3939');
+    // A listed name that resolves inside the Mac, the VM or the LAN is refused; only the forge rule comes before it.
+    const at = (l: string) => access.indexOf(l);
+    expect(at('http_access deny sandbox_private')).toBe(at('http_access allow sandbox_forge sandbox_forge_port') + 1);
+    expect(at('http_access deny sandbox_private')).toBeLessThan(at('http_access allow sandbox_allowed'));
+    expect(conf).toMatch(/^acl sandbox_private dst 10\.0\.0\.0\/8 .*127\.0\.0\.0\/8 169\.254\.0\.0\/16/m);
   });
   it('refuses a forge host or port that could inject config', () => {
     expect(() => sandboxSquidConfig({ allowlist: [], forgeHost: 'x\nhttp_access allow all', forgePort: 3939 })).toThrow();
@@ -170,5 +177,43 @@ describe('sandbox: guarantees, logs, artefacts', () => {
     const deps = { platform: 'darwin', exec: async () => ({ code: 0 }), sha256File: async () => '', writeFile: async () => undefined, now: () => 0 };
     expect((await quarantineRunArtifacts({ dir: '/a/1', run: '1', files: ['../etc'] }, deps)).ok).toBe(false);
     expect((await quarantineRunArtifacts({ dir: '/a/1', run: '1', files: ['manifest.json'] }, deps)).ok).toBe(false);
+  });
+});
+
+describe('sandbox: per-repo egress allowlist', () => {
+  it('off, or on with no repo hosts, tells the supervisor exactly what part 1 did', () => {
+    expect(sandboxChoiceFromSettings({})).toEqual({ enabled: false });
+    expect(sandboxChoiceFromSettings({ runnerSandbox: false, runnerEgress: [{ repo: 'me/app', hosts: ['example.org'] }] })).toEqual({ enabled: false });
+    expect(sandboxChoiceFromSettings({ runnerSandbox: true })).toEqual({ enabled: true });
+    expect(sandboxChoiceFromSettings({ runnerSandbox: true, runnerEgress: [{ repo: 'me/app', hosts: [] }] })).toEqual({ enabled: true });
+  });
+  it('on with repo hosts: the default list plus every repo, normalised into squid.conf', () => {
+    const choice = sandboxChoiceFromSettings({
+      runnerSandbox: true,
+      runnerEgress: [
+        { repo: 'me/app', hosts: ['crates.io', '.static.crates.io'] },
+        { repo: 'me/site', hosts: ['github.com'] },
+      ],
+    });
+    expect(choice.enabled).toBe(true);
+    const list = egressPolicyNormalize(choice.allowlist ?? []);
+    expect(list.ok).toBe(true);
+    const hosts = list.ok ? list.hosts : [];
+    for (const h of SANDBOX_DEFAULT_EGRESS_ALLOWLIST) expect(hosts).toContain(h);
+    expect(hosts).toContain('crates.io');
+    expect(hosts).toContain('.static.crates.io');
+    expect(hosts.filter((h) => h === 'github.com')).toHaveLength(1);
+    const conf = sandboxSquidConfig({ allowlist: hosts, forgeHost: 'host.docker.internal', forgePort: 3939 });
+    const acl = conf.split('\n').find((l) => l.startsWith('acl sandbox_allowed '));
+    expect(acl).toBeDefined();
+    expect(acl?.split(' ').slice(4)).toEqual(hosts);
+  });
+  it('no repo hosts: the effective list is the default list itself', () => {
+    expect(egressPolicyEffective(undefined)).toBe(SANDBOX_DEFAULT_EGRESS_ALLOWLIST);
+    expect(egressPolicyEffective([])).toBe(SANDBOX_DEFAULT_EGRESS_ALLOWLIST);
+  });
+  it('refuses IP literals and wildcards at normalisation too', () => {
+    for (const bad of ['host.docker.internal', '.nip.io', '.github.io', '10.0.0.1', '.1.2.3.4', '*.example.org', 'example.org:443', 'http://example.org', 'exa mple.org', 'localhost'])
+      expect(egressPolicyNormalize([bad]).ok).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { redactRecord } from '@midnite/studio-shared';
+import { FORGE_HOST_EGRESS_DEFAULT_HOSTS, forgeHostEgressHostValid, redactRecord, type ForgeHostRepoEgress, type ForgeHostSettings } from '@midnite/studio-shared';
 
 import type { ContainerSpec } from '../container/container-runtime';
 import { RUNNER_CONTAINER_NAME_SANDBOX } from './runner-names';
@@ -72,23 +72,7 @@ export const SANDBOX_DEFAULT_CAPS: SandboxCaps = {
  * allowed on its own port and is not listed here. A leading `.` allows a domain and every subdomain (Squid's
  * `dstdomain` form).
  */
-export const SANDBOX_DEFAULT_EGRESS_ALLOWLIST: readonly string[] = [
-  'registry.npmjs.org',
-  'registry.yarnpkg.com',
-  'github.com',
-  'codeload.github.com',
-  'objects.githubusercontent.com',
-  'release-assets.githubusercontent.com',
-  'proxy.golang.org',
-  'sum.golang.org',
-  'pypi.org',
-  'files.pythonhosted.org',
-  'data.forgejo.org',
-  'code.forgejo.org',
-  'registry-1.docker.io',
-  'auth.docker.io',
-  'production.cloudflare.docker.com',
-];
+export const SANDBOX_DEFAULT_EGRESS_ALLOWLIST: readonly string[] = FORGE_HOST_EGRESS_DEFAULT_HOSTS;
 
 const HOST = /^\.?(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
@@ -101,12 +85,36 @@ export function egressPolicyNormalize(hosts: readonly string[]): { ok: true; hos
   for (const raw of hosts) {
     const host = raw.trim().toLowerCase();
     if (host === '') continue;
-    if (!HOST.test(host)) return { ok: false, invalid: raw };
+    if (!forgeHostEgressHostValid(host)) return { ok: false, invalid: raw };
     out.add(host);
   }
   const suffixes = [...out].filter((h) => h.startsWith('.'));
   const kept = [...out].filter((h) => !suffixes.some((s) => s !== h && (h === s.slice(1) || h.endsWith(s))));
   return { ok: true, hosts: kept.sort() };
+}
+
+/**
+ * The list the proxy enforces: the default list plus every repo's own hosts (Theme E). The proxy sees every job
+ * as the executor's one address, so it cannot apply one repo's list to that repo alone; the union is the honest
+ * shape until each repo gets its own proxy. No repo entries: exactly the default list.
+ */
+export function egressPolicyEffective(repos: readonly ForgeHostRepoEgress[] | undefined): readonly string[] {
+  const extra = (repos ?? []).flatMap((r) => r.hosts);
+  return extra.length === 0 ? SANDBOX_DEFAULT_EGRESS_ALLOWLIST : [...SANDBOX_DEFAULT_EGRESS_ALLOWLIST, ...extra];
+}
+
+/**
+ * What the supervisor is told at each start, from the settings file. Off, or on with no per-repo hosts: exactly
+ * `{ enabled }`, which is what Theme E part 1 passed, so the runner (and its default list) is unchanged.
+ */
+export function sandboxChoiceFromSettings(settings: Pick<ForgeHostSettings, 'runnerSandbox' | 'runnerEgress'>): {
+  enabled: boolean;
+  allowlist?: readonly string[];
+} {
+  const enabled = settings.runnerSandbox === true;
+  return enabled && (settings.runnerEgress ?? []).some((r) => r.hosts.length > 0)
+    ? { enabled, allowlist: egressPolicyEffective(settings.runnerEgress) }
+    : { enabled };
 }
 
 /** Would the proxy let a request to `host` through? (The same rule Squid applies, for the UI and the test.) */
@@ -147,7 +155,11 @@ export function sandboxSquidConfig(options: { allowlist: readonly string[]; forg
     'acl CONNECT method CONNECT',
     ...(options.allowlist.length > 0 ? [`acl sandbox_allowed dstdomain -n ${options.allowlist.join(' ')}`] : []),
     'http_access deny !sandbox_src',
+    // Squid resolves an allowed name and connects to what it gets: a name that resolves to a private, loopback or
+    // link-local address (the Mac, the runtime VM, the LAN) is refused whatever the list holds. The forge is above.
+    'acl sandbox_private dst 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 169.254.0.0/16 100.64.0.0/10 ::1 fc00::/7 fe80::/10',
     'http_access allow sandbox_forge sandbox_forge_port',
+    'http_access deny sandbox_private',
     'http_access deny !sandbox_web_port',
     'http_access deny CONNECT !sandbox_tls_port',
     ...(options.allowlist.length > 0 ? ['http_access allow sandbox_allowed'] : []),

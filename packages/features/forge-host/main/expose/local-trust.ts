@@ -7,10 +7,19 @@ import { request } from 'node:https';
  * (`pinned*`), and connects over loopback, so it works with no mDNS and no keychain change.
  */
 
-export type PinnedResponse = { status: number; json(): Promise<unknown>; text(): Promise<string> };
+export type PinnedResponse = {
+  status: number;
+  json(): Promise<unknown>;
+  text(): Promise<string>;
+  /** The raw body (an artefact zip). Optional so a fake that only answers JSON still fits. */
+  bytes?(): Promise<Uint8Array>;
+  /** The `Location` header of a redirect, if any. */
+  location?: string | null;
+}
 export type PinnedFetch = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal },
+  /** `maxBytes`: the request is aborted, and the promise rejects, once the body passes it. */
+  init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal; maxBytes?: number },
 ) => Promise<PinnedResponse>;
 
 /** An HTTPS client for the loopback forge that trusts only `caPem` and verifies the certificate for `serverName`. */
@@ -22,10 +31,27 @@ export function lanTlsClientFetch(caPem: string, serverName: string, port: numbe
         { host: '127.0.0.1', port, path: `${u.pathname}${u.search}`, method: init.method, headers: init.headers, ca: caPem, servername: serverName, signal: init.signal },
         (res) => {
           const chunks: Buffer[] = [];
-          res.on('data', (c: Buffer) => chunks.push(c));
+          let size = 0;
+          res.on('data', (c: Buffer) => {
+            size += c.byteLength;
+            if (init.maxBytes !== undefined && size > init.maxBytes) {
+              req.destroy();
+              reject(new Error(`the response is larger than ${init.maxBytes} bytes`));
+              return;
+            }
+            chunks.push(c);
+          });
           res.on('end', () => {
-            const text = Buffer.concat(chunks).toString('utf8');
-            resolve({ status: res.statusCode ?? 0, json: async () => JSON.parse(text) as unknown, text: async () => text });
+            const body = Buffer.concat(chunks);
+            const location = typeof res.headers.location === 'string' ? res.headers.location : null;
+            // Decoded only when asked: a large binary body never becomes a string (V8 caps string length).
+            resolve({
+              status: res.statusCode ?? 0,
+              json: async () => JSON.parse(body.toString('utf8')) as unknown,
+              text: async () => body.toString('utf8'),
+              bytes: async () => new Uint8Array(body.buffer, body.byteOffset, body.byteLength),
+              location,
+            });
           });
           res.on('error', reject);
         },

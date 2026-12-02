@@ -29,7 +29,8 @@ export type ForgejoAdminApi = {
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
-const SEGMENT = /^[A-Za-z0-9_.-]+$/;
+/** One owner or repo path segment: never `.` or `..`, which would walk the API path. */
+const SEGMENT = /^(?!\.{1,2}$)[A-Za-z0-9_.-]+$/;
 
 export function createForgejoAdminApi(options: { baseUrl: string; token: string; fetch?: AdminFetch }): ForgejoAdminApi {
   const doFetch: AdminFetch = options.fetch ?? ((url, init) => guardedFetch('forge-host', url, init));

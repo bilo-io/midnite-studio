@@ -105,6 +105,41 @@ describe('ForgejoSettingsView', () => {
     await waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settings: { startMode: 'manual', runnerSandbox: true } }));
   });
 
+  it('hides the egress allowlist while the sandbox is off', async () => {
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }) }, <ForgejoSettingsView />);
+    await screen.findByRole('checkbox', { name: /Sandbox the Actions runner/ });
+    expect(screen.queryByTestId('git-settings-runner-egress')).toBeNull();
+  });
+
+  it('edits the per-repo egress allowlist, refusing an IP and saving normalised hosts', async () => {
+    const saveSettings = vi.fn(async (req: { settings: { startMode: string } }) => ({ ok: true, value: req.settings }) as never);
+    const settings = { startMode: 'manual' as const, runnerSandbox: true, runnerEgress: [{ repo: 'me/app', hosts: ['crates.io'] }] };
+    renderWith({ settings: async () => ({ ok: true, value: settings }), saveSettings }, <ForgejoSettingsView />);
+    const hosts = (await screen.findByRole('textbox', { name: 'Hosts for repository 1' })) as HTMLTextAreaElement;
+    expect(hosts.value).toBe('crates.io');
+    fireEvent.change(hosts, { target: { value: 'crates.io\n10.0.0.1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save allowlist' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/10\.0\.0\.1/);
+    expect(saveSettings).not.toHaveBeenCalled();
+    fireEvent.change(hosts, { target: { value: 'Crates.IO, .static.crates.io' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Repository 2' }), { target: { value: 'me/site' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Hosts for repository 2' }), { target: { value: 'pkg.go.dev' } });
+    expect(screen.getByTestId('git-settings-runner-egress-effective').textContent).toMatch(/plus \.static\.crates\.io, crates\.io, pkg\.go\.dev\.$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Save allowlist' }));
+    await waitFor(() =>
+      expect(saveSettings).toHaveBeenCalledWith({
+        settings: {
+          ...settings,
+          runnerEgress: [
+            { repo: 'me/app', hosts: ['crates.io', '.static.crates.io'] },
+            { repo: 'me/site', hosts: ['pkg.go.dev'] },
+          ],
+        },
+      }),
+    );
+  });
+
   it('rolls back and shows the error when a save fails', async () => {
     const saveSettings = vi.fn(async () => ({ ok: false, kind: 'error', message: 'disk full' }) as const);
     renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), saveSettings }, <ForgejoSettingsView />);

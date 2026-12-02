@@ -15,8 +15,9 @@ import { RUNNER_LABELS } from './runner/runner-config';
 import { createForgejoAdminApi } from './runner/forgejo-admin-api';
 import type { ForgeHostForgePort } from './host-main';
 import { createRunnerSupervisor, type RunnerSupervisor } from './runner/runner-supervisor';
+import { sandboxChoiceFromSettings } from './runner/runner-sandbox';
 import { createStorageGuard, storageMovingMessage, type StorageGuard } from './storage/storage-guard';
-import { storageOfflineFolders, storageOfflineMessage, storageVolumeOf } from './storage/storage-volume';
+import { storageOfflineFolders, storageOfflineMessage, storageVolumeOf, storageVolumeOnline } from './storage/storage-volume';
 
 export type ForgejoHostOptions = {
   exec: ContainerExec;
@@ -118,7 +119,13 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     // LAN mode: this Mac's own runner trusts the local CA instead of speaking plain HTTP to a TLS forge (Theme K.6).
     localEndpoint: () => supervisor.exposure()?.local ?? null,
     // Theme E: opt-in and off by default until its live checks pass; read at each start.
-    sandbox: async () => ({ enabled: (await settingsStore.load()).runnerSandbox === true }),
+    sandbox: async () => sandboxChoiceFromSettings(await settingsStore.load()),
+    // Theme E: run artefacts under the storage root, refused while the root's volume is not mounted.
+    resolveArtifactsRoot: async () => {
+      const at = await layout();
+      if (!(await storageVolumeOnline(at.root))) throw new Error(`The storage root ${at.root} is not mounted.`);
+      return join(at.root, 'artifacts');
+    },
     resolveRoot: async () => {
       const at = await layout();
       const offline = await storageOfflineFolders({ runner: at.runner });
