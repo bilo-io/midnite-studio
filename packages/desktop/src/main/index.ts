@@ -154,7 +154,7 @@ import {
 } from './pty-service';
 import { registerLoopRunsHandlers } from './ipc/loop-runs-handlers';
 import { registerLoopDriverHandlers } from './ipc/loop-driver-handlers';
-import { createLoopDriver } from './loop-driver';
+import { bindLoopDriverToLoopsFeature, createLoopDriver } from './loop-driver';
 import { registerSuitePrefsHandlers } from './ipc/suite-prefs-handlers';
 import {
   configureLoopRuns,
@@ -692,6 +692,7 @@ export const startStudioMain: StartStudioMain = () => {
         log: (message) => defaultLogger.info(message),
       });
       app.on('will-quit', () => loopDriver.disarmAll());
+      bindLoopDriverToLoopsFeature(loopDriver);
       registerLoopDriverHandlers(loopDriver);
       registerVideoHandlers();
       registerMediaHandlers();

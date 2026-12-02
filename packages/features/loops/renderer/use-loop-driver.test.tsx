@@ -6,7 +6,8 @@ import type { LoopDriverIterationEvent, LoopDriverState } from '@midnite/studio-
 import { createDefaultLoopsHost } from './default-host';
 import { setActiveLoopsHost } from './host';
 import { loopDriverSummary } from './loop-driver-controls';
-import { useLoopDriverHost } from './use-loop-driver';
+import { startIteration, useLoopDriverHost } from './use-loop-driver';
+import { useFeatureTogglesStore, useToastStore } from '@midnite/studio-frame';
 
 /**
  * Phase 94 Theme C, the renderer half: the session host starts each iteration
@@ -14,11 +15,14 @@ import { useLoopDriverHost } from './use-loop-driver';
  */
 let onIteration: ((event: LoopDriverIterationEvent) => void) | null = null;
 const loopRunsStart = vi.fn(async () => ({ ok: true }));
+let driverState: Partial<LoopDriverState> = { loopId: 'automate', status: 'armed', armId: 'arm-1' };
+const driverStateCall = vi.fn(async () => ({ ok: true, value: { drivers: [driverState] } }));
 
 vi.mock('@midnite/studio-frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@midnite/studio-frame')>()),
   bridge: () => ({
     loopDriver: {
+      state: driverStateCall,
       onIteration: (handler: (event: LoopDriverIterationEvent) => void) => {
         onIteration = handler;
         return () => {
@@ -32,11 +36,15 @@ vi.mock('@midnite/studio-frame', async (importOriginal) => ({
 
 afterEach(() => {
   setActiveLoopsHost(null);
+  vi.restoreAllMocks();
   vi.clearAllMocks();
+  driverState = { loopId: 'automate', status: 'armed', armId: 'arm-1' };
+  useFeatureTogglesStore.setState({ disabled: [] });
 });
 
 const event: LoopDriverIterationEvent = {
   loopId: 'automate',
+  armId: 'arm-1',
   repoId: 'repo-1',
   cwd: '/repo',
   title: 'Automate',
@@ -72,21 +80,42 @@ describe('useLoopDriverHost', () => {
     expect(onIteration).toBeNull();
   });
 
-  it('records nothing when the host refuses the session', async () => {
+  it('records nothing when the host refuses the session, and says why', async () => {
     const startAgent = vi.fn(async () => {
       throw new Error('no terminal');
     });
+    const addToast = vi.spyOn(useToastStore.getState(), 'addToast');
     setActiveLoopsHost(createDefaultLoopsHost('studio', { startAgent }));
-    renderHook(() => useLoopDriverHost());
-    onIteration?.(event);
-    await waitFor(() => expect(startAgent).toHaveBeenCalled());
+    await startIteration(event);
+    expect(startAgent).toHaveBeenCalled();
     expect(loopRunsStart).not.toHaveBeenCalled();
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('no terminal') }));
+  });
+
+  it('ignores an iteration while the Loops feature is switched off', async () => {
+    const startAgent = vi.fn(async () => 's');
+    setActiveLoopsHost(createDefaultLoopsHost('studio', { startAgent }));
+    useFeatureTogglesStore.setState({ disabled: ['loops'] });
+    await startIteration(event);
+    expect(driverStateCall).not.toHaveBeenCalled();
+    expect(startAgent).not.toHaveBeenCalled();
+  });
+
+  it('drops a stale event: disarmed, or re-armed under a new token', async () => {
+    const startAgent = vi.fn(async () => 's');
+    setActiveLoopsHost(createDefaultLoopsHost('studio', { startAgent }));
+    driverState = { loopId: 'automate', status: 'disarmed', armId: 'arm-1' };
+    await startIteration(event);
+    driverState = { loopId: 'automate', status: 'armed', armId: 'arm-2' };
+    await startIteration(event);
+    expect(startAgent).not.toHaveBeenCalled();
   });
 });
 
 describe('loopDriverSummary', () => {
   const state = (over: Partial<LoopDriverState>): LoopDriverState => ({
     loopId: 'automate',
+    armId: 'arm-1',
     status: 'armed',
     armedAt: 1,
     iterations: 2,

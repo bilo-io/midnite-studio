@@ -9,8 +9,10 @@ import {
   loopFailureFragment,
   nextAction,
   nextActionWithReason,
+  stripTerminalControls,
   type LoopDriverConfig,
 } from './loop-driver';
+import { shellQuote } from './agent-invocation';
 import type { LoopRunRecord, LoopSchedule } from './loops';
 
 /** Phase 94 Theme C: the driver's decisions, pure — no Electron, no clock beyond `now`. */
@@ -200,5 +202,35 @@ describe('the re-prompt', () => {
     expect(block).toContain('…and 5 more');
     expect(block).not.toContain('x'.repeat(LOOP_FAILURE_BLOCK_CAP.messageChars + 1));
     expect(block.match(/```/g)).toHaveLength(2);
+  });
+
+  it('strips ANSI sequences and control characters, so nothing reaches the pty but text', () => {
+    const hostile = verdict('fail', {
+      failures: [{ name: 'n\u0003ame', file: 'a\u001b[2Jb.ts', message: '\u001b[31mexpected\u001b[39m\u0003touch /tmp/pwn #\r\u009b31m\u0007done\tok' }],
+    });
+    const block = loopFailureFragment(hostile)!;
+    expect(block).toContain('expectedtouch /tmp/pwn #31mdone\tok');
+    expect(block).toContain('- name (ab.ts)');
+    const typed = shellQuote(composeIterationPrompt('fix it', hostile));
+    for (const control of ['\u0003', '\u001b', '\u009b', '\u0007', '\r']) expect(typed).not.toContain(control);
+    expect(stripTerminalControls('a\nb\tc')).toBe('a\nb\tc');
+  });
+
+  it('caps a long name and file, and the whole block', () => {
+    const long = verdict('fail', {
+      failures: Array.from({ length: 10 }, () => ({ name: 'n'.repeat(5000), file: 'f'.repeat(5000), message: 'm'.repeat(600) })),
+    });
+    const block = loopFailureFragment(long)!;
+    expect(block).not.toContain('n'.repeat(LOOP_FAILURE_BLOCK_CAP.labelChars + 1));
+    expect(block).not.toContain('f'.repeat(LOOP_FAILURE_BLOCK_CAP.labelChars + 1));
+    expect(block.length).toBeLessThan(LOOP_FAILURE_BLOCK_CAP.blockChars + 300);
+  });
+});
+
+describe('nextAction — the driver’s own iteration count', () => {
+  it('checks maxIterations against startedIterations when the ledger has evicted older runs', () => {
+    const only = [run(ARMED + 10, { verdict: verdict('pass') })];
+    expect(nextAction(loop({ maxIterations: 3 }), only, null, ARMED + 60_000)).toBe('start');
+    expect(nextActionWithReason(loop({ maxIterations: 3, startedIterations: 3 }), only, null, ARMED + 60_000)).toEqual({ action: 'stop', reason: 'max-iterations' });
   });
 });

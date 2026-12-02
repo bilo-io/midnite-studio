@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AgentRunVerdict, LoopDriverArm, LoopDriverIterationEvent, LoopRunRecord } from '@midnite/studio-shared';
 
-import { createLoopDriver, type LoopDriverHost } from './loop-driver';
+import { applyDisabledFeatures, resetFeatureGateForTests } from './feature-gate';
+import { bindLoopDriverToLoopsFeature, createLoopDriver, type LoopDriverHost } from './loop-driver';
 
 /**
  * Phase 94 Theme C: the driver with an injected clock and ledger. The host
@@ -231,5 +232,62 @@ describe('the loop driver', () => {
     h.record(verdict('pass'));
     await h.advance(30_000);
     expect(h.sent).toHaveLength(1);
+  });
+
+  it('detects a landed iteration at the 200-run ledger cap, where the run count stays flat', async () => {
+    const h = harness(local(2, 10));
+    // A full ledger: 200 older runs of this loop from before it was armed.
+    for (let i = 0; i < 200; i += 1) {
+      h.runs.push({ id: `old${i}`, loopId: 'automate', sessionId: `old${i}`, startedAt: i, endedAt: i, composedPrompt: 'x', checkedModifierIds: [], status: 'exited' });
+    }
+    await h.arm();
+    for (let i = 0; i < 3; i += 1) {
+      h.record(verdict('pass'));
+      h.runs.shift(); // the cap evicts the oldest on every insert
+      await h.advance(30_000);
+    }
+    expect(h.runs).toHaveLength(200);
+    expect(h.state()).toMatchObject({ status: 'armed', iterations: 4 });
+    // Past the dispatch timeout: still armed, because each iteration was seen to land.
+    h.record(verdict('pass'));
+    h.runs.shift();
+    await h.advance(200_000);
+    expect(h.state()).toMatchObject({ status: 'armed', iterations: 5 });
+  });
+
+  it('stops at max iterations on its own counter even when the ledger evicted the first iterations', async () => {
+    const h = harness(local(2, 10), { maxIterations: 2 });
+    await h.arm();
+    h.record(verdict('pass'));
+    await h.advance(30_000);
+    h.record(verdict('pass'));
+    h.runs.splice(0, 1); // the first iteration evicted
+    await h.advance(30_000);
+    expect(h.sent).toHaveLength(2);
+    expect(h.state()).toMatchObject({ status: 'stopped', reason: 'max-iterations' });
+  });
+
+  it('stamps every iteration with the arm token, fresh on each arm', async () => {
+    const h = harness(local(2, 10));
+    await h.arm();
+    const first = h.state()!.armId;
+    expect(h.sent[0]!.armId).toBe(first);
+    h.driver.disarm('automate');
+    await h.arm();
+    expect(h.state()!.armId).not.toBe(first);
+    expect(h.sent[1]!.armId).toBe(h.state()!.armId);
+  });
+
+  it('disarms every armed loop when the Loops feature is switched off', async () => {
+    resetFeatureGateForTests();
+    const h = harness(local(2, 10));
+    const unbind = bindLoopDriverToLoopsFeature(h.driver);
+    await h.arm();
+    applyDisabledFeatures(['loops']);
+    expect(h.state()).toMatchObject({ status: 'disarmed' });
+    applyDisabledFeatures([]);
+    expect(h.state()?.status).toBe('disarmed');
+    unbind();
+    resetFeatureGateForTests();
   });
 });

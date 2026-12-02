@@ -95,8 +95,9 @@ export function LoopDriverControls({
       </button>
       <p className="text-[10px] text-muted-foreground">
         Armed, the app starts each iteration itself — a fresh session, inside the schedule — and a
-        failed Check is fed back into the next prompt. Max 0 is unbounded; three failed Checks in a
-        row always stop it.
+        failed Check is fed back into the next prompt. The next iteration waits until the current
+        session exits, so close it (or let the agent exit) when a pass is done. Max 0 is unbounded;
+        three failed Checks in a row always stop it.
       </p>
     </div>
   );

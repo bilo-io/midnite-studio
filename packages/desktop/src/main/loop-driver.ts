@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   composeIterationPrompt,
   nextActionWithReason,
@@ -7,6 +9,8 @@ import {
   type LoopDriverStatus,
   type LoopRunRecord,
 } from '@midnite/studio-shared';
+
+import { bindFeatureLifecycle } from './feature-gate';
 
 /**
  * The loop driver (Phase 94 Theme C): the cadence of an armed loop, owned by
@@ -57,8 +61,12 @@ type Armed = {
   host: LoopDriverHost;
   state: LoopDriverState;
   timer: unknown;
-  /** Set while the host has been asked for an iteration that is not in the ledger yet. */
-  dispatched: { at: number; iterationsBefore: number } | null;
+  /**
+   * Set while the host has been asked for an iteration that is not in the ledger yet. It lands when
+   * a run for this loop starting at or after `at` appears — by identity, not by counting runs, since
+   * the capped ledger evicts its oldest run on every insert once full.
+   */
+  dispatched: { at: number } | null;
   ticking: boolean;
 };
 
@@ -111,7 +119,8 @@ export function createLoopDriver(deps: LoopDriverDeps): LoopDriver {
       const now = deps.now();
 
       if (entry.dispatched) {
-        if (iterations.length > entry.dispatched.iterationsBefore) {
+        const at = entry.dispatched.at;
+        if (iterations.some((run) => run.startedAt >= at)) {
           entry.dispatched = null;
         } else if (now - entry.dispatched.at >= dispatchTimeoutMs) {
           end(loopId, 'abandoned', 'host-did-not-start');
@@ -122,7 +131,13 @@ export function createLoopDriver(deps: LoopDriverDeps): LoopDriver {
       }
 
       const { action, reason } = nextActionWithReason(
-        { loopId, armedAt: entry.state.armedAt, maxIterations: entry.req.maxIterations, stopOn: entry.req.stopOn },
+        {
+          loopId,
+          armedAt: entry.state.armedAt,
+          maxIterations: entry.req.maxIterations,
+          stopOn: entry.req.stopOn,
+          startedIterations: entry.state.iterations,
+        },
         iterations,
         entry.req.schedule,
         now,
@@ -141,10 +156,11 @@ export function createLoopDriver(deps: LoopDriverDeps): LoopDriver {
 
       const { req } = entry;
       const prompt = composeIterationPrompt(req.composedPrompt, iterations[0]?.verdict, deps.homeDir);
-      entry.dispatched = { at: now, iterationsBefore: iterations.length };
+      entry.dispatched = { at: now };
       entry.state = { ...entry.state, iterations: entry.state.iterations + 1, reason: 'started' };
       entry.host.send({
         loopId,
+        armId: entry.state.armId,
         repoId: req.repoId,
         cwd: req.cwd,
         title: req.title,
@@ -175,6 +191,7 @@ export function createLoopDriver(deps: LoopDriverDeps): LoopDriver {
       ended.delete(req.loopId);
       const state: LoopDriverState = {
         loopId: req.loopId,
+        armId: randomUUID(),
         status: 'armed',
         armedAt: deps.now(),
         iterations: 0,
@@ -196,4 +213,13 @@ export function createLoopDriver(deps: LoopDriverDeps): LoopDriver {
       for (const loopId of [...armed.keys()]) disarm(loopId);
     },
   };
+}
+
+/**
+ * Switching Loops off disarms every armed loop. Its `mstudio:loops:driver:*` channels are gated with
+ * the feature, so without this an armed loop would keep starting sessions that nobody could then
+ * disarm. Turning it back on re-arms nothing: arming is a user's act.
+ */
+export function bindLoopDriverToLoopsFeature(driver: LoopDriver): () => void {
+  return bindFeatureLifecycle('loops', 'Loop driver', () => undefined, () => driver.disarmAll());
 }

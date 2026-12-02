@@ -7,13 +7,15 @@ import { SuiteTrustPrompt } from './suite-trust-prompt';
 
 /** The one trust prompt (Phase 94 B): the literal command on screen, and a grant keyed on its fingerprint. */
 const mutateAsync = vi.fn();
+let isError = false;
 vi.mock('./tests-queries', () => ({
-  useTrustTestSuite: () => ({ mutateAsync, isPending: false }),
+  useTrustTestSuite: () => ({ mutateAsync, isPending: false, isError }),
 }));
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  isError = false;
 });
 
 const suite: TestSuite = {
@@ -46,5 +48,16 @@ describe('SuiteTrustPrompt', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Trust suite' }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
     expect(onTrusted).not.toHaveBeenCalled();
+  });
+
+  it('survives a grant that rejects, reports no grant, and says so', async () => {
+    mutateAsync.mockRejectedValue(new Error('ipc down'));
+    isError = true;
+    const onTrusted = vi.fn();
+    render(<SuiteTrustPrompt repoId="r1" suite={suite} onTrusted={onTrusted} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Trust suite' }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
+    expect(onTrusted).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('Could not trust');
   });
 });

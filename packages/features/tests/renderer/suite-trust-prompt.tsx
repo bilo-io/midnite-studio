@@ -20,8 +20,11 @@ export function SuiteTrustPrompt({
 }) {
   const trust = useTrustTestSuite(repoId);
   const grant = async (): Promise<void> => {
-    const status = await trust.mutateAsync({ suiteId: suite.id, fingerprint: testSuiteFingerprint(suite) });
-    if (status.state === 'trusted') onTrusted?.();
+    // A failed grant is shown below (`trust.isError`); the suite simply stays untrusted.
+    const status = await trust
+      .mutateAsync({ suiteId: suite.id, fingerprint: testSuiteFingerprint(suite) })
+      .catch(() => null);
+    if (status?.state === 'trusted') onTrusted?.();
   };
   return (
     <div
@@ -42,6 +45,11 @@ export function SuiteTrustPrompt({
       >
         Trust suite
       </button>
+      {trust.isError ? (
+        <span role="alert" className="text-destructive">
+          Could not trust this suite. It stays untrusted.
+        </span>
+      ) : null}
     </div>
   );
 }

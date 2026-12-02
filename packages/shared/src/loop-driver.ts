@@ -66,6 +66,12 @@ export type LoopDriverConfig = {
   stopOn: LoopStopOn;
   /** Defaults to {@link LOOP_DRIVER_FAILURE_STREAK}. */
   failureStreak?: number;
+  /**
+   * Iterations the driver itself started since arming. When given it is what `maxIterations` is
+   * checked against: the ledger is capped (`MAX_STORED_LOOP_RUNS`), so counting runs undercounts a
+   * long-armed loop once its oldest iterations are evicted.
+   */
+  startedIterations?: number;
 };
 
 export type LoopNextAction = 'start' | 'wait' | 'stop';
@@ -149,7 +155,7 @@ export function nextActionWithReason(
     return { action: 'wait', reason: 'checking' };
   }
 
-  if (loop.maxIterations > 0 && iterations.length >= loop.maxIterations) {
+  if (loop.maxIterations > 0 && (loop.startedIterations ?? iterations.length) >= loop.maxIterations) {
     return { action: 'stop', reason: 'max-iterations' };
   }
 
@@ -186,32 +192,55 @@ export function nextAction(
 }
 
 /** Caps on the failure block, so one broken snapshot test cannot fill the agent's context. */
-export const LOOP_FAILURE_BLOCK_CAP = { failures: 10, messageChars: 600 } as const;
+export const LOOP_FAILURE_BLOCK_CAP = { failures: 10, messageChars: 600, labelChars: 200, blockChars: 8_000 } as const;
+
+/** CSI, OSC and other ESC sequences — Jest keeps the reporter's colours in `failureMessages`. */
+// eslint-disable-next-line no-control-regex -- matching terminal controls is the point
+const ANSI_ESCAPE = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_])/g;
+/** Every C0 control but tab and newline, DEL, and the C1 range (an 8-bit CSI is `\u009b`). */
+// eslint-disable-next-line no-control-regex -- matching terminal controls is the point
+const CONTROL_CHARS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
+
+/**
+ * Text from a test run made safe to type into a terminal. The prompt reaches the agent as a shell
+ * argument (`shellQuote` only collapses whitespace), so a `\u0003` or an escape sequence in a failure
+ * message would be read by the pty, not the model: an interrupt plus the auto-sent Return could run
+ * the rest of the line as a command. So ANSI sequences go first, then every remaining control character.
+ */
+export function stripTerminalControls(text: string): string {
+  return text.replace(ANSI_ESCAPE, '').replace(CONTROL_CHARS, '');
+}
+
+function cap(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
 
 /**
  * The failed Check as a fenced block for the next iteration's prompt, or
- * `null` when the verdict is not a fail. Redacted before it is composed —
- * a test failure routinely prints an environment dump — so what is typed and
- * what the ledger stores are the same redacted text.
+ * `null` when the verdict is not a fail. Control characters are stripped and
+ * the text redacted before it is composed — a test failure routinely prints an
+ * environment dump — so what is typed and what the ledger stores are the same.
+ *
+ * The fence is for the ledger and any reader of the stored prompt: `shellQuote`
+ * flattens newlines on the way into the pty, so the agent sees the block as one
+ * line, still bracketed by the two fence markers.
  */
 export function loopFailureFragment(verdict: AgentRunVerdict | undefined, homeDir?: string): string | null {
   if (verdict?.outcome !== 'fail') return null;
+  const clean = (text: string, max: number): string => cap(stripTerminalControls(text), max);
   const shown = verdict.failures.slice(0, LOOP_FAILURE_BLOCK_CAP.failures);
   const lines = shown.map((failure) => {
-    const message =
-      failure.message.length > LOOP_FAILURE_BLOCK_CAP.messageChars
-        ? `${failure.message.slice(0, LOOP_FAILURE_BLOCK_CAP.messageChars)}…`
-        : failure.message;
-    const where = failure.file ? ` (${failure.file})` : '';
-    return `- ${failure.name}${where}\n${message.replace(/^/gm, '  ')}`;
+    const message = clean(failure.message, LOOP_FAILURE_BLOCK_CAP.messageChars);
+    const where = failure.file ? ` (${clean(failure.file, LOOP_FAILURE_BLOCK_CAP.labelChars)})` : '';
+    return `- ${clean(failure.name, LOOP_FAILURE_BLOCK_CAP.labelChars)}${where}\n${message.replace(/^/gm, '  ')}`;
   });
   const more = verdict.failures.length - shown.length;
   if (more > 0) lines.push(`- …and ${more} more`);
   if (lines.length === 0) lines.push('- (the runner reported failures but named none)');
   // A fence inside the body would close ours early.
-  const body = redactPaths(lines.join('\n'), homeDir).replace(/```/g, "'''");
+  const body = cap(redactPaths(lines.join('\n'), homeDir).replace(/```/g, "'''"), LOOP_FAILURE_BLOCK_CAP.blockChars);
   return [
-    `The last iteration's check (${verdict.suiteId}) failed ${verdict.failed} test${verdict.failed === 1 ? '' : 's'}. Fix these first:`,
+    `The last iteration's check (${clean(verdict.suiteId, LOOP_FAILURE_BLOCK_CAP.labelChars)}) failed ${verdict.failed} test${verdict.failed === 1 ? '' : 's'}. Fix these first:`,
     '```text',
     body,
     '```',
@@ -260,6 +289,8 @@ export type LoopDriverStatus = z.infer<typeof LoopDriverStatusSchema>;
 
 export const LoopDriverStateSchema = z.object({
   loopId: z.string().min(1),
+  /** A fresh token per arm, echoed on each iteration event so a stale one (disarmed, re-armed) is dropped. */
+  armId: z.string().min(1),
   status: LoopDriverStatusSchema,
   armedAt: z.number().int().nonnegative(),
   endedAt: z.number().int().nonnegative().optional(),
@@ -281,6 +312,7 @@ export const LoopDriverStateResponseSchema = z.object({ drivers: z.array(LoopDri
  */
 export const LoopDriverIterationEventSchema = z.object({
   loopId: z.string().min(1),
+  armId: z.string().min(1),
   repoId: z.string().min(1),
   cwd: z.string().min(1),
   title: z.string().min(1),
