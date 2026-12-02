@@ -57,7 +57,11 @@ import { VIEW_COMPONENT } from './components/view-registry';
 import { useKeptAliveView } from './components/view-keep-alive';
 import { navChord } from './components/nav-chords';
 import { FeatureOffState } from './components/feature-off-state';
-import { effectiveNavVisibility, isNavViewVisible } from './components/nav-visibility';
+import {
+  effectiveNavVisibility,
+  isNavViewVisible,
+  isOptimizerGatedOff,
+} from './components/nav-visibility';
 import { useNavCategoryIconVars } from './components/use-nav-category-icon-vars';
 import { Tooltip } from './components/tooltip';
 import { commandChord } from './features/status-bar/chord-hint';
@@ -711,7 +715,7 @@ function Shell() {
   useEffect(() => {
     if (
       (FORGE_GATED_VIEWS.includes(activeView) && !isForgeViewAvailable(activeView)) ||
-      (activeView === 'optimizer' && !optimizerEnabled) ||
+      isOptimizerGatedOff(activeView, optimizerEnabled) ||
       !isNavViewVisible(navVisibility, activeView)
     ) {
       useUiStore.getState().setActiveView('graph');
@@ -1235,7 +1239,7 @@ function Shell() {
           (item) =>
             isNavViewVisible(railVisibility, item.view) &&
             (!FORGE_GATED_VIEWS.includes(item.view) || isForgeViewAvailable(item.view)) &&
-            (item.view !== 'optimizer' || optimizerEnabled),
+            !isOptimizerGatedOff(item.view, optimizerEnabled),
         )
         .map(navItem),
     [navItem, railVisibility, isForgeViewAvailable, optimizerEnabled],
