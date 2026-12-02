@@ -98,8 +98,9 @@ export type TasksData = {
     limit?: number,
     state?: 'open' | 'closed' | 'all',
   ) => UseQueryResult<ForgeIssuesResult>;
-  useForgeIssueDetail: (repoId: string | null, number: number | null, enabled?: boolean) => UseQueryResult<ForgeIssueDetailResult>;
-  useForgeIssueComments: (repoId: string | null, number: number | null, enabled: boolean) => UseQueryResult<ForgeIssueCommentsResult>;
+  /** `forgeHost`: the issue's forge when the repository has two (Phase 119 Theme F); absent: the primary one. */
+  useForgeIssueDetail: (repoId: string | null, number: number | null, enabled?: boolean, forgeHost?: string | null) => UseQueryResult<ForgeIssueDetailResult>;
+  useForgeIssueComments: (repoId: string | null, number: number | null, enabled: boolean, forgeHost?: string | null) => UseQueryResult<ForgeIssueCommentsResult>;
   useForgeProjects: (repoId: string | null, enabled: boolean) => UseQueryResult<ForgeProjectsResult>;
   useForgeProjectFields: (projectId: string | null, enabled: boolean) => UseQueryResult<ForgeProjectFieldsResult>;
   useForgeProjectItems: (projectId: string | null, enabled: boolean) => UseQueryResult<TasksProjectItemsPage>;
@@ -108,8 +109,8 @@ export type TasksData = {
   ) => Mutation<ForgeProjectWriteResult, { itemId: string; fieldId: string; value: ForgeProjectFieldValue }>;
   useClearProjectItemField: (projectId: string | null) => Mutation<ForgeProjectWriteResult, { itemId: string; fieldId: string }>;
   useAddProjectItem: () => Mutation<ForgeProjectWriteResult, { projectId: string; contentId: string }>;
-  useCommentIssue: (repoId: string | null, number: number | null) => Mutation<ForgeWriteResult, { body: string }>;
-  useSetIssueState: (repoId: string | null, number: number | null) => Mutation<ForgeWriteResult, { state: 'open' | 'closed' }>;
+  useCommentIssue: (repoId: string | null, number: number | null, forgeHost?: string | null) => Mutation<ForgeWriteResult, { body: string }>;
+  useSetIssueState: (repoId: string | null, number: number | null, forgeHost?: string | null) => Mutation<ForgeWriteResult, { state: 'open' | 'closed' }>;
   useCreateIssue: (
     repoId: string | null,
   ) => Mutation<ForgeIssueCreateResult, { title: string; body?: string; labels?: string[]; assignees?: string[]; milestone?: string }>;

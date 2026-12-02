@@ -61,10 +61,10 @@ export const forgeKeys = {
    * successful comment/close-reopen write can invalidate just the piece that
    * changed.
    */
-  forgeIssueDetail: (repoId: string, number: number) =>
-    ['repos', repoId, 'forge', 'issue-detail', number] as const,
-  forgeIssueComments: (repoId: string, number: number) =>
-    ['repos', repoId, 'forge', 'issue-comments', number] as const,
+  forgeIssueDetail: (repoId: string, number: number, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'issue-detail', number, forgeHost ?? ''] as const,
+  forgeIssueComments: (repoId: string, number: number, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'issue-comments', number, forgeHost ?? ''] as const,
   /**
    * The ProjectV2 boards visible to the open repo's owner (Phase 40 Theme C).
    *
@@ -930,13 +930,14 @@ export function useForgeIssues(
  * `enabled` carries the same promise as its PR-detail sibling — every one of
  * these is a `gh` subprocess against the user's rate limit.
  */
-export function useForgeIssueDetail(repoId: string | null, number: number | null, enabled = true) {
+/** `forgeHost`: the issue's forge (`issue.forge?.host`) when the repository has two (Phase 119 Theme F); absent: primary. */
+export function useForgeIssueDetail(repoId: string | null, number: number | null, enabled = true, forgeHost?: string | null) {
   return useQuery<ForgeIssueDetailResult>({
-    queryKey: forgeKeys.forgeIssueDetail(repoId ?? '', number ?? 0),
+    queryKey: forgeKeys.forgeIssueDetail(repoId ?? '', number ?? 0, forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || number === null) return EMPTY_ISSUE_DETAIL;
-      return api.forge.issueDetail({ repoId, number });
+      return api.forge.issueDetail({ repoId, ...forgeHostArg(forgeHost), number });
     },
     enabled: enabled && repoId !== null && number !== null,
     staleTime: FORGE_STALE_MS,
@@ -947,13 +948,14 @@ export function useForgeIssueComments(
   repoId: string | null,
   number: number | null,
   enabled: boolean,
+  forgeHost?: string | null,
 ) {
   return useQuery<ForgeIssueCommentsResult>({
-    queryKey: forgeKeys.forgeIssueComments(repoId ?? '', number ?? 0),
+    queryKey: forgeKeys.forgeIssueComments(repoId ?? '', number ?? 0, forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || number === null) return EMPTY_ISSUE_COMMENTS;
-      return api.forge.issueComments({ repoId, number });
+      return api.forge.issueComments({ repoId, ...forgeHostArg(forgeHost), number });
     },
     enabled: enabled && repoId !== null && number !== null,
     staleTime: FORGE_STALE_MS,
@@ -1101,28 +1103,28 @@ function invalidateIssueState(
  * Invalidates the conversation only — a discussion comment carries no state
  * change, so the row's status pill is the same as it was.
  */
-export function useCommentIssue(repoId: string | null, number: number | null) {
+export function useCommentIssue(repoId: string | null, number: number | null, forgeHost?: string | null) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: { body: string }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.issueComment({ repoId, number, ...input });
+      return api.forge.issueComment({ repoId, ...forgeHostArg(forgeHost), number, ...input });
     },
     onSuccess: (result) => {
       if (!result.ok || !repoId || number === null) return;
-      void client.invalidateQueries({ queryKey: forgeKeys.forgeIssueComments(repoId, number) });
+      void client.invalidateQueries({ queryKey: forgeKeys.forgeIssueComments(repoId, number, forgeHost) });
     },
   });
 }
 
-export function useSetIssueState(repoId: string | null, number: number | null) {
+export function useSetIssueState(repoId: string | null, number: number | null, forgeHost?: string | null) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: { state: 'open' | 'closed' }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.issueSetState({ repoId, number, ...input });
+      return api.forge.issueSetState({ repoId, ...forgeHostArg(forgeHost), number, ...input });
     },
     onSuccess: (result) => {
       if (result.ok) invalidateIssueState(client, repoId, number);

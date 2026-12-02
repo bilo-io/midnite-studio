@@ -7,12 +7,17 @@ import { DialogHost } from '../../../components/dialog-host';
 import { openIssueModal, useIssueModalStore } from '../../../store/issue-modal-store';
 import { IssueModalHost } from './issue-modal';
 
+const mocks = vi.hoisted(() => ({
+  issueDetail: vi.fn((_req: unknown) => new Promise(() => {})),
+  issueComments: vi.fn((_req: unknown) => new Promise(() => {})),
+}));
+
 vi.mock('@midnite/studio-frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@midnite/studio-frame')>()),
   bridge: () => ({
     forge: {
-      issueDetail: vi.fn(() => new Promise(() => {})),
-      issueComments: vi.fn(() => new Promise(() => {})),
+      issueDetail: mocks.issueDetail,
+      issueComments: mocks.issueComments,
       issueComment: vi.fn(),
       issueSetState: vi.fn(),
     },
@@ -60,5 +65,12 @@ describe('IssueModalHost', () => {
     expect(screen.getByText('Seeded title')).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(useIssueModalStore.getState().target).toBeNull();
+  });
+
+  it("reads an issue from the forge its seed row is on (Phase 119 F)", () => {
+    mount();
+    act(() => openIssueModal({ repoId: 'r1', number: 42, seed: { ...seed, forge: { kind: 'forgejo', host: '127.0.0.1:3000' } } }));
+    expect(mocks.issueDetail).toHaveBeenLastCalledWith({ repoId: 'r1', forgeHost: '127.0.0.1:3000', number: 42 });
+    expect(mocks.issueComments).toHaveBeenLastCalledWith({ repoId: 'r1', forgeHost: '127.0.0.1:3000', number: 42 });
   });
 });

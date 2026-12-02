@@ -44,8 +44,8 @@ export function IssueActionBar({
   const [composing, setComposing] = useState(false);
   const [body, setBody] = useState('');
 
-  const comment = useCommentIssue(repoId, issue.number);
-  const setState = useSetIssueState(repoId, issue.number);
+  const comment = useCommentIssue(repoId, issue.number, issue.forge?.host);
+  const setState = useSetIssueState(repoId, issue.number, issue.forge?.host);
 
   // Plan with AI (Phase 95 Theme F) — its third entry point, sub-issues of
   // this one. `repoName`/`capability` computed the same way `IssueDialog`
