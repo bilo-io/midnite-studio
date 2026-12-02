@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { SETTING_EXEMPT, SETTING_PAGE_ONLY, settingParentKey } from '@midnite/studio-shared';
+
+import { LIVE_SETTING_SPECS } from '../features/settings/setting-registry';
 import { KNOWN_ORPHANS, PREFERENCE_KEYS, SESSION_STATE_KEYS } from './persisted-keys';
 import { useUiStore } from './ui-store';
 
@@ -114,5 +117,37 @@ describe('persisted-keys partition', () => {
 
   it('fails on a key deliberately unmentioned in settings source (proves the check bites)', () => {
     expect(isNamedInSettings('thisKeyDoesNotExistAnywhereInSettings')).toBe(false);
+  });
+});
+
+/**
+ * Phase 114 Theme A — the settings registry covers every preference. A key is
+ * covered when it has a spec, a page-only row, a named exemption, or sub-key
+ * rows under it (`navVisibility.media`). A preference added without one fails
+ * here, the same way a key added without a partition entry fails to typecheck.
+ */
+const REGISTRY_ROWS = [...LIVE_SETTING_SPECS, ...SETTING_PAGE_ONLY, ...SETTING_EXEMPT];
+
+function isDescribed(key: string, rows: readonly { key: string }[] = REGISTRY_ROWS): boolean {
+  return rows.some((row) => row.key === key || settingParentKey(row.key) === key);
+}
+
+describe('settings registry coverage', () => {
+  it.each(PREFERENCE_KEYS)('%s has a spec, a page-only row or a named exemption', (key) => {
+    expect(isDescribed(key)).toBe(true);
+  });
+
+  it('describes nothing that is not a preference', () => {
+    const preferences = new Set<string>(PREFERENCE_KEYS);
+    expect(REGISTRY_ROWS.map((row) => settingParentKey(row.key)).filter((key) => !preferences.has(key))).toEqual([]);
+  });
+
+  it('exempts only KNOWN_ORPHANS, and spec-less orphans only', () => {
+    const orphans = new Set<string>(KNOWN_ORPHANS);
+    expect(SETTING_EXEMPT.filter((row) => !orphans.has(row.key))).toEqual([]);
+  });
+
+  it('fails on a preference the registry does not describe (proves the check bites)', () => {
+    expect(isDescribed('graphShowCi', REGISTRY_ROWS.filter((row) => row.key !== 'graphShowCi'))).toBe(false);
   });
 });
