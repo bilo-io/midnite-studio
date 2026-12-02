@@ -6,14 +6,15 @@
  * guard rail against a 2 MB diff, not an exact fit, and a real tokenizer is model-specific.
  */
 
-export const CHARS_PER_TOKEN = 4;
+export { CHARS_PER_TOKEN };
+
+import { CHARS_PER_TOKEN, estimateTokensFast } from './tokenizer/engine';
 
 export type TruncationStrategy = 'head' | 'tail' | 'smart';
 export const TRUNCATION_STRATEGIES: readonly TruncationStrategy[] = ['head', 'tail', 'smart'];
 
-export function estimateTokens(text: string): number {
-  return Math.ceil(text.length / CHARS_PER_TOKEN);
-}
+/** The same guard-rail estimate the tokenizer engine calls `estimateTokensFast`: one definition of it, not two. */
+export const estimateTokens = estimateTokensFast;
 
 export interface TruncationResult {
   text: string;
