@@ -4472,7 +4472,7 @@ export const ChatsCreateRequest = z.object({
    * A throwaway chat (Phase 110 Theme F, the Prompt Lab's comparison run): kept in memory only, never listed or
    * announced, and removed by main as soon as its turn ends.
    */
-  ephemeral: z.boolean().default(false),
+  ephemeral: z.boolean().optional(),
 });
 export const ChatsCreateResponse = GitOpResultOf(z.object({ chat: ChatSchema }));
 export const ChatsUpdateRequest = z.object({
