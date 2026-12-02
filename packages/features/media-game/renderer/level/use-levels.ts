@@ -65,7 +65,11 @@ export function useSaveLevel() {
       (await bridge()?.games.levels.set(req)) ?? noBridge<{ sha: string | null }>(),
     onSuccess: (result, req) => {
       reportFailure(result);
-      if (result.ok) void client.invalidateQueries({ queryKey: LEVEL_KEYS.list(req.gameId) });
+      if (result.ok) {
+        void client.invalidateQueries({ queryKey: LEVEL_KEYS.list(req.gameId) });
+        // A save is a new commit: the History tab's list (Phase 145 Theme C) is stale.
+        void client.invalidateQueries({ queryKey: [...LEVEL_KEYS.level(req.gameId, req.scene), 'history'] });
+      }
     },
   });
 }
