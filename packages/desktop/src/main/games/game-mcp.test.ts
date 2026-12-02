@@ -94,6 +94,7 @@ function setup(
         assetThumb: notStubbed,
         notes: notStubbed,
         setNotes: notStubbed,
+        updateNotes: notStubbed,
         history: notStubbed,
         at: notStubbed,
         terrainDetail: notStubbed,

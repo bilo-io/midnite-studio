@@ -18,6 +18,13 @@ function make(opts: { editor?: unknown; notes?: LevelNotes } = {}) {
     notes = req.notes;
     return ok({ sha: 'nsha' });
   });
+  // The write queue's read-modify-write: `change` sees the pins as they are when the queue runs, not what was read earlier.
+  const updateNotes = vi.fn(async (_g: string, _s: string, change: (n: LevelNotes) => { ok: true; value: LevelNotes } | { ok: false; kind: 'error'; message: string }) => {
+    const changed = change(notes);
+    if (!changed.ok) return changed;
+    notes = changed.value;
+    return ok({ sha: 'nsha', notes });
+  });
   const history = vi.fn(async () => ok({ commits: [{ sha: 'abc1234', author: 'a', email: 'a@b.c', date: '2026-12-01T00:00:00Z', subject: 'Edit' }], more: false }));
   const service = {
     resolve: async () => game,
@@ -27,12 +34,13 @@ function make(opts: { editor?: unknown; notes?: LevelNotes } = {}) {
       history,
       notes: async () => ok({ notes }),
       setNotes,
+      updateNotes,
     },
     levelEditor: {
       request: async () => (opts.editor ? ok({ handled: true as const, value: { level: opts.editor, dirty: true } }) : ok({ handled: false as const, reason: 'not-open' as const })),
     },
   };
-  return { tools: createGameMcpTools({ service: service as never, webContents: () => null } as GameMcpDeps), setNotes, history };
+  return { tools: createGameMcpTools({ service: service as never, webContents: () => null } as GameMcpDeps), setNotes, history, updateNotes, setCurrent: (n: LevelNotes) => { notes = n; } };
 }
 
 describe('game_level_history', () => {
@@ -75,10 +83,27 @@ describe('game_level_pins', () => {
 
   it('adds, resolves and removes in one commit', async () => {
     const notes = parseLevelNotes({ version: 1, pins: [{ id: 'a', x: 1, y: 1, text: 't', author: 'x', createdAt: 'c' }, { id: 'b', x: 2, y: 2, text: 'u', author: 'x', createdAt: 'c' }] });
-    const { tools, setNotes } = make({ notes });
+    const { tools, updateNotes } = make({ notes });
     const out = await tools.game_level_pins(GameLevelPinsInputSchema.parse({ game: 'g1', scene: 'level', add: [{ x: 3, y: 3, text: 'new' }], resolve: ['a'], remove: ['b'] }));
-    expect(setNotes).toHaveBeenCalledTimes(1);
+    expect(updateNotes).toHaveBeenCalledTimes(1);
     expect(out.sha).toBe('nsha');
     expect(out.pins.map((p) => [p.text, p.resolved ?? false])).toEqual([['t', true], ['new', false]]);
+  });
+
+  it('names an unknown pin id and writes nothing', async () => {
+    const notes = parseLevelNotes({ version: 1, pins: [{ id: 'a', x: 1, y: 1, text: 't', author: 'x', createdAt: 'c' }] });
+    const { tools, updateNotes } = make({ notes });
+    await expect(tools.game_level_pins(GameLevelPinsInputSchema.parse({ game: 'g1', scene: 'level', resolve: ['a', 'p1x'], remove: ['zz'] }))).rejects.toThrow(/No pin with id p1x, zz/);
+    expect(updateNotes.mock.results).toHaveLength(1);
+    // The pins are unchanged: a re-list shows the one pin, unresolved.
+    expect((await tools.game_level_pins(GameLevelPinsInputSchema.parse({ game: 'g1', scene: 'level' }))).pins.map((p) => p.resolved ?? false)).toEqual([false]);
+  });
+
+  it('applies the ops to the pins as they are inside the queue, not as first read', async () => {
+    const { tools, setCurrent } = make({ notes: parseLevelNotes(null) });
+    // A Pins-tab edit lands after the tool started: the fake queue runs `change` against the latest pins.
+    setCurrent(parseLevelNotes({ version: 1, pins: [{ id: 'ui', x: 1, y: 1, text: 'from the tab', author: 'x', createdAt: 'c' }] }));
+    const out = await tools.game_level_pins(GameLevelPinsInputSchema.parse({ game: 'g1', scene: 'level', add: [{ x: 2, y: 2, text: 'agent' }] }));
+    expect(out.pins.map((p) => p.text)).toEqual(['from the tab', 'agent']);
   });
 });

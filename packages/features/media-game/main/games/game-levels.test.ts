@@ -376,6 +376,20 @@ describe('createGameLevels (Phase 132 Theme C)', () => {
       expect(read.ok && read.value.notes.pins[0]!.author).toBe('Pin Author');
     });
 
+    it('updateNotes applies the change to the pins as read inside the queue, so a concurrent save is kept', async () => {
+      await levels.setNotes({ gameId: 'g1', scene: 'level', notes: { version: 1, pins: [pin('a')] } });
+      // Two updates started together: each sees the other's pin because the read happens in the queue.
+      const add = (id: string) => levels.updateNotes('g1', 'level', (n) => ({ ok: true, value: { version: 1, pins: [...n.pins, pin(id)] } }));
+      const [x, y] = await Promise.all([add('b'), add('c')]);
+      expect(x.ok && y.ok).toBe(true);
+      const read = await levels.notes('g1', 'level');
+      expect(read.ok && read.value.notes.pins.map((p) => p.id).sort()).toEqual(['a', 'b', 'c']);
+      // A refusing change writes nothing.
+      const before = (await repo.git(['rev-parse', 'HEAD'])).trim();
+      expect(await levels.updateNotes('g1', 'level', () => ({ ok: false, kind: 'error', message: 'no' }))).toMatchObject({ ok: false });
+      expect((await repo.git(['rev-parse', 'HEAD'])).trim()).toBe(before);
+    });
+
     it('D4: the notes file is not listed as a level', async () => {
       await levels.setNotes({ gameId: 'g1', scene: 'level', notes: { version: 1, pins: [pin('a')] } });
       const listed = await levels.list('g1');

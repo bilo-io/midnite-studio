@@ -46,6 +46,7 @@ describe('G3 reduced motion', () => {
     vi.unstubAllGlobals();
   });
 
+  // A coarse text check, not a proof: it finds a file that animates without ever naming the helper; the behaviour is the tests below.
   it('every file that animates names the reduced-motion check', () => {
     const files = ['.', '3d'].flatMap((d) => sources(d));
     const animates = /transition:\s*'|\banimate-[a-z]|\bTRANSITION_MS\b|\bPULSE_MS\b/;

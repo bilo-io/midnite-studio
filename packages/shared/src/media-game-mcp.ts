@@ -113,7 +113,10 @@ export const isGameMcpToolId = (value: string): value is GameMcpToolId =>
  */
 export const GAME_AGENT_TOOL_IDS: readonly GameMcpToolId[] = GAME_MCP_TOOL_IDS.filter((id) => id !== 'game_create' && id !== 'game_open');
 
-/** Tools that only read: they answer whenever the MCP server is on. Every other id is a write. */
+/**
+ * Tools that only read: they answer whenever the MCP server is on. Every other id is a write.
+ * `game_level_pins` is both: a read with no write field, a write with one, so the desktop gate checks its input.
+ */
 export const GAME_MCP_READ_TOOL_IDS: readonly GameMcpToolId[] = [
   'game_list',
   'game_get_manifest',
@@ -584,7 +587,7 @@ export const GameLevelDiffOutputSchema = z.object({
   links: z.array(z.record(z.string(), z.unknown())),
 });
 
-/** `game_level_pins`: list a scene's comment pins; `add`, `resolve`, `unresolve` and `remove` write them (the edit switch). */
+/** `game_level_pins` is a read or a write depending on its input, so it is not in `GAME_MCP_READ_TOOL_IDS`: the desktop gate checks the write fields. List a scene's comment pins; `add`, `resolve`, `unresolve` and `remove` write them (the edit switch). */
 export const GAME_PIN_BATCH_MAX = 50;
 export const GameLevelPinsInputSchema = GameToolTargetSchema.extend({
   scene: GameSceneNameSchema,

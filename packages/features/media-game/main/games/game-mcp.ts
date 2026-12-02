@@ -610,18 +610,30 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
 
     async game_level_pins({ game, scene, showResolved, add, resolve, unresolve, remove }) {
       const found = await need(game);
-      const read = unwrapLevel(await deps.service.levels.notes(found.gameId, scene)).notes;
       const writing = Boolean(add || resolve || unresolve || remove);
-      if (!writing) return { pins: visiblePins(read, showResolved) };
-      let notes: LevelNotes = read;
-      for (const p of add ?? []) {
-        notes = addPin(notes, { id: crypto.randomUUID().slice(0, 8), x: p.x, y: p.y, text: p.text, author: '', createdAt: new Date().toISOString(), ...(p.objectId === undefined ? {} : { objectId: p.objectId }) });
-      }
-      for (const id of resolve ?? []) notes = setPinResolved(notes, id, true);
-      for (const id of unresolve ?? []) notes = setPinResolved(notes, id, false);
-      for (const id of remove ?? []) notes = removePin(notes, id);
-      const written = unwrapLevel(await deps.service.levels.setNotes({ gameId: found.gameId, scene, notes, summary: 'Agent pins' }));
-      return { pins: visiblePins(notes, showResolved), sha: written.sha };
+      if (!writing) return { pins: visiblePins(unwrapLevel(await deps.service.levels.notes(found.gameId, scene)).notes, showResolved) };
+      // Read, change and write inside the repo's write queue, so a Pins-tab edit made meanwhile is not reverted.
+      const written = unwrapLevel(
+        await deps.service.levels.updateNotes(
+          found.gameId,
+          scene,
+          (current) => {
+            const known = new Set(current.pins.map((p) => p.id));
+            const missing = [...(resolve ?? []), ...(unresolve ?? []), ...(remove ?? [])].filter((id) => !known.has(id));
+            if (missing.length > 0) return { ok: false, kind: 'error', message: `No pin with id ${[...new Set(missing)].join(', ')}.` };
+            let notes: LevelNotes = current;
+            for (const p of add ?? []) {
+              notes = addPin(notes, { id: crypto.randomUUID().slice(0, 8), x: p.x, y: p.y, text: p.text, author: '', createdAt: new Date().toISOString(), ...(p.objectId === undefined ? {} : { objectId: p.objectId }) });
+            }
+            for (const id of resolve ?? []) notes = setPinResolved(notes, id, true);
+            for (const id of unresolve ?? []) notes = setPinResolved(notes, id, false);
+            for (const id of remove ?? []) notes = removePin(notes, id);
+            return { ok: true, value: notes };
+          },
+          'Agent pins',
+        ),
+      );
+      return { pins: visiblePins(written.notes, showResolved), sha: written.sha };
     },
 
     async game_level_scatter({ game, scene, area, options, layer, snap, label, save, select }) {
