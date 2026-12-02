@@ -75,6 +75,8 @@ export function historyLogArgs(repo: string, maxCommits = HISTORY_MAX_COMMITS): 
     '-C', repo,
     '--no-pager',
     '-c', 'core.quotePath=false',
+    // A repo's own config must not run anything: no fsmonitor hook (diff drivers are off by the flags below).
+    '-c', 'core.fsmonitor=false',
     'log', '-p', '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames',
     `-n${maxCommits}`,
     `--format=${BOUNDARY}%x00%H%x00`,
