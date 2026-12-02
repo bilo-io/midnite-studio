@@ -9,7 +9,8 @@
     "./main": {
       "types": "./dist/main/index.d.ts",
       "default": "./dist/main/index.js"
-    }
+    },
+    "./renderer/tokenizer-worker": "./renderer/tokenizer/worker-factory.ts"
   },
   "scripts": {
     "build": "tsc -b tsconfig.main.json",
