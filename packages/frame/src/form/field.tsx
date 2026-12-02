@@ -15,13 +15,16 @@ export function Field({
   label,
   hint,
   children,
+  settingKey,
 }: {
   label: string;
   hint: string;
   children: React.ReactNode;
+  /** Phase 114 Theme C: stamps `data-setting-key` so a reveal can find and ring this control. */
+  settingKey?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" data-setting-key={settingKey}>
       <div>
         <p className="text-xs font-medium">{label}</p>
         <p className="text-[11px] leading-relaxed text-muted-foreground">{hint}</p>
@@ -47,16 +50,19 @@ export function Choice<T extends string>({
   value,
   onChange,
   options,
+  settingKey,
 }: {
   label: string;
   hint: string;
   value: T;
   onChange: (next: T) => void;
   options: ([T, string] | [T, string, string])[];
+  /** Phase 114 Theme C: the registry key (or sub-key path) this control writes. */
+  settingKey?: string;
 }) {
   const selectedHint = options.find(([option]) => option === value)?.[2];
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint} settingKey={settingKey}>
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1">
         {options.map(([option, optionLabel, optionHint]) => (
           <button
@@ -118,6 +124,7 @@ export function TextField({
   className,
   onFocus,
   gradient,
+  settingKey,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -125,6 +132,8 @@ export function TextField({
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  /** Phase 114 Theme C: stamps `data-setting-key` on the input (or its gradient wrapper). */
+  settingKey?: string;
   onFocus?: (event: React.FocusEvent<HTMLInputElement>) => void;
   /** Opt-in gradient-border-on-focus halo — `TextArea`'s own `gradient` prop,
    *  mirrored here for Phase 95 Theme F's "Plan with AI" prompt input: the
@@ -142,13 +151,18 @@ export function TextField({
       aria-label={label}
       placeholder={placeholder}
       disabled={disabled}
+      data-setting-key={gradient ? undefined : settingKey}
       className={`${gradient ? GRADIENT_TEXT_INPUT_CLASSNAME : TEXT_INPUT_CLASSNAME} ${className ?? ''}`}
     />
   );
 
   if (!gradient) return input;
 
-  return <div className="gradient-border gradient-border--glow rounded-md">{input}</div>;
+  return (
+    <div className="gradient-border gradient-border--glow rounded-md" data-setting-key={settingKey}>
+      {input}
+    </div>
+  );
 }
 
 export function TextArea({
@@ -161,6 +175,7 @@ export function TextArea({
   className,
   onFocus,
   gradient,
+  settingKey,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -169,6 +184,8 @@ export function TextArea({
   disabled?: boolean;
   rows?: number;
   className?: string;
+  /** Phase 114 Theme C: stamps `data-setting-key` on the textarea (or its gradient wrapper). */
+  settingKey?: string;
   onFocus?: (event: React.FocusEvent<HTMLTextAreaElement>) => void;
   /**
    * Opt-in gradient-border-on-focus halo (Ad Hoc: Settings ▸ Companion ▸
@@ -189,6 +206,7 @@ export function TextArea({
       placeholder={placeholder}
       disabled={disabled}
       rows={rows}
+      data-setting-key={gradient ? undefined : settingKey}
       className={`resize-none ${gradient ? GRADIENT_TEXT_AREA_CLASSNAME : TEXT_INPUT_CLASSNAME} ${className ?? ''}`}
     />
   );
@@ -198,5 +216,9 @@ export function TextArea({
   // `.gradient-border--glow`'s box-shadow halo fires on `:focus-within`, so
   // wrapping is the whole mechanism — no state, no extra props on the
   // textarea itself.
-  return <div className="gradient-border gradient-border--glow rounded-md">{textarea}</div>;
+  return (
+    <div className="gradient-border gradient-border--glow rounded-md" data-setting-key={settingKey}>
+      {textarea}
+    </div>
+  );
 }

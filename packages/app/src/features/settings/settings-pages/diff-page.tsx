@@ -51,6 +51,7 @@ export function DiffPage() {
       <SettingsAccordion title="Diff view" icon={<LuDiff className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <Choice<DiffLayout>
+            settingKey="diffLayout"
             label="Layout"
             hint="The toolbar's toggle only appears for files that can be split — binary and deleted files have no side-by-side form."
             value={diffLayout}
@@ -62,6 +63,7 @@ export function DiffPage() {
           />
 
           <Choice<'on' | 'off'>
+            settingKey="diffShowOldGutter"
             label="Old-image gutter"
             hint="Only applies in unified layout."
             value={diffShowOldGutter ? 'on' : 'off'}
@@ -91,6 +93,7 @@ export function DiffPage() {
       <SettingsAccordion title="File lists" icon={<LuFolderTree className="h-4 w-4" />}>
         <div className="flex flex-col gap-4 p-3">
           <Choice<CommitFileView>
+            settingKey="commitFileView"
             label="Commit files"
             hint="How the commit inspector lists a commit's files."
             value={commitFileView}
@@ -102,6 +105,7 @@ export function DiffPage() {
           />
 
           <Choice<CommitFileView>
+            settingKey="changesFileView"
             label="Uncommitted changes"
             hint="How the Changes panel lists a checkout's files. Its own preference — the two panes answer different questions and have different defaults."
             value={changesFileView}

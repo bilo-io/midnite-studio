@@ -111,7 +111,7 @@ export function CompanionProfilesSection() {
   };
 
   return (
-    <div className="flex flex-col gap-3 p-3" data-testid="companion-profiles">
+    <div className="flex flex-col gap-3 p-3" data-setting-key="companionActiveProfile" data-testid="companion-profiles">
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         A profile is a voice, a personality and what it calls you, saved under one name. Its names stay
         the same whichever profile is on, so switching never changes what wakes it.

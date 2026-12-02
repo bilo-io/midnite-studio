@@ -87,6 +87,7 @@ function ConfinementAccordion() {
     <SettingsAccordion title="Confinement" icon={<LuLock className="h-4 w-4" />}>
       <div className="flex flex-col gap-3 p-3">
         <SettingsSwitchRow
+          settingKey="confineNewSessions"
           id="confine-new-sessions"
           label="Confine new sessions"
           description="Runs each new agent terminal and council member under a macOS sandbox: it can write only to its repo, its worktrees and scratch space, and cannot read ~/.ssh, ~/.aws, ~/.gnupg, the keychain, the suite's vault files or any other repo you have open. Sessions already running are not changed. Network access is unchanged."
@@ -567,7 +568,7 @@ function HeadlessAiModelPicker() {
   });
 
   return (
-    <label className="flex flex-wrap items-center gap-2 text-xs">
+    <label className="flex flex-wrap items-center gap-2 text-xs" data-setting-key="headlessAiOllamaModel">
       <span className="text-[11px] font-medium text-muted-foreground">Headless AI features use:</span>
       <select
         value={model ?? ''}
@@ -709,7 +710,7 @@ function PrimaryAgentPicker() {
   const statusById = new Map(status.map((s) => [s.id, s]));
 
   return (
-    <Field label="Primary agent" hint="Which agent the midnite menu opens a fresh session with.">
+    <Field settingKey="primaryAgent" label="Primary agent" hint="Which agent the midnite menu opens a fresh session with.">
       <div className="flex flex-wrap gap-1.5">
         {agents.map((agent) => {
           const Icon = resolveAgentIcon(agent);
@@ -747,6 +748,7 @@ function SkillExecutionModePicker() {
 
   return (
     <Choice<SkillExecutionMode>
+      settingKey="skillExecutionMode"
       label="Execution mode"
       hint="Whether triggering a skill opens an interactive session or executes headless in print mode."
       value={mode}

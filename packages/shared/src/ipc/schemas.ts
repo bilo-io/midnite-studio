@@ -5211,7 +5211,17 @@ export const CompanionUiActionSchema = z.discriminatedUnion('kind', [
    * tier, guards and value schema are checked in the renderer — never here,
    * and never in main. `value` stays `unknown` on the wire for that reason.
    */
-  z.object({ kind: z.literal('setting'), key: CompanionSettingKeySchema, value: z.unknown() }),
+  z.object({
+    kind: z.literal('setting'),
+    key: CompanionSettingKeySchema,
+    value: z.unknown(),
+    /**
+     * Phase 114 Theme C: main's `allowUi` switch. A change may reveal its control (open the page, ring
+     * it) only when this is `true`, because `ui.reveal` and `ui.navigate` refuse without it. Absent is
+     * read as off, so an older sender never navigates the window.
+     */
+    reveal: z.boolean().optional(),
+  }),
   /** `companion_settings_get`'s request — every settable key's current value. */
   z.object({ kind: z.literal('settingsState') }),
   /** `companion_voices_list`'s request — the system voices, which only the renderer can list. */

@@ -27,6 +27,7 @@ export function ApiClientPage() {
       <SettingsAccordion title="Requests" icon={<LuSend className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <Field
+            settingKey="apiClientRequestTimeoutS"
             label="Request timeout"
             hint="How long to wait before aborting a request. A slow staging API and a hung one are indistinguishable at any fixed value, so this is yours to set."
           >

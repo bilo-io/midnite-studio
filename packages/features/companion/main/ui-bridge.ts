@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  COMPANION_MCP_DIRECT_REPLY_MS,
   EVENT_CHANNELS,
   failure,
   type CompanionUiAction,
@@ -28,7 +29,7 @@ import {
  * agent steer a popout the user never asked it to touch.
  */
 
-const REQUEST_TIMEOUT_MS = 5_000;
+const REQUEST_TIMEOUT_MS = COMPANION_MCP_DIRECT_REPLY_MS;
 
 /**
  * The reply every timed-out request resolves with. Exported so a caller that

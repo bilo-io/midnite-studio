@@ -107,7 +107,7 @@ function ExportFolderRow() {
   };
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5" data-setting-key="mediaExportDir">
       <p className="text-xs font-medium text-foreground">Export folder</p>
       <p className="text-[11px] text-muted-foreground">Where the export save dialog starts.</p>
       {mediaExportDir ? (
@@ -142,7 +142,7 @@ function MapUnitsRow() {
   const mapUnits = useUiStore((s) => s.mapUnits);
   const setMapUnits = useUiStore((s) => s.setMapUnits);
   return (
-    <label className="flex items-center justify-between gap-3 px-3 pt-3 text-xs text-foreground">
+    <label className="flex items-center justify-between gap-3 px-3 pt-3 text-xs text-foreground" data-setting-key="mapUnits">
       <span>Measurement units</span>
       <select
         aria-label="Map measurement units"

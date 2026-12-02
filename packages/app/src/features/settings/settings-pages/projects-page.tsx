@@ -37,6 +37,7 @@ export function ProjectsPage() {
       <SettingsAccordion title="Launch and run" icon={<LuPlay className="h-4 w-4" />}>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
+            settingKey="launchAndRunEnabled"
             id="launch-and-run-enabled"
             label="Allow launch-and-run from a card"
             description="Reveals a second button beside Start on a card's composer, beside the existing type-but-don't-send default. Pressing it still shows a confirm dialog with the exact composed command first — this setting only removes the extra step of reaching the button, not the look-before-you-leap."
@@ -88,6 +89,7 @@ export function ProjectsPage() {
       <SettingsAccordion title="Dependency graph" icon={<LuGitFork className="h-4 w-4" />}>
         <div className="flex flex-col gap-3 p-3">
           <Field
+            settingKey="blockedByFieldName"
             label="Blocked-by field name"
             hint={
               'The dependency graph (Phase 75) reads three sources for what blocks what: GitHub’s ' +

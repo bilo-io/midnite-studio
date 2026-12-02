@@ -100,6 +100,8 @@ export type PendingSettingAction = {
    * past the `tunedText` guard.
    */
   tuned?: true;
+  /** Phase 114 Theme C: asked "quietly", so the yes writes it without revealing the control first. */
+  quietly?: true;
 };
 
 /** The offer after a `never`-tier request: "That one's in Settings, Companion — want me to open it?" */

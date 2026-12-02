@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   COMPANION_MCP_CONFIRM_MS,
+  COMPANION_MCP_DIRECT_REPLY_MS,
   COMPANION_MCP_TOO_LATE,
   COMPANION_SETTING_KEYS,
   CompanionSettingsSchema,
@@ -23,6 +24,13 @@ vi.mock('./settings-announce', async (importOriginal) => {
   return { ...actual, announceCompanionSettingChange: vi.fn(actual.announceCompanionSettingChange) };
 });
 
+// Theme C's reveal runs for real (`revealSettingChange` and its checks); only the engine that opens the
+// page is replaced by a spy, since driving it is `reveal.test.ts`'s job.
+vi.mock('./reveal/reveal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./reveal/reveal')>();
+  return { ...actual, revealResource: vi.fn(async () => ({ ok: true as const, did: 'revealed' as const, label: 'x' })) };
+});
+
 vi.mock('@midnite/studio-frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@midnite/studio-frame')>()),
   hasBridge: () => false,
@@ -35,6 +43,8 @@ import { useUiStore } from './ext';
 import { useMcpSettingConfirmStore } from './mcp-setting-confirm';
 import { announceCompanionSettingChange } from './settings-announce';
 import { lastCompanionSettingChange, resetCompanionSettingUndoForTest } from './settings-apply';
+import { revealResource } from './reveal/reveal';
+import { acquireSettingTurn } from './settings-reveal';
 import { resolveUiAction } from './ui-requests';
 
 const COMPANION_KEYS = Object.keys(CompanionSettingsSchema.shape) as (keyof CompanionSettings)[];
@@ -53,6 +63,7 @@ beforeEach(() => {
   useToastStore.setState({ toasts: [] });
   useMcpSettingConfirmStore.setState({ request: null });
   resetCompanionSettingUndoForTest();
+  vi.mocked(revealResource).mockClear();
 });
 
 afterEach(() => {
@@ -60,8 +71,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const set = (key: (typeof COMPANION_SETTING_KEYS)[number], value: unknown) =>
-  resolveUiAction({ kind: 'setting', key, value });
+const set = (key: (typeof COMPANION_SETTING_KEYS)[number], value: unknown, reveal?: boolean) =>
+  resolveUiAction({ kind: 'setting', key, value, ...(reveal === undefined ? {} : { reveal }) });
 
 /** Let the request reach its question before the test answers it. */
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -104,6 +115,58 @@ describe('voices', () => {
 });
 
 describe('setting — direct tier', () => {
+  it('reveals the control first, then writes — the value has not moved when the reveal runs', async () => {
+    const seen: unknown[] = [];
+    vi.mocked(revealResource).mockImplementationOnce(async () => {
+      seen.push(useUiStore.getState().companionVolume);
+      return { ok: true, did: 'revealed', label: 'x' };
+    });
+    const before = useUiStore.getState().companionVolume;
+    await set('companionVolume', 0.8, true);
+    expect(revealResource).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'setting', page: 'companion', key: 'companionVolume' }),
+      { caller: 'mcp' },
+    );
+    expect(seen).toEqual([before]);
+    expect(useUiStore.getState().companionVolume).toBe(0.8);
+  });
+
+  it.each([false, undefined])('does not reveal, and still applies, when main sent reveal: %s (allowUi off)', async (flag) => {
+    const result = await set('companionVolume', 0.6, flag);
+    expect(revealResource).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: true, value: { did: 'setting', status: 'applied' } });
+    expect(useUiStore.getState().companionVolume).toBe(0.6);
+  });
+
+  it('writes nothing when the reveal runs past main’s reply deadline (the agent was told it failed)', async () => {
+    vi.useFakeTimers();
+    vi.mocked(revealResource).mockImplementationOnce(async () => {
+      vi.setSystemTime(Date.now() + COMPANION_MCP_DIRECT_REPLY_MS);
+      return { ok: true, did: 'revealed', label: 'x' };
+    });
+    const before = useUiStore.getState().companionVolume;
+    const result = await set('companionVolume', 0.8, true);
+    expect(result).toEqual({ ok: true, value: { did: 'setting', status: 'timeout', key: 'companionVolume' } });
+    expect(useUiStore.getState().companionVolume).toBe(before);
+  });
+
+  it('writes nothing, and does not even reveal, when waiting for its turn ate the deadline', async () => {
+    vi.useFakeTimers();
+    const release = await acquireSettingTurn();
+    const pending = set('companionVolume', 0.8, true);
+    await vi.advanceTimersByTimeAsync(COMPANION_MCP_DIRECT_REPLY_MS);
+    release();
+    expect(await pending).toEqual({ ok: true, value: { did: 'setting', status: 'timeout', key: 'companionVolume' } });
+    expect(revealResource).not.toHaveBeenCalled();
+  });
+
+  it('still applies when the reveal is refused', async () => {
+    vi.mocked(revealResource).mockResolvedValueOnce({ ok: false, reason: 'blocked-unsaved', say: 'Unsaved.' });
+    const result = await set('companionVolume', 0.6, true);
+    expect(result).toMatchObject({ ok: true, value: { did: 'setting', status: 'applied' } });
+    expect(useUiStore.getState().companionVolume).toBe(0.6);
+  });
+
   it('applies at once, announces it, and takes the undo slot as an mcp change', async () => {
     const result = await set('companionVolume', 0.8);
 
@@ -274,6 +337,33 @@ describe('setting — confirm tier through the companion', () => {
 });
 
 describe('setting — confirm tier through the dialog', () => {
+  it('shows a confirm-tier change after the yes, not before the question', async () => {
+    const pendingResult = set('companionMicMode', 'toggle', true);
+    await flush();
+    // Asked, and nothing has been shown or written yet.
+    expect(useMcpSettingConfirmStore.getState().request).not.toBeNull();
+    expect(revealResource).not.toHaveBeenCalled();
+
+    useMcpSettingConfirmStore.getState().request?.onConfirm();
+    expect(await pendingResult).toMatchObject({ value: { status: 'approved', next: 'toggle' } });
+    expect(revealResource).toHaveBeenCalledTimes(1);
+    expect(useUiStore.getState().companionMicMode).toBe('toggle');
+  });
+
+  it('writes nothing when the reveal after the yes runs past the question’s deadline', async () => {
+    vi.useFakeTimers();
+    const pendingResult = set('companionMicMode', 'toggle', true);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(revealResource).mockImplementationOnce(async () => {
+      vi.setSystemTime(Date.now() + COMPANION_MCP_CONFIRM_MS + 1000);
+      return { ok: true, did: 'revealed', label: 'x' };
+    });
+    useMcpSettingConfirmStore.getState().request?.onConfirm();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await pendingResult).toEqual({ ok: true, value: { did: 'setting', status: 'timeout', key: 'companionMicMode' } });
+    expect(useUiStore.getState().companionMicMode).toBe(initial.companionMicMode);
+  });
+
   it('asks with the dialog, not the companion, while the companion is off — and applies on Allow', async () => {
     const pendingResult = set('companionMicMode', 'toggle');
     await flush();

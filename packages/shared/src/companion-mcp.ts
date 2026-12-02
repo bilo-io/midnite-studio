@@ -59,6 +59,13 @@ export const COMPANION_MCP_REPLY_GRACE_MS = 5_000;
 export const COMPANION_MCP_TOO_LATE = 'Too late — ask your agent again.';
 
 /**
+ * How long main's bridge waits for the renderer's answer to an ordinary action, `companion_settings_set`
+ * of a direct-tier change included (`main/ui-bridge.ts` reads this as its default). After it the agent
+ * has been told the call failed, so the renderer writes nothing that would land past it.
+ */
+export const COMPANION_MCP_DIRECT_REPLY_MS = 5_000;
+
+/**
  * How long main's `requestUiAction` waits for one `companion_settings_set`:
  * the prompt plus its grace for a `confirm`-tier change, the bridge's own
  * default (`undefined`) for everything else, which the renderer answers at

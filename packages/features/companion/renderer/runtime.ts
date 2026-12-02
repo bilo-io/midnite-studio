@@ -31,7 +31,8 @@ import {
   liveCompanionSpeaker,
   undoAndAnnounceCompanionSetting,
 } from './settings-announce';
-import { previewCompanionSetting, readCompanionSetting } from './settings-apply';
+import { applyCompanionSetting, previewCompanionSetting, readCompanionSetting, type CompanionSettingResult } from './settings-apply';
+import { applyVoiceChange } from './settings-reveal';
 import {
   deleteCompanionProfile,
   previewDeleteCompanionProfile,
@@ -275,8 +276,18 @@ function handoffDeps(signal: AbortSignal, repo: RepoSnapshot): HandoffDeps {
     companionSettings: {
       read: (key) => readCompanionSetting(useUiStore.getState(), key),
       preview: (change) => previewCompanionSetting(change, 'voice'),
-      applyAndAnnounce: (change, speak) =>
-        applyAndAnnounceCompanionSetting(change, 'voice', { ...defaultAnnounceDeps(), speak }),
+      applyAndAnnounce: (change, speak, options) =>
+        // Phase 114 Theme C: show the control before it flips, unless asked to do it quietly, in the
+        // order changes were asked for; the read-back is spoken after the turn is handed on.
+        applyVoiceChange<CompanionSettingResult>({
+          change,
+          quietly: options?.quietly === true,
+          aborted: () => signal.aborted,
+          onAbort: () => ({ ok: false, key: change.key, reason: 'invalid', message: 'Left it.' }),
+          write: applyCompanionSetting,
+          announce: (write) =>
+            applyAndAnnounceCompanionSetting(change, 'voice', { ...defaultAnnounceDeps(), speak }, { preview: previewCompanionSetting, apply: write }),
+        }),
       undoAndAnnounce: (speak) => undoAndAnnounceCompanionSetting({ ...defaultAnnounceDeps(), speak }),
       systemVoices: () =>
         (typeof window === 'undefined' ? [] : (window.speechSynthesis?.getVoices() ?? [])).map((voice) => ({

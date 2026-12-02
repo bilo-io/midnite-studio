@@ -320,3 +320,49 @@ describe('the settings grammar against the real vocabulary', () => {
     expect(parseIntent('switch to the other repo', real).kind).toBe('switchRepo');
   });
 });
+
+describe('"quietly" (Phase 114 Theme C)', () => {
+  /** A fake port whose `applyAndAnnounce` also records the options it was handed. */
+  function spyPort() {
+    const options: (({ quietly?: boolean } | undefined))[] = [];
+    const base = fakeCompanionSettings({ 'companionVoices.local': null, companionNames: ['Companion'] });
+    const applyAndAnnounce: typeof base.applyAndAnnounce = (change, speak, opts) => {
+      options.push(opts);
+      return base.applyAndAnnounce(change, speak);
+    };
+    return { options, over: { applyAndAnnounce } };
+  }
+
+  it('hands no options to the port for an ordinary change, so the reveal runs', async () => {
+    const { options, over } = spyPort();
+    const { deps } = setup({ 'companionVoices.local': null }, over);
+    await submitInput('use voice Bella', deps);
+    expect(options).toEqual([undefined]);
+  });
+
+  it.each(['use voice Bella quietly', 'quietly use voice Bella', 'use voice Bella in the background'])(
+    '"%s" applies the change with the reveal skipped',
+    async (line) => {
+      const { options, over } = spyPort();
+      const { deps } = setup({ 'companionVoices.local': null }, over);
+      await submitInput(line, deps);
+      expect(options).toEqual([{ quietly: true }]);
+    },
+  );
+
+  it('keeps the quietness across the yes of a confirm-tier change', async () => {
+    const { options, over } = spyPort();
+    const { pending, deps } = setup({ companionNames: ['Companion'] }, over);
+    await submitInput("I'll call you Nova quietly", deps);
+    expect(pending.pendingAction()).toMatchObject({ kind: 'setting', key: 'companionNames', quietly: true });
+    await submitInput('yes', deps);
+    expect(options).toEqual([{ quietly: true }]);
+  });
+
+  it('leaves a line that is not a setting alone', async () => {
+    const { options, over } = spyPort();
+    const { deps } = setup({}, over);
+    await submitInput('what is going on quietly', deps);
+    expect(options).toEqual([]);
+  });
+});

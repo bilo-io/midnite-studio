@@ -49,17 +49,53 @@ async function findSectionAnchor(section: string): Promise<HTMLElement | null> {
   return null;
 }
 
-/** Scroll to a section, open it if it is collapsed, and ring it briefly. */
-async function showSection(page: SettingsPageId, section: string): Promise<boolean> {
-  if (!SETTINGS_SECTIONS[page].some((s) => s.id === section)) return false;
+/** Add a ring class to an element for {@link HIGHLIGHT_MS}, then take it off again. */
+function ring(element: HTMLElement, className: string): void {
+  element.classList.add(className);
+  setTimeout(() => element.classList.remove(className), HIGHLIGHT_MS);
+}
+
+/**
+ * The control stamped with `data-setting-key` (Phase 114 Theme C). Looked up across the document, not scoped to a
+ * view root: only the Settings pages carry the stamp, and `settings-controls.test.tsx` holds each key to one control.
+ */
+function findControl(key: string): HTMLElement | null {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-setting-key]')) {
+    if (el.getAttribute('data-setting-key') === key) return el;
+  }
+  return null;
+}
+
+/** Scroll to a section, open it if it is collapsed, and ring it briefly. Resolves the section's anchor, or `null`. */
+async function showSection(page: SettingsPageId, section: string, ringSection = true): Promise<HTMLElement | null> {
+  if (!SETTINGS_SECTIONS[page].some((s) => s.id === section)) return null;
   const anchor = await findSectionAnchor(section);
-  if (!anchor) return false;
+  if (!anchor) return null;
   const header = anchor.querySelector<HTMLButtonElement>('button[aria-expanded="false"]');
   header?.click();
   anchor.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-  anchor.classList.add('settings-section-highlight');
-  setTimeout(() => anchor.classList.remove('settings-section-highlight'), HIGHLIGHT_MS);
-  return true;
+  if (ringSection) ring(anchor, 'settings-section-highlight');
+  return anchor;
+}
+
+/**
+ * Ring the one control a key stamps, once its section is open: scroll it into the middle of the
+ * view and pulse it, the same reduced-motion-aware way a section is rung. Resolves `false` when
+ * nothing carries that key — the caller falls back to the section.
+ */
+async function showControl(key: string): Promise<boolean> {
+  // The accordion body animates open after the header click; poll briefly for the stamp rather
+  // than assume it is mounted. Timers, not frames, for the same reason as `findSectionAnchor`.
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const control = findControl(key);
+    if (control) {
+      control.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      ring(control, 'setting-control-highlight');
+      return true;
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 50));
+  }
+  return false;
 }
 
 export const TOOLS_REVEALERS: FamilyRevealers<ToolsResourceKind> = {
@@ -121,8 +157,20 @@ export const TOOLS_REVEALERS: FamilyRevealers<ToolsResourceKind> = {
     reveal: async (ref) => {
       useUiStore.getState().setSettingsPage(ref.page);
       const label = resourceRefLabel(ref);
-      if (ref.section === undefined) return { ok: true, did: 'revealed', label };
-      if (await showSection(ref.page, ref.section)) return { ok: true, did: 'revealed', label };
+      if (ref.section === undefined && ref.key === undefined) return { ok: true, did: 'revealed', label };
+      // A control reveal rings the control only: the section opens and scrolls into place, but ringing both
+      // would pulse two boxes at once. If the control is not there (a conditional row, a stale key), the
+      // section gets its own ring after all.
+      if (ref.key !== undefined) {
+        const anchor = ref.section === undefined ? null : await showSection(ref.page, ref.section, false);
+        if (await showControl(ref.key)) return { ok: true, did: 'revealed', label };
+        if (anchor) {
+          ring(anchor, 'settings-section-highlight');
+          return { ok: true, did: 'revealed', label };
+        }
+      } else if (ref.section !== undefined && (await showSection(ref.page, ref.section))) {
+        return { ok: true, did: 'revealed', label };
+      }
       // The page is open, only the section could not be picked out — say so rather than fail.
       return { ok: true, did: 'revealed', label: resourceRefLabel({ kind: 'setting', page: ref.page }), say: `Here are the ${resourceRefLabel({ kind: 'setting', page: ref.page })} — I couldn't pick out that section.` };
     },

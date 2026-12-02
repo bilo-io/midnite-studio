@@ -122,7 +122,7 @@ export function ProvenanceMarkPicker() {
   const besideSize = Math.max(12, Math.round(theme.avatarSize * 0.7));
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-setting-key="graphProvenanceMark">
       {PROVENANCE_MARK_MODES.map((mode) => {
         const selected = active === mode;
         return (

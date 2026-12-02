@@ -127,6 +127,7 @@ export function BrowserPage() {
           either browser; everything else falls back to the choice here.
         </p>
         <Choice<'in-app' | 'system'>
+          settingKey="linkTarget"
           label="Fall back to"
           hint="What a plain click on a link Midnite has no page for opens."
           value={linkTarget}
@@ -172,7 +173,7 @@ export function BrowserPage() {
 
       <div className="flex flex-col gap-3 border border-border rounded-lg p-4 bg-card">
         <h3 className="font-semibold text-foreground text-xs" data-settings-section="memory">Memory</h3>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4" data-setting-key="browserDiscardMs">
           <div>
             <div className="font-medium text-foreground">Discard hidden tabs after</div>
             <div className="text-muted-foreground text-[11px]">
@@ -203,7 +204,7 @@ export function BrowserPage() {
 
       <div className="flex flex-col gap-3 border border-border rounded-lg p-4 bg-card">
         <h3 className="font-semibold text-foreground text-xs" data-settings-section="spellcheck">Spellcheck</h3>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4" data-setting-key="browserSpellcheck">
           <div>
             <div className="font-medium text-foreground">Check spelling while typing</div>
             <div className="text-muted-foreground text-[11px]">
@@ -223,7 +224,7 @@ export function BrowserPage() {
 
       <div className="flex flex-col gap-3 border border-border rounded-lg p-4 bg-card">
         <h3 className="font-semibold text-foreground text-xs" data-settings-section="site-safety">Site safety</h3>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4" data-setting-key="browserAllowSiteProceed">
           <div>
             <div className="font-medium text-foreground">Allow proceeding past a site warning</div>
             <div className="text-muted-foreground text-[11px]">
@@ -245,7 +246,7 @@ export function BrowserPage() {
 
       <div className="flex flex-col gap-3 border border-border rounded-lg p-4 bg-card">
         <h3 className="font-semibold text-foreground text-xs" data-settings-section="clipboard-watch">Clipboard</h3>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4" data-setting-key="browserClipboardWatch">
           <div>
             <div className="font-medium text-foreground">Warn when a page copies a command</div>
             <div className="text-muted-foreground text-[11px]">
@@ -310,7 +311,7 @@ export function BrowserPage() {
 
       <div className="flex flex-col gap-3 border border-border rounded-lg p-4 bg-card">
         <h3 className="font-semibold text-foreground text-xs" data-settings-section="downloads">Downloads</h3>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4" data-setting-key="browserDownloads.enabled">
           <div>
             <div className="font-medium text-foreground">Allow downloads</div>
             <div className="text-muted-foreground text-[11px]">
@@ -358,7 +359,7 @@ export function BrowserPage() {
             ['reduceUserAgent', 'Reduce the user agent', 'Reports only the Chromium major version, with no app or Electron version.'],
           ] as const
         ).map(([key, label, hint]) => (
-          <div key={key} className="flex items-center justify-between gap-4">
+          <div key={key} className="flex items-center justify-between gap-4" data-setting-key={`browserPrivacy.${key}`}>
             <div>
               <div className="font-medium text-foreground">{label}</div>
               <div className="text-muted-foreground text-[11px]">{hint}</div>

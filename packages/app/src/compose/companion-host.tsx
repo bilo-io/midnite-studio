@@ -70,6 +70,10 @@ export const STUDIO_COMPANION_HOST: CompanionHost = {
   gamePopped: () => useGameRunStore.getState().popped !== null,
   openBrowserUrl: (url) => useBrowserStore.getState().openTab(url),
   hasUnsavedFileNav: () => useFileEditorStore.getState().pendingNav !== null,
+  hasUnsavedFileEdits: () => {
+    const { target, content, savedContent } = useFileEditorStore.getState();
+    return target !== null && content !== savedContent;
+  },
   openIssue: openIssueModal,
   pageRoleTitle: PAGE_ROLE_TITLE,
   overlayDepth,

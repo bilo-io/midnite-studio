@@ -14,7 +14,7 @@ import {
 import { companionTtsModelOnDisk } from '@midnite/studio-feature-companion/main/tts-broker';
 import { requestUiAction, UI_BRIDGE_TIMEOUT_MESSAGE } from '@midnite/studio-feature-companion/main/ui-bridge';
 import { McpToolError } from './errors';
-import { getMcpAllowCompanionSettings } from './ui-gate';
+import { getMcpAllowCompanionSettings, getMcpAllowUi } from './ui-gate';
 
 /**
  * The `companion_*` tools on the `midnite` MCP server (Phase 109 Theme D).
@@ -60,7 +60,8 @@ export async function companionSettingsSet(
   requireSwitch();
   const timeoutMs = companionSettingSetTimeoutMs(input.key, input.value);
   const result = await requestUiAction(
-    { kind: 'setting', key: input.key, value: input.value },
+    // `reveal` follows `allowUi`: a change may only navigate the window when `ui.navigate` could.
+    { kind: 'setting', key: input.key, value: input.value, reveal: getMcpAllowUi() },
     timeoutMs === undefined ? {} : { timeoutMs },
   );
 

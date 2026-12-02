@@ -70,7 +70,7 @@ export function WorkflowsPage() {
               {formatDuration(clampedTimeoutS)}
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" data-setting-key="workflowDefaultTimeoutS">
             <span className="w-8 text-right text-xs text-muted-foreground tabular-nums">
               {formatDuration(WORKFLOW_TIMEOUT_MIN_S)}
             </span>
@@ -108,7 +108,7 @@ export function WorkflowsPage() {
               {clampedCap}
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" data-setting-key="workflowRunHistoryCap">
             <span className="w-8 text-right text-xs text-muted-foreground tabular-nums">
               {WORKFLOW_RUN_HISTORY_CAP_MIN}
             </span>

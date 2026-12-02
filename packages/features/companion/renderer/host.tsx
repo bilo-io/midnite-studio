@@ -278,6 +278,11 @@ export type CompanionHost = {
   openBrowserUrl: (url: string) => void;
   /** The file editor holds a pending navigation behind an unsaved-changes prompt. */
   hasUnsavedFileNav: () => boolean;
+  /**
+   * The file editor has unsaved changes, so a navigation would raise its Save/Discard dialog. Phase 114
+   * Theme C: a settings reveal is skipped while this is true. Optional so a host that has no editor omits it.
+   */
+  hasUnsavedFileEdits?: () => boolean;
   openIssue: (target: { repoId: string; number: number }) => void;
   /** The human name each pop-out page wears. */
   pageRoleTitle: Readonly<Record<PageWindowRole, string>>;
