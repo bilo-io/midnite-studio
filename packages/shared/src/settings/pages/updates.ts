@@ -1,4 +1,4 @@
-import { defineSetting, enumValue, type SettingSpec } from '../setting-spec';
+import { defineSetting, settingEnum, type SettingSpec } from '../setting-spec';
 
 /** Settings ▸ Updates. Both rows are `confirm` (Strict): they change what the app installs. */
 export const UPDATES_SETTING_SPECS: readonly SettingSpec[] = [
@@ -21,7 +21,7 @@ export const UPDATES_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'Choose between stable releases and preview beta builds.',
     page: 'updates',
     section: 'app-updates',
-    value: enumValue({ stable: 'Stable', beta: 'Beta / Prerelease' }),
+    value: settingEnum({ stable: 'Stable', beta: 'Beta / Prerelease' }),
     default: 'stable',
     tier: 'confirm',
     example: 'switch to the beta update channel',

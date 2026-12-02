@@ -1,4 +1,4 @@
-import { defineSetting, enumValue, type SettingSpec } from '../setting-spec';
+import { defineSetting, settingEnum, type SettingSpec } from '../setting-spec';
 
 /**
  * Settings ▸ Terminal. Ranges mirror `features/terminal/renderer/terminal-font.ts`
@@ -12,7 +12,7 @@ export const TERMINAL_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'Which edge of the terminal pane the session sidebar docks to.',
     page: 'terminal',
     section: 'general',
-    value: enumValue({ left: 'Left', right: 'Right' }),
+    value: settingEnum({ left: 'Left', right: 'Right' }),
     default: 'right',
     example: 'dock the terminal session list on the left',
   }),

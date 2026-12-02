@@ -1,4 +1,4 @@
-import { defineSetting, enumValue, type PageOnlySetting, type SettingSpec } from '../setting-spec';
+import { defineSetting, settingEnum, type PageOnlySetting, type SettingSpec } from '../setting-spec';
 
 /** Settings ▸ Agent. */
 export const AGENT_SETTING_SPECS: readonly SettingSpec[] = [
@@ -21,7 +21,7 @@ export const AGENT_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'Whether triggering a skill opens an interactive session or executes headless in print mode.',
     page: 'agent',
     section: 'midnite-menu',
-    value: enumValue({ interactive: 'Interactive', headless: 'Headless' }),
+    value: settingEnum({ interactive: 'Interactive', headless: 'Headless' }),
     default: 'interactive',
     tier: 'confirm',
     example: 'run skills headless',

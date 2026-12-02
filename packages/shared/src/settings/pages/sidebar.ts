@@ -1,5 +1,5 @@
 import type { ViewId } from '../../domain/view';
-import { defineSetting, enumValue, type PageOnlySetting, type SettingSpec } from '../setting-spec';
+import { defineSetting, settingEnum, type PageOnlySetting, type SettingSpec } from '../setting-spec';
 
 /**
  * The rail views Settings ▸ Sidebar ▸ Sidenav can hide, with the rail's own
@@ -65,7 +65,7 @@ export const SIDEBAR_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'Lock the nav open or closed, or let it stay collapsed and expand on hover.',
     page: 'sidebar',
     section: 'navigation',
-    value: enumValue({ auto: 'Auto', expanded: 'Locked open', collapsed: 'Locked closed' }),
+    value: settingEnum({ auto: 'Auto', expanded: 'Locked open', collapsed: 'Locked closed' }),
     default: 'auto',
     example: 'lock the side navigation open',
   }),

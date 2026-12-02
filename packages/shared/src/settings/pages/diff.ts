@@ -1,4 +1,4 @@
-import { defineSetting, enumValue, type SettingSpec } from '../setting-spec';
+import { defineSetting, settingEnum, type SettingSpec } from '../setting-spec';
 
 /** Settings ▸ Diff. */
 export const DIFF_SETTING_SPECS: readonly SettingSpec[] = [
@@ -9,7 +9,7 @@ export const DIFF_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'The toolbar\'s toggle only appears for files that can be split — binary and deleted files have no side-by-side form.',
     page: 'diff',
     section: 'diff-view',
-    value: enumValue({ unified: 'Unified', split: 'Split' }),
+    value: settingEnum({ unified: 'Unified', split: 'Split' }),
     default: 'unified',
     example: 'use the split diff layout',
   }),
@@ -31,7 +31,7 @@ export const DIFF_SETTING_SPECS: readonly SettingSpec[] = [
     help: "How the commit inspector lists a commit's files.",
     page: 'diff',
     section: 'file-lists',
-    value: enumValue({ tree: 'Tree', list: 'List' }),
+    value: settingEnum({ tree: 'Tree', list: 'List' }),
     default: 'tree',
     example: 'show commit files as a list',
   }),
@@ -42,7 +42,7 @@ export const DIFF_SETTING_SPECS: readonly SettingSpec[] = [
     help: "How the Changes panel lists a checkout's files. Its own preference — the two panes answer different questions and have different defaults.",
     page: 'diff',
     section: 'file-lists',
-    value: enumValue({ tree: 'Tree', list: 'List' }),
+    value: settingEnum({ tree: 'Tree', list: 'List' }),
     default: 'list',
     example: 'show uncommitted changes as a tree',
   }),

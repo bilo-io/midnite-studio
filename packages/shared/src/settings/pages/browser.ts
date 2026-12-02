@@ -1,4 +1,4 @@
-import { defineSetting, enumValue, type PageOnlySetting, type SettingSpec } from '../setting-spec';
+import { defineSetting, settingEnum, type PageOnlySetting, type SettingSpec } from '../setting-spec';
 
 const PRIVACY_SWITCHES = [
   ['blockTrackers', 'Block known trackers', 'Cancels third-party requests that match the EasyPrivacy list.', 'block trackers'],
@@ -16,7 +16,7 @@ export const BROWSER_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'What a plain click on a link Midnite has no page for opens.',
     page: 'browser',
     section: 'link-handling',
-    value: enumValue({ 'in-app': 'Midnite browser', system: 'System browser' }),
+    value: settingEnum({ 'in-app': 'Midnite browser', system: 'System browser' }),
     default: 'in-app',
     example: 'open links in the system browser',
   }),

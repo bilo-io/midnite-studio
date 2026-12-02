@@ -1,4 +1,4 @@
-import { defineSetting, enumValue, type PageOnlySetting, type SettingSpec } from '../setting-spec';
+import { defineSetting, settingEnum, type PageOnlySetting, type SettingSpec } from '../setting-spec';
 
 /**
  * Settings ▸ Graph. The pickers have no `Field` label of their own, so each
@@ -12,7 +12,7 @@ export const GRAPH_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'How the commit graph draws its lanes, edges and nodes.',
     page: 'graph',
     section: 'style',
-    value: enumValue({
+    value: settingEnum({
       classic: 'Classic',
       'git-graph': 'Git Graph',
       'git-extensions': 'Git Extensions',
@@ -29,7 +29,7 @@ export const GRAPH_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'Comfortable keeps the style at its own proportions; Compact uses shorter rows and a smaller node — more history per screen.',
     page: 'graph',
     section: 'row-density',
-    value: enumValue({ comfortable: 'Comfortable', compact: 'Compact' }),
+    value: settingEnum({ comfortable: 'Comfortable', compact: 'Compact' }),
     default: 'comfortable',
     example: 'make the graph compact',
   }),
@@ -40,7 +40,7 @@ export const GRAPH_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'How a commit made by an agent shows it: a corner badge, beside the avatar, or alternating between the two.',
     page: 'graph',
     section: 'agent-provenance',
-    value: enumValue({ badge: 'Corner badge', beside: 'Beside the avatar', swap: 'Alternating' }),
+    value: settingEnum({ badge: 'Corner badge', beside: 'Beside the avatar', swap: 'Alternating' }),
     default: 'badge',
     example: 'show agent provenance beside the avatar',
   }),
@@ -62,7 +62,7 @@ export const GRAPH_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'How each time bucket is drawn.',
     page: 'graph',
     section: 'activity-timeline',
-    value: enumValue({ bars: 'Bars', heatmap: 'Heatmap', area: 'Area' }),
+    value: settingEnum({ bars: 'Bars', heatmap: 'Heatmap', area: 'Area' }),
     default: 'bars',
     example: 'show the activity timeline as a heatmap',
   }),
@@ -73,7 +73,7 @@ export const GRAPH_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'Where the timeline hangs while open.',
     page: 'graph',
     section: 'activity-timeline',
-    value: enumValue({ vertical: 'Vertical', horizontal: 'Horizontal' }),
+    value: settingEnum({ vertical: 'Vertical', horizontal: 'Horizontal' }),
     default: 'vertical',
     example: 'make the activity timeline horizontal',
   }),
@@ -84,7 +84,7 @@ export const GRAPH_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'How far back the timeline looks.',
     page: 'graph',
     section: 'activity-timeline',
-    value: enumValue({ day: 'Day', week: 'Week', month: 'Month', year: 'Year' }),
+    value: settingEnum({ day: 'Day', week: 'Week', month: 'Month', year: 'Year' }),
     default: 'week',
     example: 'set the activity timeframe to month',
   }),
@@ -95,7 +95,7 @@ export const GRAPH_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'How the bars split lines added from lines removed. Only affects the Bars style.',
     page: 'graph',
     section: 'activity-timeline',
-    value: enumValue({ diverging: 'Diverging', grouped: 'Side by side' }),
+    value: settingEnum({ diverging: 'Diverging', grouped: 'Side by side' }),
     default: 'diverging',
     example: 'show churn bars side by side',
   }),
@@ -106,7 +106,7 @@ export const GRAPH_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'How the two areas relate. Only affects the Area style.',
     page: 'graph',
     section: 'activity-timeline',
-    value: enumValue({ overlaid: 'Overlaid', stacked: 'Stacked' }),
+    value: settingEnum({ overlaid: 'Overlaid', stacked: 'Stacked' }),
     default: 'overlaid',
     example: 'stack the churn areas',
   }),

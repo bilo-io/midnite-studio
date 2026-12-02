@@ -1,4 +1,4 @@
-import { defineSetting, enumValue, type PageOnlySetting, type SettingSpec } from '../setting-spec';
+import { defineSetting, settingEnum, type PageOnlySetting, type SettingSpec } from '../setting-spec';
 
 /**
  * Settings ▸ Accounts. Which account is active, and whether `gh auth switch`
@@ -12,7 +12,7 @@ export const ACCOUNTS_SETTING_SPECS: readonly SettingSpec[] = [
     help: "Where the account switcher sits. Hidden removes it from the window; the command palette's “Switch Forge Account…” then opens this page instead.",
     page: 'accounts',
     section: 'account-switching',
-    value: enumValue({
+    value: settingEnum({
       'titlebar-right': 'Title bar — right, beside the theme toggle',
       'titlebar-left': 'Title bar — left, after back/forward and reload',
       'rail-top': 'Sidebar — top, under the logo',

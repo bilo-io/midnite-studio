@@ -173,7 +173,7 @@ export function defaultSettingReadBack(label: string, value: SettingValueKind, n
 }
 
 /** Shorthand for an enum whose values are said exactly as the page labels them. */
-export function enumValue(
+export function settingEnum(
   spoken: Readonly<Record<string, string>>,
   options: { nullable?: true } = {},
 ): Extract<SettingValueKind, { kind: 'enum' }> {

@@ -1,4 +1,4 @@
-import { defineSetting, enumValue, type SettingSpec } from '../setting-spec';
+import { defineSetting, settingEnum, type SettingSpec } from '../setting-spec';
 
 /** Settings ▸ Media. */
 export const MEDIA_SETTING_SPECS: readonly SettingSpec[] = [
@@ -21,7 +21,7 @@ export const MEDIA_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'How the map measure tools print distance and area.',
     page: 'media',
     section: 'maps',
-    value: enumValue({ metric: 'Metric (m, km)', imperial: 'Imperial (ft, mi)' }),
+    value: settingEnum({ metric: 'Metric (m, km)', imperial: 'Imperial (ft, mi)' }),
     default: 'metric',
     example: 'use imperial map units',
   }),
