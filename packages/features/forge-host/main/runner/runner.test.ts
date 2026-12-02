@@ -8,6 +8,7 @@ import { fakeVault } from '../container/fake-vault.test-helper';
 import type { ForgejoStatus } from '../container/forgejo-supervisor';
 import { createForgejoAdminApi, type AdminFetch } from './forgejo-admin-api';
 import { runnerRunSpec, RUNNER_CONTAINER_NAME, RUNNER_LABELS } from './runner-config';
+import { sandboxClientCertFile } from './runner-sandbox';
 import { createRunnerSupervisor } from './runner-supervisor';
 
 const image = imageReference(FORGE_IMAGES.runner);
@@ -29,7 +30,7 @@ describe('runner pin and spec', () => {
     const plain = runnerRunSpec({ image, root: '/r', forgeUrl: 'http://x/' });
     const trusted = runnerRunSpec({ image, root: '/r', forgeUrl: 'https://host.docker.internal:3939/', trust: { caCertPath: '/t/ca.pem' } });
     expect(validateSpec(trusted)).toBeNull();
-    expect(trusted.mounts).toContainEqual({ hostPath: '/t/ca.pem', containerPath: '/etc/midnite-ca/ca.pem' });
+    expect(trusted.mounts).toContainEqual({ hostPath: '/t/ca.pem', containerPath: '/etc/midnite-ca/ca.pem', readOnly: true });
     expect(trusted.env['SSL_CERT_FILE']).toBe('/etc/midnite-ca/ca.pem');
     expect(plain.env['SSL_CERT_FILE']).toBeUndefined();
     expect(plain.mounts).toHaveLength(2);
@@ -116,14 +117,16 @@ const FORGE_RUNNING: ForgejoStatus = {
 function fakeRuntime(initial: 'running' | 'absent' = 'absent') {
   const calls: string[] = [];
   const specs: ContainerSpec[] = [];
-  let state: 'running' | 'absent' | 'stopped' = initial;
+  const states = new Map<string, 'running' | 'absent' | 'stopped'>([[RUNNER_CONTAINER_NAME, initial]]);
   const rt: ContainerRuntime = {
     kind: 'docker',
     pull: async (i) => (calls.push(`pull ${i}`), { ok: true, value: undefined }),
-    run: async (s) => (calls.push('run'), specs.push(s), (state = 'running'), { ok: true, value: undefined }),
-    stop: async (n) => (calls.push(`stop ${n}`), (state = 'absent'), { ok: true, value: undefined }),
-    remove: async (n) => (calls.push(`remove ${n}`), (state = 'absent'), { ok: true, value: undefined }),
-    state: async () => state,
+    run: async (s) => (calls.push(`run ${s.name}`), specs.push(s), states.set(s.name, 'running'), { ok: true, value: undefined }),
+    stop: async (n) => (calls.push(`stop ${n}`), states.set(n, 'absent'), { ok: true, value: undefined }),
+    remove: async (n) => (calls.push(`remove ${n}`), states.set(n, 'absent'), { ok: true, value: undefined }),
+    state: async (n) => states.get(n) ?? 'absent',
+    ensureNetwork: async (n, o) => (calls.push(`network ${n}${o?.internal ? ' internal' : ''}`), { ok: true, value: undefined }),
+    connectNetwork: async (n, c) => (calls.push(`connect ${n} ${c}`), { ok: true, value: undefined }),
     logs: async () => '',
     exec: async () => ({ ok: true, stdout: '', stderr: '', exitCode: 0 }),
   };
@@ -134,7 +137,8 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
   const vault = fakeVault();
   if (over.token !== false) vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, 'ADMIN');
   const rt = fakeRuntime();
-  const files = new Set<string>(over.registered ? ['/runner/.runner'] : []);
+  const files = new Set<string>([sandboxClientCertFile('/runner'), ...(over.registered ? ['/runner/.runner'] : [])]);
+  const written = new Map<string, string>();
   const api = {
     registrationToken: vi.fn(async () => ({ ok: true as const, value: 'REG' })),
     listRunners: vi.fn(async () => ({ ok: true as const, value: over.runners ?? [] })),
@@ -153,10 +157,12 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     ensureDir: async () => undefined,
     fileExists: async (p) => files.has(p),
     removeFile: async (p) => void files.delete(p),
+    writeFile: async (p, c) => void written.set(p, c),
+    sleep: async () => undefined,
     root: '/runner',
     image,
   });
-  return { sup, rt, api, files, setForge: (f: ForgejoStatus) => (forge = f) };
+  return { sup, rt, api, files, written, setForge: (f: ForgejoStatus) => (forge = f) };
 }
 
 describe('runner supervisor', () => {
@@ -164,15 +170,15 @@ describe('runner supervisor', () => {
     const { sup, rt, api } = setup();
     expect(await sup.start()).toEqual({ ok: true, value: undefined });
     expect(api.registrationToken).toHaveBeenCalledOnce();
-    expect(rt.calls).toEqual([`pull ${image}`, `remove ${RUNNER_CONTAINER_NAME}`, 'run']);
-    expect(rt.specs[0]!.env['RUNNER_REGISTRATION_TOKEN']).toBe('REG');
+    expect(rt.calls.slice(-3)).toEqual([`pull ${image}`, `remove ${RUNNER_CONTAINER_NAME}`, `run ${RUNNER_CONTAINER_NAME}`]);
+    expect(rt.specs.at(-1)!.env['RUNNER_REGISTRATION_TOKEN']).toBe('REG');
     expect(sup.status().state).toBe('running');
   });
   it('asks for no token when the runner is already registered', async () => {
     const { sup, rt, api } = setup({ registered: true });
     await sup.start();
     expect(api.registrationToken).not.toHaveBeenCalled();
-    expect(rt.specs[0]!.env['RUNNER_REGISTRATION_TOKEN']).toBeUndefined();
+    expect(rt.specs.at(-1)!.env['RUNNER_REGISTRATION_TOKEN']).toBeUndefined();
   });
   it('does nothing while the forge is not running, and refuses Apple container', async () => {
     const down = setup({ forge: { ...FORGE_RUNNING, state: 'stopped' } });
@@ -206,7 +212,7 @@ describe('runner supervisor', () => {
   });
   it('removes the local runner: deletes it from the forge, stops the container, forgets the registration', async () => {
     const { sup, rt, api, files } = setup({ registered: true, runners: [{ id: 7, name: 'midnite-local', online: true }] });
-    await rt.rt.run({} as ContainerSpec); // a runner container left running by a previous launch
+    await rt.rt.run({ name: RUNNER_CONTAINER_NAME } as ContainerSpec); // a runner container left running by a previous launch
     expect(await sup.remove(7)).toEqual({ ok: true, value: undefined });
     expect(api.deleteRunner).toHaveBeenCalledWith(7);
     expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);

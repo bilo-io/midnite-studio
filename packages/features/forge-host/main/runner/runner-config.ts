@@ -2,21 +2,24 @@ import { join } from 'node:path';
 
 import type { ContainerSpec } from '../container/container-runtime';
 import { RUNNER_CA_FILE } from '../expose/local-trust';
+import {
+  SANDBOX_EXECUTOR_NAME,
+  SANDBOX_EXECUTOR_PORT,
+  SANDBOX_NETWORK,
+  SANDBOX_RUNNER_CONFIG,
+  sandboxCertsDir,
+  sandboxProxyEnv,
+} from './runner-sandbox';
 
 /**
- * The Forgejo Actions runner, configured (Phase 119 Theme D).
+ * The Forgejo Actions runner, configured (Phase 119 Theme D, sandboxed in Theme E).
  *
- * {@link runnerRunSpec} is the ONE place a runner container's spec is built. Theme E (sandboxing) hardens
- * the runner by changing this function and nothing around it: it is where the docker-socket decision, the
- * job images, resource limits, egress and the capability set live. What it gives today is the minimum that
- * makes a workflow run, and it is deliberately not a security boundary:
+ * {@link runnerRunSpec} is the ONE place the runner container's spec is built; the rest of the sandbox (the
+ * egress proxy, the executor daemon, the runner's `config.yaml`) is built in `runner-sandbox.ts`. Since Theme E
+ * the runner mounts no runtime socket: it drives a dedicated executor over mutual TLS on an internal network
+ * whose only way out is the allowlist proxy, and every job image is pinned by digest.
  *
- *  - the runner starts job containers through the host's Docker socket, which is root-equivalent on the VM
- *    that runs the runtime (E decides whether that stays, or becomes a dedicated daemon);
- *  - job containers get the runtime's default network (full egress) and no CPU or memory limit;
- *  - jobs run in the community images named by {@link RUNNER_LABELS}, pulled by tag.
- *
- * The runner publishes no port: it dials the forge (outbound only), so the 127.0.0.1-only rule on
+ * The runner publishes no port: it dials the forge (outbound, through the proxy), so the 127.0.0.1-only rule on
  * `ContainerSpec.ports` holds trivially.
  */
 
@@ -24,18 +27,19 @@ export const RUNNER_CONTAINER_NAME = 'midnite-forgejo-runner';
 export const RUNNER_NAME = 'midnite-local';
 /** The runner's persistent state (its `.runner` registration file) inside the container. */
 export const RUNNER_DATA_DIR = '/data';
-/** The runtime socket the runner drives to start job containers. */
-export const RUNNER_DOCKER_SOCKET = '/var/run/docker.sock';
+/** Where the executor's client certificate is mounted (read-only) in the runner: the runner's only key to it. */
+export const RUNNER_EXECUTOR_CERTS = '/certs/client';
 
 /**
- * Which `runs-on:` labels this runner takes, and the container image each runs in. Linux only: a
- * `macos-*` label is deliberately absent, so a macOS job stays queued for Theme L's host runner rather
- * than being claimed and failing here.
+ * Which `runs-on:` labels this runner takes, and the container image each runs in, pinned by digest (Theme E;
+ * the multi-arch indexes of `catthehacker/ubuntu:act-latest`, `act-24.04` and `act-22.04` as served by Docker Hub
+ * on 2026-12-02). Linux only: a `macos-*` label is deliberately absent, so a macOS job stays queued for Theme L's
+ * host runner rather than being claimed and failing here.
  */
 export const RUNNER_LABELS = [
-  'ubuntu-latest:docker://catthehacker/ubuntu:act-latest',
-  'ubuntu-24.04:docker://catthehacker/ubuntu:act-24.04',
-  'ubuntu-22.04:docker://catthehacker/ubuntu:act-22.04',
+  'ubuntu-latest:docker://catthehacker/ubuntu@sha256:ce282bb6fcc8e8e41f46e4bbec8ebfeb522766d6d89d818340ec1373f68e310f',
+  'ubuntu-24.04:docker://catthehacker/ubuntu@sha256:ff299bad5405fdd19a8246375a7818db4d19d2487b6c91147ec629338aece732',
+  'ubuntu-22.04:docker://catthehacker/ubuntu@sha256:eabae41ffc1a3321ac6a428a00eb03cac6b776065e67806c8d3c630bdca65ebc',
 ] as const;
 
 export const defaultRunnerRoot = (forgeRoot: string): string => join(forgeRoot, 'runner');
@@ -55,7 +59,7 @@ const RUNNER_SCRIPT = [
   'if [ ! -f .runner ]; then',
   '  forgejo-runner register --no-interactive --instance "$FORGE_INSTANCE" --token "$RUNNER_REGISTRATION_TOKEN" --name "$RUNNER_NAME" --labels "$RUNNER_LABELS"',
   'fi',
-  'exec forgejo-runner daemon',
+  `exec forgejo-runner daemon --config ${RUNNER_DATA_DIR}/${SANDBOX_RUNNER_CONFIG}`,
 ].join('\n');
 
 export function runnerRunSpec(options: {
@@ -78,17 +82,22 @@ export function runnerRunSpec(options: {
     ports: [],
     mounts: [
       { hostPath: options.root, containerPath: RUNNER_DATA_DIR },
-      { hostPath: RUNNER_DOCKER_SOCKET, containerPath: RUNNER_DOCKER_SOCKET },
-      ...(options.trust ? [{ hostPath: options.trust.caCertPath, containerPath: RUNNER_CA_FILE }] : []),
+      { hostPath: join(sandboxCertsDir(options.root), 'client'), containerPath: RUNNER_EXECUTOR_CERTS, readOnly: true },
+      ...(options.trust ? [{ hostPath: options.trust.caCertPath, containerPath: RUNNER_CA_FILE, readOnly: true }] : []),
     ],
     env: {
       FORGE_INSTANCE: options.forgeUrl,
       RUNNER_NAME,
       RUNNER_LABELS: RUNNER_LABELS.join(','),
-      DOCKER_HOST: `unix://${RUNNER_DOCKER_SOCKET}`,
+      DOCKER_HOST: `tcp://${SANDBOX_EXECUTOR_NAME}:${SANDBOX_EXECUTOR_PORT}`,
+      DOCKER_TLS_VERIFY: '1',
+      DOCKER_CERT_PATH: RUNNER_EXECUTOR_CERTS,
+      ...sandboxProxyEnv(),
       ...(options.trust ? { SSL_CERT_FILE: RUNNER_CA_FILE } : {}),
       ...(options.registrationToken ? { RUNNER_REGISTRATION_TOKEN: options.registrationToken } : {}),
     },
     command: ['sh', '-c', RUNNER_SCRIPT],
+    network: SANDBOX_NETWORK,
+    noNewPrivileges: true,
   };
 }
