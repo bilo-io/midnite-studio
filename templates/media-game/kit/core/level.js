@@ -258,6 +258,26 @@ export function levelStreamRadius(map) {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
 }
 
+/**
+ * What the 3D kit builds from a level: the named object layer plus every object layer inside a `midnite.section`
+ * group (where `moveObjectToSection` puts an object), and the streaming radius. Without `streamRadius` the list is
+ * everything, the named layer's entities first then the sections', each once: a level with no sections is exactly
+ * `levelEntities`. With it, entities in a section are listed after the rest and belong to `sections` for streaming.
+ * @param {any} map
+ * @param {string} [layerName]
+ */
+export function levelBuildPlan(map, layerName = 'objects') {
+  const primary = levelEntities(map, layerName);
+  const radius = levelStreamRadius(map);
+  const sections = levelSectionEntities(map);
+  if (sections.length === 0) return { entities: primary, sections, radius };
+  const inSection = new Set(sections.flatMap((s) => s.entities.map((e) => e.id)));
+  const primaryIds = new Set(primary.map((e) => e.id));
+  const own = radius === null ? primary : primary.filter((e) => !inSection.has(e.id));
+  const rest = sections.flatMap((s) => (radius === null ? s.entities.filter((e) => !primaryIds.has(e.id)) : s.entities));
+  return { entities: [...own, ...rest], sections, radius };
+}
+
 /** `midnite.floorHeight` on the map (metres between floors), default 3; non-positive reads as unset. */
 function floorHeightOf(/** @type {any} */ holder) {
   const v = levelProps(holder)['midnite.floorHeight'];

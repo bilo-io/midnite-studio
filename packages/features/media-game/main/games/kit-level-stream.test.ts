@@ -144,3 +144,38 @@ describe('levelSectionEntities and levelStreamRadius', () => {
     expect(levelEntities(map).map((e: { id: number; x: number; y: number }) => [e.id, e.x, e.y])).toEqual([[1, 32, 64]]);
   });
 });
+
+describe('levelBuildPlan', () => {
+  const objects = { id: 1, type: 'objectgroup', name: 'objects', objects: [obj(1, 0, 0), obj(2, 32, 0)] };
+
+  it('I2: a level with no sections builds exactly the named layer, in order', async () => {
+    const { levelBuildPlan, levelEntities } = await load('level.js');
+    const map = mapOf([objects], [prop('midnite.streamRadius', 40, 'float')]);
+    for (const m of [map, mapOf([objects])]) {
+      expect(levelBuildPlan(m).entities).toEqual(levelEntities(m));
+      expect(levelBuildPlan(m).sections).toEqual([]);
+    }
+  });
+
+  it('I2: with no radius, an object moved into a section group is built at load, after the named layer', async () => {
+    const { levelBuildPlan } = await load('level.js');
+    const map = mapOf([objects, section(2, 'Keep', [obj(5, 64, 0)])]);
+    const plan = levelBuildPlan(map);
+    expect(plan.radius).toBeNull();
+    expect(plan.entities.map((e: { id: number }) => e.id)).toEqual([1, 2, 5]);
+  });
+
+  it('a named layer that sits inside a section is listed once, not twice', async () => {
+    const { levelBuildPlan } = await load('level.js');
+    const inside = { id: 2, type: 'group', name: 'g', properties: [prop('midnite.section', 'Keep')], layers: [{ ...objects, id: 9 }] };
+    expect(levelBuildPlan(mapOf([inside])).entities.map((e: { id: number }) => e.id)).toEqual([1, 2]);
+  });
+
+  it('with a radius, section entities are listed after the rest', async () => {
+    const { levelBuildPlan } = await load('level.js');
+    const map = mapOf([section(2, 'Keep', [obj(5, 64, 0)]), objects], [prop('midnite.streamRadius', 40, 'float')]);
+    const plan = levelBuildPlan(map);
+    expect(plan.radius).toBe(40);
+    expect(plan.entities.map((e: { id: number }) => e.id)).toEqual([1, 2, 5]);
+  });
+});

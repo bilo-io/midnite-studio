@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { registerEntities } from '../core/hook.js';
 import { installDebugDraw3d } from './debug-draw.js';
 import { createSectionStreamer } from '../core/stream.js';
-import { applySpawn3d, levelEntities, levelEnvironment, levelOrigin, levelProps, levelSectionEntities, levelStreamRadius, metresPerTile, snapshotLevelEntities, spawnOverride, toWorld3d } from '../core/level.js';
+import { applySpawn3d, levelBuildPlan, levelEnvironment, levelOrigin, levelProps, metresPerTile, snapshotLevelEntities, spawnOverride, toWorld3d } from '../core/level.js';
 
 /**
  * @typedef {{
@@ -49,13 +49,7 @@ export async function buildLevel3d(context, map, options = {}) {
   context.postfx?.applyLevel(environment);
   const groundY = Number(levelProps(map)['midnite.groundY']) || 0;
   const ground = (/** @type {number} */ x, /** @type {number} */ z) => (heightAt ? heightAt(x, z) : groundY);
-  const primary = levelEntities(map, options.layer ?? 'objects');
-  const radius = levelStreamRadius(map);
-  const sections = radius === null ? [] : levelSectionEntities(map);
-  // Streaming (Phase 144 I): an entity in a section is built when the player is near it. Without `streamRadius`
-  // the level is exactly what it was: the one layer, every entity built at load.
-  const inSection = new Set(sections.flatMap((s) => s.entities.map((e) => e.id)));
-  const entities = radius === null ? primary : [...primary.filter((e) => !inSection.has(e.id)), ...sections.flatMap((s) => s.entities)];
+  const { entities, sections, radius } = levelBuildPlan(map, options.layer ?? 'objects');
   /** @type {{ entity: import('../core/level.js').LevelEntity, world: ReturnType<typeof toWorld3d>, object: import('three').Object3D | null }[]} */
   const placed = [];
   /** @type {{ entity: import('../core/level.js').LevelEntity, points: [number, number][] }[]} */
