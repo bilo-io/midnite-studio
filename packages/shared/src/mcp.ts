@@ -1460,7 +1460,7 @@ export const MCP_TOOLS = {
     id: 'game_tiles_fill',
     title: 'Flood-fill tiles',
     description:
-      'Flood-fills a tile layer from a cell with one tile, `contiguous` (4-connected) or `global` (every matching cell), as one undoable change — refused unless its Settings switch is on.',
+      'Fills a tile layer from a cell with one tile, `contiguous` (4-connected) or `global` (every matching cell), as one undoable change — refused unless its Settings switch is on.',
     input: GameTilesFillInputSchema,
     output: GameTilesWriteOutputSchema,
     readOnly: false,

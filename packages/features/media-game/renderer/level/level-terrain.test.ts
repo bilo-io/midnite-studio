@@ -1,6 +1,9 @@
 // vitest: pure edit-model transitions for the terrain brush (Phase 143 Theme B); no browser capability needed.
 import { describe, expect, it } from 'vitest';
 
+import { applyAgentOps } from './level-edit-model';
+import { autotileTileCells, type TileLevel } from '@midnite/studio-shared';
+
 import { beginStroke, createEditState, endStroke, paintTerrain, terrainColourAt, terrainSets, undo, type EditLevel } from './level-edit-model';
 import { buildBlankLevel } from './new-scene-model';
 
@@ -33,6 +36,18 @@ describe('terrain brush', () => {
     expect(data[1 * 6 + 2]).not.toBe(1); // the cell above it changed too
     expect(s.past.length).toBe(s0.past.length + 1);
     expect(undo(s).level).toBe(s0.level);
+  });
+
+  it('Theme J J2: game_tiles_autotile over a rect equals the brush on the same cells', () => {
+    const s = createEditState(level([wangset]));
+    const id = s.level.layers.find((l) => l.type === 'tilelayer')!.id!;
+    const cells = [];
+    for (let y = 1; y < 4; y++) for (let x = 2; x < 5; x++) cells.push({ x, y });
+    const brushed = paintTerrain(s, id, cells, 0, 2).level.layers.find((l) => l.id === id)!.data!;
+    const compiled = autotileTileCells(s.level as unknown as TileLevel, id, { wangset: 'ground', color: 'grass', rect: { x: 2, y: 1, width: 3, height: 3 } });
+    if (typeof compiled === 'string') throw new Error(compiled);
+    const applied = applyAgentOps(s, [{ op: 'tiles', layer: id, cells: compiled }], { unit: 'px', entityTypes: [] }).state.level.layers.find((l) => l.id === id)!.data!;
+    expect(applied).toEqual(brushed);
   });
 
   it('an unknown set, layer or off-map cell changes nothing', () => {

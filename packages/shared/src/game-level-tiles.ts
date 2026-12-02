@@ -23,8 +23,8 @@ export const LevelTileCellSchema = z.object({
 });
 export type LevelTileCell = z.infer<typeof LevelTileCellSchema>;
 
-type LooseLayer = { id?: number; type?: string; name?: string; data?: unknown };
-type LooseTileset = { firstgid?: number; name?: string; tilecount?: number; source?: string };
+type LooseLayer = { id?: number; type?: string; name?: string; data?: unknown; [key: string]: unknown };
+type LooseTileset = { firstgid?: number; name?: string; tilecount?: number; source?: string; [key: string]: unknown };
 export type TileLevel = { width: number; height: number; layers: LooseLayer[]; tilesets?: LooseTileset[] };
 
 /** Where a tile op points: a layer id or a layer name. */

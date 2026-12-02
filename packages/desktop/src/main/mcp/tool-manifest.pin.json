@@ -1,5 +1,5 @@
 {
-  "hash": "169eb6dc917373d2214ee185c6cc825f7a056a7791e8f646c0c23f0c030ec7bd",
+  "hash": "0dc6482f6e7186980fa1a3c37ec5b7130d37ab876f172371efe2465a4a371ec1",
   "tools": {
     "repo.list": "c2254fa779e5cb87",
     "repo.resolve": "b39c228fe331d5d8",
@@ -97,6 +97,9 @@
     "game_level_history": "4a2b9c0b22c4205c",
     "game_level_diff": "aba467c40e3f2d21",
     "game_level_pins": "b8b4e759e39f8989",
+    "game_tiles_paint": "ee3a970e57ff6c45",
+    "game_tiles_fill": "4d12fa778517f16b",
+    "game_tiles_autotile": "8077207444661ec4",
     "game_doctor_fix": "f91519619043a599",
     "terrain_list": "4a01b835d44535a3",
     "terrain_open": "a4eb168d956b7c63",

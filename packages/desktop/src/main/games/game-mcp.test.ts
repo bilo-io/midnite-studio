@@ -242,6 +242,9 @@ describe('game_* over the global MCP dispatcher', () => {
       ['game_entity_delete', { game: 'gabc', scene: 'level', ids: [1] }],
       ['game_goto', { game: 'gabc', scene: 'level' }],
       ['game_prefab_save', { game: 'gabc', name: 'hut', dimension: '2d', objects: [{ type: 'prop', x: 1, y: 1 }] }],
+      ['game_tiles_paint', { game: 'gabc', scene: 'level', layer: 'ground', cells: [{ x: 0, y: 0, tile: 1 }] }],
+      ['game_tiles_fill', { game: 'gabc', scene: 'level', layer: 'ground', at: { x: 0, y: 0 }, tile: 1 }],
+      ['game_tiles_autotile', { game: 'gabc', scene: 'level', layer: 'ground', wangset: 'w', color: 'c', cells: [{ x: 0, y: 0 }] }],
       ['game_level_pins', { game: 'gabc', scene: 'level', add: [{ x: 1, y: 2, text: 'look here' }] }],
       ['game_level_scatter', { game: 'gabc', scene: 'level', area: { cx: 50, cy: 50, radius: 40 }, options: { sources: [{ kind: 'type', type: 'crate' }], radius: 40, density: 1, spacing: 8, seed: 1 } }],
     ] as const) {
