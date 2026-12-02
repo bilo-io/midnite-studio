@@ -5,6 +5,7 @@ import { fixtures } from '../../test-support/fixtures';
 import type { MockFixtures } from '../../test-support/mock-bridge';
 import { renderHookWithProviders } from '../../test-support/render';
 
+import { useRemotes } from '../services/queries';
 import { useForgeViewAvailability } from './forge-view-availability';
 
 /**
@@ -27,14 +28,18 @@ afterEach(cleanup);
 describe('useForgeViewAvailability', () => {
   it('hides Reviews, Actions and Tasks for a repository with no forge remote', async () => {
     const data: MockFixtures = { ...fixtures, remotes: [] };
-    const { result } = renderHookWithProviders(() => useForgeViewAvailability('repo-1'), { fixtures: data });
+    const { result } = renderHookWithProviders(
+      () => ({ available: useForgeViewAvailability('repo-1'), remotes: useRemotes('repo-1') }),
+      { fixtures: data },
+    );
     // Settle the remotes query first: "still loading" holds the last answer, which starts as "no".
-    await new Promise((r) => setTimeout(r, 50));
-    expect(result.current('reviews')).toBe(false);
-    expect(result.current('actions')).toBe(false);
-    expect(result.current('tasks')).toBe(false);
+    await waitFor(() => expect(result.current.remotes.isSuccess).toBe(true));
+    const available = result.current.available;
+    expect(available('reviews')).toBe(false);
+    expect(available('actions')).toBe(false);
+    expect(available('tasks')).toBe(false);
     // A view outside the forge gate is always available.
-    expect(result.current('graph')).toBe(true);
+    expect(available('graph')).toBe(true);
   });
 
   it('shows the three views once the repository has a GitHub remote', async () => {
