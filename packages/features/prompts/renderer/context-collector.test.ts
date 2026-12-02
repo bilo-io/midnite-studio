@@ -12,7 +12,7 @@ describe('resolveContextTokens', () => {
 
   it('resolves the repo tree', async () => {
     const r = await resolveContextTokens('Files:\n{{repo.tree}}', fakePorts());
-    expect(r.text).toBe('Files:\nsrc/\n  a.ts\n  b.ts\nREADME.md');
+    expect(r.text).toBe('Files:\nsrc/\n  a.ts\n  b.ts\na\na.md\nb\nbig.txt\nREADME.md\nsmall.txt');
   });
 
   it('resolves staged, unstaged and combined diffs, skipping untracked files', async () => {
@@ -50,10 +50,69 @@ describe('resolveContextTokens', () => {
 
   it('reads files, and refuses a path outside the repository without calling the port', async () => {
     const readFile = vi.fn(fakePorts().readFile);
-    const r = await resolveContextTokens('{{file:src/a.ts}} {{file:../secret}}', fakePorts({ readFile }));
+    const r = await resolveContextTokens('{{file:src/a.ts}} {{file:../secret}} {{file:./src/b.ts}}', fakePorts({ readFile }));
     expect(r.text).toContain('contents of src/a.ts');
     expect(r.text).toContain('is not a repo-relative path');
-    expect(readFile).toHaveBeenCalledTimes(1);
+    expect(r.text).toContain('contents of src/b.ts');
+    expect(readFile).toHaveBeenCalledTimes(2);
+    expect(r.problems).toHaveLength(1);
+  });
+
+  it('refuses .git paths and files the repository does not list (gitignored), without reading them', async () => {
+    const readFile = vi.fn(fakePorts().readFile);
+    const r = await resolveContextTokens('{{file:.env}} {{file:.git/config}} {{file:/etc/passwd}} {{file:~/.ssh/id_rsa}} {{file:a\\..\\b}}', fakePorts({ readFile }));
+    expect(readFile).not.toHaveBeenCalled();
+    expect(r.problems).toHaveLength(5);
+    expect(r.problems[0]).toMatch(/not a tracked or unignored file/);
+    expect(r.problems[1]).toMatch(/inside \.git/);
+  });
+
+  it('fails closed when the file list cannot be read', async () => {
+    const readFile = vi.fn(fakePorts().readFile);
+    const r = await resolveContextTokens('{{file:src/a.ts}}', fakePorts({ readFile, listFiles: async () => ({ ok: false, message: 'no git' }) }));
+    expect(readFile).not.toHaveBeenCalled();
+    expect(r.problems[0]).toMatch(/cannot confirm/);
+  });
+
+  it('caps distinct tokens, resolves the rest as notes, and never reads more than the cap', async () => {
+    const readFile = vi.fn(async (p: string) => ({ ok: true as const, value: p }));
+    const files = Array.from({ length: 100 }, (_, i) => `f${i}`);
+    const text = files.map((f) => `{{file:${f}}}`).join(' ');
+    const r = await resolveContextTokens(text, fakePorts({ readFile, listFiles: async () => ({ ok: true, value: { files, truncated: false } }) }));
+    expect(readFile).toHaveBeenCalledTimes(32);
+    expect(r.problems).toHaveLength(68);
+    expect(r.problems[0]).toMatch(/too many context tokens/);
+  });
+
+  it('reads the file list, status and graph once however many tokens ask', async () => {
+    const listFiles = vi.fn(fakePorts().listFiles);
+    const status = vi.fn(fakePorts().status);
+    const graph = vi.fn(fakePorts().graph);
+    await resolveContextTokens('{{repo.diff:staged}} {{repo.diff:unstaged}} {{repo.status}} {{graph:Router}} {{graph:Handler}} {{file:a}} {{file:b}} {{repo.tree}}', fakePorts({ listFiles, status, graph }));
+    expect(listFiles).toHaveBeenCalledTimes(1);
+    expect(status).toHaveBeenCalledTimes(1);
+    expect(graph).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops reading diffs once it holds a few budgets of text, and lists the rest by name', async () => {
+    const entries = Array.from({ length: 30 }, (_, i) => ({ path: `f${i}`, origPath: null, staged: 'modified' as const, unstaged: 'unmodified' as const, conflicted: false, similarity: null }));
+    const fileDiff = vi.fn(fakePorts().fileDiff);
+    const r = await resolveContextTokens('{{repo.diff}}', fakePorts({ fileDiff, status: async () => ({ ok: true, value: { ...status, entries } }) }), { budgetTokens: 20 });
+    expect(fileDiff.mock.calls.length).toBeLessThan(30);
+    expect(fileDiff.mock.calls.length).toBeGreaterThan(0);
+    expect(r.resolved[0]?.originalTokens).toBeGreaterThan(0);
+  });
+
+  it('passes a rename its source path', async () => {
+    const fileDiff = vi.fn(fakePorts().fileDiff);
+    const entry = { path: 'new.ts', origPath: 'old.ts', staged: 'renamed' as const, unstaged: 'unmodified' as const, conflicted: false, similarity: 90 };
+    await resolveContextTokens('{{repo.diff:staged}}', fakePorts({ fileDiff, status: async () => ({ ok: true, value: { ...status, entries: [entry] } }) }));
+    expect(fileDiff).toHaveBeenCalledWith('new.ts', true, 'old.ts');
+  });
+
+  it('turns a formatter that throws (a bad commit date) into a failed token', async () => {
+    const bad = { sha: 'abcdef0123', parents: [], authorName: 'A', authorEmail: 'a', authorDate: 1e20, committerDate: 0, subject: 's', refs: [], coAuthors: [] };
+    const r = await resolveContextTokens('{{repo.log}}', fakePorts({ history: async () => ({ ok: true, value: [bad] as never }) }));
     expect(r.problems).toHaveLength(1);
   });
 

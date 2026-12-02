@@ -1,6 +1,6 @@
 import type { Commit, FileDiff, KnowledgeGraphPayload, StatusResult } from '@midnite/studio-shared';
 
-import { allocateBudget, estimateTokens, truncateToBudget, type TruncationStrategy } from './context-budget';
+import { allocateBudget, CHARS_PER_TOKEN, estimateTokens, truncateToBudget, type TruncationStrategy } from './context-budget';
 import { formatFileDiff, formatGraphNode, formatHistory, formatStatus, formatTree, findGraphNode } from './context-format';
 import {
   contextTokenKey,
@@ -24,14 +24,14 @@ import {
 export type PortResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
 export interface ContextPorts {
-  /** Tracked and untracked file paths (capped by main, hence `truncated`). */
+  /** Tracked and untracked-but-not-ignored file paths (capped by main, hence `truncated`). */
   listFiles(): Promise<PortResult<{ files: string[]; truncated: boolean }>>;
   status(): Promise<PortResult<StatusResult>>;
-  /** One file's diff: the index against HEAD (`staged`) or the worktree against the index. */
-  fileDiff(path: string, staged: boolean): Promise<PortResult<FileDiff>>;
+  /** One file's diff: the index against HEAD (`staged`) or the worktree against the index. `oldPath` is a rename's source. */
+  fileDiff(path: string, staged: boolean, oldPath?: string): Promise<PortResult<FileDiff>>;
   /** A text file's content; binary and oversize files come back as `ok: false`. */
   readFile(path: string): Promise<PortResult<string>>;
-  /** The newest `limit` commits of the checked-out history. */
+  /** The newest `limit` commits of the checked-out HEAD. */
   history(limit: number): Promise<PortResult<Commit[]>>;
   graph(): Promise<PortResult<KnowledgeGraphPayload>>;
   /** Source file and line of a graph node; optional detail, its absence is not an error. */
@@ -49,6 +49,11 @@ export interface ContextOptions {
 }
 
 export const DEFAULT_CONTEXT_BUDGET = 8000;
+/** Distinct tokens resolved in one pass; the rest are reported, not fetched. */
+export const MAX_DISTINCT_TOKENS = 32;
+const CONCURRENCY = 4;
+/** `{{repo.diff}}` stops reading files once it holds this many times the budget; the rest are listed by name. */
+const DIFF_READ_FACTOR = 3;
 const DEFAULT_HISTORY = 20;
 const MAX_HISTORY = 200;
 const DEFAULT_DIFF_FILES = 40;
@@ -84,28 +89,59 @@ const guard = async <T>(run: () => Promise<PortResult<T>>): Promise<PortResult<T
   }
 };
 
-async function gatherDiff(ports: ContextPorts, scope: 'all' | 'staged' | 'unstaged', maxFiles: number): Promise<PortResult<string>> {
-  const status = await guard(() => ports.status());
+/** One resolution asks for the file list, status and graph many times over; each is fetched once. */
+function memoize(ports: ContextPorts): ContextPorts {
+  let files: ReturnType<ContextPorts['listFiles']> | undefined;
+  let status: ReturnType<ContextPorts['status']> | undefined;
+  let graph: ReturnType<ContextPorts['graph']> | undefined;
+  return {
+    ...ports,
+    listFiles: () => (files ??= guard(() => ports.listFiles())),
+    status: () => (status ??= guard(() => ports.status())),
+    graph: () => (graph ??= guard(() => ports.graph())),
+  };
+}
+
+async function mapLimit<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await run(items[i] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+const changed = (code: string): boolean => code !== 'unmodified' && code !== 'untracked' && code !== 'ignored';
+
+async function gatherDiff(
+  ports: ContextPorts,
+  scope: 'all' | 'staged' | 'unstaged',
+  maxFiles: number,
+  readLimitChars: number,
+): Promise<PortResult<string>> {
+  const status = await ports.status();
   if (!status.ok) return status;
-  const wanted = status.value.entries.filter((e) => {
-    const staged = e.staged !== 'unmodified' && e.staged !== 'untracked' && e.staged !== 'ignored';
-    const unstaged = e.unstaged !== 'unmodified' && e.unstaged !== 'untracked' && e.unstaged !== 'ignored';
-    return scope === 'staged' ? staged : scope === 'unstaged' ? unstaged : staged || unstaged;
-  });
+  const wanted = status.value.entries.filter((e) => (scope === 'staged' ? changed(e.staged) : scope === 'unstaged' ? changed(e.unstaged) : changed(e.staged) || changed(e.unstaged)));
   if (wanted.length === 0) return { ok: true, value: '(no changes)' };
   const parts: string[] = [];
   const skipped: string[] = [];
   let read = 0;
+  let chars = 0;
   for (const entry of wanted) {
-    if (read >= maxFiles) {
+    if (read >= maxFiles || chars >= readLimitChars) {
       skipped.push(entry.path);
       continue;
     }
     for (const staged of scope === 'all' ? [true, false] : [scope === 'staged']) {
-      const code = staged ? entry.staged : entry.unstaged;
-      if (code === 'unmodified' || code === 'untracked' || code === 'ignored') continue;
-      const diff = await guard(() => ports.fileDiff(entry.path, staged));
-      parts.push(diff.ok ? formatFileDiff(diff.value) : `# ${entry.path}: diff unavailable (${diff.message})`);
+      if (!changed(staged ? entry.staged : entry.unstaged)) continue;
+      const diff = await guard(() => ports.fileDiff(entry.path, staged, entry.origPath ?? undefined));
+      const text = diff.ok ? formatFileDiff(diff.value) : `# ${entry.path}: diff unavailable (${diff.message})`;
+      parts.push(text);
+      chars += text.length;
     }
     read += 1;
   }
@@ -113,36 +149,52 @@ async function gatherDiff(ports: ContextPorts, scope: 'all' | 'staged' | 'unstag
   return { ok: true, value: parts.join('\n') };
 }
 
+/** `a/./b` and a leading `./` name the same file `listFiles` reports as `a/b`. */
+const normalizePath = (path: string): string => path.replace(/^(\.\/)+/, '').replace(/\/\.(?=\/)/g, '');
+
+async function gatherFile(path: string, ports: ContextPorts): Promise<PortResult<string>> {
+  const clean = normalizePath(path);
+  if (!isRepoRelativePath(clean)) return fail(`"${path}" is not a repo-relative path`);
+  if (clean.split('/').some((segment) => segment.toLowerCase() === '.git')) return fail(`"${path}" is inside .git`);
+  // Only a file the repository lists (tracked, or untracked and not ignored) may be injected: that keeps
+  // `.env`-style ignored secrets and anything git itself hides out of a prompt.
+  const listed = await ports.listFiles();
+  if (!listed.ok) return fail(`cannot confirm "${path}" is a tracked or unignored file (${listed.message})`);
+  if (!listed.value.files.includes(clean)) {
+    return fail(`"${path}" is not a tracked or unignored file${listed.value.truncated ? ' (the file list was capped)' : ''}`);
+  }
+  return ports.readFile(clean);
+}
+
 async function gatherOne(token: ContextToken, ports: ContextPorts, options: ContextOptions): Promise<PortResult<string>> {
   switch (token.kind) {
     case 'repo.tree': {
-      const listed = await guard(() => ports.listFiles());
+      const listed = await ports.listFiles();
       if (!listed.ok) return listed;
       const tree = formatTree(listed.value.files);
       return { ok: true, value: listed.value.truncated ? `${tree}\n[… file list capped by the repository scanner …]` : tree };
     }
     case 'repo.status': {
-      const status = await guard(() => ports.status());
+      const status = await ports.status();
       return status.ok ? { ok: true, value: formatStatus(status.value) } : status;
     }
     case 'repo.diff': {
       const scope = parseDiffScope(token.arg);
       if (!scope) return fail(`unknown diff scope "${token.arg}" (use staged or unstaged)`);
-      return gatherDiff(ports, scope, options.maxDiffFiles ?? DEFAULT_DIFF_FILES);
+      const readLimit = (options.budgetTokens ?? DEFAULT_CONTEXT_BUDGET) * CHARS_PER_TOKEN * DIFF_READ_FACTOR;
+      return gatherDiff(ports, scope, options.maxDiffFiles ?? DEFAULT_DIFF_FILES, readLimit);
     }
     case 'repo.log': {
       const asked = token.arg === '' ? (options.historyLimit ?? DEFAULT_HISTORY) : Number(token.arg);
       if (!Number.isInteger(asked) || asked < 1) return fail(`"${token.arg}" is not a commit count`);
-      const commits = await guard(() => ports.history(Math.min(asked, MAX_HISTORY)));
+      const commits = await ports.history(Math.min(asked, MAX_HISTORY));
       return commits.ok ? { ok: true, value: formatHistory(commits.value) } : commits;
     }
-    case 'file': {
-      if (!isRepoRelativePath(token.arg)) return fail(`"${token.arg}" is not a repo-relative path`);
-      return guard(() => ports.readFile(token.arg));
-    }
+    case 'file':
+      return gatherFile(token.arg, ports);
     case 'graph': {
       if (token.arg === '') return fail('a graph token needs a node, e.g. {{graph:Router}}');
-      const graph = await guard(() => ports.graph());
+      const graph = await ports.graph();
       if (!graph.ok) return graph;
       const node = findGraphNode(graph.value, token.arg);
       if (!node) return fail(`no graph node matches "${token.arg}"`);
@@ -152,19 +204,32 @@ async function gatherOne(token: ContextToken, ports: ContextPorts, options: Cont
   }
 }
 
+/** Never throws: a port that rejects, or a value that cannot be formatted, is a failed token. */
+async function gatherSafely(token: ContextToken, ports: ContextPorts, options: ContextOptions): Promise<PortResult<string>> {
+  try {
+    return await gatherOne(token, ports, options);
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error));
+  }
+}
+
 /**
- * Resolve every dynamic token in `text`. Identical tokens are fetched once. The total budget is shared out
- * between the distinct tokens (a small piece keeps its size, the leftover goes to the large ones) and each
- * piece is cut with the chosen strategy; text outside the tokens is never truncated.
+ * Resolve every dynamic token in `text`. Identical tokens are fetched once, at most {@link MAX_DISTINCT_TOKENS}
+ * distinct ones, a few at a time. The total budget is shared out between the distinct tokens (a small piece
+ * keeps its size, the leftover goes to the large ones) and each piece is cut with the chosen strategy; text
+ * outside the tokens is never truncated.
  */
-export async function resolveContextTokens(text: string, ports: ContextPorts, options: ContextOptions = {}): Promise<ContextResolution> {
+export async function resolveContextTokens(text: string, rawPorts: ContextPorts, options: ContextOptions = {}): Promise<ContextResolution> {
   const tokens = findContextTokens(text);
   if (tokens.length === 0) return { text: replaceContextTokens(text, (t) => t.raw), resolved: [], problems: [], injectedTokens: 0 };
 
+  const ports = memoize(rawPorts);
   const distinct = new Map<string, ContextToken>();
   for (const token of tokens) if (!distinct.has(contextTokenKey(token))) distinct.set(contextTokenKey(token), token);
   const keys = [...distinct.keys()];
-  const gathered = await Promise.all(keys.map((key) => gatherOne(distinct.get(key)!, ports, options)));
+  const fetchKeys = keys.slice(0, MAX_DISTINCT_TOKENS);
+  const fetched = await mapLimit(fetchKeys, CONCURRENCY, (key) => gatherSafely(distinct.get(key)!, ports, options));
+  const gathered = keys.map((_, i) => fetched[i] ?? fail(`too many context tokens (at most ${MAX_DISTINCT_TOKENS} distinct)`));
 
   // A token used twice costs its text twice, so the allowance is per use.
   const uses = new Map<string, number>();

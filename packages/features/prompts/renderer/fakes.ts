@@ -28,11 +28,14 @@ export const graph: KnowledgeGraphPayload = {
   commitsBehind: 0,
 };
 
+/** Extra files the fake repository holds, so tests that read them pass the tracked-file check. */
+export const EXTRA_FILES = ['a', 'b', 'a.md', 'big.txt', 'small.txt'];
+
 export function fakePorts(overrides: Partial<ContextPorts> = {}): ContextPorts {
   return {
-    listFiles: async () => ({ ok: true, value: { files: ['src/b.ts', 'src/a.ts', 'README.md'], truncated: false } }),
+    listFiles: async () => ({ ok: true, value: { files: ['src/b.ts', 'src/a.ts', 'README.md', ...EXTRA_FILES], truncated: false } }),
     status: async () => ({ ok: true, value: status }),
-    fileDiff: async (path, staged) => ({
+    fileDiff: async (path, staged, _oldPath?: string) => ({
       ok: true,
       value: {
         path,

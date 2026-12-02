@@ -41,9 +41,38 @@ describe('truncateToBudget', () => {
     expect(r.tokens).toBeLessThanOrEqual(150);
   });
 
-  it('clips a single over-long line rather than returning nothing', () => {
-    const r = truncateToBudget('x'.repeat(1000), 20, 'head');
-    expect(r.text.length).toBeGreaterThan(0);
+  it('clips a single over-long line and says so', () => {
+    for (const strategy of ['head', 'tail', 'smart'] as const) {
+      const r = truncateToBudget('x'.repeat(10_000), 100, strategy);
+      expect(r.text).toContain('[… line clipped …]');
+      expect(r.text.length).toBeLessThan(500);
+      expect(r.truncated).toBe(true);
+    }
+  });
+
+  it('returns nothing for a budget of 40 characters or fewer', () => {
+    expect(truncateToBudget('a\nb\nc\n'.repeat(100), 10, 'head').text).toBe('');
+    expect(truncateToBudget('a\nb\nc\n'.repeat(100), 2, 'tail').text).toBe('');
+    expect(truncateToBudget('a\nb\nc\n'.repeat(100), 10, 'smart').text).toBe('');
+    expect(truncateToBudget('a\nb\nc\n'.repeat(100), 11, 'head').text).not.toBe('');
+  });
+
+  it('smart keeps every file header of a 41-file diff at 400 tokens', () => {
+    const diff = Array.from({ length: 41 }, (_, i) => `diff --git a/f${i} b/f${i}\n@@ -1,1 +1,1 @@\n${'+x'.repeat(200)}`).join('\n');
+    const r = truncateToBudget(diff, 400, 'smart');
+    expect((r.text.match(/^diff --git/gm) ?? []).length).toBe(41);
+    expect(r.tokens).toBeLessThanOrEqual(400);
+  });
+
+  it('smart keeps every header even when the budget is smaller than the headers need, and never cuts the trailer', () => {
+    const diff = [
+      ...Array.from({ length: 41 }, (_, i) => `diff --git a/f${i} b/f${i}\n${'+x'.repeat(300)}`),
+      '# 7 more changed file(s) not shown: a, b, c, d, e, f, g',
+    ].join('\n');
+    const r = truncateToBudget(diff, 300, 'smart');
+    for (let i = 0; i < 41; i++) expect(r.text).toContain(`diff --git a/f${i}`.slice(0, 12));
+    expect((r.text.match(/^diff --git/gm) ?? []).length).toBe(41);
+    expect(r.text.endsWith('# 7 more changed file(s) not shown: a, b, c, d, e, f, g')).toBe(true);
   });
 
   it('a zero budget yields empty text', () => {

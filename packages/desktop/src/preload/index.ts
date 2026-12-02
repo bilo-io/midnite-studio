@@ -486,6 +486,7 @@ const bridge: Pick<
     list: (req) => call(CHANNELS.promptsList, req),
     save: (req) => call(CHANNELS.promptsSave, req),
     delete: (req) => call(CHANNELS.promptsDelete, req),
+    history: (req) => call(CHANNELS.promptsHistory, req),
   },
   browser: {
     create: (req) => call(CHANNELS.browserCreate, req),

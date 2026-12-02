@@ -27,7 +27,7 @@ describe('createBridgeContextPorts', () => {
     expect(await p.readFile('a')).toEqual({ ok: true, value: 'hi' });
     await p.fileDiff('a', true);
     expect(b.status.fileDiff).toHaveBeenCalledWith({ repoId: 'r1', path: 'a', staged: true, worktreePath: '/wt' });
-    expect(b.fs.readFile).toHaveBeenCalledWith({ scope: 'repo', repoId: 'r1', relPath: 'a' });
+    expect(b.fs.readFile).toHaveBeenCalledWith({ scope: 'repo', repoId: 'r1', relPath: 'a', worktreePath: '/wt' });
   });
 
   it('turns failures and rejections into ok:false', async () => {
@@ -40,23 +40,22 @@ describe('createBridgeContextPorts', () => {
     expect(await p.graph()).toEqual({ ok: false, message: 'this repository has no graphify-out/graph.json' });
   });
 
-  it('collects history from the log stream up to the limit, then cancels it', async () => {
-    let onBatch: (e: { requestId: string; rows: Array<{ commit: { sha: string } }> }) => void = () => undefined;
-    const start = vi.fn(async (req: { requestId: string }) => {
-      onBatch({ requestId: 'other', rows: [{ commit: { sha: 'ignored' } }] });
-      onBatch({ requestId: req.requestId, rows: [{ commit: { sha: '1' } }, { commit: { sha: '2' } }, { commit: { sha: '3' } }] });
-    });
-    const cancel = vi.fn(async () => undefined);
-    const b = bridge({ log: { start, cancel, onBatch: (h: typeof onBatch) => { onBatch = h; return () => undefined; }, onDone: () => () => undefined } });
-    const res = await createBridgeContextPorts(b, 'r1').history(2);
-    expect(res).toEqual({ ok: true, value: [{ sha: '1' }, { sha: '2' }] });
-    expect(cancel).toHaveBeenCalled();
+  it('reads history through the one-shot prompts.history op, never the log stream', async () => {
+    const history = vi.fn(async () => ({ ok: true, value: { commits: [{ sha: '1' }] } }));
+    const log = { start: vi.fn(), cancel: vi.fn(), onBatch: vi.fn(), onDone: vi.fn() };
+    const b = bridge({ prompts: { history }, log });
+    expect(await createBridgeContextPorts(b, 'r1', '/wt').history(5)).toEqual({ ok: true, value: [{ sha: '1' }] });
+    expect(history).toHaveBeenCalledWith({ repoId: 'r1', limit: 5, worktreePath: '/wt' });
+    expect(log.start).not.toHaveBeenCalled();
   });
 
-  it('reports a stream error from done', async () => {
-    let onDone: (e: { requestId: string; error?: string }) => void = () => undefined;
-    const start = vi.fn(async (req: { requestId: string }) => onDone({ requestId: req.requestId, error: 'git died' }));
-    const b = bridge({ log: { start, cancel: async () => undefined, onBatch: () => () => undefined, onDone: (h: typeof onDone) => { onDone = h; return () => undefined; } } });
-    expect(await createBridgeContextPorts(b, 'r1').history(5)).toEqual({ ok: false, message: 'git died' });
+  it('reports a refused history, and passes the worktree to readFile and a rename source to fileDiff', async () => {
+    const b = bridge({ prompts: { history: vi.fn(async () => ({ ok: false, kind: 'error', message: 'unknown repository' })) } });
+    const p = createBridgeContextPorts(b, 'r1', '/wt');
+    expect(await p.history(5)).toEqual({ ok: false, message: 'unknown repository' });
+    await p.readFile('a');
+    expect(b.fs.readFile).toHaveBeenCalledWith({ scope: 'repo', repoId: 'r1', relPath: 'a', worktreePath: '/wt' });
+    await p.fileDiff('new', false, 'old');
+    expect(b.status.fileDiff).toHaveBeenCalledWith({ repoId: 'r1', path: 'new', staged: false, oldPath: 'old', worktreePath: '/wt' });
   });
 });

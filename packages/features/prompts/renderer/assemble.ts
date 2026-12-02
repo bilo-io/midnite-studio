@@ -1,6 +1,7 @@
 import { renderPromptTemplate, type PromptTemplate, type PromptVariable } from '@midnite/studio-shared';
 
 import { resolveContextTokens, type ContextOptions, type ContextPorts, type ResolvedToken } from './context-collector';
+import { escapeContextTokens, findContextTokens } from './context-tokens';
 
 /**
  * The assembly pipeline (Phase 110 Theme B): a template plus the values a person gave it becomes the
@@ -11,9 +12,9 @@ import { resolveContextTokens, type ContextOptions, type ContextPorts, type Reso
  *   3. the collector resolves every dynamic token (`{{repo.tree}}`, `{{file:…}}`, the ones step 1 bound) and
  *      fits them to one token budget shared by the system and user text.
  *
- * A value a person typed is inserted verbatim by step 2, but step 3 reads the whole text, so a token typed
- * into a value resolves too. That is by design (it is their repository and their prompt), and a token inside
- * a fetched file is never re-read: resolved text is not scanned again.
+ * Only the template's own tokens resolve. A value a person typed or pasted is escaped first
+ * (`escapeContextTokens`), so `{{file:.env}}` inside a value stays literal text and never reads a file; resolved
+ * text, such as a fetched file's content, is not scanned again either.
  */
 
 export type AssembleTemplate = Pick<PromptTemplate, 'systemPrompt' | 'userTemplate' | 'variables'>;
@@ -30,6 +31,15 @@ export interface AssembledPrompt {
 
 /** What a context variable stands for, as a dynamic token; `undefined` for a literal or one with no source. */
 export function variableToken(variable: PromptVariable): string | undefined {
+  const token = rawVariableToken(variable);
+  if (token === undefined) return undefined;
+  // A path or query that would end the token early, or span lines, does not read back as the same token: unbound, so it reports as missing.
+  const [read] = findContextTokens(token);
+  const arg = variable.kind === 'file' ? variable.path : variable.kind === 'graph-query' ? variable.query.trim() : undefined;
+  return read && read.raw === token && (arg === undefined || read.arg === arg) ? token : undefined;
+}
+
+function rawVariableToken(variable: PromptVariable): string | undefined {
   switch (variable.kind) {
     case 'file':
       return variable.path ? `{{file:${variable.path}}}` : undefined;
@@ -52,7 +62,8 @@ export async function assemblePrompt(
   ports: ContextPorts,
   options: ContextOptions = {},
 ): Promise<AssembledPrompt> {
-  const bound: Record<string, string | undefined> = { ...values };
+  const bound: Record<string, string | undefined> = {};
+  for (const [name, value] of Object.entries(values)) bound[name] = value === undefined ? undefined : escapeContextTokens(value);
   for (const variable of template.variables) {
     if (bound[variable.name] !== undefined) continue;
     const token = variableToken(variable);

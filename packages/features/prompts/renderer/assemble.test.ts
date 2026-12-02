@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { assemblePrompt, variableToken } from './assemble';
 import { fakePorts } from './fakes';
@@ -59,6 +59,34 @@ describe('assemblePrompt', () => {
     expect(r.injectedTokens).toBeLessThanOrEqual(100);
     expect(r.system.length).toBeGreaterThan(0);
     expect(r.user.length).toBeGreaterThan(0);
+  });
+});
+
+describe('values are data, not tokens', () => {
+  it('leaves a token pasted into a value as literal text and reads nothing', async () => {
+    const readFile = vi.fn(fakePorts().readFile);
+    const r = await assemblePrompt(
+      { systemPrompt: 'sys', userTemplate: 'Review: {{note}}', variables: [{ name: 'note', kind: 'literal', required: false }] as never },
+      { note: 'pasted {{file:.env}} {{file:src/a.ts}} and \\{{file:src/b.ts}} and {{plain}}' },
+      fakePorts({ readFile }),
+    );
+    expect(readFile).not.toHaveBeenCalled();
+    expect(r.user).toBe('Review: pasted {{file:.env}} {{file:src/a.ts}} and \\{{file:src/b.ts}} and {{plain}}');
+    expect(r.resolved).toEqual([]);
+  });
+
+  it('still resolves the template\'s own tokens beside such a value', async () => {
+    const r = await assemblePrompt({ systemPrompt: '', userTemplate: '{{file:src/a.ts}} / {{note}}', variables: [{ name: 'note', kind: 'literal', required: false }] as never }, { note: '{{file:src/b.ts}}' }, fakePorts());
+    expect(r.user).toBe('contents of src/a.ts / {{file:src/b.ts}}');
+  });
+
+  it('reports a variable whose value would build a broken token as missing', async () => {
+    const r = await assemblePrompt(
+      { systemPrompt: '', userTemplate: '{{f}} {{g}}', variables: [{ kind: 'file', name: 'f', path: 'a}}b', required: true }, { kind: 'graph-query', name: 'g', query: 'x\ny', limit: 5, required: true }] as never },
+      {},
+      fakePorts(),
+    );
+    expect(r.missing).toEqual(['f', 'g']);
   });
 });
 

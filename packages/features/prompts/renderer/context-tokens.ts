@@ -60,3 +60,12 @@ export function isRepoRelativePath(path: string): boolean {
   if (path === '' || path.includes('\u0000') || path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path)) return false;
   return !path.split(/[\\/]/).includes('..');
 }
+
+/**
+ * Make `value` inert to {@link replaceContextTokens}: every token-shaped run in it (escaped or not) gets one
+ * more backslash, which the resolver strips again, so the text comes out exactly as typed and never reads a file.
+ * Used on values a person supplied, so only the template's own tokens are ever resolved.
+ */
+export function escapeContextTokens(value: string): string {
+  return value.replace(TOKEN, (raw: string) => `\\${raw}`);
+}

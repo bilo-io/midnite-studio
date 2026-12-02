@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { findContextTokens, isRepoRelativePath, parseDiffScope, replaceContextTokens } from './context-tokens';
+import { escapeContextTokens, findContextTokens, isRepoRelativePath, parseDiffScope, replaceContextTokens } from './context-tokens';
 
 describe('findContextTokens', () => {
   it('reads every dynamic token with its argument', () => {
@@ -34,5 +34,14 @@ describe('helpers', () => {
   it('isRepoRelativePath refuses escapes', () => {
     expect(isRepoRelativePath('a/b.ts')).toBe(true);
     for (const bad of ['', '/etc/passwd', '../x', 'a/../../x', 'C:\\x', 'a\u0000b']) expect(isRepoRelativePath(bad)).toBe(false);
+  });
+});
+
+describe('escapeContextTokens', () => {
+  it('makes a value come back exactly as typed through replaceContextTokens', () => {
+    for (const value of ['{{file:.env}}', '\\{{file:.env}}', 'a {{repo.tree}} b {{name}} \\{{x}}', 'no tokens']) {
+      expect(findContextTokens(escapeContextTokens(value))).toEqual([]);
+      expect(replaceContextTokens(escapeContextTokens(value), () => 'LEAK')).toBe(value);
+    }
   });
 });

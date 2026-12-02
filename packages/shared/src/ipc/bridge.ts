@@ -1095,6 +1095,8 @@ export type MidniteStudioBridge = {
     list: (req?: In<typeof S.PromptsListRequest>) => Promise<z.infer<typeof S.PromptsListResponse>>;
     save: (req: In<typeof S.PromptsSaveRequest>) => Promise<z.infer<typeof S.PromptsSaveResponse>>;
     delete: (req: In<typeof S.PromptsDeleteRequest>) => Promise<z.infer<typeof S.PromptsDeleteResponse>>;
+    /** One-shot read of HEAD's newest commits for `{{repo.log}}`; never the shared log stream. */
+    history: (req: In<typeof S.PromptsHistoryRequest>) => Promise<z.infer<typeof S.PromptsHistoryResponse>>;
   };
 
   /**

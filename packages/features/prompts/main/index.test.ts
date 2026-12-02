@@ -58,4 +58,19 @@ describe('prompts main', () => {
     expect(store.delete).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledTimes(2);
   });
+
+  it('answers history through the injected reader, and fails cleanly without one or for an unknown repo', async () => {
+    const commit = { sha: 'a'.repeat(40), parents: [], authorName: 'A', authorEmail: 'a@x', authorDate: 1, committerDate: 1, subject: 's', refs: [], coAuthors: [], sessionTrailers: [] };
+    const history = vi.fn(async (repoId: string) => (repoId === 'r1' ? [commit] : null));
+    const ctx = createRecordingContext();
+    promptsMain.register(ctx, { store: fakeStore, history });
+    expect(await ctx.invoke(CHANNELS.promptsHistory, { repoId: 'r1', worktreePath: '/wt', limit: 5 })).toEqual({ ok: true, value: { commits: [commit] } });
+    expect(history).toHaveBeenCalledWith('r1', '/wt', 5);
+    expect(await ctx.invoke(CHANNELS.promptsHistory, { repoId: 'nope' })).toMatchObject({ ok: false, message: 'unknown repository' });
+    expect(history).toHaveBeenLastCalledWith('nope', undefined, 20);
+    expect(await ctx.invoke(CHANNELS.promptsHistory, { limit: 0 })).toMatchObject({ ok: false });
+    const bare = createRecordingContext();
+    promptsMain.register(bare, { store: fakeStore });
+    expect(await bare.invoke(CHANNELS.promptsHistory, { repoId: 'r1' })).toMatchObject({ ok: false, message: 'history is not available' });
+  });
 });
