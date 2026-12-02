@@ -27,8 +27,8 @@ const KIND_LABEL: Record<PromptVariable['kind'], string> = {
   'graph-query': 'Graph',
 };
 
-const FIELD = 'w-full rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-ring';
-const SMALL_BUTTON = 'inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] hover:bg-accent disabled:opacity-50';
+const FIELD = 'rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-ring';
+const SMALL_BUTTON = 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border px-2 py-1 text-[11px] hover:bg-accent disabled:opacity-50';
 
 export function VariablesPanel({
   variables,
@@ -76,7 +76,7 @@ export function VariablesPanel({
           <span className="shrink-0">Variable set</span>
           <select
             aria-label="Variable set"
-            className={`${FIELD} min-w-0`}
+            className={`${FIELD} min-w-0 flex-1`}
             value={selectedSet}
             onChange={(event) => {
               setSelectedSet(event.target.value);
@@ -212,7 +212,7 @@ function VariableRow({
         <div className="flex items-start gap-1">
           <textarea
             aria-label={`Value of ${variable.name}`}
-            className={`${FIELD} min-h-[2rem] resize-y font-mono`}
+            className={`${FIELD} min-h-[2rem] w-full resize-y font-mono`}
             rows={variable.kind === 'literal' ? 2 : 1}
             placeholder={variable.kind === 'literal' ? (variable.default ? `Default: ${variable.default}` : 'Test value') : `Override — empty uses ${variableSource(variable)}`}
             value={value ?? ''}
@@ -235,7 +235,7 @@ function SourceField({ variable, onChange }: { variable: PromptVariable; onChang
       return (
         <input
           aria-label={`Default of ${variable.name}`}
-          className={FIELD}
+          className={`${FIELD} w-full`}
           placeholder="Default value (optional)"
           value={variable.default ?? ''}
           onChange={(e) => {
@@ -248,7 +248,7 @@ function SourceField({ variable, onChange }: { variable: PromptVariable; onChang
       return (
         <input
           aria-label={`Path of ${variable.name}`}
-          className={`${FIELD} font-mono`}
+          className={`${FIELD} w-full font-mono`}
           placeholder="src/path/to/file.ts"
           value={variable.path ?? ''}
           onChange={(e) => {
@@ -261,7 +261,7 @@ function SourceField({ variable, onChange }: { variable: PromptVariable; onChang
       return (
         <select
           aria-label={`Diff scope of ${variable.name}`}
-          className={FIELD}
+          className={`${FIELD} w-full`}
           value={variable.scope}
           onChange={(e) => onChange({ ...variable, scope: e.target.value as PromptGitDiffScope })}
         >
@@ -276,7 +276,7 @@ function SourceField({ variable, onChange }: { variable: PromptVariable; onChang
       return (
         <input
           aria-label={`Graph query of ${variable.name}`}
-          className={FIELD}
+          className={`${FIELD} w-full`}
           placeholder="A node name, e.g. Router"
           value={variable.query}
           onChange={(e) => onChange({ ...variable, query: e.target.value })}
