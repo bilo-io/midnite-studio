@@ -1,6 +1,9 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
+
+import type { FileDiff } from '@midnite/studio-shared';
 
 import type { TokenizerClient } from '../tokenizer/client';
+import type { ComparisonTarget, TargetRunner } from './compare/run';
 
 /**
  * The prompts feature's host port (Phase 110 Theme D): what the Prompt Lab needs from the app around it.
@@ -24,6 +27,13 @@ export type PromptsHost = {
   sendToAgent?: (prompt: PromptHandoff & { repoId: string; worktreePath?: string }) => void;
   /** A tokenizer that counts large prompts off the main thread. Absent: counted inline. */
   createTokenizer?: () => TokenizerClient;
+  /**
+   * The multi-model comparison run (Theme F): the models the app can send to, and the lane that sends. Absent:
+   * the Lab has no Compare action. `useTargets` is a hook.
+   */
+  comparison?: { useTargets: () => ComparisonTarget[]; runner: TargetRunner };
+  /** The app's diff renderer, for comparing two outputs. Absent: a plain built-in line view. */
+  DiffView?: ComponentType<{ diff: FileDiff }>;
 };
 
 const PromptsHostContext = createContext<PromptsHost | null>(null);

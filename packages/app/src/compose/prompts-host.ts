@@ -1,6 +1,19 @@
-import { useChatsStore } from '@midnite/studio-feature-chats/renderer';
-import { createTokenizerClient, type PromptsHost, type TokenizerClient } from '@midnite/studio-feature-prompts/renderer';
-import { useToastStore } from '@midnite/studio-frame';
+import { useMemo } from 'react';
+
+import { useChatEngines, useChatsStore, wireModel, type ChatEngine } from '@midnite/studio-feature-chats/renderer';
+import {
+  createChatsLaneRunner,
+  createTokenizerClient,
+  isHostedOllamaModel,
+  isLoopbackHost,
+  type ComparisonTarget,
+  type PromptsHost,
+  type TargetRunner,
+  type TokenizerClient,
+} from '@midnite/studio-feature-prompts/renderer';
+import { useOllamaStatus } from '@midnite/studio-feature-models/renderer';
+import { bridge, useToastStore } from '@midnite/studio-frame';
+import { DiffView } from '@midnite/studio-frame/diff';
 import type { RepoDescriptor } from '@midnite/studio-shared';
 
 import { startPrimaryAgent } from '../features/terminal/start-primary-agent';
@@ -53,6 +66,31 @@ function checkoutPath(repoId: string, worktreePath: string | undefined): string 
   return repos.find((r) => r.id === repoId)?.path ?? null;
 }
 
+/**
+ * The comparison run's models (Theme F): every chat engine, one row per Ollama model (the local daemon's list,
+ * so a `:cloud` one is marked hosted, and every one is when the daemon itself is remote) and one per agent — its
+ * default model, as the CLI would pick it. A custom agent runs under its own model, like everywhere else.
+ */
+export function comparisonTargets(engines: readonly ChatEngine[], ollamaHost = ''): ComparisonTarget[] {
+  const remoteOllama = !isLoopbackHost(ollamaHost);
+  return engines.flatMap((engine): ComparisonTarget[] => {
+    const wire = engine.profile ? { engine: engine.profile.baseAgentId, agentProfileId: engine.profile.id } : { engine: engine.id, agentProfileId: null };
+    const base = { ...wire, kind: engine.kind, available: engine.available, ...(engine.reason ? { reason: engine.reason } : {}) };
+    if (engine.kind === 'ollama') {
+      if (engine.models.length === 0) return [{ ...base, id: `${engine.id}`, label: engine.label, model: null, hosted: remoteOllama }];
+      return engine.models.map((m) => ({ ...base, id: `${engine.id}:${m.id}`, label: m.label, model: m.id, hosted: remoteOllama || isHostedOllamaModel(m.id) }));
+    }
+    return [{ ...base, id: engine.profile ? `profile:${engine.id}` : engine.id, label: engine.label, model: wireModel(engine, null), hosted: true }];
+  });
+}
+
+/** The chats lane, resolved per run so a test or a bridge-less window reports an error instead of crashing. */
+const chatsLaneRunner: TargetRunner = (target, prompt, opts) => {
+  const b = bridge();
+  if (!b) return Promise.resolve({ status: 'error', error: 'Models can only be run inside the app.' });
+  return createChatsLaneRunner(b.chats)(target, prompt, opts);
+};
+
 export const STUDIO_PROMPTS_HOST: PromptsHost = {
   useActiveRepo: () => {
     const active = useActiveWorktree();
@@ -78,4 +116,13 @@ export const STUDIO_PROMPTS_HOST: PromptsHost = {
     startPrimaryAgent({ repoId, cwd, title: `Prompt: ${title}`, prompt: text });
   },
   createTokenizer: lazyWorkerTokenizer,
+  comparison: {
+    useTargets: () => {
+      const { engines } = useChatEngines();
+      const host = useOllamaStatus().data?.host ?? '';
+      return useMemo(() => comparisonTargets(engines, host), [engines, host]);
+    },
+    runner: chatsLaneRunner,
+  },
+  DiffView,
 };

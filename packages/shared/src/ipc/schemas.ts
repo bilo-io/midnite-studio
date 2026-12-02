@@ -4470,6 +4470,11 @@ export const ChatsCreateRequest = z.object({
   model: z.string().min(1).max(200).nullable().default(null),
   mode: ChatModeSchema.default(DEFAULT_CHAT_MODE),
   repoId: z.string().min(1).nullable().default(null),
+  /**
+   * A throwaway chat (Phase 110 Theme F, the Prompt Lab's comparison run): kept in memory only, never listed or
+   * announced, and removed by main as soon as its turn ends.
+   */
+  ephemeral: z.boolean().optional(),
 });
 export const ChatsCreateResponse = GitOpResultOf(z.object({ chat: ChatSchema }));
 export const ChatsUpdateRequest = z.object({

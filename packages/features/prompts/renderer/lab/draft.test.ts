@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PROMPT_LIMITS, type PromptTemplate } from '@midnite/studio-shared';
+import { PROMPT_LIMITS, type PromptRunBookmark, type PromptTemplate } from '@midnite/studio-shared';
 
 import {
   blankTemplate,
@@ -14,6 +14,7 @@ import {
   toMarkdown,
   uniqueId,
   validateDraft,
+  withBookmark,
 } from './draft';
 
 const template = (over: Partial<PromptTemplate> = {}): PromptTemplate => ({ ...blankTemplate('review'), title: 'Review', ...over });
@@ -84,5 +85,32 @@ describe('output', () => {
     expect(md).toContain('## Assembled prompt');
     expect(md.endsWith('\n')).toBe(true);
     expect(markdownFileName({ id: 'review' })).toBe('review.md');
+  });
+});
+
+describe('withBookmark', () => {
+  const mark = (id: string, output = 'ok'): PromptRunBookmark => ({
+    id, at: '2026-12-02T10:00:00.000Z', engine: 'ollama', model: 'llama3', label: 'llama3', output, note: '', ttftMs: 1, totalMs: 2, estimatedTokens: 1, reportedTokens: null,
+  });
+
+  it('appends newest last and keeps at most the cap', () => {
+    let t = template();
+    for (let i = 0; i < PROMPT_LIMITS.history + 3; i++) t = withBookmark(t, mark(`b${i}`));
+    expect(t.history).toHaveLength(PROMPT_LIMITS.history);
+    expect(t.history?.at(-1)?.id).toBe(`b${PROMPT_LIMITS.history + 2}`);
+    expect(validateDraft(t).ok).toBe(true);
+  });
+
+  it('drops the oldest while the saved file would pass the size cap', () => {
+    let t = template({ systemPrompt: '語'.repeat(190_000), userTemplate: '語'.repeat(100_000) });
+    for (let i = 0; i < 10; i++) t = withBookmark(t, mark(`b${i}`, '語'.repeat(PROMPT_LIMITS.historyOutputLength)));
+    const bytes = new TextEncoder().encode(JSON.stringify(t, null, 2)).length;
+    expect(bytes).toBeLessThanOrEqual(PROMPT_LIMITS.fileBytes);
+    expect(t.history!.length).toBeLessThan(10);
+    expect(t.history!.at(-1)!.id).toBe('b9');
+  });
+
+  it('leaves the history out of a duplicate', () => {
+    expect(duplicateTemplate(withBookmark(template(), mark('b')), 'copy').history).toBeUndefined();
   });
 });
