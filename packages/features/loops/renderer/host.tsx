@@ -20,6 +20,7 @@ import type {
   LoopModel,
   LoopRunOptions,
   LoopSchedule,
+  LoopStopOn,
   RepoDescriptor,
   SessionActivity,
   SuiteAppId,
@@ -80,6 +81,11 @@ export type LoopsState = {
    */
   loopVerifySuite: Record<string, string | null>;
   setLoopVerifySuite: (loopId: string, suiteId: string | null) => void;
+  /** Phase 94 Theme C: the driver's per-loop limits — 0 / absent is unbounded, absent stop-on is `'never'`. */
+  loopMaxIterations: Record<string, number>;
+  setLoopMaxIterations: (loopId: string, max: number) => void;
+  loopStopOn: Record<string, LoopStopOn>;
+  setLoopStopOn: (loopId: string, stopOn: LoopStopOn) => void;
   loopExtras: Record<string, string>;
   setLoopExtras: (loopId: string, text: string) => void;
   loopEnabled: Record<string, boolean>;

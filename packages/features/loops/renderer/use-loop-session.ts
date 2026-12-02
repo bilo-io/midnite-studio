@@ -7,11 +7,13 @@ import {
   type LoopEffort,
   type LoopModel,
   type LoopSchedule,
+  type LoopStopOn,
   type SecurityFinding,
 } from '@midnite/studio-shared';
 import { useCallback } from 'react';
 
 import { useLoopsHost } from './host';
+import { armLoopDriver } from './use-loop-driver';
 import { recordLoopStart } from './use-loop-runs';
 
 export type LoopSessionControls = {
@@ -21,6 +23,11 @@ export type LoopSessionControls = {
   fixFinding: (
     finding: Pick<SecurityFinding, 'fingerprint' | 'severity' | 'title' | 'detail' | 'evidence'>,
   ) => void;
+  /**
+   * Phase 94 Theme C: hand this loop to main's driver. Each iteration runs the
+   * line once (no `/loop` — the driver is the loop now) in a fresh session.
+   */
+  arm: (limits: { maxIterations: number; stopOn: LoopStopOn }) => void;
 };
 
 /**
@@ -208,7 +215,63 @@ export function useLoopSession(
     [repoId, cwd, agentId, agentProfileId, model, effort, command, loop, host],
   );
 
-  return { start, fixFinding };
+  const arm = useCallback(
+    ({ maxIterations, stopOn }: { maxIterations: number; stopOn: LoopStopOn }) => {
+      if (!repoId || !cwd) return;
+      const composedPrompt = composeLoopPrompt(basePrompt, loop, {
+        modifierIds: checkedModifierIds,
+        choiceIds,
+        // The prose stays even though main now enforces the window: it tells the agent why it was stopped.
+        schedule,
+        extras,
+        ...(skills !== undefined ? { skills } : {}),
+        ...(reviewUsers !== undefined ? { reviewUsers } : {}),
+        ...(autoRotatePercent !== undefined ? { autoRotatePercent } : {}),
+        repeat: false,
+      });
+      const modelArgs = agentProfileId ? [] : loopModelArgs(agentId, model);
+      const effortArgs = agentProfileId ? [] : loopEffortArgs(agentId, effort);
+      void armLoopDriver({
+        loopId: loop.id,
+        repoId,
+        cwd,
+        title: loop.label,
+        composedPrompt,
+        checkedModifierIds,
+        agentId,
+        command,
+        extraArgs: [...modelArgs, ...effortArgs],
+        ...(agentProfileId === undefined ? {} : { agentProfileId }),
+        ...(modelArgs.length > 0 ? { model } : {}),
+        ...launchLabel(modelArgs, model, effortArgs, effort),
+        ...(loop.verifiable && verifySuiteId ? { verifySuiteId } : {}),
+        schedule,
+        maxIterations,
+        stopOn,
+      });
+    },
+    [
+      repoId,
+      cwd,
+      basePrompt,
+      loop,
+      checkedModifierIds,
+      choiceIds,
+      schedule,
+      extras,
+      skills,
+      reviewUsers,
+      autoRotatePercent,
+      agentProfileId,
+      agentId,
+      model,
+      effort,
+      command,
+      verifySuiteId,
+    ],
+  );
+
+  return { start, fixFinding, arm };
 }
 
 /** The model and effort ids the row label shows — only those that actually went out as flags. */

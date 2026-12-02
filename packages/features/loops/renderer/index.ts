@@ -33,6 +33,8 @@ export {
 export { loopIcon } from './loop-icons';
 export { useAllLoopStatuses, useLoopStatus, type LoopStatus } from './loop-status';
 export { useLoopAttention } from './use-loop-attention';
+export { armLoopDriver, disarmLoopDriver, useLoopDriverHost, useLoopDriverState } from './use-loop-driver';
+export { LoopDriverControls, loopDriverSummary } from './loop-driver-controls';
 export { loopLabel, useActiveLoopSpectrum, useAllLoops } from './use-all-loops';
 export { loopsPanelElement } from './loops-panel-element';
 export { recordLoopStart, recordLoopStop, useLoopRuns } from './use-loop-runs';
