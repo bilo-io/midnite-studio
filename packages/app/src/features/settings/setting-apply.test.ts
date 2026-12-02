@@ -1,4 +1,4 @@
-import { NAV_VISIBILITY_SETTING_VIEWS } from '@midnite/studio-shared';
+import { COMPANION_SETTING_KEYS, NAV_VISIBILITY_SETTING_VIEWS } from '@midnite/studio-shared';
 import { resetSettingUndoForTest, SETTING_UNDO_WINDOW_MS } from '@midnite/studio-frame';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +6,7 @@ import { undoLastCompanionSetting } from '@midnite/studio-feature-companion/rend
 
 import { useUiStore } from '../../store/ui-store';
 import '../../../test-support/install-companion-host';
+import { settingSpecFor } from './setting-registry';
 import { applySetting, applySettings, lastSettingChange, previewSetting, undoLastSetting } from './setting-apply';
 
 const [view] = NAV_VISIBILITY_SETTING_VIEWS[0]!;
@@ -152,5 +153,11 @@ describe('applySetting (Phase 114 Theme B)', () => {
     applySetting({ key: 'companionMusicOffer', value: false }, 'mcp');
     expect(undoLastSetting()).toMatchObject({ ok: true, keys: ['companionMusicOffer'], source: 'mcp' });
     expect(useUiStore.getState().companionMusicOffer).toBe(true);
+  });
+
+  it('every Phase 109 companion key resolves to a companion-storage spec, so the page can move onto applySetting', () => {
+    for (const key of COMPANION_SETTING_KEYS) {
+      expect(settingSpecFor(key)?.storage, key).toBe('companion');
+    }
   });
 });
