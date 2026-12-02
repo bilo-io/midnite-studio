@@ -6,6 +6,12 @@ import {
   GAME_PLACEABLE_ASSET_KINDS,
   prefabFromObjects,
   scatterOps,
+  diffLevels,
+  addPin,
+  removePin,
+  setPinResolved,
+  visiblePins,
+  type LevelNotes,
   type GameLevel,
   type GamePrefab,
   validateLevel,
@@ -124,7 +130,10 @@ export type GameMcpTools = {
     | 'game_prefab_list'
     | 'game_prefab_save'
     | 'game_level_scatter'
-    | 'game_terrain_height']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
+    | 'game_terrain_height'
+    | 'game_level_history'
+    | 'game_level_diff'
+    | 'game_level_pins']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
 };
 
 export { GAME_STATE_TIMEOUT_MS } from './game-state';
@@ -572,6 +581,47 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
       const found = await need(game);
       const prefab: GamePrefab = prefabFromObjects(name, dimension, objects, description);
       return unwrapLevel(await deps.service.levels.prefabs.set(found.gameId, prefab));
+    },
+
+    async game_level_history({ game, scene, limit, before }) {
+      const found = await need(game);
+      return unwrapLevel(await deps.service.levels.history({ gameId: found.gameId, scene, ...(limit === undefined ? {} : { limit }), ...(before === undefined ? {} : { before }) }));
+    },
+
+    async game_level_diff({ game, scene, from, to }) {
+      const found = await need(game);
+      let source: 'editor' | 'file' | undefined;
+      const side = async (ref: string): Promise<unknown> => {
+        if (ref === 'current') {
+          const read = unwrapLevel(await readLevelForTool(deps.service, found.gameId, scene));
+          source = read.source;
+          return read.level;
+        }
+        if (ref === 'saved') return unwrapLevel(await deps.service.levels.get(found.gameId, scene)).level;
+        const at = unwrapLevel(await deps.service.levels.at(found.gameId, scene, ref));
+        if (at.level === null) throw new McpToolError('error', `The level at ${ref} is not valid JSON.`);
+        return at.level;
+      };
+      const a = await side(from);
+      const b = await side(to);
+      const { summary, objects, tiles, layers, properties, links } = diffLevels(a, b);
+      return { from, to, ...(source ? { source } : {}), summary, objects, tiles, layers, properties, links };
+    },
+
+    async game_level_pins({ game, scene, showResolved, add, resolve, unresolve, remove }) {
+      const found = await need(game);
+      const read = unwrapLevel(await deps.service.levels.notes(found.gameId, scene)).notes;
+      const writing = Boolean(add || resolve || unresolve || remove);
+      if (!writing) return { pins: visiblePins(read, showResolved) };
+      let notes: LevelNotes = read;
+      for (const p of add ?? []) {
+        notes = addPin(notes, { id: crypto.randomUUID().slice(0, 8), x: p.x, y: p.y, text: p.text, author: '', createdAt: new Date().toISOString(), ...(p.objectId === undefined ? {} : { objectId: p.objectId }) });
+      }
+      for (const id of resolve ?? []) notes = setPinResolved(notes, id, true);
+      for (const id of unresolve ?? []) notes = setPinResolved(notes, id, false);
+      for (const id of remove ?? []) notes = removePin(notes, id);
+      const written = unwrapLevel(await deps.service.levels.setNotes({ gameId: found.gameId, scene, notes, summary: 'Agent pins' }));
+      return { pins: visiblePins(notes, showResolved), sha: written.sha };
     },
 
     async game_level_scatter({ game, scene, area, options, layer, snap, label, save, select }) {

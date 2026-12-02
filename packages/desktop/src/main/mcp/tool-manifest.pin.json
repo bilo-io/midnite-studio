@@ -1,5 +1,5 @@
 {
-  "hash": "3e011aa7b574b3030a55a4be364dd366f8a33c8a6d058e189f606d9001612e39",
+  "hash": "169eb6dc917373d2214ee185c6cc825f7a056a7791e8f646c0c23f0c030ec7bd",
   "tools": {
     "repo.list": "c2254fa779e5cb87",
     "repo.resolve": "b39c228fe331d5d8",
@@ -94,6 +94,9 @@
     "game_prefab_save": "9448abf47edd4ba1",
     "game_level_scatter": "be34bd00127f7cad",
     "game_terrain_height": "a6529e52a0c859bf",
+    "game_level_history": "4a2b9c0b22c4205c",
+    "game_level_diff": "aba467c40e3f2d21",
+    "game_level_pins": "b8b4e759e39f8989",
     "game_doctor_fix": "f91519619043a599",
     "terrain_list": "4a01b835d44535a3",
     "terrain_open": "a4eb168d956b7c63",

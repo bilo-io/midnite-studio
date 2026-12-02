@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { GameLevelDiffInputSchema, GameLevelPinsInputSchema, ok, parseLevelNotes, type GameSummary, type LevelNotes } from '@midnite/studio-shared';
+
+import { createGameMcpTools, type GameMcpDeps } from './game-mcp';
+
+// vitest: game_level_history, game_level_diff and game_level_pins over a fake service — nothing real is touched.
+const game = { gameId: 'g1', path: '/games/g1', name: 'g1' } as GameSummary;
+const obj = (id: number, x: number) => ({ id, name: `o${id}`, type: 'crate', x, y: 0, width: 16, height: 16 });
+const map = (objects: unknown[]) => ({
+  type: 'map', infinite: false, orientation: 'orthogonal', width: 10, height: 10, tilewidth: 16, tileheight: 16, nextobjectid: 10, tilesets: [],
+  layers: [{ id: 1, name: 'Entities', type: 'objectgroup', objects }],
+});
+
+function make(opts: { editor?: unknown; notes?: LevelNotes } = {}) {
+  let notes = opts.notes ?? parseLevelNotes(null);
+  const setNotes = vi.fn(async (req: { notes: LevelNotes }) => {
+    notes = req.notes;
+    return ok({ sha: 'nsha' });
+  });
+  const history = vi.fn(async () => ok({ commits: [{ sha: 'abc1234', author: 'a', email: 'a@b.c', date: '2026-12-01T00:00:00Z', subject: 'Edit' }], more: false }));
+  const service = {
+    resolve: async () => game,
+    levels: {
+      get: async () => ok({ level: map([obj(1, 0)]), issues: [], images: [] }),
+      at: async () => ok({ sha: 'abc1234', level: map([obj(1, 0), obj(2, 5)]), issues: [] }),
+      history,
+      notes: async () => ok({ notes }),
+      setNotes,
+    },
+    levelEditor: {
+      request: async () => (opts.editor ? ok({ handled: true as const, value: { level: opts.editor, dirty: true } }) : ok({ handled: false as const, reason: 'not-open' as const })),
+    },
+  };
+  return { tools: createGameMcpTools({ service: service as never, webContents: () => null } as GameMcpDeps), setNotes, history };
+}
+
+describe('game_level_history', () => {
+  it('lists commits', async () => {
+    const { tools, history } = make();
+    expect((await tools.game_level_history({ game: 'g1', scene: 'level', limit: 5 })).commits).toHaveLength(1);
+    expect(history).toHaveBeenCalledWith({ gameId: 'g1', scene: 'level', limit: 5 });
+  });
+});
+
+describe('game_level_diff', () => {
+  const input = (from: string, to?: string) => GameLevelDiffInputSchema.parse({ game: 'g1', scene: 'level', from, ...(to ? { to } : {}) });
+
+  it('H1: from saved with the editor open diffs against the unsaved state', async () => {
+    const { tools } = make({ editor: map([obj(1, 0), obj(3, 9)]) });
+    const out = await tools.game_level_diff(input('saved'));
+    expect(out.source).toBe('editor');
+    expect(out.objects.added).toHaveLength(1);
+  });
+
+  it('with no editor open, saved against current is no change', async () => {
+    const out = await make().tools.game_level_diff(input('saved'));
+    expect(out).toMatchObject({ source: 'file', summary: 'No changes' });
+  });
+
+  it('diffs a commit against the saved file', async () => {
+    const out = await make().tools.game_level_diff(input('abc1234', 'saved'));
+    expect(out.objects.removed).toHaveLength(1);
+  });
+});
+
+describe('game_level_pins', () => {
+  it('lists pins and hides resolved ones on request', async () => {
+    const notes = parseLevelNotes({ version: 1, pins: [{ id: 'a', x: 1, y: 1, text: 't', author: 'x', createdAt: 'c' }, { id: 'b', x: 2, y: 2, text: 'u', author: 'x', createdAt: 'c', resolved: true }] });
+    const { tools, setNotes } = make({ notes });
+    expect((await tools.game_level_pins(GameLevelPinsInputSchema.parse({ game: 'g1', scene: 'level' }))).pins).toHaveLength(2);
+    expect((await tools.game_level_pins(GameLevelPinsInputSchema.parse({ game: 'g1', scene: 'level', showResolved: false }))).pins).toHaveLength(1);
+    expect(setNotes).not.toHaveBeenCalled();
+  });
+
+  it('adds, resolves and removes in one commit', async () => {
+    const notes = parseLevelNotes({ version: 1, pins: [{ id: 'a', x: 1, y: 1, text: 't', author: 'x', createdAt: 'c' }, { id: 'b', x: 2, y: 2, text: 'u', author: 'x', createdAt: 'c' }] });
+    const { tools, setNotes } = make({ notes });
+    const out = await tools.game_level_pins(GameLevelPinsInputSchema.parse({ game: 'g1', scene: 'level', add: [{ x: 3, y: 3, text: 'new' }], resolve: ['a'], remove: ['b'] }));
+    expect(setNotes).toHaveBeenCalledTimes(1);
+    expect(out.sha).toBe('nsha');
+    expect(out.pins.map((p) => [p.text, p.resolved ?? false])).toEqual([['t', true], ['new', false]]);
+  });
+});

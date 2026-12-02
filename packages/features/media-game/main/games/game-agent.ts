@@ -306,6 +306,9 @@ const ACTION_LABELS: Partial<Record<GameMcpToolId, string>> = {
   game_prefab_list: 'Listed the prefabs',
   game_prefab_save: 'Saved a prefab',
   game_level_scatter: 'Scattered objects',
+  game_level_history: 'Read the level history',
+  game_level_diff: 'Diffed the level',
+  game_level_pins: 'Read or wrote comment pins',
   game_terrain_height: 'Read terrain heights',
 };
 
