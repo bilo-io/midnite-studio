@@ -5140,6 +5140,8 @@ export function buildMockBridge(data: MockFixtures) {
       mirrorBlastRadius: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, exists: false, refs: 0, bytes: 0 } }),
       deleteMirror: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, trashed: 0, selected: 0 } }),
       removeRunner: async () => ({ ok: true as const }),
+      createForgeUser: async ({ username }: { username: string }) => ({ ok: true as const, value: { username, password: 'mock-password', signInUrl: '' } }),
+      remoteRunnerSetup: async () => ({ ok: true as const, value: { instance: '', steps: [] } }),
       drillRun: async () => ({ ok: true as const, value: { results: [] } }),
       storageInspect: async ({ path }: { path: string }) => ({
         ok: true as const,

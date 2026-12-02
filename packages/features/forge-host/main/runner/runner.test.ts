@@ -25,6 +25,15 @@ describe('runner pin and spec', () => {
     expect(JSON.stringify(spec.command)).not.toContain('tok-9f3a');
     expect(RUNNER_LABELS.every((l) => l.startsWith('ubuntu-'))).toBe(true);
   });
+  it('LAN mode mounts the CA read-only-by-path and trusts only it; absent, the spec is unchanged', () => {
+    const plain = runnerRunSpec({ image, root: '/r', forgeUrl: 'http://x/' });
+    const trusted = runnerRunSpec({ image, root: '/r', forgeUrl: 'https://host.docker.internal:3939/', trust: { caCertPath: '/t/ca.pem' } });
+    expect(validateSpec(trusted)).toBeNull();
+    expect(trusted.mounts).toContainEqual({ hostPath: '/t/ca.pem', containerPath: '/etc/midnite-ca/ca.pem' });
+    expect(trusted.env['SSL_CERT_FILE']).toBe('/etc/midnite-ca/ca.pem');
+    expect(plain.env['SSL_CERT_FILE']).toBeUndefined();
+    expect(plain.mounts).toHaveLength(2);
+  });
   it('omits the token for an already-registered runner', () => {
     expect(runnerRunSpec({ image, root: '/r', forgeUrl: 'http://x/' }).env['RUNNER_REGISTRATION_TOKEN']).toBeUndefined();
   });
@@ -50,6 +59,22 @@ describe('forgejo admin api', () => {
       'http://127.0.0.1:3939/api/v1/admin/actions/runners/registration-token',
       'http://127.0.0.1:3939/api/v1/admin/runners/registration-token',
     ]);
+  });
+  it('fetches a registration token scoped to one repository, and refuses a smuggling path', async () => {
+    const urls: string[] = [];
+    const fetch: AdminFetch = async (url) => (urls.push(url), res(200, { token: 'REPO-TOK' }));
+    expect(await api(fetch).repoRegistrationToken('me', 'app')).toEqual({ ok: true, value: 'REPO-TOK' });
+    expect(urls).toEqual(['http://127.0.0.1:3939/api/v1/repos/me/app/actions/runners/registration-token']);
+    expect((await api(fetch).repoRegistrationToken('me/../x', 'app')).ok).toBe(false);
+    expect((await api(async () => res(404, {})).repoRegistrationToken('me', 'gone')).ok).toBe(false);
+  });
+  it('creates a non-admin account that must change its password, and maps a refusal', async () => {
+    let sent: unknown;
+    const ok201: AdminFetch = async (_u, init) => ((sent = JSON.parse(init.body ?? '{}')), res(201, {}));
+    expect((await api(ok201).createUser({ username: 'ada', email: 'a@x.io', password: 'pw' })).ok).toBe(true);
+    expect(sent).toMatchObject({ username: 'ada', must_change_password: true, send_notify: false });
+    expect(sent).not.toHaveProperty('admin');
+    expect((await api(async () => res(422, {})).createUser({ username: 'ada', email: 'a@x.io', password: 'pw' })).ok).toBe(false);
   });
   it('lists runners from either response shape', async () => {
     const list = [{ id: 1, name: 'a', status: 'idle' }, { id: 2, name: 'b', status: 'offline' }, { nope: true }];
@@ -115,6 +140,8 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     listRunners: vi.fn(async () => ({ ok: true as const, value: over.runners ?? [] })),
     deleteRunner: vi.fn(async () => ({ ok: true as const, value: undefined })),
     recentRuns: vi.fn(async () => ({ ok: true as const, value: [] })),
+    repoRegistrationToken: vi.fn(async () => ({ ok: true as const, value: 'repo-token' })),
+    createUser: vi.fn(async () => ({ ok: true as const, value: undefined })),
   };
   let forge = over.forge ?? FORGE_RUNNING;
   const sup = createRunnerSupervisor({

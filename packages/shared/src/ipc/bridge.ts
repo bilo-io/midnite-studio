@@ -68,6 +68,8 @@ import type {
 } from '../health';
 import type {
   ForgeHostDrillResult,
+  ForgeHostCreatedUser,
+  ForgeHostRemoteRunnerSetup,
   StorageCategory,
   StorageVolumeInfo,
   ForgeHostReplayReport,
@@ -184,6 +186,10 @@ export type ForgeHostBridge = {
   storageInspect: (req: { path: string; category?: StorageCategory }) => Promise<GitOpResult<StorageVolumeInfo>>;
   restoreMirror: (req: { key: string; target: { kind: 'url'; url: string } | { kind: 'forgejo' } }) => Promise<GitOpResult<ForgeHostRestoreResult>>;
   replayMetadata: (req: { key: string; targetUrl: string }) => Promise<GitOpResult<ForgeHostReplayReport>>;
+  /** Theme K.5: the admin creates an account for another person (registration stays off). */
+  createForgeUser: (req: { username: string; email: string }) => Promise<GitOpResult<ForgeHostCreatedUser>>;
+  /** Theme K.6: a one-repo runner token and the steps to register a runner on another machine. */
+  remoteRunnerSetup: (req: { owner: string; repo: string }) => Promise<GitOpResult<ForgeHostRemoteRunnerSetup>>;
 };
 
 /** `science`'s `op` union (Science notebooks, Phase 126), one typed method per op. */

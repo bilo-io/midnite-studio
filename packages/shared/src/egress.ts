@@ -131,6 +131,10 @@ export const EGRESS_ENTRIES: readonly EgressHost[] = [
   entry({ host: 'registry-1.docker.io', owner: 'forge-host', sends: 'GET only: the Docker Hub images a workflow job runs in, pulled when a job first needs them', trigger: 'user' }),
   entry({ host: 'auth.docker.io', owner: 'forge-host', sends: 'an anonymous pull token request, no credentials, before a Docker Hub image pull', trigger: 'user' }),
   entry({ host: '127.0.0.1', owner: 'forge-host', sends: 'API requests with the local forge’s token, to the Forgejo container on this Mac; nothing leaves the machine', trigger: 'user' }),
+  // Reaching the forge from other machines (Phase 119 Theme K). Off by default: with the switch off none of these is used.
+  entry({ host: '*.ts.net', owner: 'forge-host', sends: 'API requests with the local forge’s token, to this Mac’s own Tailscale (MagicDNS) name, when “Reachable from other machines” is on', trigger: 'user' }),
+  entry({ host: '*.local', owner: 'forge-host', sends: 'API requests with the local forge’s token, to this Mac’s own .local name over the local-CA TLS, when “Reachable from other machines” is on', trigger: 'user' }),
+  entry({ host: 'acme-v02.api.letsencrypt.org', owner: 'forge-host', sends: 'a certificate request for this Mac’s Tailscale name, made by the Tailscale daemon (not Studio) the first time “tailscale serve” runs', trigger: 'user' }),
   entry({ host: 'api.kraken.com', owner: 'finance', sends: 'read-only balance requests, signed with the Kraken key you added', trigger: 'user' }),
   entry({ host: 'api.alpaca.markets', owner: 'finance', sends: 'read-only account and position requests, with the Alpaca key you added', trigger: 'user' }),
   entry({ host: 'paper-api.alpaca.markets', owner: 'finance', sends: 'read-only paper-account requests, with the Alpaca key you added', trigger: 'user' }),

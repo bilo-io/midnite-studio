@@ -39,7 +39,8 @@ export type ForgejoApiFetch = (
 ) => Promise<ForgejoApiResponse>;
 
 /** Pushes `bare`'s branches and tags to `target`, authenticated with `token`. */
-export type ForgejoPush = (bare: string, target: string, token: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+/** `caCertPath`: LAN mode's local CA, so git verifies the forge's certificate (Theme K.6); absent for the loopback forge. */
+export type ForgejoPush = (bare: string, target: string, token: string, caCertPath?: string) => Promise<{ ok: true } | { ok: false; message: string }>;
 
 export type ForgejoImportOptions = {
   /** The forge's base URL, `http://127.0.0.1:<port>/`. */
@@ -48,6 +49,8 @@ export type ForgejoImportOptions = {
   /** The admin login: a mirror whose owner is this login goes under the user, not an org. */
   adminLogin: string;
   fetch?: ForgejoApiFetch;
+  /** LAN mode: the local CA's file, handed to git for the push. */
+  caCertPath?: string;
   push?: ForgejoPush;
   /**
    * Phase 119 Theme I: sends a mirror's LFS content to the forge (`git lfs push --all`) after the refs went in.
@@ -64,6 +67,7 @@ export type ForgejoLfsPush = (
   target: string,
   token: string,
   maxRepoBytes: number | null,
+  caCertPath?: string,
 ) => Promise<{ ok: true; report: LfsPushReport } | { ok: false; message: string }>;
 
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -78,8 +82,9 @@ export function forgejoPushArgs(target: string): string[] {
 }
 
 /** The environment that hands git the token as a header, without argv or URL. */
-export function forgejoPushEnv(token: string): Record<string, string> {
+export function forgejoPushEnv(token: string, caCertPath?: string): Record<string, string> {
   return {
+    ...(caCertPath ? { GIT_SSL_CAINFO: caCertPath } : {}),
     GIT_CONFIG_COUNT: '1',
     GIT_CONFIG_KEY_0: 'http.extraHeader',
     GIT_CONFIG_VALUE_0: `Authorization: token ${token}`,
@@ -90,21 +95,21 @@ export function forgejoPushEnv(token: string): Record<string, string> {
 const lastLine = (text: string, fallback: string): string => text.trim().split('\n').filter(Boolean).pop()?.trim() ?? fallback;
 
 /** The real push, through the bare mirror's write queue (a refresh of the same mirror waits for it). */
-export const forgejoPushMirror: ForgejoPush = async (bare, target, token) => {
+export const forgejoPushMirror: ForgejoPush = async (bare, target, token, caCertPath) => {
   if (!isSafeRemoteUrl(target)) return { ok: false, message: 'unsafe forge URL' };
-  const result = await writeQueue.run(bare, () => execGit(bare, forgejoPushArgs(target), { write: true, env: forgejoPushEnv(token) }));
+  const result = await writeQueue.run(bare, () => execGit(bare, forgejoPushArgs(target), { write: true, env: forgejoPushEnv(token, caCertPath) }));
   return result.exitCode === 0 ? { ok: true } : { ok: false, message: lastLine(result.stderr, 'git push failed.') };
 };
 
 /** The real LFS push: skipped (nothing to send) for a repo without `filter=lfs`; needs `git-lfs` otherwise. */
-export const forgejoLfsPushMirror: ForgejoLfsPush = async (bare, target, token, maxRepoBytes) => {
+export const forgejoLfsPushMirror: ForgejoLfsPush = async (bare, target, token, maxRepoBytes, caCertPath) => {
   if (!(await lfsUsesLfs(bare))) return { ok: true, report: { pushed: 0, missing: [] } };
   if (!(await lfsAvailable(bare)))
     return {
       ok: false,
       message: 'this repo uses Git LFS but git-lfs is not installed (brew install git-lfs)',
     };
-  const pushed = await lfsPushAll(bare, target, { env: forgejoPushEnv(token), maxRepoBytes });
+  const pushed = await lfsPushAll(bare, target, { env: forgejoPushEnv(token, caCertPath), maxRepoBytes });
   if (!pushed.ok) return { ok: false, message: pushed.message };
   return { ok: true, report: pushed.report ?? { pushed: 0, missing: [] } };
 };
@@ -165,7 +170,7 @@ export async function importMirrorToForgejo(options: ForgejoImportOneOptions): P
     } else if (existing.status !== 200) return refused(`Reading ${repo.owner}/${repo.repo}`, existing);
 
     const target = `${base}${repo.owner}/${repo.repo}.git`;
-    const pushed = await (options.push ?? forgejoPushMirror)(bare, target, token);
+    const pushed = await (options.push ?? forgejoPushMirror)(bare, target, token, options.caCertPath);
     if (!pushed.ok) return fail(`Pushing to the forge failed: ${pushed.message}`);
 
     const branch = options.defaultBranch === undefined ? await mirrorDefaultBranch(bare) : options.defaultBranch;
@@ -179,6 +184,7 @@ export async function importMirrorToForgejo(options: ForgejoImportOneOptions): P
       target,
       token,
       options.lfsMaxRepoBytes ?? null,
+      options.caCertPath,
     );
     if (!lfs.ok) return fail(`Refs imported, but the LFS push failed: ${lfs.message}`);
     if (lfs.report.missing.length > 0)
@@ -196,7 +202,7 @@ export type ForgejoImportMirrorsOptions = {
   /** Import only these mirror keys; every selected repo when absent. */
   keys?: readonly string[];
   /** The running forge's URL and the admin token; null when the forge is not running or has no token. */
-  forge: () => Promise<{ forgeUrl: string; token: string } | null>;
+  forge: () => Promise<{ forgeUrl: string; token: string; fetch?: ForgejoApiFetch; caCertPath?: string } | null>;
   adminLogin: string;
   fetch?: ForgejoApiFetch;
   push?: ForgejoPush;
@@ -236,7 +242,8 @@ export async function importMirrorsToForgejo(options: ForgejoImportMirrorsOption
         forgeUrl: forge.forgeUrl,
         token: forge.token,
         adminLogin: options.adminLogin,
-        fetch: options.fetch,
+        fetch: options.fetch ?? forge.fetch,
+        ...(forge.caCertPath ? { caCertPath: forge.caCertPath } : {}),
         push: options.push,
         lfsPush: options.lfsPush,
         lfsMaxRepoBytes: (await options.lfsMaxRepoBytes?.().catch(() => null)) ?? null,

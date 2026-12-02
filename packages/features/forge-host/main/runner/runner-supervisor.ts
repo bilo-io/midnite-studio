@@ -9,6 +9,7 @@ import { DEFAULT_FORGE_PORT, defaultForgeRoot, forgeAccountKey } from '../contai
 import type { ForgeHostVault } from '../container/forgejo-secrets';
 import type { ForgejoStatus } from '../container/forgejo-supervisor';
 import type { ContainerRuntimeKind } from '../container/runtime-detect';
+import type { LocalForgeEndpoint } from '../expose/local-trust';
 import { createForgejoAdminApi, type ForgejoAdminApi } from './forgejo-admin-api';
 import {
   defaultRunnerRoot,
@@ -52,6 +53,11 @@ export type RunnerSupervisorOptions = {
   /** One line per step. Never a token. */
   log?: (line: string) => void;
   onStatus?: (status: RunnerStatus) => void;
+  /**
+   * The forge as this Mac's own clients reach it, read on every call (Theme K.6). Absent or null (the loopback
+   * forge): plain `http://127.0.0.1`, as before. LAN mode returns the HTTPS endpoint with the local CA pinned.
+   */
+  localEndpoint?: () => LocalForgeEndpoint | null;
 };
 
 export interface RunnerSupervisor {
@@ -80,7 +86,12 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
   const image = options.image ?? imageReference(FORGE_IMAGES.runner);
   const log = options.log ?? (() => undefined);
   const forgeBase = `http://127.0.0.1:${port}/`;
-  const apiFor = options.adminApi ?? ((token: string) => createForgejoAdminApi({ baseUrl: forgeBase, token }));
+  const apiFor =
+    options.adminApi ??
+    ((token: string) => {
+      const local = options.localEndpoint?.() ?? null;
+      return createForgejoAdminApi(local ? { baseUrl: local.baseUrl, token, fetch: local.fetch } : { baseUrl: forgeBase, token });
+    });
 
   let status: RunnerStatus = { state: 'idle', message: null };
   let runtime: ContainerRuntime | null = null;
@@ -147,13 +158,20 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       registrationToken = token.value;
     }
 
+    const local = options.localEndpoint?.() ?? null;
     log(`forge-host: pulling ${image}`);
     const pulled = await rt.pull(image);
     if (!pulled.ok) return fail(pulled.kind === 'error' ? pulled.message : 'pull failed');
     const cleared = await rt.remove(RUNNER_CONTAINER_NAME);
     if (!cleared.ok) return fail(cleared.kind === 'error' ? cleared.message : 'remove failed');
     const ran = await rt.run(
-      runnerRunSpec({ image, root, forgeUrl: runnerForgeUrl(port), ...(registrationToken ? { registrationToken } : {}) }),
+      runnerRunSpec({
+        image,
+        root,
+        forgeUrl: local ? local.runnerUrl : runnerForgeUrl(port),
+        ...(registrationToken ? { registrationToken } : {}),
+        ...(local ? { trust: { caCertPath: local.caCertPath } } : {}),
+      }),
     );
     if (!ran.ok) return fail(ran.kind === 'error' ? ran.message : 'run failed');
     log('forge-host: runner started');

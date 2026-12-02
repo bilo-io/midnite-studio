@@ -163,6 +163,25 @@ describe('forgeHostMain — the local forge (Theme B)', () => {
     };
   }
 
+  it('serves the exposure rows only when the port reports exposure (Theme K)', async () => {
+    const off = await mount({ forge: forgePort() })({ op: 'status' });
+    expect(ForgeHostStatusSchema.parse(off.value).exposure).toBeUndefined();
+    const exposure = { mode: 'lan' as const, url: 'https://m.local:3939/', sshUrl: null, advice: ['2fa'] };
+    const on = await mount({ forge: forgePort({ exposure: async () => exposure }) })({ op: 'status' });
+    expect(ForgeHostStatusSchema.parse(on.value).exposure).toEqual(exposure);
+  });
+
+  it('createForgeUser and remoteRunnerSetup reach the port, validated; a bad username never does', async () => {
+    const createUser = vi.fn(async (username: string) => ({ ok: true as const, value: { username, password: 'pw', signInUrl: 'u' } }));
+    const remoteRunnerSetup = vi.fn(async () => ({ ok: true as const, value: { instance: 'u', steps: ['s'] } }));
+    const call = mount({ forge: forgePort({ createUser, remoteRunnerSetup }) });
+    expect((await call({ op: 'createForgeUser', username: 'ada', email: 'a@x.io' })).ok).toBe(true);
+    expect(createUser).toHaveBeenCalledWith('ada', 'a@x.io');
+    expect((await call({ op: 'createForgeUser', username: '../x', email: 'a@x.io' })).ok).toBe(false);
+    expect((await call({ op: 'remoteRunnerSetup', owner: 'me', repo: 'app' })).ok).toBe(true);
+    expect(remoteRunnerSetup).toHaveBeenCalledWith('me', 'app');
+  });
+
   it('serves the runtime and forge rows from the port, schema-valid', async () => {
     const call = mount({ forge: forgePort() });
     const res = await call({ op: 'status' });

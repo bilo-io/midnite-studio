@@ -134,6 +134,8 @@ export type LanTlsOptions = {
   hostName: string;
   /** The interface address(es) the certificate covers, besides the `.local` name. */
   addresses: readonly string[];
+  /** Further DNS names the certificate covers (`host.docker.internal`, so the local runner container can verify it). */
+  extraNames?: readonly string[];
   now?: () => Date;
 };
 
@@ -194,7 +196,8 @@ export async function lanTlsEnsure(options: LanTlsOptions): Promise<LanTlsMateri
       const existing = new X509Certificate(leaf);
       const renewAt = now().getTime() + LAN_TLS_RENEW_WITHIN_DAYS * DAY_MS;
       const sameNames =
-        existing.checkHost(options.hostName) !== undefined && options.addresses.every((a) => existing.checkIP(a) !== undefined);
+        [options.hostName, ...(options.extraNames ?? [])].every((n) => existing.checkHost(n) !== undefined) &&
+        options.addresses.every((a) => existing.checkIP(a) !== undefined);
       reusable = sameNames && existing.verify(ca.publicKey) && new Date(existing.validTo).getTime() > renewAt;
     } catch {
       reusable = false;
@@ -211,7 +214,7 @@ export async function lanTlsEnsure(options: LanTlsOptions): Promise<LanTlsMateri
       notBefore: new Date(now().getTime() - DAY_MS),
       notAfter: new Date(now().getTime() + LAN_TLS_LEAF_DAYS * DAY_MS),
       ca: false,
-      dnsNames: [options.hostName],
+      dnsNames: [options.hostName, ...(options.extraNames ?? [])],
       addresses: options.addresses,
     });
     await writeKeyFile(keyPath, pemKey(privateKey), 0o644);

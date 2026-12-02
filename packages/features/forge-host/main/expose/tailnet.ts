@@ -67,3 +67,20 @@ export async function tailnetServeOff(exec: ContainerExec, binary: string, https
   const r = await exec(binary, ['serve', `--https=${httpsPort}`, 'off']);
   return succeeded(r) ? ok() : failure(`tailscale serve off failed: ${failureText(r)}`);
 }
+
+/** `tailscale serve --bg --tcp=<port> tcp://127.0.0.1:<target>` — raw TCP on the tailnet, for Git over SSH (Theme K.4). */
+export async function tailnetServeTcp(
+  exec: ContainerExec,
+  binary: string,
+  options: { tcpPort: number; targetPort: number },
+): Promise<GitOpResult> {
+  if (!validPort(options.tcpPort) || !validPort(options.targetPort)) return failure('invalid port');
+  const r = await exec(binary, ['serve', '--bg', `--tcp=${options.tcpPort}`, `tcp://127.0.0.1:${options.targetPort}`]);
+  return succeeded(r) ? ok() : failure(`tailscale serve (ssh) failed: ${failureText(r)}`);
+}
+
+export async function tailnetServeTcpOff(exec: ContainerExec, binary: string, tcpPort: number): Promise<GitOpResult> {
+  if (!validPort(tcpPort)) return failure('invalid port');
+  const r = await exec(binary, ['serve', `--tcp=${tcpPort}`, 'off']);
+  return succeeded(r) ? ok() : failure(`tailscale serve off (ssh) failed: ${failureText(r)}`);
+}

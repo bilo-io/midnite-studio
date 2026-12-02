@@ -26,5 +26,7 @@ export function createForgeHostBridge({ call }: ForgeHostBridgeSlice): ForgeHost
     storageInspect: (req) => call(CHANNELS.forgeHost, { op: 'storageInspect', ...req }),
     restoreMirror: (req) => call(CHANNELS.forgeHost, { op: 'restoreMirror', ...req }),
     replayMetadata: (req) => call(CHANNELS.forgeHost, { op: 'replayMetadata', ...req }),
+    createForgeUser: (req) => call(CHANNELS.forgeHost, { op: 'createForgeUser', ...req }),
+    remoteRunnerSetup: (req) => call(CHANNELS.forgeHost, { op: 'remoteRunnerSetup', ...req }),
   };
 }

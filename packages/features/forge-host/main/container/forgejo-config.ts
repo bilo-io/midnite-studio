@@ -22,6 +22,8 @@ export const FORGE_ADMIN_LOGIN = 'midnite';
 /** The rootless image's data directory and HTTP port. */
 const CONTAINER_DATA = '/var/lib/gitea';
 const CONTAINER_HTTP_PORT = 3000;
+/** The rootless image's built-in SSH server port (Theme K.4). */
+export const CONTAINER_SSH_PORT = 2222;
 
 export function defaultForgeRoot(home: string = homedir()): string {
   return join(home, ...DEFAULT_FORGE_ROOT_SEGMENTS);
@@ -69,9 +71,16 @@ export const FORGEJO_TLS_MOUNT = '/etc/midnite-tls';
  * - `lan`: the forge also publishes on one chosen interface address, and serves HTTPS itself from the
  *   certificate directory (never plain HTTP off the Mac).
  */
-export type ForgejoExposure =
+export type ForgejoExposure = (
   | { kind: 'tailscale'; rootUrl: string; domain: string }
-  | { kind: 'lan'; rootUrl: string; domain: string; address: string; tlsDir: string };
+  | { kind: 'lan'; rootUrl: string; domain: string; address: string; tlsDir: string }
+) & {
+  /**
+   * Git over SSH (Theme K.4): Forgejo's built-in server, on this non-22 host port, published beside HTTPS. Absent
+   * (and always absent when exposure is off) leaves SSH disabled exactly as it was.
+   */
+  ssh?: { hostPort: number };
+};
 
 function exposureEnvironment(exposure: ForgejoExposure): Record<string, string> {
   const env: Record<string, string> = {
@@ -82,6 +91,15 @@ function exposureEnvironment(exposure: ForgejoExposure): Record<string, string> 
     env[key('server', 'PROTOCOL')] = 'https';
     env[key('server', 'CERT_FILE')] = `${FORGEJO_TLS_MOUNT}/server.pem`;
     env[key('server', 'KEY_FILE')] = `${FORGEJO_TLS_MOUNT}/server.key`;
+  }
+  if (exposure.ssh) {
+    // Later keys win over the loopback defaults' DISABLE_SSH / START_SSH_SERVER (spread after them below).
+    env[key('server', 'DISABLE_SSH')] = 'false';
+    env[key('server', 'START_SSH_SERVER')] = 'true';
+    env[key('server', 'SSH_DOMAIN')] = exposure.domain;
+    env[key('server', 'SSH_PORT')] = String(exposure.ssh.hostPort);
+    env[key('server', 'SSH_LISTEN_HOST')] = '0.0.0.0';
+    env[key('server', 'SSH_LISTEN_PORT')] = String(CONTAINER_SSH_PORT);
   }
   return env;
 }
@@ -139,9 +157,11 @@ export function forgejoContainerSpec(options: {
   const { exposure } = options;
   const ports: (PortBinding | ExposedPortBinding)[] = [{ host: '127.0.0.1', hostPort: options.port, containerPort: CONTAINER_HTTP_PORT }];
   const mounts: VolumeMount[] = [{ hostPath: options.root, containerPath: CONTAINER_DATA }];
+  if (exposure?.ssh) ports.push({ host: '127.0.0.1', hostPort: exposure.ssh.hostPort, containerPort: CONTAINER_SSH_PORT });
   if (options.lfsHostPath) mounts.push({ hostPath: options.lfsHostPath, containerPath: `${CONTAINER_DATA}/data/lfs` });
   if (exposure?.kind === 'lan') {
     ports.push({ host: exposure.address, hostPort: options.port, containerPort: CONTAINER_HTTP_PORT, exposed: true });
+    if (exposure.ssh) ports.push({ host: exposure.address, hostPort: exposure.ssh.hostPort, containerPort: CONTAINER_SSH_PORT, exposed: true });
     mounts.push({ hostPath: exposure.tlsDir, containerPath: FORGEJO_TLS_MOUNT });
   }
   return {

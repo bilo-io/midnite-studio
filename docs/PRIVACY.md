@@ -98,6 +98,9 @@ These happen because you started something: a search, a download, a request you 
 | `registry-1.docker.io` | forge-host | GET only: the Docker Hub images a workflow job runs in, pulled when a job first needs them |
 | `auth.docker.io` | forge-host | an anonymous pull token request, no credentials, before a Docker Hub image pull |
 | `127.0.0.1` | forge-host | API requests with the local forge’s token, to the Forgejo container on this Mac; nothing leaves the machine |
+| `*.ts.net` | forge-host | API requests with the local forge’s token, to this Mac’s own Tailscale (MagicDNS) name, when “Reachable from other machines” is on |
+| `*.local` | forge-host | API requests with the local forge’s token, to this Mac’s own .local name over the local-CA TLS, when “Reachable from other machines” is on |
+| `acme-v02.api.letsencrypt.org` | forge-host | a certificate request for this Mac’s Tailscale name, made by the Tailscale daemon (not Studio) the first time “tailscale serve” runs |
 | `api.kraken.com` | finance | read-only balance requests, signed with the Kraken key you added |
 | `api.alpaca.markets` | finance | read-only account and position requests, with the Alpaca key you added |
 | `paper-api.alpaca.markets` | finance | read-only paper-account requests, with the Alpaca key you added |
