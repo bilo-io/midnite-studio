@@ -33,6 +33,7 @@ export { createDefaultCompanionHost, type DefaultCompanionHostOptions } from './
 export { CompanionPanel, CompanionPanelSlot } from './companion-panel';
 export { CompanionBootstrap } from './companion-bootstrap';
 export { setCommandRuntime } from './command-runtime';
+export { inSettingOrder, revealSettingChange } from './settings-reveal';
 export { McpSettingConfirmHost } from './mcp-setting-confirm';
 export { resolveUiAction, useCompanionUiRequests } from './ui-requests';
 export { useCompanionHandoffWatch, useCompanionSpeakerWiring } from './register-flow-ports';

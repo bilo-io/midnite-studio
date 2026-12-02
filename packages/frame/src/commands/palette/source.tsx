@@ -21,6 +21,7 @@ export type PaletteSourceKey =
   | 'commands'
   | 'views'
   | 'settings'
+  | 'setting-values'
   | 'repos'
   | 'worktrees'
   | 'refs'
@@ -33,7 +34,8 @@ export type PaletteSourceKey =
 
 export type PaletteSource = {
   key: PaletteSourceKey;
-  items: () => PaletteItem[];
+  /** `needle` is the typed query, lower-cased and without its mode prefix; most sources ignore it. */
+  items: (needle?: string) => PaletteItem[];
 };
 
 /**
@@ -44,6 +46,8 @@ export const SOURCE_WEIGHTS: Record<PaletteSourceKey, number> = {
   commands: 1.2,
   views: 1.1,
   settings: 1.05,
+  // Generated "Set …" / "Toggle …" rows (Phase 114 Theme F): below views and pages, so a tie goes to those.
+  'setting-values': 0.85,
   repos: 1.0,
   worktrees: 0.95,
   refs: 1.0,

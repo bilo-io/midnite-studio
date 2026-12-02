@@ -42,6 +42,7 @@ import { useUiStore, VIEW_IDS, SETTINGS_PAGES, type ViewId } from '../../store/u
 import { openIssueModal } from '../../store/issue-modal-store';
 import { REPO_ISSUES_SOURCE_ID } from '@midnite/studio-feature-tasks/renderer/state';
 import { useFilesStore } from '../../features/files/files-store';
+import { settingRows } from './setting-rows';
 import type { PaletteItem, PaletteSource } from './source';
 import type { IconComponent } from '../../components/icon-button';
 
@@ -180,6 +181,17 @@ export function createViewsSource(onSelect: () => void): PaletteSource {
 
       return [...viewItems, ...settingsItems];
     },
+  };
+}
+
+/**
+ * Generated "Set …" / "Toggle …" rows from the settings registry (Phase 114 Theme F). Query-aware:
+ * a row appears once the typed query names a setting; see `setting-rows.ts`.
+ */
+export function createSettingsSource(onSelect: () => void): PaletteSource {
+  return {
+    key: 'setting-values',
+    items: (needle) => settingRows(needle ?? '', onSelect),
   };
 }
 

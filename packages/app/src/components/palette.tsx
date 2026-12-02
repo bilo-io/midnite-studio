@@ -26,6 +26,7 @@ import {
   createRefsSource,
   createReposSource,
   createTerminalSource,
+  createSettingsSource,
   createViewsSource,
 } from '../services/palette/providers';
 import { usePaletteStore } from '../store/palette-store';
@@ -116,6 +117,7 @@ export function Palette() {
     // Views & Settings source
     if (mode === 'all' || mode === 'views') {
       list.push(createViewsSource(close));
+      list.push(createSettingsSource(close));
       list.push(createProjectBoardsSource(projectBoards, selectedRepoId, close));
       list.push(createRepoIssuesSource(repoIssues, selectedRepoId, close));
     }
