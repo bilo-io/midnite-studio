@@ -22,6 +22,9 @@ export const PRIVACY_SETTING_SPECS: readonly SettingSpec[] = [
     page: 'privacy',
     value: { kind: 'bool' },
     default: true,
+    // Reading local transcripts again needs a yes; stopping does not.
+    tier: 'confirm',
+    directValues: [false],
     example: 'stop reading Claude and Codex history',
   }),
   defineSetting({
@@ -32,6 +35,9 @@ export const PRIVACY_SETTING_SPECS: readonly SettingSpec[] = [
     page: 'privacy',
     value: { kind: 'bool' },
     default: false,
+    // Letting automatic network back on needs a yes; cutting it off does not.
+    tier: 'confirm',
+    directValues: [true],
     example: 'turn off all automatic network',
   }),
   defineSetting({

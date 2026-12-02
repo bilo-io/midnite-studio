@@ -45,6 +45,7 @@ export { companionPorts, resetCompanionPorts, setCompanionPorts } from './compan
 export {
   applyCompanionSetting,
   applyCompanionSettings,
+  companionSettingHandler,
   lastCompanionSettingChange,
   resetCompanionSettingUndoForTest,
   undoLastCompanionSetting,

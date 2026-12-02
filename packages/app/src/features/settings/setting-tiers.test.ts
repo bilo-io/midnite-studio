@@ -40,6 +40,8 @@ const NEVER = [
   'allowForceWithLease',
   'forgeWritesEnabled',
   'launchAndRunEnabled',
+  // Security overrides only the page grants (Phase 114 Theme B review).
+  'browserAllowSiteProceed',
   'automateEnabledByProject',
   'automateCapByProject',
   // Phase 109's own never keys.
@@ -57,6 +59,13 @@ const CONFIRM = [
   'agentBackends',
   'optimizerEnabled',
   'disabledEcosystems',
+  // Security and privacy switches: loosening one needs a yes, tightening is direct (Phase 114 Theme B review).
+  'browserPrivacy',
+  'browserDownloads',
+  'browserClipboardWatch',
+  'readAgentHistory',
+  'egressAllAutomaticOff',
+  'confineNewSessions',
   // Phase 109's own confirm keys.
   'companionSpeakAloud',
   'companionNames',

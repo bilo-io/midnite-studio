@@ -10,6 +10,18 @@ import {
   type CompanionSettingSource,
 } from '@midnite/studio-shared';
 
+import {
+  SETTING_PAGE_COALESCE_MS,
+  SETTING_UNDO_WINDOW_MS,
+  commitSettingChanges,
+  lastSettingChange,
+  previewSettingChange,
+  resetSettingUndoForTest,
+  undoLastSettingChange,
+  type SettingEngineEnv,
+  type SettingKeyHandler,
+} from '@midnite/studio-frame';
+
 import { useUiStore, type UiState } from './ext';
 import { setCompanionVolume as applyLiveVolume } from './audio/context';
 
@@ -43,14 +55,14 @@ import { setCompanionVolume as applyLiveVolume } from './audio/context';
  */
 
 /** How long "undo that" can reach back (Decision 9: one step, sixty seconds). */
-export const COMPANION_UNDO_WINDOW_MS = 60_000;
+export const COMPANION_UNDO_WINDOW_MS = SETTING_UNDO_WINDOW_MS;
 
 /**
  * Page changes to the same key this close together are one undo step: a
  * slider drag or a sentence typed into Personality is a single change to the
  * person making it, not one per `onChange`.
  */
-export const COMPANION_PAGE_COALESCE_MS = 5_000;
+export const COMPANION_PAGE_COALESCE_MS = SETTING_PAGE_COALESCE_MS;
 
 export type CompanionSettingChange = {
   key: CompanionSettingKey;
@@ -120,10 +132,8 @@ export type CompanionUndoResult =
   that the store is the host's to supply.
 */
 type CompanionSettingsState = Pick<UiState, keyof CompanionSettings>;
+type CompanionDraft = CompanionSettingsState & Pick<UiState, 'screensaverLocked'>;
 
-let lastChange: CompanionLastChange | null = null;
-
-const LOCKED_MESSAGE = 'The screen is locked — unlock it first.';
 const PROFILE_ONLY_MESSAGE = 'Profiles switch as a whole — say “switch to” and the profile’s name.';
 
 const isSettingKey = (key: unknown): key is CompanionSettingKey =>
@@ -149,24 +159,17 @@ function patchFor(
   return { [key]: value } as Partial<CompanionSettingsState>;
 }
 
-const sameValue = (a: unknown, b: unknown): boolean =>
-  Object.is(a, b) || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
-
 function refuse(key: CompanionSettingKey, reason: CompanionSettingRefusal, message: string): CompanionSettingRefused {
   return { ok: false, key, reason, message };
 }
 
-/** Every check, no write. `state` is passed so a batch can evaluate its second change against its first. */
+/** Every check bar the lock (the engine makes that one), no write. */
 function evaluate(
   change: CompanionSettingChange,
   source: CompanionSettingSource,
-  state: CompanionSettingsState & Pick<UiState, 'screensaverLocked'>,
+  state: CompanionSettingsState,
 ): CompanionSettingResult {
   const { key } = change;
-  if (!isSettingKey(key)) {
-    return refuse(key, 'invalid', "That isn't a setting I know.");
-  }
-  if (state.screensaverLocked) return refuse(key, 'locked', LOCKED_MESSAGE);
   if (key === 'companionActiveProfile' && change.profile !== true) {
     return refuse(key, 'invalid', PROFILE_ONLY_MESSAGE);
   }
@@ -204,48 +207,64 @@ function evaluate(
   return { ok: true, key, previous, next, tier, ...(guard.effect ? { effect: guard.effect } : {}) };
 }
 
+/**
+ * The `companion` storage adapter (Phase 114 Theme B): Phase 109's rules for one
+ * key, handed to the frame's engine — by this file's wrappers, and by the app's
+ * `applySetting` for every `companion`-storage spec. `palette` reaches the
+ * guards as a non-page source, exactly like voice.
+ */
+export function companionSettingHandler<S extends CompanionSettingsState>(key: CompanionSettingKey): SettingKeyHandler<S> {
+  return {
+    evaluate: (change, source, draft) =>
+      evaluate(change as CompanionSettingChange, source === 'palette' ? 'voice' : source, draft),
+    read: (state) => readCompanionSetting(state, key),
+    patch: (state, value) => patchFor(state, key, value) as Partial<S>,
+    readBack: (value) => companionSettingSpec(key).readBack(value as never),
+    ...(key === 'companionVolume'
+      ? {
+          // The live master gain is not a store subscriber; the page used to be the
+          // only thing that told it, which a spoken "volume 50" would bypass.
+          afterWrite: (value: unknown) => {
+            if (typeof value === 'number') applyLiveVolume(value);
+          },
+        }
+      : {}),
+  };
+}
+
+const ENV: SettingEngineEnv<CompanionDraft> = {
+  store: {
+    getState: () => useUiStore.getState(),
+    setState: (patch) => useUiStore.setState(patch),
+  },
+  isLocked: (state) => state.screensaverLocked,
+  resolve: (change) =>
+    isSettingKey(change.key)
+      ? companionSettingHandler<CompanionDraft>(change.key)
+      : refuse(change.key as CompanionSettingKey, 'invalid', "That isn't a setting I know."),
+};
+
 /** What {@link applyCompanionSetting} would do, without doing it. */
 export function previewCompanionSetting(
   change: CompanionSettingChange,
   source: CompanionSettingSource,
 ): CompanionSettingResult {
-  return evaluate(change, source, useUiStore.getState());
+  return previewSettingChange(change, source, ENV) as CompanionSettingResult;
 }
 
 /**
  * Apply several changes as **one** change: all are checked first, against the
  * state each earlier one leaves, and nothing is written unless every one
  * passes. They share one undo slot, so "undo that" restores them together.
+ *
+ * A wrapper over the frame's setter engine since Phase 114 Theme B — the same
+ * engine and undo slot the app's `applySetting` writes through.
  */
 export function applyCompanionSettings(
   changes: readonly CompanionSettingChange[],
   source: CompanionSettingSource,
 ): CompanionSettingsBatchResult {
-  const state = useUiStore.getState();
-  let draft: CompanionSettingsState & Pick<UiState, 'screensaverLocked'> = state;
-  let patch: Partial<CompanionSettingsState> = {};
-  const results: CompanionSettingApplied[] = [];
-
-  for (const change of changes) {
-    const result = evaluate(change, source, draft);
-    if (!result.ok) return result;
-    const step = patchFor(draft, result.key, result.next);
-    draft = { ...draft, ...step };
-    patch = { ...patch, ...step };
-    results.push(result);
-  }
-
-  const changed = results.filter((result) => !sameValue(result.previous, result.next));
-  if (changed.length === 0) return { ok: true, results };
-
-  useUiStore.setState(patch);
-  if ('companionVolume' in patch && typeof patch.companionVolume === 'number') {
-    // The live master gain is not a store subscriber; the page used to be the
-    // only thing that told it, which a spoken "volume 50" would bypass.
-    applyLiveVolume(patch.companionVolume);
-  }
-  recordChange(changed, source);
-  return { ok: true, results };
+  return commitSettingChanges(changes, source, ENV) as CompanionSettingsBatchResult;
 }
 
 /**
@@ -261,60 +280,25 @@ export function applyCompanionSetting(
   return result.ok ? (result.results[0] as CompanionSettingApplied) : result;
 }
 
-function recordChange(results: readonly CompanionSettingApplied[], source: CompanionSettingSource): void {
-  const now = Date.now();
-  const keys = results.map((result) => result.key);
-  const coalesce =
-    source === 'page' &&
-    lastChange !== null &&
-    lastChange.source === 'page' &&
-    now - lastChange.at < COMPANION_PAGE_COALESCE_MS &&
-    lastChange.keys.length === keys.length &&
-    lastChange.keys.every((key) => keys.includes(key));
-  if (coalesce && lastChange !== null) {
-    lastChange = { ...lastChange, at: now };
-    return;
-  }
-  lastChange = {
-    keys,
-    previous: Object.fromEntries(results.map((result) => [result.key, result.previous])),
-    at: now,
-    source,
-  };
-}
-
-/** The undo slot as it stands — Theme E's toast reads it to know what "Undo" would restore. */
+/**
+ * The undo slot as it stands — Theme E's toast reads it to know what "Undo" would restore.
+ * Since Phase 114 Theme B it is the app's one slot, so it may hold a non-companion key.
+ */
 export function lastCompanionSettingChange(): Readonly<CompanionLastChange> | null {
-  return lastChange;
+  return lastSettingChange() as Readonly<CompanionLastChange> | null;
 }
 
 /**
  * Put the last change back (Decision 9): one step, from any source, within
- * {@link COMPANION_UNDO_WINDOW_MS}. Writes the previous values straight back —
- * they were valid when they were current — and empties the slot, so a second
+ * {@link COMPANION_UNDO_WINDOW_MS} — whatever the key, since the slot is shared
+ * with every other setting (Phase 114 Theme B). Empties the slot, so a second
  * "undo that" has nothing to undo rather than redoing.
  */
 export function undoLastCompanionSetting(): CompanionUndoResult {
-  if (lastChange === null) return { ok: false, reason: 'nothing' };
-  const state = useUiStore.getState();
-  if (state.screensaverLocked) return { ok: false, reason: 'locked' };
-  if (Date.now() - lastChange.at > COMPANION_UNDO_WINDOW_MS) return { ok: false, reason: 'expired' };
-
-  const { keys, previous, source } = lastChange;
-  let draft: CompanionSettingsState = state;
-  let patch: Partial<CompanionSettingsState> = {};
-  for (const key of keys) {
-    const step = patchFor(draft, key, previous[key]);
-    draft = { ...draft, ...step };
-    patch = { ...patch, ...step };
-  }
-  useUiStore.setState(patch);
-  if (typeof patch.companionVolume === 'number') applyLiveVolume(patch.companionVolume);
-  lastChange = null;
-  return { ok: true, keys, restored: previous, source };
+  return undoLastSettingChange() as CompanionUndoResult;
 }
 
 /** Empty the undo slot. Tests only. */
 export function resetCompanionSettingUndoForTest(): void {
-  lastChange = null;
+  resetSettingUndoForTest();
 }

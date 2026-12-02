@@ -45,6 +45,9 @@ export const AGENT_SETTING_SPECS: readonly SettingSpec[] = [
     page: 'agent',
     value: { kind: 'bool' },
     default: false,
+    // Lifting the sandbox needs a yes; turning it on does not.
+    tier: 'confirm',
+    directValues: [true],
     example: 'confine new sessions',
   }),
 ];

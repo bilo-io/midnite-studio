@@ -33,10 +33,11 @@ import {
   LuX,
 } from 'react-icons/lu';
 
-import { applyCompanionSetting, applyCompanionSettings, companionTtsSpeaker, refreshMicAvailability, setCompanionVolume as applyCompanionVolume } from '@midnite/studio-feature-companion/renderer';
+import { companionTtsSpeaker, refreshMicAvailability, setCompanionVolume as applyCompanionVolume } from '@midnite/studio-feature-companion/renderer';
 import { IconButton } from '../../../components/icon-button';
 import { SettingsSwitchRow } from '../../../components/form/settings-switch-row';
 import { bridge } from '../../../services/bridge';
+import { applySetting, applySettings } from '../setting-apply';
 import { useUiStore } from '../../../store/ui-store';
 import { CompanionProfilesSection } from './companion-profiles-section';
 import { Choice, Field, TextArea } from './controls';
@@ -70,8 +71,9 @@ import { Choice, Field, TextArea } from './controls';
  * whole design, not a limitation: a key that can be read back out is a key
  * that a renderer bug can leak.
  *
- * **Every persisted control writes through `applyCompanionSetting(…, 'page')`**
- * (Phase 109 Theme B), the same setter the companion's voice and the MCP tools
+ * **Every persisted control writes through `applySetting(…, 'page')`** (Phase 109
+ * Theme B, on the app-wide setter since Phase 114 Theme B, whose companion adapter is
+ * Phase 109's `applyCompanionSetting` rules), the same setter the companion's voice and the MCP tools
  * use. Tiers don't bind the page — the click is the consent — but the guards
  * do, and a page change takes the same undo slot, so "undo that" reaches it
  * and the detached popout hears about it through `broadcast-sync.ts`.
@@ -419,7 +421,7 @@ export function CompanionPage() {
                 return;
               }
               // One change, not two: "undo that" puts back both the mode and its trigger.
-              applyCompanionSettings(
+              applySettings(
                 [
                   { key: 'voiceConversationTrigger', value: mode },
                   { key: 'voiceConversation', value: true },
@@ -1363,5 +1365,5 @@ function useSpeechVoices(): VoiceOption[] {
  * won't take) simply leaves the controlled input showing the stored value.
  */
 function setFromPage(key: CompanionSettingKey, value: unknown): void {
-  applyCompanionSetting({ key, value }, 'page');
+  applySetting({ key, value }, 'page');
 }
