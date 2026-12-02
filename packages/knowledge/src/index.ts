@@ -11,6 +11,7 @@ export {
   type NeighbourhoodNode,
   type NeighbourhoodResult,
   type PathFootprint,
+  type PathGraph,
   type QueryIndex,
   type QueryLink,
   type QueryNode,

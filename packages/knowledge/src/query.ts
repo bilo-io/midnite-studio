@@ -181,7 +181,7 @@ function normalisePath(path: string): string {
  * The run footprint (Theme G): every node whose `source_file` is one of `paths` (repo-relative, as git
  * prints them). The reverse of the canvas's node → `file:line` lookup. Order is graph order.
  */
-export function nodesForPaths(graph: RawGraph, paths: readonly string[]): string[] {
+export function nodesForPaths(graph: PathGraph, paths: readonly string[]): string[] {
   return footprintForPaths(graph, paths).nodeIds;
 }
 
@@ -196,7 +196,13 @@ export type PathFootprint = {
   unmatchedPaths: string[];
 };
 
-export function footprintForPaths(graph: RawGraph, paths: readonly string[]): PathFootprint {
+/**
+ * Anything with nodes that carry a `source_file`: the raw graph, or a {@link QueryIndex} (whose paths are
+ * already repo-relative), so main can answer a footprint from its cached index without a second parse.
+ */
+export type PathGraph = { nodes: readonly { id: string; source_file?: unknown }[] };
+
+export function footprintForPaths(graph: PathGraph, paths: readonly string[]): PathFootprint {
   const wanted = new Set(paths.map(normalisePath));
   const hit = new Set<string>();
   const nodeIds: string[] = [];

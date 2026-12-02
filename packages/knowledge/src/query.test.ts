@@ -122,3 +122,11 @@ describe('nodesForPaths / footprintForPaths', () => {
     });
   });
 });
+
+describe('footprintForPaths over a query index', () => {
+  it('reads the same nodes off the cached index, whose paths are already repo-relative', () => {
+    const index = buildQueryIndex(GRAPH, '/repo');
+    expect(footprintForPaths(index, ['src/abs.ts']).nodeIds).toEqual(['abs_inside']);
+    expect(nodesForPaths(index, ['src/auth.ts'])).toEqual(nodesForPaths(GRAPH, ['src/auth.ts']));
+  });
+});
