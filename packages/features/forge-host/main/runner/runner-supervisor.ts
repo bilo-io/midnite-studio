@@ -1,5 +1,5 @@
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { failure, ok, type ForgeHostRunnersStatus, type GitOpResult } from '@midnite/studio-shared';
 
@@ -10,8 +10,11 @@ import { DEFAULT_FORGE_PORT, defaultForgeRoot, forgeAccountKey } from '../contai
 import type { ForgeHostVault } from '../container/forgejo-secrets';
 import type { ForgejoStatus } from '../container/forgejo-supervisor';
 import type { ContainerRuntimeKind } from '../container/runtime-detect';
+import { storageDefaultRoot } from '../storage/storage-layout';
 import type { LocalForgeEndpoint } from '../expose/local-trust';
+import type { ArtifactQuarantineDeps } from './artifact-quarantine';
 import { createForgejoAdminApi, type ForgejoAdminApi } from './forgejo-admin-api';
+import { artifactQuarantineDeps, downloadRunArtifacts, type ArtifactHttp, type RunArtifactsResult } from './run-artifacts';
 import {
   defaultRunnerRoot,
   RUNNER_CONTAINER_NAME,
@@ -86,6 +89,11 @@ export type RunnerSupervisorOptions = {
    */
   sandbox?: () => Promise<{ enabled: boolean; allowlist?: readonly string[]; caps?: Partial<SandboxCaps> }>;
   writeFile?: (path: string, content: string) => Promise<void>;
+  /** Where downloaded run artefacts go (Theme E): `~/Midnite/Git/artifacts` unless the storage root moved. */
+  resolveArtifactsRoot?: () => Promise<string>;
+  /** The artefact download's HTTP and quarantine seams, for tests. */
+  artifactHttp?: ArtifactHttp;
+  artifactQuarantine?: ArtifactQuarantineDeps;
   /** Waits between polls for the executor's client certificate. */
   sleep?: (ms: number) => Promise<void>;
   executorImage?: string;
@@ -103,6 +111,8 @@ export interface RunnerSupervisor {
   /** Unregisters a runner from the forge; if it is the local one, stops its container and forgets its registration. */
   remove(id: number): Promise<GitOpResult>;
   runs(owner: string, repo: string): ReturnType<ForgejoAdminApi['recentRuns']>;
+  /** Theme E: downloads a run's artefacts into `<artifacts>/<run>/`, quarantined with a SHA-256 manifest. */
+  downloadArtifacts(owner: string, repo: string, runId: number): Promise<GitOpResult<RunArtifactsResult>>;
 }
 
 /** How long the executor gets to write its TLS certificates on first start. */
@@ -392,6 +402,29 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     runs: async (owner, repo) => {
       const a = await admin();
       return a.ok ? a.api.recentRuns(owner, repo) : failure(a.message);
+    },
+
+    downloadArtifacts: async (owner, repo, runId) => {
+      try {
+        const read = await options.vault.read('forge-accounts', forgeAccountKey(port));
+        if (!read.ok) return failure(read.kind === 'absent' ? 'The forge has no admin token yet.' : `The vault is ${read.kind}.`);
+        const local = options.localEndpoint?.() ?? null;
+        const artifactsRoot = options.resolveArtifactsRoot ? await options.resolveArtifactsRoot() : join(storageDefaultRoot(), 'artifacts');
+        const http = options.artifactHttp ?? local?.fetch;
+        const result = await downloadRunArtifacts(
+          { owner, repo, runId, artifactsRoot },
+          {
+            baseUrl: local?.baseUrl ?? forgeBase,
+            token: read.value,
+            ...(http ? { http } : {}),
+            quarantine: options.artifactQuarantine ?? artifactQuarantineDeps(options.exec),
+          },
+        );
+        log(`forge-host: run ${runId} artefacts: ${result.ok ? `${result.value.manifest.files.length} quarantined` : result.kind === 'error' ? result.message : 'failed'}`);
+        return result;
+      } catch (error) {
+        return failure(error instanceof Error ? error.message : String(error));
+      }
     },
   };
 }

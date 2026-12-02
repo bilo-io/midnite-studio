@@ -7,7 +7,15 @@ import { request } from 'node:https';
  * (`pinned*`), and connects over loopback, so it works with no mDNS and no keychain change.
  */
 
-export type PinnedResponse = { status: number; json(): Promise<unknown>; text(): Promise<string> };
+export type PinnedResponse = {
+  status: number;
+  json(): Promise<unknown>;
+  text(): Promise<string>;
+  /** The raw body (an artefact zip). Optional so a fake that only answers JSON still fits. */
+  bytes?(): Promise<Uint8Array>;
+  /** The `Location` header of a redirect, if any. */
+  location?: string | null;
+}
 export type PinnedFetch = (
   url: string,
   init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal },
@@ -24,8 +32,10 @@ export function lanTlsClientFetch(caPem: string, serverName: string, port: numbe
           const chunks: Buffer[] = [];
           res.on('data', (c: Buffer) => chunks.push(c));
           res.on('end', () => {
-            const text = Buffer.concat(chunks).toString('utf8');
-            resolve({ status: res.statusCode ?? 0, json: async () => JSON.parse(text) as unknown, text: async () => text });
+            const body = Buffer.concat(chunks);
+            const text = body.toString('utf8');
+            const location = typeof res.headers.location === 'string' ? res.headers.location : null;
+            resolve({ status: res.statusCode ?? 0, json: async () => JSON.parse(text) as unknown, text: async () => text, bytes: async () => new Uint8Array(body), location });
           });
           res.on('error', reject);
         },

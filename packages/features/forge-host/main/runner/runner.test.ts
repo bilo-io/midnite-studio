@@ -1,3 +1,7 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ContainerRuntime, ContainerSpec } from '../container/container-runtime';
@@ -378,5 +382,40 @@ describe('runner supervisor', () => {
     expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);
     expect(files.has('/runner/.runner')).toBe(false);
     expect(sup.status().state).toBe('stopped');
+  });
+});
+
+describe('runner supervisor: run artefacts (Theme E)', () => {
+  it('downloads into <artifacts>/<run>/ with the admin token and quarantines; no token is an envelope, not a throw', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'midnite-artifacts-'));
+    try {
+      const vault = fakeVault();
+      const seen: string[] = [];
+      const make = () =>
+        createRunnerSupervisor({
+          exec: async () => ({ ok: true, stdout: '', stderr: '', exitCode: 0 }),
+          vault,
+          forgeStatus: () => FORGE_RUNNING,
+          root: '/runner',
+          image,
+          resolveArtifactsRoot: async () => root,
+          artifactHttp: async (url, init) => {
+            seen.push(`${url} ${init.headers['Authorization'] ?? '-'}`);
+            if (url.endsWith('/runs/9/artifacts')) return { status: 200, json: async () => ({ artifacts: [{ id: 1, name: 'dist', size_in_bytes: 3 }] }) };
+            if (url.endsWith('/artifacts/1/zip')) return { status: 200, json: async () => null, bytes: async () => new Uint8Array([1, 2, 3]) };
+            return { status: 404, json: async () => null };
+          },
+          artifactQuarantine: { platform: 'linux', exec: async () => ({ code: 0 }), sha256File: async () => 'h', writeFile: (p, c) => writeFile(p, c), now: () => 0 },
+        });
+      expect(await make().downloadArtifacts('me', 'app', 9)).toMatchObject({ ok: false, message: 'The forge has no admin token yet.' });
+      vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, 'ADMIN');
+      const r = await make().downloadArtifacts('me', 'app', 9);
+      expect(r.ok).toBe(true);
+      expect(seen[0]).toBe('http://127.0.0.1:3939/api/v1/repos/me/app/actions/runs/9/artifacts token ADMIN');
+      expect([...(await readFile(join(root, '9', '1-dist.zip')))]).toEqual([1, 2, 3]);
+      expect(JSON.parse(await readFile(join(root, '9', 'manifest.json'), 'utf8'))).toMatchObject({ run: '9', files: [{ name: '1-dist.zip', sha256: 'h', quarantined: false }] });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

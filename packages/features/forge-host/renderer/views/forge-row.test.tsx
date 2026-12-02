@@ -113,7 +113,7 @@ describe('ForgejoSettingsView', () => {
 
   it('edits the per-repo egress allowlist, refusing an IP and saving normalised hosts', async () => {
     const saveSettings = vi.fn(async (req: { settings: { startMode: string } }) => ({ ok: true, value: req.settings }) as never);
-    const settings = { startMode: 'manual', runnerSandbox: true, runnerEgress: [{ repo: 'me/app', hosts: ['crates.io'] }] };
+    const settings = { startMode: 'manual' as const, runnerSandbox: true, runnerEgress: [{ repo: 'me/app', hosts: ['crates.io'] }] };
     renderWith({ settings: async () => ({ ok: true, value: settings }), saveSettings }, <ForgejoSettingsView />);
     const hosts = (await screen.findByRole('textbox', { name: 'Hosts for repository 1' })) as HTMLTextAreaElement;
     expect(hosts.value).toBe('crates.io');
