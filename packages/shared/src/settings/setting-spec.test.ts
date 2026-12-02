@@ -84,6 +84,9 @@ describe('SettingSpec', () => {
     expect(FIXTURES[0]!.readBack(false)).toBe('Bool is off.');
     expect(FIXTURES[1]!.readBack('b')).toBe('Enum is Beta.');
     expect(FIXTURES[2]!.readBack(14)).toBe('Number is 14 pixels.');
+    const ms = defineSetting({ key: 'fxMs', label: 'Delay', help: 'A delay.', page: 'terminal', value: { kind: 'number', min: 0, max: 600_000, step: 1000, spokenUnit: 'ms' }, default: 0 });
+    expect(ms.readBack(120_000)).toBe('Delay is 2 minutes.');
+    expect(ms.readBack(30_000)).toBe('Delay is 30 seconds.');
   });
 
   it('composes groups and refuses a duplicate key', () => {

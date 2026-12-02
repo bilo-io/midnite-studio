@@ -157,6 +157,10 @@ export function describeSettingValue(value: SettingValueKind, next: unknown): st
     case 'number': {
       const n = Number(next);
       if (value.spokenUnit === 'percent') return `${Math.round(n * 100)} percent`;
+      // Stored milliseconds are said in the unit a person would use.
+      if (value.spokenUnit === 'ms' && n >= 1000) {
+        return n % 60_000 === 0 ? `${n / 60_000} minutes` : `${n / 1000} seconds`;
+      }
       const unit = value.spokenUnit ? SPOKEN_UNIT[value.spokenUnit] : '';
       return unit ? `${n} ${unit}` : String(n);
     }

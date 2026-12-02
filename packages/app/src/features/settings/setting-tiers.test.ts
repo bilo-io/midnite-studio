@@ -1,7 +1,13 @@
 // vitest/node: pure data checks against the registry — no browser capability needed.
 import { describe, expect, it } from 'vitest';
 
-import { McpSetRequest, SETTING_PAGE_ONLY, settingParentKey, type SettingTier } from '@midnite/studio-shared';
+import {
+  COMPANION_SETTING_TIERS,
+  McpSetRequest,
+  SETTING_PAGE_ONLY,
+  settingParentKey,
+  type SettingTier,
+} from '@midnite/studio-shared';
 
 import { LIVE_SETTING_SPECS } from './setting-registry';
 
@@ -94,8 +100,7 @@ describe('the Strict tier table', () => {
     expect([...ROWS.keys()].filter((key) => mcpSwitches.includes(settingParentKey(key)))).toEqual([]);
   });
 
-  it('keeps every Phase 109 tier as COMPANION_SETTING_TIERS has it', async () => {
-    const { COMPANION_SETTING_TIERS } = await import('@midnite/studio-shared');
+  it('keeps every Phase 109 tier as COMPANION_SETTING_TIERS has it', () => {
     for (const [key, tier] of Object.entries(COMPANION_SETTING_TIERS)) expect(ROWS.get(key), key).toBe(tier);
   });
 });
