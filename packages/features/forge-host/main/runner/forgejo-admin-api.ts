@@ -130,7 +130,7 @@ export function createForgejoAdminApi(options: { baseUrl: string; token: string;
       if ('error' in r) return failure(`The forge did not answer: ${r.error}`);
       if (r.status === 404 || r.status === 405) return ok(null);
       if (r.status !== 200 || !Array.isArray(r.body)) return failure(`Listing queued jobs failed (HTTP ${r.status}).`);
-      return ok((r.body as unknown[]).filter((j) => isRecord(j) && (j['status'] === undefined || j['status'] === 'waiting' || j['status'] === 'blocked')).length);
+      return ok((r.body as unknown[]).filter((j) => isRecord(j) && (j['status'] === 'waiting' || j['status'] === 'blocked')).length);
     },
 
     async recentRuns(owner, repo) {

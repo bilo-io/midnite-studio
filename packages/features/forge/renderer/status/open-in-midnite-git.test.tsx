@@ -18,9 +18,12 @@ describe('OpenInMidniteGitButton', () => {
     expect(openInMidniteGit).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to the repository's forge kind when the item carries no forge tag", () => {
+  it('is absent for an untagged item and for a remote Forgejo (Codeberg)', () => {
     renderWithForgeHost(<OpenInMidniteGitButton repoId="repo-1" />, { openInMidniteGit: vi.fn(), useForgeKind: () => 'forgejo' });
-    expect(screen.getByRole('button', { name: 'Open in Midnite Git' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open in Midnite Git' })).toBeNull();
+    cleanup();
+    renderWithForgeHost(<OpenInMidniteGitButton repoId="repo-1" origin={{ kind: 'forgejo', host: 'codeberg.org' }} />, { openInMidniteGit: vi.fn() });
+    expect(screen.queryByRole('button', { name: 'Open in Midnite Git' })).toBeNull();
   });
 
   it('is absent for a GitHub item, and in a host without Midnite Git', () => {

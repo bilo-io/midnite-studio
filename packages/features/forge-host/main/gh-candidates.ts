@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+
 import type { ReachableRepo } from '@midnite/studio-shared';
 
 import type { ExecPort } from './act/exec-port';
@@ -10,8 +12,8 @@ import type { MirrorCandidates } from './host-main';
  * `gh`, or `gh` not signed in, is no candidates, never an error: the picker still shows the configured repos and
  * add-by-URL.
  *
- * argv only, never a shell. An app launched from the Finder has a bare `PATH`, so Homebrew's two prefixes are
- * tried after the plain name.
+ * argv only, never a shell. An app launched from the Finder has a bare `PATH`, so a Homebrew `gh` on disk is run by
+ * its full path; otherwise the plain name.
  */
 export const GH_CANDIDATE_PATHS = ['gh', '/opt/homebrew/bin/gh', '/usr/local/bin/gh'] as const;
 const GH_LIST_ARGS = ['repo', 'list', '--json', 'nameWithOwner,url,isPrivate,pushedAt,defaultBranchRef', '--limit', '100'] as const;
@@ -53,23 +55,38 @@ export function parseGhRepoList(stdout: string): ReachableRepo[] {
 /** A listing is reused this long: each is a `gh repo list` of up to 100 repos, and the picker reads it on every open. */
 export const GH_CANDIDATES_TTL_MS = 5 * 60_000;
 
-export function ghMirrorCandidates(exec: Pick<ExecPort, 'run'>, now: () => number = Date.now): () => Promise<MirrorCandidates> {
+/** Which `gh` to run: the first Homebrew install on disk, else the bare name (whatever `PATH` finds). One binary, one run. */
+export function pickGh(exists: (path: string) => boolean): string {
+  return GH_CANDIDATE_PATHS.slice(1).find((p) => exists(p)) ?? GH_CANDIDATE_PATHS[0];
+}
+
+/**
+ * A listing is cached only when it found repos: "no gh" or "not signed in" is asked again on the next open, so
+ * signing in to `gh` shows at once.
+ */
+export function ghMirrorCandidates(
+  exec: Pick<ExecPort, 'run'>,
+  now: () => number = Date.now,
+  exists: (path: string) => boolean = existsSync,
+): () => Promise<MirrorCandidates> {
   let cached: { at: number; value: Promise<MirrorCandidates> } | null = null;
   return () => {
-    if (cached === null || now() - cached.at > GH_CANDIDATES_TTL_MS) cached = { at: now(), value: listOnce(exec) };
+    if (cached === null || now() - cached.at > GH_CANDIDATES_TTL_MS) {
+      const value = listOnce(exec, pickGh(exists));
+      const entry = { at: now(), value };
+      cached = entry;
+      void value.then((found) => {
+        if (!found.reachable && cached === entry) cached = null;
+      });
+    }
     return cached.value;
   };
 }
 
-function listOnce(exec: Pick<ExecPort, 'run'>): Promise<MirrorCandidates> {
-  return (async () => {
-    for (const gh of GH_CANDIDATE_PATHS) {
-      const result = await exec.run(gh, GH_LIST_ARGS, { timeoutMs: TIMEOUT_MS }).catch(() => ({ exitCode: null, stdout: '', stderr: '' }));
-      if (result.exitCode === null) continue; // not at this path: try the next
-      if (result.exitCode !== 0) return {}; // found, but not signed in (or offline): nothing to offer
-      const repos = parseGhRepoList(result.stdout);
-      return repos.length > 0 ? { reachable: [{ host: 'github.com', repos }] } : {};
-    }
-    return {};
-  })();
+async function listOnce(exec: Pick<ExecPort, 'run'>, gh: string): Promise<MirrorCandidates> {
+  const result = await exec.run(gh, GH_LIST_ARGS, { timeoutMs: TIMEOUT_MS }).catch(() => ({ exitCode: null, stdout: '', stderr: '' }));
+  // Missing, timed out, not signed in or offline: nothing to offer this time.
+  if (result.exitCode !== 0) return {};
+  const repos = parseGhRepoList(result.stdout);
+  return repos.length > 0 ? { reachable: [{ host: 'github.com', repos }] } : {};
 }

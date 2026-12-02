@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { forgeHostBridge } from '@midnite/studio-feature-forge-host/renderer';
 import { pickForgeRemote } from '@midnite/studio-shared';
@@ -31,13 +31,18 @@ export function MirrorOnPushSection({ refreshKey }: { refreshKey?: string } = {}
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the newest read lands: a repo switched mid-read (or an unmount) must not paint the previous repo's state.
+  const latest = useRef(0);
+  useEffect(() => () => void (latest.current += 1), []);
   const read = useCallback(async () => {
+    const ticket = ++latest.current;
     if (!repoId) return setStatus(null);
     const api = bridge();
     const [push, host] = await Promise.all([
       api?.remotes.mirrorPushStatus({ repoId }).catch(() => null),
       forgeHostBridge()?.status().catch(() => null),
     ]);
+    if (ticket !== latest.current) return;
     setStatus(push ? { enabled: push.enabled, mirrorUrl: push.mirrorUrl } : null);
     setForgeUrl(host?.ok && host.value.forge.state === 'running' ? host.value.forge.url : null);
   }, [repoId]);

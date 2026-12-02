@@ -135,7 +135,7 @@ describe('forgejo admin api', () => {
     });
   });
   it('counts queued jobs, and a forge without the listing is null, not zero', async () => {
-    expect(await api(async () => res(200, [{ id: 1, status: 'waiting' }, { id: 2, status: 'running' }, { id: 3 }])).queuedJobs!()).toEqual({ ok: true, value: 2 });
+    expect(await api(async () => res(200, [{ id: 1, status: 'waiting' }, { id: 2, status: 'running' }, { id: 3 }, { id: 4, status: 'blocked' }])).queuedJobs!()).toEqual({ ok: true, value: 2 });
     expect(await api(async () => res(404, {})).queuedJobs!()).toEqual({ ok: true, value: null });
     expect((await api(async () => res(500, {})).queuedJobs!()).ok).toBe(false);
   });

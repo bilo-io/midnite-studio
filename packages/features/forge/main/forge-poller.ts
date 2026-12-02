@@ -163,6 +163,8 @@ type KeyState = {
   hashes: Map<string, string>;
   /** When each remote (non-local) forge was last polled, so a fast tick polls it at most once a minute. */
   polledAt: Map<string, number>;
+  /** Per-forge backoff on a repo with more than one forge, so a rate-limited GitHub never stalls the local forge. */
+  forgeBackoff: Map<string, { ms: number; until: number }>;
   backoffMs: number;
   backoffUntil: number | null;
   lastError: string | null;
@@ -208,6 +210,7 @@ export class ForgePoller {
         intervalMs: FORGE_POLL_MS,
         hashes: new Map(),
         polledAt: new Map(),
+        forgeBackoff: new Map(),
         backoffMs: 0,
         backoffUntil: null,
         lastError: null,
@@ -283,24 +286,48 @@ export class ForgePoller {
     const now = this.deps.now();
     let changed = false;
     let outcome: PollOutcome = { ok: true, hash: '' };
+    const several = forges.length > 1;
     for (const forge of forges) {
       const id = `${forge.kind}|${forge.host}|${forge.owner}|${forge.repo}`.toLowerCase();
       // A remote forge on a fast tick is polled at most once per FORGE_POLL_MS (a little slack for timer jitter).
       const last = state.polledAt.get(id);
       const fastTick = state.intervalMs < FORGE_POLL_MS;
       if (fastTick && !isLocalForge(forge) && last !== undefined && now - last < FORGE_POLL_MS - 1_000) continue;
+      const backoff = state.forgeBackoff.get(id);
+      if (several && backoff && now < backoff.until) continue;
       const result = await this.deps.poll(forge, state.kind);
       if (!result.ok) {
+        // One forge failing neither hides another's change nor (with several forges) backs the others off.
         outcome = result;
-        break;
+        if (several) {
+          const ms = nextForgePollBackoffMs(backoff?.ms ?? 0);
+          state.forgeBackoff.set(id, { ms, until: now + ms });
+        }
+        continue;
       }
+      state.forgeBackoff.delete(id);
       state.polledAt.set(id, now);
       const previous = state.hashes.get(id);
       if (previous !== undefined && previous !== result.hash) changed = true;
       state.hashes.set(id, result.hash);
     }
 
+    if (changed) {
+      this.deps.broadcastChanged(state.repoId, state.kind);
+      for (const listener of this.changeListeners) listener(state.repoId, state.kind);
+    }
+
     if (!outcome.ok) {
+      if (several) {
+        // The failed forge carries its own backoff; the key keeps ticking for the others.
+        const until = Math.max(...[...state.forgeBackoff.values()].map((b) => b.until));
+        state.backoffMs = 0;
+        state.backoffUntil = null;
+        if (state.lastError === null) this.deps.log.error(`[forge-poller] repo=${state.repoId} kind=${state.kind} one forge failed: ${outcome.message}`);
+        state.lastError = outcome.message;
+        this.deps.broadcastSyncStatus({ repoId: state.repoId, source: 'forge', backoffUntil: until, error: outcome.message });
+        return;
+      }
       state.backoffMs = nextForgePollBackoffMs(state.backoffMs);
       state.backoffUntil = this.deps.now() + state.backoffMs;
       const firstFailure = state.lastError === null;
@@ -327,11 +354,6 @@ export class ForgePoller {
     state.backoffMs = 0;
     state.backoffUntil = null;
     state.lastError = null;
-
-    if (changed) {
-      this.deps.broadcastChanged(state.repoId, state.kind);
-      for (const listener of this.changeListeners) listener(state.repoId, state.kind);
-    }
   }
 
   /** Test/diagnostics only. */

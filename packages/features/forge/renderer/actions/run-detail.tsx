@@ -15,6 +15,7 @@ import { duration, shouldExpandJob } from './run-groups';
 import { ResizeHandle, useResizable } from '@midnite/studio-frame';
 import { useForgeRunLog, useForgeWorkflows } from '../queries/forge-queries';
 import { jobStatus, runStatus, StatusPill } from '../status/forge-status';
+import { forgeOriginPlace } from '../status/forge-origin';
 import { OpenInMidniteGitButton } from '../status/open-in-midnite-git';
 import { useActionsStore } from '../stores/actions-store';
 import { IconButton, useOpenLink, usePaneSize } from '../ui';
@@ -225,7 +226,7 @@ function RunHeader({
           <OpenInMidniteGitButton repoId={repoId} origin={run.forge} />
           <IconButton
             icon={LuSquareArrowOutUpRight}
-            label="Open this run on GitHub"
+            label={`Open this run on ${run.forge ? forgeOriginPlace(run.forge) : 'GitHub'}`}
             size="sm"
             onClick={(event) => openLinkFromEvent(run.url, event, { originRepoId: repoId })}
           />

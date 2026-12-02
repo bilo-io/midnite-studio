@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ExecPort, ExecResult } from './act/exec-port';
-import { GH_CANDIDATES_TTL_MS, ghMirrorCandidates, parseGhRepoList } from './gh-candidates';
+import { GH_CANDIDATES_TTL_MS, ghMirrorCandidates, parseGhRepoList, pickGh } from './gh-candidates';
 
 const LIST = JSON.stringify([
   { nameWithOwner: 'me/thing', url: 'https://github.com/me/thing', isPrivate: true, pushedAt: '2026-11-01T00:00:00Z', defaultBranchRef: { name: 'main' } },
@@ -26,22 +26,31 @@ describe('parseGhRepoList', () => {
 });
 
 describe('ghMirrorCandidates', () => {
-  it('lists what gh reaches, falling through to the Homebrew paths, argv only', async () => {
+  const none = () => false;
+
+  it('runs one gh: the Homebrew one on disk, else the bare name, argv only', async () => {
+    expect(pickGh((p) => p === '/usr/local/bin/gh')).toBe('/usr/local/bin/gh');
+    expect(pickGh(none)).toBe('gh');
     const exec = port({ '/opt/homebrew/bin/gh': { exitCode: 0, stdout: LIST, stderr: '' } });
-    expect(await ghMirrorCandidates(exec)()).toEqual({ reachable: [{ host: 'github.com', repos: [expect.objectContaining({ fullName: 'me/thing' })] }] });
-    expect(exec.run.mock.calls.map((c) => c[0])).toEqual(['gh', '/opt/homebrew/bin/gh']);
-    expect(exec.run.mock.calls[1]![1]).toEqual(['repo', 'list', '--json', 'nameWithOwner,url,isPrivate,pushedAt,defaultBranchRef', '--limit', '100']);
+    expect(await ghMirrorCandidates(exec, Date.now, (p) => p === '/opt/homebrew/bin/gh')()).toEqual({ reachable: [{ host: 'github.com', repos: [expect.objectContaining({ fullName: 'me/thing' })] }] });
+    expect(exec.run.mock.calls.map((c) => c[0])).toEqual(['/opt/homebrew/bin/gh']);
+    expect(exec.run.mock.calls[0]![1]).toEqual(['repo', 'list', '--json', 'nameWithOwner,url,isPrivate,pushedAt,defaultBranchRef', '--limit', '100']);
   });
 
-  it('is no candidates when gh is missing or not signed in', async () => {
-    expect(await ghMirrorCandidates(port({}))()).toEqual({});
-    expect(await ghMirrorCandidates(port({ gh: { exitCode: 1, stdout: '', stderr: 'not logged in' } }))()).toEqual({});
+  it('is no candidates when gh is missing, times out or is not signed in, and asks again next time', async () => {
+    expect(await ghMirrorCandidates(port({}), Date.now, none)()).toEqual({});
+    const exec = port({ gh: { exitCode: 1, stdout: '', stderr: 'not logged in' } });
+    const list = ghMirrorCandidates(exec, () => 0, none);
+    expect(await list()).toEqual({});
+    await Promise.resolve();
+    await list();
+    expect(exec.run).toHaveBeenCalledTimes(2);
   });
 
-  it('reuses a listing for its TTL', async () => {
+  it('reuses a listing that found repos for its TTL', async () => {
     let t = 0;
     const exec = port({ gh: { exitCode: 0, stdout: LIST, stderr: '' } });
-    const list = ghMirrorCandidates(exec, () => t);
+    const list = ghMirrorCandidates(exec, () => t, none);
     await list();
     await list();
     expect(exec.run).toHaveBeenCalledTimes(1);

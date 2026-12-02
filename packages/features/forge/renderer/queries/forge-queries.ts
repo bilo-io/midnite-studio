@@ -735,7 +735,8 @@ export function useRerunChecks(repoId: string | null) {
     onSuccess: (result, input) => {
       if (!result.ok || !repoId) return;
       void client.invalidateQueries({ queryKey: ['repos', repoId, 'forge', 'runs'] });
-      void client.invalidateQueries({ queryKey: forgeKeys.forgeRunDetail(repoId, input.runId) });
+      // The run-id prefix: the detail is keyed by its forge too (Phase 119 Theme F).
+      void client.invalidateQueries({ queryKey: ['repos', repoId, 'forge', 'run-detail', input.runId] });
     },
   });
 }
@@ -1089,7 +1090,8 @@ function invalidateIssueState(
 ): void {
   if (!repoId) return;
   if (number !== null) {
-    void client.invalidateQueries({ queryKey: forgeKeys.forgeIssueDetail(repoId, number) });
+    // The number prefix: the detail is keyed by its forge too (Phase 119 Theme F).
+    void client.invalidateQueries({ queryKey: ['repos', repoId, 'forge', 'issue-detail', number] });
   }
   // Prefix-matched: `forgeKeys.forgeIssues` is keyed by limit AND state, and the
   // sidebar section, the dashboard widget and the Issues view each ask with

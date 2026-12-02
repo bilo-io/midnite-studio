@@ -20,6 +20,7 @@ import { formatNumber, MARKDOWN_PROSE_CLASSES, useFrameChrome } from '@midnite/s
 import { useAddReviewComment, useForgePullComments, useForgePullDetail, useForgePullFiles, useForgePulls, useForgePullThreads, useForgeRuns, useReplyToReviewComment, useSetThreadResolved } from '../queries/forge-queries';
 import { checksStatus, mergeVerb, PrStatePill, StatusPill } from '../status/forge-status';
 import { useForgeHost } from '../host';
+import { forgeOriginPlace } from '../status/forge-origin';
 import { OpenInMidniteGitButton } from '../status/open-in-midnite-git';
 import {
   ExternalLink,
@@ -465,7 +466,7 @@ function PrHeader({
             <OpenInMidniteGitButton repoId={repoId} origin={pull.forge} />
             <IconButton
               icon={LuSquareArrowOutUpRight}
-              label={`Open #${pull.number} on GitHub`}
+              label={`Open #${pull.number} on ${pull.forge ? forgeOriginPlace(pull.forge) : 'GitHub'}`}
               size="sm"
               onClick={(event) => openLinkFromEvent(pull.url, event, { originRepoId: repoId })}
             />
