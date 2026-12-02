@@ -392,6 +392,19 @@ describe("ReposPanel's view-scoped section filtering (nav-shell)", () => {
     expect(screen.getByRole('button', { name: 'Actions for worktree main' })).toBeTruthy();
   });
 
+  // Twin of the e2e "the Reviews view narrows the sidebar to Reviews and Worktrees, with the escape hatch intact"
+  // (Phase 82 Theme C wave 7).
+  it('the Reviews view narrows the sidebar to Reviews and Worktrees, with the escape hatch intact', async () => {
+    open(withTag);
+    useUiStore.getState().setActiveView('reviews');
+
+    expect(await screen.findByRole('heading', { name: 'Worktrees' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Local' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /show all sections/i }));
+    expect(screen.getByRole('heading', { name: 'Local' })).toBeTruthy();
+  });
+
   it('the view section and Worktrees are collapsed on arrival; Forge is open', async () => {
     open();
     useUiStore.getState().setActiveView('actions');
