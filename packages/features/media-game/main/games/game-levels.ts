@@ -7,6 +7,12 @@ import {
   EVENT_CHANNELS,
   failure,
   GAME_LEVEL_EXT,
+  GAME_NOTES_EXT,
+  GAME_NOTES_MAX_BYTES,
+  parseLevelNotes,
+  type GameLevelNotesGetResult,
+  type GameLevelNotesSetResult,
+  type LevelNotes,
   GAME_LEVEL_HISTORY_DEFAULT,
   GAME_LEVEL_IMAGES_MAX_BYTES,
   GAME_LEVEL_MAX_BYTES,
@@ -228,6 +234,66 @@ export function createGameLevels(deps: GameLevelsDeps) {
     return result;
   }
 
+  /**
+   * Phase 145 Theme D: a scene's comment pins, `levels/<scene>.notes.json`. A missing, unreadable or oversized file is no
+   * pins (read loosely: a bad pin is dropped), so a level with no notes behaves exactly as before.
+   */
+  async function levelNotes(gameId: string, scene: string): Promise<GitOpResult<GameLevelNotesGetResult>> {
+    const game = await deps.resolve(gameId);
+    if (!game) return failure('That game was not found.');
+    const located = await levelPath(game, scene);
+    if (!located.ok) return located;
+    const file = join(dirname(located.value), `${scene}${GAME_NOTES_EXT}`);
+    try {
+      const info = await stat(file);
+      if (info.size > GAME_NOTES_MAX_BYTES) return ok({ notes: parseLevelNotes(null) });
+      return ok({ notes: parseLevelNotes(JSON.parse(await readFile(file, 'utf8'))) });
+    } catch {
+      return ok({ notes: parseLevelNotes(null) });
+    }
+  }
+
+  /** Write a scene's pins as one commit that names only the notes file (the level and the user's other work stay out). */
+  async function levelSetNotes(req: { gameId: string; scene: string; notes: LevelNotes; summary?: string | undefined }): Promise<GitOpResult<GameLevelNotesSetResult>> {
+    const game = await deps.resolve(req.gameId);
+    if (!game) return failure('That game was not found.');
+    const located = await levelPath(game, req.scene);
+    if (!located.ok) return located;
+    // A new pin arrives with no author: the repo's own git identity names it.
+    let notes = req.notes;
+    if (notes.pins.some((p) => p.author === '')) {
+      const who = await execGit(game.path, ['config', 'user.name']);
+      const name = who.exitCode === 0 ? who.stdout.trim() : '';
+      notes = { ...notes, pins: notes.pins.map((p) => (p.author === '' ? { ...p, author: name || 'unknown' } : p)) };
+    }
+    const text = `${JSON.stringify(notes, null, 2)}\n`;
+    if (Buffer.byteLength(text) > GAME_NOTES_MAX_BYTES) return failure(`The notes are over ${GAME_NOTES_MAX_BYTES / 1048576} MB.`);
+    const rel = posix.join(GAME_LEVELS_DIR, `${req.scene}${GAME_NOTES_EXT}`);
+    const file = join(dirname(located.value), `${req.scene}${GAME_NOTES_EXT}`);
+    const verb = (req.summary ?? 'Edit pins').replace(/[\r\n]+/g, ' ').trim() || 'Edit pins';
+    const result = await writeQueue.run(game.path, async (): Promise<GitOpResult<GameLevelNotesSetResult>> => {
+      if (!(await stat(located.value).then(() => true, () => false))) return failure(`Level "${req.scene}" not found in ${GAME_LEVELS_DIR}/.`);
+      const temp = join(dirname(file), `.${req.scene}.notes.${randomBytes(4).toString('hex')}.tmp`);
+      try {
+        await writeFile(temp, text, 'utf8');
+        await rename(temp, file);
+      } catch (error) {
+        await rm(temp, { force: true }).catch(() => undefined);
+        return failure(`Could not write ${rel}: ${message(error)}`);
+      }
+      const added = await execGit(game.path, ['add', '--', rel], { write: true });
+      if (added.exitCode !== 0) return failure(added.stderr.trim() || `Could not stage ${rel}.`);
+      const quiet = await execGit(game.path, ['diff', '--cached', '--quiet', '--', rel]);
+      if (quiet.exitCode === 0) return ok({ sha: null });
+      const committed = await execGit(game.path, ['commit', '--no-verify', '-m', `${verb} on ${req.scene}`, '--', rel], { write: true });
+      if (committed.exitCode !== 0) return failure(committed.stderr.trim() || committed.stdout.trim() || `Could not commit ${rel}.`);
+      const head = await execGit(game.path, ['rev-parse', 'HEAD']);
+      return ok({ sha: head.exitCode === 0 ? head.stdout.trim() : null });
+    });
+    if (result.ok) deps.log.info(`game level notes saved ${req.gameId} scene=${req.scene} sha=${result.value.sha ?? 'none'}`);
+    return result;
+  }
+
   /** `levels/<scene>.tmj` as git sees it, relative to the repo root's game folder: the pathspec for log and show. */
   async function levelRel(game: GameSummary, scene: string): Promise<GitOpResult<string>> {
     const located = await levelPath(game, scene);
@@ -427,7 +493,7 @@ export function createGameLevels(deps: GameLevelsDeps) {
     return entries.find((f) => THUMB_TYPES[extname(f).toLowerCase()]) ?? null;
   }
 
-  return { list: levels, get: levelGet, set: levelSet, history: levelHistory, at: levelAt, mapAsset, goto, model: levelModel, assetThumb, terrainDetail };
+  return { list: levels, get: levelGet, set: levelSet, history: levelHistory, at: levelAt, notes: levelNotes, setNotes: levelSetNotes, mapAsset, goto, model: levelModel, assetThumb, terrainDetail };
 }
 
 export type GameLevels = ReturnType<typeof createGameLevels>;

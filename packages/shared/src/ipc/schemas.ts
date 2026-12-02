@@ -432,6 +432,7 @@ import {
   GameGotoRequestSchema,
   GameGotoResultSchema,
 } from '../game-level';
+import { GameLevelNotesGetRequestSchema, GameLevelNotesGetResultSchema, GameLevelNotesSetRequestSchema, GameLevelNotesSetResultSchema } from '../game-level-notes';
 import {
   GamePrefabDeleteRequestSchema,
   GamePrefabGetRequestSchema,
@@ -5950,6 +5951,10 @@ export const GamesLevelSetResponse = GitOpResultOf(GameLevelSetResultSchema);
 export const GamesLevelHistoryRequest = GameLevelHistoryRequestSchema;
 export const GamesLevelHistoryResponse = GitOpResultOf(GameLevelHistoryResultSchema);
 export const GamesLevelAtRequest = GameLevelAtRequestSchema;
+export const GamesLevelNotesGetRequest = GameLevelNotesGetRequestSchema;
+export const GamesLevelNotesGetResponse = GitOpResultOf(GameLevelNotesGetResultSchema);
+export const GamesLevelNotesSetRequest = GameLevelNotesSetRequestSchema;
+export const GamesLevelNotesSetResponse = GitOpResultOf(GameLevelNotesSetResultSchema);
 export const GamesLevelAtResponse = GitOpResultOf(GameLevelAtResultSchema);
 export const GamesLevelMapAssetRequest = GameLevelMapAssetRequestSchema;
 export const GamesLevelMapAssetResponse = GitOpResultOf(GameLevelMapAssetResultSchema);

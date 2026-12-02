@@ -1760,6 +1760,9 @@ export type MidniteStudioBridge = {
       set: (req: In<typeof S.GamesLevelSetRequest>) => Promise<z.infer<typeof S.GamesLevelSetResponse>>;
       /** Phase 145 Theme B: a level's commit history, and its content at one commit. */
       history: (req: In<typeof S.GamesLevelHistoryRequest>) => Promise<z.infer<typeof S.GamesLevelHistoryResponse>>;
+      /** Phase 145 Theme D: a scene's comment pins (`levels/<scene>.notes.json`), read and written as one commit. */
+      notes: (req: In<typeof S.GamesLevelNotesGetRequest>) => Promise<z.infer<typeof S.GamesLevelNotesGetResponse>>;
+      setNotes: (req: In<typeof S.GamesLevelNotesSetRequest>) => Promise<z.infer<typeof S.GamesLevelNotesSetResponse>>;
       at: (req: In<typeof S.GamesLevelAtRequest>) => Promise<z.infer<typeof S.GamesLevelAtResponse>>;
       mapAsset: (req: In<typeof S.GamesLevelMapAssetRequest>) => Promise<z.infer<typeof S.GamesLevelMapAssetResponse>>;
       /** A `model` asset's bytes for the 3D view (Phase 136 Theme F). */
