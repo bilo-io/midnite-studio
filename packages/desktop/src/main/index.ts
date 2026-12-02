@@ -681,7 +681,8 @@ export const startStudioMain: StartStudioMain = () => {
         now: () => Date.now(),
         setInterval: (fn, ms) => setInterval(fn, ms),
         clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
-        listRuns: () => listLoopRuns(),
+        // The merged read lists every suite app's runs; only Studio's own are this driver's iterations.
+        listRuns: async () => (await listLoopRuns()).filter((run) => run.appId === undefined || run.appId === 'studio'),
         homeDir: app.getPath('home'),
         onChanged: () => {
           for (const win of BrowserWindow.getAllWindows()) {

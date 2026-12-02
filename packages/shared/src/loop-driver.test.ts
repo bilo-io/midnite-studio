@@ -4,6 +4,7 @@ import type { AgentRunVerdict } from './domain/agent-run';
 import {
   composeIterationPrompt,
   isWithinLoopSchedule,
+  LOOP_CHECK_GRACE_MS,
   LOOP_FAILURE_BLOCK_CAP,
   loopFailureFragment,
   nextAction,
@@ -107,6 +108,12 @@ describe('nextAction — truth table', () => {
       expect(nextAction(loop(c.cfg), c.runs, null, now)).toBe(c.want);
     });
   }
+
+  it('stops waiting on a Check that never reported once the grace runs out', () => {
+    const ended = run(ARMED, { verifySuiteId: 'app::test', repoId: 'r', endedAt: ARMED });
+    expect(nextAction(loop(), [ended], null, ARMED + LOOP_CHECK_GRACE_MS - 1)).toBe('wait');
+    expect(nextAction(loop(), [ended], null, ARMED + LOOP_CHECK_GRACE_MS)).toBe('start');
+  });
 
   it('a live iteration waits even once max iterations is reached', () => {
     const runs = [run(ARMED), run(ARMED + 1, { status: 'running', endedAt: undefined })];

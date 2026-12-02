@@ -118,7 +118,7 @@ describe('the loop driver', () => {
     expect(h.sent).toHaveLength(1);
     expect(h.state()?.reason).toBe('running');
     // Ended, Check still running.
-    h.runs[0] = { ...h.runs[0]!, status: 'exited', endedAt: 1 };
+    h.runs[0] = { ...h.runs[0]!, status: 'exited', endedAt: h.runs[0]!.startedAt + 30_000 };
     await h.advance(30_000);
     expect(h.sent).toHaveLength(1);
     expect(h.state()?.reason).toBe('checking');

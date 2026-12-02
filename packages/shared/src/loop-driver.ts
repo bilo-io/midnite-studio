@@ -34,6 +34,14 @@ export type LoopStopOn = z.infer<typeof LoopStopOnSchema>;
 /** Failed Checks in a row that stop an armed loop whatever `stopOn` says. */
 export const LOOP_DRIVER_FAILURE_STREAK = 3;
 
+/**
+ * How long an ended iteration's Check may stay unreported before the driver
+ * stops waiting for it. The suite runner's own timeout is ten minutes and
+ * records `unavailable`; this only covers a verifier that died without a word,
+ * which would otherwise hold an armed loop on "checking" forever.
+ */
+export const LOOP_CHECK_GRACE_MS = 15 * 60_000;
+
 /** A schedule's cadence as the gap between iteration starts. `continuous` is no gap. */
 export const LOOP_FREQUENCY_MS: Record<LoopFrequency, number> = {
   continuous: 0,
@@ -137,7 +145,9 @@ export function nextActionWithReason(
   const latest = iterations[0];
 
   if (iterations.some((run) => run.status === 'running')) return { action: 'wait', reason: 'running' };
-  if (latest?.verifySuiteId && !latest.verdict) return { action: 'wait', reason: 'checking' };
+  if (latest?.verifySuiteId && !latest.verdict && now - (latest.endedAt ?? latest.startedAt) < LOOP_CHECK_GRACE_MS) {
+    return { action: 'wait', reason: 'checking' };
+  }
 
   if (loop.maxIterations > 0 && iterations.length >= loop.maxIterations) {
     return { action: 'stop', reason: 'max-iterations' };

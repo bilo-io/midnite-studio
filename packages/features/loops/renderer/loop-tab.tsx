@@ -266,7 +266,7 @@ export function LoopTab({
               state={driverState}
               maxIterations={maxIterations}
               stopOn={stopOn}
-              canArm={Boolean(repo) && !blocked}
+              canArm={Boolean(repo) && Boolean(cwd) && !blocked}
               onMaxIterations={(max) => setMaxIterations(loop.id, max)}
               onStopOn={(next) => setStopOn(loop.id, next)}
               onArm={() => arm({ maxIterations, stopOn })}
