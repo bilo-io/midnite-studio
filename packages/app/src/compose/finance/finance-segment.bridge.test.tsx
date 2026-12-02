@@ -25,7 +25,8 @@ describe('the finance footer, assembled through a real render', () => {
     expect(trigger.textContent).toContain('Finance');
 
     fireEvent.click(trigger);
-    expect(screen.getByTestId('finance-segment-panel')).toBeTruthy();
+    const panel = screen.getByTestId('finance-segment-panel');
+    expect(within(panel).getByPlaceholderText('Search coins…')).toBeTruthy();
   });
 
   it('reflects a coin added through the panel back onto the trigger', async () => {
