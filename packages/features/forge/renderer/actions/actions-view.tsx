@@ -1,3 +1,4 @@
+import type { ForgeRun } from '@midnite/studio-shared';
 import { LuRefreshCw } from 'react-icons/lu';
 
 import { GoPlay } from 'react-icons/go';
@@ -56,6 +57,7 @@ function ForgeActionsView() {
   useForgeSubscription(repoId, 'runs');
 
   const stored = useActionsStore((s) => (repoId === null ? null : (s.selectedRun[repoId] ?? null)));
+  const storedHost = useActionsStore((s) => (repoId === null ? null : (s.selectedRunHost[repoId] ?? null)));
 
   /*
     One `now` for the whole paint, and the right one.
@@ -79,10 +81,14 @@ function ForgeActionsView() {
     the detail pane empty with no way to tell why. Falling back to the auto-pick
     means the view is always showing something real.
   */
-  const selectedRunId =
-    (stored !== null && rows.some((run) => run.id === stored) ? stored : null) ??
-    pickInitialRun(rows);
-  const selected = rows.find((run) => run.id === selectedRunId) ?? null;
+  // A run is its id on its forge (Phase 119 Theme F): two forges can each have a run `42`. A selection made with
+  // no forge (a caller that knows only the id) matches by id alone, as before.
+  const isStored = (run: ForgeRun) => run.id === stored && (storedHost === null || run.forge?.host === storedHost);
+  const storedRun = stored !== null ? (rows.find(isStored) ?? null) : null;
+  const initialId = storedRun ? null : pickInitialRun(rows);
+  const selected = storedRun ?? rows.find((run) => run.id === initialId) ?? null;
+  const selectedRunId = selected?.id ?? null;
+  const selectedRunHost = selected?.forge?.host ?? null;
 
   if (repoId === null) {
     return <Notice>Select a repository to see its workflow runs.</Notice>;
@@ -145,6 +151,7 @@ function ForgeActionsView() {
             repoId={repoId}
             runs={rows}
             selectedRunId={selectedRunId}
+            selectedRunHost={selectedRunHost}
             now={now}
             pulls={pulls.data?.pulls}
           />

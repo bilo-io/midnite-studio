@@ -28,12 +28,15 @@ export function RunList({
   repoId,
   runs,
   selectedRunId,
+  selectedRunHost = null,
   now,
   pulls,
 }: {
   repoId: string;
   runs: readonly ForgeRun[];
   selectedRunId: string | null;
+  /** The selected run's forge, when the repository has two (Phase 119 Theme F). */
+  selectedRunHost?: string | null;
   /**
    * Passed in rather than read from the clock here.
    *
@@ -109,12 +112,12 @@ export function RunList({
                           row += 1;
                           const prNumber = findRunPrNumber(run, pulls);
                           return (
-                            <li key={run.id}>
+                            <li key={`${run.forge?.host ?? ''}#${run.id}`}>
                               <RunRow
                                 run={run}
                                 now={now}
-                                selected={run.id === selectedRunId}
-                                onSelect={() => selectRun(repoId, run.id)}
+                                selected={run.id === selectedRunId && (run.forge?.host ?? null) === selectedRunHost}
+                                onSelect={() => selectRun(repoId, run.id, run.forge?.host)}
                                 cascading={cascade.active}
                                 cascadeStyle={cascade.styleFor(row)}
                                 prNumber={prNumber}

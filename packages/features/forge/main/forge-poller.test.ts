@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Forge } from '@midnite/studio-shared';
 
 import {
+  FORGE_LOCAL_POLL_MS,
+  FORGE_POLL_MS,
   ForgePoller,
   type ForgePollerDeps,
   type PollOutcome,
@@ -225,4 +227,74 @@ describe('ForgePoller', () => {
     expect(poll).not.toHaveBeenCalled();
     expect(status).toHaveLength(0);
   });
+
+  it('polls a repo with a local forge fast, and its GitHub forge at most once a minute (Phase 119 F)', async () => {
+    const LOCAL: Forge = { kind: 'forgejo', host: '127.0.0.1:3000', owner: 'bilo-io', repo: 'midnite-studio' };
+    const hashes: Record<string, string> = { 'github.com': 'g1', '127.0.0.1:3000': 'l1' };
+    const poll = vi.fn<(forge: Forge) => Promise<PollOutcome>>(async (forge) => ({ ok: true, hash: hashes[forge.host]! }));
+    const intervalsMs: number[] = [];
+    const base = makeDeps({ poll, resolveForges: async () => [FORGE, LOCAL] });
+    const deps = { ...base.deps, setInterval: (fn: () => void, ms: number) => (intervalsMs.push(ms), base.deps.setInterval(fn, ms)) };
+    const poller = new ForgePoller(deps);
+    const flush = async () => {
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    };
+
+    poller.subscribe('repo-a', 'runs', 1);
+    await flush();
+    expect(intervalsMs).toEqual([FORGE_POLL_MS, FORGE_LOCAL_POLL_MS]); // re-armed once a local forge is seen
+    expect(base.intervals.size).toBe(1);
+    expect(poll.mock.calls.map((c) => c[0].host)).toEqual(['github.com', '127.0.0.1:3000']);
+
+    // 15 s later: only the local forge is polled; its change pings once.
+    base.advance(FORGE_LOCAL_POLL_MS);
+    hashes['127.0.0.1:3000'] = 'l2';
+    base.fireAll();
+    await flush();
+    expect(poll.mock.calls.map((c) => c[0].host).slice(2)).toEqual(['127.0.0.1:3000']);
+    expect(base.changed).toEqual([{ repoId: 'repo-a', kind: 'runs' }]);
+
+    // A minute on: GitHub is due again, and its change pings too.
+    base.advance(FORGE_POLL_MS);
+    hashes['github.com'] = 'g2';
+    base.fireAll();
+    await flush();
+    expect(poll.mock.calls.map((c) => c[0].host).slice(3)).toEqual(['github.com', '127.0.0.1:3000']);
+    expect(base.changed).toHaveLength(2);
+  });
+
+  it('a failing forge neither hides the other forge\'s change nor stalls it (Phase 119 F)', async () => {
+    const LOCAL: Forge = { kind: 'forgejo', host: '127.0.0.1:3000', owner: 'bilo-io', repo: 'midnite-studio' };
+    let local = 'l1';
+    let githubFails = false;
+    const poll = vi.fn<(forge: Forge) => Promise<PollOutcome>>(async (forge) =>
+      forge.host === 'github.com' ? (githubFails ? { ok: false, message: 'API rate limit exceeded', rateLimited: true } : { ok: true, hash: 'g' }) : { ok: true, hash: local },
+    );
+    const base = makeDeps({ poll, resolveForges: async () => [FORGE, LOCAL] });
+    const poller = new ForgePoller(base.deps);
+    const flush = async () => {
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    };
+    poller.subscribe('repo-a', 'runs', 1);
+    await flush();
+
+    // A minute on, GitHub is due and rate-limited while the local forge changed: the change still pings.
+    base.advance(FORGE_POLL_MS);
+    githubFails = true;
+    local = 'l2';
+    base.fireAll();
+    await flush();
+    expect(base.changed).toEqual([{ repoId: 'repo-a', kind: 'runs' }]);
+    expect(base.status.at(-1)).toMatchObject({ error: 'API rate limit exceeded' });
+
+    // 15 s later the local forge is polled again; GitHub sits out its own backoff.
+    const before = poll.mock.calls.length;
+    base.advance(FORGE_LOCAL_POLL_MS);
+    local = 'l3';
+    base.fireAll();
+    await flush();
+    expect(poll.mock.calls.slice(before).map((c) => c[0].host)).toEqual(['127.0.0.1:3000']);
+    expect(base.changed).toHaveLength(2);
+  });
 });
+

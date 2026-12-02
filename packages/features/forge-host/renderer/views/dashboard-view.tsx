@@ -4,7 +4,7 @@ import { LuBox, LuCopy, LuGlobe, LuHardDrive, LuPlay, LuServer, LuShieldCheck, L
 import { formatBytes, useFrameChrome } from '@midnite/studio-frame';
 import type { ForgeHostDrillStatus, ForgeHostImportResult, ForgeHostRunner, ForgeHostRunnersStatus, ForgeHostStatus, StorageCategoryStatus } from '@midnite/studio-shared';
 
-import { confirmStopForge, removeRunnerWithConfirm } from '../confirms';
+import { confirmStopForge, jobCountsFor, removeRunnerWithConfirm, runnerJobCounts } from '../confirms';
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 import { FORGE_HOST_VIEWS } from '../nav';
 import { LfsSummary } from './lfs-views';
@@ -90,7 +90,7 @@ function RuntimeSummary({ runtime }: { runtime: ForgeHostStatus['runtime'] }) {
 const smallButton = 'rounded border border-border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50';
 
 /** The forge row: its state, Start / Stop, and an import of the mirrors into it once it runs. */
-function ForgeSummary({ forge, reload }: { forge: ForgeHostStatus['forge']; reload: () => void }) {
+function ForgeSummary({ forge, runners, reload }: { forge: ForgeHostStatus['forge']; runners: ForgeHostRunnersStatus; reload: () => void }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [imported, setImported] = useState<ForgeHostImportResult[] | null>(null);
@@ -108,9 +108,9 @@ function ForgeSummary({ forge, reload }: { forge: ForgeHostStatus['forge']; relo
   };
   const start = () => act(async () => unwrap(await forgeHostBridge()?.forgeStart()));
   const dialogs = useFrameChrome().useDialogs();
-  // Stopping cuts short whatever CI is running on it: always through the blast-radius confirm. The forge's
-  // status carries no job counts yet, so the confirm says so rather than showing a number.
-  const stop = () => confirmStopForge(dialogs, {}, () => void act(async () => unwrap(await forgeHostBridge()?.forgeStop())));
+  // Stopping cuts short whatever CI is running on it: always through the blast-radius confirm, with the runners
+  // row's counts (busy runners, the forge's queue); what the forge could not count, the confirm says in words.
+  const stop = () => confirmStopForge(dialogs, jobCountsFor(runners), () => void act(async () => unwrap(await forgeHostBridge()?.forgeStop())));
   const importAll = () =>
     act(async () => {
       setImported(unwrap(await forgeHostBridge()?.importMirrors()).results);
@@ -205,13 +205,13 @@ function RunnerList({ runners, onRemoved }: { runners: readonly ForgeHostRunner[
       {runners.map((runner) => (
         <li key={runner.id} className="flex items-center justify-between gap-2">
           <span>
-            {runner.name} <span className="opacity-60">{runner.online ? 'online' : 'offline'}</span>
+            {runner.name} <span className="opacity-60">{runner.online ? (runner.busy ? 'running a job' : 'online') : 'offline'}</span>
           </span>
           <button
             type="button"
             aria-label={`Remove the runner ${runner.name}`}
             title="Remove this runner"
-            onClick={() => removeRunnerWithConfirm(dialogs, runner, onRemoved)}
+            onClick={() => removeRunnerWithConfirm(dialogs, { id: runner.id, name: runner.name, ...runnerJobCounts(runner) }, onRemoved)}
             className="rounded p-1 text-destructive hover:bg-destructive/10"
           >
             <LuTrash2 aria-hidden className="h-3.5 w-3.5" />
@@ -339,7 +339,7 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
             <RuntimeSummary runtime={data.runtime} />
           </Tile>
           <Tile title="Forge" icon={LuServer} testId="tile-forge">
-            <ForgeSummary forge={data.forge} reload={reload} />
+            <ForgeSummary forge={data.forge} runners={data.runners} reload={reload} />
           </Tile>
           <Tile title="Runners" icon={LuPlay} testId="tile-runners">
             {runnersText(data.runners)}

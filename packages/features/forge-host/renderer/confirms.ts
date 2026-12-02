@@ -1,5 +1,12 @@
 import { formatBytes, type FrameDialogs } from '@midnite/studio-frame';
-import { FORGE_HOST_REPLAY_LOSSES, type ForgeHostReplayReport, type ForgeHostRestoreResult, type StorageMoveResult } from '@midnite/studio-shared';
+import {
+  FORGE_HOST_REPLAY_LOSSES,
+  type ForgeHostReplayReport,
+  type ForgeHostRestoreResult,
+  type ForgeHostRunner,
+  type ForgeHostRunnersStatus,
+  type StorageMoveResult,
+} from '@midnite/studio-shared';
 
 import { forgeHostBridge, unwrap } from './data/use-forge-host';
 
@@ -44,32 +51,57 @@ export function confirmDeleteMirror(dialogs: FrameDialogs, key: string, onDelete
 /** Running and queued CI jobs a stop or a removal would cut short. */
 export type ForgeHostJobCounts = { openJobs: number; queuedJobs: number };
 
+/**
+ * The counts the dashboard's runners row can give (Theme C): running = runners busy now, known only when the forge
+ * said for every runner; queued = the forge's queue, when it can list it. A row with no runner registered runs
+ * nothing; a stopped, unwired or unreadable row gives no counts, and the confirm says what it cannot count.
+ */
+export function jobCountsFor(row: ForgeHostRunnersStatus): Partial<ForgeHostJobCounts> {
+  if (row.state === 'unregistered') return { openJobs: 0 };
+  if (row.state !== 'online' && row.state !== 'offline') return {};
+  const counts: Partial<ForgeHostJobCounts> = {};
+  if (row.runners.every((r) => r.busy !== undefined)) counts.openJobs = row.runners.filter((r) => r.busy).length;
+  if (typeof row.queued === 'number') counts.queuedJobs = row.queued;
+  return counts;
+}
+
+/** One runner's own cut-short count: the job it is running. Jobs still queued wait for another runner. */
+export function runnerJobCounts(runner: ForgeHostRunner): Partial<ForgeHostJobCounts> {
+  return runner.busy === undefined ? {} : { openJobs: runner.busy ? 1 : 0, queuedJobs: 0 };
+}
+
 function jobLines({ openJobs, queuedJobs }: ForgeHostJobCounts): string[] {
   return [`${openJobs} running · ${queuedJobs} queued`];
 }
 
 /**
  * Stop the local forge. With no job in flight it is still a confirm (the forge's web UI and API go away),
- * just without the alarming count. Without counts (the forge's status has none yet) it says what it cannot count.
+ * just without the alarming count. A running count it lacks is said in words (any job is cancelled); a queue it
+ * cannot read is named too. Queued jobs are not lost on a stop: they wait in the forge until it is back.
  */
 export function confirmStopForge(dialogs: FrameDialogs, counts: Partial<ForgeHostJobCounts>, onConfirm: () => void): void {
-  const known = counts.openJobs !== undefined && counts.queuedJobs !== undefined;
-  const total = (counts.openJobs ?? 0) + (counts.queuedJobs ?? 0);
+  const running = counts.openJobs;
+  const queued = counts.queuedJobs;
+  const warnings: string[] = [];
+  if (running === undefined) warnings.push('Any CI job running on it now is cancelled.');
+  else if (running > 0 || (queued ?? 0) > 0) warnings.push(...jobLines({ openJobs: running, queuedJobs: queued ?? 0 }));
+  if (queued === undefined && running !== undefined) warnings.push('Queued jobs could not be counted; they wait for the forge to start again.');
+  else if (queued !== undefined && queued > 0) warnings.push('Queued jobs wait for the forge to start again.');
   dialogs.confirm({
     title: 'Stop the local forge?',
     body: 'Its web UI, API and git remotes stop answering until it is started again. Nothing stored is deleted.',
     confirmLabel: 'Stop forge',
-    danger: !known || total > 0,
+    danger: running === undefined || running > 0,
     blastRadiusKind: 'jobs',
-    blastRadius: total > 0 ? { count: total, sample: [] } : null,
-    warnings: !known ? ['Any CI job running on it now is cancelled.'] : total > 0 ? jobLines({ openJobs: counts.openJobs ?? 0, queuedJobs: counts.queuedJobs ?? 0 }) : undefined,
+    blastRadius: running !== undefined && running > 0 ? { count: running, sample: [] } : null,
+    warnings: warnings.length > 0 ? warnings : undefined,
     onConfirm,
   });
 }
 
 /**
- * Remove (unregister) a runner: its jobs are cancelled and it takes no more. The forge's runner listing
- * carries no job counts yet, so a caller without them passes none and the confirm says what it cannot count.
+ * Remove (unregister) a runner: its job is cancelled and it takes no more. The count is {@link runnerJobCounts}'s;
+ * a forge that does not say whether the runner is busy gives none, and the confirm says what it cannot count.
  */
 export function confirmRemoveRunner(dialogs: FrameDialogs, runner: { name: string } & Partial<ForgeHostJobCounts>, onConfirm: () => void): void {
   const known = runner.openJobs !== undefined && runner.queuedJobs !== undefined;

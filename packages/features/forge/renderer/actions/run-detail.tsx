@@ -15,6 +15,8 @@ import { duration, shouldExpandJob } from './run-groups';
 import { ResizeHandle, useResizable } from '@midnite/studio-frame';
 import { useForgeRunLog, useForgeWorkflows } from '../queries/forge-queries';
 import { jobStatus, runStatus, StatusPill } from '../status/forge-status';
+import { forgeOriginPlace } from '../status/forge-origin';
+import { OpenInMidniteGitButton } from '../status/open-in-midnite-git';
 import { useActionsStore } from '../stores/actions-store';
 import { IconButton, useOpenLink, usePaneSize } from '../ui';
 
@@ -80,8 +82,8 @@ export function RunDetail({
     previous answer on screen until the new one arrives, which is what the
     disabled "Loading…" button is there to explain.
   */
-  const capped = useForgeRunLog(repoId, run.id, true, false);
-  const log = useForgeRunLog(repoId, run.id, true, full, full ? capped.data : undefined);
+  const capped = useForgeRunLog(repoId, run.id, true, false, undefined, run.forge?.host);
+  const log = useForgeRunLog(repoId, run.id, true, full, full ? capped.data : undefined, run.forge?.host);
 
   /*
     One parse per payload, not one per render.
@@ -220,13 +222,15 @@ function RunHeader({
           {run.displayTitle ?? run.name}
         </h3>
         {prNumber !== null ? <RunPrLink repoId={repoId} prNumber={prNumber} /> : null}
-        <IconButton
-          icon={LuSquareArrowOutUpRight}
-          label="Open this run on GitHub"
-          size="sm"
-          className="ml-auto"
-          onClick={(event) => openLinkFromEvent(run.url, event, { originRepoId: repoId })}
-        />
+        <span className="ml-auto flex items-center gap-1">
+          <OpenInMidniteGitButton repoId={repoId} origin={run.forge} />
+          <IconButton
+            icon={LuSquareArrowOutUpRight}
+            label={`Open this run on ${run.forge ? forgeOriginPlace(run.forge) : 'GitHub'}`}
+            size="sm"
+            onClick={(event) => openLinkFromEvent(run.url, event, { originRepoId: repoId })}
+          />
+        </span>
       </div>
 
       <dl className={`mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] ${style.subtextClass}`}>

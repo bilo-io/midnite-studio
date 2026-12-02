@@ -24,13 +24,16 @@ export function IssueModalHost() {
   if (target === null) return null;
   // Keyed by the issue, so switching straight from one issue to another
   // remounts the detail (its comment composer and slides claim included).
-  return <IssueModal key={`${target.repoId}#${target.number}`} target={target} onClose={closeIssue} />;
+  return <IssueModal key={`${target.repoId}#${target.number}@${target.seed?.forge?.host ?? ''}`} target={target} onClose={closeIssue} />;
 }
 
 export function IssueModal({ target, onClose }: { target: IssueModalTarget; onClose: () => void }) {
   const { repoId: activeRepoId, worktreePath } = useActiveWorktree();
-  const detail = useForgeIssueDetail(target.repoId, target.number);
-  const issue = detail.data?.issue?.issue ?? target.seed ?? null;
+  // The seed row's forge (Phase 119 Theme F): with two forges, `#3` is read from, and written to, the one it is on.
+  const origin = target.seed?.forge;
+  const detail = useForgeIssueDetail(target.repoId, target.number, true, origin?.host);
+  const fetched = detail.data?.issue?.issue;
+  const issue = (fetched && origin && !fetched.forge ? { ...fetched, forge: origin } : fetched) ?? target.seed ?? null;
   const error = detail.data?.error ?? (detail.isError ? String(detail.error) : null);
 
   return (

@@ -27,6 +27,7 @@ import { useActiveWorktree, useTargetedGitOp } from '../services/use-status';
 import { matchPreviewDeploy, useBrowserStore } from '@midnite/studio-feature-browser/renderer/store';
 import { DEFAULT_LAYOUT, LAYOUT_BOUNDS, useUiStore } from '../store/ui-store';
 import { useBaseBlobExists } from './forge/use-base-blob-exists';
+import { GIT_HOST_TABS, useGitHostTab } from './git-host-tab';
 
 /**
  * Studio's side of the forge feature's host port (Phase 113 Theme O).
@@ -102,6 +103,11 @@ export const STUDIO_FORGE_HOST = {
     ui.selectRepo(repoId);
     useReviewsStore.getState().selectPull(repoId, number);
     ui.setActiveView('reviews');
+  },
+  // Phase 119 Theme F: a PR or run on the local forge opens Midnite Git's Host tab, where that forge is run.
+  openInMidniteGit: () => {
+    useGitHostTab.getState().setTab(GIT_HOST_TABS.host);
+    useUiStore.getState().setActiveView('git-host');
   },
   PresentButton,
   setActiveMarkdown: (source) => useSlidesStore.getState().setActiveMarkdown(source),

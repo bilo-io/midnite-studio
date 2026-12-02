@@ -266,8 +266,13 @@ export const ForgeHostRunnerSchema = z.object({
   id: z.number().int().nonnegative(),
   name: z.string().max(200),
   online: z.boolean(),
+  /** Running a job now (Theme C's blast-radius counts). Absent: the forge did not say. */
+  busy: z.boolean().optional(),
 });
 export type ForgeHostRunner = z.infer<typeof ForgeHostRunnerSchema>;
+
+/** Jobs waiting for a runner on the forge; `null` or absent when the forge cannot list them. */
+const QueuedJobsSchema = z.number().int().nonnegative().nullable().optional();
 
 /**
  * The runners row (Theme D). `not-set-up`: this build has no runner supervisor wired. `stopped`: the forge is
@@ -278,8 +283,8 @@ export const ForgeHostRunnersStatusSchema = z.discriminatedUnion('state', [
   NotSetUpSchema,
   z.object({ state: z.literal('stopped') }),
   z.object({ state: z.literal('unregistered') }),
-  z.object({ state: z.literal('online'), count: z.number().int().positive(), runners: z.array(ForgeHostRunnerSchema) }),
-  z.object({ state: z.literal('offline'), count: z.number().int().positive(), runners: z.array(ForgeHostRunnerSchema) }),
+  z.object({ state: z.literal('online'), count: z.number().int().positive(), runners: z.array(ForgeHostRunnerSchema), queued: QueuedJobsSchema }),
+  z.object({ state: z.literal('offline'), count: z.number().int().positive(), runners: z.array(ForgeHostRunnerSchema), queued: QueuedJobsSchema }),
   z.object({ state: z.literal('error'), message: z.string() }),
 ]);
 export type ForgeHostRunnersStatus = z.infer<typeof ForgeHostRunnersStatusSchema>;

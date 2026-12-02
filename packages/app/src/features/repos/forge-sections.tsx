@@ -194,12 +194,12 @@ export function ActionsSection({
                 omitting it here was a regression, not a new gap.
               */
               selectRepo(repoId);
-              selectRun(repoId, run.id);
+              selectRun(repoId, run.id, run.forge?.host);
               setActiveView('actions');
             }}
           >
             {expandedRun === run.id ? (
-              <RunJobs repoId={repoId} runId={run.id} depth={(depth + 2) as 3 | 4} />
+              <RunJobs repoId={repoId} runId={run.id} forgeHost={run.forge?.host} depth={(depth + 2) as 3 | 4} />
             ) : null}
           </ForgeRow>
         );
@@ -219,14 +219,17 @@ export function ActionsSection({
 function RunJobs({
   repoId,
   runId,
+  forgeHost,
   depth,
 }: {
   repoId: string;
   runId: string;
+  /** The run's forge, when the repository has two (Phase 119 Theme F). */
+  forgeHost?: string | undefined;
   /** One rung deeper than the run row it hangs off. */
   depth: 3 | 4;
 }) {
-  const { data, isFetching } = useForgeRunDetail(repoId, runId, true);
+  const { data, isFetching } = useForgeRunDetail(repoId, runId, true, false, forgeHost);
 
   if (!data) return isFetching ? <Note depth={depth}>Reading the run…</Note> : null;
 

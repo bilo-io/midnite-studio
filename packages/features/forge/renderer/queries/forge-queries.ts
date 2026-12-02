@@ -61,10 +61,10 @@ export const forgeKeys = {
    * successful comment/close-reopen write can invalidate just the piece that
    * changed.
    */
-  forgeIssueDetail: (repoId: string, number: number) =>
-    ['repos', repoId, 'forge', 'issue-detail', number] as const,
-  forgeIssueComments: (repoId: string, number: number) =>
-    ['repos', repoId, 'forge', 'issue-comments', number] as const,
+  forgeIssueDetail: (repoId: string, number: number, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'issue-detail', number, forgeHost ?? ''] as const,
+  forgeIssueComments: (repoId: string, number: number, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'issue-comments', number, forgeHost ?? ''] as const,
   /**
    * The ProjectV2 boards visible to the open repo's owner (Phase 40 Theme C).
    *
@@ -109,8 +109,8 @@ export const forgeKeys = {
    * every open run's tree along with the listing above it — a re-fetched run
    * list beside a stale job tree is the one combination that would lie.
    */
-  forgeRunDetail: (repoId: string, runId: string) =>
-    ['repos', repoId, 'forge', 'run-detail', runId] as const,
+  forgeRunDetail: (repoId: string, runId: string, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'run-detail', runId, forgeHost ?? ''] as const,
   /**
    * One run's log.
    *
@@ -118,8 +118,8 @@ export const forgeKeys = {
    * and un-capped answers are different payloads, and sharing a key would make
    * "show the whole log" replace the cached window it was expanded from.
    */
-  forgeRunLog: (repoId: string, runId: string, full: boolean) =>
-    ['repos', repoId, 'forge', 'run-log', runId, full] as const,
+  forgeRunLog: (repoId: string, runId: string, full: boolean, forgeHost?: string | null) =>
+    ['repos', repoId, 'forge', 'run-log', runId, full, forgeHost ?? ''] as const,
   forgeWorkflows: (repoId: string) => ['repos', repoId, 'forge', 'workflows'] as const,
   forgeCommitRuns: (repoId: string, shas: readonly string[]) =>
     ['repos', repoId, 'forge', 'commit-runs', shas.join(',')] as const,
@@ -285,13 +285,15 @@ export function useForgeRunDetail(
    * why refresh there is explicit.
    */
   refetchInterval: number | false = false,
+  /** The forge the run lives on (`run.forge?.host`) when the repository has two (Phase 119 Theme F); absent: primary. */
+  forgeHost?: string | null,
 ) {
   return useQuery<ForgeRunDetailResult>({
-    queryKey: forgeKeys.forgeRunDetail(repoId ?? '', runId ?? ''),
+    queryKey: forgeKeys.forgeRunDetail(repoId ?? '', runId ?? '', forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || !runId) return EMPTY_RUN_DETAIL;
-      return api.forge.runDetail({ repoId, runId });
+      return api.forge.runDetail({ repoId, ...forgeHostArg(forgeHost), runId });
     },
     enabled: enabled && repoId !== null && runId !== null,
     staleTime: FORGE_STALE_MS,
@@ -326,13 +328,15 @@ export function useForgeRunLog(
    * screen until the wider one arrives.
    */
   placeholderData?: ForgeRunLogResult,
+  /** As {@link useForgeRunDetail}'s: which of the repository's forges the run is on. */
+  forgeHost?: string | null,
 ) {
   return useQuery<ForgeRunLogResult>({
-    queryKey: forgeKeys.forgeRunLog(repoId ?? '', runId ?? '', full),
+    queryKey: forgeKeys.forgeRunLog(repoId ?? '', runId ?? '', full, forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || !runId) return EMPTY_RUN_LOG;
-      return api.forge.runLog({ repoId, runId, full });
+      return api.forge.runLog({ repoId, ...forgeHostArg(forgeHost), runId, full });
     },
     enabled: enabled && repoId !== null && runId !== null,
     staleTime: Infinity,
@@ -721,15 +725,18 @@ export function useRerunChecks(repoId: string | null) {
     mutationFn: async (input: {
       runId: string;
       failedOnly: boolean;
+      /** The run's forge, when the repository has two (Phase 119 Theme F). */
+      forgeHost?: string | null;
     }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId) return NO_FORGE_WRITE;
-      return api.forge.runRerun({ repoId, ...input });
+      return api.forge.runRerun({ repoId, ...forgeHostArg(input.forgeHost), runId: input.runId, failedOnly: input.failedOnly });
     },
     onSuccess: (result, input) => {
       if (!result.ok || !repoId) return;
       void client.invalidateQueries({ queryKey: ['repos', repoId, 'forge', 'runs'] });
-      void client.invalidateQueries({ queryKey: forgeKeys.forgeRunDetail(repoId, input.runId) });
+      // The run-id prefix: the detail is keyed by its forge too (Phase 119 Theme F).
+      void client.invalidateQueries({ queryKey: ['repos', repoId, 'forge', 'run-detail', input.runId] });
     },
   });
 }
@@ -924,13 +931,14 @@ export function useForgeIssues(
  * `enabled` carries the same promise as its PR-detail sibling — every one of
  * these is a `gh` subprocess against the user's rate limit.
  */
-export function useForgeIssueDetail(repoId: string | null, number: number | null, enabled = true) {
+/** `forgeHost`: the issue's forge (`issue.forge?.host`) when the repository has two (Phase 119 Theme F); absent: primary. */
+export function useForgeIssueDetail(repoId: string | null, number: number | null, enabled = true, forgeHost?: string | null) {
   return useQuery<ForgeIssueDetailResult>({
-    queryKey: forgeKeys.forgeIssueDetail(repoId ?? '', number ?? 0),
+    queryKey: forgeKeys.forgeIssueDetail(repoId ?? '', number ?? 0, forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || number === null) return EMPTY_ISSUE_DETAIL;
-      return api.forge.issueDetail({ repoId, number });
+      return api.forge.issueDetail({ repoId, ...forgeHostArg(forgeHost), number });
     },
     enabled: enabled && repoId !== null && number !== null,
     staleTime: FORGE_STALE_MS,
@@ -941,13 +949,14 @@ export function useForgeIssueComments(
   repoId: string | null,
   number: number | null,
   enabled: boolean,
+  forgeHost?: string | null,
 ) {
   return useQuery<ForgeIssueCommentsResult>({
-    queryKey: forgeKeys.forgeIssueComments(repoId ?? '', number ?? 0),
+    queryKey: forgeKeys.forgeIssueComments(repoId ?? '', number ?? 0, forgeHost),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId || number === null) return EMPTY_ISSUE_COMMENTS;
-      return api.forge.issueComments({ repoId, number });
+      return api.forge.issueComments({ repoId, ...forgeHostArg(forgeHost), number });
     },
     enabled: enabled && repoId !== null && number !== null,
     staleTime: FORGE_STALE_MS,
@@ -1081,7 +1090,8 @@ function invalidateIssueState(
 ): void {
   if (!repoId) return;
   if (number !== null) {
-    void client.invalidateQueries({ queryKey: forgeKeys.forgeIssueDetail(repoId, number) });
+    // The number prefix: the detail is keyed by its forge too (Phase 119 Theme F).
+    void client.invalidateQueries({ queryKey: ['repos', repoId, 'forge', 'issue-detail', number] });
   }
   // Prefix-matched: `forgeKeys.forgeIssues` is keyed by limit AND state, and the
   // sidebar section, the dashboard widget and the Issues view each ask with
@@ -1095,28 +1105,28 @@ function invalidateIssueState(
  * Invalidates the conversation only — a discussion comment carries no state
  * change, so the row's status pill is the same as it was.
  */
-export function useCommentIssue(repoId: string | null, number: number | null) {
+export function useCommentIssue(repoId: string | null, number: number | null, forgeHost?: string | null) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: { body: string }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.issueComment({ repoId, number, ...input });
+      return api.forge.issueComment({ repoId, ...forgeHostArg(forgeHost), number, ...input });
     },
     onSuccess: (result) => {
       if (!result.ok || !repoId || number === null) return;
-      void client.invalidateQueries({ queryKey: forgeKeys.forgeIssueComments(repoId, number) });
+      void client.invalidateQueries({ queryKey: forgeKeys.forgeIssueComments(repoId, number, forgeHost) });
     },
   });
 }
 
-export function useSetIssueState(repoId: string | null, number: number | null) {
+export function useSetIssueState(repoId: string | null, number: number | null, forgeHost?: string | null) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (input: { state: 'open' | 'closed' }): Promise<ForgeWriteResult> => {
       const api = bridge();
       if (!api || !repoId || number === null) return NO_FORGE_WRITE;
-      return api.forge.issueSetState({ repoId, number, ...input });
+      return api.forge.issueSetState({ repoId, ...forgeHostArg(forgeHost), number, ...input });
     },
     onSuccess: (result) => {
       if (result.ok) invalidateIssueState(client, repoId, number);

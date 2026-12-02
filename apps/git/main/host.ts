@@ -6,6 +6,8 @@ import {
   createMirrorHost,
   createSharedMirrorHost,
   forgeHostMain,
+  ghMirrorCandidates,
+  nodeExecPort,
   sharedMirrorFiles,
   type ForgejoHost,
   type SharedMirrorHost,
@@ -36,6 +38,7 @@ export type GitMirrorHost = Pick<SharedMirrorHost, 'stop' | 'holding' | 'poll'> 
  *
  * `forge` is the local forge (Phase 119 Theme B), composed by the caller over the vault host: its lifecycle feeds
  * the dashboard's runtime and forge rows and its runner the runners row. Absent, those rows read `not-set-up`.
+ * The picker offers what `gh` can reach (`ghMirrorCandidates`), since the forge accounts stay in Studio's vault.
  */
 export function registerGitHost(el: GitHostElectron, forge?: ForgejoHost): GitMirrorHost {
   const { configFile, lockFile } = sharedMirrorFiles(el.runtimeDirectory);
@@ -52,6 +55,8 @@ export function registerGitHost(el: GitHostElectron, forge?: ForgejoHost): GitMi
     home: el.home,
     drill,
     mirrorsIdle: () => mirrors.idle(),
+    // The picker's candidates: the repos the signed-in `gh` user can reach (this app holds no forge accounts).
+    candidates: ghMirrorCandidates(nodeExecPort),
     // A saved selection may make repos due now or change the interval: the holder re-runs what is due; a
     // follower does nothing here, because the holder sees the file change on its next lease poll.
     onSelectionSaved: () => void shared.reschedule(),

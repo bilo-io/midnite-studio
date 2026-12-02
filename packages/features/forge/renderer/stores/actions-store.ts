@@ -20,6 +20,11 @@ type ByRepo<T> = Record<string, T>;
 export type ActionsState = {
   /** Explicit selection. Absent means "whatever the view auto-selects". */
   selectedRun: ByRepo<string>;
+  /**
+   * The forge the selected run lives on (Phase 119 Theme F: a repository with two forges has two run lists, and
+   * their ids are only unique per forge). Absent for the primary forge.
+   */
+  selectedRunHost: ByRepo<string>;
   /** Job *name*, not id — the log carries only the name. */
   selectedJob: ByRepo<string>;
   /** Workflow group keys the user has folded away, per repo. */
@@ -32,20 +37,24 @@ export type ActionsState = {
    * is meaningless against this one — the log pane would look up a job that is
    * not in the model and show nothing, which reads as a broken pane.
    */
-  selectRun: (repoId: string, runId: string) => void;
+  selectRun: (repoId: string, runId: string, forgeHost?: string | null) => void;
   selectJob: (repoId: string, job: string | null) => void;
   toggleWorkflow: (repoId: string, key: string) => void;
 };
 
 export const useActionsStore = create<ActionsState>((set) => ({
   selectedRun: {},
+  selectedRunHost: {},
   selectedJob: {},
   collapsedWorkflows: {},
 
-  selectRun: (repoId, runId) =>
+  selectRun: (repoId, runId, forgeHost) =>
     set((state) => {
       const { [repoId]: _cleared, ...job } = state.selectedJob;
-      return { selectedRun: { ...state.selectedRun, [repoId]: runId }, selectedJob: job };
+      const selectedRunHost = { ...state.selectedRunHost };
+      if (forgeHost) selectedRunHost[repoId] = forgeHost;
+      else delete selectedRunHost[repoId];
+      return { selectedRun: { ...state.selectedRun, [repoId]: runId }, selectedRunHost, selectedJob: job };
     }),
 
   selectJob: (repoId, job) =>

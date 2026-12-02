@@ -169,6 +169,11 @@ export type ForgeHost = {
   openInApp: (url: string, options?: { originRepoId?: string }) => void;
   /** Show one pull request in the Reviews view (a run's "#123" chip). */
   openReview: (repoId: string, number: number) => void;
+  /**
+   * Go to Midnite Git (Phase 119 Theme F), offered on a pull request or run that lives on the local forge. Optional:
+   * a host without Midnite Git leaves it out and the action is not shown.
+   */
+  openInMidniteGit?: () => void;
   /** Present a markdown body as a deck — the slides feature's button. */
   PresentButton?: ComponentType<{ source: { content: string; label: string }; className?: string }>;
   /** Claim (or release, with `null`) the markdown the palette's Present command would show. */

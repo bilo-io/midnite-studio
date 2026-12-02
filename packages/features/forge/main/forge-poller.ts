@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 
-import { EVENT_CHANNELS, type Forge, type ForgeIssue, type ForgeProject, type ForgePull, type ForgeRun, type ForgeSubscriptionKind, type SyncStatusEvent } from '@midnite/studio-shared';
+import { EVENT_CHANNELS, isLocalForgeHost, type Forge, type ForgeIssue, type ForgeProject, type ForgePull, type ForgeRun, type ForgeSubscriptionKind, type SyncStatusEvent } from '@midnite/studio-shared';
 
+import { activeAccountFor } from './forge-accounts';
 import { listIssues, listPulls, listRuns } from './github/gh-cli';
 import { listProjects } from './github/gh-project';
-import { repoForge } from './repo-forge';
+import { adapterFor } from './registry';
+import { repoForge, repoForges } from './repo-forge';
 
 /** The two log levels the poller writes — the composer's logger, structurally. */
 export type ForgePollerLogger = {
@@ -42,6 +44,15 @@ export type ForgePollerWindows = {
  */
 
 export const FORGE_POLL_MS = 60_000;
+/**
+ * The local forge (Phase 119 Theme F) is polled this often instead: it is on this Mac, so a poll costs no API quota
+ * and no network, and a push to it should show its run in seconds. A repository with a local forge ticks at this
+ * interval; its other forges are still polled at most once per {@link FORGE_POLL_MS}.
+ */
+export const FORGE_LOCAL_POLL_MS = 15_000;
+
+/** A local forge: Forgejo on a loopback host, the one Midnite Git runs. */
+export const isLocalForge = (forge: Forge): boolean => forge.kind === 'forgejo' && isLocalForgeHost(forge.host);
 export const FORGE_POLL_BACKOFF_BASE_MS = 30_000;
 export const FORGE_POLL_BACKOFF_MAX_MS = 10 * 60_000;
 
@@ -128,6 +139,11 @@ export type ForgePollerDeps = {
   idleState: () => 'active' | 'idle' | 'locked' | 'unknown';
   /** Resolve a repo's GitHub remote, or `null` when it has none. */
   resolveForge: (repoId: string) => Promise<Forge | null>;
+  /**
+   * Every forge of the repo, primary first (Phase 119 Theme F: an `origin` on GitHub and a `midnite` remote on the
+   * local forge). When present it replaces `resolveForge`, and each forge is polled and hashed on its own.
+   */
+  resolveForges?: (repoId: string) => Promise<Forge[]>;
   /** Run the one `gh` listing this kind needs and hash a compact projection of it. */
   poll: (forge: Forge, kind: ForgeSubscriptionKind) => Promise<PollOutcome>;
   /** Ping every window subscribed to `{repoId, kind}` (narrowed further by repo via `broadcastToWindowsOnRepo`). */
@@ -141,7 +157,14 @@ type KeyState = {
   kind: ForgeSubscriptionKind;
   subscribers: Set<number>;
   timer: unknown;
-  lastHash: string | null;
+  /** The interval the timer runs at: {@link FORGE_POLL_MS}, or the local one once a local forge is seen. */
+  intervalMs: number;
+  /** Each forge's last hash, by `kind|host|owner|repo`. */
+  hashes: Map<string, string>;
+  /** When each remote (non-local) forge was last polled, so a fast tick polls it at most once a minute. */
+  polledAt: Map<string, number>;
+  /** Per-forge backoff on a repo with more than one forge, so a rate-limited GitHub never stalls the local forge. */
+  forgeBackoff: Map<string, { ms: number; until: number }>;
   backoffMs: number;
   backoffUntil: number | null;
   lastError: string | null;
@@ -184,7 +207,10 @@ export class ForgePoller {
         kind,
         subscribers: new Set(),
         timer: null,
-        lastHash: null,
+        intervalMs: FORGE_POLL_MS,
+        hashes: new Map(),
+        polledAt: new Map(),
+        forgeBackoff: new Map(),
         backoffMs: 0,
         backoffUntil: null,
         lastError: null,
@@ -218,7 +244,7 @@ export class ForgePoller {
 
   private arm(key: string, state: KeyState): void {
     if (state.timer !== null) this.deps.clearInterval(state.timer);
-    state.timer = this.deps.setInterval(() => void this.poll(key), FORGE_POLL_MS);
+    state.timer = this.deps.setInterval(() => void this.poll(key), state.intervalMs);
     // Poll immediately on the first subscriber rather than waiting a full
     // interval — a view that just mounted wants its first ping soon, not a
     // minute from now.
@@ -241,12 +267,67 @@ export class ForgePoller {
       return;
     }
 
-    const forge = await this.deps.resolveForge(state.repoId);
-    if (!forge) return; // No GitHub remote — nothing to poll, not a failure.
+    let forges: Forge[];
+    if (this.deps.resolveForges) forges = await this.deps.resolveForges(state.repoId);
+    else {
+      const forge = await this.deps.resolveForge(state.repoId);
+      forges = forge ? [forge] : [];
+    }
+    if (forges.length === 0) return; // No forge remote — nothing to poll, not a failure.
 
-    const outcome = await this.deps.poll(forge, state.kind);
+    // A repo with a local forge ticks fast; the first poll that sees one re-arms the timer (once).
+    const wanted = forges.some(isLocalForge) ? FORGE_LOCAL_POLL_MS : FORGE_POLL_MS;
+    if (wanted !== state.intervalMs && this.keys.get(key) === state) {
+      state.intervalMs = wanted;
+      if (state.timer !== null) this.deps.clearInterval(state.timer);
+      state.timer = this.deps.setInterval(() => void this.poll(key), wanted);
+    }
+
+    const now = this.deps.now();
+    let changed = false;
+    let outcome: PollOutcome = { ok: true, hash: '' };
+    const several = forges.length > 1;
+    for (const forge of forges) {
+      const id = `${forge.kind}|${forge.host}|${forge.owner}|${forge.repo}`.toLowerCase();
+      // A remote forge on a fast tick is polled at most once per FORGE_POLL_MS (a little slack for timer jitter).
+      const last = state.polledAt.get(id);
+      const fastTick = state.intervalMs < FORGE_POLL_MS;
+      if (fastTick && !isLocalForge(forge) && last !== undefined && now - last < FORGE_POLL_MS - 1_000) continue;
+      const backoff = state.forgeBackoff.get(id);
+      if (several && backoff && now < backoff.until) continue;
+      const result = await this.deps.poll(forge, state.kind);
+      if (!result.ok) {
+        // One forge failing neither hides another's change nor (with several forges) backs the others off.
+        outcome = result;
+        if (several) {
+          const ms = nextForgePollBackoffMs(backoff?.ms ?? 0);
+          state.forgeBackoff.set(id, { ms, until: now + ms });
+        }
+        continue;
+      }
+      state.forgeBackoff.delete(id);
+      state.polledAt.set(id, now);
+      const previous = state.hashes.get(id);
+      if (previous !== undefined && previous !== result.hash) changed = true;
+      state.hashes.set(id, result.hash);
+    }
+
+    if (changed) {
+      this.deps.broadcastChanged(state.repoId, state.kind);
+      for (const listener of this.changeListeners) listener(state.repoId, state.kind);
+    }
 
     if (!outcome.ok) {
+      if (several) {
+        // The failed forge carries its own backoff; the key keeps ticking for the others.
+        const until = Math.max(...[...state.forgeBackoff.values()].map((b) => b.until));
+        state.backoffMs = 0;
+        state.backoffUntil = null;
+        if (state.lastError === null) this.deps.log.error(`[forge-poller] repo=${state.repoId} kind=${state.kind} one forge failed: ${outcome.message}`);
+        state.lastError = outcome.message;
+        this.deps.broadcastSyncStatus({ repoId: state.repoId, source: 'forge', backoffUntil: until, error: outcome.message });
+        return;
+      }
       state.backoffMs = nextForgePollBackoffMs(state.backoffMs);
       state.backoffUntil = this.deps.now() + state.backoffMs;
       const firstFailure = state.lastError === null;
@@ -273,12 +354,6 @@ export class ForgePoller {
     state.backoffMs = 0;
     state.backoffUntil = null;
     state.lastError = null;
-
-    if (state.lastHash !== null && state.lastHash !== outcome.hash) {
-      this.deps.broadcastChanged(state.repoId, state.kind);
-      for (const listener of this.changeListeners) listener(state.repoId, state.kind);
-    }
-    state.lastHash = outcome.hash;
   }
 
   /** Test/diagnostics only. */
@@ -290,7 +365,37 @@ export class ForgePoller {
 /** How many rows each listing asks for — enough to notice a change, not a full page render. */
 const POLL_LIMIT = 50;
 
+const failed = (message: string): PollOutcome => ({ ok: false, message, rateLimited: looksRateLimited(message) });
+
+/**
+ * Any forge but GitHub polls through its adapter (Phase 119 Theme F): the listing its views read, hashed the same
+ * way. A provider with no boards answers `projects` with an empty, unchanging listing.
+ */
+async function pollThroughAdapter(forge: Forge, kind: ForgeSubscriptionKind): Promise<PollOutcome> {
+  const adapter = adapterFor(forge, await activeAccountFor(forge));
+  if (!adapter) return { ok: true, hash: hashProjection([]) };
+  switch (kind) {
+    case 'runs': {
+      const result = await adapter.listRuns(forge, { limit: POLL_LIMIT });
+      return result.error !== null ? failed(result.error) : { ok: true, hash: hashProjection(forgeProjection('runs', { runs: result.runs })) };
+    }
+    case 'pulls': {
+      const result = await adapter.listPulls(forge, { limit: POLL_LIMIT, state: 'all' });
+      return result.error !== null ? failed(result.error) : { ok: true, hash: hashProjection(forgeProjection('pulls', { pulls: result.pulls })) };
+    }
+    case 'issues': {
+      const result = await adapter.listIssues(forge, { limit: POLL_LIMIT, state: 'all' });
+      return result.error !== null ? failed(result.error) : { ok: true, hash: hashProjection(forgeProjection('issues', { issues: result.issues })) };
+    }
+    case 'projects': {
+      const result = await adapter.listBoards(forge);
+      return { ok: true, hash: hashProjection(forgeProjection('projects', { projects: result.projects ?? [] })) };
+    }
+  }
+}
+
 async function pollOnce(forge: Forge, kind: ForgeSubscriptionKind): Promise<PollOutcome> {
+  if (forge.kind !== 'github') return pollThroughAdapter(forge, kind);
   switch (kind) {
     case 'runs': {
       const result = await listRuns(forge, { limit: POLL_LIMIT });
@@ -342,6 +447,7 @@ export function createForgePoller(log: ForgePollerLogger, windows: ForgePollerWi
     anyWindowVisible: windows.anyWindowVisible,
     idleState: windows.idleState,
     resolveForge: (repoId) => repoForge(repoId),
+    resolveForges: (repoId) => repoForges(repoId),
     poll: (forge, kind) => pollOnce(forge, kind),
     broadcastChanged: (repoId, kind) => {
       windows.broadcastOnRepo(repoId, EVENT_CHANNELS.forgeChanged, { repoId, kind, at: Date.now() });

@@ -31,8 +31,10 @@ export function IssueDetail({
   issue: ForgeIssue;
   worktreePath?: string | null | undefined;
 }) {
-  const detail = useForgeIssueDetail(repoId, issue.number);
-  const comments = useForgeIssueComments(repoId, issue.number, true);
+  // The issue's own forge (Phase 119 Theme F): `#3` on GitHub and `#3` on the local forge are two issues.
+  const forgeHost = issue.forge?.host;
+  const detail = useForgeIssueDetail(repoId, issue.number, true, forgeHost);
+  const comments = useForgeIssueComments(repoId, issue.number, true, forgeHost);
 
   const body = detail.data?.issue?.body ?? null;
   const error = detail.data?.error ?? null;

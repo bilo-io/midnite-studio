@@ -369,7 +369,10 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
         if (!listed.ok) return { state: 'error', message: listed.kind === 'error' ? listed.message : 'listing failed' };
         const runners = listed.value;
         if (runners.length === 0) return { state: 'unregistered' };
-        return { state: runners.some((r) => r.online) ? 'online' : 'offline', count: runners.length, runners };
+        // The queue is the stop confirm's second count; a forge that cannot list it is `null`, never a guess.
+        const queuedRead = a.api.queuedJobs ? await a.api.queuedJobs() : null;
+        const queued = queuedRead?.ok ? queuedRead.value : null;
+        return { state: runners.some((r) => r.online) ? 'online' : 'offline', count: runners.length, runners, ...(queued === null ? {} : { queued }) };
       } catch (error) {
         return { state: 'error', message: error instanceof Error ? error.message : String(error) };
       }

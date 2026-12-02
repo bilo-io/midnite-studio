@@ -5,6 +5,7 @@ import { useVanguardUi } from '@midnite/studio-feature-vanguard/renderer';
 import { VIEW_IDS, type MediaTab, type VanguardTab, type ViewId } from '@midnite/studio-shared';
 
 import { useDialogs } from '../components/dialog-host';
+import { gitHostTabFor, useGitHostTab } from '../compose/git-host-tab';
 import { useUiStore } from '../store/ui-store';
 import { useToastStore } from '../store/toast-store';
 import { bridge } from './bridge';
@@ -125,12 +126,13 @@ export function useDeepLinks(): void {
       if (link.kind === 'git') {
         // Phase 119 Theme F — Midnite Git's views. They are tabs of one rail row, registered by the
         // git-host rail view; a build without that view says so rather than landing somewhere else.
+        // The link's view picks the tab (Theme C) before the rail switches.
         const gitHost = 'git-host' as ViewId;
         if (!(VIEW_IDS as readonly string[]).includes(gitHost)) {
           addToast({ message: 'Midnite Git is not available in this window.', status: 'error' });
           return;
         }
-        land(gitHost);
+        land(gitHost, () => useGitHostTab.getState().setTab(gitHostTabFor(link.view)));
         return;
       }
 

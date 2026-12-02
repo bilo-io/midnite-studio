@@ -18,3 +18,9 @@ export function forgeOriginLabel(forge: ForgeOrigin): string {
   if (forge.kind === 'forgejo' && isLocalForgeHost(forge.host)) return 'Local';
   return NAMES[forge.kind];
 }
+
+/** Where an item lives, as a link's label reads it: "Open #3 on GitHub", "… on the local forge". */
+export function forgeOriginPlace(forge: ForgeOrigin): string {
+  const label = forgeOriginLabel(forge);
+  return label === 'Local' ? 'the local forge' : label;
+}
