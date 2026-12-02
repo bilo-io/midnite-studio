@@ -21,10 +21,8 @@ import { CommitActivityPanel } from './commit-activity-panel';
  * entirely — the same "component under test, not the thing that reaches it"
  * convention every other file in this wave follows.
  *
- * **2 of the original 9 stay in Playwright**: "the status-bar toggle raises
- * the panel" and "the chord toggles it too" are about *reachability* (the
- * toggle button in the status bar, and the global keybinding dispatcher),
- * not about anything inside `CommitActivityPanel` itself.
+ * The other 2 (the status-bar toggle and the chord) moved in wave 7 to `commit-activity-toggle.bridge.test.tsx`
+ * and `use-command-handlers.test.ts`.
  *
  * The hover tooltip is jsdom-testable: `commit-activity-timeline.tsx` reveals
  * it through React state on `onPointerEnter`/`onPointerMove` (`fireEvent`

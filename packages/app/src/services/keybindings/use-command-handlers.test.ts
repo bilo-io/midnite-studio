@@ -597,3 +597,16 @@ describe('useCommandHandlers — view.issues alias', () => {
     expect(useUiStore.getState().projectBoardByRepo[REPO_ID]).toBe('midnite:repo-issues');
   });
 });
+
+// Twin of the deleted e2e `activity-timeline.spec.ts` chord test (Phase 82 Theme C wave 7).
+describe('useCommandHandlers — activity.toggle', () => {
+  it('binds Mod+Shift+a and toggles the activity timeline open and shut', () => {
+    expect(DEFAULT_KEYMAP.find((b) => b.chord === 'Mod+Shift+a')?.command).toBe('activity.toggle');
+    useUiStore.setState({ activityTimelineOpen: false });
+    const { result } = withProviders(new QueryClient());
+    act(() => result.current['activity.toggle'].run());
+    expect(useUiStore.getState().activityTimelineOpen).toBe(true);
+    act(() => result.current['activity.toggle'].run());
+    expect(useUiStore.getState().activityTimelineOpen).toBe(false);
+  });
+});
