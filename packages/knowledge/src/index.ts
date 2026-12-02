@@ -1,6 +1,22 @@
 export { GRAPHIFY_OUTPUT_RELATIVE_PATH, graphExists, readGraph } from './graph-reader';
 export { buildDetailIndex, jsonByteLength, projectGraph } from './projection';
 export {
+  buildQueryIndex,
+  findNodes,
+  footprintForPaths,
+  neighbourhood,
+  nodesForPaths,
+  repoRelativeSourceFile,
+  type FindResult,
+  type NeighbourhoodNode,
+  type NeighbourhoodResult,
+  type PathFootprint,
+  type PathGraph,
+  type QueryIndex,
+  type QueryLink,
+  type QueryNode,
+} from './query';
+export {
   CIRCLEPACK_SETTINGS,
   DEFAULT_LAYOUT_ID,
   FORCE_ATLAS2_SETTINGS,

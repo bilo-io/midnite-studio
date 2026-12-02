@@ -24,7 +24,7 @@ import {
   distinctCommunityNames,
   distinctRelations,
   pickFocusNode,
-  searchMatches,
+  highlightMatches,
 } from './knowledge-filters';
 import { useKnowledgeFiltersStore } from './knowledge-filters-store';
 import { KnowledgeLayoutPills } from './knowledge-layout-pills';
@@ -81,6 +81,7 @@ export function KnowledgeView() {
   const hideAllCommunities = useKnowledgeFiltersStore((s) => s.hideAllCommunities);
   const selectNode = useKnowledgeFiltersStore((s) => s.selectNode);
   const focusNode = useKnowledgeFiltersStore((s) => s.focusNode);
+  const clearFootprint = useKnowledgeFiltersStore((s) => s.clearFootprint);
   const flyToNodeId = useKnowledgeFiltersStore((s) => s.flyToNodeId);
   const collapsedCommunities = useKnowledgeFiltersStore((s) => s.collapsedCommunities);
   const toggleCollapsedCommunity = useKnowledgeFiltersStore((s) => s.toggleCollapsedCommunity);
@@ -170,10 +171,11 @@ export function KnowledgeView() {
     [payload, communityByNodeId, filters],
   );
   const searchFocusNodeId = useMemo(() => {
-    if (!payload || !filters.query) return null;
-    const matches = searchMatches(payload.nodes, filters.query);
+    if (!payload || (!filters.query && !filters.footprint)) return null;
+    // A run's footprint (Theme G) flies to its first node, as a search flies to its first match.
+    const matches = highlightMatches(payload.nodes, { query: filters.query, footprint: filters.footprint });
     return pickFocusNode(payload.nodes, matches);
-  }, [payload, filters.query]);
+  }, [payload, filters.query, filters.footprint]);
   // A tree-list pick wins over search's first match until the next keystroke (`setQuery` clears it).
   const focusNodeId = flyToNodeId ?? searchFocusNodeId;
   const nodesByCommunity = useMemo(
@@ -274,6 +276,7 @@ export function KnowledgeView() {
                 onCollapseAllCommunities={collapseAllCommunities}
                 onExpandAllCommunities={expandAllCommunities}
                 onSelectNode={focusNode}
+                onClearFootprint={clearFootprint}
               />
             </div>
             <ResizeHandle

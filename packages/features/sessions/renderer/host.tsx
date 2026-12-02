@@ -13,6 +13,8 @@ import type {
   Commit,
   GitOpResult,
   ProviderSyncTier,
+  RunFootprint,
+  RunListItem,
   SessionActivity,
   SessionHandoffMode,
   TerminalSession,
@@ -124,6 +126,11 @@ export type SessionsRunsPort = {
   useRepoNames: () => ReadonlyMap<string, string>;
   openLoop: (loopId: string) => void;
   openCouncil: (ref: { councilId: string; runId: string }) => void;
+  /**
+   * Show a run's footprint on its repo's Knowledge canvas (Phase 94 Theme G): the composing app scopes
+   * the canvas's filter store and navigates there. Absent → no "Show on knowledge graph" control.
+   */
+  showFootprint?: (run: RunListItem, footprint: RunFootprint) => void;
 };
 
 export type SessionsHost = {

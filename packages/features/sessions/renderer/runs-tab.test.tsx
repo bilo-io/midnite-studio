@@ -237,4 +237,65 @@ describe('Runs tab (Phase 94 Theme D)', () => {
     expect(commits.textContent).toContain('abcdef1');
     expect(commits.textContent).toContain('fix: the thing');
   });
+
+  describe('run footprint on the knowledge graph (Phase 94 Theme G)', () => {
+    const COMMIT = {
+      sha: 'abcdef1234567',
+      parents: [],
+      authorName: 'a',
+      authorEmail: 'a@b',
+      authorDate: 1,
+      committerDate: 1,
+      subject: 'fix: the thing',
+      refs: [],
+      coAuthors: [],
+      sessionTrailers: [],
+    };
+    const FOOTPRINT = {
+      repoId: 'repo:/dev/app',
+      builtAtCommit: 'b'.repeat(40),
+      commitCount: 1,
+      commitsSkipped: 0,
+      nodeIds: ['n1'],
+      nodeIdsTruncated: false,
+      matchedPathCount: 1,
+      unmatchedPathCount: 1,
+      unmatchedPaths: ['src/new.ts'],
+    };
+
+    function withFootprint(answer: { ok: true; value: typeof FOOTPRINT } | { ok: false; kind: 'error'; message: string }) {
+      mockBridge(() => ({ runs: ROWS, total: 3 }), { run: ROWS[2]!, commits: { state: 'found', commits: [COMMIT] } });
+      const footprint = vi.fn(async () => answer);
+      (window as unknown as { midniteStudio: { runs: Record<string, unknown> } }).midniteStudio.runs['footprint'] = footprint;
+      return footprint;
+    }
+
+    it('hands the footprint to the app for the canvas', async () => {
+      const footprintFn = withFootprint({ ok: true, value: FOOTPRINT });
+      const showFootprint = vi.fn();
+      renderView({ showFootprint });
+      fireEvent.click(screen.getByTestId('sessions-tab-runs'));
+      fireEvent.click((await screen.findAllByTestId('runs-row'))[2]!);
+      fireEvent.click(await screen.findByTestId('runs-detail-footprint'));
+      await waitFor(() => expect(showFootprint).toHaveBeenCalledWith(ROWS[2], FOOTPRINT));
+      expect(footprintFn).toHaveBeenCalledWith({ kind: 'session', id: 'sess-1' });
+    });
+
+    it('says why when there is no graph, and offers nothing without the port', async () => {
+      withFootprint({ ok: false, kind: 'error', message: 'run `graphify update .`' });
+      renderView({ showFootprint: vi.fn() });
+      fireEvent.click(screen.getByTestId('sessions-tab-runs'));
+      fireEvent.click((await screen.findAllByTestId('runs-row'))[2]!);
+      fireEvent.click(await screen.findByTestId('runs-detail-footprint'));
+      expect((await screen.findByTestId('runs-detail-footprint-error')).textContent).toContain('graphify update .');
+      cleanup();
+
+      withFootprint({ ok: true, value: FOOTPRINT });
+      renderView();
+      fireEvent.click(screen.getByTestId('sessions-tab-runs'));
+      fireEvent.click((await screen.findAllByTestId('runs-row'))[2]!);
+      await screen.findByTestId('runs-detail-commits');
+      expect(screen.queryByTestId('runs-detail-footprint')).toBeNull();
+    });
+  });
 });

@@ -99,3 +99,32 @@ describe('KnowledgeFiltersPanel', () => {
     expect(panel.style.zIndex).toBe('10');
   });
 });
+
+describe('KnowledgeFiltersPanel — run footprint chip (Phase 94 Theme G)', () => {
+  const footprint = {
+    label: 'Run: fix the login flow',
+    nodeIds: new Set(['a', 'b']),
+    commitCount: 3,
+    matchedPathCount: 1,
+    unmatchedPathCount: 7,
+    unmatchedPaths: ['src/new-1.ts', 'src/new-2.ts', 'src/new-3.ts', 'src/new-4.ts', 'src/new-5.ts', 'src/new-6.ts', 'src/new-7.ts'],
+  };
+
+  it('is absent without a footprint', () => {
+    renderPanel();
+    expect(screen.queryByTestId('knowledge-footprint-chip')).toBeNull();
+  });
+
+  it('names the run, its node count, and the unmatched files rather than dropping them', () => {
+    const onClearFootprint = vi.fn();
+    renderPanel({ filters: { ...defaultFilterState(), footprint }, onClearFootprint });
+    expect(screen.getByText('Run: fix the login flow')).toBeDefined();
+    expect(screen.getByText('2 nodes from 1 file · 3 commits')).toBeDefined();
+    const unmatched = screen.getByTestId('knowledge-footprint-unmatched');
+    expect(unmatched.textContent).toContain('7 unmatched files');
+    expect(unmatched.textContent).toContain('src/new-1.ts');
+    expect(unmatched.textContent).toContain('+2 more');
+    fireEvent.click(screen.getByLabelText('Clear run footprint'));
+    expect(onClearFootprint).toHaveBeenCalledOnce();
+  });
+});

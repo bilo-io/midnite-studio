@@ -22,6 +22,7 @@ export * from './companion-audition';
 export * from './companion-profiles';
 export * from './companion-mcp';
 export * from './settings-mcp';
+export * from './knowledge-mcp';
 export * from './companion-tune';
 export * from './council';
 export * from './council-presets';

@@ -158,6 +158,7 @@ import {
 import { mapCaptureTerrain, mapGoto, mapList, mapMeasure } from './map-tools';
 import { sfxGenerate, sfxStatus } from './sfx-tools';
 import { settingsGet, settingsList, settingsReset, settingsSet } from './settings-tools';
+import { knowledgeFind, knowledgeNeighbours } from './knowledge-tools';
 import { musicAddCc, musicAddNotes, musicAddPitchbends, musicAddTrack, musicGetInfo, musicGetNotes, musicGetTrack, musicGetTracks, musicList, musicOpen, musicRemoveNotes, musicRenderPreview, musicSave, musicSetTempo } from './music-tools';
 
 const startupElsewhere = async (): Promise<unknown> => ({ error: STARTUP_OPEN_APP_MESSAGE });
@@ -178,6 +179,8 @@ export const MCP_HANDLERS: {
   'branch.list': branchList,
   'forge.pulls': forgePulls,
   'forge.checks': forgeChecks,
+  'knowledge.find': knowledgeFind,
+  'knowledge.neighbours': knowledgeNeighbours,
   'ui.state': uiState,
   'ui.navigate': uiNavigate,
   'ui.command': uiCommand,

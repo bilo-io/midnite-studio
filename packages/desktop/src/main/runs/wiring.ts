@@ -1,9 +1,10 @@
 import { createCouncilsRunsStore } from '@midnite/studio-feature-councils/main';
 import { createWorkflowRunsStore } from '@midnite/studio-feature-workflows/main';
-import { readLog } from '@midnite/studio-git-engine';
-import { EVENT_CHANNELS } from '@midnite/studio-shared';
+import { readChangedPaths, readLog } from '@midnite/studio-git-engine';
+import { EVENT_CHANNELS, KNOWLEDGE_GRAPH_MISSING_MESSAGE } from '@midnite/studio-shared';
 
 import { registerRunsHandlers } from '../ipc/runs-handlers';
+import { loadAgentGraph } from '../knowledge/agent-graph';
 import { listLoopRuns, onLoopRunsChanged } from '../loop-runs';
 import { repoEntries } from '../repo-registry';
 import { listSessionIds } from '../terminal-service';
@@ -25,18 +26,28 @@ export function wireRuns(deps: {
 }): RunsChangeFeed {
   const councils = createCouncilsRunsStore(deps.userData);
   const workflows = createWorkflowRunsStore(deps.userData);
-  registerRunsHandlers(
-    createRunsService({
-      loopRuns: listLoopRuns,
-      councilRuns: () => councils.load(),
-      workflowRuns: () => workflows.load(),
-      closedSessions: () => deps.sessionHistory.list(),
-      openSessionIds: listSessionIds,
-      repos: async () => repoEntries(),
-      readLog: (repoPath, { since, until }) =>
-        readLog(repoPath, { all: true, since: since.toISOString(), until: until.toISOString() }),
-    }),
-  );
+  const service = createRunsService({
+    loopRuns: listLoopRuns,
+    councilRuns: () => councils.load(),
+    workflowRuns: () => workflows.load(),
+    closedSessions: () => deps.sessionHistory.list(),
+    openSessionIds: listSessionIds,
+    repos: async () => repoEntries(),
+    readLog: (repoPath, { since, until }) =>
+      readLog(repoPath, { all: true, since: since.toISOString(), until: until.toISOString() }),
+  });
+  registerRunsHandlers(service, {
+    repos: async () => repoEntries(),
+    // One batched `git log --name-only`; a merge counts against its first parent, as in the inspector.
+    changedPaths: readChangedPaths,
+    // `repoPath` is the registered (main) checkout, which is where the Knowledge view reads its graph too
+    // — so the footprint and the canvas it lights are always the same graph. No worktree fallback here.
+    graph: async (repoPath) => {
+      const loaded = await loadAgentGraph(repoPath);
+      if (loaded.ok) return { ok: true, index: loaded.index };
+      return { ok: false, message: loaded.kind === 'absent' ? KNOWLEDGE_GRAPH_MISSING_MESSAGE : loaded.message };
+    },
+  });
   const feed = createRunsChangeFeed({
     directory: deps.userData,
     files: WATCHED_LEDGERS,

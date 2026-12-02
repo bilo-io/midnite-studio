@@ -71,6 +71,7 @@ describe('KnowledgeView (Phase 87 Themes D, E, F)', () => {
       scopeKey: null,
       filters: {
         query: '',
+        footprint: null,
         relations: new Set(['calls']),
         minWeight: 0,
         minConfidence: 0,

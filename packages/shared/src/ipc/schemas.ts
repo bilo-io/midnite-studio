@@ -317,7 +317,7 @@ import {
   LoopDriverStateResponseSchema,
   LoopDriverStateSchema,
 } from '../loop-driver';
-import { RunDetailSchema, RunsGetRequestSchema, RunsListRequestSchema, RunsListResultSchema } from '../runs';
+import { RunDetailSchema, RunFootprintSchema, RunsGetRequestSchema, RunsListRequestSchema, RunsListResultSchema } from '../runs';
 import { AgentProfileSchema } from '../agent-profiles';
 import {
   OllamaDaemonStatusSchema,
@@ -2599,6 +2599,8 @@ export const RunsListRequest = RunsListRequestSchema;
 export const RunsListResponse = GitOpResultOf(RunsListResultSchema);
 export const RunsGetRequest = RunsGetRequestSchema;
 export const RunsGetResponse = GitOpResultOf(RunDetailSchema);
+export const RunsFootprintRequest = RunsGetRequestSchema;
+export const RunsFootprintResponse = GitOpResultOf(RunFootprintSchema);
 
 export const ClaudeInfoResponse = ClaudeInfoSchema;
 

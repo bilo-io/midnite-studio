@@ -17,6 +17,7 @@ describe('useKnowledgeFiltersStore', () => {
       scopeKey: null,
       filters: {
         query: '',
+        footprint: null,
         relations: DEFAULT_RELATIONS,
         minWeight: 0,
         minConfidence: 0,
@@ -45,6 +46,7 @@ describe('useKnowledgeFiltersStore', () => {
     expect(state.scopeKey).toBe('repo:2');
     expect(state.filters.query).toBe('');
     expect(state.selectedNodeId).toBeNull();
+    expect(state.filters.query).toBe('');
   });
 
   it('is a no-op for the same scope — does not clobber in-progress filtering', () => {
@@ -179,5 +181,34 @@ describe('useKnowledgeFiltersStore', () => {
     useKnowledgeFiltersStore.getState().setLayoutId('hierarchical');
     expect(useKnowledgeFiltersStore.getState().layoutId).toBe('hierarchical');
     expect(testPersisted.settings.layoutId).toBe('hierarchical');
+  });
+});
+
+describe('useKnowledgeFiltersStore — run footprint (Phase 94 Theme G)', () => {
+  const footprint = { label: 'Run', nodeIds: new Set(['n1']), commitCount: 1, matchedPathCount: 1, unmatchedPathCount: 0, unmatchedPaths: [] };
+
+  it('scopes to the run\'s repo, sets the footprint and survives the view\'s own ensureScope', () => {
+    useKnowledgeFiltersStore.getState().ensureScope('other-repo');
+    useKnowledgeFiltersStore.getState().selectNode('x');
+    useKnowledgeFiltersStore.getState().ensureScope('repo-1');
+    useKnowledgeFiltersStore.getState().setQuery('stale search');
+    useKnowledgeFiltersStore.getState().showFootprint('repo-1', footprint);
+    let state = useKnowledgeFiltersStore.getState();
+    expect(state.scopeKey).toBe('repo-1');
+    expect(state.filters.footprint).toBe(footprint);
+    expect(state.selectedNodeId).toBeNull();
+
+    useKnowledgeFiltersStore.getState().ensureScope('repo-1');
+    expect(useKnowledgeFiltersStore.getState().filters.footprint).toBe(footprint);
+
+    useKnowledgeFiltersStore.getState().clearFootprint();
+    state = useKnowledgeFiltersStore.getState();
+    expect(state.filters.footprint).toBeNull();
+  });
+
+  it('a repo switch drops it, like every other per-repo filter', () => {
+    useKnowledgeFiltersStore.getState().showFootprint('repo-1', footprint);
+    useKnowledgeFiltersStore.getState().ensureScope('repo-2');
+    expect(useKnowledgeFiltersStore.getState().filters.footprint).toBeNull();
   });
 });

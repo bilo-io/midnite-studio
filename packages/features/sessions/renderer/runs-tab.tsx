@@ -258,10 +258,12 @@ export function RunsTab({
       {selected && (
         <aside aria-label="Run detail" className="flex w-[26rem] max-w-[50%] shrink-0 flex-col border-l border-border">
           <RunsDetail
+            key={`${selected.kind}:${selected.id}`}
             runRef={selected}
             skillLabel={skillLabel}
             repoLabel={repoLabel}
             onOpenOrigin={openOrigin}
+            onShowFootprint={port.showFootprint}
             onClose={() => setSelected(null)}
           />
         </aside>

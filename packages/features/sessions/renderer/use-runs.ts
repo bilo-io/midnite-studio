@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 import { bridge } from '@midnite/studio-frame';
-import type { RunDetail, RunRef, RunsListInput, RunsListResult } from '@midnite/studio-shared';
+import type { RunDetail, RunFootprint, RunRef, RunsListInput, RunsListResult } from '@midnite/studio-shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 const RUNS_KEY = ['runs'] as const;
@@ -31,6 +31,11 @@ export function useRuns(query: RunsListInput) {
     queryFn: async () => unwrap(await bridge()?.runs?.list(query)),
     staleTime: 0,
   });
+}
+
+/** A run's footprint on its repo's knowledge graph (Theme G), read on demand — the graph parse is not free. */
+export async function fetchRunFootprint(ref: RunRef): Promise<RunFootprint> {
+  return unwrap(await bridge()?.runs?.footprint(ref));
 }
 
 /** One run's detail: the stored prompt, the verdict, and the commits it produced. */

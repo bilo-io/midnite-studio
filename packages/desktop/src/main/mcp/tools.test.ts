@@ -22,6 +22,8 @@ import {
   repoResolve,
   statusGet,
 } from './tools';
+import { knowledgeFind, knowledgeNeighbours } from './knowledge-tools';
+import { resetAgentGraphCache } from '../knowledge/agent-graph';
 
 vi.mock('@midnite/studio-feature-forge/main', async () => {
   const actual = await vi.importActual<typeof ghCli>('@midnite/studio-feature-forge/main');
@@ -310,6 +312,87 @@ describe('forgeChecks', () => {
     const result = await forgeChecks({ repoPath: repo.path });
     expect(parses('forge.checks', result)).toBe(true);
     expect(result.verdict).toEqual({ level: 'ok', summary: '1 of 1 check passed' });
+  });
+});
+
+/** A fixture graph built at `builtAt`, with one absolute path inside the repo and one outside it. */
+function fixtureGraph(builtAt: string, repoPath: string, extraNodes = 0) {
+  const nodes = [
+    { id: 'auth_login', label: 'login', community: 0, community_name: 'auth', file_type: 'code', source_file: 'src/auth.ts', source_location: 'L10' },
+    { id: 'auth_logout', label: 'logout', community: 0, community_name: 'auth', file_type: 'code', source_file: `${repoPath}/src/auth.ts`, source_location: 'L20' },
+    { id: 'db_session', label: 'Session', community: 1, community_name: 'db', file_type: 'code', source_file: '/etc/hosts', source_location: 'L5' },
+    ...Array.from({ length: extraNodes }, (_, i) => ({
+      id: `leaf_${i}`, label: `leaf${i}`, community: 2, community_name: 'leaves', file_type: 'code', source_file: 'src/leaf.ts', source_location: `L${i + 1}`,
+    })),
+  ];
+  const links = [
+    { source: 'auth_login', target: 'db_session', relation: 'calls', weight: 0.5 },
+    { source: 'auth_logout', target: 'db_session', relation: 'calls' },
+    ...Array.from({ length: extraNodes }, (_, i) => ({ source: 'auth_login', target: `leaf_${i}`, relation: 'calls', weight: 1 })),
+  ];
+  return JSON.stringify({ nodes, links, built_at_commit: builtAt });
+}
+
+describe('knowledge.find / knowledge.neighbours (Phase 94 Theme G)', () => {
+  afterEach(() => resetAgentGraphCache());
+
+  async function graphedRepo(extraNodes = 0) {
+    const repo = await newRepo();
+    const built = await repo.commitFile('a.txt', 'hi', 'initial');
+    await repo.commitFile('b.txt', 'more', 'second');
+    await repo.writeFile('graphify-out/graph.json', fixtureGraph(built, repo.path, extraNodes));
+    await openRepo(repo.path);
+    return repo;
+  }
+
+  it('finds nodes with file:line, repo-relative paths and staleness', async () => {
+    const repo = await graphedRepo();
+    const result = await knowledgeFind({ repoPath: repo.path, query: 'log' });
+    expect(parses('knowledge.find', result)).toBe(true);
+    expect(result.commitsBehind).toBe(1);
+    expect(result.nodes.map((n) => [n.id, n.source_file, n.source_location])).toEqual([
+      ['auth_login', 'src/auth.ts', 'L10'],
+      ['auth_logout', 'src/auth.ts', 'L20'],
+    ]);
+    // An absolute path outside the repo is withheld, never handed to the agent.
+    const outside = await knowledgeFind({ repoPath: repo.path, query: 'session' });
+    expect(outside.nodes[0]?.source_file).toBeNull();
+    expect(JSON.stringify(outside)).not.toContain('/etc/hosts');
+  });
+
+  it('clamps an over-large limit server-side and still reports the full total', async () => {
+    const repo = await graphedRepo(150);
+    const result = await knowledgeFind({ repoPath: repo.path, query: 'leaf', limit: 10_000 });
+    expect(result.nodes).toHaveLength(100);
+    expect(result.total).toBe(150);
+  });
+
+  it('returns a bounded neighbourhood with relation and weight on each link', async () => {
+    const repo = await graphedRepo(300);
+    const result = await knowledgeNeighbours({ repoPath: repo.path, nodeId: 'db_session', depth: 9, limit: 10_000 });
+    expect(parses('knowledge.neighbours', result)).toBe(true);
+    expect(result.nodes.length).toBeLessThanOrEqual(200);
+    expect(result.truncated).toBe(true);
+    expect(Math.max(...result.nodes.map((n) => n.depth))).toBeLessThanOrEqual(2);
+    expect(result.links[0]).toEqual({ source: 'auth_login', target: 'db_session', relation: 'calls', weight: 0.5 });
+    await expect(knowledgeNeighbours({ repoPath: repo.path, nodeId: 'nope' })).rejects.toMatchObject({ kind: 'not-found' });
+  });
+
+  it('answers not-found with the graphify hint when the repo has no graph', async () => {
+    const repo = await newRepo();
+    await repo.commitFile('a.txt', 'hi', 'initial');
+    await openRepo(repo.path);
+    await expect(knowledgeFind({ repoPath: repo.path, query: 'x' })).rejects.toMatchObject({
+      kind: 'not-found',
+      message: expect.stringContaining('graphify update .'),
+    });
+  });
+
+  it('refuses a repository Midnite Studio has not opened', async () => {
+    const repo = await newRepo();
+    await repo.commitFile('a.txt', 'hi', 'initial');
+    await repo.writeFile('graphify-out/graph.json', fixtureGraph('abc', repo.path));
+    await expect(knowledgeFind({ repoPath: repo.path, query: 'login' })).rejects.toMatchObject({ kind: 'refused' });
   });
 });
 

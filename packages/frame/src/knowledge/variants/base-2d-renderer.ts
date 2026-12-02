@@ -54,6 +54,7 @@ export abstract class Base2DRenderer implements KnowledgeRenderer {
   protected edgeScale = 1;
   protected filters: KnowledgeFilterState = {
     query: '',
+    footprint: null,
     relations: new Set(),
     minWeight: 0,
     minConfidence: 0,

@@ -1,5 +1,5 @@
 {
-  "hash": "bc29a0185c4b00d192ec09ee0b9c4d175fcb82810547867cc34ff8dd909b5723",
+  "hash": "541a2853d63c7f580ed16d7856c7067e7c5bdec40e0ef406626049b7f8034be0",
   "tools": {
     "repo.list": "c2254fa779e5cb87",
     "repo.resolve": "b39c228fe331d5d8",
@@ -9,6 +9,8 @@
     "branch.list": "fe27786aeac93b2f",
     "forge.pulls": "37b924bd9b7d6dfa",
     "forge.checks": "8b53a7b31ece8df7",
+    "knowledge.find": "90104985ffae4766",
+    "knowledge.neighbours": "8ae5aa9a6ee12d90",
     "ui.state": "0459afdcfafb3e6d",
     "ui.navigate": "b7e73cd167c9bd27",
     "ui.command": "167dc73119654f42",

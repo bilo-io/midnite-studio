@@ -918,6 +918,8 @@ export const CHANNELS = {
   // Phase 94 Theme D: the four run ledgers read as one list. Read-only; each ledger keeps its own file.
   runsList: 'mstudio:runs:list',
   runsGet: 'mstudio:runs:get',
+  // Phase 94 Theme G: a run's commits mapped onto the repo's knowledge graph — the canvas's footprint filter.
+  runsFootprint: 'mstudio:runs:footprint',
 
   // --- workflows (Phase 43) --------------------------------------------------
   // A workflow is global, not per-repo, and nothing here touches git — see
