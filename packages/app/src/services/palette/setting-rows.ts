@@ -4,7 +4,7 @@ import {
   type SettingSpec,
 } from '@midnite/studio-shared';
 import { useToastStore } from '@midnite/studio-frame';
-import { inSettingOrder, revealSettingChange } from '@midnite/studio-feature-companion/renderer';
+import { inSettingOrder, revealSettingChange, revealSettingControl } from '@midnite/studio-feature-companion/renderer';
 import { LuSlidersHorizontal, LuToggleRight } from 'react-icons/lu';
 
 import { applySetting, previewSetting, readSetting, undoLastSetting } from '../../features/settings/setting-apply';
@@ -44,6 +44,8 @@ export type SettingRowDeps = {
   read: (key: string) => unknown;
   /** Reveal the control before a write; resolves when the ring has started or there is nothing to show. */
   reveal: (change: { key: string; value: unknown; confirmed?: boolean }) => Promise<unknown>;
+  /** Show the control for a key without a change (a "Change X…" row); `revealSettingChange` shows nothing for an unchanged value. */
+  show: (key: string) => Promise<unknown>;
 };
 
 export function liveSettingRowDeps(): SettingRowDeps {
@@ -51,6 +53,7 @@ export function liveSettingRowDeps(): SettingRowDeps {
     specs: LIVE_SETTING_SPECS,
     read: readSetting,
     reveal: (change) => revealSettingChange(change, 'palette', false, (c) => previewSetting(c, 'palette')),
+    show: (key) => revealSettingControl(key, { source: 'palette' }),
   };
 }
 
@@ -97,7 +100,7 @@ async function changeFromPalette(
 
 /** Show the control only; nothing is written. */
 async function showControl(spec: SettingSpec, deps: SettingRowDeps): Promise<void> {
-  await inSettingOrder(() => deps.reveal({ key: spec.key, value: deps.read(spec.key) }));
+  await inSettingOrder(() => deps.show(spec.key));
 }
 
 export function settingRows(needle: string, onSelect: () => void, deps: SettingRowDeps = liveSettingRowDeps()): PaletteItem[] {

@@ -11,7 +11,8 @@ import { scorePaletteItem } from './source';
 import { settingRows, type SettingRowDeps } from './setting-rows';
 
 const reveal = vi.fn<SettingRowDeps['reveal']>(async () => 'revealed');
-const deps = (): SettingRowDeps => ({ specs: LIVE_SETTING_SPECS, read: readSetting, reveal });
+const show = vi.fn<SettingRowDeps['show']>(async () => 'revealed');
+const deps = (): SettingRowDeps => ({ specs: LIVE_SETTING_SPECS, read: readSetting, reveal, show });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const toasts = () => useToastStore.getState().toasts;
 
@@ -26,6 +27,7 @@ beforeEach(() => {
   resetSettingUndoForTest();
   useToastStore.getState().clearToasts();
   reveal.mockClear();
+  show.mockClear();
 });
 
 describe('settings palette rows (Phase 114 Theme F)', () => {
@@ -109,7 +111,8 @@ describe('settings palette rows (Phase 114 Theme F)', () => {
     const before = readSetting(textSpec.key);
     row?.run();
     await flush();
-    expect(reveal).toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith(textSpec.key);
+    expect(reveal).not.toHaveBeenCalled();
     expect(readSetting(textSpec.key)).toEqual(before);
   });
 
