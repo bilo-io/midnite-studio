@@ -1,7 +1,8 @@
 {
   // The manifest (read by the renderer-side composers) and the tests. The renderer half (Theme B: the
-  // context collector, plain TS with no React) is compiled from source by the app; the Prompt Lab view arrives with Theme D. The main half has its own config
-  // (tsconfig.main.json): it is CommonJS for Electron main.
+  // context collector, plain TS with no React) is compiled from source by the app; the Prompt Lab view
+  // arrives with Theme D. The main half has its own config (tsconfig.main.json): it is CommonJS for
+  // Electron main.
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022"],

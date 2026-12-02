@@ -1,4 +1,4 @@
-import type { MidniteStudioBridge } from '@midnite/studio-shared';
+import type { Commit, MidniteStudioBridge } from '@midnite/studio-shared';
 
 import type { ContextPorts, PortResult } from './context-collector';
 
@@ -48,12 +48,12 @@ export function createBridgeContextPorts(
     history: (limit) =>
       safe(
         () =>
-          new Promise<PortResult<import('@midnite/studio-shared').Commit[]>>((resolve) => {
+          new Promise<PortResult<Commit[]>>((resolve) => {
             const requestId = `prompt-ctx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-            const rows: import('@midnite/studio-shared').Commit[] = [];
+            const rows: Commit[] = [];
             const unsubs: Array<() => void> = [];
             let settled = false;
-            const finish = (res: PortResult<import('@midnite/studio-shared').Commit[]>): void => {
+            const finish = (res: PortResult<Commit[]>): void => {
               if (settled) return;
               settled = true;
               clearTimeout(timer);
