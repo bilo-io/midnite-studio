@@ -167,7 +167,7 @@ export function RunsTab({
               <EmptyState
                 icon={LuListFilter}
                 title="No runs match these filters"
-                body={`${runs.data.total} run${runs.data.total === 1 ? '' : 's'} recorded — none in this repository with this verdict and skill.`}
+                body={`${runs.data.total} run${runs.data.total === 1 ? '' : 's'} recorded — none ${scopeRepoId !== undefined ? 'in this repository ' : ''}with this verdict and skill.`}
                 action={
                   <button
                     type="button"
