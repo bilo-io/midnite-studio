@@ -129,6 +129,7 @@ import {
 } from '../companion-mcp';
 
 import { CompanionPersonaRequestSchema } from '../companion-tune';
+import { SettingKeyInputSchema, SettingsListOutputSchema, SettingsMcpEntrySchema, SettingsSetOutputSchema } from '../settings-mcp';
 
 import {
   COMPANION_ASK_KINDS,
@@ -5044,6 +5045,8 @@ export const McpGetResponse = z.object({
   allowMusic: z.boolean(),
   /** Phase 109 Theme D's tenth switch — whether any `companion_*` tool answers, reads included. */
   allowCompanionSettings: z.boolean(),
+  /** Phase 114 Theme E's eleventh switch — whether any `settings_*` tool answers, reads included. */
+  allowSettings: z.boolean(),
 });
 /**
  * All three fields optional so the master switch and the two narrower
@@ -5063,6 +5066,7 @@ export const McpSetRequest = z.object({
   allowMaps: z.boolean().optional(),
   allowMusic: z.boolean().optional(),
   allowCompanionSettings: z.boolean().optional(),
+  allowSettings: z.boolean().optional(),
 });
 /** `error` is set when turning a switch on failed to bind (e.g. the 104-byte `sun_path` ceiling) — the flags are still persisted either way. */
 export const McpSetResponse = McpGetResponse.extend({ error: z.string().optional() });
@@ -5249,6 +5253,25 @@ export const CompanionUiActionSchema = z.discriminatedUnion('kind', [
   CompanionAgentSetInputSchema.extend({ kind: z.literal('agentSet') }),
   CompanionModelsListInputSchema.extend({ kind: z.literal('modelsList') }),
   /*
+   * Phase 114 Theme E — the `settings_*` tools. `settingsList` answers `settings_list` (optionally one
+   * page) and `settings_get` (one `key`); `settingApply` answers `settings_set` (`value`) and
+   * `settings_reset` (`reset: true`, the spec's own default). The key is checked against the live
+   * registry and the value against its spec by the renderer's setter (`source: 'mcp'`), never here.
+   */
+  z.object({
+    kind: z.literal('settingsList'),
+    page: z.enum(SETTINGS_PAGE_IDS).optional(),
+    key: SettingKeyInputSchema.optional(),
+  }),
+  z.object({
+    kind: z.literal('settingApply'),
+    key: SettingKeyInputSchema,
+    value: z.unknown(),
+    reset: z.boolean().optional(),
+    /** Main's `allowUi`, as on `setting`: the control is revealed only when `ui.navigate` could. */
+    reveal: z.boolean().optional(),
+  }),
+  /*
    * Phase 112 Theme A — reveal one resource, or find candidates for a
    * description. Both ride `companionUiRequest`; no new channel. The MCP tools
    * that send them (`ui.reveal`/`ui.find`) are Theme I's.
@@ -5301,6 +5324,12 @@ export const CompanionUiResultValueSchema = z.union([
   CompanionAgentGetOutputSchema.extend({ did: z.literal('agentState') }),
   CompanionAgentSetOutputSchema.extend({ did: z.literal('agentSet') }),
   CompanionModelsListOutputSchema.extend({ did: z.literal('modelsList') }),
+  /* Phase 114 Theme E — `settings_list`/`settings_get` (with `help` per row) and a `settingApply`'s outcome. */
+  SettingsListOutputSchema.extend({
+    did: z.literal('settingsList'),
+    settings: z.array(SettingsMcpEntrySchema.extend({ help: z.string() })),
+  }),
+  SettingsSetOutputSchema.extend({ did: z.literal('settingApply') }),
   /* Phase 112 — a `reveal` that landed, and a `find`'s candidates (titles and ids only, never bodies). */
   /* `did` stays `revealed` even when a detached page was focused — `focused-window` is `navigate`'s own arm, keyed on `view`. */
   z.object({ did: z.literal('revealed'), ref: ResourceRefSchema, label: z.string(), focusedWindow: z.boolean() }),
