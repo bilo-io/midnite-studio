@@ -28,20 +28,23 @@ export function LevelMinimap({
   isPlan,
   view,
   size,
+  footprint,
   onCentre,
 }: {
   level: EditLevel;
   terrain: TerrainArea | null;
   /** A 3D level's plan: map pixels are object coordinates, and the bounds take every object and the terrain. */
   isPlan: boolean;
-  view: View;
-  size: { width: number; height: number };
+  view?: View | undefined;
+  size?: { width: number; height: number } | undefined;
+  /** The 3D camera's view on the ground (plan points, in order round it): drawn instead of the viewport rectangle. */
+  footprint?: ReadonlyArray<{ x: number; y: number }> | undefined;
   onCentre: (at: { x: number; y: number }) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const dragging = useRef(false);
   // Memoised: a fresh object each render would never settle, and the debounce would loop.
-  const live = useMemo(() => ({ level, terrain, view, size }), [level, terrain, view, size]);
+  const live = useMemo(() => ({ level, terrain, view, size, footprint }), [level, terrain, view, size, footprint]);
   const settled = useDebounced(live, MINIMAP_DEBOUNCE_MS);
   const layout = useMemo(() => {
     const b = isPlan ? planBounds(level, terrain) : { minX: 0, minY: 0, maxX: mapPixelSize(level).width, maxY: mapPixelSize(level).height };
@@ -74,11 +77,27 @@ export function LevelMinimap({
         ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
       }
     }
-    const v = viewportMapRect(s.view, s.size);
-    const v0 = toMini({ x: v.x, y: v.y }), v1 = toMini({ x: v.x + v.width, y: v.y + v.height });
     ctx.strokeStyle = '#6366f1';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(v0.x, v0.y, v1.x - v0.x, v1.y - v0.y);
+    if (s.footprint && s.footprint.length >= 3) {
+      // The 3D camera's view on the ground: a quadrilateral, outlined and tinted.
+      ctx.beginPath();
+      s.footprint.forEach((p, i) => {
+        const m = toMini(p);
+        if (i === 0) ctx.moveTo(m.x, m.y);
+        else ctx.lineTo(m.x, m.y);
+      });
+      ctx.closePath();
+      ctx.globalAlpha = 0.15;
+      ctx.fillStyle = '#6366f1';
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+    } else if (s.view && s.size) {
+      const v = viewportMapRect(s.view, s.size);
+      const v0 = toMini({ x: v.x, y: v.y }), v1 = toMini({ x: v.x + v.width, y: v.y + v.height });
+      ctx.strokeRect(v0.x, v0.y, v1.x - v0.x, v1.y - v0.y);
+    }
   }, [settled, layout, isPlan]);
 
   const centre = (e: ReactPointerEvent<HTMLCanvasElement>) => {

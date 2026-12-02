@@ -46,6 +46,8 @@ import type { ScreenPoint } from './level-marquee';
 import { DEFAULT_SIZE_Y } from '../level-edit-model';
 import { ExtrasView } from './level-extras-view';
 import { LinkArcs } from './level-link-arcs';
+import { DiffView, PinsView, RulerView } from './level-review-view';
+import type { DiffArrow3d, DiffBox3d, Pin3d } from './level-review';
 import type { LinkArc3d } from '../level-link-curves';
 import { LightGizmos, type LightRangePhase } from './level-light-gizmos';
 import type { SceneExtras } from './level-extras';
@@ -69,6 +71,13 @@ export type ToolDraft = {
   aim: { from: readonly [number, number]; to: readonly [number, number] } | null;
 };
 export const NO_DRAFT: ToolDraft = { volume: null, path: [], aim: null };
+
+export type SceneReview = {
+  diff: { boxes: readonly DiffBox3d[]; arrows: readonly DiffArrow3d[] };
+  pins: readonly Pin3d[];
+  ruler: { a: [number, number, number]; b: [number, number, number]; label: string } | null;
+};
+export const POSE_REPORT_MS = 100;
 
 export type CameraMove = { from: CameraPose; to: CameraPose; startedAt: number | null; onDone?: () => void; /** Read once when the move starts, not every frame. */ reduced?: boolean };
 
@@ -107,6 +116,10 @@ export type LevelSceneProps = {
   extras?: SceneExtras;
   /** Phase 142 Theme D: the arcs between linked objects, already resolved to world metres. */
   links?: readonly LinkArc3d[];
+  /** Phase 145 Themes C, D and F: the History diff, comment pins and the Measure ruler, already in world metres. */
+  review?: SceneReview | undefined;
+  /** The live camera pose, at most every {@link POSE_REPORT_MS}: the minimap's frustum footprint follows it (Theme E). */
+  onPose?: ((pose: CameraPose) => void) | undefined;
   /** Draws the scene once through a temporary camera (`game_level_view`); the live camera never moves. */
   capture: MutableRefObject<((view: LevelViewCamera, width: number, height: number) => CapturedPixels & { visible: number }) | null>;
   /** Projects a world point to the canvas (px), for the marquee. */
@@ -140,6 +153,9 @@ export type LevelSceneProps = {
   onGroupEnd: (delta: GroupDelta, pivot: GroupPivot, inverted: boolean) => void;
   onStats: (stats: ViewStats) => void;
 };
+
+const samePose = (a: CameraPose, b: CameraPose): boolean =>
+  a.target.every((c, i) => Math.abs(c - b.target[i]!) < 1e-3) && Math.abs(a.span - b.span) < 1e-3 && Math.abs(a.pitch - b.pitch) < 1e-4 && Math.abs(a.yaw - b.yaw) < 1e-4 && Math.abs(a.fov - b.fov) < 1e-3;
 
 const m = new Matrix4();
 const q = new Quaternion();
@@ -484,6 +500,7 @@ export function LevelScene(props: LevelSceneProps) {
   }, [gl]);
   const frameInfo = useRef({ calls: 0, triangles: 0 });
   const frustum = useMemo(() => new Frustum(), []);
+  const poseReported = useRef<{ at: number; pose: CameraPose | null }>({ at: 0, pose: null });
   const stats = useRef({ frames: 0, since: performance.now(), visible: 0, models: 0, sweptAt: performance.now() });
 
   useFrame(() => {
@@ -521,6 +538,13 @@ export function LevelScene(props: LevelSceneProps) {
     const target = controls?.target ?? new Vector3();
     const pose = poseFromCamera([camera.position.x, camera.position.y, camera.position.z], [target.x, target.y, target.z], camera.fov);
     props.poseOut.current = pose;
+    if (props.onPose && now - poseReported.current.at >= POSE_REPORT_MS) {
+      const last = poseReported.current.pose;
+      if (!last || !samePose(last, pose)) {
+        poseReported.current = { at: now, pose };
+        props.onPose(pose);
+      }
+    }
 
     if (dirty.current) {
       dirty.current = false;
@@ -756,6 +780,9 @@ export function LevelScene(props: LevelSceneProps) {
         />
       ) : null}
       {props.links && props.links.length > 0 ? <LinkArcs arcs={props.links} /> : null}
+      {props.review && (props.review.diff.boxes.length > 0 || props.review.diff.arrows.length > 0) ? <DiffView boxes={props.review.diff.boxes} arrows={props.review.diff.arrows} /> : null}
+      {props.review && props.review.pins.length > 0 ? <PinsView pins={props.review.pins} /> : null}
+      {props.review?.ruler ? <RulerView a={props.review.ruler.a} b={props.review.ruler.b} label={props.review.ruler.label} heightAt={heightAt} /> : null}
       {props.extras ? <ExtrasView items={items} extras={props.extras} ground={props.ground} heightAt={relief ? relief.heightAt : null} /> : null}
       <OrbitControls makeDefault enabled={props.orbit} enableDamping={false} maxPolarAngle={Math.PI / 2 - 0.02} />
       <GizmoHelper alignment="bottom-right" margin={[56, 56]}>

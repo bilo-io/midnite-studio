@@ -53,6 +53,7 @@ import { LevelHistoryPanel, type LevelBottomTab } from './level-history-panel';
 import { useLevelAt, useLevelHistory, useLevelNotes, useSaveLevelNotes } from './use-level-history';
 import { decideReload } from './level-reload';
 import { snapAngle } from './level-measure';
+import type { Ruler3d } from './3d/level-review';
 import { LevelCanvas, type CanvasPointer } from './level-canvas';
 import { levelContextMenu, type LevelMenuTarget } from './level-context-menu';
 import { LevelOutliner } from './level-outliner';
@@ -236,7 +237,7 @@ const CUSTOM = '__custom__';
 /** three and the scene load only when a 3D level's 3D view first opens. */
 const Level3dView = lazy(() => import('./3d/level-3d-view'));
 /** The plan-view tools the 3D view has (the rest draw in plan only). */
-const TOOLS_IN_3D: ReadonlySet<LevelTool> = new Set(TOOLS_3D.filter((t) => t.tool !== 'link' && t.tool !== 'measure').map((t) => t.tool));
+const TOOLS_IN_3D: ReadonlySet<LevelTool> = new Set(TOOLS_3D.filter((t) => t.tool !== 'link').map((t) => t.tool));
 
 type Updater = (fn: (state: EditState) => EditState) => void;
 
@@ -447,11 +448,16 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameRunning, runId]);
   const extras = useMemo(() => levelExtras({ level, is3d, overlays, ghosts, nav: navPolygons }), [level, is3d, overlays, ghosts, navPolygons]);
-  const canvasExtras = useMemo(() => {
+  // The History diff and the visible pins, once, for the plan canvas and the 3D scene alike (Phase 145 Themes C and D).
+  const reviewItems = useMemo(() => {
     const diff = histDiff ? diffOverlayItems(histDiff) : [];
-    const pins = visiblePins(notes, showResolved).map((p) => ({ id: p.id, at: pinPosition(p, current), resolved: p.resolved === true }));
+    const pins = visiblePins(notes, showResolved).map((p) => ({ id: p.id, at: pinPosition(p, current), resolved: p.resolved === true, ...(p.objectId !== undefined ? { objectId: p.objectId } : {}) }));
+    return { diff, pins };
+  }, [histDiff, notes, showResolved, current]);
+  const canvasExtras = useMemo(() => {
+    const { diff, pins } = reviewItems;
     return diff.length === 0 && pins.length === 0 ? extras.canvas : { ...extras.canvas, ...(diff.length ? { diff } : {}), ...(pins.length ? { pins } : {}) };
-  }, [extras.canvas, histDiff, notes, showResolved, current]);
+  }, [extras.canvas, reviewItems]);
   const kitNoticed = useRef(false);
   useEffect(() => {
     if (liveFeed?.unsupported && !kitNoticed.current) {
@@ -957,7 +963,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   };
 
   /** The Measure tool (Phase 145 Theme F): drag a ruler, Shift snaps to 45 degrees; it stays until the next drag, Escape or another tool. Edits nothing. */
-  const [ruler, setRuler] = useState<{ from: PlanPoint; to: PlanPoint } | null>(null);
+  const [ruler, setRuler] = useState<Ruler3d | null>(null);
   const measureFrom = useRef<PlanPoint | null>(null);
   const measurePointer = (e: CanvasPointer) => {
     if (e.phase === 'down') {
@@ -1500,6 +1506,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
             onContextMenu={(e) => void openLevelMenu(e, e.hit ? { kind: 'object', ref: e.hit } : { kind: 'empty', at: e.object }, e.object)}
             hoverEnabled={!readOnly && !is3d && tool !== 'select' && tool !== 'scatter'}
             ruler={tool === 'measure' ? ruler : null}
+            hideMinimap={in3d}
             brush={!readOnly && tool === 'scatter' ? { radius: scatter.radius } : undefined}
             plan={is3d && !planBroken ? { terrain: viewTerrain, draft, volume: volumeDrag } : undefined}
             extras={canvasExtras}
@@ -1532,6 +1539,9 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
                   objectLayerId={objectLayerId}
                   pathDraft={draft}
                   extras={extras.scene}
+                  review={reviewItems}
+                  ruler={tool === 'measure' ? ruler : null}
+                  onRuler={setRuler}
                   onPathPoint={(p) => setDraft((d) => addPathPoint(d, p))}
                   update={update}
                   enterFrom={enterFrom}

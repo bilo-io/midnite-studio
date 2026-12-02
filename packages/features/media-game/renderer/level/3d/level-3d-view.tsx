@@ -1,7 +1,7 @@
 import { Canvas } from '@react-three/fiber';
 import { DEFAULT_SNAP, TransformModeBar, type SnapSettings, type TransformMode } from '@midnite/studio-frame/viewport3d';
 import { bridge } from '@midnite/studio-frame';
-import { levelEnvironment, levelOrigin, levelPixelsToWorld, metresPerTile, terrainExtent, type GameLevelTerrain } from '@midnite/studio-shared';
+import { levelEnvironment, levelOrigin, levelPixelsToWorld, metresPerTile, terrainExtent, type DiffOverlayItem, type GameLevelTerrain } from '@midnite/studio-shared';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import { LuActivity, LuBox, LuCrosshair, LuGlobe, LuGroup, LuMountain, LuSun, LuSunDim } from 'react-icons/lu';
 import type { Object3D } from 'three';
@@ -16,7 +16,7 @@ import { focusBounds, workBounds } from './level-big';
 import { formatStats, type GroundTile, type ViewStats } from './level-cull';
 import { footprintBox, gizmoSteps, surfaceElevation } from '../level-snap';
 import type { SceneExtras } from './level-extras';
-import type { LevelSceneProps } from './level-scene';
+import type { LevelSceneProps, SceneReview } from './level-scene';
 import { disposeTree, LevelScene, NO_DRAFT, SCENE_BACKGROUND, type CameraMove, type ToolDraft } from './level-scene';
 import { commitSpawner, commitVolume, groundPoint, rayHitsItem, rotateToward, snappedPlanPoint, volumeFromDrag, worldPointFromPlan } from './level-ground';
 import { marqueeHits, type ScreenPoint, type ScreenRect } from './level-marquee';
@@ -24,6 +24,10 @@ import { prefersReducedMotion } from '../level-plan-draw';
 import { isMac, matchShortcut } from '../level-shortcuts';
 import { isAssetDrag, readDroppedAsset, useDraggedAsset, type AssetDragPayload, type AssetDropTarget } from '../assets/asset-drag';
 import { linkArcs3d } from '../level-link-curves';
+import { measure as measureRuler, measureLabel3d, snapAngle } from '../level-measure';
+import { LevelMinimap } from '../level-minimap';
+import { cameraFootprint } from './level-footprint';
+import { diffBoxes3d, pinMarkers3d, rulerEnds, type Ruler3d } from './level-review';
 import { useLevelViewStore, type GizmoPivot, type GizmoSpace } from './level-view-store';
 import { conformElevation, groundUnder, liftItems, reliefOf, reliefPoint } from './level-relief';
 import { gizmoEdit, gizmoEditGroup, groundY, groupPivot, levelWorldItems, POINT_SIZE, worldItemOf, worldToObjectPoint, type GizmoChange, type GroupDelta, type GroupPivot } from './level-world';
@@ -81,6 +85,11 @@ export type Level3dViewProps = {
   /** An armed browser tile: the next ground click places it instead of the entity tool's object. */
   armed?: AssetDragPayload | null;
   /** Phase 139 Theme H: the scatter brush. The ground under a drag becomes plan points (object units); `radius` is in the same units. */
+  /** Phase 145 Themes C and D: the History diff and the comment pins to draw in the scene (object coordinates, as the plan takes them). */
+  review?: { diff: readonly DiffOverlayItem[]; pins: ReadonlyArray<{ id: string; at: PlanPoint; resolved: boolean; objectId?: number | undefined }> } | undefined;
+  /** Phase 145 Theme F: the Measure ruler. The 3D view reports each drag; the editor holds it, as it does the 2D one. */
+  ruler?: Ruler3d | null | undefined;
+  onRuler?: ((ruler: Ruler3d) => void) | undefined;
   scatter?: { radius: number; onStroke: (phase: 'down' | 'move' | 'up', at: PlanPoint, alt: boolean) => void } | undefined;
 };
 
@@ -113,7 +122,7 @@ export default function Level3dView(props: Level3dViewProps) {
   const ground = groundY(level);
   /** The ground's real shape, when the terrain pack has heights: objects with no elevation of their own sit on it. */
   const relief = useMemo(() => reliefOf(props.terrain, ground), [props.terrain, ground]);
-  const heightAt = (x: number, z: number): number => (relief ? relief.heightAt(x, z) : ground);
+  const heightAt = useMemo(() => (x: number, z: number): number => (relief ? relief.heightAt(x, z) : ground), [relief, ground]);
   const items = useMemo(() => {
     const all = liftItems(levelWorldItems(level), relief);
     return hiddenKeys && hiddenKeys.size > 0 ? all.filter((it) => !hiddenKeys.has(`${it.sel.layerId}:${it.sel.objectId}`)) : all;
@@ -183,6 +192,10 @@ export default function Level3dView(props: Level3dViewProps) {
   });
   const move = useRef<CameraMove | null>(null);
   const poseOut = useRef<CameraPose | null>(null);
+  /** Theme E: the live pose, as the minimap's frustum footprint follows it. */
+  const [livePose, setLivePose] = useState<CameraPose | null>(null);
+  const minimapOn = useLevelViewStore((s) => s.minimap);
+  const root = useRef<HTMLDivElement>(null);
   const [initialPose] = useState<CameraPose>(() => {
     if (!props.enterFrom) {
       const c = levelCentre();
@@ -192,6 +205,34 @@ export default function Level3dView(props: Level3dViewProps) {
     move.current = { from, to: orbitPose(props.enterFrom.target, props.enterFrom.span), startedAt: null };
     return from;
   });
+
+  /** Phase 145 Themes C, D and F: the diff boxes, pin markers and ruler, in world metres. */
+  const review = useMemo<SceneReview | undefined>(() => {
+    const diff = props.review ? diffBoxes3d(props.review.diff, items, level, heightAt) : { boxes: [], arrows: [] };
+    const pins = props.review ? pinMarkers3d(props.review.pins, items, level, heightAt) : [];
+    let ruler: SceneReview['ruler'] = null;
+    if (props.ruler) {
+      const { a, b } = rulerEnds(props.ruler, level, heightAt);
+      ruler = { a, b, label: measureLabel3d(measureRuler(level, props.ruler.from, props.ruler.to), b[1] - a[1]) };
+    }
+    return diff.boxes.length === 0 && pins.length === 0 && !ruler ? undefined : { diff, pins, ruler };
+  }, [props.review, props.ruler, items, level, heightAt]);
+  /** Theme E: the camera's view on the ground, in plan points (the minimap's space), as it was when the pose last settled. */
+  const footprint = useMemo(() => {
+    if (!minimapOn || !livePose) return undefined;
+    const box = root.current?.getBoundingClientRect();
+    const aspect = box && box.height > 0 ? box.width / box.height : 1.6;
+    const reach = Math.max(100, bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
+    return cameraFootprint(livePose, aspect, ground, reach).map(([x, z]) => worldToObjectPoint(level, x, z));
+  }, [minimapOn, livePose, ground, bounds, level]);
+  /** A minimap click or drag: the camera's focus jumps there at once (no easing, so a drag follows the pointer). */
+  const centreOn = (at: PlanPoint) => {
+    const [x, z] = worldPointFromPlan(level, at);
+    const now = poseOut.current ?? initialPose;
+    const to: CameraPose = { ...now, target: [x, heightAt(x, z), z] };
+    move.current = { from: to, to, startedAt: null, reduced: true };
+    setDirtyTick((t) => t + 1);
+  };
 
   const cache = useMemo(
     () =>
@@ -345,9 +386,47 @@ export default function Level3dView(props: Level3dViewProps) {
    * holds the orbit controls still, a Path click leaves them alone (a press that travelled is an orbit, as in Phase 136).
    * Runs in the capture phase so the controls are off before they see the press.
    */
+  /**
+   * The Measure tool in 3D (Phase 145 Theme F): drag a ruler between two points of the ground (the relief when there is
+   * one), Shift swings the end to the nearest 45 degrees. It edits nothing, so it works on a read-only level too.
+   */
+  const measureDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const cast = (x: number, y: number) => castGround(ray.current?.(x, y));
+    const start = cast(event.clientX, event.clientY);
+    if (!start) return;
+    setOrbit.current?.(false);
+    const from = worldToObjectPoint(level, start[0], start[2]);
+    const endAt = (shift: boolean, at: [number, number, number]): Ruler3d => {
+      const raw = worldToObjectPoint(level, at[0], at[2]);
+      if (!shift) return { from, to: raw, fromH: start[1], toH: at[1] };
+      const to = snapAngle(from, raw);
+      const [wx, wz] = worldPointFromPlan(level, to);
+      return { from, to, fromH: start[1], toH: heightAt(wx, wz) };
+    };
+    props.onRuler?.({ from, to: from, fromH: start[1], toH: start[1] });
+    const move = (ev: PointerEvent) => {
+      const at = cast(ev.clientX, ev.clientY);
+      if (at) props.onRuler?.(endAt(ev.shiftKey, at));
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      setOrbit.current?.(true);
+      const at = cast(ev.clientX, ev.clientY);
+      if (at) props.onRuler?.(endAt(ev.shiftKey, at));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
   const toolDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const tool = props.tool;
-    if (!editable || event.button !== 0 || event.shiftKey || !(event.target instanceof HTMLCanvasElement)) return;
+    if (event.button !== 0 || !(event.target instanceof HTMLCanvasElement) || event.target.dataset.testid === 'level-minimap') return;
+    if (tool === 'measure') {
+      measureDown(event);
+      return;
+    }
+    if (!editable || event.shiftKey) return;
     if (tool !== 'volume' && tool !== 'spawner' && tool !== 'path' && tool !== 'rotate' && tool !== 'scatter') return;
     const cast = (x: number, y: number): [number, number, number] | null => {
       const r = ray.current?.(x, y);
@@ -473,6 +552,7 @@ export default function Level3dView(props: Level3dViewProps) {
 
   return (
     <div
+      ref={root}
       className="relative h-full w-full outline-none"
       style={{ background: SCENE_BACKGROUND, opacity: shown ? 1 : 0, transition: prefersReducedMotion() ? 'none' : 'opacity 180ms ease-out' }}
       tabIndex={0}
@@ -537,6 +617,8 @@ export default function Level3dView(props: Level3dViewProps) {
           draft={draft}
           extras={props.extras}
           links={linkArcs}
+          review={review}
+          onPose={minimapOn ? setLivePose : undefined}
           project={project}
           gizmo={gizmo}
           snap={snap}
@@ -628,6 +710,7 @@ export default function Level3dView(props: Level3dViewProps) {
           style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }}
         />
       ) : null}
+      {minimapOn ? <LevelMinimap level={level} terrain={props.terrain} isPlan footprint={footprint} onCentre={centreOn} /> : null}
       <ViewBar mode={mode} onMode={setMode} snap={snap} onSnap={setSnap} pivot={pivotMode} onPivot={setPivotMode} space={space} onSpace={setSpace} readOnly={props.readOnly} stats={statsOn ? stats : null} conform={relief ? { on: conform, set: setConform } : null} />
     </div>
   );
