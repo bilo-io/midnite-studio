@@ -25,7 +25,7 @@ describe('createGamerBridge', () => {
     expect(Object.keys(bridge.media.model).sort()).toEqual(
       ['cancel', 'export', 'generate', 'library', 'mesh', 'onChanged', 'onOpen', 'onProgress', 'providers', 'saveEdit', 'sf3d'].sort(),
     );
-    expect(Object.keys(bridge.media.animation).sort()).toEqual(['importBytes', 'importFiles', 'importFolder', 'list', 'onChanged', 'onProgress', 'read', 'remove', 'update']);
+    expect(Object.keys(bridge.media.animation).sort()).toEqual(['importBytes', 'importFiles', 'importFolder', 'list', 'onChanged', 'onProgress', 'read', 'remove', 'sketchfabCancel', 'sketchfabDownload', 'sketchfabSearch', 'sketchfabStatus', 'update']);
     expect(Object.keys(bridge.media.map).sort()).toEqual(['cache', 'capture', 'captureCancel', 'get', 'onCaptureProgress', 'onOpen', 'setView', 'sources']);
   });
 
