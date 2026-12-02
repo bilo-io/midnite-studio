@@ -182,8 +182,7 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
   'fin-accounts': {
     id: 'fin-accounts',
     title: 'Accounts',
-    description:
-      'Read-only brokerage and exchange accounts: balances, positions, allocation and performance.',
+    description: 'Read-only brokerage and exchange accounts: balances, positions, allocation and performance.',
     source: 'none',
     category: 'finance',
     minW: 4,
@@ -192,8 +191,7 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
   'fin-chart': {
     id: 'fin-chart',
     title: 'Chart',
-    description:
-      'Search any stock or coin; candles, line, area, % change or OHLC, with a plain-language summary.',
+    description: 'Search any stock or coin; candles, line, area, % change or OHLC, with a plain-language summary.',
     source: 'none',
     category: 'finance',
     minW: 5,
@@ -229,8 +227,7 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
   'fin-news': {
     id: 'fin-news',
     title: 'Market news',
-    description:
-      'Headlines for your watchlist from RSS and news searches, with feeds you can edit.',
+    description: 'Headlines for your watchlist from RSS and news searches, with feeds you can edit.',
     source: 'none',
     category: 'finance',
     minW: 3,
@@ -278,11 +275,8 @@ export const ALL_WIDGETS: readonly WidgetSpec[] = WIDGET_IDS.map((id) => WIDGETS
  * grows run and PR events the moment a forge exists and the gate for that is
  * "renders either way" rather than "needs a forge".
  */
-export const isAvailable = (
-  spec: WidgetSpec,
-  hasForge: boolean,
-  disabled: readonly FeatureToggleId[] = [],
-): boolean => (spec.source !== 'forge' || hasForge) && !isWidgetFeatureOff(spec.id, disabled);
+export const isAvailable = (spec: WidgetSpec, hasForge: boolean, disabled: readonly FeatureToggleId[] = []): boolean =>
+  (spec.source !== 'forge' || hasForge) && !isWidgetFeatureOff(spec.id, disabled);
 
 /**
  * The feature each widget draws from (Phase 135 Theme C). A widget whose feature is switched off in Settings ▸
@@ -311,10 +305,8 @@ export const isWidgetFeatureOff = (id: WidgetId, disabled: readonly FeatureToggl
 };
 
 /** Widgets a repo can offer at all — what the Add-widget menu chooses from. */
-export const availableWidgets = (
-  hasForge: boolean,
-  disabled: readonly FeatureToggleId[] = [],
-): readonly WidgetSpec[] => ALL_WIDGETS.filter((spec) => isAvailable(spec, hasForge, disabled));
+export const availableWidgets = (hasForge: boolean, disabled: readonly FeatureToggleId[] = []): readonly WidgetSpec[] =>
+  ALL_WIDGETS.filter((spec) => isAvailable(spec, hasForge, disabled));
 
 /**
  * The widgets that actually render, given a saved layout.
@@ -333,9 +325,7 @@ export const renderableWidgets = (
 ): readonly WidgetSpec[] =>
   layoutIds
     .map((id) => (id in WIDGETS ? WIDGETS[id as WidgetId] : undefined))
-    .filter(
-      (spec): spec is WidgetSpec => spec !== undefined && isAvailable(spec, hasForge, disabled),
-    );
+    .filter((spec): spec is WidgetSpec => spec !== undefined && isAvailable(spec, hasForge, disabled));
 
 /** Whether any renderable widget needs the expensive `--numstat` half. */
 export const needsChurn = (layoutIds: readonly string[]): boolean =>

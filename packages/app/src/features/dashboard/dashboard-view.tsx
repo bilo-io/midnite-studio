@@ -180,10 +180,7 @@ export function DashboardView() {
   const disabledFeatures = useDisabledFeatures();
 
   const layoutIds = useMemo(() => board.layout.map((item) => item.i), [board.layout]);
-  const specs = useMemo(
-    () => renderableWidgets(layoutIds, hasForge, disabledFeatures),
-    [layoutIds, hasForge, disabledFeatures],
-  );
+  const specs = useMemo(() => renderableWidgets(layoutIds, hasForge, disabledFeatures), [layoutIds, hasForge, disabledFeatures]);
   const onBoard = useMemo(() => new Set(specs.map((spec) => spec.id)), [specs]);
 
   const withChurn = needsChurn(layoutIds);

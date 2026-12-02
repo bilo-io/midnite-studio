@@ -87,14 +87,7 @@ describe('PullsWidget forge mark', () => {
 
 describe('forge mark colour', () => {
   it('carries the provider brand colour, not muted grey', () => {
-    render(
-      <PullsWidget
-        result={ready}
-        isFetching={false}
-        repoId="r1"
-        forge={forge('gitlab', 'gitlab.com')}
-      />,
-    );
+    render(<PullsWidget result={ready} isFetching={false} repoId="r1" forge={forge('gitlab', 'gitlab.com')} />);
     const mark = screen.getByRole('img', { name: 'GitLab' });
     expect(mark.style.getPropertyValue('--brand-light')).toBe('#FC6D26');
     expect(mark.style.color).toBe('var(--forge-brand)');
@@ -160,22 +153,13 @@ describe('RunListRow', () => {
         <RunListRow run={run('in_progress', null)} onOpen={() => {}} />
       </ul>,
     );
-    expect(screen.getByRole('button', { name: 'Open run' }).className).toContain(
-      'actions-item-running',
-    );
+    expect(screen.getByRole('button', { name: 'Open run' }).className).toContain('actions-item-running');
   });
 });
 
 describe('PR and issue subtitles', () => {
   it('renders the PR number as a ref link and the author with an avatar', () => {
-    render(
-      <PullsWidget
-        result={ready}
-        isFetching={false}
-        repoId="r1"
-        forge={forge('github', 'github.com')}
-      />,
-    );
+    render(<PullsWidget result={ready} isFetching={false} repoId="r1" forge={forge('github', 'github.com')} />);
     const ref = screen.getByTestId('forge-ref-link');
     expect(ref.textContent).toBe('#7');
     expect(ref.getAttribute('role')).toBe('link');

@@ -15,12 +15,7 @@ import {
   PROVIDER_LABEL,
 } from '../../settings/settings-pages/forge-providers';
 import { getActionItemStyle } from '@midnite/studio-feature-forge/renderer';
-import {
-  checksStatus,
-  pullStatus,
-  runStatus,
-  StatusPill,
-} from '@midnite/studio-feature-forge/renderer';
+import { checksStatus, pullStatus, runStatus, StatusPill } from '@midnite/studio-feature-forge/renderer';
 import { WidgetState } from '../widget-frame';
 
 /**
@@ -297,9 +292,7 @@ export function RunListRow({
         className={`flex w-full min-w-0 items-start gap-1.5 border-l-2 border-transparent px-1.5 py-1 text-left transition-colors hover:bg-accent/20 ${style.rowClass}`}
       >
         <span className="min-w-0 flex-1">
-          <span
-            className={`block truncate text-xs font-medium ${style.textClass} ${style.glowClass}`}
-          >
+          <span className={`block truncate text-xs font-medium ${style.textClass} ${style.glowClass}`}>
             {run.headBranch ?? 'detached'}
           </span>
           <span className={`block truncate text-[10px] ${style.subtextClass} ${style.glowClass}`}>
