@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { LEVEL_TILE_CELLS_MAX, autotileTileCells, fillTileCells, findTileset, gidInTilesets, paintTileCells, type TileLevel } from './game-level-tiles';
+import { autotileTileCells, fillTileCells, findTileset, gidInTilesets, paintTileCells, type TileLevel } from './game-level-tiles';
 import { applyLevelOps, type LevelOp } from './game-level-ops';
 import { GID_FLIP_H } from './game-level-stamp';
 import { autotile, type WangSet } from './game-level-wang';
