@@ -1,6 +1,7 @@
 import { FORGE_HOST_NAV_GROUP, ForgeHostPane } from '@midnite/studio-feature-forge-host/renderer';
 
 import { useGitHostTab } from './git-host-tab';
+import { MirrorOnPushSection } from './mirror-on-push';
 
 /**
  * Studio's `git-host` rail view (Phase 119 Theme C): the same forge-host pane Midnite Git shows, with its
@@ -29,6 +30,8 @@ export function GitHostView() {
           </button>
         ))}
       </div>
+      {/* Mirror on push is per repository, so it sits beside the tabs for the repo selected in Studio (Theme F). */}
+      <MirrorOnPushSection refreshKey={view} />
       <div className="min-h-0 flex-1">
         <ForgeHostPane view={view} onView={setView} />
       </div>
