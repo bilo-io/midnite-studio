@@ -18,6 +18,7 @@ import {
   LuRedo2,
   LuRotateCw,
   LuRoute,
+  LuRuler,
   LuSave,
   LuBox,
   LuSquareDashed,
@@ -49,6 +50,7 @@ import { copyFromHistory } from './level-history-model';
 import { LevelHistoryPanel, type LevelBottomTab } from './level-history-panel';
 import { useLevelAt, useLevelHistory, useLevelNotes, useSaveLevelNotes } from './use-level-history';
 import { decideReload } from './level-reload';
+import { snapAngle } from './level-measure';
 import { LevelCanvas, type CanvasPointer } from './level-canvas';
 import { levelContextMenu, type LevelMenuTarget } from './level-context-menu';
 import { LevelOutliner } from './level-outliner';
@@ -180,7 +182,7 @@ export function useAssetBrowserTabs({ gameId, is3d, onDeletePrefab }: { gameId: 
   );
 }
 
-export type LevelTool = 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter' | 'link' | 'terrain';
+export type LevelTool = 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter' | 'link' | 'terrain' | 'measure';
 
 const TOOLS: readonly { tool: LevelTool; label: string; key: string; icon: typeof LuPaintbrush }[] = [
   { tool: 'paint', label: 'Paint', key: 'b', icon: LuPaintbrush },
@@ -191,6 +193,7 @@ const TOOLS: readonly { tool: LevelTool; label: string; key: string; icon: typeo
   { tool: 'entity', label: 'Entity', key: 'o', icon: LuMapPin },
   { tool: 'select', label: 'Select', key: 'v', icon: LuMousePointer2 },
   { tool: 'link', label: 'Link', key: 'l', icon: LuLink },
+  { tool: 'measure', label: 'Measure', key: 'm', icon: LuRuler },
   { tool: 'scatter', label: 'Scatter', key: 's', icon: LuSprout },
 ];
 
@@ -203,6 +206,7 @@ const TOOLS_3D: readonly { tool: LevelTool; label: string; key: string; icon: ty
   { tool: 'path', label: 'Path', key: 'p', icon: LuRoute },
   { tool: 'rotate', label: 'Rotate', key: 'y', icon: LuRotateCw },
   { tool: 'link', label: 'Link', key: 'l', icon: LuLink },
+  { tool: 'measure', label: 'Measure', key: 'm', icon: LuRuler },
   { tool: 'scatter', label: 'Scatter', key: 's', icon: LuSprout },
 ];
 
@@ -216,7 +220,7 @@ const CUSTOM = '__custom__';
 /** three and the scene load only when a 3D level's 3D view first opens. */
 const Level3dView = lazy(() => import('./3d/level-3d-view'));
 /** The plan-view tools the 3D view has (the rest draw in plan only). */
-const TOOLS_IN_3D: ReadonlySet<LevelTool> = new Set(TOOLS_3D.filter((t) => t.tool !== 'link').map((t) => t.tool));
+const TOOLS_IN_3D: ReadonlySet<LevelTool> = new Set(TOOLS_3D.filter((t) => t.tool !== 'link' && t.tool !== 'measure').map((t) => t.tool));
 
 type Updater = (fn: (state: EditState) => EditState) => void;
 
@@ -546,6 +550,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   const chooseTool = (next: LevelTool) => {
     setDraft([]);
     setVolumeDrag(null);
+    setRuler(null);
     setTool(next);
   };
   const update: Updater = (fn) => useLevelStore.getState().update(gameId, fn);
@@ -927,8 +932,26 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     }
   };
 
+  /** The Measure tool (Phase 145 Theme F): drag a ruler, Shift snaps to 45 degrees; it stays until the next drag, Escape or another tool. Edits nothing. */
+  const [ruler, setRuler] = useState<{ from: PlanPoint; to: PlanPoint } | null>(null);
+  const measureFrom = useRef<PlanPoint | null>(null);
+  const measurePointer = (e: CanvasPointer) => {
+    if (e.phase === 'down') {
+      measureFrom.current = e.object;
+      setRuler({ from: e.object, to: e.object });
+      return;
+    }
+    const from = measureFrom.current;
+    if (!from) return;
+    setRuler({ from, to: e.shift ? snapAngle(from, e.object) : e.object });
+    if (e.phase === 'up') measureFrom.current = null;
+  };
   const onPointer = (e: CanvasPointer) => {
     lastPointer.current = e.object;
+    if (tool === 'measure') {
+      measurePointer(e);
+      return;
+    }
     if (readOnly) return;
     if (tool === 'scatter') {
       onScatterStroke(e.phase, e.object, e.alt);
@@ -1167,7 +1190,8 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
         return;
       }
       case 'select.none':
-        if (pathing && draft.length > 0) setDraft([]);
+        if (tool === 'measure' && ruler) setRuler(null);
+        else if (pathing && draft.length > 0) setDraft([]);
         else update((s) => selectOnly(s, null));
         return;
       case 'path.finish':
@@ -1215,6 +1239,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
       case 'tool.rotate':
       case 'tool.scatter':
       case 'tool.link':
+      case 'tool.measure':
       case 'tool.terrain':
         if (!readOnly && (cmd !== 'tool.terrain' || terrains.length > 0)) {
           event.preventDefault();
@@ -1404,6 +1429,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
             centreOn={centreOn}
             onContextMenu={(e) => void openLevelMenu(e, e.hit ? { kind: 'object', ref: e.hit } : { kind: 'empty', at: e.object }, e.object)}
             hoverEnabled={!readOnly && !is3d && tool !== 'select' && tool !== 'scatter'}
+            ruler={tool === 'measure' ? ruler : null}
             brush={!readOnly && tool === 'scatter' ? { radius: scatter.radius } : undefined}
             plan={is3d && !planBroken ? { terrain: viewTerrain, draft, volume: volumeDrag } : undefined}
             extras={canvasExtras}

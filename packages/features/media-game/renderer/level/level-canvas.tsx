@@ -9,11 +9,12 @@ import { hitPlan, levelMetresPerTile, pixelsPerMetre, planBounds, planFrameBound
 import { isAssetDrag, readDroppedAsset, useDraggedAsset, type AssetDropTarget } from './assets/asset-drag';
 import type { LinkMode } from './level-link-curves';
 import { drawHighlight, drawLinks, drawPlan, drawSelectionExtras, prefersReducedMotion, PULSE_MS, SELECTED_COLOUR, type PlanHighlight, type PlanOverlay } from './level-plan-draw';
-import { drawBrush, drawExtras, hasExtras, type CanvasExtras } from './level-overlay-draw';
+import { drawBrush, drawExtras, drawMeasure, hasExtras, type CanvasExtras } from './level-overlay-draw';
 import { fitView, screenToMap, ZOOM_MIN, zoomAround, zoomFloor, type View } from './level-view';
 import { elevationReadout, planHillshades } from './level-plan-relief';
 import { reliefOf } from './3d/level-relief';
 import { useLevelViewStore } from './3d/level-view-store';
+import { measure as measureRuler, measureLabel } from './level-measure';
 import { LevelMinimap } from './level-minimap';
 import { viewCentredOn } from './level-minimap-model';
 
@@ -147,6 +148,7 @@ export function LevelCanvas({
   viewIn,
   assetDrop,
   brush,
+  ruler,
 }: {
   level: EditLevel;
   images: ReadonlyArray<{ path: string; dataUrl: string }>;
@@ -186,6 +188,8 @@ export function LevelCanvas({
   assetDrop?: AssetDropTarget;
   /** Phase 139 Theme H: the scatter brush; a circle of `radius` (object units) follows the pointer. */
   brush?: { radius: number } | undefined;
+  /** Phase 145 Theme F: the Measure tool's ruler, in object coordinates. */
+  ruler?: { from: PlanPoint; to: PlanPoint } | null | undefined;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -323,6 +327,7 @@ export function LevelCanvas({
       drawPlan(ctx, { level, view, selection, selected, marquee, hidden, ghosted, overlay, outline, text, highlight, links: linkMode });
       if (hasExtras(extras)) drawExtras(ctx, { extras, view });
       if (brush && brushAt) drawBrush(ctx, { at: brushAt, radius: brush.radius, view, outline });
+      if (ruler) drawMeasure(ctx, { ...ruler, label: measureLabel(measureRuler(level, ruler.from, ruler.to)), view, colour: SELECTED_COLOUR, text });
       return;
     }
     const pixel = mapPixelSize(tmj);
@@ -402,7 +407,8 @@ export function LevelCanvas({
       ctx.stroke();
     }
     if (brush && brushAt) drawBrush(ctx, { at: brushAt, radius: brush.radius, view, outline, toMap: (p) => objectToMapPoint(level, p.x, p.y) });
-  }, [tmj, level, tilesetImages, loaded, view, size, hover, hoverEnabled, preview, selection, selected, marquee, hidden, ghosted, plan, terrainImage, terrainLoaded, terrainDetailImage, terrainDetailLoaded, terrainPackImages, terrainPacksLoaded, hillshades, linkMode, cursor, highlight, pulseTick, extras, brush, brushAt]);
+    if (ruler) drawMeasure(ctx, { ...ruler, label: measureLabel(measureRuler(level, ruler.from, ruler.to)), view, colour: SELECTED_COLOUR, text, toMap: (p) => objectToMapPoint(level, p.x, p.y) });
+  }, [tmj, level, tilesetImages, loaded, view, size, hover, hoverEnabled, preview, selection, selected, marquee, hidden, ghosted, plan, terrainImage, terrainLoaded, terrainDetailImage, terrainDetailLoaded, terrainPackImages, terrainPacksLoaded, hillshades, linkMode, cursor, highlight, pulseTick, extras, brush, brushAt, ruler]);
 
   const local = (e: { clientX: number; clientY: number }) => {
     const rect = canvas.current?.getBoundingClientRect();

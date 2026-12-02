@@ -255,6 +255,38 @@ export function drawPins(ctx: CanvasRenderingContext2D, input: { pins: NonNullab
   ctx.globalAlpha = 1;
 }
 
+/** The Measure tool's ruler (Phase 145 Theme F): a line with end ticks and a label at its midpoint, sized in screen pixels. */
+export function drawMeasure(
+  ctx: CanvasRenderingContext2D,
+  { from, to, label, view, colour, text, toMap }: { from: PlanPoint; to: PlanPoint; label: string; view: View; colour: string; text: string; toMap?: (p: PlanPoint) => PlanPoint },
+): void {
+  const a = toMap ? toMap(from) : from, b = toMap ? toMap(to) : to;
+  const px = 1 / view.zoom;
+  ctx.save();
+  ctx.strokeStyle = colour;
+  ctx.fillStyle = colour;
+  ctx.lineWidth = 2 * px;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  for (const p of [a, b]) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3.5 * px, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.font = `${12 * px}px sans-serif`;
+  ctx.textAlign = 'center';
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 8 * px;
+  const w = ctx.measureText(label).width;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRect(mx - w / 2 - 4 * px, my - 12 * px, w + 8 * px, 16 * px);
+  ctx.fillStyle = text;
+  ctx.fillText(label, mx, my);
+  ctx.restore();
+}
+
 /** The scatter brush's circle (Phase 139 Theme H) at `at` (object coordinates), `radius` in the same units. */
 export function drawBrush(
   ctx: CanvasRenderingContext2D,
