@@ -16,6 +16,7 @@ export * from './ansi';
 export * from './automate';
 export * from './chats';
 export * from './companion';
+export * from './settings';
 export * from './companion-resource';
 export * from './companion-audition';
 export * from './companion-profiles';

@@ -20,7 +20,9 @@ import type { PersistedUi } from './ui-store';
  * point of adding it, not a silently orphaned 78th (or Nth) key.
  * `persisted-keys.test.ts` adds the runtime half — every `PREFERENCE_KEYS`
  * entry outside `KNOWN_ORPHANS` must actually be named under
- * `features/settings/`.
+ * `features/settings/` — and, since Phase 114 Theme A, must be described by
+ * the settings registry (`shared/src/settings/`): a spec, a page-only row or a
+ * named exemption.
  */
 export const PREFERENCE_KEYS = [
   'mediaExportDir', // media-page.tsx

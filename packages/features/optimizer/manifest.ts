@@ -1,4 +1,4 @@
-import { CHANNELS, defineFeatureManifest, EVENT_CHANNELS } from '@midnite/studio-shared';
+import { CHANNELS, defineFeatureManifest, defineSetting, EVENT_CHANNELS } from '@midnite/studio-shared';
 
 /**
  * The optimizer feature — Cleaner's one feature, and the pilot for every
@@ -60,6 +60,81 @@ export const optimizerManifest = defineFeatureManifest({
     EVENT_CHANNELS.optimizerClearRendererCache,
   ],
   mcpTools: [],
+  /*
+    Phase 114 Theme A: the specs for its two pages' settings. The keys still
+    live in Studio's shared `ui-store` (read through `useOptimizerSettings`);
+    only their description moves here. Every row that lets something be
+    deleted, or records the consent to do it, is `never` (Strict tiers).
+  */
+  settingSpecs: [
+    defineSetting({
+      key: 'allowTrashEmpty',
+      label: 'Allow emptying the Trash',
+      aliases: ['empty trash'],
+      help: "Adds an Empty Trash card to the Optimizer's Storage tab. Emptying is permanent — it asks Finder to do it, and there is no undo. Nothing else in Midnite Studio ever deletes without moving to the Trash first.",
+      page: 'trashSafety',
+      section: 'empty-trash',
+      value: { kind: 'bool' },
+      default: false,
+      tier: 'never',
+    }),
+    defineSetting({
+      key: 'trashEmptyConsentGiven',
+      label: 'Empty Trash consent',
+      help: 'Recorded the first time you confirm the Empty Trash warning, so turning the switch off and on again does not ask twice.',
+      page: 'trashSafety',
+      section: 'empty-trash',
+      noControl: true,
+      value: { kind: 'bool' },
+      default: false,
+      tier: 'never',
+    }),
+    defineSetting({
+      key: 'optimizerEnabled',
+      label: 'Enable Workspace Optimizer',
+      aliases: ['optimizer', 'workspace optimizer'],
+      help: 'Adds an Optimizer view with Smart Scan, Storage, Memory and GPU tabs, pointed at the repos/worktrees this app manages plus one folder you pick per scan — never an unscoped disk crawl.',
+      page: 'optimizer',
+      section: 'workspace-optimizer',
+      value: { kind: 'bool' },
+      default: false,
+      tier: 'confirm',
+      example: 'turn on the workspace optimizer',
+    }),
+    defineSetting({
+      key: 'disabledEcosystems',
+      label: 'Ecosystems to scan',
+      aliases: ['scan ecosystems'],
+      help: 'Smart Scan looks for every one of these by default. Unchecking one skips its detectors entirely — a new ecosystem this app learns later scans by default for everyone already using this switch, the same way hidden footer metrics work.',
+      page: 'optimizer',
+      section: 'workspace-optimizer',
+      value: { kind: 'list', min: 0 },
+      default: [],
+      tier: 'confirm',
+    }),
+    defineSetting({
+      key: 'allowSystemCacheClean',
+      label: 'Allow cleaning system caches',
+      aliases: ['clean system caches'],
+      help: 'Scans and cleans a fixed, hand-reviewed list of dev-tool caches outside any repo Midnite manages — Cargo, Gradle, Homebrew, and others below — never an unscoped sweep of your home directory.',
+      page: 'optimizer',
+      section: 'system-caches',
+      value: { kind: 'bool' },
+      default: false,
+      tier: 'never',
+    }),
+    defineSetting({
+      key: 'systemCacheConsentGiven',
+      label: 'System cache consent',
+      help: 'Recorded the first time you confirm the system caches warning, so re-checking the box does not ask twice.',
+      page: 'optimizer',
+      section: 'system-caches',
+      noControl: true,
+      value: { kind: 'bool' },
+      default: false,
+      tier: 'never',
+    }),
+  ],
 });
 
 export type OptimizerManifest = typeof optimizerManifest;
