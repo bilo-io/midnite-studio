@@ -12,7 +12,7 @@ import {
   parseGameLevel,
 } from './game-level';
 import { LevelEntityFieldsSchema, type LevelEntityFields, type LevelPropertyValue } from './game-level-entity';
-import { LEVEL_TILE_CELLS_MAX, LevelTileCellSchema, findTileLayer } from './game-level-tiles';
+import { LEVEL_TILE_CELLS_MAX, TileAutotileOpSchema, TileFillOpSchema, TilePaintOpSchema, TileRawOpSchema, compileTileOp, isTileOp, writeTileCells, type TileLevel } from './game-level-tiles';
 import { instantiatePrefab, type GamePrefab } from './game-level-prefab';
 
 /**
@@ -74,14 +74,14 @@ export const LevelOpSchema = z.discriminatedUnion('op', [
     snap: LevelOpSnapSchema.optional(),
   }),
   /**
-   * Phase 143 Theme J: write resolved gids (flip bits included) into a tile layer. A cell outside the level is an op
-   * error; the tools `game_tiles_paint`, `game_tiles_fill` and `game_tiles_autotile` compile to this.
+   * Phase 143 Theme J: tile writes. `tiles` carries resolved gids; `tile-paint`, `tile-fill` and `tile-autotile` carry
+   * the intent and are compiled against the level being applied to. A cell outside the level or a non-tile layer is an
+   * op error.
    */
-  z.object({
-    op: z.literal('tiles'),
-    layer: z.union([z.number().int(), z.string().min(1)]),
-    cells: z.array(LevelTileCellSchema).min(1).max(LEVEL_TILE_CELLS_MAX),
-  }),
+  TileRawOpSchema,
+  TilePaintOpSchema,
+  TileFillOpSchema,
+  TileAutotileOpSchema,
 ]);
 export type LevelOp = z.infer<typeof LevelOpSchema>;
 
@@ -247,18 +247,17 @@ export function applyLevelOps(level: unknown, ops: readonly LevelOp[], ctx: Leve
   const NO_TERRAIN = "This level has no terrain, so `snap: 'terrain'` has nothing to land on — `game_terrain_height` reads it.";
 
   let tilesChanged = 0;
+  let tileCells = 0;
   ops.forEach((op, index) => {
     if (errors.length >= LEVEL_OP_ERRORS_MAX) return;
-    if (op.op === 'tiles') {
-      const found = findTileLayer(map, op.layer);
-      if (typeof found === 'string') return fail(index, 'tiles', found);
-      const outside = op.cells.find((c) => c.x < 0 || c.y < 0 || c.x >= map.width || c.y >= map.height);
-      if (outside) return fail(index, 'tiles', `Cell (${outside.x}, ${outside.y}) is outside the ${map.width} x ${map.height} level.`);
-      for (const c of op.cells) {
-        const at = c.y * map.width + c.x;
-        if (((found.layer.data[at] ?? 0) >>> 0) !== c.gid) tilesChanged += 1;
-        found.layer.data[at] = c.gid;
-      }
+    if (isTileOp(op)) {
+      const cells = compileTileOp(map as unknown as TileLevel, op);
+      if (typeof cells === 'string') return fail(index, op.op, cells);
+      tileCells += cells.length;
+      if (tileCells > LEVEL_TILE_CELLS_MAX) return fail(index, op.op, `A batch writes at most ${LEVEL_TILE_CELLS_MAX} cells; this one reaches ${tileCells}.`);
+      const wrote = writeTileCells(map as unknown as TileLevel, op.layer, cells);
+      if (typeof wrote === 'string') return fail(index, op.op, wrote);
+      tilesChanged += wrote;
       return;
     }
     if (op.op !== 'delete' && op.snap && !ctx.heightAt) return fail(index, op.op, NO_TERRAIN);

@@ -413,6 +413,8 @@ export const GameEntityWriteOutputSchema = z.object({
   saved: z.boolean(),
   sha: z.string().nullable(),
   issues: z.array(LevelIssueSchema).max(50),
+  /** Cells a tile op changed (Phase 143 Theme J); absent for a batch with none. */
+  tilesChanged: z.number().int().nonnegative().optional(),
 });
 
 /** `game_level_scatter`: the batch result plus how many points the sampler drew and whether the batch cap cut them short. */
@@ -428,6 +430,7 @@ export const LevelApplyValueSchema = z.object({
   updated: z.array(z.number()),
   deleted: z.array(z.number()),
   refs: z.record(z.string(), z.number()),
+  tilesChanged: z.number().int().nonnegative().optional(),
 });
 export type LevelApplyValue = z.infer<typeof LevelApplyValueSchema>;
 // --- select, frame and view tools (Phase 138 Themes G, H) -------------------------------

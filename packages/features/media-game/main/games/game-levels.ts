@@ -182,6 +182,43 @@ export function createGameLevels(deps: GameLevelsDeps) {
     return ok({ level, issues, images, ...(terrain ? { terrain } : {}) });
   }
 
+  /** The write-and-commit half of a level save. Runs inside the repo's write queue. */
+  async function writeLevelLocked(game: { path: string }, scene: string, file: string, rel: string, text: string, create: boolean): Promise<GitOpResult<GameLevelSetResult>> {
+    const exists = await stat(file).then(() => true, () => false);
+    if (create && exists) return failure(`A scene named "${scene}" already exists.`);
+    if (!create && !exists) return failure(`Level "${scene}" not found in ${GAME_LEVELS_DIR}/.`);
+    const temp = join(dirname(file), `.${scene}.${randomBytes(4).toString('hex')}.tmp`);
+    try {
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(temp, text, 'utf8');
+      await rename(temp, file);
+    } catch (error) {
+      await rm(temp, { force: true }).catch(() => undefined);
+      return failure(`Could not write ${rel}: ${message(error)}`);
+    }
+    const added = await execGit(game.path, ['add', '--', rel], { write: true });
+    if (added.exitCode !== 0) return failure(added.stderr.trim() || `Could not stage ${rel}.`);
+    // Unchanged content stages nothing: no commit.
+    const quiet = await execGit(game.path, ['diff', '--cached', '--quiet', '--', rel]);
+    if (quiet.exitCode === 0) return ok({ sha: null });
+    // The pathspec keeps whatever else the user has staged or edited out of this commit.
+    const committed = await execGit(
+      game.path,
+      ['commit', '--no-verify', '-m', `${create ? 'Add' : 'Edit'} level ${scene}`, '--', rel],
+      { write: true },
+    );
+    if (committed.exitCode !== 0) return failure(committed.stderr.trim() || committed.stdout.trim() || `Could not commit ${rel}.`);
+    const head = await execGit(game.path, ['rev-parse', 'HEAD']);
+    return ok({ sha: head.exitCode === 0 ? head.stdout.trim() : null });
+  }
+
+  /** What follows a successful level write: the games-changed event and a log line. */
+  function levelWritten(gameId: string, scene: string, create: boolean, result: GitOpResult<GameLevelSetResult>): void {
+    if (!result.ok) return;
+    deps.send(EVENT_CHANNELS.gamesChanged, { reason: 'level' });
+    deps.log.info(`game level ${create ? 'added' : 'saved'} ${gameId} scene=${scene} sha=${result.value.sha ?? 'none'}`);
+  }
+
   async function levelSet(gameId: string, scene: string, level: unknown, opts: { create?: boolean } = {}): Promise<GitOpResult<GameLevelSetResult>> {
     const game = await deps.resolve(gameId);
     if (!game) return failure('That game was not found.');
@@ -199,39 +236,52 @@ export function createGameLevels(deps: GameLevelsDeps) {
     const rel = posix.join(GAME_LEVELS_DIR, `${scene}${GAME_LEVEL_EXT}`);
     const file = located.value;
 
-    const result = await writeQueue.run(game.path, async (): Promise<GitOpResult<GameLevelSetResult>> => {
-      const exists = await stat(file).then(() => true, () => false);
-      if (opts.create === true && exists) return failure(`A scene named "${scene}" already exists.`);
-      if (opts.create !== true && !exists) return failure(`Level "${scene}" not found in ${GAME_LEVELS_DIR}/.`);
-      const temp = join(dirname(file), `.${scene}.${randomBytes(4).toString('hex')}.tmp`);
-      try {
-        await mkdir(dirname(file), { recursive: true });
-        await writeFile(temp, text, 'utf8');
-        await rename(temp, file);
-      } catch (error) {
-        await rm(temp, { force: true }).catch(() => undefined);
-        return failure(`Could not write ${rel}: ${message(error)}`);
-      }
-      const added = await execGit(game.path, ['add', '--', rel], { write: true });
-      if (added.exitCode !== 0) return failure(added.stderr.trim() || `Could not stage ${rel}.`);
-      // Unchanged content stages nothing: no commit.
-      const quiet = await execGit(game.path, ['diff', '--cached', '--quiet', '--', rel]);
-      if (quiet.exitCode === 0) return ok({ sha: null });
-      // The pathspec keeps whatever else the user has staged or edited out of this commit.
-      const committed = await execGit(
-        game.path,
-        ['commit', '--no-verify', '-m', `${opts.create === true ? 'Add' : 'Edit'} level ${scene}`, '--', rel],
-        { write: true },
-      );
-      if (committed.exitCode !== 0) return failure(committed.stderr.trim() || committed.stdout.trim() || `Could not commit ${rel}.`);
-      const head = await execGit(game.path, ['rev-parse', 'HEAD']);
-      return ok({ sha: head.exitCode === 0 ? head.stdout.trim() : null });
-    });
-    if (result.ok) {
-      deps.send(EVENT_CHANNELS.gamesChanged, { reason: 'level' });
-      deps.log.info(`game level ${opts.create === true ? 'added' : 'saved'} ${gameId} scene=${scene} sha=${result.value.sha ?? 'none'}`);
-    }
+    const result = await writeQueue.run(game.path, () => writeLevelLocked(game, scene, file, rel, text, opts.create === true));
+    levelWritten(gameId, scene, opts.create === true, result);
     return result;
+  }
+
+  /**
+   * Read, change and write a scene's level inside the repo's write queue (Phase 143 Theme J), so an edit that lands
+   * meanwhile is never reverted by a change computed from an older read. `change` sees the level as it is on disk when
+   * the queue runs and returns the level to write plus whatever result the caller wants back.
+   */
+  async function levelUpdate<R>(
+    gameId: string,
+    scene: string,
+    change: (level: unknown) => GitOpResult<{ level: unknown; result: R }> | Promise<GitOpResult<{ level: unknown; result: R }>>,
+  ): Promise<GitOpResult<{ sha: string | null; result: R }>> {
+    const game = await deps.resolve(gameId);
+    if (!game) return failure('That game was not found.');
+    const located = await levelPath(game, scene);
+    if (!located.ok) return located;
+    const rel = posix.join(GAME_LEVELS_DIR, `${scene}${GAME_LEVEL_EXT}`);
+    const file = located.value;
+    let out: R | undefined;
+    const result = await writeQueue.run(game.path, async (): Promise<GitOpResult<GameLevelSetResult>> => {
+      let current: unknown;
+      try {
+        if ((await stat(file)).size > GAME_LEVEL_MAX_BYTES) return failure(`That level is over ${GAME_LEVEL_MAX_BYTES / 1048576} MB.`);
+        current = JSON.parse(await readFile(file, 'utf8'));
+      } catch {
+        return failure(`Level "${scene}" not found or not valid JSON in ${GAME_LEVELS_DIR}/.`);
+      }
+      const changed = await change(current);
+      if (!changed.ok) return changed;
+      const parsed = parseGameLevel(changed.value.level);
+      if (!parsed.ok) {
+        const first = parsed.issues[0];
+        return failure(first ? `${first.path}: ${first.message}` : 'That is not a valid level.');
+      }
+      const text = `${JSON.stringify(changed.value.level, null, 2)}\n`;
+      if (Buffer.byteLength(text) > GAME_LEVEL_MAX_BYTES) return failure(`That level is over ${GAME_LEVEL_MAX_BYTES / 1048576} MB.`);
+      deps.onLevelSave?.(gameId, scene);
+      out = changed.value.result;
+      return writeLevelLocked(game, scene, file, rel, text, false);
+    });
+    levelWritten(gameId, scene, false, result);
+    if (!result.ok) return result;
+    return ok({ sha: result.value.sha, result: out as R });
   }
 
   /**
@@ -524,7 +574,7 @@ export function createGameLevels(deps: GameLevelsDeps) {
     return entries.find((f) => THUMB_TYPES[extname(f).toLowerCase()]) ?? null;
   }
 
-  return { list: levels, get: levelGet, set: levelSet, history: levelHistory, at: levelAt, notes: levelNotes, setNotes: levelSetNotes, updateNotes: levelUpdateNotes, mapAsset, goto, model: levelModel, assetThumb, terrainDetail };
+  return { list: levels, get: levelGet, set: levelSet, update: levelUpdate, history: levelHistory, at: levelAt, notes: levelNotes, setNotes: levelSetNotes, updateNotes: levelUpdateNotes, mapAsset, goto, model: levelModel, assetThumb, terrainDetail };
 }
 
 export type GameLevels = ReturnType<typeof createGameLevels>;

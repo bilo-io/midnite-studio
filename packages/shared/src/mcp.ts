@@ -1272,7 +1272,7 @@ export const MCP_TOOLS = {
     id: 'game_entity_batch',
     title: 'Edit level objects in a batch',
     description:
-      'Applies add, update, delete and place-prefab operations to a level all-or-nothing, as one undoable change in the open editor — use instead of `game_level_set`; refused unless its Settings switch is on.',
+      'Applies add, update, delete, place-prefab and tile operations to a level all-or-nothing, as one undoable change in the open editor — use instead of `game_level_set`; refused unless its Settings switch is on.',
     input: GameEntityBatchInputSchema,
     output: GameEntityWriteOutputSchema,
     readOnly: false,

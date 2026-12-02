@@ -344,6 +344,7 @@ export function createGameService(deps: GameServiceDeps) {
       list: levels.list,
       get: levels.get,
       set: levels.set,
+      update: levels.update,
       mapAsset: levels.mapAsset,
       model: levels.model,
       prefabs,
