@@ -204,6 +204,9 @@ export const mediaGameMain = defineFeatureMain<MediaGameMainServices>({
     );
     // Phase 145 Theme B: a level's git history.
     handle(CHANNELS.gamesLevelHistory, schemas.GamesLevelHistoryRequest, (req) => service.levels.history(req), (issue) => failure(issue));
+    // Phase 145 Theme D: a scene's comment pins.
+    handle(CHANNELS.gamesLevelNotesGet, schemas.GamesLevelNotesGetRequest, ({ gameId, scene }) => service.levels.notes(gameId, scene), (issue) => failure(issue));
+    handle(CHANNELS.gamesLevelNotesSet, schemas.GamesLevelNotesSetRequest, (req) => service.levels.setNotes(req), (issue) => failure(issue));
     handle(CHANNELS.gamesLevelAt, schemas.GamesLevelAtRequest, ({ gameId, scene, sha }) => service.levels.at(gameId, scene, sha), (issue) => failure(issue));
     handle(CHANNELS.gamesLevelMapAsset, schemas.GamesLevelMapAssetRequest, ({ gameId, assetName }) => service.levels.mapAsset(gameId, assetName), (issue) => failure(issue));
     handle(CHANNELS.gamesGoto, schemas.GamesGotoRequest, ({ gameId, scene }) => service.goto(gameId, scene), (issue) => failure(issue));

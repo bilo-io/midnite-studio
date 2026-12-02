@@ -92,6 +92,8 @@ function setup(
         model: notStubbed,
         prefabs: { list: notStubbed, get: notStubbed, set: notStubbed, delete: notStubbed },
         assetThumb: notStubbed,
+        notes: notStubbed,
+        setNotes: notStubbed,
         history: notStubbed,
         at: notStubbed,
         terrainDetail: notStubbed,
