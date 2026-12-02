@@ -6,7 +6,7 @@
 export type LevelShortcutGroup = 'Tools' | 'Selection' | 'Edit' | 'View';
 
 export type LevelCommandId =
-  | 'tool.select' | 'tool.entity' | 'tool.paint' | 'tool.erase' | 'tool.rect' | 'tool.pick' | 'tool.volume' | 'tool.spawner' | 'tool.path' | 'tool.rotate' | 'tool.scatter' | 'tool.link' | 'tool.terrain' | 'tool.stamp' | 'tool.fill'
+  | 'tool.select' | 'tool.entity' | 'tool.paint' | 'tool.erase' | 'tool.rect' | 'tool.pick' | 'tool.volume' | 'tool.spawner' | 'tool.path' | 'tool.rotate' | 'tool.scatter' | 'tool.link' | 'tool.terrain' | 'tool.stamp' | 'tool.fill' | 'tool.measure'
   | 'scatter.smaller' | 'scatter.larger'
   | 'stamp.flipX' | 'stamp.flipY' | 'stamp.rotate'
   | 'path.finish'
@@ -33,6 +33,7 @@ export const LEVEL_SHORTCUTS: readonly LevelShortcut[] = [
   { id: 'tool.select', chord: 'V', label: 'Select / move', group: 'Tools', views: BOTH },
   { id: 'tool.entity', chord: 'O', label: 'Place entity', group: 'Tools', views: BOTH },
   { id: 'tool.link', chord: 'L', label: 'Link two objects', group: 'Tools', views: PLAN },
+  { id: 'tool.measure', chord: 'D', label: 'Measure (Shift snaps to 45 degrees)', group: 'Tools', views: PLAN },
   { id: 'tool.scatter', chord: 'S', label: 'Scatter brush (Alt erases)', group: 'Tools', views: BOTH },
   { id: 'scatter.smaller', chord: '[', label: 'Scatter brush smaller', group: 'Tools', views: BOTH },
   { id: 'scatter.larger', chord: ']', label: 'Scatter brush larger', group: 'Tools', views: BOTH },
