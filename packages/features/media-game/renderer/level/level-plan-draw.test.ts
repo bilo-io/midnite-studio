@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addLayer, addObject, createEditState, type EditLevel } from './level-edit-model';
-import { SELECTED_COLOUR, drawPlan } from './level-plan-draw';
+import { SELECTED_COLOUR, drawPlan, drawSections } from './level-plan-draw';
 import { buildBlankLevel } from './new-scene-model';
 
 function recorder() {
@@ -59,5 +59,31 @@ describe('drawPlan, multi-selection', () => {
     const none = draw(level, [], { x: 0, y: 0, width: 50, height: 50 });
     expect(none.strokesAmber).toBe(0);
     expect(none.dashes.some((d) => d.length > 0)).toBe(true);
+  });
+});
+
+describe('drawSections (Phase 144 H)', () => {
+  const rects: number[][] = [];
+  const labels: string[] = [];
+  const ctx = new Proxy({}, {
+    get: (_t, prop: string) => {
+      if (prop === 'strokeRect') return (...a: number[]) => { rects.push(a); };
+      if (prop === 'fillText') return (t: string) => { labels.push(t); };
+      return () => undefined;
+    },
+    set: () => true,
+  }) as unknown as CanvasRenderingContext2D;
+
+  it('outlines each tagged group at the bounds of its objects, and draws nothing for a level without sections', () => {
+    const { level } = fixture();
+    drawSections(ctx, level, 1, '#fff');
+    expect(rects).toEqual([]);
+    const withSection = {
+      ...level,
+      layers: [...level.layers, { id: 50, name: 'Keep', type: 'group', properties: [{ name: 'midnite.section', type: 'bool', value: true }], layers: [{ id: 51, name: 'k', type: 'objectgroup', objects: [{ id: 900, x: 64, y: 32, width: 64, height: 32 }] }] }],
+    } as EditLevel;
+    drawSections(ctx, withSection, 1, '#fff');
+    expect(rects).toEqual([[64, 32, 64, 32]]);
+    expect(labels).toEqual(['Keep']);
   });
 });

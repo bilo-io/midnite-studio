@@ -1,4 +1,4 @@
-import type { GameLevelTerrain, GameLevelTerrainDetail } from '@midnite/studio-shared';
+import { levelSections, type GameLevelTerrain, type GameLevelTerrainDetail } from '@midnite/studio-shared';
 
 import { objectCentre, type EditLevel, type EditSelection, type LevelObject, type ObjectRef, type PlanPoint, type PlanRect } from './level-edit-model';
 import { footprintCorners, gridLines, metresToPlan, pathPoints, planBounds, terrainRect, yawTipPoint } from './level-plan';
@@ -191,6 +191,29 @@ export function prefersReducedMotion(): boolean {
 }
 
 /** The ring at `now`: `null` once the pulse is over; reduced motion is a static, full-strength ring. */
+/**
+ * Each `midnite.section` group's box (Phase 144 H), dashed, with its name in the corner: where the sections of a
+ * level sit in plan. A level with none draws nothing here, so an older level looks exactly as it did.
+ */
+export function drawSections(ctx: CanvasRenderingContext2D, level: EditLevel, px: number, colour: string): void {
+  const sections = levelSections(level);
+  if (sections.length === 0) return;
+  ctx.save();
+  ctx.strokeStyle = colour;
+  ctx.fillStyle = colour;
+  ctx.lineWidth = 1.5 * px;
+  ctx.setLineDash([8 * px, 5 * px]);
+  ctx.font = `${11 * px}px sans-serif`;
+  ctx.textAlign = 'left';
+  for (const s of sections) {
+    if (!s.bounds) continue;
+    const { minX, minY, maxX, maxY } = s.bounds;
+    ctx.strokeRect(minX, minY, maxX - minX, maxY - minY);
+    ctx.fillText(s.name, minX + 4 * px, minY - 4 * px);
+  }
+  ctx.restore();
+}
+
 /** How faint an object on another floor is drawn. */
 export const GHOST_ALPHA = 0.25;
 
@@ -314,6 +337,8 @@ export function drawPlan(
   ctx.strokeStyle = 'rgba(128,128,128,0.7)';
   ctx.lineWidth = 1.5 * px;
   ctx.strokeRect(0, 0, mapW, mapH);
+
+  drawSections(ctx, level, px, input.outline);
 
   ctx.font = `${11 * px}px sans-serif`;
   ctx.textAlign = 'center';

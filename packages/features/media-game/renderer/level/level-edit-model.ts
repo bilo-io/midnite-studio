@@ -9,6 +9,7 @@ import {
   LEVEL_TIME_OF_DAY_MAX,
   LEVEL_WEATHER_AUTO,
   levelFloorOf,
+  levelSections,
   levelFloors,
   stepFloor,
   SPAWNER_DEFAULT_DENSITY,
@@ -853,6 +854,52 @@ export function ghostedLayerIds(state: EditState): ReadonlySet<number> {
   const current = activeFloor(state);
   for (const f of floors) if (f.floor !== current) for (const l of f.layers) if (typeof (l as LevelLayer).id === 'number') out.add((l as LevelLayer).id!);
   return out;
+}
+
+// --- sections (Phase 144 Theme H) --------------------------------------------------------
+
+/** Rebuilds `layers` with `from` (matched by identity, at any depth) replaced by `to`; the same array when `from` is not there. */
+function replaceLayer(layers: readonly LevelLayer[], from: LevelLayer, to: LevelLayer): LevelLayer[] {
+  let changed = false;
+  const out = layers.map((l) => {
+    if (l === from) { changed = true; return to; }
+    if (l.type === 'group' && Array.isArray(l.layers)) {
+      const inner = replaceLayer(l.layers as LevelLayer[], from, to);
+      if (inner !== l.layers) { changed = true; return { ...l, layers: inner }; }
+    }
+    return l;
+  });
+  return changed ? out : (layers as LevelLayer[]);
+}
+
+/**
+ * Moves an object into the Tiled group layer tagged `midnite.section` that is named `section`, in one undo step:
+ * it leaves its layer and joins the group's first object layer (made, named after the section, when the group has none).
+ * The object keeps its id, position and properties. Returns the state unchanged when the object or the section is
+ * missing, or the object is already in that section. Selection is cleared: the editor's layer list is flat and the
+ * object now lives under a group.
+ */
+export function moveObjectToSection(state: EditState, ref: ObjectRef, section: string): EditState {
+  const o = findObject(state.level, ref);
+  const sec = levelSections(state.level).find((x) => x.name === section);
+  if (!o || !sec) return state;
+  const group = sec.layer as unknown as LevelLayer;
+  const children = Array.isArray(group.layers) ? (group.layers as LevelLayer[]) : [];
+  let nextLayerId = Math.max(state.level.nextlayerid ?? 1, ...state.level.layers.map((l) => (l.id ?? 0) + 1));
+  let target = children.find((l) => l.type === 'objectgroup');
+  let newChildren = children;
+  if (!target) {
+    target = { id: nextLayerId, name: `${section} objects`, visible: true, opacity: 1, x: 0, y: 0, type: 'objectgroup', draworder: 'topdown', objects: [] };
+    nextLayerId += 1;
+    newChildren = [...children, target];
+  }
+  const grown: LevelLayer = { ...target, objects: [...(target.objects ?? []), o] };
+  const nextGroup: LevelLayer = { ...group, layers: newChildren.map((l) => (l === target ? grown : l)) };
+  const withoutObject = state.level.layers.map((l) => (l.id === ref.layerId ? { ...l, objects: (l.objects ?? []).filter((x) => x.id !== o.id) } : l));
+  // The group may be the very layer the object left only if it was nested there; the editor's flat layers never are.
+  const layers = replaceLayer(withoutObject, group, nextGroup);
+  if (layers === withoutObject) return state;
+  return commit(state, { ...state.level, layers, nextlayerid: nextLayerId }, { selection: null, selected: [] });
 }
 
 export const renameLayer = (state: EditState, layerId: number, name: string): EditState =>
