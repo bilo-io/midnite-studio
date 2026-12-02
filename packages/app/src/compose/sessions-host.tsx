@@ -5,7 +5,7 @@ import { ChatPane, useChatEvents, useChatsStore } from '@midnite/studio-feature-
 import { pushCouncilEntry } from '@midnite/studio-feature-councils/renderer';
 import { useWorkflowRevealStore, useWorkflows } from '@midnite/studio-feature-workflows/renderer';
 import type { ManagedSession, SessionsHost } from '@midnite/studio-feature-sessions/renderer';
-import { useGraphStore } from '@midnite/studio-frame';
+import { useGraphStore, useKnowledgeFiltersStore } from '@midnite/studio-frame';
 import type {
   ChatSummary,
   Commit,
@@ -197,6 +197,19 @@ export const STUDIO_SESSIONS_HOST = {
     openCouncil: ({ councilId, runId }) => {
       pushCouncilEntry(councilId, runId);
       useUiStore.getState().setActiveView('councils');
+    },
+    // Phase 94 Theme G: a run's footprint is a highlight set on its repo's Knowledge canvas.
+    showFootprint: (run, footprint) => {
+      selectRepoForSessionOrChat({ repoId: footprint.repoId });
+      useKnowledgeFiltersStore.getState().showFootprint(footprint.repoId, {
+        label: run.label,
+        nodeIds: new Set(footprint.nodeIds),
+        commitCount: footprint.commitCount,
+        matchedPathCount: footprint.matchedPathCount,
+        unmatchedPathCount: footprint.unmatchedPathCount,
+        unmatchedPaths: footprint.unmatchedPaths,
+      });
+      useUiStore.getState().setActiveView('knowledge');
     },
   },
   chats: {

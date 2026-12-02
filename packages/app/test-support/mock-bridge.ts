@@ -7,6 +7,7 @@ import type {
   ForgeAccount,
   ReachableRepo,
   RunDetail,
+  RunFootprint,
   RunListItem,
   ForgeCapability,
   ForgeKind,
@@ -62,6 +63,8 @@ export type MockFixtures = {
   /** The Runs tab's merged list (Phase 94 Theme D) and each run's detail keyed `kind:id`. Absent: no runs. */
   runs?: RunListItem[];
   runDetails?: Record<string, RunDetail>;
+  /** Each run's knowledge-graph footprint keyed `kind:id` (Phase 94 Theme G). Absent: no graph. */
+  runFootprints?: Record<string, RunFootprint>;
   confinementStatus?: ConfinementStatus;
   commitStats?: Record<string, { added: number; deleted: number; files: number }>;
   /**
@@ -3342,6 +3345,12 @@ export function buildMockBridge(data: MockFixtures) {
         return detail
           ? { ok: true as const, value: detail }
           : { ok: false as const, kind: 'error' as const, message: 'That run is no longer in its ledger.' };
+      },
+      footprint: async (req: { kind: string; id: string }) => {
+        const footprint = data.runFootprints?.[`${req.kind}:${req.id}`];
+        return footprint
+          ? { ok: true as const, value: footprint }
+          : { ok: false as const, kind: 'error' as const, message: 'This repository has no knowledge graph.' };
       },
       onChanged: () => () => undefined,
     },
