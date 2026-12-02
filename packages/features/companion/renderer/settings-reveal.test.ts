@@ -109,7 +109,7 @@ describe('revealSettingChange', () => {
 
   it('shows nothing when the value would not change', async () => {
     const { deps, reveal } = setup();
-    const same = { ...accepted, previous: 0.8 } as never;
+    const same = { ok: true, key: 'companionVolume', previous: 0.8, next: 0.8, tier: 'direct' } as never;
     await expect(revealSettingChange(change, 'mcp', false, () => same, deps)).resolves.toBe('unchanged');
     expect(reveal).not.toHaveBeenCalled();
   });
