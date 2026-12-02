@@ -272,7 +272,7 @@ describe('TerminalSessionList — the row icon wears the activity glow (Phase 95
 
     const { container } = render(
       <DialogHost>
-        <TerminalSessionList agents={BUILTIN_AGENTS} width={220} />
+        <TerminalSessionList agents={[...BUILTIN_AGENTS]} width={220} />
       </DialogHost>,
     );
 

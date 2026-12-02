@@ -298,7 +298,14 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // activity-timeline, actions-view and reviews-view got new twins (isOptimizerGatedOff, the `view.issues` and
 // `activity.toggle` command handlers, palette-driven Settings navigation, the sidebar-row-to-view flows,
 // useForgeViewAvailability and the reviews sidebar narrowing). Rail rows are in `app-nav.test.ts`.
-export const MAX_DECLARED_E2E = 446;
+//
+// Lowered 446 -> 425 for Phase 82 Theme C wave 8: the last `e2e-candidate` specs (busy-spinner, diagnostics,
+// files-search, phase-21-roster, repo-section-folds, review-threads, screensaver-pills, slides) went, plus four
+// `e2e-capability` specs whose named capability was never exercised (journal-undo, pr-fetch-to-compare, files-write,
+// reviews-loading), 21 tests in all. database-query-flow is re-headed `e2e-capability` (real Monaco typing). New
+// twins: busy re-run ring (pr-detail.bridge), files-search.bridge, slides-surfaces.bridge, the section-fold reload
+// (persist.rehydrate) and a per-agent session-row test.
+export const MAX_DECLARED_E2E = 425;
 
 // Visual baselines are capped by `visual-budget.mjs` (100 PNGs / 3 MB), not
 // here. Phase 90 Theme L's `e2e/visual/account-switcher.spec.ts` adds four
