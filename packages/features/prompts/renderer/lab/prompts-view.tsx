@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LuBraces, LuCopy, LuFileDown, LuMessageSquarePlus, LuPanelRight, LuPlus, LuSquareTerminal } from 'react-icons/lu';
+import { LuBraces, LuCopy, LuFileDown, LuGitCompareArrows, LuMessageSquarePlus, LuPanelRight, LuPlus, LuSquareTerminal } from 'react-icons/lu';
 
 import { EmptyState, EmptyStateButton, useFrameChrome, useToastStore } from '@midnite/studio-frame';
-import { checkPromptTemplateVariables, type PageWindowRole, type PromptTemplateEntry, type PromptTemplateScope } from '@midnite/studio-shared';
+import { checkPromptTemplateVariables, type PageWindowRole, type PromptRunBookmark, type PromptTemplateEntry, type PromptTemplateScope } from '@midnite/studio-shared';
 
 import { DEFAULT_CONTEXT_BUDGET } from '../context-collector';
+import { ComparePanel } from './compare/compare-panel';
 import { ContextDrawer } from './context-drawer';
 import {
   blankTemplate,
@@ -15,6 +16,7 @@ import {
   duplicateTemplate,
   markdownFileName,
   slugify,
+  withBookmark,
   toMarkdown,
   uniqueId,
   validateDraft,
@@ -83,6 +85,7 @@ export function PromptsView() {
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [budget, setBudget] = useState(DEFAULT_CONTEXT_BUDGET);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   // A draft from another repository's `.midnite/prompts/` does not follow the selection: it is dropped.
   const [draftRepo, setDraftRepo] = useState(repoId);
@@ -262,6 +265,22 @@ export function PromptsView() {
     setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
+  const addBookmark = (bookmark: PromptRunBookmark): void => {
+    // Newest last; the oldest drop off past the caps. Saved with the template, like every other edit.
+    const next = withBookmark(template, bookmark);
+    if (next === template) {
+      toast({ message: 'That output is too large to keep with the template', status: 'error' });
+      return;
+    }
+    update(next);
+    toast({ message: `Bookmarked ${bookmark.label}'s output — save the template to keep it`, status: 'success' });
+  };
+  const removeBookmark = (id: string): void => {
+    const next = (template.history ?? []).filter((h) => h.id !== id);
+    const { history: _h, ...rest } = template;
+    update(next.length > 0 ? { ...rest, history: next } : rest);
+  };
+
   const ACTION = 'inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50';
 
   return (
@@ -313,7 +332,7 @@ export function PromptsView() {
           onDelete={onDelete}
           error={error}
         />
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
+        <div className="relative grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
           <div className="flex min-h-0 flex-col gap-3 overflow-auto border-border p-3 lg:border-r" aria-label="Template editor" role="group">
             <TemplateEditor
               label="System prompt"
@@ -366,6 +385,11 @@ export function PromptsView() {
               <button type="button" className={ACTION} onClick={exportMarkdown}>
                 <LuFileDown aria-hidden /> Export as Markdown
               </button>
+              {host.comparison ? (
+                <button type="button" className={ACTION} aria-pressed={compareOpen} onClick={() => setCompareOpen((o) => !o)}>
+                  <LuGitCompareArrows aria-hidden /> Compare models
+                </button>
+              ) : null}
               <button
                 type="button"
                 className={`${ACTION} ml-auto`}
@@ -404,6 +428,24 @@ export function PromptsView() {
               />
             ) : null}
           </div>
+          {compareOpen && host.comparison ? (
+            <ComparePanel
+              // Another template is another run: switching unmounts the panel, which cancels what is running.
+              key={`${draft.scope}:${draft.localId}`}
+              prompt={assembledText}
+              promptReady={ready && assembledText.trim() !== ''}
+              useTargets={host.comparison.useTargets}
+              runner={host.comparison.runner}
+              DiffView={host.DiffView}
+              history={template.history ?? []}
+              onBookmark={addBookmark}
+              onRemoveBookmark={removeBookmark}
+              confirm={(body, onConfirm) =>
+                dialogs.confirm({ title: 'Send to hosted models?', body, confirmLabel: 'Send', danger: false, blastRadius: null, onConfirm })
+              }
+              onClose={() => setCompareOpen(false)}
+            />
+          ) : null}
         </div>
       </div>
     </div>

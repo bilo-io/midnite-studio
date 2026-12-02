@@ -2,6 +2,7 @@ import {
   checkPromptTemplateVariables,
   parsePromptTemplate,
   PROMPT_LIMITS,
+  type PromptRunBookmark,
   type PromptTemplate,
   type PromptTemplateEntry,
   type PromptTemplateScope,
@@ -69,8 +70,21 @@ export function draftFromEntry(entry: PromptTemplateEntry): PromptDraft {
 
 /** A copy of a template under a new id and title, never carrying the original's timestamps. */
 export function duplicateTemplate(template: PromptTemplate, id: string): PromptTemplate {
-  const { createdAt: _c, updatedAt: _u, ...rest } = template;
+  // A copy starts its own history: the bookmarks were evaluations of the original.
+  const { createdAt: _c, updatedAt: _u, history: _h, ...rest } = template;
   return { ...rest, id, title: `${template.title} (copy)`.slice(0, PROMPT_LIMITS.titleLength) };
+}
+
+/**
+ * The template with `bookmark` appended to its history (Theme F): newest last, the oldest dropped past the
+ * count cap or while the saved file would pass the store's size cap (with headroom for the store's stamps).
+ */
+export function withBookmark(template: PromptTemplate, bookmark: PromptRunBookmark): PromptTemplate {
+  const budget = PROMPT_LIMITS.fileBytes - 4_096;
+  let history = [...(template.history ?? []), bookmark].slice(-PROMPT_LIMITS.history);
+  const size = (h: PromptRunBookmark[]): number => new TextEncoder().encode(JSON.stringify({ ...template, history: h }, null, 2)).length;
+  while (history.length > 0 && size(history) > budget) history = history.slice(1);
+  return history.length > 0 ? { ...template, history } : template;
 }
 
 /** Validate a draft against the wire schema. The message names the first field that fails. */

@@ -86,6 +86,13 @@ describe('prompt store — reading', () => {
 });
 
 describe('prompt store — writing', () => {
+  it('refuses to write a template the next load would drop for its size', async () => {
+    const big = { ...template('big'), systemPrompt: '語'.repeat(190_000), userTemplate: '語'.repeat(190_000) };
+    const result = await store.save('user', undefined, big);
+    expect(result).toMatchObject({ ok: false });
+    expect((await store.list(undefined)).templates.map((e) => e.template.id)).not.toContain('big');
+  });
+
   it('creates .midnite/prompts on the first save and writes pretty JSON named by id', async () => {
     const result = await store.save('repo', 'r1', template('review-diff'));
     expect(result).toMatchObject({ ok: true, value: { scope: 'repo', file: 'review-diff.json' } });

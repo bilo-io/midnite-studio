@@ -262,6 +262,12 @@ export function createChatService(deps: ChatServiceDeps) {
   /** Chats whose send is between its `running` check and `running.set` (awaiting `beforeSend`). */
   const starting = new Set<string>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /**
+   * Throwaway chats (Phase 110 Theme F — the Prompt Lab's comparison run): memory only, never listed, never
+   * announced with a `chat` event, and removed as soon as their one turn ends, so a renderer that reloads
+   * mid-run leaves nothing on disk or in the Chats list.
+   */
+  const ephemeral = new Set<string>();
   let loaded = false;
 
   // --- state helpers ---------------------------------------------------------------
@@ -293,6 +299,7 @@ export function createChatService(deps: ChatServiceDeps) {
   };
 
   const persist = async (chat: Chat): Promise<void> => {
+    if (ephemeral.has(chat.id)) return;
     const timer = saveTimers.get(chat.id);
     if (timer) {
       clearTimeout(timer);
@@ -302,7 +309,8 @@ export function createChatService(deps: ChatServiceDeps) {
   };
 
   const persistSoon = (chat: Chat): void => {
-    if (saveTimers.has(chat.id)) return;
+    // A deleted chat is never written back: a late delta would otherwise resurrect its file.
+    if (ephemeral.has(chat.id) || chats.get(chat.id) !== chat || saveTimers.has(chat.id)) return;
     const timer = setTimeout(() => {
       saveTimers.delete(chat.id);
       void deps.store.save(chat);
@@ -311,7 +319,9 @@ export function createChatService(deps: ChatServiceDeps) {
     saveTimers.set(chat.id, timer);
   };
 
-  const emitChat = (chatId: string): void => deps.emit({ kind: 'chat', chatId });
+  const emitChat = (chatId: string): void => {
+    if (!ephemeral.has(chatId)) deps.emit({ kind: 'chat', chatId });
+  };
 
   const ensureLoaded = async (): Promise<void> => {
     if (loaded) return;
@@ -344,7 +354,7 @@ export function createChatService(deps: ChatServiceDeps) {
 
   async function list(): Promise<ChatSummary[]> {
     await ensureLoaded();
-    return [...chats.values()].map(summaryOf).sort((a, b) => b.updatedAt - a.updatedAt);
+    return [...chats.values()].filter((c) => !ephemeral.has(c.id)).map(summaryOf).sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
   async function get(id: string): Promise<GitOpResult<{ chat: Chat }>> {
@@ -353,7 +363,14 @@ export function createChatService(deps: ChatServiceDeps) {
     return chat ? ok({ chat }) : failure('That chat no longer exists.');
   }
 
-  async function create(req: { engine: string; agentProfileId?: string | null | undefined; model: string | null; mode: ChatMode; repoId: string | null }): Promise<GitOpResult<{ chat: Chat }>> {
+  async function create(req: {
+    engine: string;
+    agentProfileId?: string | null | undefined;
+    model: string | null;
+    mode: ChatMode;
+    repoId: string | null;
+    ephemeral?: boolean | undefined;
+  }): Promise<GitOpResult<{ chat: Chat }>> {
     await ensureLoaded();
     let repo: Repo | null = null;
     if (req.repoId) {
@@ -378,6 +395,7 @@ export function createChatService(deps: ChatServiceDeps) {
       session: null,
     };
     chats.set(chat.id, chat);
+    if (req.ephemeral) ephemeral.add(chat.id);
     await persist(chat);
     emitChat(chat.id);
     return ok({ chat });
@@ -458,6 +476,10 @@ export function createChatService(deps: ChatServiceDeps) {
       const handle = running.get(id);
       if (handle) cancelHandle(handle);
       chats.delete(id);
+      ephemeral.delete(id);
+      const timer = saveTimers.get(id);
+      if (timer) clearTimeout(timer);
+      saveTimers.delete(id);
       await deps.store.removePatches(changeSetIds(chat));
       await deps.store.remove(id);
       if (chat.worktree) await git.removeAgentWorktree(chat.worktree.repoPath, chat.worktree).catch(() => undefined);
@@ -578,13 +600,14 @@ export function createChatService(deps: ChatServiceDeps) {
       running.delete(chat.id);
       emitChat(chat.id);
       void Promise.resolve(deps.onTurnEnd?.(chat)).catch(() => undefined);
+      if (ephemeral.has(chat.id)) void remove([chat.id]);
     });
     return ok({ messageId: assistant.id });
   }
 
   /** Append streamed text to the assistant message and tell the renderer. */
   const pushDelta = (chat: Chat, message: ChatMessage, text: string): void => {
-    if (text.length === 0) return;
+    if (text.length === 0 || chats.get(chat.id) !== chat) return;
     closeThinking(message);
     message.text += text;
     deps.emit({ kind: 'delta', chatId: chat.id, messageId: message.id, text });
