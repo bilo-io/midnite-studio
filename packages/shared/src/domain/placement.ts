@@ -108,6 +108,8 @@ export const FEATURE_PLACEMENT = {
   models: 'agents',
   'agent-profiles': 'agents',
   workflows: 'agents',
+  // Phase 110: the Prompt & Context Lab (templates now; its view arrives with Theme D).
+  prompts: 'agents',
   // Phase 119 Theme C: Midnite Git's host views (forge-host), also on Studio's rail.
   'git-host': 'git',
   actions: 'coder',

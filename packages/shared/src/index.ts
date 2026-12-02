@@ -46,6 +46,7 @@ export * from './ipc';
 export * from './keybindings';
 export * from './loops';
 export * from './custom-loops';
+export * from './prompts';
 export * from './macos-protected-paths';
 export * from './markdown-image';
 export * from './markets';
