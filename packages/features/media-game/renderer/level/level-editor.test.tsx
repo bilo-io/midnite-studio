@@ -73,7 +73,7 @@ describe('LevelEditor', () => {
     expect(get).toHaveBeenCalledWith({ gameId: 'g1', scene: 'level' });
     const group = screen.getByRole('radiogroup', { name: 'Tool' });
     const radios = Array.from(group.querySelectorAll('[role=radio]')).map((r) => r.getAttribute('aria-label'));
-    expect(radios).toEqual(['Paint', 'Erase', 'Rectangle', 'Pick', 'Stamp', 'Entity', 'Select', 'Link', 'Scatter']);
+    expect(radios).toEqual(['Paint', 'Erase', 'Rectangle', 'Pick', 'Stamp', 'Entity', 'Select', 'Link', 'Measure', 'Scatter']);
     expect(screen.getByRole('radio', { name: 'Paint' }).getAttribute('aria-checked')).toBe('true');
   });
 
@@ -89,11 +89,11 @@ describe('LevelEditor', () => {
     expect(screen.getByRole('radio', { name: 'Stamp' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('switches tools with B E R I O V while the canvas has focus', async () => {
+  it('switches tools with B E R I O V D while the canvas has focus', async () => {
     renderEditor();
     await ready();
     const canvas = screen.getByTestId('level-canvas-wrap');
-    const keys: Array<[string, string]> = [['e', 'Erase'], ['r', 'Rectangle'], ['i', 'Pick'], ['o', 'Entity'], ['v', 'Select'], ['b', 'Paint']];
+    const keys: Array<[string, string]> = [['e', 'Erase'], ['r', 'Rectangle'], ['i', 'Pick'], ['o', 'Entity'], ['v', 'Select'], ['d', 'Measure'], ['b', 'Paint']];
     for (const [key, label] of keys) {
       fireEvent.keyDown(canvas, { key });
       expect(screen.getByRole('radio', { name: label }).getAttribute('aria-checked')).toBe('true');
@@ -254,7 +254,7 @@ describe('LevelEditor, 3D plan view (Phase 132 Theme E)', () => {
   it('opens editable, with the 3D tools and no tile tools, palette or layer button', async () => {
     await open3d();
     const labels = Array.from(screen.getByRole('radiogroup', { name: 'Tool' }).querySelectorAll('[role=radio]')).map((r) => r.getAttribute('aria-label'));
-    expect(labels).toEqual(['Select / Move', 'Place', 'Volume', 'Spawn zone', 'Path', 'Rotate', 'Link', 'Scatter']);
+    expect(labels).toEqual(['Select / Move', 'Place', 'Volume', 'Spawn zone', 'Path', 'Rotate', 'Link', 'Measure', 'Scatter']);
     expect(screen.getByRole('radio', { name: 'Select / Move' }).getAttribute('aria-checked')).toBe('true');
     expect((screen.getByRole('radio', { name: 'Place' }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByRole('radio', { name: 'Paint' })).toBeNull();
