@@ -32,7 +32,7 @@ import {
 } from 'react-icons/lu';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { addPin, diffLevels, diffOverlayItems, EMPTY_LEVEL_NOTES, pinPosition, removePin, setPinResolved, visiblePins, entitySchemaFor, GAME_LEVEL_ENTITY_TYPES_2D, GAME_LEVEL_ENTITY_TYPES_3D, SCATTER_STROKE_CAP, SPAWNER_DEFAULT_DENSITY, SPAWNER_KINDS, SPAWNER_TYPE, levelEntityToWorld, levelOrigin, levelProperties, metresPerTile, transformStamp, type GameEntityType, type GameLevelGetResult, type GamePrefab, type Stamp } from '@midnite/studio-shared';
+import { addPin, diffLevels, diffOverlayItems, EMPTY_LEVEL_NOTES, pinPosition, removePin, setPinResolved, visiblePins, entitySchemaFor, GAME_LEVEL_ENTITY_TYPES_2D, GAME_LEVEL_ENTITY_TYPES_3D, SCATTER_STROKE_CAP, SPAWNER_DEFAULT_DENSITY, SPAWNER_KINDS, SPAWNER_TYPE, levelEntityToWorld, levelOrigin, levelProperties, metresPerTile, tileFrames, transformStamp, type GameEntityType, type GameLevelGetResult, type GamePrefab, type Stamp } from '@midnite/studio-shared';
 import { EmptyState, EmptyStateButton, KitContextMenu, Skeleton, useFrameChrome, type FrameMenuEntry } from '@midnite/studio-frame';
 
 import { IconButton, useNotify } from '../chrome';
@@ -101,6 +101,8 @@ import {
   paint,
   paintTerrain,
   floodFill,
+  setTileAnimation,
+  tilesetReadOnly,
   paintStamp,
   takeStamp,
   setTilesetWangsets,
@@ -151,6 +153,7 @@ import { refKey, sameRef } from './level-selection';
 import { snapPlan } from './level-plan';
 import { planSnapStep } from './level-snap';
 import { LevelShortcutHelp } from './level-shortcut-help';
+import { TileAnimationEditor } from './tile-animation-editor';
 import { WangsetEditor } from './wangset-editor';
 import { DEFAULT_SCATTER, eraseDab, newSeed, scatterDab, type DabResult, type ScatterSettings } from './level-scatter';
 import { ScatterPanel, sourceFromPayload } from './scatter-panel';
@@ -684,6 +687,9 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
 
   const tilesets = level.tilesets;
   const tiles = useMemo(() => paletteTiles({ tilesets }), [tilesets]);
+  // The tile the frame editor shows (Phase 143 Theme F): the painted gid, unless a stamp is armed.
+  const selectedTile = stamp ? undefined : tiles.find((t) => t.gid === (gid & 0x1fffffff));
+  const selectedTileset = selectedTile ? level.tilesets.findIndex((t) => Number(t.firstgid ?? 1) === selectedTile.firstgid) : -1;
 
   /**
    * The Select tool, both views (Phase 137 Theme C). Down on an object: Mod toggles it (no drag), Shift adds it, a plain
@@ -1536,6 +1542,14 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           ) : (
             <>
               <TilePalette tiles={tiles} images={entry.images} gid={gid} onGid={(g) => { setGid(g); setStamp(null); if (tool === 'erase') chooseTool('paint'); }} onRange={(cells) => { setStamp(cells); if (tool !== 'stamp') chooseTool('stamp'); }} />
+              {selectedTile && selectedTileset >= 0 ? (
+                <TileAnimationEditor
+                  tileId={selectedTile.gid - selectedTile.firstgid}
+                  frames={tileFrames(level.tilesets[selectedTileset], selectedTile.gid - selectedTile.firstgid)}
+                  readOnly={readOnly || tilesetReadOnly(level.tilesets[selectedTileset])}
+                  onChange={(frames) => update((s) => setTileAnimation(s, selectedTileset, selectedTile.gid - selectedTile.firstgid, frames))}
+                />
+              ) : null}
               {tool === 'stamp' ? <p className="text-muted-foreground" data-testid="stamp-hint">Drag over tiles to take a stamp, or Alt-drag on the map. X / Y flip, Z rotates. Click to paint.</p> : null}
               {tiles.length > 0 ? (
                 <button type="button" className="self-start rounded border border-border px-2 py-0.5" data-testid="terrain-edit" onClick={() => setWangOpen(true)}>

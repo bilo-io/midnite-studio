@@ -21,6 +21,8 @@ import {
   readWangSets,
   WANG_GID_MASK,
   WangSetSchema,
+  withTileAnimation,
+  type TileFrame,
   stampFromLayer,
   instantiatePrefab,
   prefabFromObjects,
@@ -342,6 +344,23 @@ export function setTilesetWangsets(state: EditState, tilesetIndex: number, sets:
     if (i !== tilesetIndex) return t;
     const { wangsets: _old, ...rest } = t;
     return next.length > 0 ? { ...rest, wangsets: next } : rest;
+  });
+  return commit(state, { ...state.level, tilesets });
+}
+
+/**
+ * Set tile `tileId`'s Tiled `animation` frames on tileset `tilesetIndex` (Phase 143 Theme F): one undo step. No frames clears
+ * it; a read-only tileset, an unknown index or an identical list changes nothing.
+ */
+export function setTileAnimation(state: EditState, tilesetIndex: number, tileId: number, frames: readonly TileFrame[]): EditState {
+  const tileset = state.level.tilesets[tilesetIndex];
+  if (tilesetReadOnly(tileset) || !Number.isInteger(tileId) || tileId < 0) return state;
+  const tiles = withTileAnimation(tileset!.tiles, tileId, frames);
+  if (JSON.stringify(tiles) === JSON.stringify(Array.isArray(tileset!.tiles) ? tileset!.tiles : [])) return state;
+  const tilesets = state.level.tilesets.map((t, i) => {
+    if (i !== tilesetIndex) return t;
+    const { tiles: _old, ...rest } = t;
+    return tiles.length > 0 ? { ...rest, tiles } : rest;
   });
   return commit(state, { ...state.level, tilesets });
 }
