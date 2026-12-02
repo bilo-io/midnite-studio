@@ -20,6 +20,7 @@ import type { LevelSceneProps } from './level-scene';
 import { disposeTree, LevelScene, NO_DRAFT, SCENE_BACKGROUND, type CameraMove, type ToolDraft } from './level-scene';
 import { commitSpawner, commitVolume, groundPoint, rayHitsItem, rotateToward, snappedPlanPoint, volumeFromDrag, worldPointFromPlan } from './level-ground';
 import { marqueeHits, type ScreenPoint, type ScreenRect } from './level-marquee';
+import { prefersReducedMotion } from '../level-plan-draw';
 import { isMac, matchShortcut } from '../level-shortcuts';
 import { isAssetDrag, readDroppedAsset, useDraggedAsset, type AssetDragPayload, type AssetDropTarget } from '../assets/asset-drag';
 import { linkArcs3d } from '../level-link-curves';
@@ -473,7 +474,7 @@ export default function Level3dView(props: Level3dViewProps) {
   return (
     <div
       className="relative h-full w-full outline-none"
-      style={{ background: SCENE_BACKGROUND, opacity: shown ? 1 : 0, transition: 'opacity 180ms ease-out' }}
+      style={{ background: SCENE_BACKGROUND, opacity: shown ? 1 : 0, transition: prefersReducedMotion() ? 'none' : 'opacity 180ms ease-out' }}
       tabIndex={0}
       role="application"
       aria-label="Level 3D view. Drag to orbit, right-drag to pan, wheel to zoom. W move, E rotate, R scale, Z pivot or centre, X local or world, Shift-drag selects several, F frame, Escape deselects."
