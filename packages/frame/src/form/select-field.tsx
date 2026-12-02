@@ -18,15 +18,19 @@ export function SelectField<T extends string>({
   options,
   label,
   className,
+  settingKey,
 }: {
   value: T;
   onChange: (value: T) => void;
   options: readonly { value: T; label: string }[];
   label?: string;
   className?: string;
+  /** Phase 114 Theme C: stamps `data-setting-key` so a reveal can find and ring this control. */
+  settingKey?: string;
 }) {
   return (
     <select
+      data-setting-key={settingKey}
       value={value}
       onChange={(event) => onChange(event.target.value as T)}
       aria-label={label}

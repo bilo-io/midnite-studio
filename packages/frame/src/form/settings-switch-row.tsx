@@ -39,6 +39,7 @@ export function SettingsSwitchRow({
   title,
   className,
   testId,
+  settingKey,
 }: {
   id: string;
   label: string;
@@ -55,10 +56,13 @@ export function SettingsSwitchRow({
   className?: string;
   /** `data-testid` on the real input, for the handful of call sites a pre-existing test already keyed off one rather than role/name. */
   testId?: string;
+  /** Phase 114 Theme C: stamps `data-setting-key` on the row so a reveal can find and ring it. */
+  settingKey?: string;
 }) {
   return (
     <label
       title={title}
+      data-setting-key={settingKey}
       className={`relative flex w-full items-center justify-between gap-3 rounded-md px-1.5 py-1.5 text-xs transition-colors ${
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-accent/40'
       } ${className ?? ''}`}
