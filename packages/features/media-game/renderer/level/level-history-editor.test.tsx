@@ -1,7 +1,7 @@
 // vitest/jsdom: the History and Pins tabs wired into the editor (Phase 145 Themes C and D): the commit list, the diff
 // summary, the read-only view and its banner, copy-back as one step, and pins (add, resolve, hidden by default).
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
@@ -122,10 +122,20 @@ describe('Pins tab', () => {
     renderEditor();
     await screen.findByTestId('level-editor');
     fireEvent.click(screen.getByTestId('level-pins-toggle'));
-    await screen.findByText('note a');
-    expect(screen.queryByText('note b')).toBeNull();
-    fireEvent.click(screen.getByLabelText(/Show resolved/));
-    expect(screen.getByText('note b')).toBeTruthy();
+    const panel = within(await screen.findByTestId('level-pins'));
+    await panel.findByText('note a');
+    expect(panel.queryByText('note b')).toBeNull();
+    fireEvent.click(panel.getByLabelText(/Show resolved/));
+    expect(panel.getByText('note b')).toBeTruthy();
+  });
+
+  it('D lists the visible pins in the outliner too', async () => {
+    notes.mockResolvedValue({ ok: true, value: { notes: { version: 1, pins: [pin('a'), pin('b', { resolved: true })] } } });
+    renderEditor();
+    await screen.findByTestId('level-editor');
+    const list = await screen.findByTestId('level-outliner-pins');
+    expect(list.textContent).toContain('note a');
+    expect(list.textContent).not.toContain('note b');
   });
 
   it('a level with no notes behaves as before: no pin rows, and a failing notes read is no pins', async () => {

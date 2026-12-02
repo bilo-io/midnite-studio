@@ -1360,6 +1360,15 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           update={update}
           onFrame={frameObject}
           onContextMenu={(e, target) => void openLevelMenu(e, target)}
+          pins={{
+            list: visiblePins(notes, showResolved).map((p) => ({ id: p.id, text: p.text, resolved: p.resolved === true })),
+            onFrame: (id) => {
+              const pin = notes.pins.find((p) => p.id === id);
+              if (!pin) return;
+              const at = pinPosition(pin, current);
+              setCentreOn((c) => ({ x: at.x, y: at.y, n: (c?.n ?? 0) + 1 }));
+            },
+          }}
         />
         <AssetBrowser gameId={gameId} assets={manifestQuery.isLoading ? undefined : (manifest?.assets ?? [])} tabs={browserTabs}>
         <div ref={canvasBox} className="relative h-full min-w-0">
