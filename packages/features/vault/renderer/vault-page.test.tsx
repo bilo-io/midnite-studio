@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
-import { AGENT_SECRET_IDS } from '@midnite/studio-shared';
+import { SECRET_KEYS } from '@midnite/studio-shared';
 
 import { VaultHostProvider, type VaultHost } from './host';
 import { VaultPage } from './vault-page';
@@ -161,7 +161,7 @@ describe('VaultPage', () => {
     expect(screen.getByText('Token stored')).toBeTruthy();
     expect(screen.getByText('Prod')).toBeTruthy();
     expect(screen.getByText(/postgres · db.example · svc/)).toBeTruthy();
-    await waitFor(() => expect(screen.getAllByText('Not set')).toHaveLength(6 + AGENT_SECRET_IDS.length)); // the unset non-agent keys (TMDB joined them in Theme R), then the agents'
+    await waitFor(() => expect(screen.getAllByText('Not set')).toHaveLength(SECRET_KEYS.length - 1)); // every key but the one seeded as set (ollama.apiKey) — derived, so a new slot cannot stale it
     expect(screen.getAllByText('Set', { selector: 'span' })).toHaveLength(1);
     expect(secrets.get).not.toHaveBeenCalled();
   });

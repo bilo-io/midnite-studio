@@ -71,6 +71,11 @@ These happen because you started something: a search, a download, a request you 
 | `huggingface.co` | media-model | GET only: the Stable Fast 3D model the user asked for |
 | `*.hf.co` | media-model | GET only: the redirect target of the model download |
 | `release-assets.githubusercontent.com` | app | GET only: the redirect target of the speech-model download |
+| `api.meshy.ai` | media-model | the model prompt and any attached picture, with the user’s own Meshy API key, after the off-device notice |
+| `*.meshy.ai` | media-model | GET only, no credentials: the finished model the user asked Meshy for |
+| `api.tripo3d.ai` | media-model | the model prompt and any attached picture, with the user’s own Tripo API key, after the off-device notice |
+| `*.tripo3d.ai` | media-model | GET only, no credentials: the finished model the user asked Tripo for |
+| `*.tripo3d.com` | media-model | GET only, no credentials: the finished model the user asked Tripo for |
 | `api.sketchfab.com` | media-model | the search text, licence filters and model ids, with the user’s own Sketchfab API token |
 | `sketchfab.com` | media-model | GET only, no credentials: the signed GLB download the user asked for |
 | `*.sketchfab.com` | media-model | GET only, no credentials: the signed GLB download the user asked for |
