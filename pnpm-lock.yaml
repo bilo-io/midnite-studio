@@ -1924,6 +1924,9 @@ importers:
       '@midnite/studio-feature-optimizer':
         specifier: workspace:*
         version: link:../features/optimizer
+      '@midnite/studio-feature-prompts':
+        specifier: workspace:*
+        version: link:../features/prompts
       '@midnite/studio-feature-report':
         specifier: workspace:*
         version: link:../features/report

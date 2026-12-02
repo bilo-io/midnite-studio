@@ -75,6 +75,7 @@
       "@midnite/studio-feature-notes/main": ["./packages/features/notes/main/index.ts"],
       "@midnite/studio-feature-finance/main": ["./packages/features/finance/main/index.ts"],
       "@midnite/studio-feature-ledger/main": ["./packages/features/ledger/main/index.ts"],
+      "@midnite/studio-feature-prompts/main": ["./packages/features/prompts/main/index.ts"],
       "@midnite/studio-feature-tests/main": ["./packages/features/tests/main/index.ts"],
       "@midnite/studio-feature-forge/main": ["./packages/features/forge/main/index.ts"],
       "@midnite/studio-feature-forge-host/main": ["./packages/features/forge-host/main/index.ts"],

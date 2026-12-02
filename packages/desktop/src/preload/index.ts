@@ -128,6 +128,7 @@ const bridge: Pick<
   | 'terminal'
   | 'sessions'
   | 'notes'
+  | 'prompts'
   | 'browser'
   | 'webApps'
   | 'agent'
@@ -480,6 +481,11 @@ const bridge: Pick<
     reviewDue: (req) => call(CHANNELS.notesReviewDue, req),
     reviewGrade: (req) => call(CHANNELS.notesReviewGrade, req),
     capture: (req) => call(CHANNELS.notesCapture, req),
+  },
+  prompts: {
+    list: (req) => call(CHANNELS.promptsList, req),
+    save: (req) => call(CHANNELS.promptsSave, req),
+    delete: (req) => call(CHANNELS.promptsDelete, req),
   },
   browser: {
     create: (req) => call(CHANNELS.browserCreate, req),
