@@ -171,6 +171,15 @@ describe('levelBuildPlan', () => {
     expect(levelBuildPlan(mapOf([inside])).entities.map((e: { id: number }) => e.id)).toEqual([1, 2]);
   });
 
+  it('a nested section\'s objects are listed once, with or without a radius', async () => {
+    const { levelBuildPlan } = await load('level.js');
+    const inner = section(3, 'Inner', [obj(9, 0, 0)]);
+    const outer = { id: 2, type: 'group', name: 'outer', properties: [prop('midnite.section', 'Outer')], layers: [inner, { id: 8, type: 'objectgroup', name: 'o', objects: [obj(7, 0, 0)] }] };
+    for (const props of [[], [prop('midnite.streamRadius', 40, 'float')]]) {
+      expect(levelBuildPlan(mapOf([outer], props)).entities.map((e: { id: number }) => e.id).sort()).toEqual([7, 9]);
+    }
+  });
+
   it('with a radius, section entities are listed after the rest', async () => {
     const { levelBuildPlan } = await load('level.js');
     const map = mapOf([section(2, 'Keep', [obj(5, 64, 0)]), objects], [prop('midnite.streamRadius', 40, 'float')]);

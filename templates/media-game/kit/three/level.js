@@ -129,8 +129,12 @@ export async function buildLevel3d(context, map, options = {}) {
     item.object = null;
   };
 
-  /** @type {Map<string, (typeof placed)[number][]>} */
-  const bySection = new Map();
+  // Each object belongs to the innermost section holding it (sections come outermost first), by index: two
+  // sections may share a name.
+  const owner = new Map();
+  sections.forEach((s, i) => s.entities.forEach((e) => owner.set(e, i)));
+  /** @type {(typeof placed)[number][][]} */
+  const bySection = sections.map(() => []);
   for (const entity of entities) {
     const world = toWorld3d(entity, map);
     const item = { entity, world, object: null };
@@ -144,11 +148,9 @@ export async function buildLevel3d(context, map, options = {}) {
       paths.push({ entity, points: entity.polyline.map((p) => [origin.x + ((entity.x + p.x) / tw) * mpt, origin.z + ((entity.y + p.y) / th) * mpt]) });
       continue;
     }
-    const section = radius === null ? undefined : sections.find((s) => s.entities.includes(entity));
-    if (section) {
-      const list = bySection.get(section.name) ?? [];
-      list.push(item);
-      bySection.set(section.name, list);
+    const section = radius === null ? undefined : owner.get(entity);
+    if (section !== undefined) {
+      bySection[section].push(item);
     } else {
       await build(item);
     }
@@ -159,7 +161,7 @@ export async function buildLevel3d(context, map, options = {}) {
     radius === null
       ? null
       : createSectionStreamer({
-          sections: sections.map((s) => ({ name: s.name, bounds: s.bounds, data: bySection.get(s.name) ?? [] })),
+          sections: sections.map((s, i) => ({ name: s.name, bounds: s.bounds, data: bySection[i] })),
           radius,
           hysteresis: finitePositive(levelProps(map)['midnite.streamHysteresis']) ?? undefined,
           load: async ({ data }) => {

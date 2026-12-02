@@ -274,7 +274,17 @@ export function levelBuildPlan(map, layerName = 'objects') {
   const inSection = new Set(sections.flatMap((s) => s.entities.map((e) => e.id)));
   const primaryIds = new Set(primary.map((e) => e.id));
   const own = radius === null ? primary : primary.filter((e) => !inSection.has(e.id));
-  const rest = sections.flatMap((s) => (radius === null ? s.entities.filter((e) => !primaryIds.has(e.id)) : s.entities));
+  // A nested section's objects are also its parent's: list each object once.
+  const seen = new Set(radius === null ? primaryIds : own.map((e) => e.id));
+  /** @type {LevelEntity[]} */
+  const rest = [];
+  for (const s of sections) {
+    for (const e of s.entities) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      rest.push(e);
+    }
+  }
   return { entities: [...own, ...rest], sections, radius };
 }
 
