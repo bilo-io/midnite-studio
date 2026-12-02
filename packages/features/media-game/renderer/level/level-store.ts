@@ -57,9 +57,17 @@ type LevelStore = {
   closeNewScene: () => void;
 };
 
+/** The message for a Tiled map orientation the editor cannot hold. */
+export const UNSUPPORTED_ORIENTATION_MESSAGE = 'Staggered and hexagonal maps are not supported yet.';
+
+const unsupportedOrientation = (raw: unknown): boolean => {
+  const orientation = typeof raw === 'object' && raw !== null ? (raw as { orientation?: unknown }).orientation : undefined;
+  return orientation === 'staggered' || orientation === 'hexagonal';
+};
+
 export function openLevelFrom(scene: string, data: GameLevelGetResult): OpenLevel {
   const level = toEditLevel(data.level);
-  const issues = data.issues.map((i) => (i.path === '(root)' ? i.message : `${i.path}: ${i.message}`));
+  const issues = unsupportedOrientation(data.level) ? [UNSUPPORTED_ORIENTATION_MESSAGE] : data.issues.map((i) => (i.path === '(root)' ? i.message : `${i.path}: ${i.message}`));
   if (!level) {
     return { scene, edit: createEditState({ orientation: 'orthogonal', width: 1, height: 1, tilewidth: 1, tileheight: 1, layers: [], tilesets: [] }), issues: issues.length ? issues : ['This is not a Tiled map.'], images: data.images, terrain: null, unreadable: true, agentChanges: [], highlight: null };
   }
