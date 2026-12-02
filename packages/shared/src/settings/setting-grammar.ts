@@ -159,7 +159,9 @@ export function spokenSettingValue(kind: SettingValueKind, said: string): unknow
 const SET = /^(?:set|change|make|put)\s+(.+?)\s+(?:to|at)\s+(.+)$/i;
 const TURN_TAIL = /^(?:turn|switch|flip)\s+(.+?)\s+(on|off)$/i;
 const TURN_HEAD = /^(?:turn|switch|flip)\s+(on|off)\s+(.+)$/i;
-const ENABLE = /^(enable|disable)\s+(.+)$/i;
+const ENABLE = /^(enable|disable|allow|disallow|stop allowing)\s+(.+)$/i;
+/** "Set my passcode", "change the API key" — no value said, so only ever a page-only refusal. */
+const SET_BARE = /^(?:set|change|reset|update|edit)\s+(?:up\s+)?(.+)$/i;
 const TOGGLE = /^toggle\s+(.+)$/i;
 const STEP_TAIL = /^(?:turn\s+)?(.+?)\s+(up|down)$/i;
 const STEP_HEAD = /^(increase|decrease|raise|lower|bump up|bump down|reduce)\s+(.+)$/i;
@@ -249,7 +251,7 @@ export function matchSettingPhrase(core: string, rows: Rows, neverRows: NeverRow
   }
   const enable = ENABLE.exec(line);
   if (enable) {
-    const change = boolChange(rows, neverRows, enable[2] ?? '', /^enable$/i.test(enable[1] ?? ''));
+    const change = boolChange(rows, neverRows, enable[2] ?? '', /^(?:enable|allow)$/i.test(enable[1] ?? ''));
     if (change) return change;
   }
   const toggle = TOGGLE.exec(line);
@@ -289,6 +291,12 @@ export function matchSettingPhrase(core: string, rows: Rows, neverRows: NeverRow
         return { kind: 'setting', ...pick(fits.map((entry) => entry.row)), value: first.value, said: (set[2] ?? '').trim() };
       }
     }
+  }
+
+  const bare = SET_BARE.exec(line);
+  if (bare && rowsNamed(rows, bare[1] ?? '').length === 0) {
+    const refusal = pageOnly(neverRows, bare[1] ?? '');
+    if (refusal) return refusal;
   }
   return null;
 }

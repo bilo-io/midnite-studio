@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CompanionIntentSchema, parseIntent, type CompanionVocabulary } from '../companion';
 import { SETTING_INTENT_KEYS, SETTING_SPECS } from './index';
 import { spokenNumber, spokenSettingValue } from './setting-grammar';
-import { pageOnlyVocabularyRows, settingVocabularyRows } from './setting-vocabulary';
+import { pageOnlyVocabularyRows, SETTING_PAGE_ONLY_NAMES, settingVocabularyRows } from './setting-vocabulary';
 
 /** Phase 114 Theme D — the registry-wide voice grammar, read through `parseIntent` as the companion does. */
 
@@ -31,7 +31,9 @@ describe('the registry rows', () => {
     const never = SETTING_SPECS.filter((spec) => spec.tier === 'never').map((spec) => spec.key);
     expect(never.length).toBeGreaterThan(0);
     expect((vocabulary.settings ?? []).some((row) => never.includes(row.key))).toBe(false);
-    expect((vocabulary.pageOnlySettings ?? []).map((row) => row.key).sort()).toEqual([...never].sort());
+    expect((vocabulary.pageOnlySettings ?? []).map((row) => row.key).sort()).toEqual(
+      [...never, ...SETTING_PAGE_ONLY_NAMES.map((row) => row.key)].sort(),
+    );
     for (const key of never) expect(SETTING_INTENT_KEYS).not.toContain(key);
   });
 });
@@ -76,6 +78,16 @@ describe('parseIntent — any registry setting (Theme D)', () => {
     expect(parse('turn on force push')).toEqual({ kind: 'pageOnlySetting', key: 'allowForceWithLease', page: 'gitSafety' });
     expect(parse('enable require passcode')).toEqual({ kind: 'pageOnlySetting', key: 'requirePasscode', page: 'screenLock' });
     expect(CompanionIntentSchema.safeParse(parse('turn on force push')).success).toBe(true);
+  });
+
+  it.each([
+    ['allow force-push', 'allowForceWithLease', 'gitSafety'],
+    ['set my passcode', 'screenLock.passcode', 'screenLock'],
+    ['turn on agent UI control', 'mcp.allowUi', 'mcp'],
+    ['change the API key', 'agent.apiKeys', 'agent'],
+  ])('refuses "%s" as page-only — secrets and main-side switches too', (text, key, page) => {
+    expect(parse(text)).toEqual({ kind: 'pageOnlySetting', key, page });
+    expect(CompanionIntentSchema.safeParse(parse(text)).success).toBe(true);
   });
 
   it('cannot express a never-tier change, from the grammar or a router', () => {

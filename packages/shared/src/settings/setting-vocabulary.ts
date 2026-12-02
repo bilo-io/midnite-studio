@@ -73,11 +73,32 @@ export function settingVocabularyRows(specs: readonly SettingSpec[]): SettingRow
   return [...companion, ...rest];
 }
 
-/** Every `never` spec, by name — for the page-only refusal. */
+/**
+ * `never` things that are not registry specs at all — a secret, or a switch that lives in main's
+ * `mcp.json` — named so that asking for one by voice is refused as page-only rather than sent to
+ * the router (Phase 114 Theme D). Keys are names only: nothing stores a value under them.
+ */
+export const SETTING_PAGE_ONLY_NAMES: readonly PageOnlyRow[] = [
+  { key: 'screenLock.passcode', label: 'Passcode', aliases: ['passcode', 'lock screen passcode', 'unlock passcode'], page: 'screenLock' },
+  {
+    key: 'mcp.allowUi',
+    label: 'Let agents steer the UI',
+    aliases: ['agent ui control', 'ui control', 'agents steering the ui', 'agent control of the ui'],
+    page: 'mcp',
+  },
+  { key: 'mcp.switches', label: 'MCP switches', aliases: ['mcp', 'mcp server', 'mcp access'], page: 'mcp' },
+  { key: 'agent.apiKeys', label: 'API keys', aliases: ['api key', 'api keys', 'agent api key'], page: 'agent' },
+  { key: 'accounts.forgeTokens', label: 'Forge accounts', aliases: ['forge token', 'github token', 'access token'], page: 'accounts' },
+];
+
+/** Every `never` spec, and the {@link SETTING_PAGE_ONLY_NAMES}, by name — for the page-only refusal. */
 export function pageOnlyVocabularyRows(specs: readonly SettingSpec[]): PageOnlyRow[] {
-  return specs
-    .filter((spec) => spec.tier === 'never')
-    .map((spec) => ({ key: spec.key, label: spec.label, aliases: [...spec.aliases], page: spec.page }));
+  return [
+    ...specs
+      .filter((spec) => spec.tier === 'never')
+      .map((spec) => ({ key: spec.key, label: spec.label, aliases: [...spec.aliases], page: spec.page })),
+    ...SETTING_PAGE_ONLY_NAMES.map((row) => ({ ...row, aliases: [...row.aliases] })),
+  ];
 }
 
 /** On the spec's step grid from its min, within float noise. */
@@ -114,7 +135,10 @@ export function settingIntentRegistry(specs: readonly SettingSpec[]): SettingInt
   const intentKeys = new Set(
     specs.filter((spec) => spec.tier !== 'never' && spec.value.kind !== 'list').map((spec) => spec.key),
   );
-  const neverKeys = new Set(specs.filter((spec) => spec.tier === 'never').map((spec) => spec.key));
+  const neverKeys = new Set([
+    ...specs.filter((spec) => spec.tier === 'never').map((spec) => spec.key),
+    ...SETTING_PAGE_ONLY_NAMES.map((row) => row.key),
+  ]);
   return {
     isIntentKey: (key) => intentKeys.has(key),
     isNeverKey: (key) => neverKeys.has(key),

@@ -1,13 +1,13 @@
 import { COMPANION_SETTING_KEYS, NAV_VISIBILITY_SETTING_VIEWS } from '@midnite/studio-shared';
-import { resetSettingUndoForTest, SETTING_UNDO_WINDOW_MS } from '@midnite/studio-frame';
+import { resetSettingUndoForTest, settingChangedAt, SETTING_UNDO_WINDOW_MS } from '@midnite/studio-frame';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { undoLastCompanionSetting } from '@midnite/studio-feature-companion/renderer';
 
 import { useUiStore } from '../../store/ui-store';
 import '../../../test-support/install-companion-host';
-import { LIVE_SETTING_SPECS, settingSpecFor } from './setting-registry';
-import { applySetting, applySettings, lastSettingChange, previewSetting, undoLastSetting } from './setting-apply';
+import { LIVE_SETTING_SPECS, settingSpecFor, settingTryHints } from './setting-registry';
+import { applySetting, applySettings, lastSettingChange, previewSetting, readSetting, undoLastSetting } from './setting-apply';
 
 const [view] = NAV_VISIBILITY_SETTING_VIEWS[0]!;
 const [otherView] = NAV_VISIBILITY_SETTING_VIEWS[1]!;
@@ -229,5 +229,28 @@ describe('applySetting (Phase 114 Theme B)', () => {
       if (spec.storage !== 'ui' || spec.value.kind !== 'number' || spec.default === null) continue;
       expect(previewSetting({ key: spec.key, value: spec.default }, 'page'), spec.key).toMatchObject({ ok: true });
     }
+  });
+});
+
+describe('Phase 114 Theme D — reads, recency and hints', () => {
+  it('reads a key, a sparse sub-key and a companion key through their adapters', () => {
+    expect(readSetting('editorFontSize')).toBe(13);
+    expect(readSetting(`navVisibility.${view}`)).toBe(true);
+    expect(readSetting(`navVisibility.${otherView}`)).toBe(false);
+    expect(readSetting('companionNames')).toEqual(['Companion']);
+    expect(readSetting('notASetting')).toBeUndefined();
+  });
+
+  it('remembers when each key last changed, from any source', () => {
+    expect(settingChangedAt('editorFontSize')).toBeNull();
+    applySetting({ key: 'editorFontSize', value: 16 }, 'page');
+    expect(settingChangedAt('editorFontSize')).toEqual(expect.any(Number));
+  });
+
+  it('builds a page\'s Try hints from its non-never specs\' examples', () => {
+    const hints = settingTryHints('terminal');
+    expect(hints.length).toBeGreaterThan(0);
+    expect(hints.length).toBeLessThanOrEqual(2);
+    expect(settingTryHints('gitSafety').some((hint) => /force/i.test(hint))).toBe(false);
   });
 });

@@ -4734,7 +4734,9 @@ function describeAllowedValues(spec: CompanionSettingSpec): string {
  * guard would refuse a router's text anyway), and the active profile, whose
  * value is an id only Theme G's profile commands know.
  */
-export function companionSettingsVocabulary(): NonNullable<CompanionVocabulary['settings']> {
+export function companionSettingsVocabulary(): Array<
+  NonNullable<CompanionVocabulary['settings']>[number] & { key: CompanionIntentSettingKey }
+> {
   return COMPANION_INTENT_SETTING_KEYS.map((key) => companionSettingSpec(key))
     .filter((spec) => !spec.guards?.includes('tunedText') && spec.key !== 'companionActiveProfile')
     .map((spec) => ({
