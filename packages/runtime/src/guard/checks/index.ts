@@ -6,6 +6,7 @@ export * from './mac-ports';
 export * from './mac-config';
 export * from './ssh-keys';
 export * from './secrets-outside-vault';
+export * from './secrets-in-history';
 export * from './sites';
 export * from './behaviour';
 export * from './lockfile-changes';

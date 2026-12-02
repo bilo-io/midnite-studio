@@ -22,7 +22,11 @@ export type KnownGuardInputKey =
   | 'brew'
   | 'installedSoftware'
   | 'history'
-  | 'auditTrail';
+  | 'auditTrail'
+  | 'historySecrets';
+
+/** The switch for the opt-in `git log -p` secrets pass; the composer passes it `false` unless the user turned it on. */
+export const GUARD_HISTORY_SCAN_SWITCH = 'guard.historyScan';
 
 export type GuardInputKey = KnownGuardInputKey | (string & {});
 
@@ -40,6 +44,8 @@ export const DEFAULT_INPUT_SWITCHES: Readonly<Record<string, string>> = {
   installedSoftware: 'privacy.system.brew',
   history: 'privacy.browser.history',
   auditTrail: 'privacy.agent.auditTrail',
+  // Opt-in, default off: the Guard composer's "Secrets in git history" switch (Theme D).
+  historySecrets: GUARD_HISTORY_SCAN_SWITCH,
 };
 
 /** The `inputsSkipped` value for an input no resolver is registered for. */

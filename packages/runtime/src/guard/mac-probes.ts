@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { copyFile, mkdtemp, readFile, readdir, rmdir, stat, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -198,14 +199,16 @@ export async function resolveDotfileSecrets(home: string, repos: readonly string
   const out: DotfileSecret[] = [];
   let read = 0;
   for (const file of files) {
-    let text: string;
+    let bytes: Buffer;
     try {
-      text = await readFile(file, 'utf8');
+      bytes = await readFile(file);
     } catch {
       continue;
     }
     read++;
-    for (const f of scanText(text, { file })) out.push({ file, line: f.line, pattern: f.pattern });
+    // The hash of the bytes as read: `redact-line` and `move-to-vault` refuse to edit a file that no longer matches it.
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    for (const f of scanText(bytes.toString('utf8'), { file })) out.push({ file, line: f.line, pattern: f.pattern, sha256 });
   }
   if (read === 0) throw new Error('no dotfile could be read');
   return out;

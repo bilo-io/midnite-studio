@@ -9,6 +9,8 @@ export interface DotfileSecret {
   file: string;
   line: number;
   pattern: string;
+  /** SHA-256 of the file as scanned; the edit actions refuse a file that changed since. */
+  sha256?: string;
 }
 
 /** Home-relative files the sweep reads, besides every open repo's `.env*` files. */
@@ -27,8 +29,8 @@ export const DOTFILES: readonly string[] = [
 
 /**
  * Theme D, secrets outside the vault: each hit is `high`, one finding per (file, pattern kind). The evidence is the
- * file and the pattern kind; the value is never copied. Moving it to the vault or redacting the line is the user's
- * edit (the `move-to-vault` and `redact-line` actions arrive with Theme G).
+ * file (with its hash as scanned) and the pattern kind; the value is never copied. The first line's `move-to-vault`
+ * and `redact-line` are offered as actions; once it is fixed, the next sweep offers the next line.
  */
 export const secretsOutsideVaultCheck: GuardCheck = {
   id: SECRETS_OUTSIDE_VAULT_CHECK_ID,
@@ -51,7 +53,16 @@ export const secretsOutsideVaultCheck: GuardCheck = {
         severity: 'high',
         title: `${first.pattern} in ${first.file}`,
         detail: `${first.file} holds a ${first.pattern} (line ${lines}) in plain text. Move it to the vault or an OS keychain, remove the line, and rotate it if the file has been shared or committed.`,
-        evidence: [{ kind: 'path', path: first.file }],
+        evidence: [{ kind: 'path', path: first.file, ...(first.sha256 ? { hash: first.sha256 } : {}) }],
+        // Without a hash the edit actions would refuse anyway (they cannot tell the file is unchanged).
+        ...(first.sha256
+          ? {
+              remediation: [
+                { id: 'move-to-vault' as const, path: first.file, line: first.line, description: `Line ${first.line}` },
+                { id: 'redact-line' as const, path: first.file, line: first.line, description: `Line ${first.line}` },
+              ],
+            }
+          : {}),
       });
     });
   },

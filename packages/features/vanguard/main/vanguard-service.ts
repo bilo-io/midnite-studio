@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 
 import type { NewSecurityFinding, SecurityFinding } from '@midnite/studio-shared';
 
-import { createResponseActions, type ResponseActions, type ResponseSession } from './actions';
+import { createResponseActions, type GuardSecretStore, type ResponseActions, type ResponseSession } from './actions';
 import { createConnectionStore, type ConnectionStore } from './network-sensor';
 import { createMalwareScanner, MALWARE_SENSOR_ID, type MalwareScanner } from './malware/scanner';
 import { createQuarantineStore, type QuarantineStore } from './response/quarantine';
@@ -68,6 +68,10 @@ export interface VanguardResponseOptions {
   revokeMcpServer?: (serverName: string, repoId?: string) => Promise<number>;
   /** Opens an `x-apple.systempreferences:` URL (Phase 122 Theme D); absent where the app cannot. */
   openSystemSettings?: (url: string) => Promise<boolean>;
+  /** Puts a fix command on the clipboard (Guard Theme D); absent where the app cannot. */
+  copyText?: (text: string) => Promise<boolean>;
+  /** The vault's `secrets` namespace for `move-to-vault` (Guard Theme D); absent where the app holds no vault. */
+  secretStore?: GuardSecretStore;
   /** The issue form's App value; Studio's by default. */
   issueApp?: string;
 }
@@ -160,6 +164,8 @@ export async function createVanguardService(
     ...(r.interrupt ? { interrupt: r.interrupt } : {}),
     ...(r.revokeMcpServer ? { revokeMcpServer: r.revokeMcpServer } : {}),
     ...(r.openSystemSettings ? { openSystemSettings: r.openSystemSettings } : {}),
+    ...(r.copyText ? { copyText: r.copyText } : {}),
+    ...(r.secretStore ? { secretStore: r.secretStore } : {}),
     ...(r.issueApp ? { issueApp: r.issueApp } : {}),
     userData: options.userData,
     retentionDays,

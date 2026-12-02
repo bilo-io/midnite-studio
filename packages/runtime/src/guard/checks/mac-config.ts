@@ -57,8 +57,8 @@ const RULES: readonly Rule[] = [
 
 /**
  * Theme D, configuration: one finding per protection that is off (or exposure that is on). `unavailable` probes are
- * silently skipped (a check that cannot read is not a finding). Fixes are text in the detail and a `command`
- * evidence the user copies or a System Settings pane they open; nothing here runs `sudo`.
+ * silently skipped (a check that cannot read is not a finding). A fix is a System Settings pane the user opens or a
+ * command they copy (`copy-fix-command`) and run themselves; nothing here runs `sudo`.
  */
 export const macConfigCheck: GuardCheck = {
   id: MAC_CONFIG_CHECK_ID,
@@ -79,7 +79,11 @@ export const macConfigCheck: GuardCheck = {
           title: rule.title,
           detail: `${rule.detail} ${how}`,
           evidence: rule.fix.command ? [{ kind: 'command', command: rule.fix.command }] : [],
-          ...(rule.fix.pane ? { remediation: [{ id: 'open-system-settings' as const, pane: rule.fix.pane }] } : {}),
+          ...(rule.fix.pane
+            ? { remediation: [{ id: 'open-system-settings' as const, pane: rule.fix.pane }] }
+            : rule.fix.command
+              ? { remediation: [{ id: 'copy-fix-command' as const, command: rule.fix.command }] }
+              : {}),
         }),
       );
     }

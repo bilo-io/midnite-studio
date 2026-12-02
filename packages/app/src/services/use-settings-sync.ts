@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 
+import { GUARD_HISTORY_SCAN_MODIFIER } from '@midnite/studio-shared';
+
 import { bridge } from './bridge';
 import { useUiStore } from '../store/ui-store';
 
@@ -41,6 +43,11 @@ export function useSettingsSync(): void {
   const reputationFeeds = useUiStore((s) => s.browserReputationFeeds);
   // Phase 122: the Guard sweep runs in main on this schedule.
   const guardSchedule = useUiStore((s) => s.loopSchedules['guard']);
+  // Phase 122 Theme D: the opt-in git-history secrets pass — the composer's switch for this run, else its saved default.
+  const guardHistoryScan = useUiStore(
+    (s) =>
+      s.loopModifierChecks['guard']?.[GUARD_HISTORY_SCAN_MODIFIER] ?? s.loopModifierDefaults['guard']?.[GUARD_HISTORY_SCAN_MODIFIER] ?? false,
+  );
 
   // Phase 117 Themes D + E: the browser partition's downloads opt-in and privacy switches live in
   // main, which runs protection-on / downloads-off until the first push.
@@ -85,6 +92,7 @@ export function useSettingsSync(): void {
         },
       },
       ...(guardSchedule ? { guardSchedule } : {}),
+      guardHistoryScan,
     });
   }, [
     autoFetchEnabled,
@@ -101,5 +109,6 @@ export function useSettingsSync(): void {
     locateByIpEnabled,
     reputationFeeds,
     guardSchedule,
+    guardHistoryScan,
   ]);
 }

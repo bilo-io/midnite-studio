@@ -44,6 +44,7 @@ describe('mac probes', () => {
     expect(secrets.every((s) => s.file.endsWith('.npmrc'))).toBe(true);
     expect(secrets.length).toBeGreaterThan(0);
     expect(JSON.stringify(secrets)).not.toContain('a1B2c3D4');
+    expect(secrets[0]!.sha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('classifies listeners by signer', async () => {
