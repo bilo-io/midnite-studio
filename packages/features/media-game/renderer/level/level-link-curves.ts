@@ -38,20 +38,22 @@ export const LINK_BOW = 0.22;
 /** A dangling link's stub, in screen pixels. */
 export const STUB_PX = 28;
 
-function centreOf(level: EditLevel, ref: ObjectRef): PlanPoint | null {
-  const layer = level.layers.find((l) => (l.id ?? 0) === ref.layerId);
-  const o = layer?.objects?.find((x) => x.id === ref.objectId);
-  return o ? objectCentre(o as LevelObject) : null;
+/** Every object's centre by `layerId:objectId`, built once per draw rather than searched per link. */
+function centres(level: EditLevel): Map<string, PlanPoint> {
+  const out = new Map<string, PlanPoint>();
+  for (const layer of level.layers) for (const o of layer.objects ?? []) out.set(`${layer.id ?? 0}:${o.id}`, objectCentre(o as LevelObject));
+  return out;
 }
 
 /** The plan's draw list: one curve per link, a stub (`px` metres per screen pixel long) for a dangling one. */
 export function planLinkCurves(level: EditLevel, input: { mode: LinkMode; selected: readonly ObjectRef[]; hidden?: ReadonlySet<string>; px?: number }): LinkCurve[] {
   const px = input.px ?? 1;
   const out: LinkCurve[] = [];
+  const at = centres(level);
   for (const edge of linkEdges(level, input)) {
-    const start = centreOf(level, edge.from);
+    const start = at.get(key(edge.from));
     if (!start) continue;
-    const target = edge.to ? centreOf(level, edge.to) : null;
+    const target = edge.to ? (at.get(key(edge.to)) ?? null) : null;
     if (!target) {
       const reach = (STUB_PX * px) / Math.SQRT2;
       const end = { x: start.x + reach, y: start.y - reach };
