@@ -153,10 +153,13 @@ import {
   setAgentWatcher,
 } from './pty-service';
 import { registerLoopRunsHandlers } from './ipc/loop-runs-handlers';
+import { registerLoopDriverHandlers } from './ipc/loop-driver-handlers';
+import { createLoopDriver } from './loop-driver';
 import { registerSuitePrefsHandlers } from './ipc/suite-prefs-handlers';
 import {
   configureLoopRuns,
   emitChanged as emitLoopRunsChanged,
+  listLoopRuns,
   noteSessionExit,
   setGuardSummaryProvider,
   setLoopRunVerdict,
@@ -670,6 +673,25 @@ export const startStudioMain: StartStudioMain = () => {
       registerCouncilHandlers();
       registerAgentProfileHandlers(getMainWindow);
       registerLoopRunsHandlers();
+      /*
+        Phase 94 Theme C: the loop driver — an armed loop's cadence, stop conditions and failure
+        re-prompt, owned here so it keeps running while the window is hidden. Off until a loop is armed.
+      */
+      const loopDriver = createLoopDriver({
+        now: () => Date.now(),
+        setInterval: (fn, ms) => setInterval(fn, ms),
+        clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
+        listRuns: () => listLoopRuns(),
+        homeDir: app.getPath('home'),
+        onChanged: () => {
+          for (const win of BrowserWindow.getAllWindows()) {
+            if (!win.isDestroyed()) win.webContents.send(EVENT_CHANNELS.loopDriverChanged);
+          }
+        },
+        log: (message) => defaultLogger.info(message),
+      });
+      app.on('will-quit', () => loopDriver.disarmAll());
+      registerLoopDriverHandlers(loopDriver);
       registerVideoHandlers();
       registerMediaHandlers();
       registerMediaImageHandlers();
