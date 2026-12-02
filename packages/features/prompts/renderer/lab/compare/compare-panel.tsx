@@ -22,7 +22,8 @@ export interface ComparePanelProps {
   prompt: string;
   /** False while the preview is assembling or has nothing to send. */
   promptReady: boolean;
-  targets: readonly ComparisonTarget[];
+  /** The models the host can send to — a hook, called only while the panel is open so probes wait for it. */
+  useTargets: () => readonly ComparisonTarget[];
   runner: TargetRunner;
   DiffView?: ComponentType<{ diff: FileDiff }> | undefined;
   history: readonly PromptRunBookmark[];
@@ -48,8 +49,20 @@ const STATUS_LABEL: Record<ComparisonCell['status'], string> = {
 
 let bookmarks = 0;
 
+/** Characters of a still-streaming output the cell draws. */
+const STREAM_TAIL = 4_000;
+const TRUNCATED_MARK = '\n… (truncated)';
+
+/** The output a bookmark keeps, marked when it is not the whole answer. */
+export function historyOutput(cell: Pick<ComparisonCell, 'output' | 'status'>): string {
+  const max = PROMPT_LIMITS.historyOutputLength;
+  if (cell.output.length <= max && cell.status !== 'truncated') return cell.output;
+  return `${cell.output.slice(0, max - TRUNCATED_MARK.length)}${TRUNCATED_MARK}`;
+}
+
 export function ComparePanel(props: ComparePanelProps) {
-  const { prompt, promptReady, targets, runner, DiffView, history, onBookmark, onRemoveBookmark, confirm, onClose } = props;
+  const { prompt, promptReady, useTargets, runner, DiffView, history, onBookmark, onRemoveBookmark, confirm, onClose } = props;
+  const targets = useTargets();
   const run = useComparison(runner);
   const available = useMemo(() => targets.filter((t) => t.available), [targets]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -82,9 +95,9 @@ export function ComparePanel(props: ComparePanelProps) {
       id: `run-${Date.now().toString(36)}-${bookmarks}`,
       at: new Date().toISOString(),
       engine: target.engine,
-      model: target.model,
+      model: target.model === null || target.model.length > PROMPT_LIMITS.modelLength ? null : target.model,
       label: target.label.slice(0, PROMPT_LIMITS.titleLength),
-      output: cell.output.slice(0, PROMPT_LIMITS.historyOutputLength),
+      output: historyOutput(cell),
       note: (notes[target.id] ?? '').slice(0, PROMPT_LIMITS.historyNoteLength),
       ttftMs: cell.ttftMs,
       totalMs: cell.totalMs ?? 0,
@@ -206,7 +219,8 @@ export function ComparePanel(props: ComparePanelProps) {
                 </dl>
                 {cell.error ? <p className="text-[11px] text-destructive">{cell.error}</p> : null}
                 <pre className="m-0 max-h-72 min-h-16 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-muted/30 p-2 font-mono text-xs leading-5">
-                  {cell.output || <span className="text-muted-foreground">{settled ? '(no output)' : '…'}</span>}
+                  {/* While streaming only the tail is drawn: re-laying out 50k characters a frame buys nothing. */}
+                  {cell.output ? (settled || cell.output.length <= STREAM_TAIL ? cell.output : `…${cell.output.slice(-STREAM_TAIL)}`) : <span className="text-muted-foreground">{settled ? '(no output)' : '…'}</span>}
                 </pre>
                 <textarea
                   aria-label={`Evaluation note for ${target.label}`}

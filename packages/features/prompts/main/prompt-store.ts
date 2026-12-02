@@ -14,6 +14,7 @@ import {
   ok,
   parsePromptTemplate,
   PROMPT_FILE_EXTENSION,
+  PROMPT_LIMITS,
   promptTemplateFileName,
   PROMPTS_REPO_DIR,
   PromptTemplateIdSchema,
@@ -57,7 +58,7 @@ export type PromptStoreOptions = {
 };
 
 /** A template file larger than this is reported, not read. */
-export const PROMPT_FILE_MAX_BYTES = 1024 * 1024;
+export const PROMPT_FILE_MAX_BYTES: number = PROMPT_LIMITS.fileBytes;
 
 /** One directory the store reads and writes — the user library or one repository's. */
 type Location =
@@ -198,6 +199,10 @@ export function createPromptStore(opts: PromptStoreOptions): PromptStore {
           };
           const file = promptTemplateFileName(template.id);
           const text = `${JSON.stringify(stored, null, 2)}\n`;
+          // Never write what the next load would refuse to read: the template would vanish on reload.
+          if (Buffer.byteLength(text, 'utf8') > PROMPT_FILE_MAX_BYTES) {
+            return failure(`Prompt template "${template.id}" is larger than ${PROMPT_FILE_MAX_BYTES} bytes. Remove some bookmarked outputs or shorten it.`);
+          }
           if (location.kind === 'user') {
             await writePrivateFile(join(location.dir, file), text);
           } else {

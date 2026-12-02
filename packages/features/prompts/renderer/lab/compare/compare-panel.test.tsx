@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PromptRunBookmark } from '@midnite/studio-shared';
 
-import { ComparePanel, type ComparePanelProps } from './compare-panel';
+import { ComparePanel, historyOutput, type ComparePanelProps } from './compare-panel';
 import type { ComparisonTarget, TargetRunner } from './run';
 
 const t = (id: string, extra: Partial<ComparisonTarget> = {}): ComparisonTarget => ({
@@ -32,7 +32,7 @@ function renderPanel(props: Partial<ComparePanelProps> = {}) {
   const all: ComparePanelProps = {
     prompt: 'PROMPT',
     promptReady: true,
-    targets: [t('llama'), t('qwen')],
+    useTargets: () => [t('llama'), t('qwen')],
     runner: echo({ llama: 'one\ntwo', qwen: 'one\nthree' }),
     history: [],
     onBookmark: vi.fn(),
@@ -48,7 +48,7 @@ afterEach(cleanup);
 
 describe('ComparePanel', () => {
   it('says so honestly when no model is available, and offers no Run', () => {
-    renderPanel({ targets: [t('llama', { available: false, reason: 'Ollama is not running' })] });
+    renderPanel({ useTargets: () => [t('llama', { available: false, reason: 'Ollama is not running' })] });
     expect(screen.getByText('No model available to compare')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Run/ })).toBeNull();
   });
@@ -75,7 +75,7 @@ describe('ComparePanel', () => {
   it('asks before sending to a hosted model and sends nothing when declined', () => {
     const runner = vi.fn(echo({}));
     const confirm = vi.fn();
-    renderPanel({ runner, confirm, targets: [t('claude', { hosted: true, kind: 'agent', engine: 'claude', model: null })] });
+    renderPanel({ runner, confirm, useTargets: () => [t('claude', { hosted: true, kind: 'agent', engine: 'claude', model: null })] });
     fireEvent.click(screen.getByLabelText(/claude/));
     fireEvent.click(screen.getByRole('button', { name: 'Run on 1 model' }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('hosted model'), expect.any(Function));
@@ -127,5 +127,26 @@ describe('ComparePanel', () => {
     expect(screen.getByText('best')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove bookmark llama' }));
     expect(onRemoveBookmark).toHaveBeenCalledWith('b1');
+  });
+
+  it('does not start a run when the hosted confirm is answered after the panel closed', () => {
+    const runner = vi.fn(echo({}));
+    let go: (() => void) | null = null;
+    const { unmount } = renderPanel({ runner, confirm: (_b, ok) => (go = ok), useTargets: () => [t('claude', { hosted: true })] });
+    fireEvent.click(screen.getByLabelText(/claude/));
+    fireEvent.click(screen.getByRole('button', { name: 'Run on 1 model' }));
+    act(() => unmount());
+    go!();
+    expect(runner).not.toHaveBeenCalled();
+  });
+});
+
+describe('historyOutput', () => {
+  it('keeps a short answer whole and marks a cut one', () => {
+    expect(historyOutput({ output: 'short', status: 'done' })).toBe('short');
+    expect(historyOutput({ output: 'short', status: 'truncated' })).toMatch(/\(truncated\)$/);
+    const long = historyOutput({ output: 'x'.repeat(20_000), status: 'done' });
+    expect(long.length).toBeLessThanOrEqual(8_000);
+    expect(long).toMatch(/\(truncated\)$/);
   });
 });

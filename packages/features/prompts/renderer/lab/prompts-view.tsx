@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LuBraces, LuCopy, LuFileDown, LuGitCompareArrows, LuMessageSquarePlus, LuPanelRight, LuPlus, LuSquareTerminal } from 'react-icons/lu';
 
 import { EmptyState, EmptyStateButton, useFrameChrome, useToastStore } from '@midnite/studio-frame';
-import { checkPromptTemplateVariables, PROMPT_LIMITS, type PageWindowRole, type PromptRunBookmark, type PromptTemplateEntry, type PromptTemplateScope } from '@midnite/studio-shared';
+import { checkPromptTemplateVariables, type PageWindowRole, type PromptRunBookmark, type PromptTemplateEntry, type PromptTemplateScope } from '@midnite/studio-shared';
 
 import { DEFAULT_CONTEXT_BUDGET } from '../context-collector';
 import { ComparePanel } from './compare/compare-panel';
-import type { ComparisonTarget } from './compare/run';
 import { ContextDrawer } from './context-drawer';
 import {
   blankTemplate,
@@ -17,6 +16,7 @@ import {
   duplicateTemplate,
   markdownFileName,
   slugify,
+  withBookmark,
   toMarkdown,
   uniqueId,
   validateDraft,
@@ -48,8 +48,6 @@ const EMPTY_VALUES: Record<string, string> = {};
 const EMPTY_SETS: VariableSet[] = [];
 /** What the preview assembles while nothing is open: one stable object, so its effect does not re-run each render. */
 const NO_TEMPLATE = blankTemplate('none');
-const NO_TARGETS: ComparisonTarget[] = [];
-const noTargets = (): ComparisonTarget[] => NO_TARGETS;
 
 /** The chrome's detach mark, like every Agents rail page: the Lab can open in a window of its own. */
 function PageDetachMark({ role }: { role: PageWindowRole }) {
@@ -88,8 +86,6 @@ export function PromptsView() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [budget, setBudget] = useState(DEFAULT_CONTEXT_BUDGET);
   const [compareOpen, setCompareOpen] = useState(false);
-  // A hook either way, so the call order never changes with the host.
-  const compareTargets = (host.comparison?.useTargets ?? noTargets)();
 
   // A draft from another repository's `.midnite/prompts/` does not follow the selection: it is dropped.
   const [draftRepo, setDraftRepo] = useState(repoId);
@@ -270,8 +266,13 @@ export function PromptsView() {
   };
 
   const addBookmark = (bookmark: PromptRunBookmark): void => {
-    // Newest last; the oldest drop off past the cap. Saved with the template, like every other edit.
-    update({ ...template, history: [...(template.history ?? []), bookmark].slice(-PROMPT_LIMITS.history) });
+    // Newest last; the oldest drop off past the caps. Saved with the template, like every other edit.
+    const next = withBookmark(template, bookmark);
+    if (next === template) {
+      toast({ message: 'That output is too large to keep with the template', status: 'error' });
+      return;
+    }
+    update(next);
     toast({ message: `Bookmarked ${bookmark.label}'s output — save the template to keep it`, status: 'success' });
   };
   const removeBookmark = (id: string): void => {
@@ -433,7 +434,7 @@ export function PromptsView() {
               key={`${draft.scope}:${draft.localId}`}
               prompt={assembledText}
               promptReady={ready && assembledText.trim() !== ''}
-              targets={compareTargets}
+              useTargets={host.comparison.useTargets}
               runner={host.comparison.runner}
               DiffView={host.DiffView}
               history={template.history ?? []}

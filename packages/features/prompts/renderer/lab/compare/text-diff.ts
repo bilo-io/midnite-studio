@@ -6,7 +6,7 @@ import type { DiffLine, FileDiff } from '@midnite/studio-shared';
  * "all removed, all added" rather than spending the render thread on a huge table.
  */
 
-const MAX_CELLS = 4_000_000;
+const MAX_CELLS = 1_000_000;
 
 type Op = { kind: 'ctx' | 'add' | 'del'; text: string };
 

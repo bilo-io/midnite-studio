@@ -47,7 +47,7 @@ describe('createChatsLaneRunner', () => {
     const events: TargetRunEvent[] = [];
     const out = createChatsLaneRunner(f.chats as never)(TARGET, 'PROMPT', { signal: new AbortController().signal, onEvent: (e) => events.push(e) });
     await tick();
-    expect(f.chats.create).toHaveBeenCalledWith({ engine: 'ollama', agentProfileId: null, model: 'llama3', mode: 'ask', repoId: null });
+    expect(f.chats.create).toHaveBeenCalledWith({ engine: 'ollama', agentProfileId: null, model: 'llama3', mode: 'ask', repoId: null, ephemeral: true });
     expect(f.chats.send).toHaveBeenCalledWith({ chatId: 'c1', text: 'PROMPT' });
     f.emit({ kind: 'delta', chatId: 'other', messageId: 'x', text: 'not mine' });
     f.emit({ kind: 'delta', chatId: 'c1', messageId: 'm2', text: 'Hi' });
@@ -96,4 +96,20 @@ describe('createChatsLaneRunner', () => {
     await expect(createChatsLaneRunner(f.chats as never)(TARGET, 'P', { signal: ac.signal, onEvent: () => undefined })).resolves.toEqual({ status: 'cancelled' });
     expect(f.chats.create).not.toHaveBeenCalled();
   });
+
+  it('cancels a turn whose send was still in flight when the run was aborted', async () => {
+    const f = fakeChats();
+    const ac = new AbortController();
+    let release: () => void = () => undefined;
+    f.chats.send.mockImplementationOnce(() => new Promise((r) => (release = () => r({ ok: true, value: { messageId: 'm2' } }))));
+    const out = createChatsLaneRunner(f.chats as never, { cancelGraceMs: 5 })(TARGET, 'P', { signal: ac.signal, onEvent: () => undefined });
+    await tick();
+    ac.abort();
+    const before = f.chats.cancel.mock.calls.length;
+    release();
+    await expect(out).resolves.toEqual({ status: 'cancelled' });
+    // Once on abort, once more after the send returned (main had no turn to cancel the first time), then cleanup.
+    expect(f.chats.cancel.mock.calls.length).toBeGreaterThanOrEqual(before + 2);
+  });
 });
+

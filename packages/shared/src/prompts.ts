@@ -34,10 +34,12 @@ export const PROMPT_LIMITS = {
   pathLength: 1_024,
   refLength: 255,
   queryLength: 2_000,
+  /** A stored template file's size: the store refuses to write, and declines to read, anything larger. */
+  fileBytes: 1024 * 1024,
   /** Bookmarked comparison outputs kept on one template (Theme F), newest last. */
   history: 20,
   /** One bookmarked output's text. */
-  historyOutputLength: 20_000,
+  historyOutputLength: 8_000,
   /** One bookmark's evaluation note. */
   historyNoteLength: 2_000,
 } as const;

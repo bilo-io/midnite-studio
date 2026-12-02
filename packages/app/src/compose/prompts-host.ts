@@ -5,11 +5,13 @@ import {
   createChatsLaneRunner,
   createTokenizerClient,
   isHostedOllamaModel,
+  isLoopbackHost,
   type ComparisonTarget,
   type PromptsHost,
   type TargetRunner,
   type TokenizerClient,
 } from '@midnite/studio-feature-prompts/renderer';
+import { useOllamaStatus } from '@midnite/studio-feature-models/renderer';
 import { bridge, useToastStore } from '@midnite/studio-frame';
 import { DiffView } from '@midnite/studio-frame/diff';
 import type { RepoDescriptor } from '@midnite/studio-shared';
@@ -66,16 +68,17 @@ function checkoutPath(repoId: string, worktreePath: string | undefined): string 
 
 /**
  * The comparison run's models (Theme F): every chat engine, one row per Ollama model (the local daemon's list,
- * so a `:cloud` one is marked hosted) and one per agent — its default model, as the CLI would pick it. A custom
- * agent runs under its own model, like everywhere else.
+ * so a `:cloud` one is marked hosted, and every one is when the daemon itself is remote) and one per agent — its
+ * default model, as the CLI would pick it. A custom agent runs under its own model, like everywhere else.
  */
-export function comparisonTargets(engines: readonly ChatEngine[]): ComparisonTarget[] {
+export function comparisonTargets(engines: readonly ChatEngine[], ollamaHost = ''): ComparisonTarget[] {
+  const remoteOllama = !isLoopbackHost(ollamaHost);
   return engines.flatMap((engine): ComparisonTarget[] => {
     const wire = engine.profile ? { engine: engine.profile.baseAgentId, agentProfileId: engine.profile.id } : { engine: engine.id, agentProfileId: null };
     const base = { ...wire, kind: engine.kind, available: engine.available, ...(engine.reason ? { reason: engine.reason } : {}) };
     if (engine.kind === 'ollama') {
-      if (engine.models.length === 0) return [{ ...base, id: `${engine.id}`, label: engine.label, model: null, hosted: false }];
-      return engine.models.map((m) => ({ ...base, id: `${engine.id}:${m.id}`, label: m.label, model: m.id, hosted: isHostedOllamaModel(m.id) }));
+      if (engine.models.length === 0) return [{ ...base, id: `${engine.id}`, label: engine.label, model: null, hosted: remoteOllama }];
+      return engine.models.map((m) => ({ ...base, id: `${engine.id}:${m.id}`, label: m.label, model: m.id, hosted: remoteOllama || isHostedOllamaModel(m.id) }));
     }
     return [{ ...base, id: engine.profile ? `profile:${engine.id}` : engine.id, label: engine.label, model: wireModel(engine, null), hosted: true }];
   });
@@ -116,7 +119,8 @@ export const STUDIO_PROMPTS_HOST: PromptsHost = {
   comparison: {
     useTargets: () => {
       const { engines } = useChatEngines();
-      return useMemo(() => comparisonTargets(engines), [engines]);
+      const host = useOllamaStatus().data?.host ?? '';
+      return useMemo(() => comparisonTargets(engines, host), [engines, host]);
     },
     runner: chatsLaneRunner,
   },

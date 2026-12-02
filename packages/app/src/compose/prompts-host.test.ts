@@ -66,6 +66,15 @@ describe('STUDIO_PROMPTS_HOST', () => {
     ]);
   });
 
+  it('marks every Ollama model hosted when the daemon is remote', () => {
+    const icon = () => null;
+    const [target] = comparisonTargets(
+      [{ id: 'ollama', label: 'Ollama (local)', kind: 'ollama', icon, available: true, models: [{ id: 'llama3', label: 'llama3' }], defaultModelId: 'llama3' }],
+      'http://gpu-box.lan:11434',
+    );
+    expect(target?.hosted).toBe(true);
+  });
+
   it('runs nothing outside the app: the comparison lane reports an error without a bridge', async () => {
     const out = await STUDIO_PROMPTS_HOST.comparison!.runner(
       { id: 'a', label: 'a', engine: 'ollama', agentProfileId: null, model: 'a', kind: 'ollama', hosted: false, available: true },

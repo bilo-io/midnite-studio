@@ -1271,3 +1271,38 @@ describe('chat service: a turn under a custom agent', () => {
     expect(back.ok && back.value.chat.agentProfileId).toBeUndefined();
   });
 });
+
+describe('chat service: ephemeral chats (Prompt Lab comparison run)', () => {
+  it('keeps one in memory only, unlisted and unannounced, streams its turn and removes it when the turn ends', async () => {
+    const spawn = fakeSpawn(async (_c, io) => {
+      io.out(init('sess-e'));
+      io.out(textDelta('Answer'));
+      io.out(done('sess-e'));
+      io.close(0);
+    });
+    const { service, events, store } = setup({ spawn });
+    const chat = await created(service, { ephemeral: true });
+    expect(await service.list()).toEqual([]);
+    expect(await store.loadAll()).toEqual([]);
+
+    await service.send({ chatId: chat.id, text: 'Compare me' });
+    await service.idle();
+    await sleep(0);
+
+    expect(events.some((e) => e.kind === 'chat' && e.chatId === chat.id)).toBe(false);
+    expect(events.filter((e) => e.kind === 'delta').map((e) => (e as { text: string }).text)).toEqual(['Answer']);
+    const settled = events.filter((e) => e.kind === 'message' && e.message.role === 'assistant' && e.message.status === 'done');
+    expect(settled.length).toBeGreaterThan(0);
+    expect(events.some((e) => e.kind === 'removed' && e.chatId === chat.id)).toBe(true);
+    expect((await service.get(chat.id)).ok).toBe(false);
+    expect(await store.loadAll()).toEqual([]);
+  });
+
+  it('never writes a deleted chat back from a late debounced save', async () => {
+    const { service, store } = setup();
+    const chat = await created(service);
+    await service.remove([chat.id]);
+    await sleep(600);
+    expect(await store.loadAll()).toEqual([]);
+  });
+});

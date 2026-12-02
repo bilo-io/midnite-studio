@@ -196,6 +196,20 @@ export function hostedWarning(targets: readonly ComparisonTarget[]): string | nu
   return `This sends the assembled prompt — repository context included — to ${hosted.length === 1 ? 'a hosted model' : `${hosted.length} hosted models`} (${names}). It runs on your accounts with those providers and may use paid quota.`;
 }
 
+/** A daemon address on this machine. Anything else — a remote `OLLAMA_HOST` — means the prompt leaves it. */
+export function isLoopbackHost(host: string): boolean {
+  const trimmed = host.trim();
+  if (trimmed === '') return true;
+  let name: string;
+  try {
+    name = new URL(/^[a-z]+:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`).hostname;
+  } catch {
+    return false;
+  }
+  name = name.replace(/^\[|\]$/g, '').toLowerCase();
+  return name === 'localhost' || name === '::1' || name === '0.0.0.0' || /^127\./.test(name);
+}
+
 /** An Ollama model that runs on ollama.com rather than this machine (`gpt-oss:120b-cloud`, `…:cloud`). */
 export function isHostedOllamaModel(name: string): boolean {
   return /(?:[:-])cloud$/i.test(name.trim());

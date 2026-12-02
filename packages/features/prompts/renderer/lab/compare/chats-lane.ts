@@ -6,9 +6,10 @@ import type { TargetRunner, TargetRunOutcome } from './run';
  * A {@link TargetRunner} over the chats lane (Phase 110 Theme F) — the trusted path main already has to every
  * roster agent CLI (print mode) and to local Ollama, with streamed text, usage and cancel.
  *
- * Each run is a throwaway chat: **Ask** mode (read-only — never edits files) and **no repository** (the CLI
- * runs in the chat's own scratch directory, so the only repository content it sees is what the assembled
- * prompt already carries). It is deleted once the turn settles, so the comparison leaves nothing in Chats.
+ * Each run is an **ephemeral** chat: main keeps it in memory only, never lists it in Chats, and removes it when
+ * its turn ends — so a reload mid-run leaves nothing behind. It runs in **Ask** mode (the CLI's read-only or
+ * plan mode: it never edits files) with **no repository**, in the chat's own scratch directory. The runner
+ * deletes it as well once the turn settles.
  *
  * Never rejects: a failed create or send, a thrown invoke, or a turn that never settles after a cancel all
  * come back as an outcome.
@@ -28,8 +29,7 @@ export function createChatsLaneRunner(chats: ChatsBridge, opts: { cancelGraceMs?
   return async (target, prompt, { signal, onEvent }) => {
     if (signal.aborted) return { status: 'cancelled' };
     let chatId: string | null = null;
-    let unsubscribe: (() => void) | null = null;
-    let onAbort: (() => void) | null = null;
+    const cleanup: { unsubscribe?: () => void; onAbort?: () => void; grace?: ReturnType<typeof setTimeout> } = {};
     try {
       const created = await chats.create({
         engine: target.engine,
@@ -37,6 +37,7 @@ export function createChatsLaneRunner(chats: ChatsBridge, opts: { cancelGraceMs?
         model: target.model,
         mode: 'ask',
         repoId: null,
+        ephemeral: true,
       });
       if (!created.ok) return { status: 'error', error: failure(created) };
       const id = created.value.chat.id;
@@ -45,7 +46,7 @@ export function createChatsLaneRunner(chats: ChatsBridge, opts: { cancelGraceMs?
 
       let assistantId: string | null = null;
       const settled = new Promise<TargetRunOutcome>((resolve) => {
-        unsubscribe = chats.onEvent((event) => {
+        cleanup.unsubscribe = chats.onEvent((event) => {
           if (event.chatId !== id) return;
           if (event.kind === 'delta' && (assistantId === null || event.messageId === assistantId)) onEvent({ kind: 'delta', text: event.text });
           else if (event.kind === 'usage' && event.usage.outputTokens !== undefined) onEvent({ kind: 'usage', outputTokens: event.usage.outputTokens });
@@ -57,22 +58,25 @@ export function createChatsLaneRunner(chats: ChatsBridge, opts: { cancelGraceMs?
             else if (s === 'error') resolve({ status: 'error', error: event.message.error ?? 'The model failed' });
           } else if (event.kind === 'removed') resolve({ status: 'cancelled' });
         });
-        onAbort = () => {
+        cleanup.onAbort = () => {
           void chats.cancel({ chatId: id }).catch(() => undefined);
-          setTimeout(() => resolve({ status: 'cancelled' }), grace);
+          cleanup.grace = setTimeout(() => resolve({ status: 'cancelled' }), grace);
         };
-        signal.addEventListener('abort', onAbort, { once: true });
+        signal.addEventListener('abort', cleanup.onAbort, { once: true });
       });
 
       const sent = await chats.send({ chatId: id, text: prompt });
       if (!sent.ok) return { status: 'error', error: failure(sent) };
       assistantId = sent.value.messageId;
+      // Aborted while the send was in flight: main had no turn to cancel then, so cancel it now it has one.
+      if (signal.aborted) void chats.cancel({ chatId: id }).catch(() => undefined);
       return await settled;
     } catch (error) {
       return { status: 'error', error: msg(error) };
     } finally {
-      if (onAbort) signal.removeEventListener('abort', onAbort);
-      (unsubscribe as (() => void) | null)?.();
+      if (cleanup.onAbort) signal.removeEventListener('abort', cleanup.onAbort);
+      if (cleanup.grace !== undefined) clearTimeout(cleanup.grace);
+      cleanup.unsubscribe?.();
       if (chatId) {
         const id = chatId;
         // A turn still running is cancelled first, so deleting never strands a CLI process.

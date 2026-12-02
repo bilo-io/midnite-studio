@@ -15,7 +15,7 @@ export { PromptsHostProvider, usePromptsHost, type PromptHandoff, type PromptsHo
 export { combinedPrompt, toMarkdown } from './lab/draft';
 // The comparison run (Theme F): the lane a host plugs in, and the target shape it lists.
 export { createChatsLaneRunner } from './lab/compare/chats-lane';
-export { isHostedOllamaModel, type ComparisonTarget, type TargetRunner, type TargetRunEvent, type TargetRunOutcome } from './lab/compare/run';
+export { isHostedOllamaModel, isLoopbackHost, type ComparisonTarget, type TargetRunner, type TargetRunEvent, type TargetRunOutcome } from './lab/compare/run';
 
 type ViewIds = PromptsManifest['views'][number]['id'];
 

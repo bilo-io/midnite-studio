@@ -1,7 +1,7 @@
 // vitest: the comparison run's dispatch — ordering, the concurrency cap, timing, truncation and cancellation.
 import { describe, expect, it, vi } from 'vitest';
 
-import { COMPARE_LIMITS, hostedWarning, isHostedOllamaModel, runComparison, type ComparisonTarget, type TargetRunner, type TargetRunOutcome } from './run';
+import { COMPARE_LIMITS, hostedWarning, isHostedOllamaModel, isLoopbackHost, runComparison, type ComparisonTarget, type TargetRunner, type TargetRunOutcome } from './run';
 
 const target = (id: string, extra: Partial<ComparisonTarget> = {}): ComparisonTarget => ({
   id,
@@ -130,5 +130,12 @@ describe('hostedWarning / isHostedOllamaModel', () => {
     expect(isHostedOllamaModel('gpt-oss:120b-cloud')).toBe(true);
     expect(isHostedOllamaModel('deepseek-v3.1:671b:cloud')).toBe(true);
     expect(isHostedOllamaModel('llama3.1:8b')).toBe(false);
+  });
+});
+
+describe('isLoopbackHost', () => {
+  it('treats this machine as local and anything else as remote', () => {
+    for (const h of ['', 'http://127.0.0.1:11434', 'localhost:11434', 'http://[::1]:11434', '0.0.0.0']) expect(isLoopbackHost(h)).toBe(true);
+    for (const h of ['http://gpu-box.lan:11434', '10.0.0.5:11434', 'https://ollama.example.com']) expect(isLoopbackHost(h)).toBe(false);
   });
 });

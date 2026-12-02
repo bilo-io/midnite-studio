@@ -46,7 +46,8 @@ export function useComparison(runner: TargetRunner): ComparisonState {
 
   const start = useCallback(
     (picked: ComparisonTarget[], prompt: string) => {
-      if (controller.current) return;
+      // A confirm answered after the panel closed must not start a run nothing could cancel.
+      if (controller.current || !mounted.current) return;
       const ac = new AbortController();
       controller.current = ac;
       setTargets(picked);
@@ -58,7 +59,7 @@ export function useComparison(runner: TargetRunner): ComparisonState {
         signal: ac.signal,
         onUpdate: (next) => {
           latest.current = next;
-          if (timer.current === null) timer.current = setTimeout(flush, FLUSH_MS);
+          if (mounted.current && timer.current === null) timer.current = setTimeout(flush, FLUSH_MS);
         },
       }).then((final) => {
         latest.current = final;
