@@ -1,6 +1,8 @@
+import { join } from 'node:path';
+
 import { defaultExposureTlsDir, exposureResolve } from './expose/expose-plan';
 import { createForgejoLifecycle, type ForgejoLifecycle } from './container/forgejo-lifecycle';
-import { FORGE_ADMIN_LOGIN, forgeAccountKey, DEFAULT_FORGE_PORT, defaultForgeRoot } from './container/forgejo-config';
+import { FORGE_ADMIN_LOGIN, forgeAccountKey, DEFAULT_FORGE_PORT } from './container/forgejo-config';
 import type { ForgeHostVault } from './container/forgejo-secrets';
 import { defaultForgejoSettingsFile, forgejoSettingsStore } from './container/forgejo-settings';
 import { createForgejoSupervisor, type ForgejoStatus } from './container/forgejo-supervisor';
@@ -8,6 +10,8 @@ import type { ContainerExec } from './container/exec-port';
 import { importMirrorsToForgejo } from './forgejo-import';
 import type { ForgeHostForgePort } from './host-main';
 import { createRunnerSupervisor, type RunnerSupervisor } from './runner/runner-supervisor';
+import { createStorageGuard, type StorageGuard } from './storage/storage-guard';
+import { storageOfflineFolders, storageOfflineMessage, storageVolumeOf } from './storage/storage-volume';
 
 export type ForgejoHostOptions = {
   exec: ContainerExec;
@@ -15,6 +19,12 @@ export type ForgejoHostOptions = {
   /** The app's `mirrors.json`, the list an import reads. */
   configFile: string;
   home?: string;
+  /** Theme J's storage guard; built from `home` when absent (tests pass a fake). */
+  storage?: Pick<StorageGuard, 'state' | 'blocked'>;
+  /** How often a running forge on an external volume checks the volume is still there (Theme J.3); 30 s. */
+  storageWatchMs?: number;
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (handle: unknown) => void;
   /** One line per lifecycle step, for the app's log seam (never a secret). */
   log?: (line: string) => void;
 };
@@ -55,23 +65,84 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
   const port = DEFAULT_FORGE_PORT;
   let runner: RunnerSupervisor | null = null;
   const follow = forgejoRunnerFollower((status) => runner?.syncWithForge(status));
+  const storage = options.storage ?? createStorageGuard({ home: options.home });
+  const setTimer = options.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+  const clearTimer = options.clearTimer ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  const storageWatchMs = options.storageWatchMs ?? 30_000;
+  const layout = async () => (await storage.state()).layout;
+  // Theme J: the storage root is read on every start, so a changed root applies on the next one. A volume that
+  // is not mounted refuses the start: the forge never comes up on an empty folder on the internal disk.
+  const resolveStorage = async () => {
+    const now = await storage.state();
+    const offline = storageOfflineMessage(now.offline.filter((o) => o.category === 'forge' || o.category === 'lfs'));
+    if (offline !== null) throw new Error(offline);
+    const at = now.layout;
+    return { root: at.forge, ...(at.lfs !== join(at.forge, 'data', 'lfs') ? { lfs: at.lfs } : {}) };
+  };
+  let watch: unknown = null;
+  /** The forge was stopped because its volume went away: start it again when the volume is back. */
+  let stoppedForOffline = false;
+  const onStatus = (status: ForgejoStatus): void => {
+    follow(status);
+    if (status.state === 'running' && status.owned && watch === null) void armWatch();
+  };
   const settingsStore = forgejoSettingsStore(defaultForgejoSettingsFile(options.home));
   const supervisor = createForgejoSupervisor({
     exec: options.exec,
     vault: options.vault,
     port,
     log: options.log,
-    onStatus: follow,
+    onStatus,
+    resolveStorage,
     lfsMaxFileBytes: async () => (await settingsStore.load()).lfs?.maxFileBytes ?? null,
     // Theme K: read at each start. Off (the default) resolves to no plan, so the start is the loopback one.
     exposure: async () =>
       exposureResolve((await settingsStore.load()).exposure, {
         exec: options.exec,
         port,
-        tlsDir: defaultExposureTlsDir(defaultForgeRoot()),
+        tlsDir: defaultExposureTlsDir((await layout()).forge),
       }),
   });
-  runner = createRunnerSupervisor({ exec: options.exec, vault: options.vault, forgeStatus: () => supervisor.status(), port, log: options.log });
+  runner = createRunnerSupervisor({
+    exec: options.exec,
+    vault: options.vault,
+    forgeStatus: () => supervisor.status(),
+    port,
+    log: options.log,
+    resolveRoot: async () => {
+      const at = await layout();
+      const offline = await storageOfflineFolders({ runner: at.runner });
+      if (offline.length > 0) throw new Error(storageOfflineMessage(offline) as string);
+      return at.runner;
+    },
+  });
+
+  // Theme J.3: a forge on an external volume is watched while it runs; when the volume goes, the forge is stopped
+  // (its data would otherwise be written to a stale mount point), and when it comes back the forge starts again.
+  // A forge whose folders are all on the startup disk (every default install) arms no watch.
+  async function armWatch(): Promise<void> {
+    const at = await layout().catch(() => null);
+    if (at === null || [at.forge, at.lfs].every((p) => storageVolumeOf(p) === null)) return;
+    watch = setTimer(() => {
+      watch = null;
+      void (async () => {
+        const blocked = await storage.blocked(['forge', 'lfs']).catch(() => null);
+        const offline = blocked?.startsWith('volume offline') ? blocked : null;
+        const status = supervisor.status();
+        if (offline && status.state === 'running' && status.owned) {
+          options.log?.(`forge-host: ${offline}; stopping the forge`);
+          stoppedForOffline = true;
+          await lifecycle.stop().catch(() => undefined);
+        } else if (!offline && stoppedForOffline) {
+          stoppedForOffline = false;
+          options.log?.('forge-host: storage volume is back; starting the forge');
+          await lifecycle.start().catch(() => undefined);
+          return; // a running forge re-arms the watch through onStatus
+        }
+        if (stoppedForOffline || (supervisor.status().state === 'running' && supervisor.status().owned)) void armWatch();
+      })();
+    }, storageWatchMs);
+  }
   const lifecycle = createForgejoLifecycle({
     supervisor,
     settings: settingsStore,
@@ -82,6 +153,9 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     lifecycle,
     runners: runner as RunnerSupervisor,
     async quit() {
+      if (watch !== null) clearTimer(watch);
+      watch = null;
+      stoppedForOffline = false;
       const stopped = await lifecycle.quit().catch(() => false);
       // The forge went down with this app: wait for its runner too (the sync above only queued the stop).
       if (stopped) await (runner as RunnerSupervisor).stop().catch(() => undefined);
@@ -91,9 +165,21 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
       start: () => lifecycle.start(),
       stop: () => lifecycle.stop(),
       settings: () => lifecycle.settings(),
-      saveSettings: (settings) => lifecycle.saveSettings(settings),
-      importMirrors: (keys) =>
-        importMirrorsToForgejo({
+      // Theme J: the root and the per-category volumes change only through a verified move (J.4), never a plain
+      // save: pointing the forge at an empty folder would look like data loss. Everything else saves as before.
+      saveSettings: async (settings) => {
+        const current = (await settingsStore.load()).storage;
+        const { root, volumes } = current ?? {};
+        const minFreeBytes = settings.storage?.minFreeBytes;
+        const storage = { ...(root ? { root } : {}), ...(volumes ? { volumes } : {}), ...(minFreeBytes ? { minFreeBytes } : {}) };
+        const { storage: _ignored, ...rest } = settings;
+        return lifecycle.saveSettings(Object.keys(storage).length > 0 ? { ...rest, storage } : rest);
+      },
+      importMirrors: async (keys) => {
+        // Theme J: an import writes the forge's repos and LFS objects; offline or low space refuses it, and says so.
+        const blocked = await storage.blocked(['forge', 'lfs']);
+        if (blocked !== null) throw new Error(`Import refused: ${blocked}.`);
+        return importMirrorsToForgejo({
           configFile: options.configFile,
           home: options.home,
           keys,
@@ -106,7 +192,8 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
             if (!token.ok) throw new Error(`The forge's admin token is ${token.kind} in the vault.`);
             return { forgeUrl: url, token: token.value };
           },
-        }),
+        });
+      },
     },
   };
 }

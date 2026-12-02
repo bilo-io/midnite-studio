@@ -5141,6 +5141,23 @@ export function buildMockBridge(data: MockFixtures) {
       deleteMirror: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, trashed: 0, selected: 0 } }),
       removeRunner: async () => ({ ok: true as const }),
       drillRun: async () => ({ ok: true as const, value: { results: [] } }),
+      storageInspect: async ({ path }: { path: string }) => ({
+        ok: true as const,
+        value: {
+          path,
+          checkedPath: path,
+          mountPoint: '/',
+          online: true,
+          fileSystem: 'APFS',
+          freeBytes: 200 * 1024 ** 3,
+          totalBytes: 500 * 1024 ** 3,
+          removable: false,
+          internal: true,
+          network: false,
+          posixPermissions: true,
+          warnings: [],
+        },
+      }),
       restoreMirror: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, target: '', mode: 'heads-tags' as const, refs: 0 } }),
       replayMetadata: async ({ key }: { key: string }) => ({
         ok: true as const,

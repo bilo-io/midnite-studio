@@ -68,6 +68,8 @@ import type {
 } from '../health';
 import type {
   ForgeHostDrillResult,
+  StorageCategory,
+  StorageVolumeInfo,
   ForgeHostReplayReport,
   ForgeHostRestoreResult,
   ForgeHostImportResult,
@@ -178,6 +180,8 @@ export type ForgeHostBridge = {
   deleteMirror: (req: { key: string }) => Promise<GitOpResult<ForgeHostMirrorDeleted>>;
   removeRunner: (req: { id: number }) => Promise<GitOpResult>;
   drillRun: () => Promise<GitOpResult<{ results: ForgeHostDrillResult[] }>>;
+  /** Theme J.2: the volume check for a folder about to hold Midnite Git's data. */
+  storageInspect: (req: { path: string; category?: StorageCategory }) => Promise<GitOpResult<StorageVolumeInfo>>;
   restoreMirror: (req: { key: string; target: { kind: 'url'; url: string } | { kind: 'forgejo' } }) => Promise<GitOpResult<ForgeHostRestoreResult>>;
   replayMetadata: (req: { key: string; targetUrl: string }) => Promise<GitOpResult<ForgeHostReplayReport>>;
 };

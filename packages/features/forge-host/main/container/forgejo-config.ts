@@ -128,12 +128,18 @@ export function forgejoContainerSpec(options: {
   root: string;
   port: number;
   secrets: ForgejoSecrets;
+  /**
+   * LFS objects on a volume of their own (Theme J): mounted over the image's `data/lfs`, so Forgejo's `[lfs] PATH`
+   * is unchanged. Absent: the objects stay under `root`, as before.
+   */
+  lfsHostPath?: string;
   lfs?: ForgejoLfsConfig;
   exposure?: ForgejoExposure;
 }): ContainerSpec {
   const { exposure } = options;
   const ports: (PortBinding | ExposedPortBinding)[] = [{ host: '127.0.0.1', hostPort: options.port, containerPort: CONTAINER_HTTP_PORT }];
   const mounts: VolumeMount[] = [{ hostPath: options.root, containerPath: CONTAINER_DATA }];
+  if (options.lfsHostPath) mounts.push({ hostPath: options.lfsHostPath, containerPath: `${CONTAINER_DATA}/data/lfs` });
   if (exposure?.kind === 'lan') {
     ports.push({ host: exposure.address, hostPort: options.port, containerPort: CONTAINER_HTTP_PORT, exposed: true });
     mounts.push({ hostPath: exposure.tlsDir, containerPath: FORGEJO_TLS_MOUNT });

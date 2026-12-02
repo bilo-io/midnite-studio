@@ -1,5 +1,5 @@
 import { lstat, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
 import { defineFeatureMain, type FeatureMainContext } from '@midnite/studio-runtime';
 import {
@@ -25,7 +25,13 @@ import {
 import { failoverReplayMetadata, type FailoverTarget } from './failover-replay';
 import { failoverRestoreToUrl } from './failover-restore';
 import { loadMirrorConfig, updateMirrorConfig, type MirrorConfig, type MirrorConfigRepo } from './mirror-config';
-import { defaultMirrorRoot, isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
+import { isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
+import { storageMirrorRoot } from './storage/storage-layout';
+import { createStorageGuard, type StorageGuard } from './storage/storage-guard';
+import { loadStorageLayout } from './storage/storage-settings';
+import { storageCategoryStatuses, storagePausedReason } from './storage/storage-status';
+import { inspectStorageVolume } from './storage/storage-volume';
+import { createContainerExec, type ContainerExec } from './container/exec-port';
 import { listRefs } from './mirror-git';
 import { lfsUsage } from './lfs/lfs-usage';
 import { liveMirrorLease } from './mirror-lease';
@@ -86,6 +92,10 @@ export type ForgeHostServices = {
   drill?: ForgeHostDrillPort;
   /** Metadata re-creation onto a new remote (Theme G). Absent: `replayMetadata` says this app cannot. */
   failover?: ForgeHostFailoverPort;
+  /** The exec port for `df`/`diskutil` (Theme J.2); the real one when absent. */
+  exec?: ContainerExec;
+  /** Theme J's storage guard (offline volumes, low space); built from `home` when absent. */
+  storage?: Pick<StorageGuard, 'state'>;
 };
 
 type Result = GitOpResult<unknown> | GitOpResult;
@@ -167,7 +177,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
-  const root = config?.root ?? defaultMirrorRoot(services.home);
+  const root = storageMirrorRoot(config?.root, await loadStorageLayout({ home: services.home }));
   // A failed row read is an error on the forge row, never a failed dashboard.
   const forgeRows = services.forge
     ? await services.forge.rows().catch((e: unknown) => ({
@@ -188,16 +198,27 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     runners: services.runners ? await services.runners.row() : { state: 'not-set-up', theme: 'D' },
     mirrors,
     ...(services.drill ? await services.drill.status().then((drill) => ({ drill }), () => ({})) : {}),
-    storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }] },
+    storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }], ...(await storageRows(services)) },
     ...(lfs ? { lfs } : {}),
   };
+}
+
+/** Theme J's rows: per category, and why mirrors are paused. A failed read leaves them out, never the dashboard. */
+async function storageRows(services: ForgeHostServices): Promise<Pick<ForgeHostStatus['storage'], 'categories' | 'paused'>> {
+  try {
+    const state = await (services.storage ?? createStorageGuard({ home: services.home })).state();
+    const paused = storagePausedReason(state);
+    return { categories: await storageCategoryStatuses(state, { sizeOf: directoryBytes }), ...(paused ? { paused } : {}) };
+  } catch {
+    return {};
+  }
 }
 
 async function picker(services: ForgeHostServices): Promise<ForgeHostPicker> {
   const config = await loadMirrorConfig(services.configFile);
   // A failed candidate listing still shows what is configured: the picker must never read as "nothing chosen".
   const candidates = await (services.candidates?.() ?? Promise.resolve<MirrorCandidates>({})).catch((): MirrorCandidates => ({}));
-  const root = config.root ?? defaultMirrorRoot(services.home);
+  const root = storageMirrorRoot(config.root, await loadStorageLayout({ home: services.home }));
   const rows = buildPickerRows({ config, open: candidates.open, reachable: candidates.reachable });
   // Which rows already have a mirror on disk — those can be deleted. Rows are pickable, so the paths are safe.
   const onDisk = await Promise.all(rows.map((row) => exists(mirrorPaths(root, row).bare)));
@@ -216,7 +237,7 @@ function repoOfKey(key: string): { host: string; owner: string; repo: string } {
 
 async function mirrorTarget(services: ForgeHostServices, key: string) {
   const config = await loadMirrorConfig(services.configFile);
-  const root = config.root ?? defaultMirrorRoot(services.home);
+  const root = storageMirrorRoot(config.root, await loadStorageLayout({ home: services.home }));
   const repo = repoOfKey(key);
   return { root, repo, key: mirrorKey(repo), paths: mirrorPaths(root, repo) }; // throws on an unsafe segment
 }
@@ -359,6 +380,9 @@ async function dispatch(services: ForgeHostServices, ctx: FeatureMainContext, re
       return ok(await mirrorBlastRadius(services, req.key));
     case 'deleteMirror':
       return ok(await deleteMirror(services, ctx, req.key));
+    case 'storageInspect':
+      if (!isAbsolute(req.path)) return fail('Choose an absolute folder.');
+      return ok(await inspectStorageVolume(req.path, { exec: services.exec ?? createContainerExec(), ...(req.category ? { category: req.category } : {}) }));
     case 'drillRun':
       return services.drill ? ok({ results: await services.drill.run() }) : fail('The restore drill is not available in this app.');
     case 'restoreMirror':

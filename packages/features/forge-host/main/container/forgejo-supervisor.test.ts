@@ -349,6 +349,38 @@ describe('Forgejo supervisor', () => {
   });
 });
 
+describe('Forgejo supervisor storage (Phase 119 Theme J)', () => {
+  it('starts on the root the storage resolver gives, and mounts LFS on its own volume', async () => {
+    const { supervisor, calls, dirs } = setup(dockerRules(), {
+      resolveStorage: async () => ({ root: '/Volumes/Ext/Git/forge', lfs: '/Volumes/Big/lfs' }),
+    });
+    expect(await supervisor.start()).toEqual({ ok: true });
+    expect(dirs).toEqual([
+      '/Volumes/Ext/Git/forge',
+      '/Volumes/Ext/Git/forge/data',
+      '/Volumes/Ext/Git/forge/repos',
+      '/Volumes/Ext/Git/forge/db',
+      '/Volumes/Big/lfs',
+    ]);
+    const run = calls.find((c) => c.args[0] === 'run')!.args.join(' ');
+    expect(run).toContain('/Volumes/Ext/Git/forge:/var/lib/gitea');
+    expect(run).toContain('/Volumes/Big/lfs:/var/lib/gitea/data/lfs');
+  });
+
+  it('refuses to start on an offline volume: no directory, no container', async () => {
+    const { supervisor, calls, dirs } = setup(dockerRules(), {
+      resolveStorage: async () => {
+        throw new Error('volume offline: /Volumes/Ext (forge)');
+      },
+    });
+    const result = await supervisor.start();
+    expect(result).toMatchObject({ ok: false, message: 'volume offline: /Volumes/Ext (forge)' });
+    expect(dirs).toEqual([]);
+    expect(calls.some((c) => c.args[0] === 'run' || c.args[0] === 'pull')).toBe(false);
+    expect(supervisor.status()).toMatchObject({ state: 'failed', message: 'volume offline: /Volumes/Ext (forge)' });
+  });
+});
+
 describe('Forgejo supervisor exposure (Phase 119 Theme K)', () => {
   const fakePlan = (over: Partial<import('../expose/expose-plan').ExposurePlan> = {}) => {
     const events: string[] = [];
