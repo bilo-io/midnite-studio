@@ -98,6 +98,27 @@ describe('WorkflowList', () => {
     expect(onSelect).toHaveBeenCalledWith(saved.id);
   });
 
+  it('duplicates a workflow from the context menu, with fresh ids, and selects the copy', async () => {
+    const original = workflow({
+      name: 'Untitled graph',
+      nodes: [{ id: 'n1', type: 'note', position: { x: 0, y: 0 }, data: { text: '' } } as unknown as Workflow['nodes'][number]],
+    });
+    const { save } = installBridge({ list: vi.fn().mockResolvedValue({ workflows: [original] }) });
+    const { onSelect } = renderList();
+
+    fireEvent.contextMenu(await screen.findByText('Untitled graph'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
+
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const clone = save.mock.calls[0]![0].workflow as Workflow;
+    expect(clone.name).toBe('Untitled graph (copy)');
+    // The duplicate carries its own node, with a fresh id — not the original.
+    expect(clone.nodes).toHaveLength(1);
+    expect(clone.id).not.toBe(original.id);
+    expect(clone.nodes[0]?.id).not.toBe('n1');
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith(clone.id));
+  });
+
   it('deletes a workflow after the destructive confirm', async () => {
     const { delete: del } = installBridge({ list: vi.fn().mockResolvedValue({ workflows: [workflow()] }) });
     renderList();
