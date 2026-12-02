@@ -218,6 +218,7 @@ const PER_LOOP_KEYS = [
   'loopAgentProfiles',
   'loopModels',
   'loopSchedules',
+  'loopVerifySuite',
   'loopExtras',
   'loopEnabled',
   'loopModifierSkills',
@@ -1039,6 +1040,13 @@ export type UiState = {
    */
   loopSchedules: Record<string, LoopSchedule>;
   setLoopSchedule: (loopId: string, schedule: LoopSchedule) => void;
+  /**
+   * Phase 94 Theme B: loop id -> the `TestSuite.id` its Check runs when an iteration ends (`null` =
+   * No check). A suite id, never a command string: the trust store's grant is keyed on the suite's
+   * command fingerprint, and a free-text command would route straight around it.
+   */
+  loopVerifySuite: Record<string, string | null>;
+  setLoopVerifySuite: (loopId: string, suiteId: string | null) => void;
   /** Per-loop free-text extras — ephemeral, on the same reasoning as above. */
   loopExtras: Record<string, string>;
   setLoopExtras: (loopId: string, text: string) => void;
@@ -2384,6 +2392,7 @@ export type PersistedUi = Pick<
   | 'loopAgentProfiles'
   | 'loopModels'
   | 'loopSchedules'
+  | 'loopVerifySuite'
   | 'loopEnabled'
   | 'loopModifierSkills'
   | 'loopRunOptions'
@@ -2945,6 +2954,9 @@ export const useUiStore = create<UiState>()(
       loopSchedules: {},
       setLoopSchedule: (loopId, schedule) =>
         set((state) => ({ loopSchedules: { ...state.loopSchedules, [loopId]: schedule } })),
+      loopVerifySuite: {},
+      setLoopVerifySuite: (loopId, suiteId) =>
+        set((state) => ({ loopVerifySuite: { ...state.loopVerifySuite, [loopId]: suiteId } })),
       loopExtras: {},
       setLoopExtras: (loopId, text) =>
         set((state) => ({ loopExtras: { ...state.loopExtras, [loopId]: text } })),
@@ -3630,6 +3642,7 @@ export const useUiStore = create<UiState>()(
         loopAgentProfiles: state.loopAgentProfiles,
         loopModels: state.loopModels,
         loopSchedules: state.loopSchedules,
+        loopVerifySuite: state.loopVerifySuite,
         loopEnabled: state.loopEnabled,
         loopModifierSkills: state.loopModifierSkills,
         loopRunOptions: state.loopRunOptions,
@@ -4118,6 +4131,7 @@ export const useUiStore = create<UiState>()(
           loopAgents: { ...current.loopAgents, ...saved.loopAgents },
           loopModels: { ...current.loopModels, ...saved.loopModels },
           loopSchedules: { ...current.loopSchedules, ...saved.loopSchedules },
+          loopVerifySuite: { ...current.loopVerifySuite, ...(saved.loopVerifySuite ?? {}) },
           loopEnabled: { ...current.loopEnabled, ...saved.loopEnabled },
           loopModifierSkills: { ...current.loopModifierSkills, ...(saved.loopModifierSkills ?? {}) },
           loopRunOptions: { ...current.loopRunOptions, ...(saved.loopRunOptions ?? {}) },

@@ -80,6 +80,8 @@ export function LoopTab({
   const setAgentProfile = useLoopsState((s) => s.setLoopAgentProfile);
   const model = useLoopsState((s) => s.loopModels[loop.id] ?? 'default');
   const schedule = useLoopsState((s) => s.loopSchedules[loop.id] ?? DEFAULT_LOOP_SCHEDULE);
+  const verifySuiteId = useLoopsState((s) => (loop.verifiable ? (s.loopVerifySuite[loop.id] ?? null) : null));
+  const setVerifySuite = useLoopsState((s) => s.setLoopVerifySuite);
   const extras = useLoopsState((s) => s.loopExtras[loop.id] ?? '');
   const setCheck = useLoopsState((s) => s.setLoopModifierCheck);
   const setChoice = useLoopsState((s) => s.setLoopChoice);
@@ -194,6 +196,7 @@ export function LoopTab({
     reviewUsers,
     autoRotatePercent,
     repeat,
+    verifySuiteId,
   });
 
   return (
@@ -245,6 +248,9 @@ export function LoopTab({
         onSchedule={(next) => setSchedule(loop.id, next)}
         onExtras={(text) => setExtras(loop.id, text)}
         onStart={start}
+        repoId={selectedRepoId}
+        verifySuiteId={verifySuiteId}
+        onVerifySuite={(suiteId) => setVerifySuite(loop.id, suiteId)}
       />
       {loop.id === 'guard' ? (
         <GuardFindings

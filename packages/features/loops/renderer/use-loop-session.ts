@@ -70,6 +70,11 @@ export function useLoopSession(
     autoRotatePercent?: number;
     /** The "Loop" switch — `false` drops `/loop` and runs once. */
     repeat?: boolean;
+    /**
+     * Phase 94 Theme B: the suite this run's Check runs when the iteration ends. Sent only for a
+     * `verifiable` loop; absent or `null` is no Check, and the run is recorded exactly as before.
+     */
+    verifySuiteId?: string | null;
   },
 ): LoopSessionControls {
   const {
@@ -89,6 +94,7 @@ export function useLoopSession(
     reviewUsers,
     autoRotatePercent,
     repeat,
+    verifySuiteId,
   } = options;
   const host = useLoopsHost();
 
@@ -138,11 +144,13 @@ export function useLoopSession(
           checkedModifierIds,
           // Absent, not `'default'`, when no flag went out.
           ...(modelArgs.length > 0 ? { model } : {}),
+          ...(loop.verifiable && verifySuiteId ? { repoId, verifySuiteId } : {}),
         });
       })
       // A start the host refused has already been reported; nothing was dispatched to record.
       .catch(() => undefined);
   }, [
+    verifySuiteId,
     repoId,
     cwd,
     basePrompt,

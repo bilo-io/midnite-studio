@@ -47,6 +47,7 @@ import { ExtrasComposer, IconSelect, MultiIconSelect } from './loops-chrome';
 import { useLoopsState } from './use-loops-host-state';
 import { CustomLoopEditor, CustomLoopToolbar } from './custom-loop-editor';
 import { LoopOptionRow } from './loop-option-row';
+import { VerifySuitePicker } from './verify-suite-picker';
 import { loopLabel } from './use-all-loops';
 
 /**
@@ -134,6 +135,9 @@ export function LoopComposer({
   onSchedule,
   onExtras,
   onStart,
+  repoId = null,
+  verifySuiteId = null,
+  onVerifySuite,
 }: {
   loop: LoopDefinition;
   checked: Record<string, boolean>;
@@ -182,6 +186,12 @@ export function LoopComposer({
   onExtras: (text: string) => void;
   /** Dispatch one session of this loop — the extras field's Send and the wide button below it. */
   onStart: () => void;
+  /** Phase 94 Theme B: the repo whose suites the Check select lists. */
+  repoId?: string | null;
+  /** The suite the loop's Check runs; `null` is "No check". */
+  verifySuiteId?: string | null;
+  /** Omitted, or on a loop that is not `verifiable`, there is no Check section. */
+  onVerifySuite?: (suiteId: string | null) => void;
 }) {
   /*
     Which accordions are open, per composer instance.
@@ -316,6 +326,18 @@ export function LoopComposer({
         >
           <ScheduleRows loop={loop} schedule={schedule} onSchedule={onSchedule} />
         </ComposerSection>
+
+        {loop.verifiable && onVerifySuite ? (
+          <ComposerSection
+            id="check"
+            title="Check"
+            meta={verifySuiteId ? 'On' : 'Off'}
+            open={!closed['check']}
+            onToggle={() => toggleSection('check')}
+          >
+            <VerifySuitePicker repoId={repoId} suiteId={verifySuiteId} onSuite={onVerifySuite} />
+          </ComposerSection>
+        ) : null}
 
         {/*
             The extras composer's own Send and the wide rainbow button under

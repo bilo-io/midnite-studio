@@ -62,6 +62,9 @@ export async function recordLoopStart(req: {
   checkedModifierIds: string[];
   model?: LoopModel;
   findingFingerprint?: string;
+  /** Phase 94 Theme B: the run's Check — both or neither. */
+  repoId?: string;
+  verifySuiteId?: string;
 }): Promise<void> {
   const result = await bridge()?.loopRuns.start(req);
   if (result && !result.ok && result.kind === 'error') {
