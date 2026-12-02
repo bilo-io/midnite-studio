@@ -50,7 +50,8 @@ describe('runGameBuild', () => {
       if (line === 'started') controller.abort();
     }, controller.signal, noPath);
     expect(await pending).toMatchObject({ ok: false, message: 'Build cancelled.' });
-  });
+    // A real shell is spawned here; on a loaded machine its start-up alone can eat vitest's 5 s default.
+  }, 20_000);
 
   it('refuses without node_modules, with the install hint, and never installs', async () => {
     await writeFile(join(root, 'package.json'), '{}');
