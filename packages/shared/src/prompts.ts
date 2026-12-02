@@ -34,6 +34,12 @@ export const PROMPT_LIMITS = {
   pathLength: 1_024,
   refLength: 255,
   queryLength: 2_000,
+  /** Bookmarked comparison outputs kept on one template (Theme F), newest last. */
+  history: 20,
+  /** One bookmarked output's text. */
+  historyOutputLength: 20_000,
+  /** One bookmark's evaluation note. */
+  historyNoteLength: 2_000,
 } as const;
 
 /** The repo-relative directory a repository's templates live in. Created on the first save, never before. */
@@ -129,6 +135,29 @@ export const PromptVariableSchema = z.discriminatedUnion('kind', [
 export type PromptVariable = z.infer<typeof PromptVariableSchema>;
 export type PromptVariableInput = z.input<typeof PromptVariableSchema>;
 
+/**
+ * One output bookmarked from a multi-model comparison run (Phase 110 Theme F): which model wrote it, how fast,
+ * how long, and the person's evaluation note. Kept on the template so a repo template's history travels with it.
+ */
+export const PromptRunBookmarkSchema = z.object({
+  id: z.string().min(1).max(80),
+  at: z.iso.datetime(),
+  /** The engine id the run used (a roster agent, a custom agent's base CLI, or `ollama`). */
+  engine: z.string().min(1).max(80),
+  model: z.string().min(1).max(PROMPT_LIMITS.modelLength).nullable(),
+  /** What the comparison matrix called the model. */
+  label: z.string().min(1).max(PROMPT_LIMITS.titleLength),
+  output: z.string().max(PROMPT_LIMITS.historyOutputLength),
+  note: z.string().max(PROMPT_LIMITS.historyNoteLength).default(''),
+  /** Milliseconds to the first streamed text, when any arrived. */
+  ttftMs: z.number().int().nonnegative().nullable().default(null),
+  totalMs: z.number().int().nonnegative(),
+  /** Estimated completion tokens (the offline tokenizer), and the engine's own count when it reported one. */
+  estimatedTokens: z.number().int().nonnegative(),
+  reportedTokens: z.number().int().nonnegative().nullable().default(null),
+});
+export type PromptRunBookmark = z.infer<typeof PromptRunBookmarkSchema>;
+
 export const PromptTemplateSchema = z
   .object({
     version: z.literal(PROMPT_TEMPLATE_VERSION).default(PROMPT_TEMPLATE_VERSION),
@@ -145,6 +174,8 @@ export const PromptTemplateSchema = z
     createdAt: z.iso.datetime().optional(),
     /** When the template was last saved. Stamped by the store on every save. */
     updatedAt: z.iso.datetime().optional(),
+    /** Outputs bookmarked from comparison runs (Theme F). Optional, so a template that never ran writes none. */
+    history: z.array(PromptRunBookmarkSchema).max(PROMPT_LIMITS.history).optional(),
   })
   .superRefine((template, ctx) => {
     const seen = new Set<string>();

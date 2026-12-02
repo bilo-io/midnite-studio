@@ -69,7 +69,8 @@ export function draftFromEntry(entry: PromptTemplateEntry): PromptDraft {
 
 /** A copy of a template under a new id and title, never carrying the original's timestamps. */
 export function duplicateTemplate(template: PromptTemplate, id: string): PromptTemplate {
-  const { createdAt: _c, updatedAt: _u, ...rest } = template;
+  // A copy starts its own history: the bookmarks were evaluations of the original.
+  const { createdAt: _c, updatedAt: _u, history: _h, ...rest } = template;
   return { ...rest, id, title: `${template.title} (copy)`.slice(0, PROMPT_LIMITS.titleLength) };
 }
 
