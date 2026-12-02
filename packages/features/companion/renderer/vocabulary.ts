@@ -2,7 +2,10 @@ import {
   COMMANDS,
   COMPANION_COMMAND_IDS,
   companionSettingsVocabulary,
+  pageOnlyVocabularyRows,
+  settingVocabularyRows,
   type CompanionCommandId,
+  type SettingsPageId,
   type CompanionVocabulary,
   type RepoDescriptor,
 } from '@midnite/studio-shared';
@@ -44,9 +47,39 @@ export function buildVocabulary(repos: readonly RepoDescriptor[]): CompanionVoca
       isCompanionSkill(agent.id),
     ).map((agent) => ({ id: agent.id, label: agent.label, hint: agent.hint })),
     repos: repos.map((repo) => repo.name),
-    // Phase 109 Theme C — derived from the shared spec table, like every row above.
-    settings: companionSettingsVocabulary(),
+    // Phase 109 Theme C — derived from the shared spec table, like every row above. Phase 114 Theme D:
+    // from the whole live registry when the host has the app's setter to apply them with.
+    ...registrySettings(),
   };
+}
+
+/** The settings rows: the whole registry over a host setter, else the companion's own as before. */
+function registrySettings(): Pick<CompanionVocabulary, 'settings' | 'pageOnlySettings'> {
+  const settings = getCompanionHost().settings;
+  if (settings === undefined) return { settings: companionSettingsVocabulary() };
+  const specs = settings.specs();
+  return { settings: settingVocabularyRows(specs), pageOnlySettings: pageOnlyVocabularyRows(specs) };
+}
+
+/** The settings page on screen, or `null` when Settings is not the active view (Phase 114 Theme D). */
+export function settingsPageOnScreen(): SettingsPageId | null {
+  try {
+    const ui = getCompanionHost().ui.getState();
+    return ui.activeView === 'settings' ? ui.settingsPage : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `vocabulary` with the settings page on screen, read at the moment of asking — the route prompt lists its rows first. */
+export function withSettingsPageOnScreen(vocabulary: CompanionVocabulary): CompanionVocabulary {
+  const page = settingsPageOnScreen();
+  if (page === null) {
+    if (vocabulary.settingsPageOnScreen === undefined) return vocabulary;
+    const { settingsPageOnScreen: _dropped, ...rest } = vocabulary;
+    return rest;
+  }
+  return { ...vocabulary, settingsPageOnScreen: page };
 }
 
 let cache: { reposKey: readonly RepoDescriptor[]; vocabulary: CompanionVocabulary } | null = null;

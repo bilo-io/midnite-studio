@@ -1,11 +1,16 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { OptimizerPage, useOptimizerStore } from '@midnite/studio-feature-optimizer/renderer/testing';
+import {
+  OptimizerPage,
+  OptimizerSettingsPage,
+  useOptimizerStore,
+} from '@midnite/studio-feature-optimizer/renderer/testing';
 
 import { fixtures } from '../../../test-support/fixtures';
 import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
+import { useUiStore } from '../../store/ui-store';
 
 /**
  * Migrated from `e2e/optimizer.spec.ts` (Phase 82 Theme C, wave 3) — the four
@@ -20,13 +25,8 @@ import { renderView } from '../../../test-support/render';
  * directly bypasses — so no chunk warm-up is needed here (the same
  * conclusion `actions-view.bridge.test.tsx` reached for `ActionsView`).
  *
- * **2 of the original 14 stay in Playwright**, both under `test.describe('the
- * feature gate')`: "the view is absent from the rail with the setting off,
- * and appears once switched on" needs the app's outer rail and its Settings
- * navigation, and "a persisted activeView of optimizer the setting no longer
- * allows redirects to Graph" tests `app.tsx`'s own redirect — neither is
- * reachable by mounting `OptimizerPage` alone, since both are about whether
- * the view is reachable/shown at all rather than about anything inside it.
+ * The other 2 (the feature gate) moved in wave 7: `isOptimizerGatedOff` in `nav-visibility.test.ts` covers the rail
+ * row and the redirect, and the Settings switch is tested at the bottom of this file.
  */
 
 const SCAN_RESULT = {
@@ -415,5 +415,18 @@ describe('OptimizerPage, assembled through the real bridge', () => {
         screen.queryByText(/^0 items/) ?? screen.queryByText('The Trash is empty.'),
       ).toBeTruthy(),
     );
+  });
+});
+
+// Twin of the deleted e2e `optimizer.spec.ts` feature gate (Phase 82 Theme C wave 7): the Settings switch is
+// what turns the view on. The rail filter and the redirect that read it are `isOptimizerGatedOff`'s tests.
+describe('the Settings switch behind the feature gate', () => {
+  it('Enable Workspace Optimizer flips the store field the rail and redirect gate on', () => {
+    renderView(<OptimizerSettingsPage />, { fixtures, uiState: { optimizerEnabled: false } });
+    const toggle = screen.getByRole('switch', { name: 'Enable Workspace Optimizer' });
+    fireEvent.click(toggle);
+    expect(useUiStore.getState().optimizerEnabled).toBe(true);
+    fireEvent.click(toggle);
+    expect(useUiStore.getState().optimizerEnabled).toBe(false);
   });
 });

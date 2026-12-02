@@ -43,6 +43,11 @@ describe('rail nav order', () => {
     ['Sessions', 'sessions'],
     ['API Client', 'apiClient'],
     ['Media', 'media'],
+    // Wave 7: dashboard, projects, api-client-environments/scripts, database-query-flow rail halves.
+    ['Dashboard', 'dashboard'],
+    ['Tasks', 'tasks'],
+    ['Database', 'database'],
+    ['Timeline', 'graph'],
   ] as const)('the %s rail row reaches the %s view', (label, view) => {
     const item = ALL_NAV_ITEMS.find((i) => i.label === label);
     expect(item?.view).toBe(view);

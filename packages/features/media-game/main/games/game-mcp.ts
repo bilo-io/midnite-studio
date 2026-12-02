@@ -4,6 +4,11 @@ import {
   levelEntityTypes,
   levelValidateContext,
   queryLevel,
+  levelEnvironment,
+  GAME_ENTITY_DEFAULT_SCHEMAS,
+  GAME_ENTITY_TYPES_MAX,
+  levelEnvironmentIssues,
+  parseGameLevel,
   GAME_PLACEABLE_ASSET_KINDS,
   prefabFromObjects,
   scatterOps,
@@ -78,7 +83,7 @@ export type GameImage = {
 };
 
 export type GameMcpDeps = {
-  service: Pick<GameService, 'resolve' | 'list' | 'levels' | 'levelEditor' | 'goto' | 'doctor' | 'doctorFix' | 'create' | 'manifestGet' | 'manifestSet' | 'run' | 'entities' | 'debug' | 'stop' | 'reload' | 'logs' | 'emit' | 'isRunning'>;
+  service: Pick<GameService, 'resolve' | 'list' | 'levels' | 'levelEditor' | 'goto' | 'doctor' | 'doctorFix' | 'create' | 'manifestGet' | 'manifestSet' | 'manifestUpdate' | 'run' | 'entities' | 'debug' | 'stop' | 'reload' | 'logs' | 'emit' | 'isRunning'>;
   /** The running game's web contents, or `null` when it is not running. */
   webContents: (gameId: string) => GamePageContents | null;
   /** The asset bridge's import (Theme N). */
@@ -137,7 +142,10 @@ export type GameMcpTools = {
     | 'game_level_pins'
     | 'game_tiles_paint'
     | 'game_tiles_fill'
-    | 'game_tiles_autotile']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
+    | 'game_tiles_autotile'
+    | 'game_level_environment'
+    | 'game_entity_types'
+    | 'game_entity_types_set']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
 };
 
 export { GAME_STATE_TIMEOUT_MS } from './game-state';
@@ -688,6 +696,105 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
         { op: 'tile-autotile', layer, wangset, color, ...(tileset === undefined ? {} : { tileset }), ...(cells === undefined ? {} : { cells }), ...(rect === undefined ? {} : { rect }) },
         'Paint terrain',
       );
+    },
+
+    async game_level_environment({ game, scene, set, label, save }) {
+      const found = await need(game);
+      let written: Awaited<ReturnType<typeof writeEntityOps>> | null = null;
+      if (set && Object.values(set).some((v) => v !== undefined)) {
+        // The op carries the patch and is applied where it lands (the editor's live state, or the file inside the write queue).
+        const patch: Record<string, string | number | boolean> = {};
+        const unset: string[] = [];
+        for (const [key, value] of Object.entries(set)) {
+          if (value === undefined) continue;
+          if (value === null) unset.push(`midnite.${key}`);
+          else patch[`midnite.${key}`] = value;
+        }
+        written = await writeEntityOps({ game, scene, unit: 'px', label: label ?? 'Set environment', save, select: false }, [{ op: 'map', set: patch, unset }]);
+      }
+      const read = unwrapLevel(await readLevelForTool(deps.service, found.gameId, scene));
+      const parsed = parseGameLevel(read.level);
+      const level = parsed.ok ? parsed.level : {};
+      return {
+        environment: levelEnvironment(level),
+        issues: levelEnvironmentIssues(level).slice(0, 50),
+        source: read.source,
+        dirty: read.dirty,
+        ...(written ? { applied: written.applied, changeSetId: written.changeSetId, saved: written.saved, sha: written.sha } : {}),
+      };
+    },
+
+    async game_entity_types({ game, dimension }) {
+      const found = await need(game);
+      const { manifest } = await deps.service.manifestGet(found.gameId);
+      const own = manifest?.entityTypes ?? [];
+      const ordered = [...GAME_ENTITY_DEFAULT_SCHEMAS];
+      for (const t of own) {
+        const at = ordered.findIndex((d) => d.type === t.type);
+        if (at >= 0) ordered[at] = t;
+        else ordered.push(t);
+      }
+      const types = ordered
+        .filter((t) => dimension === undefined || t.dimension === 'both' || t.dimension === dimension)
+        .map((t) => ({ ...t, source: own.some((o) => o.type === t.type) ? ('manifest' as const) : ('default' as const) }));
+      return { gameId: found.gameId, types };
+    },
+
+    async game_entity_types_set({ game, types = [], remove = [] }) {
+      const found = await need(game);
+      const names = types.map((t) => t.type);
+      if (new Set(names).size !== names.length) throw new McpToolError('error', 'Each type may appear once in `types`.');
+      // A type or field named like an Object.prototype member (`constructor`, `toString`) is refused: the keys are read back as properties.
+      for (const t of types) {
+        if (Object.hasOwn(Object.prototype, t.type)) throw new McpToolError('error', `"${t.type}" is not a usable type name.`);
+        const fields = t.fields.map((f) => f.name);
+        if (new Set(fields).size !== fields.length) throw new McpToolError('error', `Type "${t.type}" declares a field name twice.`);
+        const bad = fields.find((f) => Object.hasOwn(Object.prototype, f));
+        if (bad !== undefined) throw new McpToolError('error', `"${bad}" is not a usable field name (type "${t.type}").`);
+      }
+      const result = { gameId: found.gameId, declared: [] as string[], added: [] as string[], replaced: [] as string[], removed: [] as string[] };
+      if (types.length === 0 && remove.length === 0) {
+        const { manifest } = await deps.service.manifestGet(found.gameId);
+        result.declared = (manifest?.entityTypes ?? []).map((t) => t.type);
+        return result;
+      }
+      // Read, merge and write under the service's manifest lock, so a concurrent manifest edit is never reverted.
+      unwrap(
+        await deps.service.manifestUpdate(found.gameId, (current) => {
+          const list = (Array.isArray(current.entityTypes) ? current.entityTypes : []) as Array<Record<string, unknown>>;
+          const typeOf = (e: Record<string, unknown>): unknown => (typeof e === 'object' && e !== null && Object.hasOwn(e, 'type') ? e.type : undefined);
+          let next = [...list];
+          result.added = [];
+          result.replaced = [];
+          result.removed = [];
+          for (const name of new Set(remove)) {
+            if (!next.some((e) => typeOf(e) === name)) {
+              return GAME_ENTITY_DEFAULT_SCHEMAS.some((d) => d.type === name)
+                ? `"${name}" is a built-in type the manifest does not declare, so there is nothing to remove.`
+                : `The manifest declares no type "${name}".`;
+            }
+            next = next.filter((e) => typeOf(e) !== name);
+            result.removed.push(name);
+          }
+          for (const t of types) {
+            const at = next.findIndex((e) => typeOf(e) === t.type);
+            if (at >= 0) {
+              next[at] = t;
+              result.replaced.push(t.type);
+            } else {
+              next.push(t);
+              result.added.push(t.type);
+            }
+          }
+          if (next.length > GAME_ENTITY_TYPES_MAX) return `A manifest declares at most ${GAME_ENTITY_TYPES_MAX} entity types; this would make ${next.length}.`;
+          const merged: Record<string, unknown> = { ...current };
+          if (next.length) merged.entityTypes = next;
+          else delete merged.entityTypes;
+          result.declared = next.map((e) => String(typeOf(e)));
+          return merged;
+        }),
+      );
+      return result;
     },
 
     async game_terrain_height({ game, scene, points, normals }) {

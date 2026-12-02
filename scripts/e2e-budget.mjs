@@ -13,7 +13,7 @@
 //
 // This script enforces these invariants in the gate (the last three are Phase 116 Theme E):
 // - Functional E2E test ratchet: declared functional tests must not exceed the
-//   committed ratchet cap (currently 433). Lowering this cap is a deliberate commit
+//   committed ratchet cap (see MAX_DECLARED_E2E). Lowering this cap is a deliberate commit
 //   as tests migrate to Vitest; raising it requires an explicit sentence in the
 //   commit message explaining why the test cannot run in Vitest or visual regression.
 // - Visual baseline budget: baselines must remain under the 100 PNG / 3 MB cap
@@ -291,7 +291,14 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // finance-widget, battery-widget, stash-graph, remote-links, repo-favourites, history, sessions-view,
 // api-client-nav, api-client-tree, api-client-dirty-tab, video-studio) went, each already twinned by its
 // wave-5 `*.bridge.test.tsx`, with the rail half of each smoke now in `src/app-nav.test.ts`.
-export const MAX_DECLARED_E2E = 466;
+//
+// Lowered 466 -> 446 for Phase 82 Theme C wave 7: thirteen `e2e-candidate` specs (20 tests) went. Six one-test
+// smokes (api-client-environments, api-client-scripts, conflict-resolution-studio, forge-issues, dashboard,
+// projects) were already twinned by their `*.bridge.test.tsx`; optimizer, tests-view, tasks-repo-issues, palette,
+// activity-timeline, actions-view and reviews-view got new twins (isOptimizerGatedOff, the `view.issues` and
+// `activity.toggle` command handlers, palette-driven Settings navigation, the sidebar-row-to-view flows,
+// useForgeViewAvailability and the reviews sidebar narrowing). Rail rows are in `app-nav.test.ts`.
+export const MAX_DECLARED_E2E = 446;
 
 // Visual baselines are capped by `visual-budget.mjs` (100 PNGs / 3 MB), not
 // here. Phase 90 Theme L's `e2e/visual/account-switcher.spec.ts` adds four

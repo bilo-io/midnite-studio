@@ -3,6 +3,8 @@ import { homedir } from 'node:os';
 import {
   COMPANION_ASK_FALLBACK,
   COMPANION_COMMAND_IDS,
+  COMPANION_SETTING_KEYS,
+  isSettingIntentKey,
   COMPANION_PERSONA_SUMMARY_MAX,
   COMPANION_PERSONA_TEXT_MAX,
   failure,
@@ -234,7 +236,7 @@ function routeVocabularyLines(vocabulary: CompanionVocabulary): string[] {
     'Use {"kind":"switchAgent","agentId":"<agentId>","modelId":"<modelId>"} to change the active agent or model.',
     ...agentVocabularyLines(vocabulary.agents),
     ...customAgentVocabularyLines(vocabulary.customAgents),
-    ...settingsVocabularyLines(vocabulary.settings),
+    ...settingsVocabularyLines(vocabulary.settings, vocabulary.settingsPageOnScreen),
     ...profileVocabularyLines(vocabulary.profiles),
   ];
 }
@@ -283,21 +285,75 @@ function profileVocabularyLines(profiles: CompanionVocabulary['profiles']): stri
  * anyway, so a guessed key costs a spoken sentence with no change. Empty when
  * the renderer sent no settings, keeping the prompt as it was before them.
  */
-function settingsVocabularyLines(settings: CompanionVocabulary['settings']): string[] {
+function settingsVocabularyLines(
+  settings: CompanionVocabulary['settings'],
+  pageOnScreen?: CompanionVocabulary['settingsPageOnScreen'],
+): string[] {
   if (!settings || settings.length === 0) return [];
   return [
     '',
     'It may also ask to change one of your own settings. Settings, as `key — label (aliases) [tier]: values`:',
-    ...settings.map(
-      (row) => `${row.key} — ${row.label} (${row.aliases.join(', ')}) [${row.tier}]: ${row.values}`,
-    ),
+    ...budgetedSettingLines(settings, pageOnScreen),
     '',
     'Use {"kind":"setting","key":"<a key above>","value":<the new value>} to change one.',
     'For a list, send one word with "op":"add" or "op":"remove"; to nudge a number, a signed',
     'step with "op":"step"; for a voice by name, the name as heard with "op":"match".',
     'Only keys from this list — anything else stays on the Settings page, so omit `intent`.',
     'Use {"kind":"undoSetting"} if it asks to undo the last settings change.',
+    ...(settings.some((row) => row.page !== undefined)
+      ? [
+          'To flip an on/off setting, "op":"toggle" with no value. If it asks what a setting is set to or what it',
+          'does, use {"kind":"settingRead","key":"<a key above>","ask":"value"} or "ask":"help".',
+        ]
+      : []),
   ];
+}
+
+/**
+ * How many characters of settings rows the route prompt carries (Phase 114 Theme D, Decision 11). The
+ * companion's own rows and the page on screen go in full; the rest of the registry follows in full
+ * while it fits, then label-only, and whatever is left is counted, not listed.
+ */
+export const ROUTE_SETTINGS_FULL_BUDGET = 6_000;
+export const ROUTE_SETTINGS_TOTAL_BUDGET = 10_000;
+
+type SettingsRow = NonNullable<CompanionVocabulary['settings']>[number];
+
+const COMPANION_KEYS: ReadonlySet<string> = new Set(COMPANION_SETTING_KEYS);
+
+export function budgetedSettingLines(
+  settings: readonly SettingsRow[],
+  pageOnScreen?: CompanionVocabulary['settingsPageOnScreen'],
+): string[] {
+  const full = (row: SettingsRow) => `${row.key} — ${row.label} (${row.aliases.join(', ')}) [${row.tier}]: ${row.values}`;
+  const brief = (row: SettingsRow) => `${row.key} — ${row.label}`;
+  // The companion's own rows and the page on screen always go in full; only rows the schema here accepts
+  // are offered at all (a feature-owned spec main does not know would be a reply it has to drop).
+  const offered = settings.filter((row) => isSettingIntentKey(row.key));
+  const pinned = (row: SettingsRow) =>
+    COMPANION_KEYS.has(row.key) || (pageOnScreen !== undefined && row.page === pageOnScreen);
+  const first = offered.filter((row) => pageOnScreen !== undefined && row.page === pageOnScreen);
+  const ordered = [...first, ...offered.filter((row) => !first.includes(row))];
+  const lines: string[] = [];
+  let used = 0;
+  let left = 0;
+  for (const row of ordered) {
+    const whole = full(row);
+    if (pinned(row) || used + whole.length <= ROUTE_SETTINGS_FULL_BUDGET) {
+      lines.push(whole);
+      used += whole.length + 1;
+      continue;
+    }
+    const short = brief(row);
+    if (used + short.length <= ROUTE_SETTINGS_TOTAL_BUDGET) {
+      lines.push(short);
+      used += short.length + 1;
+      continue;
+    }
+    left += 1;
+  }
+  if (left > 0) lines.push(`(…and ${left} more, left out for length — those stay on the Settings page, so omit \`intent\`.)`);
+  return lines;
 }
 
 /**

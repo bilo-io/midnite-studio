@@ -1,6 +1,6 @@
 import { createContext, useContext, type ComponentType, type ReactElement, type ReactNode, type RefObject } from 'react';
 
-import type { GraphSelection } from '@midnite/studio-frame';
+import type { GraphSelection, SettingEngineChange, SettingEvaluation } from '@midnite/studio-frame';
 import type {
   AgentDefinition,
   CompanionMicMode,
@@ -17,6 +17,7 @@ import type {
   ViewId,
   VoiceConversationTrigger,
   WebAppId,
+  SettingSpec,
 } from '@midnite/studio-shared';
 
 import type { LevelBars } from './audio/waveform';
@@ -253,6 +254,16 @@ export type CompanionFollowUpReads = {
   related: (from: ResourceRef, to: ResourceRelatedKind) => Promise<ResourceRef | null>;
 };
 
+/** The app's setter as the companion reaches it (Phase 114 Theme D). Tiers and guards are the setter's own. */
+export type CompanionSettingsHostPort = {
+  /** The live registry — `shared`'s pages plus each composed feature's manifest specs. */
+  specs: () => readonly SettingSpec[];
+  /** The current value of a key or sub-key, through its storage adapter. */
+  read: (key: string) => unknown;
+  preview: (change: SettingEngineChange, source: 'voice' | 'mcp') => SettingEvaluation;
+  apply: (change: SettingEngineChange, source: 'voice' | 'mcp') => SettingEvaluation;
+};
+
 export type CompanionHost = {
   ui: CompanionStore<CompanionUiState>;
 
@@ -283,6 +294,12 @@ export type CompanionHost = {
    * Theme C: a settings reveal is skipped while this is true. Optional so a host that has no editor omits it.
    */
   hasUnsavedFileEdits?: () => boolean;
+  /**
+   * Phase 114 Theme D: the app's one setter (Theme B's `applySetting`) for every registry setting the
+   * companion's own adapter does not cover. Optional: a host without it changes only the companion's
+   * settings by voice, exactly as before Theme D.
+   */
+  settings?: CompanionSettingsHostPort;
   openIssue: (target: { repoId: string; number: number }) => void;
   /** The human name each pop-out page wears. */
   pageRoleTitle: Readonly<Record<PageWindowRole, string>>;

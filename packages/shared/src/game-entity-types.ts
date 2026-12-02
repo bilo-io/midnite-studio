@@ -14,7 +14,8 @@ export const GAME_ASSET_KINDS = ['terrain', 'sprite', 'tileset', 'map', 'backgro
 export const FieldNameSchema = z
   .string()
   .regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/)
-  .refine((n) => !n.startsWith('midnite'), 'midnite.* names are reserved');
+  .refine((n) => !n.startsWith('midnite'), 'midnite.* names are reserved')
+  .refine((n) => !Object.hasOwn(Object.prototype, n), 'that name is an object member, not a usable field name');
 
 const label = z.string().max(40).optional();
 const HexColor = z.string().regex(/^#[0-9a-f]{6}$/i);
@@ -55,7 +56,7 @@ export const GameEntityFieldSchema = z.discriminatedUnion('kind', [
 export type GameEntityField = z.infer<typeof GameEntityFieldSchema>;
 
 export const GameEntityTypeSchema = z.object({
-  type: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
+  type: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/).refine((n) => !Object.hasOwn(Object.prototype, n), 'that name is an object member, not a usable type name'),
   label: z.string().max(40).optional(),
   dimension: z.enum(['2d', '3d', 'both']).default('both'),
   /** A `react-icons/lu` export name; checked against the icon set in the renderer only. */

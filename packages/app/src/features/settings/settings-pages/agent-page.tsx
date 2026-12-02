@@ -44,7 +44,7 @@ import { resolveAgentIcon } from '../../../components/icons';
 import { MidniteIcon } from '../../../components/icons/midnite-icon';
 import { bridge, hasBridge } from '../../../services/bridge';
 import { openInMidnite } from '../../../services/open-in-midnite';
-import { useHookStatus, useRepos, useSetHookInstalled } from '../../../services/queries';
+import { useHookStatus, useKnownSkills, useRepos, useSetHookInstalled } from '../../../services/queries';
 import { DEFAULT_AGENT_SKILLS, useUiStore } from '../../../store/ui-store';
 import { AGENT_COMMANDS } from '../../agent/agent-commands';
 import { loopSpectrumProps } from '../../loops/loop-spectrum';
@@ -57,6 +57,7 @@ import { useTerminalStore } from '../../terminal/terminal-store';
 import { FileTree } from '../../files/file-tree';
 import { FilePreview } from '../../files/preview/file-preview';
 import { Choice, Field } from './controls';
+import { SkillRunTally, unresolvedSlashCommands, useSkillRunSummaries } from './skill-run-tally';
 import { AgentKeyField } from '@midnite/studio-feature-vault/renderer';
 
 /**
@@ -781,11 +782,18 @@ function SkillExecutionModePicker() {
 function SkillFields() {
   const skills = useUiStore((s) => s.agentSkills);
   const setSkill = useUiStore((s) => s.setAgentSkill);
+  // Phase 94 Theme F: a count per skill, never a score; and a hint where a command names no skill the app can see.
+  const { summaries, ready } = useSkillRunSummaries();
+  const known = useKnownSkills(useUiStore((s) => s.selectedRepoId)).data ?? [];
 
   let lastCategory: string | undefined;
 
   return (
     <div className="flex flex-col gap-3">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        Under each skill, how its runs ended: a count over the runs the ledgers still hold, not a score.
+        Green and red are the Check&rsquo;s verdict; everything else is unchecked.
+      </p>
       {AGENT_COMMANDS.map(({ id, label, icon: Icon, hint, category }) => {
         const showDivider = lastCategory !== undefined && category !== lastCategory;
         lastCategory = category;
@@ -817,6 +825,13 @@ function SkillFields() {
                   </button>
                 ) : null}
               </div>
+              <SkillRunTally summary={summaries.get(id)} ready={ready} />
+              {unresolvedSlashCommands(value, known).map((command) => (
+                <p key={command} data-testid="skill-unresolved-hint" className="text-[11px] text-muted-foreground">
+                  {command} is not a skill file this app can see (repo, bundled or ~/.claude). Fine for a
+                  built-in command or a skill kept elsewhere.
+                </p>
+              ))}
             </Field>
           </Fragment>
         );

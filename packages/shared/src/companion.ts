@@ -28,6 +28,7 @@ import { describesResource, matchFollowUp, matchGoBack, RESOURCE_RELATED_KINDS }
 import { isCommandId } from './keybindings';
 import { parseConventionalCommit } from './version';
 import { resolveAgentAndModel } from './ai-models';
+import { matchSettingPhrase, matchSettingUsePhrase } from './settings/setting-grammar';
 
 /**
  * The companion (Phase 79) — its state machine, the words it says, and the
@@ -2440,9 +2441,50 @@ export const COMPANION_PROFILE_NAME_MAX = 64;
  * - `match` — `value` is a voice name as heard; `act()` resolves it against
  *   the Kokoro catalog or the system voices, the latter only existing in the
  *   renderer.
+ * - `toggle` (Phase 114 Theme D) — flip a boolean; `value` is ignored, since
+ *   only the hand-off knows the current one.
  */
-export const COMPANION_SETTING_OPS = ['set', 'add', 'remove', 'step', 'match'] as const;
+export const COMPANION_SETTING_OPS = ['set', 'add', 'remove', 'step', 'match', 'toggle'] as const;
 export type CompanionSettingOp = (typeof COMPANION_SETTING_OPS)[number];
+
+/**
+ * The app-wide registry's half of the intent's key check (Phase 114 Theme D).
+ *
+ * `settings/index.ts` installs it once the registry is built: this file cannot
+ * import the registry, whose companion page imports this file. Until it is
+ * installed (a unit test that imports only this file) a `setting` intent can
+ * name a companion key and nothing else, exactly as before Theme D.
+ */
+export type SettingIntentRegistry = {
+  /** A non-`never` registry key: what a `setting` or `settingRead` intent may name. */
+  isIntentKey: (key: string) => boolean;
+  /** A `never`-tier registry key: what a `pageOnlySetting` intent may name. */
+  isNeverKey: (key: string) => boolean;
+  /** Why a non-companion `setting` intent's value or op does not fit its spec, or `null`. */
+  problem: (intent: { key: string; value?: unknown; op?: CompanionSettingOp | undefined }) => string | null;
+};
+
+let settingIntentRegistry: SettingIntentRegistry | null = null;
+
+/** Installed by `settings/index.ts`; tests may install their own. */
+export function registerSettingIntentRegistry(registry: SettingIntentRegistry | null): void {
+  settingIntentRegistry = registry;
+}
+
+const isCompanionIntentSettingKey = (key: string): key is CompanionIntentSettingKey =>
+  (COMPANION_INTENT_SETTING_KEYS as readonly string[]).includes(key);
+
+/** A key a `setting` intent may name: a companion intent key, or a non-`never` registry key. */
+export function isSettingIntentKey(key: string): boolean {
+  return isCompanionIntentSettingKey(key) || settingIntentRegistry?.isIntentKey(key) === true;
+}
+
+/** A key a `pageOnlySetting` intent may name: a companion `never` key, or a `never` registry key. */
+export function isPageOnlySettingKey(key: string): boolean {
+  return (
+    (COMPANION_PAGE_ONLY_SETTING_KEYS as readonly string[]).includes(key) || settingIntentRegistry?.isNeverKey(key) === true
+  );
+}
 
 /**
  * The `AgentCommandId`s the companion is allowed to start.
@@ -2571,6 +2613,31 @@ export const COMPANION_REPEAT_TOKENS = [
  * by hand. `parseIntent` reads it to recognise `navigate`/`run`; Theme E's
  * `ask` passes it to the headless router's prompt.
  */
+/**
+ * A registry setting's value kind on the wire (Phase 114 Theme D) — `SettingValueKind` from
+ * `settings/setting-spec.ts`, which the vocabulary carries so the grammar can read a spoken value
+ * against it.
+ */
+export const SettingValueKindSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('bool') }),
+  z.object({
+    kind: z.literal('enum'),
+    values: z.array(z.string()),
+    spoken: z.record(z.string(), z.string()),
+    nullable: z.literal(true).optional(),
+  }),
+  z.object({
+    kind: z.literal('number'),
+    min: z.number(),
+    max: z.number(),
+    step: z.number(),
+    spokenUnit: z.enum(['percent', 'px', 'ms', 'seconds', 'minutes', 'days', 'count', 'multiple']).optional(),
+    nullable: z.literal(true).optional(),
+  }),
+  z.object({ kind: z.literal('text'), max: z.number(), nullable: z.literal(true).optional() }),
+  z.object({ kind: z.literal('list'), min: z.number() }),
+]);
+
 export const CompanionVocabularySchema = z.object({
   views: z.array(
     z.object({
@@ -2622,16 +2689,43 @@ export const CompanionVocabularySchema = z.object({
   settings: z
     .array(
       z.object({
-        key: z.enum(COMPANION_INTENT_SETTING_KEYS),
+        /**
+         * A companion key, or since Phase 114 Theme D any registry key that is not `never` — a plain
+         * string here because the registry is not a `const` tuple; `CompanionIntentSchema` is what
+         * refuses a key outside {@link isSettingIntentKey}.
+         */
+        key: z.string().min(1),
         label: z.string(),
         aliases: z.array(z.string()),
         /** The allowed values, described for a prompt — not a schema. */
         values: z.string(),
         tier: z.enum(['direct', 'confirm']),
         example: z.string(),
+        /** Phase 114 Theme D: where the control sits, its help text and its value kind, for the grammar and the reads. */
+        page: z.enum(SETTINGS_PAGE_IDS).nullable().optional(),
+        section: z.string().optional(),
+        help: z.string().optional(),
+        value: SettingValueKindSchema.optional(),
       }),
     )
     .optional(),
+  /**
+   * Phase 114 Theme D: the `never`-tier settings by name, so "allow force-push" is refused as
+   * page-only with an offer to open its page. Never in `settings`, so neither the grammar nor the
+   * router can change one.
+   */
+  pageOnlySettings: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string(),
+        aliases: z.array(z.string()),
+        page: z.enum(SETTINGS_PAGE_IDS).nullable(),
+      }),
+    )
+    .optional(),
+  /** Phase 114 Theme D: the settings page on screen, if Settings is the active view — its rows go first in the route prompt. */
+  settingsPageOnScreen: z.enum(SETTINGS_PAGE_IDS).optional(),
   /**
    * The saved persona profiles' names (Phase 109 Theme G), so a bare
    * "switch to Narrator" or "be Narrator" is a profile switch only when
@@ -3021,10 +3115,27 @@ export const CompanionIntentSchema = z.discriminatedUnion('kind', [
    */
   z.object({
     kind: z.literal('setting'),
-    key: z.enum(COMPANION_INTENT_SETTING_KEYS),
+    /** Phase 114 Theme D widened this from the companion's keys to {@link isSettingIntentKey}, checked below. */
+    key: z.string().min(1),
     value: z.unknown(),
     op: z.enum(COMPANION_SETTING_OPS).optional(),
+    /** Phase 114 Theme D: other keys the phrase also names ("font size") — the hand-off picks or asks. */
+    alternatives: z.array(z.string().min(1)).max(8).optional(),
+    /** The value as said, so a pick among `alternatives` reads it against that row's kind. */
+    said: z.string().max(500).optional(),
   }),
+  /**
+   * "What's the terminal font size?" (`value`), "what does Auto fetch do?" (`help`) — Phase 114
+   * Theme D. Same keys as `setting`: a `never` key cannot be asked about by voice either.
+   */
+  z.object({
+    kind: z.literal('settingRead'),
+    key: z.string().min(1),
+    ask: z.enum(['value', 'help']),
+    alternatives: z.array(z.string().min(1)).max(8).optional(),
+  }),
+  /** "What's in here?" — the settings section on screen, each control and its value (Phase 114 Theme D). */
+  z.object({ kind: z.literal('settingsHere') }),
   /** "Undo that." "Put it back." One step, sixty seconds (Phase 109 Theme E). */
   z.object({ kind: z.literal('undoSetting') }),
   /**
@@ -3043,7 +3154,13 @@ export const CompanionIntentSchema = z.discriminatedUnion('kind', [
    * "Turn yourself off." "Switch to web speech." A `never`-tier setting asked
    * for out loud — refused, with an offer to open Settings ▸ Companion.
    */
-  z.object({ kind: z.literal('pageOnlySetting'), key: z.enum(COMPANION_PAGE_ONLY_SETTING_KEYS) }),
+  z.object({
+    kind: z.literal('pageOnlySetting'),
+    /** A companion `never` key, or since Phase 114 Theme D any `never` registry key ({@link isPageOnlySettingKey}). */
+    key: z.string().min(1),
+    /** The page the offer opens; absent means Settings ▸ Companion, as before Theme D. */
+    page: z.enum(SETTINGS_PAGE_IDS).optional(),
+  }),
   /**
    * "Switch to Claude Opus." "Use Codex." "Set model to haiku." (Phase 111 Theme B.)
    * Changes the active primary agent and optional model.
@@ -3080,9 +3197,32 @@ export const CompanionIntentSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('freeform'), text: z.string() }),
 ]).superRefine((intent, ctx) => {
+  const refuse = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+  if (intent.kind === 'pageOnlySetting') {
+    if (!isPageOnlySettingKey(intent.key)) refuse('key', `${intent.key} is not a page-only setting.`);
+    return;
+  }
+  if (intent.kind === 'settingRead') {
+    for (const key of [intent.key, ...(intent.alternatives ?? [])]) {
+      if (!isSettingIntentKey(key)) refuse('key', `${key} is not a setting the companion may name.`);
+    }
+    return;
+  }
   if (intent.kind !== 'setting') return;
-  const problem = companionSettingIntentProblem(intent);
-  if (problem !== null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['value'], message: problem });
+  for (const key of intent.alternatives ?? []) {
+    if (!isSettingIntentKey(key)) refuse('alternatives', `${key} is not a setting the companion may name.`);
+  }
+  if (isCompanionIntentSettingKey(intent.key)) {
+    const problem = companionSettingIntentProblem({ ...intent, key: intent.key });
+    if (problem !== null) refuse('value', problem);
+    return;
+  }
+  if (settingIntentRegistry === null || !settingIntentRegistry.isIntentKey(intent.key)) {
+    refuse('key', `${intent.key} is not a setting the companion may name.`);
+    return;
+  }
+  const problem = settingIntentRegistry.problem(intent);
+  if (problem !== null) refuse('value', problem);
 });
 export type CompanionIntent = z.infer<typeof CompanionIntentSchema>;
 export type CompanionSettingIntent = Extract<CompanionIntent, { kind: 'setting' }>;
@@ -3281,6 +3421,13 @@ export function parseIntent(text: string, vocabulary?: CompanionVocabulary): Com
     const agentFirst = trySwitchAgent(settingsCore(bare), vocabulary.customAgents);
     if (agentFirst) return agentFirst;
 
+    // Phase 114 Theme D: every other setting by name, from the registry rows the
+    // vocabulary carries — after all of Phase 109's phrases (which keep precedence)
+    // and the repo and agent switches, and before `navigate`. Anchored and
+    // whole-noun, so a view keyword never reads as a setting.
+    const registrySetting = matchSettingPhrase(settingsCore(bare), vocabulary.settings ?? [], vocabulary.pageOnlySettings ?? []);
+    if (registrySetting) return registrySetting;
+
     const navigated = tryNavigate(bare, vocabulary);
     if (navigated) return navigated;
 
@@ -3297,6 +3444,11 @@ export function parseIntent(text: string, vocabulary?: CompanionVocabulary): Com
     // fallback below keeps every sentence it had.
     const voice = tryBareVoiceSwitch(settingsCore(bare));
     if (voice) return voice;
+
+    // Phase 114 Theme D: "use dark" — an enum value by its spoken name, the loosest
+    // shape, so only once a command, a voice and an agent have all passed on it.
+    const used = matchSettingUsePhrase(settingsCore(bare), vocabulary.settings ?? []);
+    if (used) return used;
   }
 
   // Phase 111 Theme B: Switch agent or model by natural phrasing.
@@ -4542,6 +4694,8 @@ export function companionSettingIntentProblem(intent: {
         value.trim() !== ''
         ? null
         : 'Only a voice can be matched by name.';
+    case 'toggle':
+      return spec.value.kind === 'bool' ? null : `${spec.label} can't be toggled.`;
   }
 }
 
@@ -4580,7 +4734,9 @@ function describeAllowedValues(spec: CompanionSettingSpec): string {
  * guard would refuse a router's text anyway), and the active profile, whose
  * value is an id only Theme G's profile commands know.
  */
-export function companionSettingsVocabulary(): NonNullable<CompanionVocabulary['settings']> {
+export function companionSettingsVocabulary(): Array<
+  NonNullable<CompanionVocabulary['settings']>[number] & { key: CompanionIntentSettingKey }
+> {
   return COMPANION_INTENT_SETTING_KEYS.map((key) => companionSettingSpec(key))
     .filter((spec) => !spec.guards?.includes('tunedText') && spec.key !== 'companionActiveProfile')
     .map((spec) => ({

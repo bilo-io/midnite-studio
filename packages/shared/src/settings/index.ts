@@ -18,9 +18,13 @@ import { TERMINAL_SETTING_SPECS } from './pages/terminal';
 import { UPDATES_SETTING_SPECS } from './pages/updates';
 import { WEB_APPS_PAGE_ONLY } from './pages/web-apps';
 import { WORKFLOWS_SETTING_SPECS } from './pages/workflows';
+import { registerSettingIntentRegistry } from '../companion';
 import { composeSettingSpecs, type PageOnlySetting, type SettingExemption, type SettingSpec } from './setting-spec';
+import { settingIntentRegistry } from './setting-vocabulary';
 
 export * from './setting-spec';
+export * from './setting-grammar';
+export * from './setting-vocabulary';
 export { COMPANION_PAGE_SETTING_SPECS } from './pages/companion';
 export { NAV_VISIBILITY_SETTING_VIEWS } from './pages/sidebar';
 
@@ -52,6 +56,19 @@ export const SETTING_SPECS: readonly SettingSpec[] = composeSettingSpecs(
   UPDATES_SETTING_SPECS,
   EDITOR_SETTING_SPECS,
 );
+
+/**
+ * The keys a voice `setting` intent may name (Phase 114 Theme D): every spec that
+ * is not `never` and is not a whole list. Feature-owned specs join through the
+ * renderer's live registry, which builds its own vocabulary the same way.
+ */
+export const SETTING_INTENT_KEYS: readonly string[] = SETTING_SPECS.filter(
+  (spec) => spec.tier !== 'never' && spec.value.kind !== 'list',
+).map((spec) => spec.key);
+
+// `CompanionIntentSchema` learns the registry's keys here: `companion.ts` cannot import the
+// registry, whose companion page imports it.
+registerSettingIntentRegistry(settingIntentRegistry(SETTING_SPECS));
 
 /** Preferences (and sub-keys) with a page control but no spec — each says why. */
 export const SETTING_PAGE_ONLY: readonly PageOnlySetting[] = [

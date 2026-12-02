@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fixtures } from '../../../../test-support/fixtures';
 import type { MockFixtures } from '../../../../test-support/mock-bridge';
 import { renderView } from '../../../../test-support/render';
-import { ReviewsList } from '@midnite/studio-feature-forge/renderer/testing';
+import { ReviewsList, ReviewsView } from '@midnite/studio-feature-forge/renderer/testing';
+import { ReviewsSection } from '../../../features/repos/forge-sections';
+import { useReviewsStore } from '../../../store/reviews-store';
+import { useUiStore } from '../../../store/ui-store';
 
 /**
  * Migrated from `e2e/reviews-view.spec.ts` (Phase 82 Theme C, wave 5) — the
@@ -21,18 +24,9 @@ import { ReviewsList } from '@midnite/studio-feature-forge/renderer/testing';
  * the group/tab/filter behaviour once a repository is already known, not
  * about resolving which repository that is.
  *
- * **3 of the original 9 stay in Playwright**, following the exact precedent
- * `optimizer.spec.ts`/`actions-view.spec.ts` set: a test needing the app's
- * outer rail/routing/sidebar shell is a legitimate straggler even though
- * nothing about it needs real CSS or paint, because `renderView` mounts only
- * the component it is given, never the full `<App>` shell.
- * - "the Reviews nav item is hidden for a repository with no GitHub remote"
- *   tests the RAIL, not `ReviewsList`/`ReviewsView`.
- * - "the sidebar Reviews row opens the Reviews view rather than a workbench
- *   tab" tests the sidebar's own row and cross-view routing.
- * - "the Reviews view narrows the sidebar to Reviews and Worktrees, with the
- *   escape hatch intact" tests the SIDEBAR's narrowing, a different
- *   component than `ReviewsList` itself.
+ * The other 3 moved in wave 7: the rail row's gate is `forge-view-availability.test.tsx`, the sidebar's
+ * narrowing is a case in `repos-panel-workbench.bridge.test.tsx`, and the sidebar row landing on the view is
+ * the last describe in this file.
  */
 
 const REMOTES = [
@@ -256,5 +250,35 @@ describe('ReviewsList, assembled through the real bridge', () => {
 
     await waitFor(() => expect(screen.getByText('Run `gh auth login`…')).toBeTruthy());
     expect(within(groups()).queryAllByRole('list')).toHaveLength(0);
+  });
+});
+
+// Twin of the e2e "the sidebar Reviews row opens the Reviews view rather than a workbench tab" (Phase 82 Theme C wave 7).
+describe('the sidebar Reviews row opens the Reviews view', () => {
+  function SidebarAndView() {
+    const activeView = useUiStore((s) => s.activeView);
+    return (
+      <>
+        <ReviewsSection repoId="repo-1" index={0} depth={1} />
+        {activeView === 'reviews' ? <ReviewsView /> : null}
+      </>
+    );
+  }
+
+  it('lands on the view with the pull request the row names open, not a workbench tab', async () => {
+    useReviewsStore.setState({ selectedPull: {}, openGroups: {} });
+    renderView(<SidebarAndView />, {
+      fixtures: base,
+      uiState: { selectedRepoId: 'repo-1', activeView: 'graph' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'All Pull Requests' }));
+    fireEvent.click(await screen.findByText('Add reviews list'));
+
+    // The view's own groups are all still collapsed: the row carried a SELECTION, not a listing.
+    expect(await screen.findByTestId('reviews-groups')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Pull request #101' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: /Add reviews list/ })).toBeNull();
   });
 });

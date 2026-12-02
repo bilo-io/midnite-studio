@@ -80,6 +80,18 @@ describe('SettingsView in the frame', () => {
     ).toBe('false');
   });
 
+  it('shows a page\'s "Try: …" phrases under its title, and nothing without any (Phase 114 Theme D)', () => {
+    const { container, unmount } = render(
+      <SettingsView pages={pages()} activePage="vanguard" pageHints={(id) => (id === 'vanguard' ? ['turn the minimap off', 'hide Media from the rail'] : [])} />,
+    );
+    expect(container.querySelector('[data-settings-try-hint]')?.textContent).toBe(
+      'Try: “turn the minimap off” · “hide Media from the rail”',
+    );
+    unmount();
+    render(<SettingsView pages={pages()} activePage="vanguard" />);
+    expect(document.querySelector('[data-settings-try-hint]')).toBeNull();
+  });
+
   it('flags a manifest page with no registration, a duplicate or a suite page', () => {
     expect(settingsPageProblems(VANGUARD_SETTINGS, registry)).toEqual([]);
     expect(settingsPageProblems(['cli'], registry)).toHaveLength(1);

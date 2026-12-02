@@ -13,6 +13,8 @@ import {
 } from './game-level';
 import { LevelEntityFieldsSchema, type LevelEntityFields, type LevelPropertyValue } from './game-level-entity';
 import { LEVEL_TILE_CELLS_MAX, TileAutotileOpSchema, TileFillOpSchema, TilePaintOpSchema, TileRawOpSchema, compileTileOp, isTileOp, writeTileCells, type TileLevel } from './game-level-tiles';
+import { MapOpSchema, applyMapOp, isMapOp } from './game-level-map';
+import { FieldNameSchema } from './game-entity-types';
 import { instantiatePrefab, type GamePrefab } from './game-level-prefab';
 
 /**
@@ -82,6 +84,16 @@ export const LevelOpSchema = z.discriminatedUnion('op', [
   TilePaintOpSchema,
   TileFillOpSchema,
   TileAutotileOpSchema,
+  /**
+   * Phase 142 Theme H: point `from`'s `field` at object `to` (a Tiled `object` property, the shape the link tool and the
+   * kit read), or remove it. Both ids must exist, an object cannot link to itself, and `midnite*` names are the
+   * editor's. Whether the field is declared and accepts that target type is the validator's call (`level/field-type`,
+   * `level/link-target-type`), reported in the write's `issues`, as for every other typed field.
+   */
+  z.object({ op: z.literal('link'), from: z.number().int().positive(), field: FieldNameSchema, to: z.number().int().positive() }),
+  z.object({ op: z.literal('unlink'), from: z.number().int().positive(), field: FieldNameSchema }),
+  /** Phase 144 Theme J: set and unset map properties (the environment, floor height, streaming), validated. */
+  MapOpSchema,
 ]);
 export type LevelOp = z.infer<typeof LevelOpSchema>;
 
@@ -250,6 +262,13 @@ export function applyLevelOps(level: unknown, ops: readonly LevelOp[], ctx: Leve
   let tileCells = 0;
   ops.forEach((op, index) => {
     if (errors.length >= LEVEL_OP_ERRORS_MAX) return;
+    if (isMapOp(op)) {
+      const next = applyMapOp(map.properties as TiledProperty[] | undefined, op);
+      if ('error' in next) return fail(index, 'map', next.error);
+      if (next.properties) map.properties = next.properties;
+      else delete map.properties;
+      return;
+    }
     if (isTileOp(op)) {
       const cells = compileTileOp(map as unknown as TileLevel, op);
       if (typeof cells === 'string') return fail(index, op.op, cells);
@@ -258,6 +277,32 @@ export function applyLevelOps(level: unknown, ops: readonly LevelOp[], ctx: Leve
       const wrote = writeTileCells(map as unknown as TileLevel, op.layer, cells);
       if (typeof wrote === 'string') return fail(index, op.op, wrote);
       tilesChanged += wrote;
+      return;
+    }
+    if (op.op === 'link' || op.op === 'unlink') {
+      const from = findObject(map, op.from);
+      if (!from) return fail(index, op.op, `No object with id ${op.from}.`);
+      const source = from.layer.objects![from.index]!;
+      if (op.op === 'link') {
+        if (op.to === op.from) return fail(index, 'link', `Object ${op.from} cannot link to itself.`);
+        if (!findObject(map, op.to)) return fail(index, 'link', `No object with id ${op.to} to link to.`);
+        const list = [...(source.properties ?? [])];
+        const at = list.findIndex((p) => p.name === op.field);
+        const held = at >= 0 ? list[at]!.type : undefined;
+        if (held !== undefined && held !== 'object') return fail(index, 'link', `Field "${op.field}" on object ${op.from} holds a ${held} value; unlink or update it first.`);
+        const next: TiledProperty = { name: op.field, type: 'object', value: op.to };
+        if (at >= 0) list[at] = next;
+        else list.push(next);
+        source.properties = list;
+      } else {
+        const list = source.properties ?? [];
+        const at = list.findIndex((p) => p.name === op.field && p.type === 'object' && typeof p.value === 'number' && p.value !== 0);
+        if (at < 0) return fail(index, 'unlink', `Object ${op.from} has no link in field "${op.field}".`);
+        const rest = list.filter((_, i) => i !== at);
+        if (rest.length) source.properties = rest;
+        else delete source.properties;
+      }
+      if (!updated.includes(op.from)) updated.push(op.from);
       return;
     }
     if (op.op !== 'delete' && op.snap && !ctx.heightAt) return fail(index, op.op, NO_TERRAIN);

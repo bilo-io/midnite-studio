@@ -4,7 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { BranchStatus, StatusResult } from '@midnite/studio-shared';
+import { DEFAULT_KEYMAP, type BranchStatus, type StatusResult } from '@midnite/studio-shared';
 
 import { useAccountSwitcherStore } from '../../components/account-switcher-store';
 import { useSetupStore } from '../../features/setup/setup-store';
@@ -578,5 +578,35 @@ describe('useCommandHandlers — account.switcher.open (Phase 90 Theme L)', () =
     expect(useUiStore.getState().activeView).toBe('settings');
     expect(useUiStore.getState().settingsPage).toBe('accounts');
     useUiStore.setState({ forgeSwitcherPlacement: 'titlebar-right' });
+  });
+});
+
+// Twin of the deleted e2e `tasks-repo-issues.spec.ts` (Phase 82 Theme C wave 7): the chord is bound,
+// and its handler lands Tasks on the built-in Repo issues source for the selected repository.
+describe('useCommandHandlers — view.issues alias', () => {
+  it('binds Mod+Shift+i to view.issues', () => {
+    expect(DEFAULT_KEYMAP.find((b) => b.chord === 'Mod+Shift+i')?.command).toBe('view.issues');
+  });
+
+  it('opens Tasks on Repo issues for the selected repository', () => {
+    useUiStore.setState({ selectedRepoId: REPO_ID, activeView: 'graph' });
+    const { result } = withProviders(new QueryClient());
+    expect(result.current['view.issues'].enabled).toBe(true);
+    act(() => result.current['view.issues'].run());
+    expect(useUiStore.getState().activeView).toBe('tasks');
+    expect(useUiStore.getState().projectBoardByRepo[REPO_ID]).toBe('midnite:repo-issues');
+  });
+});
+
+// Twin of the deleted e2e `activity-timeline.spec.ts` chord test (Phase 82 Theme C wave 7).
+describe('useCommandHandlers — activity.toggle', () => {
+  it('binds Mod+Shift+a and toggles the activity timeline open and shut', () => {
+    expect(DEFAULT_KEYMAP.find((b) => b.chord === 'Mod+Shift+a')?.command).toBe('activity.toggle');
+    useUiStore.setState({ activityTimelineOpen: false });
+    const { result } = withProviders(new QueryClient());
+    act(() => result.current['activity.toggle'].run());
+    expect(useUiStore.getState().activityTimelineOpen).toBe(true);
+    act(() => result.current['activity.toggle'].run());
+    expect(useUiStore.getState().activityTimelineOpen).toBe(false);
   });
 });

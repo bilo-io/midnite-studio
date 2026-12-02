@@ -218,6 +218,15 @@ export function previewSetting(change: SettingChange, source: SettingSource): Se
   return previewSettingChange(change, source, ENV);
 }
 
+/** The current value of a registry key or sub-key, through its storage adapter; `undefined` when unknown (Phase 114 Theme D's reads). */
+export function readSetting(key: string): unknown {
+  const spec = settingSpecFor(key);
+  if (spec === undefined) return undefined;
+  const handler =
+    spec.storage === 'companion' ? companionSettingHandler<State>(key as CompanionSettingKey) : uiSettingHandler(spec);
+  return handler.read(useUiStore.getState());
+}
+
 /** "Undo that": the last change, whatever the key or source, within 60 s. */
 export function undoLastSetting(): SettingUndoResult {
   return undoLastSettingChange();

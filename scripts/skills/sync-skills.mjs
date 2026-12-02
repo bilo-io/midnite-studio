@@ -2,11 +2,13 @@
 // Skill mirror parity (Phase 151 Theme A). The repo carries each `midnite-*` skill in two mirrors,
 // `.agents/skills/` (runtime-neutral, the source; Codex, Antigravity and most other CLIs read it)
 // and `.claude/skills/`. The Claude copy adds `argument-hint` / `allowed-tools` frontmatter and
-// names `AskUserQuestion`; the neutral one says "Invoke with:" and ask in plain words. Those differences are intentional.
+// names `AskUserQuestion` and its other tools; the neutral one says "Invoke with:" and names them in plain words. Those
+// differences are intentional and live in the SUBSTITUTIONS table below; anything not in it is drift.
 //
 //   node scripts/skills/sync-skills.mjs                  audit: print per-skill status, exit 1 on drift
 //   node scripts/skills/sync-skills.mjs --json           machine-readable audit
-//   node scripts/skills/sync-skills.mjs --lint [--json]  check every skill's script references and flags, and byte drift of the
+//   node scripts/skills/sync-skills.mjs --lint [--json]  check every skill's script references and flags, SKILL.md drift beyond the
+//                                                        SUBSTITUTIONS table, and byte drift of the
 //                                                        non-SKILL files between mirrors, and that the onboarding kit
 //                                                        is in sync (sync-template.mjs --check); exit 1 on any problem
 //   node scripts/skills/sync-skills.mjs --write          propagate bodies from the source mirror
@@ -32,6 +34,48 @@ export function splitSkill(text) {
   return m ? { front: m[1], body: m[2] } : { front: '', body: text };
 }
 
+/**
+ * The substitution table: every intentional per-runtime wording difference, as data. Each row is
+ * `[claude form, neutral form]`. A byte diff of the two mirrors is the wrong check (the Claude copy names its own
+ * tools, the neutral copy says it in plain words), so `normalise` rewrites each Claude form to its neutral form
+ * on collapsed whitespace and the mirrors then compare equal. A difference that is NOT a row here is real drift.
+ * Rows run in order, so a specific phrase goes above the bare word it contains. The first row is a pattern for
+ * the mirror directory in a path (`.claude/skills/x` and `.agents/skills/x` name the same skill).
+ */
+export const SUBSTITUTIONS = [
+  [/\.(?:agents|claude)\/skills\//g, '<mirror>/skills/'],
+  ['Use **AskUserQuestion** to present the 5 as options', 'Present the 5 as options'],
+  ['rounds of questions via AskUserQuestion to nail', 'rounds of questions to nail'],
+  ['Confirm with user via AskUserQuestion.', 'Confirm with user via interactive questions.'],
+  ['One `AskUserQuestion` call, up to four questions', 'One question page, up to four questions'],
+  ['One `AskUserQuestion` page, two `multiSelect` questions', 'One question page, two multi-select questions'],
+  ['One `AskUserQuestion`:', 'One question:'],
+  ['one `AskUserQuestion` call.', 'one question call.'],
+  ['`AskUserQuestion` checkboxes (`multiSelect: true`):', 'multi-select checkboxes:'],
+  ['one AskUserQuestion call, four questions', 'one round of four questions to the user'],
+  ['Ask one question with `AskUserQuestion`, header', 'Ask one question, header'],
+  [/ via AskUserQuestion\b/g, ''],
+  ['AskUserQuestion', 'a direct question to the user'],
+  ['with TodoWrite.', 'with a running task list.'],
+  ['mirroring its TodoWrite list', 'mirroring its own task list'],
+  ['`$ARGUMENTS`', 'the invocation'],
+  ['an `Explore` agent', 'a dedicated read-only sub-task, if your CLI supports spawning one,'],
+  ['Invokes `Skill({skill: "midnite-build", args: "<phase>"})`', 'Invokes the `midnite-build` skill'],
+  ['offer an **Artifact**: a small', 'offer to build a small'],
+  ['Surface it with **SendUserFile** (the PDF path)', 'Share the PDF file (the path)'],
+  ['Under Codex or Antigravity, offer the models that CLI exposes instead.', 'Offer the models your own CLI exposes.'],
+  ['Spawn one background `Agent` per unit, `model:` from §1, every call for the wave **in one message**.', "Spawn one background subagent per unit using your CLI's own parallel-subagent mechanism, passing the §1 model where the CLI supports a choice, every launch for the wave together."],
+  ['Schedule with `CronCreate` (`recurring: true`) at the §1 interval, or the `loop` skill if that is already wired up — never both. The cron prompt', "Schedule with your CLI's own recurring facility at the §1 interval (or self-pace by checking back after it) — never two mechanisms. The prompt"],
+  ['`CronDelete` the sitrep job (or stop the loop),', 'cancel the recurring sitrep,'],
+  ['`SendMessage` it', 'message it'],
+  ['(`SendMessage`)', '(a message)'],
+  ['`TaskStop` it once', 'Close it once'],
+  ["this session's transcript (`~/.claude/projects/<cwd-slug>/<session>.jsonl`, the `type==\"user\"` entries)", "this session's own conversation history (the user's messages)"],
+  ['the scratchpad (load the `artifact-design` skill first) and publish it with **Artifact**; otherwise write nothing.', 'the scratchpad and share its path; otherwise write nothing.'],
+  // A Claude-only paragraph about the Claude-only `allowed-tools` key.
+  ['`allowed-tools` drops `Write` and `Edit` to make that cheaper to honour, but it is not a guarantee: `Bash` is here for `gh pr list`, and `gh` can merge as easily as it can list. The constraint above is the real one, and it is on you.', ''],
+];
+
 /** Normalise away the intentional per-runtime differences so mirrors can be compared. */
 export function normalise(text) {
   const { front, body } = splitSkill(text);
@@ -39,14 +83,13 @@ export function normalise(text) {
     .split('\n')
     .filter((l) => !CLAUDE_ONLY_KEYS.some((k) => l.startsWith(`${k}:`)))
     .join('\n');
-  const b = body
+  let b = body
     .split('\n')
     .filter((l) => !/^\*\*Invoke with:\*\*/.test(l))
     .join('\n')
-    .replace(/\s*(?:via |using |with )?`?AskUserQuestion`?(?: tool)?/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return `${keep.replace(/\s+/g, ' ').trim()}\n${b}`;
+    .replace(/\s+/g, ' ');
+  for (const [from, to] of SUBSTITUTIONS) b = typeof from === 'string' ? b.split(from).join(to) : b.replace(from, to);
+  return `${keep.replace(/\s+/g, ' ').trim()}\n${b.replace(/\s+/g, ' ').trim()}`;
 }
 
 export function compare(a, b) {
@@ -180,6 +223,20 @@ export function lint(root) {
         for (const flag of r.flags) {
           if (!flagsOf(target).has(flag)) problems.push({ file: rel, line: r.line, kind: 'unknown-flag', detail: `${r.script} does not accept ${flag}` });
         }
+      }
+    }
+  }
+  // SKILL.md itself: equal once the SUBSTITUTIONS table is applied, or it is drift. A skill present in one mirror
+  // only is flagged when both mirror trees exist (a tree with no `.claude/skills` yet is not a mirror pair).
+  // Four trees, two comparisons per kit: the repo's pair plus each shipped kit's pair.
+  for (const kit of ['', 'templates/midnite', 'templates/media-video']) {
+    const base = join(root, kit);
+    const bothMirrors = MIRRORS.every((m) => existsSync(join(base, m, 'skills')));
+    for (const { skill, mirrors } of audit(base)) {
+      for (const [m, status] of Object.entries(mirrors)) {
+        const file = join(kit, m, 'skills', skill, 'SKILL.md');
+        if (status === 'drift') problems.push({ file, kind: 'skill-drift', detail: 'differs from the .agents copy beyond the SUBSTITUTIONS table' });
+        else if (status === 'missing' && bothMirrors) problems.push({ file, kind: 'skill-missing', detail: `absent from ${m}` });
       }
     }
   }

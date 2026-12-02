@@ -27,6 +27,11 @@ export type SettingsViewProps = {
   onToggleGroup?: (id: SettingsGroupId) => void;
   navWidth?: number;
   onNavWidthChange?: (width: number) => void;
+  /**
+   * Phase 114 Theme D: phrases the companion understands on this page, shown under its title as
+   * "Try: …". Studio builds them from the settings registry's examples; empty or absent shows nothing.
+   */
+  pageHints?: (id: SettingsPageKey) => readonly string[];
 };
 
 const NAV_WIDTH = { initial: 224, min: 160, max: 360 } as const;
@@ -89,6 +94,7 @@ export function SettingsView(props: SettingsViewProps) {
   const active = pages.find((entry) => entry.id === page);
   const activeGroup = SETTINGS_GROUPS.find((group) => group.id === active?.group);
   const label = active?.label ?? 'Settings';
+  const hints = page !== undefined ? (props.pageHints?.(page) ?? []) : [];
   const Active = active?.Page;
 
   return (
@@ -164,6 +170,11 @@ export function SettingsView(props: SettingsViewProps) {
               </p>
             )}
             <h2 className="text-xl font-semibold tracking-tight">{label}</h2>
+            {hints.length > 0 && (
+              <p data-settings-try-hint className="mt-1 text-xs text-muted-foreground">
+                Try: {hints.map((hint) => `“${hint}”`).join(' · ')}
+              </p>
+            )}
           </div>
           {Active && <Active />}
         </div>

@@ -54,6 +54,15 @@ export function isNavViewVisible(navVisibility: NavVisibility, view: ViewId): bo
 }
 
 /**
+ * The Workspace Optimizer is opt-in: its view is unreachable (no rail row, and a persisted
+ * `activeView: 'optimizer'` redirects away) until the Settings switch turns it on. `app.tsx` reads
+ * this for both the rail filter and the redirect, so the two cannot drift.
+ */
+export function isOptimizerGatedOff(view: ViewId, optimizerEnabled: boolean): boolean {
+  return view === 'optimizer' && !optimizerEnabled;
+}
+
+/**
  * Commands that navigate straight to a rail view. Used to disable chords and
  * palette rows when the destination is hidden in Settings.
  */

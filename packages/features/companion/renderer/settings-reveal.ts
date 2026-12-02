@@ -3,6 +3,7 @@ import {
   type CompanionSettingSource,
   type ResourceRef,
   type SettingSpec,
+  type SettingsPageId,
 } from '@midnite/studio-shared';
 
 import {
@@ -41,6 +42,12 @@ export type SettingRevealResult =
   | 'unsaved'
   /** The ring had not started within {@link SETTING_REVEAL_WAIT_MS}. */
   | 'timeout';
+
+/** Any setter's change: the companion's own, or the app's registry change (Phase 114 Theme D). */
+export type RevealableChange = { key: string; value: unknown; confirmed?: boolean };
+
+/** What the reveal reads off a setter's preview. */
+export type RevealPreview = { ok: true; previous: unknown; next: unknown } | { ok: false };
 
 /** The seams `revealSettingControl` reads and drives — live by default, faked in `settings-reveal.test.ts`. */
 export type SettingRevealDeps = {
@@ -123,15 +130,24 @@ export async function inSettingOrder<T>(task: () => Promise<T>): Promise<T> {
  * that sentence is inside the turn, since the write must follow it.) A turn interrupted during the
  * reveal writes nothing: `onAbort` supplies the refusal.
  */
-export async function applyVoiceChange<R>(args: {
-  change: CompanionSettingChange;
+export async function applyVoiceChange<
+  R,
+  C extends RevealableChange = CompanionSettingChange,
+  W = CompanionSettingResult,
+>(args: {
+  change: C;
   quietly: boolean;
   aborted: () => boolean;
   onAbort: () => R;
   /** The real write. */
-  write: (change: CompanionSettingChange, source: CompanionSettingSource) => CompanionSettingResult;
+  write: (change: C, source: CompanionSettingSource) => W;
   /** Runs the preview, write and read-back, calling the `write` it is given for the write. */
-  announce: (write: (change: CompanionSettingChange, source: CompanionSettingSource) => CompanionSettingResult) => Promise<R>;
+  announce: (write: (change: C, source: CompanionSettingSource) => W) => Promise<R>;
+  /**
+   * Phase 114 Theme D: the setter's preview for this change — the app's `previewSetting` for a
+   * registry key. Absent: the companion's own, as before.
+   */
+  preview?: (change: C, source: CompanionSettingSource) => RevealPreview;
   deps?: SettingRevealDeps;
 }): Promise<R> {
   const release = await acquireSettingTurn();
@@ -142,7 +158,13 @@ export async function applyVoiceChange<R>(args: {
     release();
   };
   try {
-    await revealSettingChange(args.change, 'voice', args.quietly, previewCompanionSetting, args.deps);
+    await revealSettingChange(
+      args.change,
+      'voice',
+      args.quietly,
+      args.preview ?? (previewCompanionSetting as unknown as (change: C, source: CompanionSettingSource) => RevealPreview),
+      args.deps,
+    );
     if (args.aborted()) return args.onAbort();
     return await args.announce((change, source) => {
       try {
@@ -163,6 +185,39 @@ export function liveSettingRevealDeps(): SettingRevealDeps {
     onScreen: controlOnScreen,
     unsavedFile,
   };
+}
+
+/** The section the last reveal opened — what "what's in here?" reads first (Phase 114 Theme D). */
+let lastRevealed: { page: SettingsPageId; section: string | null; at: number } | null = null;
+
+export function lastRevealedSection(): { page: SettingsPageId; section: string | null; at: number } | null {
+  return lastRevealed;
+}
+
+/** Tests only. */
+export function resetLastRevealedForTest(): void {
+  lastRevealed = null;
+}
+
+/** How long a reveal stays "the section on screen" for "what's in here?". */
+export const LAST_REVEALED_MEMORY_MS = 5 * 60 * 1000;
+
+/**
+ * The section "what's in here?" reads on `page` (Phase 114 Theme D): the one the last reveal opened
+ * there, if recent, else the first section whose heading is laid out and not scrolled above the top.
+ */
+export function settingsSectionOnScreen(page: SettingsPageId, now: number = Date.now()): string | null {
+  if (lastRevealed !== null && lastRevealed.page === page && now - lastRevealed.at <= LAST_REVEALED_MEMORY_MS) {
+    return lastRevealed.section;
+  }
+  if (typeof document === 'undefined') return null;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-settings-section]')) {
+    if (el.closest('[inert]') !== null) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.height <= 0 || rect.bottom <= 0) continue;
+    return el.getAttribute('data-settings-section');
+  }
+  return null;
 }
 
 /**
@@ -198,7 +253,11 @@ export async function revealSettingControl(
       timedOut,
     ]);
     if (outcome === 'timeout') return 'timeout';
-    return outcome !== null && outcome.ok ? 'revealed' : 'failed';
+    if (outcome !== null && outcome.ok) {
+      lastRevealed = { page: spec.page, section: spec.section ?? null, at: Date.now() };
+      return 'revealed';
+    }
+    return 'failed';
   } finally {
     clearTimeout(timer.id);
   }
@@ -209,11 +268,14 @@ export async function revealSettingControl(
  * something. A refusal (including a confirm-tier change not yet confirmed), or a change to the
  * value it already has, shows nothing: there is no flip to watch.
  */
-export async function revealSettingChange(
-  change: CompanionSettingChange,
+export async function revealSettingChange<C extends RevealableChange = CompanionSettingChange>(
+  change: C,
   source: Exclude<CompanionSettingSource, 'page'>,
   quietly: boolean,
-  preview: (change: CompanionSettingChange, source: CompanionSettingSource) => ReturnType<typeof previewCompanionSetting> = previewCompanionSetting,
+  preview: (change: C, source: CompanionSettingSource) => RevealPreview = previewCompanionSetting as unknown as (
+    change: C,
+    source: CompanionSettingSource,
+  ) => RevealPreview,
   deps?: SettingRevealDeps,
 ): Promise<SettingRevealResult | 'unchanged' | 'refused'> {
   // Previewed exactly as it will be applied. A confirm-tier change that has not been confirmed is
