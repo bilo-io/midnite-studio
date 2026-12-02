@@ -26,6 +26,7 @@ export const AGENT_WIDGET_IDS = [
   'recent-sessions',
   'agent-activity',
   'loop-runs',
+  'agent-share',
 ] as const;
 
 /**
@@ -105,6 +106,7 @@ export const WIDGET_DEFAULT_SIZE: Record<WidgetId, { w: number; h: number }> = {
   'recent-sessions': { w: 4, h: 8 },
   'agent-activity': { w: 6, h: 7 },
   'loop-runs': { w: 6, h: 7 },
+  'agent-share': { w: 4, h: 7 },
   'fin-bank-cards': { w: 4, h: 9 },
   'fin-assets': { w: 4, h: 9 },
   'fin-allocation': { w: 4, h: 9 },

@@ -1,4 +1,10 @@
-import type { ClosedSession, LoopRunRecord, TerminalSession } from '@midnite/studio-shared';
+import type {
+  ClosedSession,
+  CommitProvenance,
+  LoopRunRecord,
+  TerminalSession,
+} from '@midnite/studio-shared';
+import { matchesProvenanceFilter } from '@midnite/studio-frame/graph';
 
 /**
  * Pure derivations behind the Agents dashboard's cards, so they test without a
@@ -54,3 +60,43 @@ export const orderLoopRuns = (runs: readonly LoopRunRecord[], limit: number): Lo
       return bRunning - aRunning || b.startedAt - a.startedAt;
     })
     .slice(0, limit);
+
+export type AgentShare = {
+  /** Rows the loaded graph holds. */
+  total: number;
+  /** Rows the graph's Agents filter leaves lit: the same predicate, not a second classifier. */
+  agents: number;
+  /** Rows the Humans filter leaves lit. `agents + humans === total`. */
+  humans: number;
+  /** Per roster id, rows the `agent:<id>` filter leaves lit, biggest first. A mixed commit counts for each. */
+  perAgent: { agentId: string; count: number }[];
+};
+
+/**
+ * Agent share over the loaded graph rows (Phase 78 Theme F). Every figure is
+ * `matchesProvenanceFilter` over the graph store's provenance map, so the tile
+ * and the graph's All/Humans/Agents filter cannot disagree about a row.
+ */
+export const agentShare = (
+  rows: readonly { commit: { sha: string } }[],
+  provenance: Readonly<Record<string, CommitProvenance>>,
+): AgentShare => {
+  let agents = 0;
+  const per = new Map<string, number>();
+  for (const row of rows) {
+    const prov = provenance[row.commit.sha];
+    if (!matchesProvenanceFilter(prov, 'agents')) continue;
+    agents += 1;
+    for (const id of prov?.kind === 'human' ? [] : (prov?.agentIds ?? [])) {
+      per.set(id, (per.get(id) ?? 0) + 1);
+    }
+  }
+  return {
+    total: rows.length,
+    agents,
+    humans: rows.length - agents,
+    perAgent: [...per.entries()]
+      .map(([agentId, count]) => ({ agentId, count }))
+      .sort((a, b) => b.count - a.count || a.agentId.localeCompare(b.agentId)),
+  };
+};

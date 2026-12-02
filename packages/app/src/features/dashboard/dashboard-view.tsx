@@ -10,6 +10,7 @@ import {
   LuCalendar,
   LuCalendarDays,
   LuChartColumn,
+  LuFingerprint,
   LuChartCandlestick,
   LuChartPie,
   LuLandmark,
@@ -79,6 +80,7 @@ import { availableWidgets, needsChurn, renderableWidgets, WIDGETS } from './widg
 import {
   AgentActivityWidget,
   AgentRosterWidget,
+  AgentShareWidget,
   LiveSessionsWidget,
   LoopRunsWidget,
   RecentSessionsWidget,
@@ -135,6 +137,7 @@ const WIDGET_ICON: Record<WidgetId, IconComponent> = {
   'recent-sessions': LuHistory,
   'agent-activity': LuChartColumn,
   'loop-runs': LuRepeat,
+  'agent-share': LuFingerprint,
   'fin-bank-cards': LuCreditCard,
   'fin-assets': LuCoins,
   'fin-allocation': LuChartPie,
@@ -177,7 +180,10 @@ export function DashboardView() {
   const disabledFeatures = useDisabledFeatures();
 
   const layoutIds = useMemo(() => board.layout.map((item) => item.i), [board.layout]);
-  const specs = useMemo(() => renderableWidgets(layoutIds, hasForge, disabledFeatures), [layoutIds, hasForge, disabledFeatures]);
+  const specs = useMemo(
+    () => renderableWidgets(layoutIds, hasForge, disabledFeatures),
+    [layoutIds, hasForge, disabledFeatures],
+  );
   const onBoard = useMemo(() => new Set(specs.map((spec) => spec.id)), [specs]);
 
   const withChurn = needsChurn(layoutIds);
@@ -417,6 +423,8 @@ export function DashboardView() {
               return <AgentActivityWidget />;
             case 'loop-runs':
               return <LoopRunsWidget />;
+            case 'agent-share':
+              return <AgentShareWidget />;
             case 'fin-bank-cards':
               return <BankCardsWidget />;
             case 'fin-assets':

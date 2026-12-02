@@ -1,7 +1,14 @@
-import type { ClosedSession, LoopRunRecord } from '@midnite/studio-shared';
+import type { ClosedSession, CommitProvenance, LoopRunRecord } from '@midnite/studio-shared';
+import { matchesProvenanceFilter } from '@midnite/studio-frame/graph';
 import { describe, expect, it } from 'vitest';
 
-import { orderLoopRuns, recentlyClosed, SHELL_KEY, tallyAgentSessions } from './agent-derive';
+import {
+  agentShare,
+  orderLoopRuns,
+  recentlyClosed,
+  SHELL_KEY,
+  tallyAgentSessions,
+} from './agent-derive';
 
 const closed = (id: string, closedAt: number, agentId?: string) =>
   ({ id, closedAt, agentId }) as ClosedSession;
@@ -59,5 +66,38 @@ describe('orderLoopRuns', () => {
       2,
     );
     expect(rows.map((r) => r.id)).toEqual(['old-run', 'new-end']);
+  });
+});
+
+describe('agentShare', () => {
+  const row = (sha: string) => ({ commit: { sha } });
+  const rows = ['a', 'b', 'c', 'd', 'e'].map(row);
+  const provenance: Record<string, CommitProvenance> = {
+    a: { kind: 'human' },
+    b: { kind: 'agent', agentIds: ['claude'], source: 'co-author' },
+    c: { kind: 'mixed', agentIds: ['claude', 'codex'], source: 'co-author' },
+    d: { kind: 'agent', agentIds: ['codex'], source: 'session-window' },
+    // 'e' has no entry: not classified yet, counts as human like the graph does.
+  } as Record<string, CommitProvenance>;
+
+  it('equals the rows the graph Agents and Humans filters leave lit', () => {
+    const share = agentShare(rows, provenance);
+    const lit = (f: string) =>
+      rows.filter((r) => matchesProvenanceFilter(provenance[r.commit.sha], f));
+    expect(share.agents).toBe(lit('agents').length);
+    expect(share.humans).toBe(lit('humans').length);
+    expect(share.total).toBe(5);
+    expect(share.agents + share.humans).toBe(share.total);
+    for (const { agentId, count } of share.perAgent) {
+      expect(count).toBe(lit(`agent:${agentId}`).length);
+    }
+    expect(share.perAgent).toEqual([
+      { agentId: 'claude', count: 2 },
+      { agentId: 'codex', count: 2 },
+    ]);
+  });
+
+  it('is empty-safe', () => {
+    expect(agentShare([], {})).toEqual({ total: 0, agents: 0, humans: 0, perAgent: [] });
   });
 });
