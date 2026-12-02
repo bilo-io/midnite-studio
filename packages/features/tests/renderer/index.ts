@@ -10,6 +10,8 @@ import type { TestsManifest } from '../manifest';
 export { testsManifest, type TestsManifest } from '../manifest';
 export { TestsHostProvider, useTestsHost, type TestsHost, type TestsPaneSize } from './host';
 export * from './tests-queries';
+// The one trust prompt, for a host port to render elsewhere (the loops Check picker, Phase 94 B).
+export { SuiteTrustPrompt } from './suite-trust-prompt';
 // The run store and the window-lifetime output stream the app mounts (the status bar reads the verdict).
 export { activeRunId, useTestsStore } from './tests-store';
 export { useTestsStream } from './use-tests-stream';
