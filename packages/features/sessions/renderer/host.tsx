@@ -114,6 +114,18 @@ export type SessionsChatsPort = {
   >;
 };
 
+/**
+ * The Runs tab (Phase 94 Theme D): what the list needs from the app — the active repo it scopes to, the
+ * names to show for repo ids, and the two origins only the app can open (a loop's FAB tab, a council).
+ * An app that supplies none shows no Runs tab.
+ */
+export type SessionsRunsPort = {
+  useActiveRepoId: () => string | null;
+  useRepoNames: () => ReadonlyMap<string, string>;
+  openLoop: (loopId: string) => void;
+  openCouncil: (ref: { councilId: string; runId: string }) => void;
+};
+
 export type SessionsHost = {
   /** Every live (running or asleep) session the app knows. A hook; it may hydrate on first mount. */
   useLiveSessions: () => readonly TerminalSession[];
@@ -140,6 +152,7 @@ export type SessionsHost = {
   workflows?: SessionsWorkflowPort;
   loops?: SessionsLoopsPort;
   chats?: SessionsChatsPort;
+  runs?: SessionsRunsPort;
   /** A hook answering how to end a live session (with the app's own confirm), or null when this app may not. */
   useKill?: () => ((session: TerminalSession) => void) | null;
   /** Start an agent again on a conversation. Absent → no resume control. */

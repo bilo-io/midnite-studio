@@ -113,6 +113,11 @@ export async function reorderRepos(repoIds: readonly string[]): Promise<void> {
   await persist();
 }
 
+/** Every open repository's id and main-worktree path — no git call, for a cheap cwd → repo lookup. */
+export function repoEntries(): RepoEntry[] {
+  return [...entries.values()];
+}
+
 export function getRepo(repoId: string): RepoEntry | undefined {
   return entries.get(repoId);
 }

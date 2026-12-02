@@ -136,6 +136,7 @@ const bridge: Pick<
   | 'council'
   | 'loopRuns'
   | 'loopDriver'
+  | 'runs'
   | 'suitePrefs'
   | 'chats'
   | 'workflow'
@@ -1069,6 +1070,11 @@ const bridge: Pick<
     start: (req) => call(CHANNELS.loopRunsStart, req),
     stop: (req) => call(CHANNELS.loopRunsStop, req),
     onChanged: (handler) => subscribe(EVENT_CHANNELS.loopRunsChanged, handler),
+  },
+  runs: {
+    list: (req) => call(CHANNELS.runsList, req),
+    get: (req) => call(CHANNELS.runsGet, req),
+    onChanged: (handler) => subscribe(EVENT_CHANNELS.runsChanged, handler),
   },
   loopDriver: {
     arm: (req) => call(CHANNELS.loopDriverArm, req),

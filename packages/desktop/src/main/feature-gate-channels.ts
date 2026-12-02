@@ -85,6 +85,14 @@ export const FEATURE_GATE_CHANNELS: Partial<Record<FeatureToggleId, readonly str
 };
 
 /**
+ * Channels a toggle owns even though its IPC is otherwise open (`ipcOpen`). Runs (Phase 94 Theme D) is a tab
+ * of the Sessions view and nothing else reads it, so switching Sessions off refuses it like any feature's.
+ */
+export const FEATURE_GATE_OWNED_CHANNELS: Partial<Record<FeatureToggleId, readonly string[]>> = {
+  sessions: [CHANNELS.runsList, CHANNELS.runsGet],
+};
+
+/**
  * The `midnite` MCP tools each toggle owns: a call to one answers `refused` while its feature is off. Media's come from
  * its manifests' `mcpTools`; Workflows' and the Companion's from their id prefixes (`defaultMcpToolOwner`'s table).
  */

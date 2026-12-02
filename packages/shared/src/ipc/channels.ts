@@ -915,6 +915,9 @@ export const CHANNELS = {
   loopDriverArm: 'mstudio:loops:driver:arm',
   loopDriverDisarm: 'mstudio:loops:driver:disarm',
   loopDriverState: 'mstudio:loops:driver:state',
+  // Phase 94 Theme D: the four run ledgers read as one list. Read-only; each ledger keeps its own file.
+  runsList: 'mstudio:runs:list',
+  runsGet: 'mstudio:runs:get',
 
   // --- workflows (Phase 43) --------------------------------------------------
   // A workflow is global, not per-repo, and nothing here touches git — see
@@ -1981,6 +1984,8 @@ export const EVENT_CHANNELS = {
   loopDriverIteration: 'mstudio:loops:driver:iteration',
   /** Phase 94 C: an armed loop's driver state changed. A ping; the consumer re-fetches `loopDriverState`. */
   loopDriverChanged: 'mstudio:loops:driver:changed',
+  /** Phase 94 D: any of the four run ledgers changed. A ping; the consumer re-fetches `runsList`. */
+  runsChanged: 'mstudio:runs:changed',
   /**
    * A workflow run advanced — started, a node settled, cancelled, finished.
    * Carries nothing, exactly as `loopRunsChanged` does: the consumer re-fetches

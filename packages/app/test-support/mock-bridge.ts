@@ -6,6 +6,8 @@ import type {
   BatteryReading,
   ForgeAccount,
   ReachableRepo,
+  RunDetail,
+  RunListItem,
   ForgeCapability,
   ForgeKind,
   GamePlaytestEntry,
@@ -57,6 +59,9 @@ export type PopoutRole =
   | 'apps-youtube';
 
 export type MockFixtures = {
+  /** The Runs tab's merged list (Phase 94 Theme D) and each run's detail keyed `kind:id`. Absent: no runs. */
+  runs?: RunListItem[];
+  runDetails?: Record<string, RunDetail>;
   confinementStatus?: ConfinementStatus;
   commitStats?: Record<string, { added: number; deleted: number; files: number }>;
   /**
@@ -3312,6 +3317,33 @@ export function buildMockBridge(data: MockFixtures) {
           loopRunsHandlers.splice(loopRunsHandlers.indexOf(handler), 1);
         };
       },
+    },
+    // Phase 94 Theme D: the Runs tab reads the fixture list as main would — filtered, newest first.
+    runs: {
+      list: async (req: { repoId?: string; kind?: string; skillId?: string; verdict?: string; limit?: number }) => {
+        const all = data.runs ?? [];
+        const runs = all
+          .filter((run) => req.repoId === undefined || run.repoId === req.repoId)
+          .filter((run) => req.kind === undefined || run.kind === req.kind)
+          .filter((run) => req.skillId === undefined || run.skillId === req.skillId)
+          .filter((run) => {
+            const outcome = run.verdict?.outcome;
+            if (req.verdict === 'green') return outcome === 'pass';
+            if (req.verdict === 'red') return outcome === 'fail';
+            if (req.verdict === 'unchecked') return outcome === undefined || outcome === 'unavailable';
+            return true;
+          })
+          .sort((a, b) => b.startedAt - a.startedAt)
+          .slice(0, req.limit ?? 200);
+        return { ok: true as const, value: { runs, total: all.length } };
+      },
+      get: async (req: { kind: string; id: string }) => {
+        const detail = data.runDetails?.[`${req.kind}:${req.id}`];
+        return detail
+          ? { ok: true as const, value: detail }
+          : { ok: false as const, kind: 'error' as const, message: 'That run is no longer in its ledger.' };
+      },
+      onChanged: () => () => undefined,
     },
     browser: {
       create: async (req: { tabId: string; url: string }) => {
