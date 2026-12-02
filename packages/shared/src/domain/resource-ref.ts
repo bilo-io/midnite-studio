@@ -67,6 +67,8 @@ const TOOLS_REFS = [
     kind: z.literal('setting'),
     page: z.enum(SETTINGS_PAGE_IDS),
     section: z.string().min(1).optional(),
+    /** Phase 114 Theme C: the registry key (or sub-key path) of one control, so a reveal can ring it as well as its section. */
+    key: z.string().min(1).optional(),
   }),
 ] as const;
 

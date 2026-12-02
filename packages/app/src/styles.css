@@ -6506,18 +6506,22 @@ html[data-motion='reduced'] .rainbow-panel::after {
   }
 }
 
-.settings-section-highlight {
+/* Phase 114 Theme C: the control a voice or MCP change is about to flip rings like a section does. */
+.settings-section-highlight,
+.setting-control-highlight {
   border-radius: 0.5rem;
   box-shadow: 0 0 0 2px hsl(var(--primary) / 0.7);
   animation: settings-section-flash 1.8s ease-out forwards;
 }
 
-html[data-motion='reduced'] .settings-section-highlight {
+html[data-motion='reduced'] .settings-section-highlight,
+html[data-motion='reduced'] .setting-control-highlight {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-motion='full']) .settings-section-highlight {
+  html:not([data-motion='full']) .settings-section-highlight,
+  html:not([data-motion='full']) .setting-control-highlight {
     animation: none;
   }
 }

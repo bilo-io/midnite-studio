@@ -65,6 +65,13 @@ describe('ResourceRefSchema', () => {
     expect(ResourceRefSchema.safeParse({ ...FIXTURES.media, media: 'hologram' }).success).toBe(false);
   });
 
+  it('takes an optional control key on a setting ref, and tells two keys apart', () => {
+    const ref = { ...FIXTURES.setting, key: 'companionVolume' };
+    expect(ResourceRefSchema.parse(ref)).toEqual(ref);
+    expect(ResourceRefSchema.safeParse({ ...FIXTURES.setting, key: '' }).success).toBe(false);
+    expect(resourceRefKey(ref)).not.toBe(resourceRefKey(FIXTURES.setting));
+  });
+
   it('rejects a non-hex sha and an unknown settings page', () => {
     expect(ResourceRefSchema.safeParse({ ...FIXTURES.commit, sha: 'not-a-sha' }).success).toBe(false);
     expect(ResourceRefSchema.safeParse({ ...FIXTURES.setting, page: 'nowhere' }).success).toBe(false);
@@ -103,6 +110,8 @@ describe('resourceRefLabel', () => {
     expect(resourceRefLabel(FIXTURES.media)).toBe('the dragon model');
     expect(resourceRefLabel(FIXTURES.dbTable)).toBe('table users');
     expect(resourceRefLabel(FIXTURES.setting)).toBe('companion settings, voice');
+    // A control key does not change what the reveal is called: the page and section still name it.
+    expect(resourceRefLabel({ ...FIXTURES.setting, key: 'companionVolume' })).toBe('companion settings, voice');
   });
 
   it('takes titles from the names map, keyed by resourceRefKey', () => {
