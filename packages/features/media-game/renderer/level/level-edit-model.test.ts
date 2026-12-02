@@ -11,6 +11,9 @@ import {
   addObject,
   addPathPoint,
   addSpawner,
+  activeFloor,
+  ghostedLayerIds,
+  stepActiveFloor,
   setLevelTimeOfDay,
   setLevelTimeScale,
   setLevelWeather,
@@ -614,5 +617,37 @@ describe('level environment and spawners', () => {
     expect(o).toMatchObject({ type: 'spawner', x: 10, y: 20, width: s0.level.tilewidth * 10, height: s0.level.tileheight * 10 });
     expect(o.properties).toEqual([{ name: 'spawns', type: 'string', value: 'traffic' }, { name: 'density', type: 'float', value: 1 }]);
     expect(s.selection?.objectId).toBe(o.id);
+  });
+});
+
+describe('floors (Phase 144 G2)', () => {
+  const base = () => {
+    let s = createEditState(blankLevel3d());
+    s = { ...s, activeLayerId: s.level.layers.find((l) => l.type === 'objectgroup')!.id! };
+    return s;
+  };
+
+  it('a level with no floors is on floor 0, ghosts nothing, and PageUp opens floor 1 in one undo step', () => {
+    const s = base();
+    expect(activeFloor(s)).toBe(0);
+    expect(ghostedLayerIds(s).size).toBe(0);
+    const up = stepActiveFloor(s, 1);
+    expect(activeFloor(up)).toBe(1);
+    const layer = up.level.layers.find((l) => l.id === up.activeLayerId)!;
+    expect(layer.properties).toEqual([{ name: 'midnite.floor', type: 'int', value: 1 }]);
+    expect(up.past).toHaveLength(s.past.length + 1);
+    expect(undo(up).level).toBe(s.level);
+  });
+
+  it('PageDown and PageUp move between existing floors without adding layers, and new objects land on the active floor layer', () => {
+    const up = stepActiveFloor(base(), 1);
+    const down = stepActiveFloor(up, -1);
+    expect(activeFloor(down)).toBe(0);
+    expect(down.level.layers).toHaveLength(up.level.layers.length);
+    expect(ghostedLayerIds(down)).toEqual(new Set([up.activeLayerId]));
+    const again = stepActiveFloor(down, 1);
+    expect(again.activeLayerId).toBe(up.activeLayerId);
+    const placed = addObject(again, again.activeLayerId!, { type: 'prop', name: 'crate', x: 32, y: 32 });
+    expect(placed.level.layers.find((l) => l.id === again.activeLayerId)!.objects).toHaveLength(1);
   });
 });

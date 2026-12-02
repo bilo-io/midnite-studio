@@ -8,6 +8,9 @@ import {
   LEVEL_ENVIRONMENT_PROPS,
   LEVEL_TIME_OF_DAY_MAX,
   LEVEL_WEATHER_AUTO,
+  levelFloorOf,
+  levelFloors,
+  stepFloor,
   SPAWNER_DEFAULT_DENSITY,
   SPAWNER_KINDS,
   SPAWNER_TYPE,
@@ -809,6 +812,47 @@ export function addLayer(state: EditState, kind: 'tile' | 'object', name: string
       ? { ...common, type: 'tilelayer', width: state.level.width, height: state.level.height, data: new Array<number>(state.level.width * state.level.height).fill(0) }
       : { ...common, type: 'objectgroup', draworder: 'topdown', objects: [] };
   return commit(state, { ...state.level, layers: [...state.level.layers, layer], nextlayerid: id + 1 }, { activeLayerId: id, selection: null, selected: [] });
+}
+
+// --- floors (Phase 144 Theme G) ----------------------------------------------------------
+
+/** The floor of the active layer: 0 when it is untagged or nothing is active. */
+export function activeFloor(state: EditState): number {
+  const layer = layerById(state.level, state.activeLayerId);
+  return layer ? levelFloorOf(state.level, layer).floor : 0;
+}
+
+/**
+ * PageUp (`+1`) and PageDown (`-1`): make the nearest floor above or below the active one current by activating its
+ * first object layer (or its first layer when it has no object layer), so a new object lands on that floor's layer.
+ * Past the last floor it opens the next one: a new object layer "Floor N" tagged `midnite.floor`, in one undo step.
+ */
+export function stepActiveFloor(state: EditState, dir: 1 | -1): EditState {
+  const current = activeFloor(state);
+  const floors = levelFloors(state.level);
+  const next = stepFloor(floors, current, dir);
+  if (next !== current) {
+    const target = floors.find((f) => f.floor === next)!;
+    const layer = (target.layers.find((l) => l.type === 'objectgroup') ?? target.layers[0]) as LevelLayer | undefined;
+    return layer && typeof layer.id === 'number' ? setActiveLayer(state, layer.id) : state;
+  }
+  const floor = current + dir;
+  const id = Math.max(state.level.nextlayerid ?? 1, ...state.level.layers.map((l) => (l.id ?? 0) + 1));
+  const layer: LevelLayer = {
+    id, name: `Floor ${floor}`, visible: true, opacity: 1, x: 0, y: 0, type: 'objectgroup', draworder: 'topdown', objects: [],
+    properties: [{ name: GAME_LEVEL_PROPS.floor, type: 'int', value: floor }],
+  };
+  return commit(state, { ...state.level, layers: [...state.level.layers, layer], nextlayerid: id + 1 }, { activeLayerId: id, selection: null, selected: [] });
+}
+
+/** The object layers not on the active floor: drawn ghosted, so the floor being edited reads on its own. Empty when the level has one floor. */
+export function ghostedLayerIds(state: EditState): ReadonlySet<number> {
+  const out = new Set<number>();
+  const floors = levelFloors(state.level);
+  if (floors.length < 2) return out;
+  const current = activeFloor(state);
+  for (const f of floors) if (f.floor !== current) for (const l of f.layers) if (typeof (l as LevelLayer).id === 'number') out.add((l as LevelLayer).id!);
+  return out;
 }
 
 export const renameLayer = (state: EditState, layerId: number, name: string): EditState =>

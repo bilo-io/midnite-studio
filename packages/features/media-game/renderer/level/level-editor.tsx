@@ -58,6 +58,9 @@ import { hiddenKeys, isSelectable, lockedKeys, sceneKey, useLevelOutlinerStore }
 import { copySelection, duplicateSelection, pasteClipboard, readClipboard, writeClipboard } from './level-clipboard';
 import {
   addLayer,
+  activeFloor,
+  ghostedLayerIds,
+  stepActiveFloor,
   addObject,
   addPathPoint,
   beginStroke,
@@ -370,6 +373,8 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   const hiddenList = useLevelOutlinerStore((s) => hiddenKeys(s, gameId, entry.scene));
   const lockedList = useLevelOutlinerStore((s) => lockedKeys(s, gameId, entry.scene));
   const hidden = useMemo(() => new Set(hiddenList), [hiddenList]);
+  const ghosted = useMemo(() => ghostedLayerIds(edit), [edit.level, edit.activeLayerId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const floorNow = activeFloor(edit);
   const locked = useMemo(() => new Set(lockedList), [lockedList]);
   const [draft, setDraft] = useState<PlanPoint[]>([]);
   const [volumeDrag, setVolumeDrag] = useState<{ from: PlanPoint; to: PlanPoint } | null>(null);
@@ -1160,6 +1165,13 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           resizeBrush(cmd === 'scatter.larger' ? 1.25 : 0.8);
         }
         return;
+      case 'floor.up':
+      case 'floor.down':
+        if (!readOnly) {
+          event.preventDefault();
+          update((s) => stepActiveFloor(s, cmd === 'floor.up' ? 1 : -1));
+        }
+        return;
       case 'help.shortcuts':
         event.preventDefault();
         setHelpOpen(true);
@@ -1258,6 +1270,11 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           data-testid="level-live-toggle"
           onClick={() => setLiveOn((on) => !on)}
         />
+        {is3d && (ghosted.size > 0 || floorNow !== 0) ? (
+          <span data-testid="level-floor" title="Active floor: PageUp / PageDown" className="rounded border border-border px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+            Floor {floorNow}
+          </span>
+        ) : null}
         {liveOn && gameRunning ? <LiveChip count={liveFeed ? liveFeed.entities.length : null} truncated={liveFeed?.truncated ?? false} /> : null}
         <div className="flex items-center gap-0.5">
           <button type="button" aria-label="Undo" title="Undo (Mod+Z)" disabled={edit.past.length === 0} onClick={() => update(undo)} className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40">
@@ -1343,6 +1360,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
             highlight={entry.highlight}
             marquee={marquee}
             hidden={hidden}
+            ghosted={ghosted}
             locked={locked}
             centreOn={centreOn}
             onContextMenu={(e) => void openLevelMenu(e, e.hit ? { kind: 'object', ref: e.hit } : { kind: 'empty', at: e.object }, e.object)}
