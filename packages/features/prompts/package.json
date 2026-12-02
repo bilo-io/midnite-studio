@@ -1,0 +1,28 @@
+{
+  "name": "@midnite/studio-feature-prompts",
+  "version": "0.0.6",
+  "private": true,
+  "description": "The prompts feature (Phase 110): prompt template storage — a repository's .midnite/prompts/ and the app-wide user library — and its IPC handlers. The Prompt Lab view arrives with Theme D.",
+  "sideEffects": false,
+  "exports": {
+    "./main": {
+      "types": "./dist/main/index.d.ts",
+      "default": "./dist/main/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.main.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.main.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@midnite/studio-runtime": "workspace:*",
+    "@midnite/studio-shared": "workspace:*",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.6.3",
+    "vitest": "^4.0.0"
+  }
+}
