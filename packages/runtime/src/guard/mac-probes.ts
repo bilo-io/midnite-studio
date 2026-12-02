@@ -10,6 +10,7 @@ import {
   parseFirewall,
   parseGatekeeper,
   parseLoaded,
+  parseSecurityUpdates,
   parseSip,
   type MacConfig,
   type ProbeState,
@@ -43,7 +44,36 @@ async function serviceLoaded(exec: ExecFile, label: string): Promise<boolean | n
   }
 }
 
-export async function resolveMacConfig(exec: ExecFile): Promise<MacConfig> {
+export interface MacConfigOptions {
+  /**
+   * Whether the pending-updates probe may ask Apple (the `guard-feeds` Privacy switch). `softwareupdate` makes its
+   * own network call, which the guarded fetch cannot gate, so the host passes the switch here. Absent: not allowed.
+   */
+  allowUpdateCheck?: () => boolean;
+  /** How long to wait for `softwareupdate -l` before reading it as unknown. */
+  updateCheckTimeoutMs?: number;
+}
+
+const UPDATE_CHECK_TIMEOUT_MS = 45_000;
+
+/** `softwareupdate -l`, soft: a missing binary, an offline Mac, a slow answer or the switch being off all read as `unavailable`, never as a throw. */
+async function pendingSecurityUpdates(exec: ExecFile, options: MacConfigOptions): Promise<ProbeState> {
+  if (!options.allowUpdateCheck?.()) return 'unavailable';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('softwareupdate timed out')), options.updateCheckTimeoutMs ?? UPDATE_CHECK_TIMEOUT_MS);
+    });
+    const out = await Promise.race([exec('softwareupdate', ['-l']), timeout]);
+    return parseSecurityUpdates(out);
+  } catch {
+    return 'unavailable';
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function resolveMacConfig(exec: ExecFile, options: MacConfigOptions = {}): Promise<MacConfig> {
   const config: MacConfig = {
     fileVault: await attempt(async () => parseFileVault(await exec('fdesetup', ['status']))),
     firewall: await attempt(async () =>
@@ -53,9 +83,8 @@ export async function resolveMacConfig(exec: ExecFile): Promise<MacConfig> {
     sip: await attempt(async () => parseSip(await exec('csrutil', ['status']))),
     remoteLogin: await attempt(async () => parseLoaded(await serviceLoaded(exec, 'com.openssh.sshd'))),
     screenSharing: await attempt(async () => parseLoaded(await serviceLoaded(exec, 'com.apple.screensharing'))),
-    // `softwareupdate -l` asks Apple's servers, which is network egress the registry does not carry; the rule and
-    // parser are ready, the probe waits for Theme H's switch.
-    pendingSecurityUpdates: 'unavailable',
+    // `softwareupdate -l` asks Apple's servers (registered under `guard-feeds`), so it runs only when that switch is on.
+    pendingSecurityUpdates: await pendingSecurityUpdates(exec, options),
     autoUpdates: await attempt(async () =>
       parseAutoUpdates(await exec('defaults', ['read', '/Library/Preferences/com.apple.SoftwareUpdate', 'AutomaticCheckEnabled'])),
     ),

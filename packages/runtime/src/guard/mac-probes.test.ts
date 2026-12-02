@@ -57,6 +57,24 @@ describe('mac probes', () => {
     expect(ports.map((p) => p.signer)).toEqual(['apple', 'unsigned', 'unknown']);
   });
 
+  it('reads pending updates through softwareupdate only when allowed, and fails soft', async () => {
+    const missing = Object.assign(new Error('nope'), { code: 'ENOENT' });
+    const calls: string[] = [];
+    const exec = async (file: string): Promise<string> => {
+      calls.push(file);
+      if (file === 'softwareupdate') return '* Label: macOS Sequoia 15.1\n';
+      if (file === 'fdesetup') return 'FileVault is On.';
+      throw missing;
+    };
+    expect((await resolveMacConfig(exec)).pendingSecurityUpdates).toBe('unavailable');
+    expect(calls).not.toContain('softwareupdate');
+    expect((await resolveMacConfig(exec, { allowUpdateCheck: () => true })).pendingSecurityUpdates).toBe('on');
+    const failing = async (file: string): Promise<string> => (file === 'fdesetup' ? 'FileVault is On.' : Promise.reject(missing));
+    expect((await resolveMacConfig(failing, { allowUpdateCheck: () => true })).pendingSecurityUpdates).toBe('unavailable');
+    const slow = async (file: string): Promise<string> => (file === 'softwareupdate' ? new Promise<string>(() => undefined) : 'FileVault is On.');
+    expect((await resolveMacConfig(slow, { allowUpdateCheck: () => true, updateCheckTimeoutMs: 5 })).pendingSecurityUpdates).toBe('unavailable');
+  });
+
   it('throws when no macOS setting can be read, so the sweep records a skipped input', async () => {
     const missing = Object.assign(new Error('nope'), { code: 'ENOENT' });
     await expect(resolveMacConfig(async () => Promise.reject(missing))).rejects.toThrow();

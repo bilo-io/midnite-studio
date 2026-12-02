@@ -51,6 +51,8 @@ describe('configuration', () => {
       ['mac-config:gatekeeper', 'high'],
       ['mac-config:remoteLogin', 'medium'],
     ]);
+    const pane = (macConfigCheck.run({ macConfig: { firewall: 'off', gatekeeper: 'off' } }) as { remediation: unknown[] }[]).map((x) => x.remediation);
+    expect(pane).toEqual([[{ id: 'open-system-settings', pane: 'Network > Firewall' }], []]);
     expect(macConfigCheck.run({ macConfig: { fileVault: 'on', firewall: 'on', gatekeeper: 'on', sip: 'on', remoteLogin: 'off', screenSharing: 'off', pendingSecurityUpdates: 'off', autoUpdates: 'on' } })).toEqual([]);
   });
 });

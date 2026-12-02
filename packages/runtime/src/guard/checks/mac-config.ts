@@ -79,6 +79,7 @@ export const macConfigCheck: GuardCheck = {
           title: rule.title,
           detail: `${rule.detail} ${how}`,
           evidence: rule.fix.command ? [{ kind: 'command', command: rule.fix.command }] : [],
+          ...(rule.fix.pane ? { remediation: [{ id: 'open-system-settings' as const, pane: rule.fix.pane }] } : {}),
         }),
       );
     }
