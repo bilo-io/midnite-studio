@@ -3,6 +3,8 @@ import type { ResourceRef } from '@midnite/studio-shared';
 
 import type { RevealOutcome } from './reveal/reveal';
 import {
+  acquireSettingTurn,
+  applyVoiceChange,
   inSettingOrder,
   revealSettingChange,
   revealSettingControl,
@@ -156,5 +158,79 @@ describe('inSettingOrder', () => {
   it('keeps going after a task that throws', async () => {
     await expect(inSettingOrder(async () => Promise.reject(new Error('x')))).rejects.toThrow('x');
     await expect(inSettingOrder(async () => 'next')).resolves.toBe('next');
+  });
+});
+
+describe('applyVoiceChange', () => {
+  const change = { key: 'companionVolume' as const, value: 0.8 };
+  const accepted = { ok: true, key: 'companionVolume', previous: 0.5, next: 0.8, tier: 'direct' } as never;
+
+  function setupVoice(over: Partial<Parameters<typeof applyVoiceChange<string>>[0]> = {}) {
+    const events: string[] = [];
+    let endSpeech: () => void = () => undefined;
+    const speech = new Promise<void>((resolve) => {
+      endSpeech = resolve;
+    });
+    const args = {
+      change,
+      quietly: true,
+      aborted: () => false,
+      onAbort: () => 'aborted',
+      write: () => {
+        events.push('write');
+        return accepted;
+      },
+      announce: async (write: (c: typeof change, s: 'voice') => never) => {
+        write(change, 'voice');
+        events.push('speaking');
+        await speech;
+        events.push('spoken');
+        return 'done';
+      },
+      ...over,
+    } as Parameters<typeof applyVoiceChange<string>>[0];
+    return { args, events, endSpeech };
+  }
+
+  it('hands the turn on once the write has landed, so the read-back does not block the next change', async () => {
+    const { args, events, endSpeech } = setupVoice();
+    const voice = applyVoiceChange(args);
+    const next = inSettingOrder(async () => {
+      events.push('next change');
+    });
+    await next;
+    // The sentence is still being spoken, and the next change has already run.
+    expect(events).toEqual(['write', 'speaking', 'next change']);
+    endSpeech();
+    await expect(voice).resolves.toBe('done');
+    expect(events.at(-1)).toBe('spoken');
+  });
+
+  it('writes nothing, and hands the turn on, when the turn was interrupted during the reveal', async () => {
+    const { args, events } = setupVoice({ aborted: () => true });
+    await expect(applyVoiceChange(args)).resolves.toBe('aborted');
+    expect(events).toEqual([]);
+    await expect(inSettingOrder(async () => 'free')).resolves.toBe('free');
+  });
+
+  it('hands the turn on when the announce flow throws before it writes', async () => {
+    const { args } = setupVoice({ announce: async () => Promise.reject(new Error('boom')) });
+    await expect(applyVoiceChange(args)).rejects.toThrow('boom');
+    await expect(inSettingOrder(async () => 'free')).resolves.toBe('free');
+  });
+});
+
+describe('acquireSettingTurn', () => {
+  it('makes the next turn wait for the release', async () => {
+    const release = await acquireSettingTurn();
+    const order: string[] = [];
+    const waiting = inSettingOrder(async () => {
+      order.push('second');
+    });
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    release();
+    await waiting;
+    expect(order).toEqual(['second']);
   });
 });

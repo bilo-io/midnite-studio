@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import {
   COMMANDS,
   COMPANION_MCP_CONFIRM_MS,
+  COMPANION_MCP_DIRECT_REPLY_MS,
   COMPANION_SETTING_KEYS,
   describeCompanionProfiles,
   failure,
@@ -371,6 +372,9 @@ function settingAnswer(
   return { did: 'setting', status, key: result.key, previous: result.previous, next: result.next };
 }
 
+/** Left out of the direct-tier deadline: the time the reply itself takes to reach main. */
+const MCP_REPLY_MARGIN_MS = 500;
+
 /**
  * `companion_settings_set` — B's setter with `source: 'mcp'`, which enforces
  * the tier itself. A `direct` change applies at once. A `confirm` one comes
@@ -386,10 +390,16 @@ async function resolveSettingAction(action: Extract<CompanionUiAction, { kind: '
   // failed reveal falls straight through to the same apply. An unconfirmed confirm-tier change is
   // refused by the preview, so it is not shown before the user has been asked.
   const quietly = action.reveal !== true;
+  // Main stops waiting `COMPANION_MCP_DIRECT_REPLY_MS` after it sent the request, and tells the agent the
+  // call failed. Waiting for a turn and a reveal must not push the write past that, or it would land
+  // after the agent was told it did not: so the deadline is read before the reveal and again before the write.
+  const replyBy = Date.now() + COMPANION_MCP_DIRECT_REPLY_MS - MCP_REPLY_MARGIN_MS;
   const first = await inSettingOrder(async () => {
+    if (Date.now() > replyBy) return null;
     await revealSettingChange(change, 'mcp', quietly);
-    return applyCompanionSetting(change, 'mcp');
+    return Date.now() > replyBy ? null : applyCompanionSetting(change, 'mcp');
   });
+  if (first === null) return { did: 'setting', status: 'timeout', key: action.key };
   if (first.ok) {
     // Not awaited: the agent's reply must not wait for a sentence to be spoken.
     void announceCompanionSettingChange(first, 'mcp');

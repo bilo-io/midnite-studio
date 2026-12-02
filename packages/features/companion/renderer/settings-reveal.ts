@@ -5,7 +5,11 @@ import {
   type SettingSpec,
 } from '@midnite/studio-shared';
 
-import { previewCompanionSetting, type CompanionSettingChange } from './settings-apply';
+import {
+  previewCompanionSetting,
+  type CompanionSettingChange,
+  type CompanionSettingResult,
+} from './settings-apply';
 import { getCompanionHost } from './host';
 import { revealResource, type RevealOutcome } from './reveal/reveal';
 
@@ -88,10 +92,68 @@ function unsavedFile(): boolean {
  */
 let settingQueueTail: Promise<unknown> = Promise.resolve();
 
-export function inSettingOrder<T>(task: () => Promise<T>): Promise<T> {
-  const run = settingQueueTail.then(task, task);
-  settingQueueTail = run.catch(() => undefined);
-  return run;
+/**
+ * Wait for this change's turn. Resolves with the `release` that hands the turn on; the holder must
+ * call it, once, however it ends. Hold a turn for the reveal and the write only, never for speech.
+ */
+export async function acquireSettingTurn(): Promise<() => void> {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const previous = settingQueueTail;
+  settingQueueTail = held;
+  await previous;
+  return release;
+}
+
+export async function inSettingOrder<T>(task: () => Promise<T>): Promise<T> {
+  const release = await acquireSettingTurn();
+  try {
+    return await task();
+  } finally {
+    release();
+  }
+}
+
+/**
+ * A voice change: reveal the control, then run the announce flow (`announce`), taking the turn only
+ * until the write has landed. The read-back after the write is spoken outside the turn, so a long
+ * sentence never holds up the next change. (A mute or a rename speaks *before* its write by design;
+ * that sentence is inside the turn, since the write must follow it.) A turn interrupted during the
+ * reveal writes nothing: `onAbort` supplies the refusal.
+ */
+export async function applyVoiceChange<R>(args: {
+  change: CompanionSettingChange;
+  quietly: boolean;
+  aborted: () => boolean;
+  onAbort: () => R;
+  /** The real write. */
+  write: (change: CompanionSettingChange, source: CompanionSettingSource) => CompanionSettingResult;
+  /** Runs the preview, write and read-back, calling the `write` it is given for the write. */
+  announce: (write: (change: CompanionSettingChange, source: CompanionSettingSource) => CompanionSettingResult) => Promise<R>;
+  deps?: SettingRevealDeps;
+}): Promise<R> {
+  const release = await acquireSettingTurn();
+  let released = false;
+  const done = (): void => {
+    if (released) return;
+    released = true;
+    release();
+  };
+  try {
+    await revealSettingChange(args.change, 'voice', args.quietly, previewCompanionSetting, args.deps);
+    if (args.aborted()) return args.onAbort();
+    return await args.announce((change, source) => {
+      try {
+        return args.write(change, source);
+      } finally {
+        done();
+      }
+    });
+  } finally {
+    done();
+  }
 }
 
 export function liveSettingRevealDeps(): SettingRevealDeps {

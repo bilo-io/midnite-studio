@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   COMPANION_MCP_CONFIRM_MS,
+  COMPANION_MCP_DIRECT_REPLY_MS,
   COMPANION_MCP_TOO_LATE,
   COMPANION_SETTING_KEYS,
   CompanionSettingsSchema,
@@ -43,6 +44,7 @@ import { useMcpSettingConfirmStore } from './mcp-setting-confirm';
 import { announceCompanionSettingChange } from './settings-announce';
 import { lastCompanionSettingChange, resetCompanionSettingUndoForTest } from './settings-apply';
 import { revealResource } from './reveal/reveal';
+import { acquireSettingTurn } from './settings-reveal';
 import { resolveUiAction } from './ui-requests';
 
 const COMPANION_KEYS = Object.keys(CompanionSettingsSchema.shape) as (keyof CompanionSettings)[];
@@ -134,6 +136,28 @@ describe('setting — direct tier', () => {
     expect(revealResource).not.toHaveBeenCalled();
     expect(result).toMatchObject({ ok: true, value: { did: 'setting', status: 'applied' } });
     expect(useUiStore.getState().companionVolume).toBe(0.6);
+  });
+
+  it('writes nothing when the reveal runs past main’s reply deadline (the agent was told it failed)', async () => {
+    vi.useFakeTimers();
+    vi.mocked(revealResource).mockImplementationOnce(async () => {
+      vi.setSystemTime(Date.now() + COMPANION_MCP_DIRECT_REPLY_MS);
+      return { ok: true, did: 'revealed', label: 'x' };
+    });
+    const before = useUiStore.getState().companionVolume;
+    const result = await set('companionVolume', 0.8, true);
+    expect(result).toEqual({ ok: true, value: { did: 'setting', status: 'timeout', key: 'companionVolume' } });
+    expect(useUiStore.getState().companionVolume).toBe(before);
+  });
+
+  it('writes nothing, and does not even reveal, when waiting for its turn ate the deadline', async () => {
+    vi.useFakeTimers();
+    const release = await acquireSettingTurn();
+    const pending = set('companionVolume', 0.8, true);
+    await vi.advanceTimersByTimeAsync(COMPANION_MCP_DIRECT_REPLY_MS);
+    release();
+    expect(await pending).toEqual({ ok: true, value: { did: 'setting', status: 'timeout', key: 'companionVolume' } });
+    expect(revealResource).not.toHaveBeenCalled();
   });
 
   it('still applies when the reveal is refused', async () => {
