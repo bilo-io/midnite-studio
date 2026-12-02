@@ -58,6 +58,8 @@ export const FEATURE_VIEWS = {
   'git-host': ['git-host'],
   councils: ['councils'],
   workflows: ['workflows'],
+  // Phase 110 Theme D: the Prompt Lab.
+  prompts: ['prompts'],
   media: ['media'],
   models: ['models'],
   'agent-profiles': ['agents'],
@@ -147,6 +149,7 @@ export const STUDIO_VIEW_ORDER = [
   'git-host',
   'councils',
   'workflows',
+  'prompts',
   'media',
   'models',
   'agent-profiles',

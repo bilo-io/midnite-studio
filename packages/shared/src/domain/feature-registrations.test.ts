@@ -46,6 +46,7 @@ const LEGACY_VIEW_IDS = [
   'git-host',
   'councils',
   'workflows',
+  'prompts',
   'media',
   'models',
   'agents',

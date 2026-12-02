@@ -2,7 +2,8 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 
 # The prompts feature package (Phase 110) — prompt template storage: a
 # repository's `.midnite/prompts/` and the app-wide user library, plus the
-# prompts IPC handlers. Main half only until Theme D adds the Prompt Lab view.
+# prompts IPC handlers (main); the context pipeline, tokenizer and the Prompt
+# Lab view (renderer, compiled by the app).
 id: 'feature-prompts'
 language: 'typescript'
 layer: 'library'
@@ -16,6 +17,7 @@ tags:
 
 dependsOn:
   - 'shared'
+  - 'frame'
   - 'runtime'
 
 tasks:
@@ -46,6 +48,7 @@ tasks:
       - 'shared:build'
       - 'runtime:build'
     inputs:
+      - 'renderer/**/*'
       - 'main/**/*'
       - 'manifest.ts'
       - 'manifest.test.ts'
@@ -53,20 +56,24 @@ tasks:
       - 'tsconfig.main.json'
       - 'package.json'
       - '/packages/shared/src/**/*'
+      - '/packages/frame/src/**/*'
       - '/packages/runtime/src/**/*'
 
   test:
     inputs:
+      - 'renderer/**/*'
       - 'main/**/*'
       - 'manifest.ts'
       - 'manifest.test.ts'
       - 'vitest.config.ts'
       - 'package.json'
       - '/packages/shared/src/**/*'
+      - '/packages/frame/src/**/*'
       - '/packages/runtime/src/**/*'
 
   lint:
     inputs:
+      - 'renderer/**/*'
       - 'main/**/*'
       - '*.ts'
       - '/eslint.config.mjs'
