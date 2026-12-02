@@ -28,6 +28,8 @@ export type ModelRuntimeDeps = Pick<ModelLibraryDeps, 'rootFor' | 'createGroup' 
   runAgent?: EngineDeps['runAgent'];
   iterative?: ModelServiceDeps['iterative'];
   sf3d?: ModelServiceDeps['sf3d'];
+  /** Tier 2 hosted 3D (Phase 103 Theme K); absent where the app has no vault keys for it. */
+  hosted?: ModelServiceDeps['hosted'];
 };
 
 export type ModelRuntime = {
@@ -59,6 +61,7 @@ export function createModelRuntime(deps: ModelRuntimeDeps): ModelRuntime {
     emit: deps.emit,
     ...(deps.iterative ? { iterative: deps.iterative } : {}),
     ...(deps.sf3d ? { sf3d: deps.sf3d } : {}),
+    ...(deps.hosted ? { hosted: deps.hosted } : {}),
   });
   const library = createModelLibrary({
     rootFor: deps.rootFor,

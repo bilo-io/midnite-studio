@@ -2,6 +2,7 @@ import { userInfo } from 'node:os';
 
 import { BrowserWindow, dialog, nativeImage, shell } from 'electron';
 import {
+  createHostedClient,
   createModelRuntime,
   createModelTools,
   mediaModelMain,
@@ -14,6 +15,7 @@ import type { FeatureMainContext } from '@midnite/studio-runtime';
 import {
   EVENT_CHANNELS,
   failure,
+  HOSTED_MODEL_PROVIDER_INFO,
   loopModelArgs,
   ok,
   type GitOpResult,
@@ -32,6 +34,7 @@ import { broadcastToAllWindows } from '../window-manager';
 import { handle, handleBare, handleSend } from './handle';
 import { animationService } from './media-animation-handlers';
 import { mediaStore, notifyMediaChanged } from './media-handlers';
+import { readSecret } from './secrets-handlers';
 
 /**
  * Media ▸ Models — LLM-authored 3D, composed here from the `media-model` feature (Phase 113 Theme S). The
@@ -139,6 +142,9 @@ const runtime = createModelRuntime({
     generate: (req) => (sf3dEngine ? sf3dEngine.generate(req) : Promise.resolve(failure('SF3D is still starting up; try again in a moment.'))),
     cancel: (generationId) => (sf3dEngine ? sf3dEngine.cancel(generationId) : failure('Nothing to cancel.')),
   },
+  // Tier 2, hosted 3D (Phase 103 Theme K): reached only by a `hosted` engine request, which the panel sends only
+  // once the user has switched the tier on and accepted the off-device notice. The key is read from the vault per run.
+  hosted: createHostedClient({ readKey: (provider) => readSecret(HOSTED_MODEL_PROVIDER_INFO[provider].secretKey) }),
 });
 
 const { service, sculptStore } = runtime;
