@@ -21,6 +21,8 @@ import {
   readWangSets,
   WANG_GID_MASK,
   WangSetSchema,
+  withTileAnimation,
+  type TileFrame,
   stampFromLayer,
   instantiatePrefab,
   prefabFromObjects,
@@ -346,6 +348,23 @@ export function setTilesetWangsets(state: EditState, tilesetIndex: number, sets:
   return commit(state, { ...state.level, tilesets });
 }
 
+/**
+ * Set tile `tileId`'s Tiled `animation` frames on tileset `tilesetIndex` (Phase 143 Theme F): one undo step. No frames clears
+ * it; a read-only tileset, an unknown index or an identical list changes nothing.
+ */
+export function setTileAnimation(state: EditState, tilesetIndex: number, tileId: number, frames: readonly TileFrame[]): EditState {
+  const tileset = state.level.tilesets[tilesetIndex];
+  if (tilesetReadOnly(tileset) || !Number.isInteger(tileId) || tileId < 0) return state;
+  const tiles = withTileAnimation(tileset!.tiles, tileId, frames);
+  if (JSON.stringify(tiles) === JSON.stringify(Array.isArray(tileset!.tiles) ? tileset!.tiles : [])) return state;
+  const tilesets = state.level.tilesets.map((t, i) => {
+    if (i !== tilesetIndex) return t;
+    const { tiles: _old, ...rest } = t;
+    return tiles.length > 0 ? { ...rest, tiles } : rest;
+  });
+  return commit(state, { ...state.level, tilesets });
+}
+
 /** The stamp in the cell rectangle `from`..`to` of a tile layer (flip bits kept), or null when it is empty. */
 export function takeStamp(state: EditState, layerId: number, from: Cell, to: Cell): Stamp | null {
   const layer = layerById(state.level, layerId);
@@ -388,6 +407,59 @@ export function rectCells(level: EditLevel, from: Cell, to: Cell): Cell[] {
 
 export const fillRect = (state: EditState, layerId: number, from: Cell, to: Cell, gid: number): EditState =>
   setCells(state, layerId, rectCells(state.level, from, to), gid);
+
+/**
+ * The bucket (Phase 143 Theme E): replace the region around `origin` with `stamp`. The region is the 4-connected run of cells
+ * holding the same gid as the origin (flip bits count: a flipped tile is another tile), or, with `global`, every cell of that gid
+ * on the layer. A stamp wider than one cell tiles across the region, anchored on the origin; its transparent cells (`0`) leave
+ * what is there. The walk is iterative over typed arrays, so a 2,000 x 2,000 layer cannot overflow the stack. One undo step
+ * (it joins an open stroke like every other paint); an out-of-map origin, an unknown layer or a no-op fill changes nothing.
+ */
+export function floodFill(state: EditState, layerId: number, origin: Cell, stamp: Stamp, global = false): EditState {
+  const layer = layerById(state.level, layerId);
+  if (!layer || !isTile(layer) || !layer.data || !inBounds(state.level, origin) || stamp.width < 1 || stamp.height < 1) return state;
+  const { width, height } = state.level;
+  const src = layer.data;
+  const target = src[origin.y * width + origin.x] ?? 0;
+  const region = new Uint8Array(width * height);
+  if (global) {
+    for (let i = 0; i < src.length; i += 1) if ((src[i] ?? 0) === target) region[i] = 1;
+  } else {
+    const stack = new Int32Array(width * height);
+    let top = 0;
+    const start = origin.y * width + origin.x;
+    region[start] = 1;
+    stack[top++] = start;
+    while (top > 0) {
+      const i = stack[--top]!;
+      const x = i % width;
+      const push = (j: number) => {
+        if (region[j] === 0 && (src[j] ?? 0) === target) {
+          region[j] = 1;
+          stack[top++] = j;
+        }
+      };
+      if (x > 0) push(i - 1);
+      if (x < width - 1) push(i + 1);
+      if (i >= width) push(i - width);
+      if (i + width < width * height) push(i + width);
+    }
+  }
+  let data: number[] | null = null;
+  for (let i = 0; i < region.length; i += 1) {
+    if (region[i] === 0) continue;
+    const x = i % width, y = (i - x) / width;
+    const sx = (((x - origin.x) % stamp.width) + stamp.width) % stamp.width;
+    const sy = (((y - origin.y) % stamp.height) + stamp.height) % stamp.height;
+    const gid = stamp.cells[sy * stamp.width + sx] ?? 0;
+    if (gid === 0 || (data ?? src)[i] === gid) continue;
+    data ??= src.slice();
+    data[i] = gid;
+  }
+  if (!data) return state;
+  const next = data;
+  return commit(state, mapLayers(state.level, layerId, (l) => ({ ...l, data: next })));
+}
 
 /** The gid on a cell (`0` empty or off the map). A query: it changes nothing. */
 export function pick(state: EditState, layerId: number, cell: Cell): number {

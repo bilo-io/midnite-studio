@@ -15,7 +15,7 @@ export type TmjTileset = {
   columns: number;
   margin: number;
   spacing: number;
-  tiles?: Array<{ id: number; properties?: Array<{ name: string; value: unknown }> }>;
+  tiles?: Array<{ id: number; properties?: Array<{ name: string; value: unknown }>; animation?: Array<{ tileid: number; duration: number }> }>;
 };
 export type TmjTileLayer = { type: 'tilelayer'; name: string; visible: boolean; data: number[]; width: number; height: number };
 export type TmjObjectLayer = { type: 'objectgroup'; name: string; visible: boolean; objects: Array<{ name: string; type?: string; class?: string; x: number; y: number }> };

@@ -73,7 +73,7 @@ describe('LevelEditor', () => {
     expect(get).toHaveBeenCalledWith({ gameId: 'g1', scene: 'level' });
     const group = screen.getByRole('radiogroup', { name: 'Tool' });
     const radios = Array.from(group.querySelectorAll('[role=radio]')).map((r) => r.getAttribute('aria-label'));
-    expect(radios).toEqual(['Paint', 'Erase', 'Rectangle', 'Pick', 'Stamp', 'Entity', 'Select', 'Link', 'Measure', 'Scatter']);
+    expect(radios).toEqual(['Paint', 'Erase', 'Rectangle', 'Pick', 'Stamp', 'Fill', 'Entity', 'Select', 'Link', 'Measure', 'Scatter']);
     expect(screen.getByRole('radio', { name: 'Paint' }).getAttribute('aria-checked')).toBe('true');
   });
 

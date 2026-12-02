@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 
-import { cellAt, cellOrigin, collisionAt, collisionLayer, mapPixelSize, readTmj, sourceRect, tileOf, type TmjTileLayer } from '@midnite/studio-shared';
+import { animatedGid, animationSignature, cellAt, collectAnimations, cellOrigin, collisionAt, collisionLayer, mapPixelSize, readTmj, sourceRect, tileOf, type TmjTileLayer } from '@midnite/studio-shared';
 
 import type { GameLevelTerrain } from '@midnite/studio-shared';
 
@@ -195,6 +195,27 @@ export function LevelCanvas({
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tmj = useMemo(() => readTmj(level), [level]);
+  // Animated tiles (Phase 143 Theme F): the saved gids never change; the draw swaps in the frame showing at `animSig`'s clock.
+  const anims = useMemo(() => collectAnimations(tmj?.tilesets ?? []), [tmj]);
+  const [animClock, setAnimClock] = useState({ t: 0, sig: '' });
+  const motionReduced = prefersReducedMotion();
+  useEffect(() => {
+    // Reduced motion: every animated tile stays on its first frame, and no animation frame is requested.
+    if (anims.size === 0 || motionReduced || plan) {
+      setAnimClock((c) => (c.t === 0 && c.sig === '' ? c : { t: 0, sig: '' }));
+      return undefined;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const step = () => {
+      const t = performance.now() - start;
+      const sig = animationSignature(anims, t);
+      setAnimClock((c) => (c.sig === sig ? c : { t, sig }));
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [anims, motionReduced, plan]);
   const { map: tilesetImages, loaded } = useTilesetImages(images);
   const [size, setSize] = useState({ width: 640, height: 400 });
   /** What the first fit frames: the map, or for a plan its real bounds (a level may sit at negative pixels). */
@@ -341,12 +362,13 @@ export function LevelCanvas({
       if (layer.type === 'tilelayer') {
         for (let y = 0; y < tmj.height; y += 1)
           for (let x = 0; x < tmj.width; x += 1) {
-            const hit = tileOf(tmj.tilesets, layer.data[y * tmj.width + x] ?? 0);
+            const rawGid = animatedGid(layer.data[y * tmj.width + x] ?? 0, anims, animClock.t);
+            const hit = tileOf(tmj.tilesets, rawGid);
             const img = hit ? tilesetImages.get(hit.tileset.image) : undefined;
             if (!hit || !img || !img.complete || img.naturalWidth === 0) continue;
             const src = sourceRect(hit.tileset, hit.local);
             const o = cellOrigin(tmj, x, y);
-            drawTile(ctx, img, src, { x: o.x, y: o.y + tmj.tileheight - src.h, w: src.w, h: src.h }, layer.data[y * tmj.width + x] ?? 0);
+            drawTile(ctx, img, src, { x: o.x, y: o.y + tmj.tileheight - src.h, w: src.w, h: src.h }, rawGid);
           }
       }
     }
@@ -409,7 +431,7 @@ export function LevelCanvas({
     }
     if (brush && brushAt) drawBrush(ctx, { at: brushAt, radius: brush.radius, view, outline, toMap: (p) => objectToMapPoint(level, p.x, p.y) });
     if (ruler) drawMeasure(ctx, { ...ruler, label: measureLabel(measureRuler(level, ruler.from, ruler.to)), view, colour: SELECTED_COLOUR, text, toMap: (p) => objectToMapPoint(level, p.x, p.y) });
-  }, [tmj, level, tilesetImages, loaded, view, size, hover, hoverEnabled, preview, selection, selected, marquee, hidden, ghosted, plan, terrainImage, terrainLoaded, terrainDetailImage, terrainDetailLoaded, terrainPackImages, terrainPacksLoaded, hillshades, linkMode, cursor, highlight, pulseTick, extras, brush, brushAt, ruler]);
+  }, [tmj, level, tilesetImages, loaded, view, size, hover, hoverEnabled, preview, selection, selected, marquee, hidden, ghosted, plan, terrainImage, terrainLoaded, terrainDetailImage, terrainDetailLoaded, terrainPackImages, terrainPacksLoaded, hillshades, linkMode, cursor, highlight, pulseTick, extras, brush, brushAt, ruler, anims, animClock]);
 
   const local = (e: { clientX: number; clientY: number }) => {
     const rect = canvas.current?.getBoundingClientRect();

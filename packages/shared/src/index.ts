@@ -74,6 +74,7 @@ export * from './game-level-prefab';
 export * from './game-level-scatter';
 export * from './game-level-scatter-ops';
 export * from './game-level-validate';
+export * from './game-level-animation';
 export * from './game-level-wang';
 export * from './game-level-stamp';
 export * from './media-game-templates';
