@@ -68,10 +68,11 @@ describe('the Check picker', () => {
     expect(options.find((o) => o.id === 'app::e2e')).toMatchObject({ isDisabled: true });
   });
 
-  it('defaults to No check, and falls back to it for a suite gone or no longer trusted', () => {
+  it('defaults to No check, keeps a saved suite whose grant lapsed on show, and drops one that is gone', () => {
     expect(resolveVerifyValue(null, suites)).toBe(NO_CHECK);
     expect(resolveVerifyValue('app::test', suites)).toBe('app::test');
-    expect(resolveVerifyValue('app::e2e', suites)).toBe(NO_CHECK);
+    // Still named by the run, so main records it Unchecked — the select must not say No check.
+    expect(resolveVerifyValue('app::e2e', suites)).toBe('app::e2e');
     expect(resolveVerifyValue('gone::test', suites)).toBe(NO_CHECK);
   });
 });

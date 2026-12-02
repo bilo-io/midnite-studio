@@ -56,12 +56,14 @@ export function verifySuiteOptions(suites: readonly SuiteWithTrust[]): LoopsSele
 }
 
 /**
- * The value the select shows: the saved suite only while it is still detected
- * and trusted, else "No check" — the same rule main applies when the run ends.
+ * The value the select shows: the saved suite while it is still detected —
+ * trusted or not, because the run still names it and main will record an
+ * untrusted one as "Unchecked", so the select must not claim "No check" — and
+ * "No check" once it is gone or none was picked.
  */
 export function resolveVerifyValue(saved: string | null, suites: readonly SuiteWithTrust[]): string {
   if (!saved) return NO_CHECK;
-  return suites.some((entry) => entry.suite.id === saved && entry.trusted) ? saved : NO_CHECK;
+  return suites.some((entry) => entry.suite.id === saved) ? saved : NO_CHECK;
 }
 
 export function VerifySuitePicker({
