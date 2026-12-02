@@ -199,4 +199,25 @@ describe('PromptsView', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete template' }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith({ scope: 'user', id: 'review' }));
   });
+
+  it('asks before a new template discards unsaved edits', async () => {
+    renderLab();
+    fireEvent.change(await screen.findByDisplayValue('Review'), { target: { value: 'Edited' } });
+    fireEvent.click(screen.getByRole('button', { name: 'New template in my library' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(await screen.findByDisplayValue('Untitled prompt')).toBeTruthy();
+  });
+
+  it('reloads the tags field when another template with the same id opens', async () => {
+    entries = [
+      { scope: 'user', file: 'review.json', template: REVIEW },
+      { scope: 'repo', file: 'review.json', template: { ...REVIEW, title: 'Repo review', tags: ['repo-tag'] } },
+    ];
+    renderLab({ useActiveRepo: () => ({ repoId: 'repo-1', name: 'demo' }) });
+    const nav = await screen.findByRole('navigation', { name: 'Prompt templates' });
+    fireEvent.click(await within(nav).findByText('Repo review'));
+    expect(await screen.findByDisplayValue('repo-tag')).toBeTruthy();
+    fireEvent.click(within(nav).getByText('Review'));
+    expect(await screen.findByDisplayValue('code')).toBeTruthy();
+  });
 });

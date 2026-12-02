@@ -100,6 +100,21 @@ export function PromptsView() {
   );
 
   const newTemplate = (scope: PromptTemplateScope): void => {
+    if (draft && (savedJson === null || JSON.stringify(draft.template) !== savedJson)) {
+      dialogs.confirm({
+        title: 'Discard unsaved changes?',
+        body: `"${draft.template.title}" has changes that are not saved.`,
+        confirmLabel: 'Discard',
+        danger: true,
+        blastRadius: null,
+        onConfirm: () => startNew(scope),
+      });
+      return;
+    }
+    startNew(scope);
+  };
+
+  const startNew = (scope: PromptTemplateScope): void => {
     const id = uniqueId('untitled-prompt', takenIds(scope));
     setDraft({ scope, savedId: null, localId: newLocalId(), template: blankTemplate(id) });
     setSavedJson(null);
@@ -262,6 +277,7 @@ export function PromptsView() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TemplateHeader
+          resetKey={`${draft.scope}:${draft.localId}`}
           template={template}
           scope={draft.scope}
           saved={draft.savedId !== null}
@@ -269,7 +285,11 @@ export function PromptsView() {
           saving={save.isPending}
           canSaveToRepo={repoId !== null}
           onChange={update}
-          onScopeChange={(scope) => setDraft({ ...draft, scope })}
+          onScopeChange={(scope) => {
+            // Test values follow an unsaved draft to its new scope.
+            if (key) lab().rekey(key, draftKey(scope, repoId, `new:${draft.localId}`));
+            setDraft({ ...draft, scope });
+          }}
           onSave={() => void onSave()}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
@@ -339,6 +359,7 @@ export function PromptsView() {
             </div>
             <div className="max-h-[50%] shrink-0 overflow-auto">
               <VariablesPanel
+                key={key ?? 'none'}
                 variables={template.variables}
                 undeclared={check.undeclared}
                 values={values}

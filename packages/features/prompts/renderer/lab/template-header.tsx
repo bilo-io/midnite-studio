@@ -17,6 +17,7 @@ const splitList = (text: string): string[] =>
     .filter(Boolean);
 
 export function TemplateHeader({
+  resetKey,
   template,
   scope,
   saved,
@@ -30,6 +31,8 @@ export function TemplateHeader({
   onDelete,
   error,
 }: {
+  /** Changes when another draft opens, so the comma-list fields (edited on blur) reload instead of keeping stale text. */
+  resetKey: string;
   template: PromptTemplate;
   scope: PromptTemplateScope;
   /** True once the template exists on disk: its scope is then fixed. */
@@ -98,7 +101,7 @@ export function TemplateHeader({
           className={`${FIELD} min-w-0 flex-1`}
           placeholder="Tags, comma separated"
           defaultValue={template.tags.join(', ')}
-          key={`tags:${template.id}`}
+          key={`tags:${resetKey}`}
           onBlur={(e) => onChange({ ...template, tags: splitList(e.target.value) })}
         />
         <input
@@ -106,7 +109,7 @@ export function TemplateHeader({
           className={`${FIELD} min-w-0 flex-1`}
           placeholder="Target models, comma separated (empty: any)"
           defaultValue={template.targetModels.join(', ')}
-          key={`models:${template.id}`}
+          key={`models:${resetKey}`}
           onBlur={(e) => onChange({ ...template, targetModels: splitList(e.target.value) })}
         />
       </div>
