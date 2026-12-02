@@ -55,7 +55,11 @@ describe('feature toggles cover the composition', () => {
     }
   });
 
-  it('no always-on package contributes a view', () => {
-    for (const pkg of Object.keys(ALWAYS_ON_FEATURE_PACKAGES)) expect(MANIFESTS.get(pkg)?.views ?? []).toEqual([]);
+  it('an always-on package contributes no view but the ones named here', () => {
+    // forge-host's one rail view is the Midnite Git pane (Phase 119 C): always on, since the git client needs it.
+    const ALWAYS_ON_VIEWS: Record<string, readonly string[]> = { 'forge-host': ['git-host'] };
+    for (const pkg of Object.keys(ALWAYS_ON_FEATURE_PACKAGES)) {
+      expect((MANIFESTS.get(pkg)?.views ?? []).map((v) => v.id), pkg).toEqual(ALWAYS_ON_VIEWS[pkg] ?? []);
+    }
   });
 });
