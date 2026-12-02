@@ -193,7 +193,7 @@ export function hostedWarning(targets: readonly ComparisonTarget[]): string | nu
   const hosted = targets.filter((t) => t.hosted);
   if (hosted.length === 0) return null;
   const names = hosted.map((t) => t.label).join(', ');
-  return `This sends the assembled prompt — repository context included — to ${hosted.length === 1 ? 'a hosted model' : `${hosted.length} hosted models`} (${names}). It runs on your accounts with those providers and may use paid quota.`;
+  return `This sends the assembled prompt — repository context included — to ${hosted.length === 1 ? 'a hosted model' : `${hosted.length} hosted models`} (${names}). It runs on your account${hosted.length === 1 ? ' with that provider' : 's with those providers'} and may use paid quota.`;
 }
 
 /** A daemon address on this machine. Anything else — a remote `OLLAMA_HOST` — means the prompt leaves it. */
