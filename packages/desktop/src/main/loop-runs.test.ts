@@ -7,6 +7,8 @@ import {
   listLoopRuns,
   noteSessionExit,
   setGuardSummaryProvider,
+  setLoopRunVerdict,
+  setLoopRunVerifier,
   startLoopRun,
   stopLoopRun,
 } from './loop-runs';
@@ -39,6 +41,7 @@ const record = (over: Partial<LoopRunRecord> = {}): LoopRunRecord => ({
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  setLoopRunVerifier(null);
 });
 
 describe('startLoopRun', () => {
@@ -191,5 +194,96 @@ describe('a Stop racing the pty exit it causes', () => {
   it('stopping a session with no running record is silent', async () => {
     configure(fakeStore());
     await expect(stopLoopRun('s-nothing')).resolves.toBeUndefined();
+  });
+});
+
+describe('a verifiable run\'s Check (Phase 94 Theme B)', () => {
+  const verdict = {
+    checkedAt: 9,
+    suiteId: 'app::test',
+    outcome: 'pass' as const,
+    passed: 3,
+    failed: 0,
+    skipped: 0,
+    durationMs: 5,
+    failures: [],
+  };
+
+  it('runs the Check once the iteration is stopped, and writes the verdict onto the run', async () => {
+    configure(fakeStore());
+    const verify = vi.fn(async (req: { runId: string; repoId: string; suiteId: string }) => {
+      await setLoopRunVerdict(req.runId, verdict);
+    });
+    setLoopRunVerifier(verify);
+    const run = await startLoopRun({
+      loopId: 'automate',
+      sessionId: 's-build',
+      composedPrompt: '/loop /midnite-build',
+      checkedModifierIds: [],
+      repoId: 'repo-1',
+      verifySuiteId: 'app::test',
+    });
+    expect(run).toMatchObject({ repoId: 'repo-1', verifySuiteId: 'app::test' });
+    expect(verify).not.toHaveBeenCalled();
+
+    await stopLoopRun('s-build');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(verify).toHaveBeenCalledWith({ runId: run.id, repoId: 'repo-1', suiteId: 'app::test' });
+    expect((await listLoopRuns())[0]?.verdict).toEqual(verdict);
+  });
+
+  it('runs the Check on a natural exit too', async () => {
+    configure(fakeStore());
+    const verify = vi.fn(async () => undefined);
+    setLoopRunVerifier(verify);
+    await startLoopRun({
+      loopId: 'medic',
+      sessionId: 's-medic',
+      composedPrompt: '/loop /midnite-address-issue',
+      checkedModifierIds: [],
+      repoId: 'repo-1',
+      verifySuiteId: 'app::test',
+    });
+    noteSessionExit('s-medic', 0);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(verify).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs no Check for a run started without a suite — every loop before the theme', async () => {
+    configure(fakeStore());
+    const verify = vi.fn(async () => undefined);
+    setLoopRunVerifier(verify);
+    const run = await startLoopRun({
+      loopId: 'automate',
+      sessionId: 's-plain',
+      composedPrompt: '/loop /midnite-build',
+      checkedModifierIds: [],
+      repoId: 'repo-1',
+    });
+    await stopLoopRun('s-plain');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(verify).not.toHaveBeenCalled();
+    expect(run.verifySuiteId).toBeUndefined();
+    expect((await listLoopRuns())[0]?.verdict).toBeUndefined();
+  });
+
+  it('drops a suite that arrives with no repository to resolve it against', async () => {
+    configure(fakeStore());
+    const run = await startLoopRun({
+      loopId: 'automate',
+      sessionId: 's-orphan',
+      composedPrompt: '/loop /midnite-build',
+      checkedModifierIds: [],
+      verifySuiteId: 'app::test',
+    });
+    expect(run.verifySuiteId).toBeUndefined();
+  });
+
+  it('ignores a verdict for a run that has aged out of the ledger', async () => {
+    const store = fakeStore();
+    configure(store);
+    await setLoopRunVerdict('gone', verdict);
+    expect(store.saved).toHaveLength(0);
   });
 });

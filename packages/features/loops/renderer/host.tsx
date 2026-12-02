@@ -73,6 +73,12 @@ export type LoopsState = {
   setLoopModel: (loopId: string, model: LoopModel) => void;
   loopSchedules: Record<string, LoopSchedule>;
   setLoopSchedule: (loopId: string, schedule: LoopSchedule) => void;
+  /**
+   * Phase 94 Theme B: loop id -> the `TestSuite.id` its Check runs when an iteration ends; `null` or
+   * absent is "No check". An id, never a command — the trust grant is keyed on the suite's fingerprint.
+   */
+  loopVerifySuite: Record<string, string | null>;
+  setLoopVerifySuite: (loopId: string, suiteId: string | null) => void;
   loopExtras: Record<string, string>;
   setLoopExtras: (loopId: string, text: string) => void;
   loopEnabled: Record<string, boolean>;

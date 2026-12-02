@@ -4,7 +4,14 @@ import { testsManifest } from '../manifest';
 import { registerTestsHandlers, type TestsPorts } from './tests-handlers';
 
 export { testsManifest, type TestsManifest } from '../manifest';
-export { configureTests, type TestsPorts } from './tests-handlers';
+export { configureTests, currentTestTrustStore, type TestsPorts } from './tests-handlers';
+export {
+  createRunVerifier,
+  verdictFromResult,
+  type RunVerifier,
+  type RunVerifierDeps,
+  type VerifyRunRequest,
+} from './verify';
 export { createTestTrustStore, nullTestTrustStore, type TestTrustStore } from './testing';
 
 /**

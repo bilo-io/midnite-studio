@@ -27,6 +27,7 @@
  */
 import { z } from 'zod';
 
+import { AgentRunVerdictSchema } from './domain/agent-run';
 import { fenceUntrusted } from './untrusted-fence';
 
 /**
@@ -632,6 +633,14 @@ export const LoopDefinitionSchema = z.object({
    * it was never given.
    */
   reviewsPrs: z.boolean().default(false),
+  /**
+   * The loop writes code, so its composer offers a Check (Phase 94 Theme B): a
+   * repo test suite main runs when an iteration ends, recorded on the run as an
+   * `AgentRunVerdict`. Off by default — a definition persisted before the flag
+   * existed parses as `false` and runs exactly as it always did. Which suite is
+   * a per-loop setting (`loopVerifySuite`), never a field here.
+   */
+  verifiable: z.boolean().default(false),
   modifiers: z.array(LoopModifierSchema),
   choices: z.array(LoopChoiceSchema).default([]),
 });
@@ -684,6 +693,14 @@ export const LoopRunRecordSchema = z.object({
   findingsSummary: LoopRunFindingsSummarySchema.optional(),
   /** The one finding a *Fix with agent* run was scoped to (Phase 122 Theme G); absent on every other run. */
   findingFingerprint: z.string().min(1).optional(),
+  /**
+   * Phase 94 Theme B: the repository the run was started against and the `TestSuite.id` its Check
+   * runs once the iteration ends. Both absent on a run with no Check — every run before the theme.
+   */
+  repoId: z.string().min(1).optional(),
+  verifySuiteId: z.string().min(1).optional(),
+  /** What that Check came back with. Absent while it runs, and on a run that has none. */
+  verdict: AgentRunVerdictSchema.optional(),
   /**
    * The suite app that started the run. Never stored — each app's ledger file is named for it —
    * and set by the merged read (`listLoopRuns`), so a run in the list says whose it was.
@@ -811,6 +828,7 @@ export const DEFAULT_LOOPS: readonly LoopDefinition[] = [
     fallbackPrompt: '/loop /midnite-address-issue',
     requiresModifier: false,
     reviewsPrs: false,
+    verifiable: false,
     modifiers: [
       {
         id: 'secret-scan',
@@ -915,6 +933,7 @@ export const DEFAULT_LOOPS: readonly LoopDefinition[] = [
     fallbackPrompt: '/loop /midnite-plan',
     requiresModifier: false,
     reviewsPrs: false,
+    verifiable: false,
     modifiers: [
       {
         id: 'refine-existing',
@@ -1011,6 +1030,7 @@ export const DEFAULT_LOOPS: readonly LoopDefinition[] = [
     fallbackPrompt: '/loop /midnite-build',
     requiresModifier: false,
     reviewsPrs: false,
+    verifiable: true,
     modifiers: [
       {
         id: 'scan-all-indexes',
@@ -1110,6 +1130,7 @@ export const DEFAULT_LOOPS: readonly LoopDefinition[] = [
     fallbackPrompt: '/loop',
     requiresModifier: true,
     reviewsPrs: true,
+    verifiable: false,
     modifiers: [
       {
         id: 'pr-review',
@@ -1223,6 +1244,7 @@ export const DEFAULT_LOOPS: readonly LoopDefinition[] = [
     fallbackPrompt: '/loop /midnite-address-issue',
     requiresModifier: false,
     reviewsPrs: false,
+    verifiable: true,
     modifiers: [
       {
         id: 'dependabot',
@@ -1317,6 +1339,7 @@ export const DEFAULT_LOOPS: readonly LoopDefinition[] = [
     fallbackPrompt: '/loop /midnite-maintain',
     requiresModifier: false,
     reviewsPrs: false,
+    verifiable: true,
     modifiers: [
       {
         id: 'address-issues',

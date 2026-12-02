@@ -178,6 +178,7 @@ export function createBlankCustomLoop(ids: IdFactory = defaultIdFactory, now = D
     fallbackPrompt: '/loop',
     requiresModifier: false,
     reviewsPrs: false,
+    verifiable: false,
     hue: DEFAULT_CUSTOM_LOOP_HUE,
     sections: [{ id: ids('section'), label: 'Tasks' }],
     modifiers: shared.modifiers,
@@ -242,6 +243,7 @@ export function duplicateLoopAsCustom(
     // see `customLoopNeedsOption`.
     requiresModifier: false,
     reviewsPrs: source.reviewsPrs,
+    verifiable: source.verifiable,
     hue: LOOP_SPECTRUM_HUES[source.id] ?? DEFAULT_CUSTOM_LOOP_HUE,
     sections,
     modifiers: [
