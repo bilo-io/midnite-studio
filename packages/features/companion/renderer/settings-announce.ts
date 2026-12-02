@@ -3,7 +3,9 @@ import {
   companionSettingReadBacks,
   companionSettingSpec,
   describeCompanionSettingValue,
+  describeSettingValue,
   type CompanionSettingKey,
+  type SettingSpec,
   type CompanionSettingSource,
 } from '@midnite/studio-shared';
 
@@ -305,6 +307,27 @@ export async function announceCompanionSettingChange(
   if (!result.ok || source === 'page' || !changed(result.previous, result.next)) return;
   showCompanionUndoToast(result, source, deps);
   await deps.speak(companionSettingAnnouncement(result, source, deps.rng));
+}
+
+/**
+ * Phase 114 Theme D: the read-back and Undo toast for a change to any other registry setting, made
+ * by the voice — its spec's own `readBack` sentence after the write, and the same one-at-a-time toast
+ * the companion's changes get. A refusal, or a change that changed nothing, is not announced.
+ */
+export async function announceRegistrySettingChange(
+  result: { ok: true; key: string; previous: unknown; next: unknown } | { ok: false },
+  spec: Pick<SettingSpec, 'label' | 'value' | 'readBack'>,
+  deps: AnnounceDeps = defaultAnnounceDeps(),
+): Promise<void> {
+  if (!result.ok || !changed(result.previous, result.next)) return;
+  const change = deps.lastChange();
+  if (change !== null && (change.keys as readonly string[]).includes(result.key)) {
+    const remaining = COMPANION_UNDO_WINDOW_MS - (deps.now() - change.at);
+    if (remaining > 0) {
+      showUndoToastFor(change, remaining, `${spec.label} set to ${describeSettingValue(spec.value, result.next)}.`, deps);
+    }
+  }
+  await deps.speak(spec.readBack(result.next));
 }
 
 /** The setter as this module uses it — injectable so a test can watch the write land between two sentences. */

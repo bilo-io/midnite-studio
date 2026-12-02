@@ -23,3 +23,14 @@ const BY_KEY = new Map(LIVE_SETTING_SPECS.map((spec) => [spec.key, spec]));
 export function settingSpecFor(key: string): SettingSpec | undefined {
   return BY_KEY.get(key);
 }
+
+/**
+ * The "Try: …" phrases under a settings page's title (Phase 114 Theme D): the
+ * first `limit` examples of that page's specs the companion may change, in
+ * registry order. A `never` spec has no example, so it is never offered.
+ */
+export function settingTryHints(page: string, limit = 2): string[] {
+  return LIVE_SETTING_SPECS.filter((spec) => spec.page === page && spec.tier !== 'never' && spec.example)
+    .slice(0, limit)
+    .map((spec) => spec.example as string);
+}

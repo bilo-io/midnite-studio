@@ -16,6 +16,8 @@ import { resolveSkillHandoff, skillHandoff } from '../features/agent/use-skill-h
 import { startStudioProfileAgent } from './profile-launch';
 import { ExternalLink } from '../features/markdown/external-link';
 import { COMMAND_ACCESS } from '../features/palette/safety';
+import { applySetting, previewSetting, readSetting } from '../features/settings/setting-apply';
+import { LIVE_SETTING_SPECS } from '../features/settings/setting-registry';
 import { LockScreenFintechWidget, LockScreenSysmonWidget } from '../features/screensaver/lock-screen-widgets';
 import { applyPillDestination } from '../features/screensaver/pill-destinations';
 import { useScreensaverReading } from '../features/screensaver/screensaver-stage';
@@ -73,6 +75,13 @@ export const STUDIO_COMPANION_HOST: CompanionHost = {
   hasUnsavedFileEdits: () => {
     const { target, content, savedContent } = useFileEditorStore.getState();
     return target !== null && content !== savedContent;
+  },
+  // Phase 114 Theme D: every registry setting by voice, through the one setter.
+  settings: {
+    specs: () => LIVE_SETTING_SPECS,
+    read: readSetting,
+    preview: previewSetting,
+    apply: applySetting,
   },
   openIssue: openIssueModal,
   pageRoleTitle: PAGE_ROLE_TITLE,

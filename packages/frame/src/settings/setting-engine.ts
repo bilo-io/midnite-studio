@@ -103,6 +103,8 @@ type Recorded = {
 let slot: Recorded | null = null;
 /** The handlers of the change undone last, so its restored values can still be read back. */
 let undone: Map<string, SettingKeyHandler<unknown>> | null = null;
+/** When each key last changed, from any source (Phase 114 Theme D: a choice lists the most recent first). */
+const changedAt = new Map<string, number>();
 
 const sameValue = (a: unknown, b: unknown): boolean =>
   Object.is(a, b) || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
@@ -174,6 +176,7 @@ function record<S>(
 ): void {
   const now = Date.now();
   const keys = results.map((result) => result.key);
+  for (const key of keys) changedAt.set(key, now);
   const last = slot?.change ?? null;
   const coalesce =
     source === 'page' &&
@@ -206,6 +209,11 @@ function record<S>(
     isLocked: env.isLocked as (state: unknown) => boolean,
     handlers: handlers as unknown as Map<string, SettingKeyHandler<unknown>>,
   };
+}
+
+/** When `key` last changed through the setter this session, or `null` (Phase 114 Theme D). */
+export function settingChangedAt(key: string): number | null {
+  return changedAt.get(key) ?? null;
 }
 
 /** The undo slot as it stands — an Undo toast reads it to know what it would restore. */
@@ -251,4 +259,5 @@ export function undoLastSettingChange(): SettingUndoResult {
 export function resetSettingUndoForTest(): void {
   slot = null;
   undone = null;
+  changedAt.clear();
 }

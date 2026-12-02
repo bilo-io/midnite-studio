@@ -89,7 +89,8 @@ export type PendingExternalAction = {
 export type PendingSettingAction = {
   kind: 'setting';
   id?: undefined;
-  key: CompanionSettingKey;
+  /** A companion key, or since Phase 114 Theme D any registry key — the yes routes by which. */
+  key: CompanionSettingKey | (string & {});
   value: unknown;
   label: string;
   at: number;
@@ -110,6 +111,8 @@ export type PendingOpenSettingsAction = {
   id?: undefined;
   label: string;
   at: number;
+  /** Phase 114 Theme D: where the yes goes — a page, section and control. Absent: Settings ▸ Companion. */
+  target?: ResourceRef;
   onConfirm?: undefined;
 };
 
@@ -126,7 +129,13 @@ export type PendingChoiceAction = {
   label: string;
   at: number;
   onConfirm?: undefined;
-  options: readonly { ref: ResourceRef; title: string; detail?: string | undefined }[];
+  /** `ref` is what a pick opens; a setting with no page to open has none and is handled by `onPick`. */
+  options: readonly { ref?: ResourceRef | undefined; title: string; detail?: string | undefined }[];
+  /**
+   * Phase 114 Theme D: what a pick does instead of opening `ref` — "two settings match" carries on
+   * with the change or the read that was asked for, on the chosen key. Absent: open the ref.
+   */
+  onPick?: (index: number) => Promise<void>;
 };
 
 /**

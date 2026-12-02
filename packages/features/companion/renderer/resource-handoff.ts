@@ -99,12 +99,18 @@ export async function takeChoice(text: string, deps: HandoffDeps): Promise<boole
   const index = parseChoice(text, pending.options.length);
   if (index === null) return false;
   deps.setPendingAction(null);
-  await open(pending.options[index]!.ref, deps);
+  await pickChoice(pending, index, deps);
   return true;
 }
 
 /** "Yes", Return, or the Run chip on a choice — the first one, as it was read out. */
 export async function confirmChoice(pending: PendingChoiceAction, deps: HandoffDeps): Promise<void> {
   deps.setPendingAction(null);
-  await open(pending.options[0]!.ref, deps);
+  await pickChoice(pending, 0, deps);
+}
+
+async function pickChoice(pending: PendingChoiceAction, index: number, deps: HandoffDeps): Promise<void> {
+  if (pending.onPick) return pending.onPick(index);
+  const ref = pending.options[index]?.ref;
+  if (ref !== undefined) await open(ref, deps);
 }

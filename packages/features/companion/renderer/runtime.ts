@@ -26,13 +26,15 @@ import { companionTtsSpeaker } from './speaker';
 import { silentSpeaker, type Speaker } from './ports';
 import {
   announceCompanionProfileSwitch,
+  announceRegistrySettingChange,
   applyAndAnnounceCompanionSetting,
   defaultAnnounceDeps,
   liveCompanionSpeaker,
   undoAndAnnounceCompanionSetting,
 } from './settings-announce';
 import { applyCompanionSetting, previewCompanionSetting, readCompanionSetting, type CompanionSettingResult } from './settings-apply';
-import { applyVoiceChange } from './settings-reveal';
+import { applyVoiceChange, settingsSectionOnScreen } from './settings-reveal';
+import { getCompanionHost } from './host';
 import {
   deleteCompanionProfile,
   previewDeleteCompanionProfile,
@@ -41,7 +43,7 @@ import {
   saveCompanionProfile,
   switchCompanionProfile,
 } from './profiles';
-import { vocabularyFor, withCompanionProfiles } from './vocabulary';
+import { settingsPageOnScreen, vocabularyFor, withCompanionProfiles, withSettingsPageOnScreen } from './vocabulary';
 import {
   askProfileField,
   customAgent,
@@ -55,7 +57,7 @@ import { showToast } from './ext';
 import { skillHandoff } from './ext';
 import { skillHandoffAsProfile, startAgent, startProfileAgent } from './ext';
 import { useTerminalStore } from './ext';
-import { bridge } from '@midnite/studio-frame';
+import { bridge, settingChangedAt, SETTINGS_SECTIONS, type SettingEvaluation } from '@midnite/studio-frame';
 import { useCompanionStore } from './companion-store';
 import { useUiStore } from './ext';
 
@@ -159,6 +161,49 @@ function conciergeDeps(signal: AbortSignal, repo: RepoSnapshot): ConciergeDeps {
   };
 }
 
+/**
+ * Phase 114 Theme D: the registry-wide settings port over the host's setter (`applySetting` in
+ * Studio), with Theme C's reveal-then-apply and the same ordered queue as the companion's own
+ * changes. `undefined` when the host has no setter, which leaves the companion's own keys only.
+ */
+function appSettingsPort(signal: AbortSignal): HandoffDeps['appSettings'] {
+  let host: ReturnType<typeof getCompanionHost>;
+  try {
+    host = getCompanionHost();
+  } catch {
+    return undefined;
+  }
+  const settings = host.settings;
+  if (settings === undefined) return undefined;
+  const spec = (key: string) => settings.specs().find((entry) => entry.key === key);
+  return {
+    spec,
+    specs: settings.specs,
+    read: settings.read,
+    preview: (change) => settings.preview(change, 'voice'),
+    applyAndAnnounce: (change, speak, options) => {
+      const found = spec(change.key);
+      return applyVoiceChange<SettingEvaluation, typeof change, SettingEvaluation>({
+        change,
+        quietly: options?.quietly === true,
+        aborted: () => signal.aborted,
+        onAbort: () => ({ ok: false, key: change.key, reason: 'invalid', message: 'Left it.' }),
+        preview: (next) => settings.preview(next, 'voice'),
+        write: (next) => settings.apply(next, 'voice'),
+        announce: async (write) => {
+          const result = write(change, 'voice');
+          if (found !== undefined) await announceRegistrySettingChange(result, found, { ...defaultAnnounceDeps(), speak });
+          return result;
+        },
+      });
+    },
+    pageOnScreen: settingsPageOnScreen,
+    changedAt: settingChangedAt,
+    sectionOnScreen: (page) => settingsSectionOnScreen(page),
+    sectionLabel: (page, section) => SETTINGS_SECTIONS[page]?.find((entry) => entry.id === section)?.label ?? null,
+  };
+}
+
 function handoffDeps(signal: AbortSignal, repo: RepoSnapshot): HandoffDeps {
   const api = bridge();
   const base = conciergeDeps(signal, repo);
@@ -231,7 +276,7 @@ function handoffDeps(signal: AbortSignal, repo: RepoSnapshot): HandoffDeps {
         // flow's own cache, same as `snapshot` above: fetching it fresh per
         // `ask` would be an IPC round trip (`repos.list`) this request does
         // not otherwise need.
-        vocabulary: vocabularyCache ? withCustomAgents(withCompanionProfiles(vocabularyCache)) : undefined,
+        vocabulary: vocabularyCache ? withSettingsPageOnScreen(withCustomAgents(withCompanionProfiles(vocabularyCache))) : undefined,
       });
       if (result?.ok && result.value.agentProfileFallback === 'deleted') {
         return { ...result, value: { ...result.value, say: `${noteDeletedAgent()} ${result.value.say}` } };
@@ -264,13 +309,15 @@ function handoffDeps(signal: AbortSignal, repo: RepoSnapshot): HandoffDeps {
     setActiveHandoff: (handoff) => useCompanionStore.getState().setActiveHandoff(handoff),
     pendingAction: () => useCompanionStore.getState().pendingAction,
     setPendingAction: (action) => useCompanionStore.getState().setPendingAction(action),
-    vocabulary: () => withCustomAgents(withCompanionProfiles(vocabularyCache ?? vocabularyFor([]))),
+    vocabulary: () => withSettingsPageOnScreen(withCustomAgents(withCompanionProfiles(vocabularyCache ?? vocabularyFor([])))),
     navigate: (intent) => navigateCompanion(intent),
     resource: {
       find: (query, limit) => findResources(query, { limit }),
       followUp: (request) => resolveFollowUp(request, liveFollowUpDeps()),
       exactScore: EXACT_SCORE,
     },
+    // Phase 114 Theme D: every other registry setting, through the host's setter.
+    appSettings: appSettingsPort(signal),
     // Phase 109 Themes C and E: the companion's voice as a third way into the
     // one settings setter, with the read-back and Undo toast around it.
     companionSettings: {
