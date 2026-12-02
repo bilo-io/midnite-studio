@@ -29,7 +29,8 @@ export type PortBinding = { host: '127.0.0.1'; hostPort: number; containerPort: 
 export type ExposedPortBinding = { host: string; hostPort: number; containerPort: number; exposed: true };
 /** The explicit, typed permission for a spec to publish on non-loopback addresses: exactly these, nothing else. */
 export type ContainerExposure = { bindHosts: readonly string[] };
-export type VolumeMount = { hostPath: string; containerPath: string };
+/** `readOnly` (Theme E) appends `:ro`; absent, the mount is read-write as before. */
+export type VolumeMount = { hostPath: string; containerPath: string; readOnly?: boolean };
 
 export type ContainerSpec = {
   name: string;
@@ -46,6 +47,20 @@ export type ContainerSpec = {
   env: Readonly<Record<string, string>>;
   /** Replaces the image's default command (after the image name). Never carries a secret: use `env`. */
   command?: readonly string[];
+  /** Sandbox hardening (Phase 119 Theme E). Every field is optional: an absent one emits no flag. */
+  network?: string;
+  /** CPU cores, e.g. 2 or 0.5. */
+  cpus?: number;
+  /** Memory cap as `<n>[m|g]`, e.g. `4g`. */
+  memory?: string;
+  pidsLimit?: number;
+  capDrop?: readonly string[];
+  noNewPrivileges?: boolean;
+  readOnlyRootfs?: boolean;
+  /** `{ path, sizeMb }` tmpfs mounts: a size-capped scratch area, discarded with the container. */
+  tmpfs?: readonly { path: string; sizeMb: number }[];
+  /** Only the dedicated job executor sets this (it is a nested daemon); never the runner. */
+  privileged?: boolean;
 };
 
 export type ContainerState = 'running' | 'stopped' | 'absent';
@@ -62,6 +77,13 @@ export interface ContainerRuntime {
   /** The last `tail` lines of output, or '' when unreadable. */
   logs(name: string, tail: number): Promise<string>;
   exec(name: string, args: readonly string[]): Promise<ContainerExecResult>;
+  /**
+   * Theme E, Docker CLI only: creates a user-defined network when absent. `internal` makes it a network with no
+   * route off the host, the runner's sandbox network. An existing network is accepted as it is.
+   */
+  ensureNetwork?(name: string, options?: { internal?: boolean }): Promise<GitOpResult>;
+  /** Theme E, Docker CLI only: attaches a running container to a second network (the egress proxy's two legs). */
+  connectNetwork?(network: string, container: string): Promise<GitOpResult>;
 }
 
 /** A pull of a few hundred MB on a slow link. */
@@ -88,6 +110,15 @@ export function validateSpec(spec: ContainerSpec): string | null {
     if (m.hostPath.includes(':') || m.containerPath.includes(':') || m.hostPath.includes(','))
       return 'mount paths may not contain ":" or ","';
   }
+  if (spec.network !== undefined && !NAME.test(spec.network)) return `invalid network name: ${spec.network}`;
+  if (spec.cpus !== undefined && !(spec.cpus > 0 && spec.cpus <= 128)) return 'invalid cpus';
+  if (spec.memory !== undefined && !/^[1-9][0-9]{0,5}[mg]$/.test(spec.memory)) return `invalid memory: ${spec.memory}`;
+  if (spec.pidsLimit !== undefined && !(Number.isInteger(spec.pidsLimit) && spec.pidsLimit > 0)) return 'invalid pids limit';
+  if (spec.capDrop?.some((c) => !/^[A-Z_]+$/.test(c))) return 'invalid capability name';
+  for (const t of spec.tmpfs ?? []) {
+    if (!t.path.startsWith('/') || /[:,]/.test(t.path)) return 'invalid tmpfs path';
+    if (!Number.isInteger(t.sizeMb) || t.sizeMb <= 0) return 'invalid tmpfs size';
+  }
   if (spec.command?.some((c) => c === '' || c.includes('\0'))) return 'invalid command';
   for (const key of Object.keys(spec.env)) if (!ENV_NAME.test(key)) return `invalid environment name: ${key}`;
   return null;
@@ -113,8 +144,17 @@ function result(r: ContainerExecResult, what: string): GitOpResult {
 function runArgs(spec: ContainerSpec): string[] {
   const args = ['--detach', '--rm', '--name', spec.name];
   for (const p of spec.ports) args.push('--publish', `${p.host}:${p.hostPort}:${p.containerPort}`);
-  for (const m of spec.mounts) args.push('--volume', `${m.hostPath}:${m.containerPath}`);
+  for (const m of spec.mounts) args.push('--volume', `${m.hostPath}:${m.containerPath}${m.readOnly ? ':ro' : ''}`);
   for (const key of Object.keys(spec.env).sort()) args.push('--env', key);
+  if (spec.network) args.push('--network', spec.network);
+  if (spec.cpus !== undefined) args.push('--cpus', String(spec.cpus));
+  if (spec.memory) args.push('--memory', spec.memory);
+  if (spec.pidsLimit !== undefined) args.push('--pids-limit', String(spec.pidsLimit));
+  for (const c of spec.capDrop ?? []) args.push('--cap-drop', c);
+  if (spec.noNewPrivileges) args.push('--security-opt', 'no-new-privileges');
+  if (spec.readOnlyRootfs) args.push('--read-only');
+  for (const t of spec.tmpfs ?? []) args.push('--tmpfs', `${t.path}:rw,size=${t.sizeMb}m`);
+  if (spec.privileged) args.push('--privileged');
   args.push(spec.image, ...(spec.command ?? []));
   return args;
 }
@@ -156,6 +196,17 @@ export function createDockerCliRuntime(
       return r.ok ? `${r.stdout}${r.stderr}` : '';
     },
     exec: (name, args) => exec('docker', ['exec', name, ...args], { timeoutMs: LIFECYCLE_TIMEOUT_MS }),
+    async ensureNetwork(name, options) {
+      if (!NAME.test(name)) return failure(`invalid network name: ${name}`);
+      const seen = await exec('docker', ['network', 'inspect', name]);
+      if (seen.ok && seen.exitCode === 0) return ok();
+      const args = ['network', 'create', ...(options?.internal ? ['--internal'] : []), name];
+      return result(await exec('docker', args, { timeoutMs: LIFECYCLE_TIMEOUT_MS }), 'network create');
+    },
+    async connectNetwork(network, container) {
+      if (!NAME.test(network) || !NAME.test(container)) return failure('invalid network or container name');
+      return result(await exec('docker', ['network', 'connect', network, container], { timeoutMs: LIFECYCLE_TIMEOUT_MS }), 'network connect');
+    },
   };
   return runtime;
 }
