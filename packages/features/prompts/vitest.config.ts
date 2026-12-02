@@ -11,7 +11,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['main/**/*.test.ts', 'manifest.test.ts'],
+    include: ['main/**/*.test.ts', 'renderer/**/*.test.ts', 'manifest.test.ts'],
     environment: 'node',
   },
 });

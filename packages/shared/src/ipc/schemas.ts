@@ -2374,6 +2374,14 @@ export const PromptsDeleteRequest = needsRepoId(
 );
 export const PromptsDeleteResponse = GitOpResultSchema;
 
+/** The newest `limit` commits reachable from HEAD in a repo's checkout (or one of its worktrees). */
+export const PromptsHistoryRequest = z.object({
+  repoId: z.string().min(1),
+  worktreePath: z.string().optional(),
+  limit: z.number().int().min(1).max(200).default(20),
+});
+export const PromptsHistoryResponse = GitOpResultOf(z.object({ commits: z.array(CommitSchema) }));
+
 /**
  * The roster, plus what main could learn about it on this machine.
  *

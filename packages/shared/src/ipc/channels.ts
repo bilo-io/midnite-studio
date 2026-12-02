@@ -667,6 +667,11 @@ export const CHANNELS = {
   promptsSave: 'mstudio:prompts:save',
   /** Remove one template from a scope. */
   promptsDelete: 'mstudio:prompts:delete',
+  /**
+   * The newest commits of one checkout's HEAD, as one reply (Phase 110 Theme B, `{{repo.log}}`). Not the
+   * log stream: that is single per window, and a second reader would cancel the graph view's.
+   */
+  promptsHistory: 'mstudio:prompts:history',
 
   // --- browser (Phase 32) ---------------------------------------------------
   // A `WebContentsView` per tab, owned by `browser-service.ts`. Chrome state
