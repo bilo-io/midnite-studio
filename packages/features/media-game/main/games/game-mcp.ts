@@ -2,6 +2,7 @@ import {
   EVENT_CHANNELS,
   gameEngineWarnings,
   levelEntityTypes,
+  levelValidateContext,
   queryLevel,
   GAME_PLACEABLE_ASSET_KINDS,
   prefabFromObjects,
@@ -218,6 +219,7 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
             const got = await deps.service.levels.prefabs.get(gameId, name);
             return got.ok ? got.value.prefab : null;
           },
+          manifest: async (gameId) => (await deps.service.manifestGet(gameId)).manifest ?? null,
           modelAssets: async (gameId) => {
             const { manifest } = await deps.service.manifestGet(gameId);
             return manifest ? manifest.assets.filter((a) => a.kind === 'model').map((a) => a.name) : null;
@@ -512,7 +514,7 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
       const read = unwrapLevel(await readLevelForTool(deps.service, found.gameId, scene));
       const { manifest } = await deps.service.manifestGet(found.gameId);
       const modelAssets = manifest ? manifest.assets.filter((a) => a.kind === 'model').map((a) => a.name) : null;
-      const issues = validateLevel(read.level, { entityTypes: levelEntityTypes(read.level), modelAssets });
+      const issues = validateLevel(read.level, levelValidateContext(manifest, read.level, modelAssets, levelEntityTypes(read.level)));
       const counts = { error: 0, warning: 0, info: 0 };
       for (const issue of issues) counts[issue.severity]++;
       return { source: read.source, counts, issues };
