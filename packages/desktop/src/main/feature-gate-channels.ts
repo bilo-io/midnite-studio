@@ -89,7 +89,7 @@ export const FEATURE_GATE_CHANNELS: Partial<Record<FeatureToggleId, readonly str
  * of the Sessions view and nothing else reads it, so switching Sessions off refuses it like any feature's.
  */
 export const FEATURE_GATE_OWNED_CHANNELS: Partial<Record<FeatureToggleId, readonly string[]>> = {
-  sessions: [CHANNELS.runsList, CHANNELS.runsGet],
+  sessions: [CHANNELS.runsList, CHANNELS.runsGet, CHANNELS.runsFootprint],
 };
 
 /**

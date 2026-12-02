@@ -66,6 +66,7 @@ describe('feature gate (Phase 135 Theme E)', () => {
     applyDisabledFeatures(['sessions']);
     expect(channelFeatureOff(CHANNELS.runsList)).toBe('sessions');
     expect(channelFeatureOff(CHANNELS.runsGet)).toBe('sessions');
+    expect(channelFeatureOff(CHANNELS.runsFootprint)).toBe('sessions');
     expect(channelFeatureOff('terminal:list')).toBeUndefined();
     applyDisabledFeatures([]);
   });

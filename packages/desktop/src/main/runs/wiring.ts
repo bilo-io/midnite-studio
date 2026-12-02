@@ -1,9 +1,10 @@
 import { createCouncilsRunsStore } from '@midnite/studio-feature-councils/main';
 import { createWorkflowRunsStore } from '@midnite/studio-feature-workflows/main';
-import { readLog } from '@midnite/studio-git-engine';
-import { EVENT_CHANNELS } from '@midnite/studio-shared';
+import { readCommitDetail, readLog } from '@midnite/studio-git-engine';
+import { EVENT_CHANNELS, KNOWLEDGE_GRAPH_MISSING_MESSAGE } from '@midnite/studio-shared';
 
 import { registerRunsHandlers } from '../ipc/runs-handlers';
+import { loadAgentGraph } from '../knowledge/agent-graph';
 import { listLoopRuns, onLoopRunsChanged } from '../loop-runs';
 import { repoEntries } from '../repo-registry';
 import { listSessionIds } from '../terminal-service';
@@ -25,18 +26,26 @@ export function wireRuns(deps: {
 }): RunsChangeFeed {
   const councils = createCouncilsRunsStore(deps.userData);
   const workflows = createWorkflowRunsStore(deps.userData);
-  registerRunsHandlers(
-    createRunsService({
-      loopRuns: listLoopRuns,
-      councilRuns: () => councils.load(),
-      workflowRuns: () => workflows.load(),
-      closedSessions: () => deps.sessionHistory.list(),
-      openSessionIds: listSessionIds,
-      repos: async () => repoEntries(),
-      readLog: (repoPath, { since, until }) =>
-        readLog(repoPath, { all: true, since: since.toISOString(), until: until.toISOString() }),
-    }),
-  );
+  const service = createRunsService({
+    loopRuns: listLoopRuns,
+    councilRuns: () => councils.load(),
+    workflowRuns: () => workflows.load(),
+    closedSessions: () => deps.sessionHistory.list(),
+    openSessionIds: listSessionIds,
+    repos: async () => repoEntries(),
+    readLog: (repoPath, { since, until }) =>
+      readLog(repoPath, { all: true, since: since.toISOString(), until: until.toISOString() }),
+  });
+  registerRunsHandlers(service, {
+    repos: async () => repoEntries(),
+    // The numstat file list the commit inspector shows; a merge counts against its first parent.
+    changedPaths: async (repoPath, sha) => (await readCommitDetail(repoPath, sha))?.files.map((f) => f.path) ?? [],
+    graph: async (repoPath) => {
+      const loaded = await loadAgentGraph(repoPath);
+      if (loaded.ok) return { ok: true, index: loaded.index };
+      return { ok: false, message: loaded.kind === 'absent' ? KNOWLEDGE_GRAPH_MISSING_MESSAGE : loaded.message };
+    },
+  });
   const feed = createRunsChangeFeed({
     directory: deps.userData,
     files: WATCHED_LEDGERS,

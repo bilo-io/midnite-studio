@@ -1074,6 +1074,7 @@ const bridge: Pick<
   runs: {
     list: (req) => call(CHANNELS.runsList, req),
     get: (req) => call(CHANNELS.runsGet, req),
+    footprint: (req) => call(CHANNELS.runsFootprint, req),
     onChanged: (handler) => subscribe(EVENT_CHANNELS.runsChanged, handler),
   },
   loopDriver: {
