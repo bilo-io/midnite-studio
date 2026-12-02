@@ -1047,7 +1047,7 @@ export type MockFixtures = {
   mcpTrust?: McpServerStatus[];
   /** In-flight tool-approval requests (Phase 121 Theme B). */
   toolApprovals?: ToolApprovalRequest[];
-  mcp?: { enabled?: boolean; allowUi?: boolean; allowGateDecide?: boolean; allowModels?: boolean; allowGames?: boolean; allowTerrains?: boolean; allowSprites?: boolean; allowMaps?: boolean; allowMusic?: boolean; allowCompanionSettings?: boolean };
+  mcp?: { enabled?: boolean; allowUi?: boolean; allowGateDecide?: boolean; allowModels?: boolean; allowGames?: boolean; allowTerrains?: boolean; allowSprites?: boolean; allowMaps?: boolean; allowMusic?: boolean; allowCompanionSettings?: boolean; allowSettings?: boolean };
   /**
    * Phase 33 Theme G — the Tests view's discovered suites, trust grants and
    * canned run result. This field existed in `mock-bridge.ts`'s own reads
@@ -6404,6 +6404,7 @@ export function buildMockBridge(data: MockFixtures) {
         allowMaps: mcpAllowMaps,
         allowMusic: mcpAllowMusic,
         allowCompanionSettings: mcpAllowCompanionSettings,
+        allowSettings: mcpAllowSettings,
       }),
       set: async (req: {
         enabled?: boolean;
@@ -6416,6 +6417,7 @@ export function buildMockBridge(data: MockFixtures) {
         allowMaps?: boolean;
         allowMusic?: boolean;
         allowCompanionSettings?: boolean;
+        allowSettings?: boolean;
       }) => {
         if (req.enabled !== undefined) mcpEnabled = req.enabled;
         if (req.allowUi !== undefined) mcpAllowUi = req.allowUi;
@@ -6427,6 +6429,7 @@ export function buildMockBridge(data: MockFixtures) {
         if (req.allowMaps !== undefined) mcpAllowMaps = req.allowMaps;
         if (req.allowMusic !== undefined) mcpAllowMusic = req.allowMusic;
         if (req.allowCompanionSettings !== undefined) mcpAllowCompanionSettings = req.allowCompanionSettings;
+        if (req.allowSettings !== undefined) mcpAllowSettings = req.allowSettings;
         return {
           enabled: mcpEnabled,
           running: mcpEnabled,
@@ -6444,6 +6447,7 @@ export function buildMockBridge(data: MockFixtures) {
           allowMaps: mcpAllowMaps,
           allowMusic: mcpAllowMusic,
           allowCompanionSettings: mcpAllowCompanionSettings,
+          allowSettings: mcpAllowSettings,
         };
       },
       calls: async () => ({
@@ -6714,6 +6718,9 @@ export function buildMockBridge(data: MockFixtures) {
   // Phase 109 Theme D's tenth switch — gates every companion_* tool, reads included.
   // eslint-disable-next-line no-var
   var mcpAllowCompanionSettings = data.mcp?.allowCompanionSettings ?? false;
+  // Phase 114 Theme E's eleventh switch — gates every settings_* tool, reads included.
+  // eslint-disable-next-line no-var
+  var mcpAllowSettings = data.mcp?.allowSettings ?? false;
   // Phase 101 Theme H: whether Midnite is registered in Antigravity's MCP config (Settings ▸ MCP).
   // eslint-disable-next-line no-var
   var musicAgyRegistered = false;

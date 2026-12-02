@@ -77,6 +77,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
         allowMaps: false,
         allowMusic: false,
         allowCompanionSettings: false,
+        allowSettings: false,
       },
   });
 
@@ -173,6 +174,15 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
     onSettled: () => void client.invalidateQueries({ queryKey: MCP_STATUS_KEY }),
   });
 
+  /**
+   * Phase 114 Theme E's eleventh switch — whether any `settings_*` tool answers, reads included. Off by
+   * default and independent of the companion switch above (Decision 6), so neither widens the other.
+   */
+  const setAllowSettings = useMutation({
+    mutationFn: async (next: boolean) => bridge()?.mcp.set({ allowSettings: next }),
+    onSettled: () => void client.invalidateQueries({ queryKey: MCP_STATUS_KEY }),
+  });
+
   const agy = useQuery({
     queryKey: AGY_STATUS_KEY,
     queryFn: async () => {
@@ -211,6 +221,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
   const allowMaps = status.data?.allowMaps ?? false;
   const allowMusic = status.data?.allowMusic ?? false;
   const allowCompanionSettings = status.data?.allowCompanionSettings ?? false;
+  const allowSettings = status.data?.allowSettings ?? false;
   const shimCommand = status.data?.shimPath ? `claude mcp add midnite -- node ${status.data.shimPath}` : null;
 
   return (
@@ -531,6 +542,25 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
             {setAllowCompanionSettings.data?.error && (
               <div className="text-xs text-destructive">{setAllowCompanionSettings.data.error}</div>
             )}
+          </div>
+        </SettingsAccordion>
+      )}
+
+      {serverAvailable && (
+        <SettingsAccordion title="Let agents change app settings" icon={<LuServer className="h-4 w-4" />}>
+          <div className="flex flex-col gap-4 p-3">
+            <SettingsSwitchRow
+              id="mcp-allow-settings"
+              label="Let agents change app settings"
+              description="An eleventh switch — off by default, and disabled until the master switch is on. It gates reads too: settings_list, settings_get, settings_set and settings_reset all refuse while it is off, and turning on the companion switch above does not turn this on. Every change shows its control first (when agents may steer the UI), says “Your agent changed …”, and can be undone for a minute. A setting that changes what the app installs, reads or reaches waits up to 30 seconds for you to allow it. Secrets, the screen lock, permissions and every switch on this page stay yours alone."
+              on={allowSettings}
+              onToggle={(_id, next) => setAllowSettings.mutate(next)}
+              testId="mcp-allow-settings"
+              disabled={!enabled}
+              title={!enabled ? 'Enable the MCP server first.' : undefined}
+            />
+
+            {setAllowSettings.data?.error && <div className="text-xs text-destructive">{setAllowSettings.data.error}</div>}
           </div>
         </SettingsAccordion>
       )}
