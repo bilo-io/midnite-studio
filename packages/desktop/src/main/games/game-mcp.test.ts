@@ -283,7 +283,7 @@ describe('game_* over the global MCP dispatcher', () => {
 
   it('J2: game_level_environment reads with the switch off and refuses a set', async () => {
     const level = { type: 'map', orientation: 'orthogonal', infinite: false, width: 2, height: 2, tilewidth: 16, tileheight: 16, layers: [], tilesets: [], properties: [{ name: 'midnite.timeOfDay', type: 'float', value: 18 }] };
-    const get = vi.fn(async () => ({ ok: true as const, value: { level, issues: [], sha: null } }));
+    const get = vi.fn(async () => ({ ok: true as const, value: { level, issues: [], images: [], sha: null } }));
     setup(fakeWebContents(), { levels: { get } });
     expect(await dispatchMcpCall('game_level_environment', { game: 'gabc', scene: 'level' })).toMatchObject({ ok: true, value: { environment: { timeOfDay: 18, weather: 'auto' }, source: 'file' } });
     expect(await dispatchMcpCall('game_level_environment', { game: 'gabc', scene: 'level', set: { timeOfDay: 6 } })).toEqual({ ok: false, kind: 'refused', message: GAMES_OFF_MESSAGE });

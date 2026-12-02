@@ -36,7 +36,7 @@ describe('map op (Phase 144 J)', () => {
   });
 
   it('validates each property against the environment ranges', () => {
-    for (const set of [
+    const bad: Array<Record<string, string | number | boolean>> = [
       { 'midnite.sky': 'plaid' },
       { 'midnite.post': 'noir' },
       { 'midnite.sunAzimuth': 361 },
@@ -48,10 +48,12 @@ describe('map op (Phase 144 J)', () => {
       { 'midnite.floorHeight': 0 },
       { 'midnite.streamRadius': 0 },
       { 'midnite.streamHysteresis': -1 },
-    ]) {
+    ];
+    for (const set of bad) {
       expect(message([{ op: 'map', set }]), JSON.stringify(set)).not.toBeNull();
     }
-    for (const set of [{ 'midnite.sunElevation': -10 }, { 'midnite.sunAzimuth': 360 }, { 'midnite.timeOfDay': 0 }, { 'midnite.streamRadius': 40, 'midnite.streamHysteresis': 0 }, { 'midnite.floorHeight': 4 }]) {
+    const good: Array<Record<string, string | number | boolean>> = [{ 'midnite.sunElevation': -10 }, { 'midnite.sunAzimuth': 360 }, { 'midnite.timeOfDay': 0 }, { 'midnite.streamRadius': 40, 'midnite.streamHysteresis': 0 }, { 'midnite.floorHeight': 4 }];
+    for (const set of good) {
       expect(message([{ op: 'map', set }]), JSON.stringify(set)).toBeNull();
     }
   });
