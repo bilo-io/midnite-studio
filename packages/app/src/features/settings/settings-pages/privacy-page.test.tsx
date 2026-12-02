@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PRIVACY_SWITCHES } from '@midnite/studio-shared';
 import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
 import { openExternal } from '../../../services/queries';
 import { useUiStore } from '../../../store/ui-store';
@@ -82,7 +83,7 @@ describe('PrivacyPage automatic network (Phase 115 Theme A)', () => {
   it('generates one switch per automatic registry switch, on by default', () => {
     renderPage();
     expect((screen.getByRole('switch', { name: 'Market prices, FX and finance news' }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByRole('switch', { name: 'Guard vulnerability feeds (OSV, CISA KEV, NVD, npm, PyPI, URLhaus)' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('switch', { name: PRIVACY_SWITCHES['guard-feeds'] }) as HTMLInputElement).checked).toBe(true);
   });
 
   it('stores a per-host switch without touching the master', () => {
