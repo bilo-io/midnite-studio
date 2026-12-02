@@ -81,6 +81,10 @@ export const gameTilesAutotile = async (input: McpToolInput<'game_tiles_autotile
   allowed();
   return tools().game_tiles_autotile(input);
 };
+export const gameLevelEnvironment = async (input: McpToolInput<'game_level_environment'>): Promise<McpToolOutput<'game_level_environment'>> => {
+  if (input.set) allowed();
+  return tools().game_level_environment(input);
+};
 export const gameLevelGet = async (input: McpToolInput<'game_level_get'>): Promise<McpToolOutput<'game_level_get'>> =>
   tools().game_level_get(input);
 export const gameLevelSet = async (input: McpToolInput<'game_level_set'>): Promise<McpToolOutput<'game_level_set'>> => {

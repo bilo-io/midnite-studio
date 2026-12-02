@@ -58,6 +58,7 @@ export function defaultLevelWriteLabel(ops: readonly LevelOp[]): string {
   const kinds = new Set(ops.map((op) => op.op));
   const n = ops.length;
   if (kinds.size === 1 && kinds.has('place-prefab')) return `Place ${plural(n, 'prefab')}`;
+  if (kinds.size === 1 && kinds.has('map')) return 'Edit map properties';
   if (kinds.size === 1 && kinds.has('tile-fill')) return 'Fill tiles';
   if (kinds.size === 1 && kinds.has('tile-autotile')) return 'Paint terrain';
   if ([...kinds].every((k) => k === 'tiles' || k === 'tile-paint')) return 'Paint tiles';

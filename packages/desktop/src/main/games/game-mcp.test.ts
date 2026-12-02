@@ -256,6 +256,7 @@ describe('game_* over the global MCP dispatcher', () => {
       ['game_tiles_paint', { game: 'gabc', scene: 'level', layer: 'ground', cells: [{ x: 0, y: 0, tile: 1 }] }],
       ['game_tiles_fill', { game: 'gabc', scene: 'level', layer: 'ground', at: { x: 0, y: 0 }, tile: 1 }],
       ['game_tiles_autotile', { game: 'gabc', scene: 'level', layer: 'ground', wangset: 'w', color: 'c', cells: [{ x: 0, y: 0 }] }],
+      ['game_level_environment', { game: 'gabc', scene: 'level', set: { timeOfDay: 18 } }],
       ['game_level_pins', { game: 'gabc', scene: 'level', add: [{ x: 1, y: 2, text: 'look here' }] }],
       ['game_level_scatter', { game: 'gabc', scene: 'level', area: { cx: 50, cy: 50, radius: 40 }, options: { sources: [{ kind: 'type', type: 'crate' }], radius: 40, density: 1, spacing: 8, seed: 1 } }],
     ] as const) {
@@ -278,6 +279,14 @@ describe('game_* over the global MCP dispatcher', () => {
     setup(fakeWebContents(), { levels: { notes } });
     expect(await dispatchMcpCall('game_level_pins', { game: 'gabc', scene: 'level' })).toMatchObject({ ok: true, value: { pins: [] } });
     expect(await dispatchMcpCall('game_level_pins', { game: 'gabc', scene: 'level', add: [{ x: 1, y: 2, text: 'x' }] })).toEqual({ ok: false, kind: 'refused', message: GAMES_OFF_MESSAGE });
+  });
+
+  it('J2: game_level_environment reads with the switch off and refuses a set', async () => {
+    const level = { type: 'map', orientation: 'orthogonal', infinite: false, width: 2, height: 2, tilewidth: 16, tileheight: 16, layers: [], tilesets: [], properties: [{ name: 'midnite.timeOfDay', type: 'float', value: 18 }] };
+    const get = vi.fn(async () => ({ ok: true as const, value: { level, issues: [], sha: null } }));
+    setup(fakeWebContents(), { levels: { get } });
+    expect(await dispatchMcpCall('game_level_environment', { game: 'gabc', scene: 'level' })).toMatchObject({ ok: true, value: { environment: { timeOfDay: 18, weather: 'auto' }, source: 'file' } });
+    expect(await dispatchMcpCall('game_level_environment', { game: 'gabc', scene: 'level', set: { timeOfDay: 6 } })).toEqual({ ok: false, kind: 'refused', message: GAMES_OFF_MESSAGE });
   });
 
   it('runs, reloads and stops with the switch on, and opens through the window event', async () => {
