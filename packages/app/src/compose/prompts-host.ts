@@ -8,6 +8,7 @@ import {
   type ComparisonTarget,
   type PromptsHost,
   type TargetRunner,
+  type TokenizerClient,
 } from '@midnite/studio-feature-prompts/renderer';
 import { bridge, useToastStore } from '@midnite/studio-frame';
 import { DiffView } from '@midnite/studio-frame/diff';
