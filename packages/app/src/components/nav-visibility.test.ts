@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COMMAND_NAV_VIEW,
   isNavViewVisible,
+  isOptimizerGatedOff,
   navCommandDisabledReason,
   RAIL_VIEW_IDS,
 } from './nav-visibility';
@@ -41,5 +42,21 @@ describe('navCommandDisabledReason', () => {
 
   it('returns undefined when the destination is visible', () => {
     expect(navCommandDisabledReason({}, 'view.graph')).toBeUndefined();
+  });
+});
+
+// Twins of the deleted e2e `optimizer.spec.ts` feature-gate tests (Phase 82 Theme C wave 7).
+describe('isOptimizerGatedOff', () => {
+  it('gates only the optimizer view, and only while the setting is off', () => {
+    expect(isOptimizerGatedOff('optimizer', false)).toBe(true);
+    expect(isOptimizerGatedOff('optimizer', true)).toBe(false);
+    expect(isOptimizerGatedOff('graph', false)).toBe(false);
+  });
+
+  it('drops the Optimizer rail row with the setting off and keeps it once switched on', () => {
+    const rail = (enabled: boolean) =>
+      RAIL_VIEW_IDS.filter((view) => !isOptimizerGatedOff(view, enabled));
+    expect(rail(false)).not.toContain('optimizer');
+    expect(rail(true)).toContain('optimizer');
   });
 });

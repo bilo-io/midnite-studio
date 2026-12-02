@@ -8,6 +8,7 @@ import { useBrowserStore } from '@midnite/studio-feature-browser/renderer/store'
 import { useReviewsStore } from '../../../store/reviews-store';
 import { useUiStore } from '../../../store/ui-store';
 import { ActionsView } from '@midnite/studio-feature-forge/renderer/testing';
+import { ActionsSection } from '../../../features/repos/forge-sections';
 
 /**
  * Migrated from `e2e/actions-view.spec.ts` (Phase 82 Theme C, wave 3) — the
@@ -22,13 +23,8 @@ import { ActionsView } from '@midnite/studio-feature-forge/renderer/testing';
  * `search-view`) — so no `beforeAll(async () => import(...))` warm-up is
  * needed here, unlike `commit-detail`/`diff-view`'s `CommitMessage` chunk.
  *
- * **2 of the original 15 stay in Playwright**, and for the same reason in
- * both cases: they are not about `ActionsView` at all, they are about the
- * *sidebar's* `ActionsSection` row (`forge-sections.tsx`) selecting a repo and
- * a run and then switching the active view — a genuine cross-component flow
- * (category C), not a jsdom-portable unit of this view. "a sidebar run row
- * opens the view rather than a Changes tab" and "the run row opens the view
- * on the run it names" both stay in `e2e/actions-view.spec.ts` unchanged.
+ * The other 2 moved in wave 7 (bottom of this file): the sidebar's `ActionsSection` row is mounted beside
+ * `ActionsView`, so a row click really selects the repo and run and the view lands on that run.
  */
 
 const MAIN = '/tmp/midnite-studio';
@@ -480,3 +476,39 @@ describe('ActionsView, assembled through the real bridge', () => {
   });
 });
 
+
+// Twins of the two e2e tests deleted from `actions-view.spec.ts` (Phase 82 Theme C wave 7).
+describe('the sidebar run row opens the view', () => {
+  /** The sidebar section beside the view the row switches to, as `app.tsx` lays them out. */
+  function SidebarAndView() {
+    const activeView = useUiStore((s) => s.activeView);
+    return (
+      <>
+        <ActionsSection repoId="repo-1" index={0} depth={1} />
+        {activeView === 'actions' ? <ActionsView /> : null}
+      </>
+    );
+  }
+
+  it('lands on the view, not a Changes tab, showing the run the row names', async () => {
+    renderView(<SidebarAndView />, {
+      fixtures: base,
+      uiState: { selectedRepoId: null, activeView: 'graph' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    // The row itself, not the chevron beside it: the chevron peeks at the jobs in place.
+    fireEvent.click(await screen.findByRole('button', { name: /^Passed Release/ }));
+
+    // The repository is selected first, because the view follows `selectedRepoId`, not the row.
+    expect(useUiStore.getState().selectedRepoId).toBe('repo-1');
+    expect(useUiStore.getState().activeView).toBe('actions');
+    await screen.findByRole('list', { name: 'Workflow runs' });
+    expect(within(detail()).getByRole('heading', { level: 3 }).textContent).toContain('Release');
+    expect(
+      within(runList()).getByRole('button', { name: /#12 / }).getAttribute('aria-current'),
+    ).toBe('true');
+    // Phase 17 opened a workbench tab here; two places rendering one run differently is one too many.
+    expect(screen.queryByRole('tab', { name: /Release/ })).toBeNull();
+  });
+});
