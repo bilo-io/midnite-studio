@@ -161,6 +161,8 @@ describe('hosted client — guards', () => {
     };
     const big = fakeServer({ ...base, 'GET https://assets.meshy.ai/m.glb': () => new Response(GLB, { headers: { 'content-length': '999999' } }) });
     await expect(client(big.fetch, { maxBytes: 100 }).run({ provider: 'meshy', prompt: '', image: PNG }, { signal: signal() })).rejects.toMatchObject({ kind: 'oversize' });
+    const unlabelled = fakeServer({ ...base, 'GET https://assets.meshy.ai/m.glb': () => new Response(new Uint8Array(500)) });
+    await expect(client(unlabelled.fetch, { maxBytes: 100 }).run({ provider: 'meshy', prompt: '', image: PNG }, { signal: signal() })).rejects.toMatchObject({ kind: 'oversize' });
     const html = fakeServer({ ...base, 'GET https://assets.meshy.ai/m.glb': () => new Response('<html>nope</html>') });
     await expect(client(html.fetch).run({ provider: 'meshy', prompt: '', image: PNG }, { signal: signal() })).rejects.toMatchObject({ kind: 'bad-response' });
   });

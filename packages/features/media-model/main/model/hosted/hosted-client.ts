@@ -115,6 +115,30 @@ const TripoTask = z
 /** A provider task's state, normalised. */
 type TaskState = { done: false; fraction?: number } | { done: true; ok: true; url: string } | { done: true; ok: false; message: string };
 
+/** The body, stopped as soon as it passes `maxBytes` — a missing or lying `content-length` cannot make it read more. */
+async function readCapped(response: Response, maxBytes: number): Promise<Uint8Array> {
+  const oversize = () => new HostedModelError('oversize', 'The model is larger than the library accepts.');
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const all = new Uint8Array(await response.arrayBuffer());
+    if (all.byteLength > maxBytes) throw oversize();
+    return all;
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw oversize();
+    }
+    chunks.push(value);
+  }
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
 export function createHostedClient(deps: HostedClientDeps): HostedClient {
   // Through the egress registry (`media-model`'s Meshy and Tripo entries), like every other main-side request.
   const doFetch = deps.fetch ?? guardedFetchFor('media-model');
@@ -251,8 +275,7 @@ export function createHostedClient(deps: HostedClientDeps): HostedClient {
     if (!response.ok) throw new HostedModelError('failed', `The download failed (${response.status}).`);
     const declared = Number(response.headers.get('content-length'));
     if (Number.isFinite(declared) && declared > maxBytes) throw new HostedModelError('oversize', 'The model is larger than the library accepts.');
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > maxBytes) throw new HostedModelError('oversize', 'The model is larger than the library accepts.');
+    const bytes = await readCapped(response, maxBytes);
     // glTF binary starts with the ASCII magic `glTF`.
     if (bytes.byteLength < 12 || bytes[0] !== 0x67 || bytes[1] !== 0x6c || bytes[2] !== 0x54 || bytes[3] !== 0x46) {
       throw new HostedModelError('bad-response', `${label} did not send a .glb.`);
