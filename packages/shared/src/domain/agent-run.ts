@@ -149,7 +149,7 @@ export interface SkillOutcomeTally {
  * checked, which is a different fact from having been checked and found
  * `unavailable`.
  */
-export function skillOutcomeTally(runs: readonly AgentRun[]): Map<AgentCommandId, SkillOutcomeTally> {
+export function skillOutcomeTally(runs: readonly Pick<AgentRun, 'skillId' | 'verdict'>[]): Map<AgentCommandId, SkillOutcomeTally> {
   const tally = new Map<AgentCommandId, SkillOutcomeTally>();
   for (const run of runs) {
     if (!run.skillId) continue;
