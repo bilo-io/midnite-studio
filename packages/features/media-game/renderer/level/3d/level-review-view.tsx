@@ -7,6 +7,10 @@ import { Group } from 'three';
 import { OVERLAY_COLOUR } from '@midnite/studio-shared';
 
 import { themeColour } from '../level-plan-draw';
+
+// The scene is always dark, whatever the app theme (the primary token is near-black in the light one): the pins and the ruler take colours that read on it.
+const PIN_COLOUR = '#f472b6';
+const RULER_COLOUR = '#f8fafc';
 import { pinScale, rulerPath, type DiffArrow3d, type DiffBox3d, type Pin3d } from './level-review';
 
 const none = () => null;
@@ -97,11 +101,10 @@ function Arrow({ arrow, colour }: { arrow: DiffArrow3d; colour: string }) {
 export function PinsView({ pins }: { pins: readonly Pin3d[] }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => invalidate(), [pins, invalidate]);
-  const colour = themeColour('primary', '#6366f1');
   return (
     <group name="level-pins">
       {pins.map((p) => (
-        <PinMarker key={p.id} pin={p} colour={colour} />
+        <PinMarker key={p.id} pin={p} colour={PIN_COLOUR} />
       ))}
     </group>
   );
@@ -133,7 +136,7 @@ function PinMarker({ pin, colour }: { pin: Pin3d; colour: string }) {
 export function RulerView({ a, b, label, heightAt }: { a: [number, number, number]; b: [number, number, number]; label: string; heightAt: (x: number, z: number) => number }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => invalidate(), [a, b, label, invalidate]);
-  const colour = themeColour('primary', '#6366f1');
+  const colour = RULER_COLOUR;
   const path = useMemo(() => rulerPath(a, b, heightAt), [a, b, heightAt]);
   const mid = path[Math.floor(path.length / 2)]!;
   return (

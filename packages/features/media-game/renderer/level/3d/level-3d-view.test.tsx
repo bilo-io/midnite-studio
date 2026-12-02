@@ -121,6 +121,7 @@ describe('Level3dView review layers (Phase 145 Themes C, D, E, F)', () => {
   });
 
   it('E shows the minimap over the scene and drops it with the toggle', () => {
+    useLevelViewStore.setState({ minimap: true });
     mount();
     expect(screen.getByTestId('level-minimap')).toBeTruthy();
     cleanup();
@@ -130,6 +131,7 @@ describe('Level3dView review layers (Phase 145 Themes C, D, E, F)', () => {
   });
 
   it('E follows the camera with a footprint once the scene reports its pose', () => {
+    useLevelViewStore.setState({ minimap: true });
     mount();
     expect(typeof scene.props?.onPose).toBe('function');
   });
@@ -153,6 +155,7 @@ describe('Level3dView review layers (Phase 145 Themes C, D, E, F)', () => {
   });
 
   it('G the 3D view with its minimap, a measure tool and the review layers passes the structural a11y rules', () => {
+    useLevelViewStore.setState({ minimap: true });
     mount({ tool: 'measure', ruler: { from: { x: 0, y: 0 }, to: { x: 64, y: 0 } }, review: { diff: [{ kind: 'moved', id: 1, label: 'crate', x: 64, y: 64, from: { x: 32, y: 32 } }], pins: [{ id: 'p', at: { x: 0, y: 0 }, resolved: false }] } });
     expect(screen.getByLabelText(/Minimap/)).toBeTruthy();
     expect(formatViolations(checkA11y())).toBe('');
@@ -160,6 +163,7 @@ describe('Level3dView review layers (Phase 145 Themes C, D, E, F)', () => {
 
   it('F the minimap is not a tool surface: pressing it with a drawing tool does not start a gesture', () => {
     const onPathPoint = vi.fn();
+    useLevelViewStore.setState({ minimap: true });
     mount({ tool: 'path', objectLayerId: 1, onPathPoint });
     act(() => void screen.getByTestId('level-minimap').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 4, clientY: 4 })));
     window.dispatchEvent(new MouseEvent('pointerup', { clientX: 4, clientY: 4 }));
