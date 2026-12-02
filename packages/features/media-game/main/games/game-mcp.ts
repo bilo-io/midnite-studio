@@ -134,7 +134,10 @@ export type GameMcpTools = {
     | 'game_terrain_height'
     | 'game_level_history'
     | 'game_level_diff'
-    | 'game_level_pins']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
+    | 'game_level_pins'
+    | 'game_tiles_paint'
+    | 'game_tiles_fill'
+    | 'game_tiles_autotile']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
 };
 
 export { GAME_STATE_TIMEOUT_MS } from './game-state';
@@ -248,6 +251,20 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
     const parsed = schema.safeParse(answer.value.value);
     if (!parsed.success) throw new McpToolError('error', 'The level editor answered something this build cannot read.');
     return parsed.data;
+  };
+
+  /**
+   * The `game_tiles_*` write path (Phase 143 Theme J): the tool's input becomes one tile op and is applied through the
+   * same path as `game_entity_*`. The op carries the intent (paint, fill, autotile) and is compiled where it lands — the
+   * open editor's live state, or the file inside the write queue — so it never writes cells computed from an older read.
+   */
+  const writeTiles = async (
+    input: { game: string; scene: string; label?: string | undefined; save?: boolean | undefined },
+    op: LevelOp,
+    label: string,
+  ): Promise<McpToolOutput<'game_tiles_paint'>> => {
+    const written = await writeEntityOps({ game: input.game, scene: input.scene, unit: 'px', label: input.label ?? label, save: input.save, select: false }, [op]);
+    return { ...written, tilesChanged: written.tilesChanged ?? 0 };
   };
 
   const playtests = (): Playtests => {
@@ -648,6 +665,29 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
       }
       const written = await writeEntityOps({ game: found.gameId, scene, unit: 'px', label: label ?? `Scatter ${ops.length} objects`, save, select }, ops);
       return { ...written, points, capped };
+    },
+
+    async game_tiles_paint(input) {
+      const { layer, cells, tileset } = input;
+      return writeTiles(input, { op: 'tile-paint', layer, cells, ...(tileset === undefined ? {} : { tileset }) }, 'Paint tiles');
+    },
+
+    async game_tiles_fill(input) {
+      const { layer, at, tile, flipX, flipY, rotate, tileset, mode } = input;
+      return writeTiles(
+        input,
+        { op: 'tile-fill', layer, at, tile, mode, ...(flipX === undefined ? {} : { flipX }), ...(flipY === undefined ? {} : { flipY }), ...(rotate === undefined ? {} : { rotate }), ...(tileset === undefined ? {} : { tileset }) },
+        'Fill tiles',
+      );
+    },
+
+    async game_tiles_autotile(input) {
+      const { layer, tileset, wangset, color, cells, rect } = input;
+      return writeTiles(
+        input,
+        { op: 'tile-autotile', layer, wangset, color, ...(tileset === undefined ? {} : { tileset }), ...(cells === undefined ? {} : { cells }), ...(rect === undefined ? {} : { rect }) },
+        'Paint terrain',
+      );
     },
 
     async game_terrain_height({ game, scene, points, normals }) {
