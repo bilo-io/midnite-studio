@@ -38,6 +38,7 @@ Midnite pulls these images on the user's machine at the user's request; the app 
 | `~/Midnite/Git/forge/{data,repos,db}` | The forge's data (0700), mounted into the container. No `app.ini` is written on the host. |
 | `~/Midnite/Git/forge/runner` | The runner's registration state. |
 | `~/Midnite/Git/forge/runner/{config.yaml,egress/squid.conf}` | With the runner sandbox on: the runner's job config and the egress proxy's allowlist, regenerated at every runner start (Theme E). |
+| `~/Midnite/Git/artifacts/<run>/` | A run's downloaded artefacts (Theme E): each zip unextracted as `<id>-<name>.zip`, quarantined, with `manifest.json` (SHA-256 per file). Follows the storage root. |
 | `~/Midnite/Git/forge/runner/executor-certs` | The job executor's TLS certificates; only `client/` is mounted, read-only, into the runner. |
 | Runtime vault, `forge-host` namespace | Forgejo's `SECRET_KEY`, internal token and JWT secret. Generated once; a locked or unavailable vault stops the start rather than minting replacements. |
 | Runtime vault, `forge-accounts` namespace | The local forge's API token, keyed like every other forge account. |
@@ -80,11 +81,11 @@ On Docker or Colima the runner is three containers on one internal network (`mid
 |---|---|
 | No runtime socket | No socket is mounted into the runner or any job. Jobs get `docker_host: "-"`, so the executor's API is not handed to them either. |
 | Ephemeral, minimal jobs | A fresh container per job from a digest-pinned `catthehacker/ubuntu` image. The labels are set in `config.yaml`, so a runner registered before Theme E gets the pinned images too. No volumes (`valid_volumes: []`), not privileged, `--cap-drop=ALL`, `--security-opt=no-new-privileges`. The checkout is cloned inside the job container, so no host folder is mounted. |
-| Egress allowlist | Default deny, enforced at the network: a job's only way out is the proxy, which never reverse-resolves an IP-literal request (`dstdomain -n`). The default list is npm, Yarn, GitHub (clones, actions, release assets), the Go proxy, PyPI, Forgejo's action mirror and Docker Hub, which the executor pulls job images through. A request to any other host gets a 403, and the proxy's log (`docker logs midnite-runner-egress`) names the host. |
+| Egress allowlist | Default deny, enforced at the network: a job's only way out is the proxy, which never reverse-resolves an IP-literal request (`dstdomain -n`). The default list is npm, Yarn, GitHub (clones, actions, release assets), the Go proxy, PyPI, Forgejo's action mirror and Docker Hub, which the executor pulls job images through. A request to any other host gets a 403, and the proxy's log (`docker logs midnite-runner-egress`) names the host. Extra hosts are added per repo under the sandbox switch (Settings ▸ Midnite Git ▸ Actions runner), stored as `runnerEgress` in the settings file. An entry is a host name, or `.domain` for a domain and its subdomains. IP addresses, `*`, ports and schemes are refused by the editor, by the settings schema on save, and again by the supervisor before it writes `squid.conf`, so no entry can add syntax to it. |
 | Tokens | A job sees Forgejo's per-job token and nothing else. The runner config carries no credential. Vault secrets reach a job only through Forgejo's own per-repo secrets, which the user sets. |
 | Caps | 2 cores, 4 GB, 4,096 processes and 60 minutes per job, and one job at a time (`capacity: 1`). The runner kills a job over its time cap and logs the reason. The executor is capped too (the job's CPU, 512 MB above its memory, twice its process limit), and that is the hard ceiling for everything a job starts, `services:` included. |
 | Logs | Every runner log line goes through `redactRecord` before it is stored or shown. |
-| Artefacts | `quarantineRunArtifacts` puts `com.apple.quarantine` on each file and writes a SHA-256 `manifest.json` beside them, the same treatment Phase 117 D gives a browser download. |
+| Artefacts | The runner supervisor's `downloadArtifacts(owner, repo, run)` lists a run's artefacts on the forge, saves each zip unextracted in `~/Midnite/Git/artifacts/<run>/`, then `quarantineRunArtifacts` puts `com.apple.quarantine` on each file and writes a SHA-256 `manifest.json`, the same treatment Phase 117 D gives a browser download. A workflow names its artefacts, so a name never becomes a path: each file is `<id>-<name>.zip` with anything outside `[A-Za-z0-9._-]` replaced. 1 GiB per artefact. A redirect is followed once, to the forge's own origin, without the token. |
 
 What it does **not** give, stated plainly:
 
@@ -93,7 +94,8 @@ What it does **not** give, stated plainly:
 - **No disk cap.** Docker on a macOS VM has no per-container disk quota, so a job can fill the executor's volume. The intended cap is recorded and reported as not enforceable.
 - **A workflow's own `container.options` may override the per-job flags** (`--cap-drop`, `--memory` and so on). That is untested against forgejo-runner 13. The executor's caps and network still hold, because they sit outside the job.
 - **`--cap-drop=ALL` can break steps.** A step that changes file ownership as root (some `tar` extractions, `apt-get` through `sudo`) fails without `CHOWN`/`SETUID`. That is the cost of the default. The workaround is to fix the step, not to widen the sandbox.
-- **The allowlist is per runner, not yet per repo**, and it is not yet editable in the app. The supervisor reads it at each start (`sandbox` option), with the default list when unset.
+- **Per-repo hosts are open to every repo's jobs.** The proxy sees every job as the executor's one address, so it cannot apply one repo's list to that repo alone. It enforces the default list plus every repo's hosts together. Each entry still records which repo needs which host, and removing the entry closes the host. True per-repo isolation needs a proxy per repo, or a proxy credential per job.
+- **Artefact download has no button yet.** `downloadArtifacts` sits on the runner supervisor beside `runs()`, and neither is on the IPC channel: there is no runs view in the app yet. The forge API it calls (`actions/runs/<run>/artifacts`, `actions/artifacts/<id>/zip`) is the Gitea-compatible one and has not been checked against a live Forgejo.
 - **Apple `container`** cannot host the runner at all: it has no Docker API.
 - **The live checks are owed by hand, and the sandbox stays opt-in until they pass.** On Colima and on Docker Desktop:
   1. The proxy, the executor and the runner start, and a job runs green.
@@ -102,6 +104,8 @@ What it does **not** give, stated plainly:
   4. A 1-minute cap kills a `sleep 120` step, and the reason is in the log.
   5. A workflow's `container.options` cannot widen the per-job flags.
   6. `actions/cache` works through the cache server.
+  7. A host added for a repo in the allowlist editor is reachable from a job after the runner restarts, and removing it blocks it again.
+  8. `downloadArtifacts` fetches a real run's artefacts from Forgejo (the API paths and the redirect).
 
 ## The supply-chain floor
 
