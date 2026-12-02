@@ -23,6 +23,12 @@ vi.mock('./settings-announce', async (importOriginal) => {
   return { ...actual, announceCompanionSettingChange: vi.fn(actual.announceCompanionSettingChange) };
 });
 
+// Theme C's reveal, watched: the live one drives the engine and the DOM, which `settings-reveal.test.ts` covers.
+vi.mock('./settings-reveal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./settings-reveal')>();
+  return { ...actual, revealSettingChange: vi.fn(async () => 'revealed' as const) };
+});
+
 vi.mock('@midnite/studio-frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@midnite/studio-frame')>()),
   hasBridge: () => false,
@@ -35,6 +41,7 @@ import { useUiStore } from './ext';
 import { useMcpSettingConfirmStore } from './mcp-setting-confirm';
 import { announceCompanionSettingChange } from './settings-announce';
 import { lastCompanionSettingChange, resetCompanionSettingUndoForTest } from './settings-apply';
+import { revealSettingChange } from './settings-reveal';
 import { resolveUiAction } from './ui-requests';
 
 const COMPANION_KEYS = Object.keys(CompanionSettingsSchema.shape) as (keyof CompanionSettings)[];
@@ -104,6 +111,26 @@ describe('voices', () => {
 });
 
 describe('setting — direct tier', () => {
+  it('reveals the control first, then writes — the value has not moved when the reveal runs', async () => {
+    const seen: unknown[] = [];
+    vi.mocked(revealSettingChange).mockImplementationOnce(async () => {
+      seen.push(useUiStore.getState().companionVolume);
+      return 'revealed';
+    });
+    const before = useUiStore.getState().companionVolume;
+    await set('companionVolume', 0.8);
+    expect(revealSettingChange).toHaveBeenCalledWith({ key: 'companionVolume', value: 0.8 }, 'mcp', false);
+    expect(seen).toEqual([before]);
+    expect(useUiStore.getState().companionVolume).toBe(0.8);
+  });
+
+  it('still applies when the reveal never shows anything', async () => {
+    vi.mocked(revealSettingChange).mockResolvedValueOnce('timeout');
+    const result = await set('companionVolume', 0.6);
+    expect(result).toMatchObject({ ok: true, value: { did: 'setting', status: 'applied' } });
+    expect(useUiStore.getState().companionVolume).toBe(0.6);
+  });
+
   it('applies at once, announces it, and takes the undo slot as an mcp change', async () => {
     const result = await set('companionVolume', 0.8);
 

@@ -32,6 +32,7 @@ import {
   undoAndAnnounceCompanionSetting,
 } from './settings-announce';
 import { previewCompanionSetting, readCompanionSetting } from './settings-apply';
+import { revealSettingChange } from './settings-reveal';
 import {
   deleteCompanionProfile,
   previewDeleteCompanionProfile,
@@ -275,8 +276,11 @@ function handoffDeps(signal: AbortSignal, repo: RepoSnapshot): HandoffDeps {
     companionSettings: {
       read: (key) => readCompanionSetting(useUiStore.getState(), key),
       preview: (change) => previewCompanionSetting(change, 'voice'),
-      applyAndAnnounce: (change, speak) =>
-        applyAndAnnounceCompanionSetting(change, 'voice', { ...defaultAnnounceDeps(), speak }),
+      applyAndAnnounce: async (change, speak, options) => {
+        // Phase 114 Theme C: show the control before it flips, unless asked to do it quietly.
+        await revealSettingChange(change, 'voice', options?.quietly === true);
+        return applyAndAnnounceCompanionSetting(change, 'voice', { ...defaultAnnounceDeps(), speak });
+      },
       undoAndAnnounce: (speak) => undoAndAnnounceCompanionSetting({ ...defaultAnnounceDeps(), speak }),
       systemVoices: () =>
         (typeof window === 'undefined' ? [] : (window.speechSynthesis?.getVoices() ?? [])).map((voice) => ({

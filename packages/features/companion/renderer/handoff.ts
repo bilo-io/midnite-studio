@@ -167,6 +167,8 @@ export type CompanionSettingsPort = {
   applyAndAnnounce: (
     change: CompanionSettingChange,
     speak: (text: string) => Promise<void>,
+    /** Phase 114 Theme C: `quietly` skips the reveal that otherwise opens and rings the control first. */
+    options?: { quietly?: boolean },
   ) => Promise<CompanionSettingResult>;
   /** "Undo that": restore the last change and read back what came back, or say why not. */
   undoAndAnnounce: (speak: (text: string) => Promise<void>) => Promise<CompanionUndoResult>;
@@ -264,9 +266,38 @@ export async function submitInput(text: string, deps: HandoffDeps): Promise<void
     return;
   }
 
+  // Phase 114 Theme C: "turn the volume down quietly" is a setting change that skips the reveal.
+  const quiet = splitQuietly(trimmed);
+  if (quiet !== null) {
+    const intent = parseIntent(quiet, deps.vocabulary());
+    if (intent.kind === 'setting') {
+      quietlyThisTurn = true;
+      try {
+        await act(intent, deps, trimmed);
+      } finally {
+        quietlyThisTurn = false;
+      }
+      return;
+    }
+  }
+
   await act(parseIntent(trimmed, deps.vocabulary()), deps, trimmed);
 }
 
+/** Set for the one turn whose line asked for a change "quietly", so the confirm and the write beneath it can see it. */
+let quietlyThisTurn = false;
+
+/**
+ * The line without a leading or trailing "quietly" / "in the background", or `null` when it has
+ * neither. Only whole words at an edge: "be quieter" and a skill named quietly-something are not
+ * touched, and the caller falls back to the original line unless what is left is a setting.
+ */
+function splitQuietly(text: string): string | null {
+  const stripped = text
+    .replace(/^\s*quietly[,\s]+/i, '')
+    .replace(/[,\s]+(?:quietly|in the background)\s*[.!?]*\s*$/i, '');
+  return stripped === text || stripped.trim() === '' ? null : stripped.trim();
+}
 /**
  * Carry out one intent.
  *
@@ -647,6 +678,7 @@ async function resolvePending(deps: HandoffDeps): Promise<void> {
     return applySetting(
       { key: pending.key, value: pending.value, confirmed: true, ...(pending.tuned ? { tuned: true } : {}) },
       deps,
+      pending.quietly === true,
     );
   }
 
@@ -1009,6 +1041,7 @@ async function proposeSetting(change: CompanionSettingChange, deps: HandoffDeps)
       label: question,
       at: Date.now(),
       ...(change.tuned ? { tuned: true as const } : {}),
+      ...(quietlyThisTurn ? { quietly: true as const } : {}),
     });
     await say(
       deps,
@@ -1023,8 +1056,15 @@ async function proposeSetting(change: CompanionSettingChange, deps: HandoffDeps)
 }
 
 /** Write it and read it back — `settings-announce.ts` owns the order of the two. */
-async function applySetting(change: CompanionSettingChange, deps: HandoffDeps): Promise<void> {
-  const result = await deps.companionSettings.applyAndAnnounce(change, speakLive(deps));
+async function applySetting(
+  change: CompanionSettingChange,
+  deps: HandoffDeps,
+  quietly: boolean = quietlyThisTurn,
+): Promise<void> {
+  const speak = speakLive(deps);
+  const result = await (quietly
+    ? deps.companionSettings.applyAndAnnounce(change, speak, { quietly })
+    : deps.companionSettings.applyAndAnnounce(change, speak));
   if (!result.ok) {
     await say(deps, result.message);
     return;

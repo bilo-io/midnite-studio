@@ -45,6 +45,7 @@ import {
   type CompanionSettingRefused,
 } from './settings-apply';
 import { announceCompanionProfileSwitch, announceCompanionSettingChange } from './settings-announce';
+import { revealSettingChange } from './settings-reveal';
 import { loadCompanionVoices } from './speaker';
 import { buildAgentStateReply, buildModelsListReply, resolveAgentSet } from './agent-switch';
 import { revealResource } from './reveal/reveal';
@@ -380,6 +381,9 @@ function settingAnswer(
  */
 async function resolveSettingAction(action: Extract<CompanionUiAction, { kind: 'setting' }>): Promise<SettingReply> {
   const change = { key: action.key, value: action.value };
+  // Phase 114 Theme C: show the control before it flips. Never a gate: a refusal, an unchanged value
+  // or a failed reveal falls straight through to the same apply below.
+  await revealSettingChange(change, 'mcp', false);
   const first = applyCompanionSetting(change, 'mcp');
   if (first.ok) {
     // Not awaited: the agent's reply must not wait for a sentence to be spoken.
@@ -403,6 +407,7 @@ async function resolveSettingAction(action: Extract<CompanionUiAction, { kind: '
 
   // Checked again, not trusted from the preview: the screen may have locked,
   // or the value moved, while the question was open.
+  await revealSettingChange({ ...change, confirmed: true }, 'mcp', false);
   const applied = applyCompanionSetting({ ...change, confirmed: true }, 'mcp');
   if (!applied.ok) return settingAnswer('refused', applied);
   void announceCompanionSettingChange(applied, 'mcp');
