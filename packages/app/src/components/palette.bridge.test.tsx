@@ -150,10 +150,11 @@ describe('Palette, assembled through the real bridge', () => {
     fireEvent.change(search(), { target: { value: 'terminal' } });
 
     const options = await screen.findAllByRole('option');
-    expect(options).toHaveLength(4);
+    expect(options).toHaveLength(5);
     const labels = options.map((o) => o.textContent);
     expect(labels.some((l) => l?.includes('Toggle Terminal'))).toBe(true);
     expect(labels.some((l) => l?.includes('Focus Terminal'))).toBe(true);
+    expect(labels.some((l) => l?.includes('Repaint Terminals'))).toBe(true);
     expect(labels.some((l) => l?.includes('Detach Terminal'))).toBe(true);
     expect(labels.some((l) => l?.includes('Settings: Terminal'))).toBe(true);
   });
