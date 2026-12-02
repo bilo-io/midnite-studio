@@ -103,7 +103,7 @@ export function ScreenLockPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" data-setting-key="inactivityTimeoutS">
             <span className="w-8 text-right text-xs text-muted-foreground tabular-nums">
               {formatDuration(INACTIVITY_MIN_S)}
             </span>
@@ -138,7 +138,7 @@ export function ScreenLockPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3" data-setting-key="cycleDurationS">
               <span className="w-8 text-right text-xs text-muted-foreground tabular-nums">
                 {CYCLE_MIN_S}s
               </span>
@@ -170,6 +170,7 @@ export function ScreenLockPage() {
       <SettingsAccordion title="Screen Lock" icon={<LuLock className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
+            settingKey="requirePasscode"
             id="require-passcode"
             label="Require passcode to unlock"
             description="Prompt for a 4-digit passcode before leaving the screensaver."
@@ -178,6 +179,7 @@ export function ScreenLockPage() {
           />
 
           <SettingsSwitchRow
+            settingKey="passcodeOnlyWhenLocked"
             id="passcode-only-when-locked"
             label="Only when manually locked"
             description="Require passcode only when locked deliberately, not for idle screensaver."

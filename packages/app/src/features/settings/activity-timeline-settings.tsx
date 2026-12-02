@@ -24,6 +24,7 @@ export function ActivityTimelineSettings() {
   return (
     <div className="flex flex-col gap-4">
       <Choice
+        settingKey="activityTimelineStyle"
         label="Style"
         hint="How each time bucket is drawn."
         value={style}
@@ -35,6 +36,7 @@ export function ActivityTimelineSettings() {
         ]}
       />
       <Choice
+        settingKey="activityTimelineOrientation"
         label="Orientation"
         hint="Where the timeline hangs while open."
         value={orientation}
@@ -45,6 +47,7 @@ export function ActivityTimelineSettings() {
         ]}
       />
       <Choice
+        settingKey="activityTimeframe"
         label="Timeframe"
         hint="How far back the timeline looks."
         value={timeframe}
@@ -57,6 +60,7 @@ export function ActivityTimelineSettings() {
         ]}
       />
       <Choice
+        settingKey="activityTimelineBarLayout"
         label="Churn bars"
         hint="How the bars split lines added from lines removed. Only affects the Bars style."
         value={barLayout}
@@ -75,6 +79,7 @@ export function ActivityTimelineSettings() {
         ]}
       />
       <Choice
+        settingKey="activityTimelineAreaLayout"
         label="Churn areas"
         hint="How the two areas relate. Only affects the Area style."
         value={areaLayout}
@@ -93,6 +98,7 @@ export function ActivityTimelineSettings() {
         ]}
       />
       <SettingsSwitchRow
+        settingKey="activityTimelineGridlines"
         id="activity-timeline-gridlines"
         label="Show gridlines"
         description={`Rules across the time axis, at the current timeframe's cadence — ${GRIDLINE_CADENCE[timeframe]}.`}

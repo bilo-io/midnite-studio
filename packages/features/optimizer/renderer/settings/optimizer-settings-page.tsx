@@ -30,6 +30,7 @@ export function OptimizerSettingsPage() {
       <SettingsAccordion title="Workspace Optimizer" icon={<LuGauge className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
+            settingKey="optimizerEnabled"
             id="optimizer-enabled"
             label="Enable Workspace Optimizer"
             description="Adds an Optimizer view with Smart Scan, Storage, Memory and GPU tabs, pointed at the repos/worktrees this app manages plus one folder you pick per scan — never an unscoped disk crawl."
@@ -38,6 +39,7 @@ export function OptimizerSettingsPage() {
           />
 
           <Field
+            settingKey="disabledEcosystems"
             label="Ecosystems to scan"
             hint="Smart Scan looks for every one of these by default. Unchecking one skips its detectors entirely — a new ecosystem this app learns later scans by default for everyone already using this switch, the same way hidden footer metrics work."
           >
@@ -127,6 +129,7 @@ function SystemCachesSection() {
     <SettingsAccordion title="System caches" icon={<LuHardDrive className="h-4 w-4" />}>
       <div className="flex flex-col gap-4 p-3">
         <SettingsSwitchRow
+          settingKey="allowSystemCacheClean"
           id="allow-system-cache-clean"
           label="Allow cleaning system caches"
           description="Scans and cleans a fixed, hand-reviewed list of dev-tool caches outside any repo Midnite manages — Cargo, Gradle, Homebrew, and others below — never an unscoped sweep of your home directory."

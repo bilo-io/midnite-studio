@@ -63,6 +63,7 @@ export function GraphPage() {
       <SettingsAccordion title="Columns" icon={<LuColumns3 className="h-4 w-4" />} defaultOpen>
         <div className="p-3">
           <SettingsSwitchRow
+            settingKey="graphShowCi"
             id="graph-show-ci"
             label="CI column"
             description="A status mark per commit with workflow runs, between the branch column and the lanes. Click one to open its run."

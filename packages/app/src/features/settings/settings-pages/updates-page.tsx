@@ -56,6 +56,7 @@ export function UpdatesPage() {
       <SettingsAccordion title="App Updates" icon={<LuDownload className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
+            settingKey="updatesAutoCheck"
             id="updates-auto-check"
             label="Check for updates automatically"
             description="Periodically check for app updates in the background."
@@ -64,6 +65,7 @@ export function UpdatesPage() {
           />
 
           <Choice
+            settingKey="updateChannel"
             label="Update Channel"
             hint="Choose between stable releases and preview beta builds."
             value={channel}

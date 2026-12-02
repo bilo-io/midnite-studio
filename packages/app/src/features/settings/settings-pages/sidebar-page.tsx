@@ -152,6 +152,7 @@ function SidenavRow({ item }: { item: RailNavItem }) {
 
   return (
     <SettingsSwitchRow
+      settingKey={`navVisibility.${view}`}
       id={view}
       label={label}
       description={description}
@@ -299,6 +300,7 @@ export function SidebarPage() {
       <SettingsAccordion title="Navigation" icon={<LuPanelLeft className="h-4 w-4" />} defaultOpen>
         <div className="p-3">
           <Choice<NavMode>
+            settingKey="navMode"
             label="Side navigation"
             hint="Lock the nav open or closed, or let it stay collapsed and expand on hover."
             value={navMode}
@@ -384,6 +386,7 @@ export function SidebarPage() {
       <SettingsAccordion title="Repository Sync" icon={<LuRefreshCw className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
+            settingKey="autoFetchEnabled"
             id="auto-fetch-enabled"
             label="Automatically fetch every listed repository"
             description="Runs in the background, in main — once for the whole app regardless of how many windows are open — paused while no window is visible or the machine is idle/locked (Phase 84 Theme B)."
@@ -392,6 +395,7 @@ export function SidebarPage() {
           />
 
           <Field
+            settingKey="autoFetchIntervalMs"
             label="Auto fetch interval"
             hint="Fetch all listed repositories automatically. Range is 10s to 10m."
           >

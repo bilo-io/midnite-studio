@@ -117,7 +117,7 @@ export function AccountsPage() {
         </div>
       ) : null}
       <SettingsAccordion title="Accounts" icon={<LuCircleUserRound className="h-4 w-4" />} defaultOpen>
-        <div className="flex flex-col gap-2 p-3">
+        <div className="flex flex-col gap-2 p-3" data-setting-key="forgeActiveAccountId">
           {accounts.length === 0 ? (
             <p className="text-[11px] leading-relaxed text-muted-foreground">
               No accounts yet. GitHub reads through this app's existing `gh` sign-in with no setup
@@ -148,6 +148,7 @@ export function AccountsPage() {
       >
         <div className="flex flex-col gap-3 p-3">
           <Field
+            settingKey="forgeSwitcherPlacement"
             label="Account switcher"
             hint="Where the account switcher sits. Hidden removes it from the window; the command palette's “Switch Forge Account…” then opens this page instead."
           >
@@ -167,6 +168,7 @@ export function AccountsPage() {
             </select>
           </Field>
           <SettingsSwitchRow
+            settingKey="forgeScopeReposToActiveAccount"
             id="scope-repos-to-active-account"
             label="Hide repos that don't belong to the active account"
             description="When on, an open repo whose remote doesn't belong to the active account is hidden from the sidebar rather than closed — switch back and it reappears exactly as you left it."
@@ -174,6 +176,7 @@ export function AccountsPage() {
             onToggle={(_id, next) => setScopeReposToActiveAccount(next)}
           />
           <SettingsSwitchRow
+            settingKey="forgeSyncGhAuthSwitch"
             id="sync-gh-auth-switch"
             label="Run `gh auth switch` when the active GitHub account changes"
             description="Switching to a GitHub account also runs `gh auth switch` in a shell beside the app, so every `gh` invocation on this machine — including in your own terminal — follows the same identity. Off leaves your terminal's `gh` session untouched."

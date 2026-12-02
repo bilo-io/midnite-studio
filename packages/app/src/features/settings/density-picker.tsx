@@ -34,7 +34,7 @@ export function GraphDensityPicker() {
   const base = graphTheme(themeId);
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-setting-key="graphDensity">
       {GRAPH_DENSITIES.map((density) => {
         const theme = scaleTheme(base, density);
         const selected = active === density;

@@ -20,6 +20,7 @@ export function GitSafetyPage() {
       <SettingsAccordion title="Force-push" icon={<LuShieldAlert className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
+            settingKey="allowForceWithLease"
             id="allow-force-with-lease"
             label="Allow force-push (with lease)"
             description="Offers a force-push option on the ref badge menu, but only once a plain push has already been rejected as non-fast-forward, and only ever as --force-with-lease against the exact remote sha you were shown."

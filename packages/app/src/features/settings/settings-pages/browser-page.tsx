@@ -127,6 +127,7 @@ export function BrowserPage() {
           either browser; everything else falls back to the choice here.
         </p>
         <Choice<'in-app' | 'system'>
+          settingKey="linkTarget"
           label="Fall back to"
           hint="What a plain click on a link Midnite has no page for opens."
           value={linkTarget}
@@ -193,6 +194,7 @@ export function BrowserPage() {
                 if (!Number.isFinite(next)) return;
                 setDiscardMs(Math.max(0, Math.round(next)) * 60_000);
               }}
+              data-setting-key="browserDiscardMs"
               aria-label="Discard hidden tabs after (minutes)"
               className="w-16 rounded border border-border bg-card px-2 py-1 text-xs tabular-nums"
             />
@@ -214,6 +216,7 @@ export function BrowserPage() {
             type="checkbox"
             checked={spellcheck}
             onChange={(event) => setSpellcheck(event.target.checked)}
+            data-setting-key="browserSpellcheck"
             aria-label="Check spelling while typing"
             data-testid="browser-settings-spellcheck-toggle"
             className="rounded border border-border bg-card"
@@ -236,6 +239,7 @@ export function BrowserPage() {
             type="checkbox"
             checked={allowSiteProceed}
             onChange={(event) => setAllowSiteProceed(event.target.checked)}
+            data-setting-key="browserAllowSiteProceed"
             aria-label="Allow proceeding past a site warning"
             data-testid="browser-settings-site-proceed-toggle"
             className="rounded border border-border bg-card"
@@ -258,6 +262,7 @@ export function BrowserPage() {
             type="checkbox"
             checked={clipboardWatch}
             onChange={(event) => setClipboardWatch(event.target.checked)}
+            data-setting-key="browserClipboardWatch"
             aria-label="Warn when a page copies a command"
             data-testid="browser-settings-clipboard-watch-toggle"
             className="rounded border border-border bg-card"
@@ -323,6 +328,7 @@ export function BrowserPage() {
             type="checkbox"
             checked={downloads.enabled}
             onChange={(event) => setDownloads({ ...downloads, enabled: event.target.checked })}
+            data-setting-key="browserDownloads.enabled"
             aria-label="Allow downloads"
             data-testid="browser-settings-downloads-toggle"
             className="rounded border border-border bg-card"
@@ -368,6 +374,7 @@ export function BrowserPage() {
               checked={privacy[key]}
               onChange={(event) => setPrivacy({ ...privacy, [key]: event.target.checked })}
               aria-label={label}
+              data-setting-key={`browserPrivacy.${key}`}
               data-testid={`browser-settings-privacy-${key}`}
               className="rounded border border-border bg-card"
             />

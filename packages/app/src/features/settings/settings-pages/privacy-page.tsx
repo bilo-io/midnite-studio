@@ -77,6 +77,7 @@ function LocalHistorySection() {
             once a day. Sessions that are still open, and chats, are never deleted.
           </p>
           <SelectField<RetentionValue>
+            settingKey="historyRetentionDays"
             label="Keep local history"
             value={retentionToValue(retention)}
             onChange={(v) => setRetention(v === 'forever' ? null : Number(v))}
@@ -130,6 +131,7 @@ function AgentHistorySection() {
           configuration, and nothing it reads leaves this Mac.
         </p>
         <SettingsSwitchRow
+          settingKey="readAgentHistory"
           id="read-agent-history"
           label="Read Claude and Codex history"
           description="When off, Claude's settings and plugin list and the transcripts under ~/.claude/projects and ~/.codex/sessions are not read. Token usage shows a prompt to turn this back on."
@@ -161,6 +163,7 @@ function AutomaticNetworkSection() {
           Calls you start yourself (an API request, a model search) are not listed here.
         </p>
         <SettingsSwitchRow
+          settingKey="egressAllAutomaticOff"
           id="egress-all-automatic-off"
           label="Turn off all automatic network"
           description="Stops every call below, plus IP location and the reputation feeds, without changing their own settings."
@@ -203,6 +206,7 @@ export function PrivacyPage() {
       <SettingsAccordion title="Location" icon={<LuMapPin className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
+            settingKey="locateByIpEnabled"
             id="locate-by-ip"
             label="Locate me by IP"
             description="When off, title-bar weather never calls ipwho.is. Set a city manually or enable this switch to allow IP geolocation as a fallback after browser geolocation is denied."

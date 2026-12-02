@@ -56,6 +56,7 @@ export function TrashSafetyPage() {
       <SettingsAccordion title="Empty Trash" icon={<LuTrash2 className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
+            settingKey="allowTrashEmpty"
             id="allow-trash-empty"
             label="Allow emptying the Trash"
             description="Adds an Empty Trash card to the Optimizer's Storage tab. Emptying is permanent — it asks Finder to do it, and there is no undo. Nothing else in Midnite Studio ever deletes without moving to the Trash first."

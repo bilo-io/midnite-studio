@@ -86,6 +86,7 @@ export function AppearancePage() {
           />
 
           <Choice<ThinkingStyle>
+            settingKey="aiThinkingStyle"
             label="AI loading indicator"
             hint="How the Thinking… line looks in the Companion, Docs and Media chat threads."
             value={aiThinkingStyle}

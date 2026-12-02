@@ -191,7 +191,8 @@ export function CompanionPage() {
       <SettingsAccordion title="Companion" icon={<LuBot className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
-            id="companion-enabled"
+            settingKey="companionEnabled"
+          id="companion-enabled"
             label="Enable companion"
             description="Adds a chat panel and a quick-access row, and lets the app speak. Off by default — an app that talks unprompted has to be asked for."
             on={companionEnabled}
@@ -212,7 +213,8 @@ export function CompanionPage() {
             audible.
           */}
           <SettingsSwitchRow
-            id="companion-speak-aloud"
+            settingKey="companionSpeakAloud"
+          id="companion-speak-aloud"
             label="Speak replies aloud"
             description="On by default. Turn off to keep the thread and routing silent — a shared office, a call."
             on={companionSpeakAloud}
@@ -244,7 +246,7 @@ export function CompanionPage() {
             reloading={ttsReloading}
           />
 
-          <Field label="Local voice" hint="Which of Kokoro's bundled voices to use once it's ready.">
+          <Field settingKey="companionVoices.local" label="Local voice" hint="Which of Kokoro's bundled voices to use once it's ready.">
             <select
               value={companionVoices.local ?? ''}
               onChange={(event) =>
@@ -278,6 +280,7 @@ export function CompanionPage() {
           </Field>
 
           <Field
+            settingKey="companionVoices.system"
             label="Speaking voice (fallback)"
             hint="One of your operating system's voices — used automatically if the local voice can't load."
           >
@@ -359,6 +362,7 @@ export function CompanionPage() {
           </Field>
 
           <Field
+            settingKey="companionVolume"
             label="Companion volume"
             hint="Volume for the companion's whistle and elevator music — not the speaking voice, which uses system volume."
           >
@@ -394,6 +398,7 @@ export function CompanionPage() {
           <SttCredentialFields disabled={!companionEnabled} />
 
           <Choice<'push' | 'toggle'>
+            settingKey="companionMicMode"
             label="Microphone button"
             hint="Hold to talk can't leave the mic open by accident. Tap to toggle suits a long dictation."
             value={companionMicMode}
@@ -411,38 +416,43 @@ export function CompanionPage() {
             The composer's own toggle flips the same switch and keeps the
             trigger, so it returns to whichever of the two was picked here.
           */}
-          <Choice<'manual' | 'always' | 'wake'>
-            label="Conversation mode"
-            hint="The button beside every composer's mic switches between Manual and the mode chosen here. Choosing a mode doesn't open the mic — click the mic (or that button) in a composer to start listening. Every phrase is transcribed to find the ones to send, so with an OpenAI key, every phrase is a paid request."
-            value={voiceConversation ? voiceConversationTrigger : 'manual'}
-            onChange={(mode) => {
-              if (mode === 'manual') {
-                setFromPage('voiceConversation', false);
-                return;
-              }
-              // One change, not two: "undo that" puts back both the mode and its trigger.
-              applySettings(
+          {/* One control sets both `voiceConversation` and its trigger: the wrapper carries the on/off key, the Choice the trigger. */}
+          <div data-setting-key="voiceConversation">
+            <Choice<'manual' | 'always' | 'wake'>
+              settingKey="voiceConversationTrigger"
+              label="Conversation mode"
+              hint="The button beside every composer's mic switches between Manual and the mode chosen here. Choosing a mode doesn't open the mic — click the mic (or that button) in a composer to start listening. Every phrase is transcribed to find the ones to send, so with an OpenAI key, every phrase is a paid request."
+              value={voiceConversation ? voiceConversationTrigger : 'manual'}
+              onChange={(mode) => {
+                if (mode === 'manual') {
+                  setFromPage('voiceConversation', false);
+                  return;
+                }
+                // One change, not two: "undo that" puts back both the mode and its trigger.
+                applySettings(
+                  [
+                    { key: 'voiceConversationTrigger', value: mode },
+                    { key: 'voiceConversation', value: true },
+                  ],
+                  'page',
+                );
+              }}
+              options={[
+                ['manual', 'Manual', 'Hold (or tap) the mic for each phrase; the text is left in the box for you to send'],
+                ['always', 'Always on', 'The mic stays open; each phrase is sent as soon as you pause'],
                 [
-                  { key: 'voiceConversationTrigger', value: mode },
-                  { key: 'voiceConversation', value: true },
+                  'wake',
+                  'Wake word',
+                  `The mic stays open, but only phrases starting with its name are sent — “${companionNames[0] ?? 'Companion'}, open the pull request”. Say the name on its own and the next phrase is the command`,
                 ],
-                'page',
-              );
-            }}
-            options={[
-              ['manual', 'Manual', 'Hold (or tap) the mic for each phrase; the text is left in the box for you to send'],
-              ['always', 'Always on', 'The mic stays open; each phrase is sent as soon as you pause'],
-              [
-                'wake',
-                'Wake word',
-                `The mic stays open, but only phrases starting with its name are sent — “${companionNames[0] ?? 'Companion'}, open the pull request”. Say the name on its own and the next phrase is the command`,
-              ],
-            ]}
-          />
+              ]}
+            />
+          </div>
           <TryHint settingKey="voiceConversation" />
           <TryHint settingKey="voiceConversationTrigger" />
 
           <Choice<'server' | 'webSpeech'>
+            settingKey="companionSttEngine"
             label="Recognition engine"
             hint="The browser's built-in recogniser usually fails with a network error inside Electron — it depends on a Google service and a key this app doesn't ship. Leave this on the offline/cloud engine unless you're specifically testing the browser one."
             value={companionSttEngine}
@@ -462,7 +472,8 @@ export function CompanionPage() {
       <SettingsAccordion title="Hands-free run" icon={<LuBot className="h-4 w-4" />}>
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
-            id="companion-hands-free"
+            settingKey="companionHandsFree"
+          id="companion-hands-free"
             label="Allow hands-free run"
             description="Off: a prepared command is typed but left for you to send. On: the companion sends it itself, after saying which command out loud."
             on={companionHandsFree}
@@ -490,6 +501,7 @@ export function CompanionPage() {
       <SettingsAccordion title="Personality" icon={<LuSmile className="h-4 w-4" />}>
         <div className="flex flex-col gap-4 p-3">
           <PillListField
+            settingKey="companionNames"
             label="What you call it"
             hint="Wakes the companion, typed or spoken. At least one name is always required."
             values={companionNames}
@@ -508,6 +520,7 @@ export function CompanionPage() {
           <TryHint settingKey="companionNames" />
 
           <PillListField
+            settingKey="companionHonorifics"
             label="What it calls you"
             hint="Dropped into greetings and sign-offs. Empty by default — punctuation collapses cleanly with none set."
             values={companionHonorifics}
@@ -525,6 +538,7 @@ export function CompanionPage() {
           <TryHint settingKey="companionHonorifics" />
 
           <Field
+            settingKey="companionPersonality"
             label="Personality"
             hint="Free-form notes on how the companion should behave — its tone, its quirks. Optional; left blank, its prompts read exactly as they do today."
           >
@@ -541,6 +555,7 @@ export function CompanionPage() {
           </Field>
 
           <Field
+            settingKey="companionAboutUser"
             label="About me"
             hint="Free-form notes about you, so the companion has context on who it's talking to. Optional; left blank, its prompts read exactly as they do today."
           >
@@ -557,7 +572,8 @@ export function CompanionPage() {
           </Field>
 
           <SettingsSwitchRow
-            id="companion-music-offer"
+            settingKey="companionMusicOffer"
+          id="companion-music-offer"
             label="Offer elevator music"
             description="After 20s waiting on an agent, offers something to listen to. Never plays without a yes."
             on={companionMusicOffer}
@@ -903,7 +919,10 @@ function PillListField({
   removeAriaLabel,
   pillsTestId,
   inputTestId,
+  settingKey,
 }: {
+  /** Phase 114 Theme C: the registry key this list writes. */
+  settingKey?: string;
   label: string;
   hint: string;
   values: string[];
@@ -951,7 +970,7 @@ function PillListField({
   );
 
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint} settingKey={settingKey}>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1.5" data-testid={pillsTestId}>
           {values.map((value) => (
@@ -1202,6 +1221,7 @@ function SttCredentialFields({ disabled }: { disabled: boolean }) {
   return (
     <>
       <Field
+        settingKey="companionSttProvider"
         label="Provider"
         hint="Which engine transcribes you. Offline needs no key; OpenAI Whisper is an opt-in cloud alternative — audio leaves this machine only while the mic button is held."
       >

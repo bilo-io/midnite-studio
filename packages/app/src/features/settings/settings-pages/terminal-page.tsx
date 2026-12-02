@@ -166,6 +166,7 @@ export function TerminalPage() {
       <SettingsAccordion title="General" icon={<LuSquareTerminal className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <Choice<TerminalSidebarSide>
+            settingKey="terminalSidebarSide"
             label="Session list"
             hint="Which edge of the terminal pane the session sidebar docks to."
             value={side}
@@ -188,6 +189,7 @@ export function TerminalPage() {
       <SettingsAccordion title="Memory" icon={<LuTimer className="h-4 w-4" />}>
         <div className="flex flex-col gap-4 p-3">
           <Field
+            settingKey="terminalKeepRecentSessions"
             label="Keep recent sessions mounted"
             hint="Besides the one you're looking at, this many recently-viewed sessions keep a live terminal. Everything else disposes once hidden past the timeout below, and rebuilds from the running shell's own history the moment you switch back — nothing is lost."
           >
@@ -208,6 +210,7 @@ export function TerminalPage() {
           </Field>
 
           <Field
+            settingKey="terminalDisposeAfterMs"
             label="Dispose hidden sessions after"
             hint="Minutes a session may sit outside view before its terminal is torn down. 0 never disposes one."
           >
@@ -235,6 +238,7 @@ export function TerminalPage() {
       <SettingsAccordion title="Appearance" icon={<LuType className="h-4 w-4" />} defaultOpen>
         <div className="flex flex-col gap-4 p-3">
           <Field
+            settingKey="terminalFontFamily"
             label="Font family"
             hint="A CSS font-family list, like xterm's own. Blank uses the built-in Nerd Font stack — overriding it opts out of powerline/box-drawing glyph coverage."
           >
@@ -255,7 +259,7 @@ export function TerminalPage() {
               {fontSize}
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" data-setting-key="terminalFontSize">
             <span className="w-8 text-right text-xs text-muted-foreground tabular-nums">
               {TERMINAL_FONT_SIZE_MIN}
             </span>
@@ -283,7 +287,7 @@ export function TerminalPage() {
               {lineHeight.toFixed(2)}
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" data-setting-key="terminalLineHeight">
             <span className="w-8 text-right text-xs text-muted-foreground tabular-nums">
               {TERMINAL_LINE_HEIGHT_MIN.toFixed(1)}
             </span>
