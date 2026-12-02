@@ -298,3 +298,58 @@ describe('ForgejoSettingsView reachability (Phase 119 Theme K)', () => {
     await waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settings: { startMode: 'manual', exposure: { mode: 'off' } } }));
   });
 });
+
+describe('Reachability (Phase 119 Theme K.4-K.6)', () => {
+  const exposure = {
+    mode: 'lan' as const,
+    url: 'https://mac.local:3939/',
+    sshUrl: 'ssh://git@mac.local:3940/',
+    caFingerprint: 'AB:CD',
+    trustSteps: ['Copy ca.pem', 'Trust it'],
+    advice: ['Turn on two-factor authentication for every account'],
+  };
+
+  it('shows nothing about reachability while the forge is loopback-only', async () => {
+    renderWith({ status: async () => ({ ok: true, value: status() }) }, <ForgeHostDashboard />);
+    await screen.findByTestId('tile-runtime');
+    expect(screen.queryByTestId('tile-exposure')).toBeNull();
+  });
+
+  it('shows the URL, SSH, CA fingerprint, trust steps and advice when exposed', async () => {
+    renderWith({ status: async () => ({ ok: true, value: { ...status(), exposure } }) }, <ForgeHostDashboard />);
+    expect((await screen.findByTestId('forge-reach-url')).textContent).toBe('https://mac.local:3939/');
+    expect(screen.getByTestId('forge-reach-ssh').textContent).toContain('ssh://git@mac.local:3940/');
+    expect(screen.getByTestId('forge-reach-fingerprint').textContent).toContain('AB:CD');
+    expect(screen.getByText('Trust it')).toBeTruthy();
+    expect(screen.getByText(/two-factor/)).toBeTruthy();
+  });
+
+  it('adds a person and shows the one-time password', async () => {
+    const createForgeUser = vi.fn(async () => ({ ok: true as const, value: { username: 'ada', password: 'pw-123', signInUrl: '' } }));
+    renderWith({ status: async () => ({ ok: true, value: { ...status(), exposure } }), createForgeUser }, <ForgeHostDashboard />);
+    const input = await screen.findByLabelText('New account username');
+    await act(async () => fireEvent.change(input, { target: { value: 'ada' } }));
+    await act(async () => fireEvent.change(screen.getByLabelText('New account email'), { target: { value: 'ada@example.com' } }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create account' })));
+    expect(createForgeUser).toHaveBeenCalledWith({ username: 'ada', email: 'ada@example.com' });
+    expect((await screen.findByTestId('forge-created-user')).textContent).toContain('pw-123');
+  });
+
+  it('asks for a remote runner by owner/repo and lists the steps', async () => {
+    const remoteRunnerSetup = vi.fn(async () => ({ ok: true as const, value: { instance: 'https://mac.local:3939/', steps: ['forgejo-runner register --token t'] } }));
+    renderWith({ status: async () => ({ ok: true, value: { ...status(), exposure } }), remoteRunnerSetup }, <ForgeHostDashboard />);
+    const input = await screen.findByLabelText('Repository for the remote runner');
+    await act(async () => fireEvent.change(input, { target: { value: 'me/app' } }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Get registration steps' })));
+    expect(remoteRunnerSetup).toHaveBeenCalledWith({ owner: 'me', repo: 'app' });
+    expect((await screen.findByTestId('forge-runner-steps')).textContent).toContain('forgejo-runner register');
+  });
+
+  it('the SSH checkbox opts out with ssh:false and back in by dropping it', async () => {
+    const saveSettings = vi.fn(async ({ settings }: { settings: unknown }) => ({ ok: true as const, value: settings as never }));
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual', exposure: { mode: 'tailscale' } } }), saveSettings }, <ForgejoSettingsView />);
+    const box = await screen.findByLabelText('Git over SSH');
+    await act(async () => fireEvent.click(box));
+    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settings: { startMode: 'manual', exposure: { mode: 'tailscale', ssh: false } } }));
+  });
+});

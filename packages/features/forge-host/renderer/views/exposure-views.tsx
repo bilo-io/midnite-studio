@@ -43,6 +43,20 @@ export function ExposureSection({ exposure, onSave, disabled }: { exposure: Forg
         <span className="opacity-70">Local network: interface address</span>
         <input aria-label="LAN interface address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="192.168.1.20" className="rounded-md border px-2 py-1 text-sm" />
       </label>
+      {current !== 'off' ? (
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            aria-label="Git over SSH"
+            checked={exposure?.ssh !== false}
+            onChange={(e) => {
+              const { ssh: _ssh, ...rest } = exposure ?? { mode: current };
+              onSave(e.target.checked ? rest : { ...rest, ssh: false });
+            }}
+          />
+          <span>Git over SSH, on port 3940 (Forgejo’s built-in server, never 22)</span>
+        </label>
+      ) : null}
       <p className="text-xs opacity-70">Registration stays off and sign-in stays required. Turn on two-factor authentication for every account you add.</p>
     </fieldset>
   );

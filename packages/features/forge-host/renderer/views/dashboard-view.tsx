@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { LuBox, LuCopy, LuHardDrive, LuPlay, LuServer, LuShieldCheck, LuTrash2 } from 'react-icons/lu';
+import { LuBox, LuCopy, LuGlobe, LuHardDrive, LuPlay, LuServer, LuShieldCheck, LuTrash2 } from 'react-icons/lu';
 
 import { formatBytes, useFrameChrome } from '@midnite/studio-frame';
 import type { ForgeHostDrillStatus, ForgeHostImportResult, ForgeHostRunner, ForgeHostRunnersStatus, ForgeHostStatus } from '@midnite/studio-shared';
@@ -8,6 +8,7 @@ import { confirmStopForge, removeRunnerWithConfirm } from '../confirms';
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
 import { FORGE_HOST_VIEWS } from '../nav';
 import { LfsSummary } from './lfs-views';
+import { ReachabilitySummary } from './reach-views';
 import { FailoverFlow } from './failover-flow';
 import { relativeTime } from './relative-time';
 
@@ -319,6 +320,11 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
             {runnersText(data.runners)}
             {data.runners.state === 'online' || data.runners.state === 'offline' ? <RunnerList runners={data.runners.runners} onRemoved={reload} /> : null}
           </Tile>
+          {data.exposure ? (
+            <Tile title="Reachable from other machines" icon={LuGlobe} testId="tile-exposure">
+              <ReachabilitySummary exposure={data.exposure} />
+            </Tile>
+          ) : null}
           <Tile title="Mirrors" icon={LuCopy} testId="tile-mirrors" onOpen={onView ? () => onView(FORGE_HOST_VIEWS.mirrors) : undefined}>
             <MirrorsSummary mirrors={data.mirrors} />
           </Tile>
