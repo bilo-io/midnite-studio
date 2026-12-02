@@ -323,6 +323,29 @@ export { RadioRow, SwitchRow, SwitchTrack } from './form/toggle-rows';
 // Settings scaffolding — the frame owns the Settings view; apps contribute pages.
 export { SettingsAccordion } from './settings/settings-section';
 export { SETTINGS_SECTIONS, settingsSectionId, type SettingsSection } from './settings/settings-sections';
+// The setter's engine and its one undo slot (Phase 114 Theme B).
+export {
+  SETTING_LOCKED_MESSAGE,
+  SETTING_PAGE_COALESCE_MS,
+  SETTING_UNDO_WINDOW_MS,
+  commitSettingChanges,
+  lastSettingChange,
+  lastSettingReadBack,
+  previewSettingChange,
+  resetSettingUndoForTest,
+  undoLastSettingChange,
+  type SettingBatchResult,
+  type SettingEngineChange,
+  type SettingEngineEnv,
+  type SettingEvaluated,
+  type SettingEvaluation,
+  type SettingKeyHandler,
+  type SettingLastChange,
+  type SettingRefusalReason,
+  type SettingRefused,
+  type SettingStoreHandle,
+  type SettingUndoResult,
+} from './settings/setting-engine';
 
 // The chrome port — chrome still implemented in packages/app, reached through context.
 export {
