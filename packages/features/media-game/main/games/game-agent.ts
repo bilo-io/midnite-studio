@@ -313,6 +313,8 @@ const ACTION_LABELS: Partial<Record<GameMcpToolId, string>> = {
   game_tiles_fill: 'Filled tiles',
   game_tiles_autotile: 'Painted terrain',
   game_level_environment: 'Read or set the environment',
+  game_entity_types: 'Read entity types',
+  game_entity_types_set: 'Changed entity types',
   game_terrain_height: 'Read terrain heights',
 };
 

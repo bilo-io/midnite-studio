@@ -14,6 +14,7 @@
 import { z } from 'zod';
 
 import { LEVEL_OPS_MAX, LevelEntityFieldsSchema, LevelOpSchema, LevelOpSnapSchema, LevelQuerySchema } from './game-level-ops';
+import { GameEntityTypeSchema } from './game-entity-types';
 import { GamePrefabNameSchema, GamePrefabWriteResultSchema, GamePrefabsResultSchema } from './game-level-prefab';
 import { GAME_PIN_TEXT_MAX, LevelPinSchema } from './game-level-notes';
 import { GAME_TILES_PAINT_MAX } from './game-level-tiles';
@@ -108,6 +109,9 @@ export const GAME_MCP_TOOL_IDS = [
   'game_tiles_autotile',
   // Phase 144 Theme J.
   'game_level_environment',
+  // Phase 142 Theme H.
+  'game_entity_types',
+  'game_entity_types_set',
 ] as const;
 export type GameMcpToolId = (typeof GAME_MCP_TOOL_IDS)[number];
 export const isGameMcpToolId = (value: string): value is GameMcpToolId =>
@@ -138,6 +142,7 @@ export const GAME_MCP_READ_TOOL_IDS: readonly GameMcpToolId[] = [
   'game_entities',
   'game_doctor',
   'game_assets_list',
+  'game_entity_types',
   'game_prefab_list',
   'game_terrain_height',
   'game_level_history',
@@ -698,4 +703,32 @@ export const GameLevelEnvironmentOutputSchema = z.object({
   changeSetId: z.string().nullable().optional(),
   saved: z.boolean().optional(),
   sha: z.string().nullable().optional(),
+});
+
+// --- entity type tools (Phase 142 Theme H) ---------------------------------------------------
+
+/** Most entity types a manifest may declare (the manifest's own cap). */
+export const GAME_ENTITY_TYPES_MAX = 64;
+
+export const GameEntityTypesInputSchema = GameToolTargetSchema.extend({
+  /** Only the types that apply to this dimension (`both` types always do); default all. */
+  dimension: z.enum(['2d', '3d']).optional(),
+});
+/** `source` says where a type's schema comes from: `default` is built in, `manifest` is the game's own (or its override of a default). */
+export const GameEntityTypeEntrySchema = GameEntityTypeSchema.extend({ source: z.enum(['default', 'manifest']) });
+export const GameEntityTypesOutputSchema = z.object({ gameId: z.string(), types: z.array(GameEntityTypeEntrySchema) });
+
+export const GameEntityTypesSetInputSchema = GameToolTargetSchema.extend({
+  /** Added to the manifest's `entityTypes`, or replacing the entry of the same `type` (a default is overridden by name). */
+  types: z.array(GameEntityTypeSchema).max(GAME_ENTITY_TYPES_MAX).optional(),
+  /** Manifest entries to delete by `type`; a default it overrode applies again. Built-in types that the manifest does not declare cannot be removed. */
+  remove: z.array(z.string().min(1).max(32)).max(GAME_ENTITY_TYPES_MAX).optional(),
+});
+export const GameEntityTypesSetOutputSchema = z.object({
+  gameId: z.string(),
+  /** The types the manifest declares now. */
+  declared: z.array(z.string()),
+  added: z.array(z.string()),
+  replaced: z.array(z.string()),
+  removed: z.array(z.string()),
 });

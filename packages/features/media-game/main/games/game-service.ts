@@ -92,6 +92,42 @@ export function createGameService(deps: GameServiceDeps) {
     return { settings, resolvedRoot: root, rootProblem: await validateGamesRoot(root), resolvedLibraryRoot: expandLibraryRoot(settings.assetLibraryRoot) };
   }
 
+  /** The tail of each game's manifest writes, so they run one after another. */
+  const manifestLocks = new Map<string, Promise<unknown>>();
+  /**
+   * Read the raw manifest, let `change` return the next one (or a refusal message), validate and write it, all under
+   * one per-game lock so two manifest writers never read the same file and drop each other's change.
+   */
+  async function manifestUpdate(gameId: string, change: (current: Record<string, unknown>) => Record<string, unknown> | string): Promise<GitOpResult> {
+    const game = await find(gameId);
+    if (!game) return failure('That game was not found.');
+    const previous = manifestLocks.get(gameId) ?? Promise.resolve();
+    const run = previous.then(async (): Promise<GitOpResult> => {
+      let current: Record<string, unknown>;
+      try {
+        current = JSON.parse(await readFile(join(game.path, GAME_MANIFEST_FILE), 'utf8')) as Record<string, unknown>;
+      } catch (error) {
+        return failure(`Could not read ${GAME_MANIFEST_FILE}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      const merged = change(current);
+      if (typeof merged === 'string') return failure(merged);
+      const parsed = parseGameManifest(merged);
+      if (!parsed.ok) {
+        const first = parsed.issues[0];
+        return failure(first ? `${first.path}: ${first.message}` : 'That would make the manifest invalid.');
+      }
+      try {
+        await writeFile(join(game.path, GAME_MANIFEST_FILE), `${JSON.stringify(merged, null, 2)}\n`, 'utf8');
+      } catch (error) {
+        return failure(`Could not write ${GAME_MANIFEST_FILE}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      deps.send(EVENT_CHANNELS.gamesChanged, { reason: 'manifest' });
+      return ok();
+    });
+    manifestLocks.set(gameId, run.catch(() => undefined));
+    return run;
+  }
+
   /** Find a listed game by id. */
   async function find(gameId: string): Promise<GameSummary | null> {
     const { root } = await read();
@@ -269,28 +305,10 @@ export function createGameService(deps: GameServiceDeps) {
       return readManifest(game.path);
     },
 
+    manifestUpdate,
+
     async manifestSet(gameId: string, patch: Record<string, unknown>): Promise<GitOpResult> {
-      const game = await find(gameId);
-      if (!game) return failure('That game was not found.');
-      let current: Record<string, unknown>;
-      try {
-        current = JSON.parse(await readFile(join(game.path, GAME_MANIFEST_FILE), 'utf8')) as Record<string, unknown>;
-      } catch (error) {
-        return failure(`Could not read ${GAME_MANIFEST_FILE}: ${error instanceof Error ? error.message : String(error)}`);
-      }
-      const merged = { ...current, ...patch };
-      const parsed = parseGameManifest(merged);
-      if (!parsed.ok) {
-        const first = parsed.issues[0];
-        return failure(first ? `${first.path}: ${first.message}` : 'That would make the manifest invalid.');
-      }
-      try {
-        await writeFile(join(game.path, GAME_MANIFEST_FILE), `${JSON.stringify(merged, null, 2)}\n`, 'utf8');
-      } catch (error) {
-        return failure(`Could not write ${GAME_MANIFEST_FILE}: ${error instanceof Error ? error.message : String(error)}`);
-      }
-      deps.send(EVENT_CHANNELS.gamesChanged, { reason: 'manifest' });
-      return ok();
+      return manifestUpdate(gameId, (current) => ({ ...current, ...patch }));
     },
 
     /**
