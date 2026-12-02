@@ -93,6 +93,8 @@ export const SETTING_LOCKED_MESSAGE = 'The screen is locked — unlock it first.
 
 type Recorded = {
   change: SettingLastChange;
+  /** Fields a handler's patch wrote besides its own key (a store action's side effect), as they were before. */
+  sideBefore: Record<string, unknown>;
   store: SettingStoreHandle<unknown>;
   isLocked: (state: unknown) => boolean;
   handlers: Map<string, SettingKeyHandler<unknown>>;
@@ -138,7 +140,8 @@ export function commitSettingChanges<S>(
   source: SettingSource,
   env: SettingEngineEnv<S>,
 ): SettingBatchResult {
-  let draft = env.store.getState();
+  const before = env.store.getState();
+  let draft = before;
   let patch: Partial<S> = {};
   const results: SettingEvaluated[] = [];
   const handlers = new Map<string, SettingKeyHandler<S>>();
@@ -158,7 +161,7 @@ export function commitSettingChanges<S>(
 
   env.store.setState(patch);
   for (const result of results) handlers.get(result.key)?.afterWrite?.(result.next);
-  record(changed, source, env, handlers);
+  record(changed, source, env, handlers, before);
   return { ok: true, results };
 }
 
@@ -167,6 +170,7 @@ function record<S>(
   source: SettingSource,
   env: SettingEngineEnv<S>,
   handlers: Map<string, SettingKeyHandler<S>>,
+  before: S,
 ): void {
   const now = Date.now();
   const keys = results.map((result) => result.key);
@@ -182,7 +186,16 @@ function record<S>(
     slot = { ...slot, change: { ...last, at: now } };
     return;
   }
+  const sideBefore: Record<string, unknown> = {};
+  for (const result of results) {
+    const root = result.key.split('.')[0];
+    const fields = Object.keys(handlers.get(result.key)?.patch(before, result.next) ?? {});
+    for (const field of fields) {
+      if (field !== root) sideBefore[field] = (before as Record<string, unknown>)[field];
+    }
+  }
   slot = {
+    sideBefore,
     change: {
       keys,
       previous: Object.fromEntries(results.map((result) => [result.key, result.previous])),
@@ -214,7 +227,7 @@ export function lastSettingReadBack(key: string, value: unknown): string | null 
  */
 export function undoLastSettingChange(): SettingUndoResult {
   if (slot === null) return { ok: false, reason: 'nothing' };
-  const { change, store, isLocked, handlers } = slot;
+  const { change, store, isLocked, handlers, sideBefore } = slot;
   let draft = store.getState();
   if (isLocked(draft)) return { ok: false, reason: 'locked' };
   if (Date.now() - change.at > SETTING_UNDO_WINDOW_MS) return { ok: false, reason: 'expired' };
@@ -225,6 +238,8 @@ export function undoLastSettingChange(): SettingUndoResult {
     draft = { ...(draft as object), ...step };
     patch = { ...patch, ...step };
   }
+  // A store action's side effect (the profile pick a new primary agent drops) comes back too.
+  patch = { ...patch, ...sideBefore };
   store.setState(patch);
   for (const key of change.keys) handlers.get(key)?.afterWrite?.(change.previous[key]);
   undone = handlers;

@@ -22,6 +22,7 @@ import {
   type SettingUndoResult,
 } from '@midnite/studio-frame';
 
+import { bridge } from '../../services/bridge';
 import { useUiStore, type UiState } from '../../store/ui-store';
 import { settingSpecFor } from './setting-registry';
 
@@ -64,7 +65,14 @@ const refuse = (key: string, reason: SettingRefused['reason'], message: string):
   message,
 });
 
-/** Parse a value against the spec's kind; `undefined` means it does not fit. */
+/** On the spec's step grid from its min, within float noise (a 0.1 line-height step). */
+const onStep = (value: number, min: number, step: number): boolean => {
+  if (step <= 0) return true;
+  const steps = (value - min) / step;
+  return Math.abs(steps - Math.round(steps)) < 1e-6;
+};
+
+/** Parse a value against the spec's kind. */
 function parseValue(spec: SettingSpec, value: unknown): { ok: true; value: unknown } | { ok: false } {
   const kind = spec.value;
   if (value === null) {
@@ -76,7 +84,7 @@ function parseValue(spec: SettingSpec, value: unknown): { ok: true; value: unkno
     case 'enum':
       return typeof value === 'string' && kind.values.includes(value) ? { ok: true, value } : { ok: false };
     case 'number':
-      return typeof value === 'number' && Number.isFinite(value) && value >= kind.min && value <= kind.max
+      return typeof value === 'number' && Number.isFinite(value) && value >= kind.min && value <= kind.max && onStep(value, kind.min, kind.step)
         ? { ok: true, value }
         : { ok: false };
     case 'text':
@@ -92,8 +100,43 @@ const splitKey = (key: string): [string, string | null] => {
 };
 
 /** The `ui` storage adapter for one spec. */
+/**
+ * Maps the store keeps sparse: an absent leaf is its default, and the store's
+ * own action deletes a leaf set back to it (`setNavViewVisible(view, true)`).
+ */
+const SPARSE_MAPS: ReadonlySet<string> = new Set(['navVisibility']);
+
+/**
+ * What a ui-store action does beyond writing its own field, so a write through
+ * the setter does exactly what the page's action does. Audited against every
+ * `ui`-storage spec's setter in `ui-store.ts`; every other setter is a plain
+ * `set({ key })`, and the bridge pushes for downloads, privacy, clipboard watch
+ * and the discard timer run off store subscriptions (`use-settings-sync.ts`,
+ * `use-browser-tabs.ts`), which a `setState` already triggers.
+ */
+const UI_ACTION_EFFECTS: Readonly<
+  Record<string, { patch?: (value: unknown) => Partial<State>; afterWrite?: (value: unknown) => void }>
+> = {
+  // `setPrimaryAgent` / `setPrimaryAgentAndModel` drop the profile pick with the agent.
+  primaryAgent: { patch: () => ({ primaryAgentProfileId: null }) },
+  // `setBrowserSpellcheck` tells main's sessions.
+  browserSpellcheck: {
+    afterWrite: (value) => bridge()?.browser.setSpellcheck({ enabled: value === true }),
+  },
+  // `setBrowserAllowSiteProceed` re-sends the site-safety policy with the current feeds.
+  browserAllowSiteProceed: {
+    afterWrite: (value) =>
+      bridge()?.browser.setSiteSafety({
+        allowProceed: value === true,
+        feeds: useUiStore.getState().browserReputationFeeds,
+      }),
+  },
+};
+
+/** The `ui` storage adapter for one spec. */
 export function uiSettingHandler(spec: SettingSpec): SettingKeyHandler<State> {
   const [root, leaf] = splitKey(spec.key);
+  const effects = UI_ACTION_EFFECTS[spec.key];
   const read = (state: State): unknown => {
     const value = (state as unknown as Record<string, unknown>)[root];
     if (leaf === null) return value;
@@ -104,10 +147,16 @@ export function uiSettingHandler(spec: SettingSpec): SettingKeyHandler<State> {
   return {
     read,
     patch: (state, value) => {
-      if (leaf === null) return { [root]: value } as Partial<State>;
+      const side = effects?.patch?.(value) ?? {};
+      if (leaf === null) return { ...side, [root]: value } as Partial<State>;
       const map = ((state as unknown as Record<string, unknown>)[root] ?? {}) as Record<string, unknown>;
-      return { [root]: { ...map, [leaf]: value } } as Partial<State>;
+      if (SPARSE_MAPS.has(root) && Object.is(value, spec.default)) {
+        const { [leaf]: _dropped, ...rest } = map;
+        return { ...side, [root]: rest } as Partial<State>;
+      }
+      return { ...side, [root]: { ...map, [leaf]: value } } as Partial<State>;
     },
+    ...(effects?.afterWrite ? { afterWrite: effects.afterWrite } : {}),
     readBack: (value) => spec.readBack(value),
     evaluate: (change, source, draft) => {
       const parsed = parseValue(spec, change.value);

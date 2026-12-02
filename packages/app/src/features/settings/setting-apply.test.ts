@@ -6,7 +6,7 @@ import { undoLastCompanionSetting } from '@midnite/studio-feature-companion/rend
 
 import { useUiStore } from '../../store/ui-store';
 import '../../../test-support/install-companion-host';
-import { settingSpecFor } from './setting-registry';
+import { LIVE_SETTING_SPECS, settingSpecFor } from './setting-registry';
 import { applySetting, applySettings, lastSettingChange, previewSetting, undoLastSetting } from './setting-apply';
 
 const [view] = NAV_VISIBILITY_SETTING_VIEWS[0]!;
@@ -116,7 +116,8 @@ describe('applySetting (Phase 114 Theme B)', () => {
     );
     expect(undoLastSetting()).toMatchObject({ ok: true, source: 'mcp' });
     expect(useUiStore.getState().editorFontSize).toBe(13);
-    expect(useUiStore.getState().navVisibility).toEqual({ [otherView]: false, [view]: true });
+    // The map is sparse: undoing a hide deletes the leaf, as `setNavViewVisible(view, true)` does.
+    expect(useUiStore.getState().navVisibility).toEqual({ [otherView]: false });
   });
 
   it('undo covers the last change across keys, once, within sixty seconds', () => {
@@ -158,6 +159,75 @@ describe('applySetting (Phase 114 Theme B)', () => {
   it('every Phase 109 companion key resolves to a companion-storage spec, so the page can move onto applySetting', () => {
     for (const key of COMPANION_SETTING_KEYS) {
       expect(settingSpecFor(key)?.storage, key).toBe('companion');
+    }
+  });
+
+  it('showing a view on the sparse nav map deletes its leaf, and hide-then-undo ends at {}', () => {
+    useUiStore.setState({ navVisibility: {} });
+    applySetting({ key: `navVisibility.${view}`, value: false }, 'voice');
+    expect(useUiStore.getState().navVisibility).toEqual({ [view]: false });
+    undoLastSetting();
+    expect(useUiStore.getState().navVisibility).toEqual({});
+
+    useUiStore.setState({ navVisibility: { [view]: false } });
+    applySetting({ key: `navVisibility.${view}`, value: true }, 'voice');
+    expect(useUiStore.getState().navVisibility).toEqual({});
+  });
+
+  it('a new primary agent drops the profile pick, as setPrimaryAgent does, and undo brings it back', () => {
+    useUiStore.setState({ primaryAgent: 'claude', primaryAgentProfileId: 'p1' });
+    expect(applySetting({ key: 'primaryAgent', value: 'codex' }, 'voice')).toMatchObject({ ok: true });
+    expect(useUiStore.getState()).toMatchObject({ primaryAgent: 'codex', primaryAgentProfileId: null });
+    undoLastSetting();
+    expect(useUiStore.getState()).toMatchObject({ primaryAgent: 'claude', primaryAgentProfileId: 'p1' });
+  });
+
+  describe('bridge side effects of store actions', () => {
+    const setSpellcheck = vi.fn();
+    const setSiteSafety = vi.fn();
+    beforeEach(() => {
+      setSpellcheck.mockReset();
+      setSiteSafety.mockReset();
+      (window as unknown as { midniteStudio: unknown }).midniteStudio = { browser: { setSpellcheck, setSiteSafety } };
+      useUiStore.setState({ browserSpellcheck: false, browserAllowSiteProceed: false });
+    });
+    afterEach(() => {
+      delete (window as unknown as { midniteStudio?: unknown }).midniteStudio;
+    });
+
+    it('spellcheck tells main, on the write and on undo', () => {
+      applySetting({ key: 'browserSpellcheck', value: true }, 'voice');
+      expect(setSpellcheck).toHaveBeenLastCalledWith({ enabled: true });
+      undoLastSetting();
+      expect(setSpellcheck).toHaveBeenLastCalledWith({ enabled: false });
+    });
+
+    it('proceed past site warnings is never voice/MCP/palette-writable; a page write re-sends the site-safety policy', () => {
+      for (const source of ['voice', 'mcp', 'palette'] as const) {
+        expect(applySetting({ key: 'browserAllowSiteProceed', value: true }, source)).toMatchObject({ ok: false, reason: 'never' });
+      }
+      expect(setSiteSafety).not.toHaveBeenCalled();
+      applySetting({ key: 'browserAllowSiteProceed', value: true }, 'page');
+      expect(setSiteSafety).toHaveBeenCalledWith({
+        allowProceed: true,
+        feeds: useUiStore.getState().browserReputationFeeds,
+      });
+    });
+  });
+
+  it('loosening a privacy or security switch needs a yes; tightening it is direct', () => {
+    useUiStore.setState({ confineNewSessions: false, readAgentHistory: true });
+    expect(applySetting({ key: 'browserPrivacy.blockTrackers', value: false }, 'mcp')).toMatchObject({ ok: false, reason: 'confirm' });
+    expect(applySetting({ key: 'browserDownloads.enabled', value: true }, 'voice')).toMatchObject({ ok: false, reason: 'confirm' });
+    expect(applySetting({ key: 'confineNewSessions', value: true }, 'voice')).toMatchObject({ ok: true, tier: 'direct' });
+    expect(applySetting({ key: 'readAgentHistory', value: false }, 'voice')).toMatchObject({ ok: true, tier: 'direct' });
+  });
+
+  it('a number off its step is invalid, and every ui number default is on its own grid', () => {
+    expect(applySetting({ key: 'editorFontSize', value: 13.5 }, 'voice')).toMatchObject({ ok: false, reason: 'invalid' });
+    for (const spec of LIVE_SETTING_SPECS) {
+      if (spec.storage !== 'ui' || spec.value.kind !== 'number' || spec.default === null) continue;
+      expect(previewSetting({ key: spec.key, value: spec.default }, 'page'), spec.key).toMatchObject({ ok: true });
     }
   });
 });

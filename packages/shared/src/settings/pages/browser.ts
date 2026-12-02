@@ -50,6 +50,8 @@ export const BROWSER_SETTING_SPECS: readonly SettingSpec[] = [
     page: 'browser',
     value: { kind: 'bool' },
     default: false,
+    // A security override the page alone grants, like `allowForceWithLease`.
+    tier: 'never',
     example: null,
   }),
   defineSetting({
@@ -60,6 +62,9 @@ export const BROWSER_SETTING_SPECS: readonly SettingSpec[] = [
     page: 'browser',
     value: { kind: 'bool' },
     default: true,
+    // Switching the lure check off needs a yes; switching it on does not.
+    tier: 'confirm',
+    directValues: [true],
     example: null,
   }),
   defineSetting({
@@ -71,6 +76,9 @@ export const BROWSER_SETTING_SPECS: readonly SettingSpec[] = [
     section: 'downloads',
     value: { kind: 'bool' },
     default: false,
+    // Letting files in needs a yes; blocking them again does not.
+    tier: 'confirm',
+    directValues: [false],
     example: null,
   }),
   ...PRIVACY_SWITCHES.map(([leaf, label, help, alias]) =>
@@ -83,6 +91,9 @@ export const BROWSER_SETTING_SPECS: readonly SettingSpec[] = [
       section: 'privacy',
       value: { kind: 'bool' },
       default: true,
+      // Dropping a protection needs a yes; restoring it does not.
+      tier: 'confirm',
+      directValues: [true],
       example: null,
     }),
   ),
@@ -93,7 +104,8 @@ export const BROWSER_PAGE_ONLY: readonly PageOnlySetting[] = [
     key: 'browserDownloads.folder',
     page: 'browser',
     section: 'downloads',
-    tier: 'direct',
+    // Where downloads land is part of the downloads policy, so it shares `enabled`'s tier.
+    tier: 'confirm',
     reason: 'A filesystem path typed into the page — not something to dictate.',
   },
 ];
