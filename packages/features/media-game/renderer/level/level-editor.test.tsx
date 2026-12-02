@@ -127,6 +127,23 @@ describe('LevelEditor', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(true));
   });
 
+  it('G3: Save with errors still saves, and notifies', async () => {
+    const bad = blankLevel();
+    const dup = { id: 100, name: '', type: 'spawn', x: 8, y: 8 };
+    (bad.layers as unknown[]).push({ id: 40, name: 'objects', type: 'objectgroup', objects: [dup, { ...dup, x: 16 }] });
+    get.mockResolvedValue({ ok: true, value: { level: bad, issues: [], images: [] } });
+    renderEditor();
+    await ready();
+    fireEvent.keyDown(screen.getByTestId('level-canvas-wrap'), { key: 'o' });
+    const canvas = screen.getByTestId('level-canvas');
+    fireEvent.pointerDown(canvas, { clientX: 290, clientY: 200, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: 290, clientY: 200, button: 0, pointerId: 1 });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(set).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => /^Saved with \d+ errors? — see Problems$/.test(t.message))).toBe(true));
+  });
+
   it('undoes with Mod+Z while the canvas has focus', async () => {
     renderEditor();
     await ready();

@@ -57,6 +57,9 @@ import { LevelCanvas, type CanvasPointer } from './level-canvas';
 import { levelContextMenu, type LevelMenuTarget } from './level-context-menu';
 import { LevelOutliner } from './level-outliner';
 import { AssetBrowser, type AssetBrowserTab } from './assets/asset-browser';
+import { LevelProblemsPanel } from './level-problems-panel';
+import { savedWithErrorsNotice, validateOpenLevel } from './level-problems-model';
+import { useLevelProblems } from './use-level-problems';
 import { TypedFields } from './level-fields';
 import { linkDrop, setLink } from './level-links';
 import { PrefabInspectorRow } from './assets/prefab-inspector';
@@ -458,6 +461,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   }, [liveFeed?.unsupported, notify]);
   const models = useMemo(() => (manifest?.assets ?? []).filter((a) => a.kind === 'model').map((a) => a.name), [manifest]);
 
+  const problems = useLevelProblems(current, manifest);
   const blocking = blockingIssues(entry);
   // A 3D level is a top-down orthogonal map; an isometric one has no plan to place on.
   const planBroken = is3d && level.orientation !== 'orthogonal';
@@ -1317,7 +1321,10 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   const doSave = async () => {
     setSaving(true);
     try {
-      await save();
+      const saved = await save();
+      // Errors never block a save: it has written the level, and this says what is still wrong.
+      const notice = saved ? savedWithErrorsNotice(validateOpenLevel(current, manifest)) : null;
+      if (notice) notify(notice, { danger: true });
     } finally {
       setSaving(false);
     }
@@ -1476,6 +1483,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
             },
           }}
         />
+        <LevelProblemsPanel level={current} issues={problems} onSelect={(ref) => { update((s) => select(s, ref)); frameObject(ref); }}>
         <AssetBrowser gameId={gameId} assets={manifestQuery.isLoading ? undefined : (manifest?.assets ?? [])} tabs={browserTabs}>
         <div ref={canvasBox} className="relative h-full min-w-0">
           <LevelCanvas
@@ -1541,6 +1549,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           ) : null}
         </div>
         </AssetBrowser>
+        </LevelProblemsPanel>
         <aside className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto border-l border-border p-2 text-xs" aria-label="Palette and inspector">
           {tool === 'scatter' ? (
             <ScatterPanel settings={scatter} onChange={setScatter} prefabs={prefabList ?? []} is3d={is3d} disabled={readOnly} />
