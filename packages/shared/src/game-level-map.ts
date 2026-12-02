@@ -29,8 +29,8 @@ const NameSchema = z.string().min(1).max(MAP_PROP_NAME_MAX);
 
 export const MapOpSchema = z.object({
   op: z.literal('map'),
-  /** Property name → value; a number is stored as a float. */
-  set: z.record(NameSchema, LevelPropertyValueSchema).optional(),
+  /** Property name → value; a number is stored as a float (a whole custom number as an int). */
+  set: z.record(NameSchema, LevelPropertyValueSchema).refine((o) => Object.keys(o).length <= MAP_OP_NAMES_MAX, `A map op sets at most ${MAP_OP_NAMES_MAX} properties.`).optional(),
   /** Property names to remove (a name that is absent is not an error). */
   unset: z.array(NameSchema).max(MAP_OP_NAMES_MAX).optional(),
 });
@@ -58,8 +58,8 @@ const MAP_RULES: Readonly<Record<string, Rule>> = {
   [GAME_LEVEL_PROPS.sunAzimuth]: range(0, LEVEL_SUN_AZIMUTH_MAX),
   [GAME_LEVEL_PROPS.sunElevation]: range(LEVEL_SUN_ELEVATION_MIN, LEVEL_SUN_ELEVATION_MAX),
   [GAME_LEVEL_PROPS.fog]: flag,
-  [GAME_LEVEL_PROPS.fogNear]: atLeast(0),
-  [GAME_LEVEL_PROPS.fogFar]: atLeast(0),
+  [GAME_LEVEL_PROPS.fogNear]: range(0, Number.MAX_SAFE_INTEGER),
+  [GAME_LEVEL_PROPS.fogFar]: range(0, Number.MAX_SAFE_INTEGER),
   [GAME_LEVEL_PROPS.post]: preset(LEVEL_POST_PRESETS),
   [GAME_LEVEL_PROPS.floorHeight]: atLeast(0, true),
   [GAME_LEVEL_PROPS.streamRadius]: atLeast(0, true),
@@ -74,7 +74,8 @@ const MAP_RULES: Readonly<Record<string, Rule>> = {
 /** The names the `set` of a map op may carry that start with `midnite.` and are owned by it. */
 export const MAP_OP_PROPS: readonly string[] = Object.keys(MAP_RULES);
 
-const isReserved = (name: string): boolean => name.startsWith('midnite') && !(name in MAP_RULES);
+const owned = (name: string): boolean => Object.hasOwn(MAP_RULES, name);
+const isReserved = (name: string): boolean => name.startsWith('midnite') && !owned(name);
 
 type MapProperty = { name: string; type?: string; value?: unknown };
 
@@ -89,7 +90,7 @@ export function applyMapOp(properties: readonly MapProperty[] | undefined, op: M
   if (set.length > MAP_OP_NAMES_MAX) return { error: `A map op sets at most ${MAP_OP_NAMES_MAX} properties.` };
   for (const [name, value] of set) {
     if (isReserved(name)) return { error: `"${name}" is not a map property this op owns — midnite.* names it writes: ${MAP_OP_PROPS.join(', ')}.` };
-    const problem = MAP_RULES[name]?.(value);
+    const problem = owned(name) ? MAP_RULES[name]!(value) : null;
     if (problem) return { error: `${name}: ${problem}.` };
     if (unset.includes(name)) return { error: `"${name}" is in both \`set\` and \`unset\`.` };
   }
@@ -97,7 +98,7 @@ export function applyMapOp(properties: readonly MapProperty[] | undefined, op: M
 
   let list: MapProperty[] = [...(properties ?? [])];
   for (const [name, value] of set) {
-    const type = typeof value === 'boolean' ? 'bool' : typeof value === 'number' ? (name in MAP_RULES || !Number.isInteger(value) ? 'float' : 'int') : 'string';
+    const type = typeof value === 'boolean' ? 'bool' : typeof value === 'number' ? (owned(name) || !Number.isInteger(value) ? 'float' : 'int') : 'string';
     const at = list.findIndex((p) => p.name === name);
     if (at >= 0) list[at] = { ...list[at]!, type, value };
     else list.push({ name, type, value });

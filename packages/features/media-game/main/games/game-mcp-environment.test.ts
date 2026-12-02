@@ -89,8 +89,11 @@ describe('game_level_environment', () => {
     expect(levelProperties(disk() as never)).toEqual({ 'midnite.sky': 'day' });
   });
 
-  it('an empty set is an error, not a silent no-op', async () => {
-    const { tools } = makeFile();
-    await expect(tools.game_level_environment({ game: 'g1', scene: 'level', set: {} })).rejects.toThrow(/needs `set` or `unset`/);
+  it('an empty set is a read and writes nothing', async () => {
+    const { tools, sets, update } = makeFile();
+    const out = await tools.game_level_environment({ game: 'g1', scene: 'level', set: {} });
+    expect(out.applied).toBeUndefined();
+    expect(sets).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 });

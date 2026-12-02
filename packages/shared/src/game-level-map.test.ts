@@ -72,6 +72,14 @@ describe('map op (Phase 144 J)', () => {
     expect(message([{ op: 'map', set: { 'midnite.sky': 'day' }, unset: ['midnite.sky'] }])).toMatch(/both/);
   });
 
+  it('treats names like constructor and __proto__ as plain custom properties, and bounds the fog distances', () => {
+    const result = run([{ op: 'map', set: { constructor: 1, toString: 'x' } }]);
+    expect(result.ok && (result.level.properties as Array<{ name: string }>).map((p) => p.name)).toEqual(['constructor', 'toString']);
+    const unparsed = JSON.parse('{"op":"map","set":{"__proto__":1}}') as LevelOp;
+    expect(() => run([unparsed])).not.toThrow();
+    expect(message([{ op: 'map', set: { 'midnite.fogFar': 1e300 } }])).toMatch(/outside 0 to/);
+  });
+
   it('is all-or-nothing with the other ops in the batch', () => {
     const result = run([{ op: 'add', entity: { type: 'spawn', x: 1, y: 1 } }, { op: 'map', set: { 'midnite.timeOfDay': 30 } }]);
     expect(result.ok).toBe(false);

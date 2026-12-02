@@ -697,7 +697,7 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
     async game_level_environment({ game, scene, set, label, save }) {
       const found = await need(game);
       let written: Awaited<ReturnType<typeof writeEntityOps>> | null = null;
-      if (set) {
+      if (set && Object.values(set).some((v) => v !== undefined)) {
         // The op carries the patch and is applied where it lands (the editor's live state, or the file inside the write queue).
         const patch: Record<string, string | number | boolean> = {};
         const unset: string[] = [];
