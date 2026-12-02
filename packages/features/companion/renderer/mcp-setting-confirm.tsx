@@ -3,7 +3,9 @@ import { create } from 'zustand';
 import {
   COMPANION_MCP_TOO_LATE,
   companionSettingSpec,
+  describeSettingValue as describeRegistrySettingValue,
   type CompanionSettingKey,
+  type SettingSpec,
 } from '@midnite/studio-shared';
 
 import { ConfirmDialog } from './ext-ui';
@@ -115,6 +117,35 @@ function settingPrompt(question: McpSettingQuestion): McpConfirmPrompt {
 /** Ask, and resolve once with the answer. */
 export function askToConfirmMcpSetting(question: McpSettingQuestion): Promise<McpSettingAnswer> {
   return askToConfirmMcp(settingPrompt(question));
+}
+
+/**
+ * An agent's confirm-tier change to any other registry setting (Phase 114 Theme E), asked the same two
+ * ways with the same deadline rule, worded from the spec's own label and value kind.
+ */
+export type McpRegistrySettingQuestion = {
+  spec: Pick<SettingSpec, 'label' | 'value'>;
+  previous: unknown;
+  next: unknown;
+  deadline: number;
+};
+
+export function registrySettingQuestionLabel(question: Pick<McpRegistrySettingQuestion, 'spec' | 'next'>): string {
+  return `Let your agent set ${question.spec.label.toLowerCase()} to ${describeRegistrySettingValue(question.spec.value, question.next)}`;
+}
+
+export function askToConfirmMcpRegistrySetting(question: McpRegistrySettingQuestion): Promise<McpSettingAnswer> {
+  const { spec } = question;
+  const said = (value: unknown): string => describeRegistrySettingValue(spec.value, value);
+  const label = registrySettingQuestionLabel(question);
+  return askToConfirmMcp({
+    label,
+    ask: `Your agent wants to set ${spec.label.toLowerCase()} to ${said(question.next)}. Allow it? Say yes, press Return, or tap Run.`,
+    title: `${label}?`,
+    body: `${spec.label}: ${said(question.previous)} → ${said(question.next)}. An agent asked for this over the midnite MCP server; nothing changes unless you allow it.`,
+    timeoutToast: `Your agent stopped waiting — ${spec.label.toLowerCase()} is unchanged.`,
+    deadline: question.deadline,
+  });
 }
 
 /**
