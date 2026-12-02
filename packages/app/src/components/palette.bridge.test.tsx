@@ -21,12 +21,9 @@ import { ToastHost } from './toast-host';
  * `useKeybindings` pair `app.tsx` mounts, so a real `Meta+k` keystroke really
  * dispatches through the real command runtime — not a stand-in.
  *
- * **3 stay in Playwright**, all genuine cross-feature navigation: "palette
- * navigates to views and settings", "Select Theme Palette…" and "Import VS
- * Code Theme…" each assert on `SettingsView`'s own rendered Appearance page
- * (a radiogroup, an accordion, a file input) — a different feature's real
- * surface, not something `Palette` owns. They double as this view's required
- * one-browser-smoke-test-per-view.
+ * The last 3 (navigating to Settings ▸ Appearance by command) moved in wave 7: each runs the command from the real
+ * palette and asserts the view and page the command selects through `useUiStore`; the Appearance page's own radiogroup
+ * and file input are `appearance-page.test.tsx`'s job, and the rail half is `app-nav.test.ts`'s.
  *
  * A cross-component action (opening/closing the repos panel) is asserted
  * through `useUiStore.getState().reposOpen` directly, the same substitution
@@ -337,5 +334,25 @@ describe('Palette, assembled through the real bridge', () => {
     const toast = await screen.findByRole('status');
     expect(toast.textContent).toContain('Switched to bilo-io (github) · 1 repository hidden');
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+});
+
+// Twins of the three navigation tests deleted from e2e `palette.spec.ts` (Phase 82 Theme C wave 7).
+describe('Palette commands that land on Settings ▸ Appearance', () => {
+  it.each([
+    ['Settings: Appearance', 'Settings: Appearance'],
+    ['Select Theme Palette', 'Select Theme Palette'],
+    ['Import VS Code Theme', 'Import VS Code Theme'],
+  ])('"%s" closes the palette and opens Settings on Appearance', async (query, rowName) => {
+    open();
+    useUiStore.setState({ activeView: 'graph', settingsPage: 'terminal' });
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    fireEvent.change(search(), { target: { value: query } });
+    expect(await screen.findByRole('option', { name: new RegExp(rowName) })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Enter' });
+
+    expect(screen.queryByRole('dialog', { name: 'Command Palette' })).toBeNull();
+    expect(useUiStore.getState().activeView).toBe('settings');
+    expect(useUiStore.getState().settingsPage).toBe('appearance');
   });
 });
