@@ -77,6 +77,8 @@ function setup(
     levelEditor?: Parameters<typeof createGameMcpTools>[0]['service']['levelEditor'];
   } = {},
 ) {
+  const baseGet = async () => ({ ok: true as const, value: { level: { type: 'map' }, issues: [], images: [{ path: 't.png', dataUrl: 'data:image/png;base64,AAAA' }] } });
+  const baseSet = async (_g?: string, _s?: string, _l?: unknown) => ({ ok: true as const, value: { sha: 'abc123' } });
   const emitted: Array<[string, unknown]> = [];
   const manifestSet = vi.fn(async () => ({ ok: true as const }));
   const tools = createGameMcpTools({
@@ -85,9 +87,17 @@ function setup(
       list: async () => [GAME],
       levels: {
         list: async () => ({ ok: true as const, value: { scenes: [{ scene: 'level', bytes: 9, dimension: '2d' as const, issue: null }], start: 'level', readsLevels: true } }),
-        get: async () => ({ ok: true as const, value: { level: { type: 'map' }, issues: [], images: [{ path: 't.png', dataUrl: 'data:image/png;base64,AAAA' }] } }),
-        set: async () => ({ ok: true as const, value: { sha: 'abc123' } }),
-        update: (async () => ({ ok: false as const, kind: 'error' as const, message: 'unused' })) as never,
+        get: baseGet,
+        set: baseSet,
+        // The write queue's read-modify-write over whichever get and set this test stubs.
+        update: (async (g: string, sc: string, change: (level: unknown) => unknown) => {
+          const read = await (opts.levels?.get ?? baseGet)(g, sc);
+          if (!read.ok) return read;
+          const changed = (await change(read.value.level)) as { ok: true; value: { level: unknown; result: unknown } } | { ok: false };
+          if (!changed.ok) return changed;
+          const wrote = await (opts.levels?.set ?? baseSet)(g, sc, changed.value.level);
+          return wrote.ok ? { ok: true as const, value: { sha: wrote.value.sha, result: changed.value.result } } : wrote;
+        }) as never,
         mapAsset: async () => ({ ok: true as const, value: { level: { type: 'map' }, issues: [] } }),
         // The levels surface no game_* tool here reaches: a call means a test needs its own stub.
         model: notStubbed,
