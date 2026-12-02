@@ -100,9 +100,12 @@ export async function exportMetadata({ source, metaDir, since, backoff, signal }
   const pending: { file: string; content: string }[] = [];
   for (const kind of NDJSON_KINDS) {
     signal?.throwIfAborted();
-    const fresh = await withBackoff(() => source.records(kind, since), backoff);
     const file = join(metaDir, `${kind}.ndjson`);
-    const merged = mergeRecords(since === null ? [] : await readNdjson(file), fresh);
+    const stored = since === null ? [] : await readNdjson(file);
+    // Issues exported before bodies were (Phase 119 Theme G) are read once in full, so an unchanged one gets its body.
+    const from = kind === 'issues' && stored.some((r) => !('body' in r)) ? null : since;
+    const fresh = await withBackoff(() => source.records(kind, from), backoff);
+    const merged = mergeRecords(stored, fresh);
     pending.push({ file, content: merged.map((r) => JSON.stringify(r)).join('\n') + (merged.length > 0 ? '\n' : '') });
   }
   for (const kind of SNAPSHOT_KINDS) {

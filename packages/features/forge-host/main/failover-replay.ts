@@ -30,6 +30,8 @@ export type FailoverWriteAdapter = {
   createIssue(forge: Forge, request: { title: string; body?: string }): Promise<ForgeIssueCreateResult>;
   commentIssue(forge: Forge, number: number, body: string): Promise<ForgeWriteResult>;
   setIssueState(forge: Forge, number: number, state: 'open' | 'closed'): Promise<ForgeWriteResult>;
+  /** Create the empty repository a restore pushes into (GitHub, Forgejo). Optional: absent, the user makes it. */
+  createRepo?(forge: Forge, options: { private: boolean; description?: string }): Promise<ForgeWriteResult>;
 };
 
 export type FailoverTarget = { forge: Forge; adapter: FailoverWriteAdapter };
@@ -64,13 +66,26 @@ type StoredComment = ForgeComment & { scope?: string; number?: number };
 const at = (iso: string | null | undefined): string => (iso ? iso.slice(0, 10) : 'an unknown date');
 const who = (login: string): string => (login ? `@${login}` : 'an unknown author');
 
-export function failoverIssueBody(issue: ForgeIssue): string {
+const MAX_BODY = 65_000;
+const TRUNCATED = '\n\n> (Truncated: the original body did not fit beside this header.)';
+
+/** An exported issue: the listing's row, plus its body when the export read one (older mirrors have none). */
+export type StoredIssue = ForgeIssue & { body?: string };
+
+export function failoverIssueBody(issue: StoredIssue): string {
   const meta = [`Re-created from a Midnite Git mirror. Originally #${issue.number}, opened by ${who(issue.author)} on ${at(issue.createdAt)}.`];
   if (issue.labels.length > 0) meta.push(`Labels: ${issue.labels.map((l) => l.name).join(', ')}.`);
   if (issue.milestone) meta.push(`Milestone: ${issue.milestone.title}.`);
   if (issue.assignees.length > 0) meta.push(`Assignees: ${issue.assignees.map(who).join(', ')}.`);
   meta.push(`Original: ${issue.url}`);
-  return `> ${meta.join(' ')}`;
+  const header = `> ${meta.join(' ')}`;
+  if (!issue.body?.trim()) return header;
+  // GitHub caps a body at 65,536 characters; the header must not push an original at the cap over it.
+  const room = MAX_BODY - header.length - TRUNCATED.length - 2;
+  if (issue.body.length <= room) return `${header}\n\n${issue.body}`;
+  // Never cut a surrogate pair in half (half an emoji).
+  const cut = /[\uD800-\uDBFF]/.test(issue.body.charAt(room - 1)) ? room - 1 : room;
+  return `${header}\n\n${issue.body.slice(0, cut)}${TRUNCATED}`;
 }
 
 export function failoverCommentBody(comment: ForgeComment): string {
@@ -111,7 +126,7 @@ export async function failoverReplayMetadata({ key, metaDir, target, signal }: F
     if (present.error) return empty(key, [`Could not read the target’s issues: ${present.error}`]);
     if (present.issues.length > 0) return empty(key, ['The target already has issues. A replay only goes into a repository with none, so it cannot duplicate.']);
 
-    const issues = (await readNdjson<ForgeIssue>(join(metaDir, 'issues.ndjson'))).filter((i) => typeof i.number === 'number').sort((a, b) => a.number - b.number);
+    const issues = (await readNdjson<StoredIssue>(join(metaDir, 'issues.ndjson'))).filter((i) => typeof i.number === 'number').sort((a, b) => a.number - b.number);
     const comments = (await readNdjson<StoredComment>(join(metaDir, 'comments.ndjson'))).filter((c) => c.scope === 'issue');
     const pulls = (await readNdjson<unknown>(join(metaDir, 'pulls.ndjson'))).length;
     if (pulls > 0) report.losses.unshift(`${pulls} pull request${pulls === 1 ? '' : 's'} in this mirror ${pulls === 1 ? 'is' : 'are'} not re-created.`);

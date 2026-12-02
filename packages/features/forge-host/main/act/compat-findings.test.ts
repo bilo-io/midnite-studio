@@ -77,6 +77,8 @@ describe('act service: matrix and findings', () => {
     s.finish(1);
     const r = await p;
     expect(r).toMatchObject({ ok: true, value: { exitCode: 1, findings: [{ step: 'npm test', job: 'build' }] } });
+    // The lookup gets the matrix cell's display name, which is what GitHub calls the job.
+    expect(s.remoteConclusion).toHaveBeenCalledWith({ repoId: 'r', workflow: '.github/workflows/ci.yml', job: 'build', name: 'build (20)' });
   });
 
   it('adds no findings when the remote also failed, or the lookup throws', async () => {

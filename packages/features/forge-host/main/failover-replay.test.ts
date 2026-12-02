@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Forge, ForgeIssue } from '@midnite/studio-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { FAILOVER_LOSSES, failoverReplayMetadata, type FailoverTarget } from './failover-replay';
+import { FAILOVER_LOSSES, failoverIssueBody, failoverReplayMetadata, type FailoverTarget } from './failover-replay';
 import { hashMetaFiles, writeManifest } from './mirror-manifest';
 
 let meta: string;
@@ -76,6 +76,21 @@ describe('failoverReplayMetadata', () => {
     expect(report.losses.slice(1)).toEqual([...FAILOVER_LOSSES]);
     expect(report.losses[0]).toMatch(/1 pull request in this mirror is not re-created/);
     expect(report.losses.join(' ')).toMatch(/Authors.*Timestamps.*Pull requests, reviews/s);
+  });
+
+  it('carries the exported issue body under the provenance header', async () => {
+    await seed({ 'issues.ndjson': [{ ...issue(4), id: 4, body: 'Steps to reproduce:\n1. run it' }] });
+    const { target, calls } = fakeTarget();
+    await failoverReplayMetadata({ key: 'k', metaDir: meta, target });
+    expect(calls[0]).toMatch(/^create#1:issue 4\n> Re-created from a Midnite Git mirror\..*\n\nSteps to reproduce:\n1\. run it$/s);
+  });
+
+  it('keeps a replayed body under the provider cap and leaves an older export (no body) as the header', () => {
+    expect(failoverIssueBody(issue(1))).not.toContain('\n\n');
+    expect(failoverIssueBody({ ...issue(1), body: '   ' })).not.toContain('\n\n');
+    const long = failoverIssueBody({ ...issue(1), body: 'x'.repeat(65_536) });
+    expect(long.length).toBeLessThanOrEqual(65_000);
+    expect(long).toMatch(/Truncated/);
   });
 
   it('reports a failed create and carries on with the rest', async () => {

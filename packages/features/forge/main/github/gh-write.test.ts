@@ -7,6 +7,7 @@ import {
   addReviewComment,
   commentCommand,
   createIssue,
+  createRepoCommand,
   deleteIssue,
   describeApiFailure,
   editIssue,
@@ -586,5 +587,15 @@ describe('issue CRUD (Phase 95 Theme D)', () => {
       const result = await deleteIssue(forge, 5);
       expect(result.ok).toBe(true);
     });
+  });
+});
+
+describe('createRepoCommand (Phase 119 Theme G)', () => {
+  it('creates an empty repository, host-qualified off github.com, with the description quoted', () => {
+    const gh: Forge = { host: 'github.com', owner: 'me', repo: 'thing', kind: 'github' };
+    expect(createRepoCommand(gh, { private: true })).toBe("gh repo create 'me/thing' --private");
+    expect(createRepoCommand({ ...gh, host: 'ghe.example.com' }, { private: false, description: "it's back" })).toBe(
+      "gh repo create 'ghe.example.com/me/thing' --public --description 'it'\\''s back'",
+    );
   });
 });

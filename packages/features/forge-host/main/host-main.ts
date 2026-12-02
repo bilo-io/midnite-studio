@@ -26,7 +26,7 @@ import {
 } from '@midnite/studio-shared';
 
 import { failoverReplayMetadata, type FailoverTarget } from './failover-replay';
-import { failoverRestoreToUrl } from './failover-restore';
+import { failoverIsLocalTarget, failoverRestoreToUrl } from './failover-restore';
 import { loadMirrorConfig, updateMirrorConfig, type MirrorConfig, type MirrorConfigRepo } from './mirror-config';
 import { isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
 import { storageMirrorRoot } from './storage/storage-layout';
@@ -336,12 +336,39 @@ async function restoreSource(services: ForgeHostServices, rawKey: string): Promi
   return (await exists(paths.bare)) ? { key, paths } : `There is no mirror of ${key} on disk to restore from.`;
 }
 
+/**
+ * Create the empty, private repository a restore goes into (Theme G), through the forge adapter for the URL's host.
+ * The answer is why it could not, or `null` once it exists. A local path is never created: git makes no repository
+ * on a push, and `--mirror` into a path needs a bare repo the user chose.
+ */
+async function createRestoreRepo(services: ForgeHostServices, key: string, url: string): Promise<string | null> {
+  // Checked before anything is created, so a URL the push would refuse never leaves an empty repo behind.
+  if (!isSafeRemoteUrl(url)) return 'That is not a remote URL this app will push to.';
+  if (failoverIsLocalTarget(url)) return 'A path on this Mac is not created here: run `git init --bare` there first.';
+  if (!services.failover) return 'Creating the repository is not available in this app. Create it on the host, then restore.';
+  const target = await services.failover.resolveTarget(url);
+  if (!target) return 'No signed-in account can write to that host. Add its account in Studio first, or create the repository by hand.';
+  if (!target.adapter.createRepo) return `This app cannot create a repository on ${target.forge.host}. Create it there (empty, no README), then restore.`;
+  const made = await target.adapter.createRepo(target.forge, { private: true, description: `Restored from a Midnite Git mirror of ${key}.` });
+  // A repository that already exists is fine to try: the restore's emptiness check decides whether it is used.
+  if (made.ok || /already exists/i.test(made.error ?? '')) return null;
+  return `Could not create ${target.forge.owner}/${target.forge.repo}: ${made.error ?? 'the host refused'}`;
+}
+
 async function restoreMirrorOp(services: ForgeHostServices, req: Extract<ForgeHostRequest, { op: 'restoreMirror' }>): Promise<Result> {
   const source = await restoreSource(services, req.key);
   if (typeof source === 'string') return fail(source);
   if (req.target.kind === 'url') {
-    const done = await failoverRestoreToUrl({ key: source.key, bare: source.paths.bare, url: req.target.url });
-    return done.ok ? ok(done.value) : fail(done.message);
+    const { url } = req.target;
+    let created = false;
+    if (req.target.create) {
+      const made = await createRestoreRepo(services, source.key, url);
+      if (made) return fail(made);
+      created = true;
+    }
+    const done = await failoverRestoreToUrl({ key: source.key, bare: source.paths.bare, url });
+    if (done.ok) return ok(done.value);
+    return fail(created ? `The repository was created, but the restore failed: ${done.message}` : done.message);
   }
   if (!services.forge) return noForge();
   const [imported] = await services.forge.importMirrors([source.key]);

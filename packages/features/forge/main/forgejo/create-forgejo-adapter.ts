@@ -22,6 +22,7 @@ import {
 import {
   commentOn,
   createIssue,
+  createRepo,
   deleteIssue,
   editIssue,
   setIssueState,
@@ -73,6 +74,7 @@ export function createForgejoAdapter(account: ForgeAccount | null): ForgeAdapter
 
     commentIssue: (forge, number, body) => commentOn(forge, account, number, body),
     setIssueState: (forge, number, state) => setIssueState(forge, account, number, state),
+    createRepo: (forge, options) => createRepo(forge, account, options),
 
     setItemField: () => unsupportedProjectWrite(account),
 

@@ -33,6 +33,7 @@ import {
   commentIssue,
   commentPull,
   createIssue,
+  createRepo,
   deleteIssue,
   editIssue,
   markReady,
@@ -92,6 +93,7 @@ export function createGitHubAdapter(): ForgeAdapter {
 
     commentIssue,
     setIssueState,
+    createRepo,
 
     setItemField: (forge, request) => setItemFieldValue(forge, request),
 

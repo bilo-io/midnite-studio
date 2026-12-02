@@ -157,6 +157,12 @@ export interface ForgeAdapter {
   markReady(forge: Forge, number: number): Promise<ForgeWriteResult>;
   rerunChecks(forge: Forge, runId: string, failedOnly: boolean): Promise<ForgeWriteResult>;
 
+  /**
+   * Create the (empty) repository `forge` names (Phase 119 Theme G: a failover restore into a fresh repo).
+   * Optional: a provider without it leaves the user to create the empty repository by hand.
+   */
+  createRepo?(forge: Forge, options: { private: boolean; description?: string }): Promise<ForgeWriteResult>;
+
   commentIssue(forge: Forge, number: number, body: string): Promise<ForgeWriteResult>;
   setIssueState(forge: Forge, number: number, state: 'open' | 'closed'): Promise<ForgeWriteResult>;
 

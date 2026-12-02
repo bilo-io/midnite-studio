@@ -84,6 +84,28 @@ describe('restoreMirror', () => {
     expect(await mount()({ op: 'restoreMirror', key, target: { kind: 'forgejo' } })).toMatchObject({ ok: false });
   });
 
+  it('creates the target repository through the adapter first when asked, and says why it could not', async () => {
+    // Port 1 on loopback refuses at once: the restore after a create fails without touching any network.
+    const url = 'https://127.0.0.1:1/me/thing.git';
+    const forge = { kind: 'github', host: '127.0.0.1:1', owner: 'me', repo: 'thing' } as never;
+    const createRepo = vi.fn(async () => ({ ok: true, cli: {} as never, error: null }));
+    const call = mount({ failover: { resolveTarget: async () => ({ forge, adapter: { createRepo } as never }) } });
+    const res = await call({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } });
+    expect(createRepo).toHaveBeenCalledWith(forge, { private: true, description: `Restored from a Midnite Git mirror of ${key}.` });
+    expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/^The repository was created, but the restore failed/) });
+
+    const refused = vi.fn(async () => ({ ok: false, cli: {} as never, error: 'permission denied' }));
+    const call2 = mount({ failover: { resolveTarget: async () => ({ forge, adapter: { createRepo: refused } as never }) } });
+    expect(await call2({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } })).toMatchObject({ ok: false, message: 'Could not create me/thing: permission denied' });
+
+    expect(await mount()({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } })).toMatchObject({ ok: false, message: expect.stringMatching(/not available/) });
+    expect(await mount({ failover: { resolveTarget: async () => null } })({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } })).toMatchObject({ ok: false, message: expect.stringMatching(/No signed-in account/) });
+    expect(await mount({ failover: { resolveTarget: async () => ({ forge, adapter: {} as never }) } })({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } })).toMatchObject({ ok: false, message: expect.stringMatching(/cannot create a repository/) });
+    expect(await mount({ failover: { resolveTarget: async () => ({ forge, adapter: { createRepo } as never }) } })({ op: 'restoreMirror', key, target: { kind: 'url', url: join(dir, 'x.git'), create: true } })).toMatchObject({ ok: false, message: expect.stringMatching(/git init --bare/) });
+    expect(createRepo).toHaveBeenCalledTimes(1);
+    // Real git subprocesses (an ls-remote that is refused, a mirror on disk): generous under a loaded machine.
+  }, 30_000);
+
   it('rejects a malformed restore request at the boundary', async () => {
     expect(await mount()({ op: 'restoreMirror', key, target: { kind: 'carrier-pigeon' } })).toMatchObject({ ok: false });
   });

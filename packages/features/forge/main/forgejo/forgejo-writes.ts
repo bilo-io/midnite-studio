@@ -115,3 +115,20 @@ export async function unsupportedLink(account: ForgeAccount | null): Promise<For
   if (cli.reason !== 'ready') return { ok: false, cli, error: null };
   return { ok: false, cli, error: 'Issue links are not supported for Forgejo yet.' };
 }
+
+/**
+ * Create the empty repository `forge` names (Phase 119 Theme G's failover restore): under the account's own
+ * user when the owner is that login, otherwise under the organisation the owner names (which must exist and
+ * let the account create repos). Never `auto_init`: a restore only pushes into an empty repository.
+ */
+export async function createRepo(
+  forge: Forge,
+  account: ForgeAccount | null,
+  options: { private: boolean; description?: string },
+): Promise<ForgeWriteResult> {
+  const own = account !== null && account.login.toLowerCase() === forge.owner.toLowerCase();
+  const path = own ? '/user/repos' : `/orgs/${encodeURIComponent(forge.owner)}/repos`;
+  const json: Json = { name: forge.repo, private: options.private, auto_init: false };
+  if (options.description) json['description'] = options.description;
+  return writeResult(await forgejoRequest(forge, account, 'POST', path, { json }));
+}
