@@ -159,7 +159,17 @@ export function levelEntities(map, layerName = 'objects') {
   const found = findObjectLayer(map?.layers, layerName, 0, null);
   const layer = found?.layer;
   if (!layer || !Array.isArray(layer.objects)) return [];
-  const floorOffset = found.floor * (found.floorHeight ?? floorHeightOf(map));
+  return layerEntities(layer, found.floor * (found.floorHeight ?? floorHeightOf(map)));
+}
+
+/**
+ * One object layer's entities, each lifted by `floorOffset` metres when that is not zero.
+ * @param {any} layer
+ * @param {number} floorOffset
+ * @returns {LevelEntity[]}
+ */
+function layerEntities(layer, floorOffset) {
+  if (!layer || !Array.isArray(layer.objects)) return [];
   /** @type {LevelEntity[]} */
   const out = [];
   for (const raw of layer.objects) {
@@ -179,6 +189,103 @@ export function levelEntities(map, layerName = 'objects') {
     });
   }
   return out;
+}
+
+/**
+ * The tagged section groups (`midnite.section`, nested ones included) and every object layer inside each, as entities
+ * (Phase 144 I). A section is a unit the kit can build and dispose of as one; each carries the world rectangle its
+ * objects span (`null` when it holds none, which is never streamed in). Entities carry their floor offset like
+ * `levelEntities`' do. A map without a section tag returns `[]`.
+ * @param {any} map
+ * @returns {{ name: string, entities: LevelEntity[], bounds: { minX: number, minZ: number, maxX: number, maxZ: number } | null }[]}
+ */
+export function levelSectionEntities(map) {
+  /** @type {{ name: string, entities: LevelEntity[], bounds: { minX: number, minZ: number, maxX: number, maxZ: number } | null }[]} */
+  const out = [];
+  const tw = Number(map?.tilewidth) || 1;
+  const th = Number(map?.tileheight) || 1;
+  const mpt = metresPerTile(map);
+  const origin = levelOrigin(map);
+  /** @param {any} layer @param {number} floor @param {number | null} height @param {LevelEntity[]} into */
+  const gather = (layer, floor, height, into) => {
+    if (!layer || typeof layer !== 'object') return;
+    const props = levelProps(layer);
+    const f = Number.isInteger(props['midnite.floor']) ? /** @type {number} */ (props['midnite.floor']) : floor;
+    const h = typeof props['midnite.floorHeight'] === 'number' && Number.isFinite(props['midnite.floorHeight']) && props['midnite.floorHeight'] > 0 ? /** @type {number} */ (props['midnite.floorHeight']) : height;
+    if (layer.type === 'objectgroup') into.push(...layerEntities(layer, f * (h ?? floorHeightOf(map))));
+    else if (layer.type === 'group' && Array.isArray(layer.layers)) for (const child of layer.layers) gather(child, f, h, into);
+  };
+  /** @param {any} layers @param {number} floor @param {number | null} height */
+  const walk = (layers, floor, height) => {
+    if (!Array.isArray(layers)) return;
+    for (const l of layers) {
+      if (!l || typeof l !== 'object' || l.type !== 'group') continue;
+      const props = levelProps(l);
+      const f = Number.isInteger(props['midnite.floor']) ? /** @type {number} */ (props['midnite.floor']) : floor;
+      const h = typeof props['midnite.floorHeight'] === 'number' && Number.isFinite(props['midnite.floorHeight']) && props['midnite.floorHeight'] > 0 ? /** @type {number} */ (props['midnite.floorHeight']) : height;
+      const tag = props['midnite.section'];
+      if (tag === true || (typeof tag === 'string' && tag !== '')) {
+        /** @type {LevelEntity[]} */
+        const entities = [];
+        for (const child of Array.isArray(l.layers) ? l.layers : []) gather(child, f, h, entities);
+        /** @type {{ minX: number, minZ: number, maxX: number, maxZ: number } | null} */
+        let bounds = null;
+        for (const e of entities) {
+          const x0 = origin.x + (e.x / tw) * mpt;
+          const z0 = origin.z + (e.y / th) * mpt;
+          const x1 = origin.x + ((e.x + e.width) / tw) * mpt;
+          const z1 = origin.z + ((e.y + e.height) / th) * mpt;
+          const b = { minX: Math.min(x0, x1), minZ: Math.min(z0, z1), maxX: Math.max(x0, x1), maxZ: Math.max(z0, z1) };
+          bounds = bounds ? { minX: Math.min(bounds.minX, b.minX), minZ: Math.min(bounds.minZ, b.minZ), maxX: Math.max(bounds.maxX, b.maxX), maxZ: Math.max(bounds.maxZ, b.maxZ) } : b;
+        }
+        out.push({ name: typeof tag === 'string' && tag !== '' ? tag : String(l.name ?? ''), entities, bounds });
+      }
+      walk(l.layers, f, h);
+    }
+  };
+  walk(map?.layers, 0, null);
+  return out;
+}
+
+/**
+ * `midnite.streamRadius` on the map, metres: a section is built while the player is within it of the section's
+ * bounds. Absent, zero, negative or not a number reads as `null` (no streaming: everything is built at load).
+ * @param {any} map
+ * @returns {number | null}
+ */
+export function levelStreamRadius(map) {
+  const v = levelProps(map)['midnite.streamRadius'];
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+}
+
+/**
+ * What the 3D kit builds from a level: the named object layer plus every object layer inside a `midnite.section`
+ * group (where `moveObjectToSection` puts an object), and the streaming radius. Without `streamRadius` the list is
+ * everything, the named layer's entities first then the sections', each once: a level with no sections is exactly
+ * `levelEntities`. With it, entities in a section are listed after the rest and belong to `sections` for streaming.
+ * @param {any} map
+ * @param {string} [layerName]
+ */
+export function levelBuildPlan(map, layerName = 'objects') {
+  const primary = levelEntities(map, layerName);
+  const radius = levelStreamRadius(map);
+  const sections = levelSectionEntities(map);
+  if (sections.length === 0) return { entities: primary, sections, radius };
+  const inSection = new Set(sections.flatMap((s) => s.entities.map((e) => e.id)));
+  const primaryIds = new Set(primary.map((e) => e.id));
+  const own = radius === null ? primary : primary.filter((e) => !inSection.has(e.id));
+  // A nested section's objects are also its parent's: list each object once.
+  const seen = new Set(radius === null ? primaryIds : own.map((e) => e.id));
+  /** @type {LevelEntity[]} */
+  const rest = [];
+  for (const s of sections) {
+    for (const e of s.entities) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      rest.push(e);
+    }
+  }
+  return { entities: [...own, ...rest], sections, radius };
 }
 
 /** `midnite.floorHeight` on the map (metres between floors), default 3; non-positive reads as unset. */
