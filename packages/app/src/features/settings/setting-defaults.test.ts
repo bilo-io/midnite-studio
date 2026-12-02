@@ -39,6 +39,12 @@ function initialValue(spec: SettingSpec): unknown {
 }
 
 describe('the live settings registry', () => {
+  it("merges shared's page specs and the feature manifests' with no key twice", () => {
+    const keys = LIVE_SETTING_SPECS.map((spec) => spec.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toContain('optimizerEnabled');
+  });
+
   it.each(LIVE_SETTING_SPECS.map((spec) => [spec.key, spec] as const))(
     "%s's default is the store's initial value",
     (_key, spec) => {
