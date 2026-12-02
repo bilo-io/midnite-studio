@@ -145,7 +145,7 @@ export function levelGrid(map, layerName) {
 /**
  * @typedef {{
  *   id: number, name: string, type: string, x: number, y: number, width: number, height: number,
- *   rotation: number, polyline: { x: number, y: number }[] | null, properties: Record<string, unknown>,
+ *   rotation: number, polyline: { x: number, y: number }[] | null, properties: Record<string, unknown>, floorOffset?: number,
  * }} LevelEntity
  */
 
@@ -156,8 +156,10 @@ export function levelGrid(map, layerName) {
  * @returns {LevelEntity[]}
  */
 export function levelEntities(map, layerName = 'objects') {
-  const layer = Array.isArray(map?.layers) ? map.layers.find((/** @type {any} */ l) => l?.type === 'objectgroup' && l?.name === layerName) : null;
+  const found = findObjectLayer(map?.layers, layerName, 0, null);
+  const layer = found?.layer;
   if (!layer || !Array.isArray(layer.objects)) return [];
+  const floorOffset = found.floor * (found.floorHeight ?? floorHeightOf(map));
   /** @type {LevelEntity[]} */
   const out = [];
   for (const raw of layer.objects) {
@@ -173,9 +175,41 @@ export function levelEntities(map, layerName = 'objects') {
       rotation: Number(raw.rotation) || 0,
       polyline: Array.isArray(raw.polyline) ? raw.polyline.map((/** @type {any} */ p) => ({ x: Number(p?.x) || 0, y: Number(p?.y) || 0 })) : null,
       properties: levelProps(raw),
+      ...(floorOffset !== 0 ? { floorOffset } : {}),
     });
   }
   return out;
+}
+
+/** `midnite.floorHeight` on the map (metres between floors), default 3; non-positive reads as unset. */
+function floorHeightOf(/** @type {any} */ holder) {
+  const v = levelProps(holder)['midnite.floorHeight'];
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 3;
+}
+
+/**
+ * The named object layer, searching group layers too, with the floor it stands on (`midnite.floor`: its own tag,
+ * else the nearest tagged group's, else 0) and the `midnite.floorHeight` in force (`null` = the map's).
+ * @param {any} layers
+ * @param {string} name
+ * @param {number} floor
+ * @param {number | null} height
+ * @returns {{ layer: any, floor: number, floorHeight: number | null } | null}
+ */
+function findObjectLayer(layers, name, floor, height) {
+  if (!Array.isArray(layers)) return null;
+  for (const l of layers) {
+    if (!l || typeof l !== 'object') continue;
+    const props = levelProps(l);
+    const f = Number.isInteger(props['midnite.floor']) ? /** @type {number} */ (props['midnite.floor']) : floor;
+    const h = typeof props['midnite.floorHeight'] === 'number' && Number.isFinite(props['midnite.floorHeight']) && props['midnite.floorHeight'] > 0 ? /** @type {number} */ (props['midnite.floorHeight']) : height;
+    if (l.type === 'objectgroup' && l.name === name) return { layer: l, floor: f, floorHeight: h };
+    if (l.type === 'group') {
+      const inner = findObjectLayer(l.layers, name, f, h);
+      if (inner) return inner;
+    }
+  }
+  return null;
 }
 
 /**
@@ -294,7 +328,7 @@ const DEG = Math.PI / 180;
  * `rotation.y`, so the sign is Tiled's `rotation` negated.
  * @param {LevelEntity} entity
  * @param {any} map
- * @returns {{ position: [number, number | null, number], yaw: number, pitch: number, roll: number, scale: number, size: [number, number, number] }}
+ * @returns {{ position: [number, number | null, number], yaw: number, pitch: number, roll: number, scale: number, size: [number, number, number], floorOffset?: number }}
  */
 export function toWorld3d(entity, map) {
   const mpt = metresPerTile(map);
@@ -306,12 +340,14 @@ export function toWorld3d(entity, map) {
   const cx = entity.x + (entity.width / 2) * Math.cos(theta) - (entity.height / 2) * Math.sin(theta);
   const cy = entity.y + (entity.width / 2) * Math.sin(theta) + (entity.height / 2) * Math.cos(theta);
   const elevation = props.elevation;
+  const floorOffset = finite(/** @type {any} */ (entity).floorOffset, 0);
   return {
-    position: [origin.x + (cx / tw) * mpt, typeof elevation === 'number' && Number.isFinite(elevation) ? elevation : null, origin.z + (cy / th) * mpt],
+    position: [origin.x + (cx / tw) * mpt, typeof elevation === 'number' && Number.isFinite(elevation) ? elevation + floorOffset : null, origin.z + (cy / th) * mpt],
     yaw: -entity.rotation * DEG,
     pitch: finite(props.pitch, 0) * DEG,
     roll: finite(props.roll, 0) * DEG,
     scale: finite(props.scale, 1),
     size: [(entity.width / tw) * mpt, finite(props.sizeY, 3), (entity.height / th) * mpt],
+    ...(floorOffset !== 0 ? { floorOffset } : {}),
   };
 }

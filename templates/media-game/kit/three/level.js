@@ -52,7 +52,7 @@ export async function buildLevel3d(context, map, options = {}) {
   for (const entity of entities) {
     const world = toWorld3d(entity, map);
     const [x, elevation, z] = world.position;
-    const base = elevation ?? ground(x, z);
+    const base = elevation ?? ground(x, z) + (world.floorOffset ?? 0);
     const none = entity.properties.collider === 'none';
 
     if (entity.type === 'path' && entity.polyline) {
@@ -121,8 +121,9 @@ export async function buildLevel3d(context, map, options = {}) {
         scene: options.layer ?? 'objects',
         live: options.live,
         to: (e) => {
-          const [wx, wy, wz] = toWorld3d(e, map).position;
-          return { x: wx, y: wy ?? ground(wx, wz), z: wz };
+          const w = toWorld3d(e, map);
+          const [wx, wy, wz] = w.position;
+          return { x: wx, y: wy ?? ground(wx, wz) + (w.floorOffset ?? 0), z: wz };
         },
       }),
     'level',
@@ -133,7 +134,7 @@ export async function buildLevel3d(context, map, options = {}) {
 
   // Play from here: `?midnite-spawn=x,z` or `x,height,z` (metres) replaces the scene's own `spawn`.
   const override = spawnOverride();
-  const spawns = placed.filter((p) => p.entity.type === 'spawn').map((p) => ({ ...p, position: /** @type {[number, number, number]} */ ([p.world.position[0], p.world.position[1] ?? ground(p.world.position[0], p.world.position[2]), p.world.position[2]]) }));
+  const spawns = placed.filter((p) => p.entity.type === 'spawn').map((p) => ({ ...p, position: /** @type {[number, number, number]} */ ([p.world.position[0], p.world.position[1] ?? ground(p.world.position[0], p.world.position[2]) + (p.world.floorOffset ?? 0), p.world.position[2]]) }));
   if (override && spawns[0]) {
     const position = applySpawn3d(spawns[0].position, override, ground);
     if (position) spawns[0] = { ...spawns[0], position };

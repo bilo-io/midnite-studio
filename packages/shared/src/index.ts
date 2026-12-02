@@ -61,6 +61,7 @@ export * from './game-asset-library';
 export * from './game-entity-types';
 export * from './game-heightfield';
 export * from './game-level';
+export * from './game-level-floors';
 export * from './game-level-editor-bridge';
 export * from './game-level-diff';
 export * from './game-level-ops';
