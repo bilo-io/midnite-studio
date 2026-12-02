@@ -86,7 +86,7 @@ export const SETTING_PAGE_ONLY_NAMES: readonly PageOnlyRow[] = [
     aliases: ['agent ui control', 'ui control', 'agents steering the ui', 'agent control of the ui'],
     page: 'mcp',
   },
-  { key: 'mcp.switches', label: 'MCP switches', aliases: ['mcp', 'mcp server', 'mcp access'], page: 'mcp' },
+  { key: 'mcp.switches', label: 'MCP switches', aliases: ['mcp access', 'mcp permissions'], page: 'mcp' },
   { key: 'agent.apiKeys', label: 'API keys', aliases: ['api key', 'api keys', 'agent api key'], page: 'agent' },
   { key: 'accounts.forgeTokens', label: 'Forge accounts', aliases: ['forge token', 'github token', 'access token'], page: 'accounts' },
 ];

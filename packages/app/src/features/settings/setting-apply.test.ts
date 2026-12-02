@@ -1,4 +1,4 @@
-import { COMPANION_SETTING_KEYS, NAV_VISIBILITY_SETTING_VIEWS } from '@midnite/studio-shared';
+import { COMPANION_SETTING_KEYS, CompanionIntentSchema, NAV_VISIBILITY_SETTING_VIEWS } from '@midnite/studio-shared';
 import { resetSettingUndoForTest, settingChangedAt, SETTING_UNDO_WINDOW_MS } from '@midnite/studio-frame';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -241,6 +241,12 @@ describe('Phase 114 Theme D — reads, recency and hints', () => {
     expect(readSetting('notASetting')).toBeUndefined();
   });
 
+  it('lets the intent schema name a feature-owned setting from the live registry', () => {
+    const optimizer = LIVE_SETTING_SPECS.find((spec) => spec.key === 'optimizerEnabled');
+    expect(optimizer).toBeDefined();
+    expect(CompanionIntentSchema.safeParse({ kind: 'setting', key: 'optimizerEnabled', value: true }).success).toBe(true);
+  });
+
   it('remembers when each key last changed, from any source', () => {
     expect(settingChangedAt('editorFontSize')).toBeNull();
     applySetting({ key: 'editorFontSize', value: 16 }, 'page');
@@ -252,5 +258,7 @@ describe('Phase 114 Theme D — reads, recency and hints', () => {
     expect(hints.length).toBeGreaterThan(0);
     expect(hints.length).toBeLessThanOrEqual(2);
     expect(settingTryHints('gitSafety').some((hint) => /force/i.test(hint))).toBe(false);
+    // The grammar's own phrases come first: Terminal's spoken-grammar example leads its hints.
+    expect(settingTryHints('terminal')[0]).toBe(settingSpecFor('terminalFontSize')?.example);
   });
 });

@@ -1294,9 +1294,9 @@ function resolveRegistryValue(spec: SettingSpec, value: unknown, op: RegistrySet
   if (op === 'step' && spec.value.kind === 'number') {
     const { min, max, step } = spec.value;
     const from = typeof current === 'number' ? current : typeof spec.default === 'number' ? spec.default : min;
-    const raw = Math.min(max, Math.max(min, from + Number(value)));
-    const next = Math.round(((raw - min) / step)) * step + min;
-    const clean = Math.round(next * 1e6) / 1e6;
+    // Snap to the grid, then clamp, so a range that is not a whole number of steps never overshoots.
+    const snapped = Math.round((from + Number(value) - min) / step) * step + min;
+    const clean = Math.round(Math.min(max, Math.max(min, snapped)) * 1e6) / 1e6;
     if (clean === from) return { say: Number(value) > 0 ? `${spec.label} is as high as it goes.` : `${spec.label} is as low as it goes.` };
     return { value: clean };
   }
@@ -1377,7 +1377,7 @@ async function readChosenSetting(spec: SettingSpec, ask: SettingReadIntent['ask'
   }
   const ref = settingRef(spec);
   if (ref !== undefined) replacePending(deps, { kind: 'openSettings', label: `Show ${spec.label}`, at: Date.now(), target: ref });
-  await say(deps, `${spec.help} Want me to change it?`);
+  await say(deps, ref === undefined ? `${spec.help} Tell me what to set it to.` : `${spec.help} Want me to change it? Say yes and I'll show it.`);
 }
 
 /** The most "what's in here?" reads out loud — a section, not the whole page. */

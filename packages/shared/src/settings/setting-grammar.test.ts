@@ -59,6 +59,7 @@ describe('parseIntent — any registry setting (Theme D)', () => {
     // sub-key
     ['hide Media from the rail', { kind: 'setting', key: 'navVisibility.media', value: false }],
     ['show media in the sidenav', { kind: 'setting', key: 'navVisibility.media', value: true }],
+    ['hide the CI column', { kind: 'setting', key: 'graphShowCi', value: false }],
   ])('%s', (text, intent) => {
     expect(parse(text)).toEqual(intent);
     expect(CompanionIntentSchema.safeParse(parse(text)).success).toBe(true);
@@ -111,6 +112,17 @@ describe('parseIntent — any registry setting (Theme D)', () => {
     ['what can I change here', { kind: 'settingsHere' }],
   ])('reads: %s', (text, intent) => {
     expect(parse(text)).toEqual(intent);
+  });
+
+  it('leaves a question about a person alone — a read takes no possessive', () => {
+    for (const text of ["what's my name?", "what's your name?", 'what does my name do']) {
+      expect(parse(text).kind).toBe('freeform');
+    }
+  });
+
+  it('does not refuse a loose MCP question as page-only', () => {
+    expect(parse('set up mcp').kind).not.toBe('pageOnlySetting');
+    expect(parse('update mcp').kind).not.toBe('pageOnlySetting');
   });
 
   it('leaves a line no row names alone', () => {

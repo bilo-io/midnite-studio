@@ -3,6 +3,8 @@ import { homedir } from 'node:os';
 import {
   COMPANION_ASK_FALLBACK,
   COMPANION_COMMAND_IDS,
+  COMPANION_SETTING_KEYS,
+  isSettingIntentKey,
   COMPANION_PERSONA_SUMMARY_MAX,
   COMPANION_PERSONA_TEXT_MAX,
   failure,
@@ -308,7 +310,7 @@ function settingsVocabularyLines(
 }
 
 /**
- * How many bytes of settings rows the route prompt carries (Phase 114 Theme D, Decision 11). The
+ * How many characters of settings rows the route prompt carries (Phase 114 Theme D, Decision 11). The
  * companion's own rows and the page on screen go in full; the rest of the registry follows in full
  * while it fits, then label-only, and whatever is left is counted, not listed.
  */
@@ -317,16 +319,21 @@ export const ROUTE_SETTINGS_TOTAL_BUDGET = 10_000;
 
 type SettingsRow = NonNullable<CompanionVocabulary['settings']>[number];
 
+const COMPANION_KEYS: ReadonlySet<string> = new Set(COMPANION_SETTING_KEYS);
+
 export function budgetedSettingLines(
   settings: readonly SettingsRow[],
   pageOnScreen?: CompanionVocabulary['settingsPageOnScreen'],
 ): string[] {
   const full = (row: SettingsRow) => `${row.key} — ${row.label} (${row.aliases.join(', ')}) [${row.tier}]: ${row.values}`;
   const brief = (row: SettingsRow) => `${row.key} — ${row.label}`;
-  // A row with no page is the companion's own (Phase 109's rows carry none) or a page-less preference.
-  const pinned = (row: SettingsRow) => row.page === undefined || (pageOnScreen !== undefined && row.page === pageOnScreen);
-  const first = settings.filter((row) => pageOnScreen !== undefined && row.page === pageOnScreen);
-  const ordered = [...first, ...settings.filter((row) => !first.includes(row))];
+  // The companion's own rows and the page on screen always go in full; only rows the schema here accepts
+  // are offered at all (a feature-owned spec main does not know would be a reply it has to drop).
+  const offered = settings.filter((row) => isSettingIntentKey(row.key));
+  const pinned = (row: SettingsRow) =>
+    COMPANION_KEYS.has(row.key) || (pageOnScreen !== undefined && row.page === pageOnScreen);
+  const first = offered.filter((row) => pageOnScreen !== undefined && row.page === pageOnScreen);
+  const ordered = [...first, ...offered.filter((row) => !first.includes(row))];
   const lines: string[] = [];
   let used = 0;
   let left = 0;

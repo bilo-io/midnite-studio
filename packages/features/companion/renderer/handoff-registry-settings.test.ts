@@ -207,7 +207,7 @@ describe('reads', () => {
   it('"what does auto fetch do?" speaks the help and offers to show it', async () => {
     const { store, pending, deps } = setup();
     await submitInput('what does auto fetch do?', deps);
-    expect(store.lines().at(-1)).toMatch(/^companion: Runs in the background.*Want me to change it\?$/);
+    expect(store.lines().at(-1)).toMatch(/^companion: Runs in the background.*Want me to change it\? Say yes and I'll show it\.$/);
     expect(pending.pendingAction()).toMatchObject({ kind: 'openSettings', target: { key: 'autoFetchEnabled' } });
   });
 

@@ -165,6 +165,8 @@ const SET_BARE = /^(?:set|change|reset|update|edit)\s+(?:up\s+)?(.+)$/i;
 const TOGGLE = /^toggle\s+(.+)$/i;
 const STEP_TAIL = /^(?:turn\s+)?(.+?)\s+(up|down)$/i;
 const STEP_HEAD = /^(increase|decrease|raise|lower|bump up|bump down|reduce)\s+(.+)$/i;
+const POSSESSIVE = /^(?:my|your)\s/i;
+const HIDE_SHOW = /^(hide|show)\s+(.+)$/i;
 const RAIL = /^(hide|show|remove|restore|unhide)\s+(.+?)\s+(?:from|in|on|to|back to|back in)\s+(?:the\s+)?(?:rail|sidenav|side nav|sidebar|nav|navigation)$/i;
 const USE = /^use\s+(.+?)(?:\s+(?:for|as)\s+(.+))?$/i;
 const READ_SET_TO = /^(?:what(?:'s| is)|how(?:'s| is))\s+(.+?)\s+set(?:\s+to)?$/i;
@@ -218,13 +220,14 @@ export function matchSettingPhrase(core: string, rows: Rows, neverRows: NeverRow
 
   if (HERE.test(line)) return { kind: 'settingsHere' };
 
+  // "What's my name?" asks about the person, not a setting: a read never takes a possessive noun.
   const help = READ_HELP.exec(line);
-  if (help) {
+  if (help && !POSSESSIVE.test(help[1] ?? help[2] ?? help[3] ?? '')) {
     const matches = rowsNamed(rows, help[1] ?? help[2] ?? help[3] ?? '');
     if (matches.length > 0) return { kind: 'settingRead', ask: 'help', ...pick(matches) };
   }
   const read = READ_SET_TO.exec(line) ?? READ_WHAT.exec(line);
-  if (read) {
+  if (read && !POSSESSIVE.test(read[1] ?? '')) {
     const matches = rowsNamed(rows, read[1] ?? '').filter(hasKind);
     if (matches.length > 0) return { kind: 'settingRead', ask: 'value', ...pick(matches) };
   }
@@ -237,6 +240,13 @@ export function matchSettingPhrase(core: string, rows: Rows, neverRows: NeverRow
       const change = boolChange(rows, neverRows, noun, show);
       if (change) return change;
     }
+  }
+
+  // "Hide the CI column" — a switch whose name is the thing shown.
+  const hideShow = HIDE_SHOW.exec(line);
+  if (hideShow) {
+    const found = named(rows, [], hideShow[2] ?? '', isBool);
+    if (found !== null && 'rows' in found) return { kind: 'setting', ...pick(found.rows), value: /^show$/i.test(hideShow[1] ?? '') };
   }
 
   const turnTail = TURN_TAIL.exec(line);
