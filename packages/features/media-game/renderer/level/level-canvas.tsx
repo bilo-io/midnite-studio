@@ -7,7 +7,8 @@ import type { GameLevelTerrain } from '@midnite/studio-shared';
 import { objectToMapPoint, mapPointToObject, type Cell, type EditLevel, type EditSelection, type LevelObject, type ObjectRef, type PlanPoint, type PlanRect } from './level-edit-model';
 import { hitPlan, levelMetresPerTile, pixelsPerMetre, planBounds, planFrameBounds } from './level-plan';
 import { isAssetDrag, readDroppedAsset, useDraggedAsset, type AssetDropTarget } from './assets/asset-drag';
-import { drawHighlight, drawPlan, drawSelectionExtras, prefersReducedMotion, PULSE_MS, SELECTED_COLOUR, type PlanHighlight, type PlanOverlay } from './level-plan-draw';
+import type { LinkMode } from './level-link-curves';
+import { drawHighlight, drawLinks, drawPlan, drawSelectionExtras, prefersReducedMotion, PULSE_MS, SELECTED_COLOUR, type PlanHighlight, type PlanOverlay } from './level-plan-draw';
 import { drawBrush, drawExtras, hasExtras, type CanvasExtras } from './level-overlay-draw';
 import { fitView, screenToMap, ZOOM_MIN, zoomAround, zoomFloor, type View } from './level-view';
 import { elevationReadout, planHillshades } from './level-plan-relief';
@@ -208,6 +209,7 @@ export function LevelCanvas({
   const [brushAt, setBrushAt] = useState<PlanPoint | null>(null);
   // Phase 141 Theme E: the hillshade under the grid and the elevation under the pointer.
   const hillshadeOn = useLevelViewStore((s) => s.hillshade);
+  const linkMode: LinkMode = useLevelViewStore((s) => (s.links ? 'all' : 'selected'));
   const planTerrain = plan?.terrain ?? null;
   const hillshades = useMemo(() => {
     if (!planTerrain || !hillshadeOn || typeof document === 'undefined') return [];
@@ -315,7 +317,7 @@ export function LevelCanvas({
     };
     if (plan) {
       const overlay: PlanOverlay = { terrain: plan.terrain, terrainImage, terrainDetailImage, terrainPackImages, hillshades, draft: plan.draft, cursor: plan.draft.length > 0 ? cursor : null, volume: plan.volume };
-      drawPlan(ctx, { level, view, selection, selected, marquee, hidden, ghosted, overlay, outline, text, highlight });
+      drawPlan(ctx, { level, view, selection, selected, marquee, hidden, ghosted, overlay, outline, text, highlight, links: linkMode });
       if (hasExtras(extras)) drawExtras(ctx, { extras, view });
       if (brush && brushAt) drawBrush(ctx, { at: brushAt, radius: brush.radius, view, outline });
       return;
@@ -383,6 +385,7 @@ export function LevelCanvas({
       }
     }
     if (hasExtras(extras)) drawExtras(ctx, { extras, view, toMap: (p) => objectToMapPoint(level, p.x, p.y), cellPath });
+    drawLinks(ctx, { level, view, mode: linkMode, selected: selected ?? (selection ? [selection] : []), hidden, text, toMap: (p) => objectToMapPoint(level, p.x, p.y) });
     drawSelectionExtras(ctx, { level, view, selected: selected ?? [], marquee: marquee ?? null, outline, toMap: (p) => objectToMapPoint(level, p.x, p.y) });
     if (highlight) drawHighlight(ctx, { level, view, highlight, now: Date.now(), reduced: prefersReducedMotion(), toMap: (p) => objectToMapPoint(level, p.x, p.y) });
     ctx.strokeStyle = outline;
@@ -396,7 +399,7 @@ export function LevelCanvas({
       ctx.stroke();
     }
     if (brush && brushAt) drawBrush(ctx, { at: brushAt, radius: brush.radius, view, outline, toMap: (p) => objectToMapPoint(level, p.x, p.y) });
-  }, [tmj, level, tilesetImages, loaded, view, size, hover, hoverEnabled, preview, selection, selected, marquee, hidden, ghosted, plan, terrainImage, terrainLoaded, terrainDetailImage, terrainDetailLoaded, terrainPackImages, terrainPacksLoaded, hillshades, cursor, highlight, pulseTick, extras, brush, brushAt]);
+  }, [tmj, level, tilesetImages, loaded, view, size, hover, hoverEnabled, preview, selection, selected, marquee, hidden, ghosted, plan, terrainImage, terrainLoaded, terrainDetailImage, terrainDetailLoaded, terrainPackImages, terrainPacksLoaded, hillshades, linkMode, cursor, highlight, pulseTick, extras, brush, brushAt]);
 
   const local = (e: { clientX: number; clientY: number }) => {
     const rect = canvas.current?.getBoundingClientRect();
