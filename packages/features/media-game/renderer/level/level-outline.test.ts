@@ -104,3 +104,28 @@ describe('hide and lock stay out of the level', () => {
     expect(none.size).toBe(0);
   });
 });
+
+describe('buildLevelOutline section filter (Phase 144 Theme H)', () => {
+  const withSection = () => {
+    const { s } = make();
+    const inner = { id: 91, name: 'in', type: 'objectgroup', objects: [{ id: 5, name: 'Door', type: 'prop', x: 10, y: 10 }, { id: 6, name: '', type: 'coin', x: 20, y: 10 }] };
+    const group = { id: 90, name: 'Keep', type: 'group', properties: [{ name: 'midnite.section', type: 'bool', value: true }], layers: [inner] };
+    return { ...s.level, layers: [...s.level.layers, group as never] } as EditLevel;
+  };
+
+  it('lists the section header and its nested objects only', () => {
+    const rows = buildLevelOutline(withSection(), opts({ section: 'Keep' }));
+    expect(rows[0]).toMatchObject({ kind: 'section', name: 'Keep', count: 2 });
+    expect(rows.slice(1).map((r) => r.kind === 'section-object' && r.name)).toEqual(['Door', 'coin #6']);
+  });
+
+  it('applies the search inside the section, and an unknown section gives no rows', () => {
+    expect(buildLevelOutline(withSection(), opts({ section: 'Keep', query: 'door' }))).toHaveLength(2);
+    expect(buildLevelOutline(withSection(), opts({ section: 'Nope' }))).toEqual([]);
+  });
+
+  it('a null section leaves the tree unchanged', () => {
+    const level = withSection();
+    expect(buildLevelOutline(level, opts({ section: null }))).toEqual(buildLevelOutline(level, opts()));
+  });
+});

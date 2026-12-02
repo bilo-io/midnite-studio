@@ -93,5 +93,17 @@ describe('Copy live position (Phase 140 Theme E)', () => {
     item.onSelect();
     expect(withTwin.copyLivePosition).toHaveBeenCalled();
   });
-});
 
+  it('Phase 144 H: a level with sections offers Move to section, naming each', () => {
+    const { s, refs } = setup();
+    const group = { id: 90, name: 'Keep', type: 'group', properties: [{ name: 'midnite.section', type: 'bool', value: true }], layers: [] };
+    const sec = { ...s, level: { ...s.level, layers: [...s.level.layers, group as never] } };
+    const act = { ...actions(), moveToSection: vi.fn() };
+    const items = levelContextMenu(selectOnly(sec, refs[0]!), { kind: 'object', ref: refs[0]! }, ctx, act);
+    const entry = items.find((i) => 'label' in i && i.label === 'Move to section') as { submenu: Array<{ label: string; onSelect: () => void }> };
+    expect(entry.submenu.map((e) => e.label)).toEqual(['Keep']);
+    entry.submenu[0]!.onSelect();
+    expect(act.moveToSection).toHaveBeenCalledWith('Keep');
+    expect(labels(levelContextMenu(selectOnly(s, refs[0]!), { kind: 'object', ref: refs[0]! }, ctx, act))).not.toContain('Move to section');
+  });
+});
