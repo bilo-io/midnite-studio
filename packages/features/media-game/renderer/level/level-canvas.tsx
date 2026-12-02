@@ -9,6 +9,7 @@ import { hitPlan, levelMetresPerTile, pixelsPerMetre, planBounds, planFrameBound
 import { isAssetDrag, readDroppedAsset, useDraggedAsset, type AssetDropTarget } from './assets/asset-drag';
 import type { LinkMode } from './level-link-curves';
 import { drawHighlight, drawLinks, drawPlan, drawSelectionExtras, prefersReducedMotion, PULSE_MS, SELECTED_COLOUR, type PlanHighlight, type PlanOverlay } from './level-plan-draw';
+import { drawTile } from './level-tile-draw';
 import { drawBrush, drawExtras, hasExtras, type CanvasExtras } from './level-overlay-draw';
 import { fitView, screenToMap, ZOOM_MIN, zoomAround, zoomFloor, type View } from './level-view';
 import { elevationReadout, planHillshades } from './level-plan-relief';
@@ -337,7 +338,7 @@ export function LevelCanvas({
             if (!hit || !img || !img.complete || img.naturalWidth === 0) continue;
             const src = sourceRect(hit.tileset, hit.local);
             const o = cellOrigin(tmj, x, y);
-            ctx.drawImage(img, src.x, src.y, src.w, src.h, o.x, o.y + tmj.tileheight - src.h, src.w, src.h);
+            drawTile(ctx, img, src, { x: o.x, y: o.y + tmj.tileheight - src.h, w: src.w, h: src.h }, layer.data[y * tmj.width + x] ?? 0);
           }
       }
     }

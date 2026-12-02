@@ -4,6 +4,7 @@ import {
   LuLink,
   LuMap,
   LuMountain,
+  LuStamp,
   LuStethoscope,
   LuMapPin,
   LuMousePointer2,
@@ -30,7 +31,7 @@ import {
 } from 'react-icons/lu';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { addPin, diffLevels, diffOverlayItems, EMPTY_LEVEL_NOTES, pinPosition, removePin, setPinResolved, visiblePins, entitySchemaFor, GAME_LEVEL_ENTITY_TYPES_2D, GAME_LEVEL_ENTITY_TYPES_3D, SCATTER_STROKE_CAP, SPAWNER_DEFAULT_DENSITY, SPAWNER_KINDS, SPAWNER_TYPE, levelEntityToWorld, levelOrigin, levelProperties, metresPerTile, type GameEntityType, type GameLevelGetResult, type GamePrefab } from '@midnite/studio-shared';
+import { addPin, diffLevels, diffOverlayItems, EMPTY_LEVEL_NOTES, pinPosition, removePin, setPinResolved, visiblePins, entitySchemaFor, GAME_LEVEL_ENTITY_TYPES_2D, GAME_LEVEL_ENTITY_TYPES_3D, SCATTER_STROKE_CAP, SPAWNER_DEFAULT_DENSITY, SPAWNER_KINDS, SPAWNER_TYPE, levelEntityToWorld, levelOrigin, levelProperties, metresPerTile, transformStamp, type GameEntityType, type GameLevelGetResult, type GamePrefab, type Stamp } from '@midnite/studio-shared';
 import { EmptyState, EmptyStateButton, KitContextMenu, Skeleton, useFrameChrome, type FrameMenuEntry } from '@midnite/studio-frame';
 
 import { IconButton, useNotify } from '../chrome';
@@ -98,6 +99,9 @@ import {
   nudgeObjects,
   paint,
   paintTerrain,
+  paintStamp,
+  takeStamp,
+  setTilesetWangsets,
   pick,
   terrainColourAt,
   terrainSets,
@@ -145,6 +149,7 @@ import { refKey, sameRef } from './level-selection';
 import { snapPlan } from './level-plan';
 import { planSnapStep } from './level-snap';
 import { LevelShortcutHelp } from './level-shortcut-help';
+import { WangsetEditor } from './wangset-editor';
 import { DEFAULT_SCATTER, eraseDab, newSeed, scatterDab, type DabResult, type ScatterSettings } from './level-scatter';
 import { ScatterPanel, sourceFromPayload } from './scatter-panel';
 import { LevelEnvironmentPopover } from './level-environment-popover';
@@ -180,7 +185,7 @@ export function useAssetBrowserTabs({ gameId, is3d, onDeletePrefab }: { gameId: 
   );
 }
 
-export type LevelTool = 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter' | 'link' | 'terrain';
+export type LevelTool = 'stamp' | 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter' | 'link' | 'terrain';
 
 const TOOLS: readonly { tool: LevelTool; label: string; key: string; icon: typeof LuPaintbrush }[] = [
   { tool: 'paint', label: 'Paint', key: 'b', icon: LuPaintbrush },
@@ -188,6 +193,7 @@ const TOOLS: readonly { tool: LevelTool; label: string; key: string; icon: typeo
   { tool: 'rect', label: 'Rectangle', key: 'r', icon: LuSquare },
   { tool: 'pick', label: 'Pick', key: 'i', icon: LuPipette },
   { tool: 'terrain', label: 'Terrain', key: 't', icon: LuMountain },
+  { tool: 'stamp', label: 'Stamp', key: 'm', icon: LuStamp },
   { tool: 'entity', label: 'Entity', key: 'o', icon: LuMapPin },
   { tool: 'select', label: 'Select', key: 'v', icon: LuMousePointer2 },
   { tool: 'link', label: 'Link', key: 'l', icon: LuLink },
@@ -363,6 +369,10 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   const is3d = isLevel3d(level);
   const [tool, setTool] = useState<LevelTool>(is3d ? 'select' : 'paint');
   const [gid, setGid] = useState(1);
+  /** The stamp brush's block (Phase 143 Theme D); null means the single selected tile. */
+  const [stamp, setStamp] = useState<Stamp | null>(null);
+  const stampTake = useRef<{ from: Cell } | null>(null);
+  const [wangOpen, setWangOpen] = useState(false);
   const [entityType, setEntityType] = useState<string>('spawn');
   const [custom, setCustom] = useState('');
   /** What the Spawn zone tool's next zone spawns. */
@@ -926,6 +936,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     }
   };
 
+  const activeStamp: Stamp = stamp ?? { width: 1, height: 1, cells: [gid] };
   const onPointer = (e: CanvasPointer) => {
     lastPointer.current = e.object;
     if (readOnly) return;
@@ -948,7 +959,15 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     }
     const snap = (p: CanvasPointer) => (p.alt || !p.cell ? p.object : cellCentre(level, p.cell));
     if (e.phase === 'down') {
-      if (tool === 'terrain') {
+      if (tool === 'stamp') {
+        if (tileLayerId === null || !e.cell) return;
+        if (e.alt) {
+          stampTake.current = { from: e.cell };
+          setPreview(rectCells(level, e.cell, e.cell));
+          return;
+        }
+        update((s) => paintStamp(s, tileLayerId, e.cell!, activeStamp));
+      } else if (tool === 'terrain') {
         if (tileLayerId === null || !e.cell || !terrainSet) return;
         if (e.alt) {
           const picked = terrainColourAt(edit, tileLayerId, e.cell, terrainSet.index);
@@ -978,6 +997,11 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
         update((s) => placeEntity(s, objectLayerId, entityName, at));
       }
     } else if (e.phase === 'move') {
+      const take = stampTake.current;
+      if (take) {
+        if (e.cell) setPreview(rectCells(level, take.from, e.cell));
+        return;
+      }
       const d = drag.current;
       if (!d) return;
       if (e.cell) {
@@ -991,6 +1015,14 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
         }
       }
     } else {
+      const take = stampTake.current;
+      if (take) {
+        stampTake.current = null;
+        setPreview(null);
+        const taken = tileLayerId !== null && e.cell ? takeStamp(edit, tileLayerId, take.from, e.cell) : null;
+        if (taken) setStamp(taken);
+        return;
+      }
       const d = drag.current;
       drag.current = null;
       if (!d) return;
@@ -1218,6 +1250,21 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
         if (!readOnly && (cmd !== 'tool.terrain' || terrains.length > 0)) {
           event.preventDefault();
           chooseTool(cmd.slice('tool.'.length) as LevelTool);
+        }
+        return;
+      case 'tool.stamp':
+        if (!readOnly) {
+          event.preventDefault();
+          chooseTool('stamp');
+        }
+        return;
+      case 'stamp.flipX':
+      case 'stamp.flipY':
+      case 'stamp.rotate':
+        if (!readOnly && tool === 'stamp') {
+          event.preventDefault();
+          const op = cmd === 'stamp.flipX' ? 'flipX' : cmd === 'stamp.flipY' ? 'flipY' : 'rotateCW';
+          setStamp(transformStamp(activeStamp, op));
         }
         return;
       default:
@@ -1478,10 +1525,16 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           ) : is3d ? (
             <PlanHint tool={tool} drafting={draft.length} />
           ) : tool === 'terrain' && terrainSet ? (
-            <TerrainPanel sets={terrains} current={terrainSet.index} colour={terrainSel.colour} onChange={(set, colour) => setTerrainSel({ set, colour })} />
+            <TerrainPanel sets={terrains} current={terrainSet.index} colour={terrainSel.colour} onChange={(set, colour) => setTerrainSel({ set, colour })} onEdit={() => setWangOpen(true)} />
           ) : (
             <>
-  <TilePalette tiles={tiles} images={entry.images} gid={gid} onGid={(g) => { setGid(g); if (tool === 'erase') chooseTool('paint'); }} />
+              <TilePalette tiles={tiles} images={entry.images} gid={gid} onGid={(g) => { setGid(g); setStamp(null); if (tool === 'erase') chooseTool('paint'); }} onRange={(cells) => { setStamp(cells); if (tool !== 'stamp') chooseTool('stamp'); }} />
+              {tool === 'stamp' ? <p className="text-muted-foreground" data-testid="stamp-hint">Drag over tiles to take a stamp, or Alt-drag on the map. X / Y flip, Z rotates. Click to paint.</p> : null}
+              {tiles.length > 0 ? (
+                <button type="button" className="self-start rounded border border-border px-2 py-0.5" data-testid="terrain-edit" onClick={() => setWangOpen(true)}>
+                  {terrains.length === 0 ? 'Add terrain set…' : 'Edit terrain sets…'}
+                </button>
+              ) : null}
               {terrains.length === 0 && tiles.length > 0 ? <p className="text-muted-foreground" data-testid="terrain-hint">Add a terrain set to this tileset to paint with the terrain brush (T).</p> : null}
             </>
           )}
@@ -1547,13 +1600,26 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           onClose={() => setSavingPrefab(null)}
         />
       ) : null}
+      {wangOpen ? (
+        <WangsetEditor
+          level={level}
+          images={entry.images}
+          initialTileset={Math.max(0, level.tilesets.findIndex((t) => typeof t.image === 'string'))}
+          onCancel={() => setWangOpen(false)}
+          onDone={(changes) => {
+            setWangOpen(false);
+            if (readOnly || changes.length === 0) return;
+            update((s) => endStroke(changes.reduce((acc, c) => setTilesetWangsets(acc, c.tilesetIndex, c.sets), beginStroke(s))));
+          }}
+        />
+      ) : null}
       <LevelShortcutHelp open={helpOpen} onClose={closeHelp} view={in3d ? '3d' : 'plan'} dimension={is3d ? '3d' : '2d'} />
       {menuAt ? <KitContextMenu x={menuAt.x} y={menuAt.y} items={menuAt.items} onClose={() => setMenuAt(null)} /> : null}
     </div>
   );
 }
 
-type PaletteTile = { gid: number; image: string; x: number; y: number; w: number; h: number; sheetW: number; sheetH: number };
+type PaletteTile = { firstgid: number; col: number; row: number; gid: number; image: string; x: number; y: number; w: number; h: number; sheetW: number; sheetH: number };
 const PALETTE_CAP = 1024;
 
 /** Every embedded tileset's tiles with where each sits in its image (columns × rows from `tilecount`). */
@@ -1567,17 +1633,29 @@ export function paletteTiles(level: Pick<EditLevel, 'tilesets'>): PaletteTile[] 
     if (typeof image !== 'string' || columns < 1 || count < 1 || w < 1 || h < 1) continue;
     const rows = Math.ceil(count / columns);
     for (let i = 0; i < count && out.length < PALETTE_CAP; i += 1) {
-      out.push({ gid: firstgid + i, image, x: margin + (i % columns) * (w + spacing), y: margin + Math.floor(i / columns) * (h + spacing), w, h, sheetW: margin * 2 + columns * w + (columns - 1) * spacing, sheetH: margin * 2 + rows * h + (rows - 1) * spacing });
+      out.push({ firstgid, col: i % columns, row: Math.floor(i / columns), gid: firstgid + i, image, x: margin + (i % columns) * (w + spacing), y: margin + Math.floor(i / columns) * (h + spacing), w, h, sheetW: margin * 2 + columns * w + (columns - 1) * spacing, sheetH: margin * 2 + rows * h + (rows - 1) * spacing });
     }
   }
   return out;
 }
 
-function TilePalette({ tiles, images, gid, onGid }: { tiles: PaletteTile[]; images: ReadonlyArray<{ path: string; dataUrl: string }>; gid: number; onGid: (gid: number) => void }) {
+function TilePalette({ tiles, images, gid, onGid, onRange }: { tiles: PaletteTile[]; images: ReadonlyArray<{ path: string; dataUrl: string }>; gid: number; onGid: (gid: number) => void; onRange: (stamp: Stamp) => void }) {
+  const [anchor, setAnchor] = useState<PaletteTile | null>(null);
   if (tiles.length === 0) return <p className="text-muted-foreground">This level has no tileset to paint with.</p>;
   const url = new Map(images.map((i) => [i.path, i.dataUrl]));
+  // Drag-select (Phase 143 Theme D): a press on one tile and a release on another takes the block between them as a stamp.
+  const release = (to: PaletteTile) => {
+    const from = anchor;
+    setAnchor(null);
+    if (!from || from.gid === to.gid || from.firstgid !== to.firstgid) return;
+    const c0 = Math.min(from.col, to.col), c1 = Math.max(from.col, to.col), r0 = Math.min(from.row, to.row), r1 = Math.max(from.row, to.row);
+    const at = new Map(tiles.filter((t) => t.firstgid === from.firstgid).map((t) => [`${t.col},${t.row}`, t.gid]));
+    const cells: number[] = [];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(at.get(`${c},${r}`) ?? 0);
+    onRange({ width: c1 - c0 + 1, height: r1 - r0 + 1, cells });
+  };
   return (
-    <div role="radiogroup" aria-label="Tiles" className="flex flex-wrap gap-0.5">
+    <div role="radiogroup" aria-label="Tiles" className="flex flex-wrap gap-0.5" onMouseLeave={() => setAnchor(null)}>
       {tiles.map((t) => {
         const scale = Math.min(2, 32 / Math.max(t.w, t.h));
         return (
@@ -1588,6 +1666,8 @@ function TilePalette({ tiles, images, gid, onGid }: { tiles: PaletteTile[]; imag
             aria-checked={gid === t.gid}
             aria-label={`Tile ${t.gid}`}
             onClick={() => onGid(t.gid)}
+            onMouseDown={() => setAnchor(t)}
+            onMouseUp={() => release(t)}
             className={`shrink-0 rounded-sm ${gid === t.gid ? 'ring-2 ring-primary' : 'ring-1 ring-border'}`}
             style={{
               width: t.w * scale,
@@ -1756,7 +1836,7 @@ function SpawnerFields({ object, readOnly, onProperty, onRemove }: { object: Lev
 }
 
 /** The terrain brush's palette: the wangset (when there are several) and its colours as swatches; Alt-click on the map picks one. */
-function TerrainPanel({ sets, current, colour, onChange }: { sets: ReturnType<typeof terrainSets>; current: number; colour: number; onChange: (set: number, colour: number) => void }) {
+function TerrainPanel({ sets, current, colour, onChange, onEdit }: { sets: ReturnType<typeof terrainSets>; current: number; colour: number; onChange: (set: number, colour: number) => void; onEdit: () => void }) {
   const active = sets[current]!;
   return (
     <div className="flex flex-col gap-2" data-testid="terrain-panel">
@@ -1774,6 +1854,7 @@ function TerrainPanel({ sets, current, colour, onChange }: { sets: ReturnType<ty
         ))}
       </div>
       <p className="text-muted-foreground">Drag to paint; Alt-click picks the colour under the cursor.</p>
+      <button type="button" className="self-start rounded border border-border px-2 py-0.5" onClick={onEdit}>Edit terrain sets…</button>
     </div>
   );
 }

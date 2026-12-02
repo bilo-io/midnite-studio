@@ -114,3 +114,27 @@ describe('wangsets in the model', () => {
     expect(a).toEqual(b);
   });
 });
+
+import { addWangColor, assignWangSlot, newWangSet, removeWangColor, wangSlotsOf } from './game-level-wang';
+
+describe('wangset editing (Phase 143 C)', () => {
+  it('assigning a corner writes the right wangid slot and clearing the last one drops the tile', () => {
+    let s = newWangSet('t', 'corner');
+    s = assignWangSlot(s, 4, 1, 1);
+    expect(s.wangtiles).toEqual([{ tileid: 4, wangid: [0, 1, 0, 0, 0, 0, 0, 0] }]);
+    expect(assignWangSlot(s, 4, 0, 1)).toBe(s); // edge slot on a corner set
+    s = assignWangSlot(s, 4, 7, 1);
+    expect(s.wangtiles[0]!.wangid).toEqual([0, 1, 0, 0, 0, 0, 0, 1]);
+    s = assignWangSlot(assignWangSlot(s, 4, 1, 0), 4, 7, 0);
+    expect(s.wangtiles).toEqual([]);
+    expect(wangSlotsOf('edge')).toEqual([0, 2, 4, 6]);
+  });
+  it('rejects a colour out of range, and removing a colour shifts the higher ones', () => {
+    let s = addWangColor(newWangSet('t', 'mixed'));
+    expect(assignWangSlot(s, 1, 0, 3)).toBe(s);
+    s = assignWangSlot(assignWangSlot(s, 1, 0, 1), 1, 2, 2);
+    s = removeWangColor(s, 1);
+    expect(s.colors).toHaveLength(1);
+    expect(s.wangtiles).toEqual([{ tileid: 1, wangid: [0, 0, 1, 0, 0, 0, 0, 0] }]);
+  });
+});
