@@ -112,5 +112,10 @@ export const SettingsSyncPayloadSchema = z.object({
    * Missing means no schedule: the sweep stays off.
    */
   guardSchedule: LoopScheduleSchema.optional(),
+  /**
+   * Phase 122 Theme D: the Guard composer's "Secrets in git history" switch. Main reads git history in a
+   * sweep only when this is `true`; missing means off.
+   */
+  guardHistoryScan: z.boolean().optional(),
 });
 export type SettingsSyncPayload = z.infer<typeof SettingsSyncPayloadSchema>;

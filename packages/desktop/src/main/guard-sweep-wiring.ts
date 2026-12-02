@@ -12,6 +12,7 @@ import {
   parsePmsetBattery,
   shouldHoldSweep,
   guardedFetchFor,
+  GUARD_HISTORY_SCAN_SWITCH,
   runGuardSweep,
   type GuardScheduler,
   type GuardSweepsStore,
@@ -63,12 +64,15 @@ export function startGuardSweeps(options: { userData: string }): void {
     },
     onError: (error) => defaultLogger.warn(`guard sweep failed: ${String(error)}`),
     onSweep: async () => {
+      // Read once per sweep: the composer's opt-in switch for the git-history secrets pass (off unless synced on).
+      const scanGitHistory = settingsSynced() && currentSettings().guardHistoryScan === true;
       const result = await runGuardSweep({
         userData,
         checks: defaultGuardChecks(),
         ledger: getFindingsLedger(),
         sweepsStore,
         context: {
+          switches: { [GUARD_HISTORY_SCAN_SWITCH]: scanGitHistory },
           resolvers: createGuardResolvers({
             userData,
             home: homedir(),
@@ -77,6 +81,7 @@ export function startGuardSweeps(options: { userData: string }): void {
             allowConfigRead: agentHistoryReadsEnabled,
             // `softwareupdate -l` is Apple egress the guarded fetch cannot see, so the same switch gates it here (fails closed until settings sync).
             allowUpdateCheck: () => settingsSynced() && privacySwitchOn(currentSettings().egress, 'guard-feeds'),
+            scanGitHistory: () => scanGitHistory,
             readVanguardFindings: (since) => getFindingsLedger().list({ source: 'vanguard', since }),
             exec: async (file, args) => (await execFileAsync(file, [...args], { timeout: 60_000, maxBuffer: 16 * 1024 * 1024 })).stdout,
           }),

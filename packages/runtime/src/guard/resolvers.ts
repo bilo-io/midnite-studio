@@ -16,6 +16,7 @@ import { loadElectronMajors } from './feeds/electron-releases';
 import { loadKev } from './feeds/kev';
 import { loadThreatFeed } from './feeds/threat-feed';
 import type { GuardInputResolverContext } from './inputs';
+import { resolveHistorySecrets, type ExecCapped } from './history-secrets';
 import { resolveDotfileSecrets, resolveListeningPorts, resolveMacConfig, resolveSshInputs } from './mac-probes';
 import type { VisitedOrigin } from './checks/sites';
 import { resolveInstalledSoftware, type ExecFile } from './software';
@@ -46,6 +47,13 @@ export interface GuardResolverOptions {
    * never imports a feature). Without it `history` has no resolver and the sites check is skipped.
    */
   readBrowserHistory?: (sinceMs: number) => VisitedOrigin[] | Promise<VisitedOrigin[]>;
+  /**
+   * Theme D's opt-in `git log -p` secrets pass, read when the resolvers are built for a sweep. Absent or false: the
+   * `historySecrets` input has no resolver, so the check is skipped and no git history is read.
+   */
+  scanGitHistory?: () => boolean;
+  /** The bounded runner the history pass reads `git log` through; the runtime's `spawnCapped` by default. */
+  execCapped?: ExecCapped;
   /** How far back the history sweep looks; Theme E's first-run default is 7 days. */
   historyWindowMs?: number;
   /** Vanguard's findings since `sinceMs`, from the shared ledger; without it the behaviour check skips its persistence/network correlation. */
@@ -144,6 +152,7 @@ export function createGuardResolvers(options: GuardResolverOptions): Record<stri
       ? { vanguardFindings: async () => options.readVanguardFindings!((options.now ?? Date.now)() - (options.windowMs ?? 24 * 60 * 60 * 1000)) }
       : {}),
     dotfileSecrets: async () => resolveDotfileSecrets(options.home, await repos()),
+    ...(options.scanGitHistory?.() ? { historySecrets: async () => resolveHistorySecrets(await repos(), options.execCapped) } : {}),
     lockfiles: () => lockedPackages(),
     installedPackages: async () => resolveInstalledNodeModules(await repos()),
     osv: async () => {

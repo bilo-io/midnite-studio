@@ -817,6 +817,12 @@ const PATROL_TRIAGE_TEMPLATE =
 const MEDIC_TRIAGE_TEMPLATE =
   'Triage only: run {skill} and report its summary table — merge nothing and push no fixes.';
 
+/**
+ * The Guard composer switch for Phase 122 Theme D's opt-in `git log -p` secrets pass. Main reads its state through the
+ * settings sync (`guardHistoryScan`), so a scheduled sweep reads git history only while it is on.
+ */
+export const GUARD_HISTORY_SCAN_MODIFIER = 'history-secrets';
+
 export const DEFAULT_LOOPS: readonly LoopDefinition[] = [
   {
     id: 'guard',
@@ -874,6 +880,17 @@ export const DEFAULT_LOOPS: readonly LoopDefinition[] = [
           'Generate or update a software bill of materials for the current build.',
         group: 'tasks',
         control: 'checkbox',
+        defaultOn: false,
+      },
+      {
+        id: GUARD_HISTORY_SCAN_MODIFIER,
+        label: 'Secrets in git history',
+        description:
+          'Each sweep also reads the last 200 commits of every open repo (git log -p) for secrets. Read-only and slow, so off until you turn it on. A secret found there needs rotating.',
+        promptFragment:
+          'For any secret the sweep found in git history, rotate the credential at its provider: rewriting history does not take back a secret that was pushed.',
+        group: 'scope',
+        control: 'switch',
         defaultOn: false,
       },
       {
