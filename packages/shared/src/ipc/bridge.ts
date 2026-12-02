@@ -1359,6 +1359,8 @@ export type MidniteStudioBridge = {
   runs: {
     list: (req: In<typeof S.RunsListRequest>) => Promise<z.infer<typeof S.RunsListResponse>>;
     get: (req: In<typeof S.RunsGetRequest>) => Promise<z.infer<typeof S.RunsGetResponse>>;
+    /** Phase 94 Theme G: the run's footprint on the repo's knowledge graph. */
+    footprint: (req: In<typeof S.RunsFootprintRequest>) => Promise<z.infer<typeof S.RunsFootprintResponse>>;
     onChanged: (handler: () => void) => Unsubscribe;
   };
 

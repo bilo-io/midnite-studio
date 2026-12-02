@@ -39,6 +39,12 @@ import {
 } from './settings-mcp';
 import { isCommandId } from './keybindings';
 import {
+  KnowledgeFindInputSchema,
+  KnowledgeFindOutputSchema,
+  KnowledgeNeighboursInputSchema,
+  KnowledgeNeighboursOutputSchema,
+} from './knowledge-mcp';
+import {
   GameCreateInputSchema,
   GameCreateOutputSchema,
   GameGetManifestOutputSchema,
@@ -305,6 +311,8 @@ type McpToolEntry = {
     | 'branch.list'
     | 'forge.pulls'
     | 'forge.checks'
+    | 'knowledge.find'
+    | 'knowledge.neighbours'
     | 'ui.state'
     | 'ui.navigate'
     | 'ui.command'
@@ -579,6 +587,29 @@ export const MCP_TOOLS = {
       /** `null` when there is nothing to say — see `checksVerdict` in `domain/checks-verdict.ts`. */
       verdict: ChecksVerdictSchema.nullable(),
     }),
+    readOnly: true,
+  },
+  /*
+   * Phase 94 Theme G — the repo's graphify knowledge graph, read for an agent. Same rules as the
+   * repo reads above (explicit `repoPath`, clamped limits, no switch); `knowledge-mcp.ts` has why,
+   * and why `source_location` is here when the canvas projection drops it.
+   */
+  'knowledge.find': {
+    id: 'knowledge.find',
+    title: 'Find knowledge-graph nodes',
+    description:
+      'Finds knowledge-graph nodes whose label, id or file contains the text, with `file:line` and staleness — plain substring matching, unranked, so not a stand-in for `graphify query`.',
+    input: KnowledgeFindInputSchema,
+    output: KnowledgeFindOutputSchema,
+    readOnly: true,
+  },
+  'knowledge.neighbours': {
+    id: 'knowledge.neighbours',
+    title: 'Get a node’s neighbourhood',
+    description:
+      'Returns the nodes and links within two hops of a knowledge-graph node, breadth-first and capped — use instead of reading `graphify-out/graph.json`; unranked, unlike `graphify query`.',
+    input: KnowledgeNeighboursInputSchema,
+    output: KnowledgeNeighboursOutputSchema,
     readOnly: true,
   },
   /*

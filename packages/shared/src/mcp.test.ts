@@ -199,6 +199,19 @@ describe('MCP_TOOLS', () => {
       error: null,
       verdict: null,
     },
+    'knowledge.find': {
+      builtAtCommit: 'abc',
+      commitsBehind: 3,
+      total: 1,
+      nodes: [{ id: 'a', label: 'A', source_file: 'src/a.ts', source_location: 'L1', community_name: 'core' }],
+    },
+    'knowledge.neighbours': {
+      builtAtCommit: 'abc',
+      commitsBehind: null,
+      nodes: [{ id: 'a', label: 'A', source_file: null, source_location: null, community_name: 'core', depth: 0 }],
+      links: [{ source: 'a', target: 'a', relation: 'calls', weight: 1 }],
+      truncated: false,
+    },
     'ui.state': {
       activeView: 'graph',
       settingsPage: null,
@@ -423,6 +436,8 @@ describe('MCP_TOOLS', () => {
     const perTool: Partial<Record<McpToolId, unknown>> = {
       'repo.list': {},
       'diff.file': { ...base, path: 'a.ts' },
+      'knowledge.find': { ...base, query: 'auth' },
+      'knowledge.neighbours': { ...base, nodeId: 'auth_login', depth: 2, limit: 10 },
       // Not repo-scoped at all (Phase 81 Theme F) — `base`'s `repoPath` would
       // otherwise be silently stripped by `ui.state`'s `z.object({})` and
       // fail `ui.navigate`/`ui.command`'s own required fields outright.

@@ -44,14 +44,14 @@ describe('tool listing per installed set', () => {
     expect(listMcpToolIds(installedSet([]))).toEqual(expect.arrayContaining(GAMER_TOOLS));
     expect(listMcpToolIds(installedSet([]), MANIFESTS).some((id) => GAMER_TOOLS.includes(id))).toBe(false);
     // Pinned count: a new tool must be deliberately placed (and this number bumped).
-    expect(MCP_TOOL_IDS).toHaveLength(172);
+    expect(MCP_TOOL_IDS).toHaveLength(174);
     const histogram: Record<string, number> = {};
     for (const id of MCP_TOOL_IDS) histogram[ownerOf(id)] = (histogram[ownerOf(id)] ?? 0) + 1;
     expect(histogram).toMatchInlineSnapshot(`
       {
         "agents": 4,
         "creator": 16,
-        "frame": 25,
+        "frame": 27,
         "gamer": 119,
         "startup": 8,
       }
@@ -63,7 +63,7 @@ describe('tool listing per installed set', () => {
     expect(listed).toEqual(FRAME_TOOLS);
     expect(listed.some((id) => id.startsWith('music_'))).toBe(false);
     expect(listed).toEqual(
-      expect.arrayContaining(['repo.list', 'status.get', 'graph.log', 'ui.state', 'companion_settings_get', 'settings_list', 'settings_set']),
+      expect.arrayContaining(['repo.list', 'status.get', 'graph.log', 'ui.state', 'companion_settings_get', 'settings_list', 'settings_set', 'knowledge.find', 'knowledge.neighbours']),
     );
     expect(listed.some((id) => id.startsWith('model_') || id.startsWith('forge.'))).toBe(false);
   });
