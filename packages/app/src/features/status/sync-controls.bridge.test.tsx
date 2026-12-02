@@ -25,11 +25,10 @@ import { SyncControls } from './sync-controls';
  * same reasoning `status-panel.bridge.test.tsx` already documents for the
  * same hook.
  *
- * **1 of the original 7 stays in Playwright.** "the rail names the file
- * browser Explorer, not Files or Folder" is not about `SyncControls` at all —
- * it asserts on the whole nav rail (`getByRole('link', {name: …})`), which
- * `renderView` never mounts. Left in `e2e/sync-button.spec.ts` as the file's
- * own surviving smoke test.
+ * The seventh, "the rail names the file browser Explorer, not Files or
+ * Folder", is not about `SyncControls` at all: it asserts on the nav rail's
+ * items, so its twin is `src/app-nav.test.ts` (Phase 116 Theme C wave 2
+ * deleted `e2e/sync-button.spec.ts`).
  *
  * **"hands the repair to Claude" reads `useTerminalStore` rather than the
  * bridge's `window.__mstudioPty`.** `startClaude` (`start-claude.ts` →

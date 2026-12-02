@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import { createPromptStore, promptsMain, type PromptStore } from '@midnite/studio-feature-prompts/main';
 import type { FeatureMainContext } from '@midnite/studio-runtime';
+import { readLog } from '@midnite/studio-git-engine';
 import { app } from 'electron';
 
 import { defaultLogger } from '../log';
@@ -27,5 +28,10 @@ export function registerPromptsHandlers(): void {
         workdir: (repoId) => resolveWorkdir(repoId),
       })),
     warn: (message) => defaultLogger.warn(message),
+    history: async (repoId, worktreePath, limit) => {
+      const cwd = await resolveWorkdir(repoId, worktreePath);
+      // `HEAD` only: this checkout's own history, not every ref the repository holds.
+      return cwd ? readLog(cwd, { limit, revisions: ['HEAD'] }) : null;
+    },
   });
 }

@@ -5,6 +5,7 @@
   "description": "The prompts feature (Phase 110): prompt template storage — a repository's .midnite/prompts/ and the app-wide user library — and its IPC handlers. The Prompt Lab view arrives with Theme D.",
   "sideEffects": false,
   "exports": {
+    "./renderer": "./renderer/index.ts",
     "./main": {
       "types": "./dist/main/index.d.ts",
       "default": "./dist/main/index.js"

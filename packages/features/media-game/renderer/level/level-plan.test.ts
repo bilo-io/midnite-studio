@@ -3,7 +3,7 @@ import { levelEntityToWorld } from '@midnite/studio-shared';
 import { describe, expect, it } from 'vitest';
 
 import { addObject, createEditState, objectCentre, rotateObject, setVolume, type EditLevel } from './level-edit-model';
-import { footprintCorners, gridLines, hitPlan, metresToPlan, pathPoints, pixelsPerMetre, planBounds, planFrameBounds, snapPlan, terrainRect, yawTipPoint } from './level-plan';
+import { depthSorted, footprintCorners, gridLines, hitPlan, isoDiamond, isoGridLines, metresToPlan, pathPoints, pixelsPerMetre, planBounds, planFrameBounds, snapPlan, terrainRect, yawTipPoint } from './level-plan';
 import { buildBlankLevel } from './new-scene-model';
 
 const level3d = (mpt = 1): EditLevel => {
@@ -194,5 +194,31 @@ describe('a level with an origin (midnite.originX/Y)', () => {
     const near = { minX: -30, minZ: -20, maxX: 5, maxZ: 5 };
     expect(planFrameBounds(level3d(), near)).toEqual(planBounds(level3d(), near));
     expect(planFrameBounds(level3d(), null)).toEqual(planBounds(level3d()));
+  });
+});
+
+describe('isometric polish', () => {
+  const iso = { orientation: 'isometric' as const, width: 5, height: 5, tilewidth: 64, tileheight: 32 };
+
+  it('I1: the diamond of cell (2, 3) on a 64x32 map matches the hand-computed corners', () => {
+    // box origin: x = (2 - 3 + 5 - 1) * 32 = 96, y = (2 + 3) * 16 = 80
+    expect(isoDiamond(iso, { x: 2, y: 3 })).toEqual([{ x: 128, y: 80 }, { x: 160, y: 96 }, { x: 128, y: 112 }, { x: 96, y: 96 }]);
+  });
+
+  it('an orthogonal cell stays its plain rectangle', () => {
+    expect(isoDiamond({ ...iso, orientation: 'orthogonal' }, { x: 2, y: 3 })).toEqual([{ x: 128, y: 96 }, { x: 192, y: 96 }, { x: 192, y: 128 }, { x: 128, y: 128 }]);
+  });
+
+  it('the diamond grid has a line per cell edge row and column, edge to edge', () => {
+    const lines = isoGridLines(iso);
+    expect(lines).toHaveLength(12);
+    expect(lines[0]).toEqual([{ x: 160, y: 0 }, { x: 0, y: 80 }]);
+    expect(lines[5]).toEqual([{ x: 320, y: 80 }, { x: 160, y: 160 }]);
+  });
+
+  it('I2: objects draw back to front by y then x on an isometric map, and keep their order elsewhere', () => {
+    const objs = [{ id: 1, x: 5, y: 9 }, { id: 2, x: 8, y: 2 }, { id: 3, x: 1, y: 2 }, { id: 4, x: 1, y: 2 }];
+    expect(depthSorted(iso, objs).map((o) => o.id)).toEqual([3, 4, 2, 1]);
+    expect(depthSorted({ orientation: 'orthogonal' }, objs).map((o) => o.id)).toEqual([1, 2, 3, 4]);
   });
 });
