@@ -181,6 +181,17 @@ describe('Runs tab (Phase 94 Theme D)', () => {
     expect(screen.getByTestId('sessions-tab-sessions').getAttribute('aria-current')).toBe('page');
   });
 
+  it('a key on the origin button does not select the row', async () => {
+    mockBridge(() => ({ runs: ROWS, total: 3 }));
+    renderView();
+    fireEvent.click(screen.getByTestId('sessions-tab-runs'));
+    const rows = await screen.findAllByTestId('runs-row');
+    fireEvent.keyDown(within(rows[0]!).getByTestId('runs-row-origin'), { key: 'Enter' });
+    expect(rows[0]!.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.keyDown(rows[0]!, { key: 'Enter' });
+    expect(rows[0]!.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('opens a run’s detail: prompt, verdict with failures, and a purged session said plainly', async () => {
     const { getFn } = mockBridge(() => ({ runs: ROWS, total: 3 }), {
       run: ROWS[0]!,

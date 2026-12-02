@@ -9,7 +9,7 @@ import { useRunDetail } from './use-runs';
 /** Why a run has no commit list, said plainly — never an empty list that reads as "it changed nothing". */
 const COMMITS_NOTE: Record<Exclude<RunCommits['state'], 'found'>, string> = {
   purged: 'Session transcript purged — the commits this run made can no longer be traced to it.',
-  running: 'Still running — its commits are listed once the session ends.',
+  running: 'Its session is still open — the commits are listed once it closes.',
   untracked: 'This kind of run has no session of its own, so its commits are not traced.',
   unavailable: 'Commits could not be read.',
 };

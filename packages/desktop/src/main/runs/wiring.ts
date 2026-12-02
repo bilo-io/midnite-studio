@@ -6,6 +6,7 @@ import { EVENT_CHANNELS } from '@midnite/studio-shared';
 import { registerRunsHandlers } from '../ipc/runs-handlers';
 import { listLoopRuns, onLoopRunsChanged } from '../loop-runs';
 import { repoEntries } from '../repo-registry';
+import { listSessionIds } from '../terminal-service';
 import { createRunsChangeFeed, type RunsChangeFeed } from './changes';
 import { createRunsService } from './index';
 
@@ -30,6 +31,7 @@ export function wireRuns(deps: {
       councilRuns: () => councils.load(),
       workflowRuns: () => workflows.load(),
       closedSessions: () => deps.sessionHistory.list(),
+      openSessionIds: listSessionIds,
       repos: async () => repoEntries(),
       readLog: (repoPath, { since, until }) =>
         readLog(repoPath, { all: true, since: since.toISOString(), until: until.toISOString() }),

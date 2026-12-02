@@ -99,12 +99,12 @@ function useWorkflowNames(): ReadonlyMap<string, string> | undefined {
   return useMemo(() => (data ? new Map(data.map((w) => [w.id, w.name])) : undefined), [data]);
 }
 
-/** Ending a session from the list is the terminal panel's own close — the confirm the user already knows. */
 function useRepoNames(): ReadonlyMap<string, string> {
   const repos = useRepos().data;
   return useMemo(() => new Map((repos ?? []).map((r) => [r.id, r.name])), [repos]);
 }
 
+/** Ending a session from the list is the terminal panel's own close — the confirm the user already knows. */
 function useKill() {
   const dialogs = useDialogs();
   return useCallback((session: TerminalSession) => closeSessionWithConfirm(dialogs, session), [dialogs]);

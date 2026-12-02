@@ -8,7 +8,7 @@ import type { SessionsRunsPort, SessionsWorkflowPort } from './host';
 import { RunVerdictPill } from './run-verdict';
 import { RunsDetail } from './runs-detail';
 import { formatDuration, relativeAge } from './session-order';
-import { useRuns } from './use-runs';
+import { useRuns, useRunsChanged } from './use-runs';
 
 const VERDICT_OPTIONS: readonly { id: RunVerdictFilter; label: string }[] = [
   { id: 'all', label: 'All verdicts' },
@@ -45,6 +45,7 @@ export function RunsTab({
   workflows: SessionsWorkflowPort | undefined;
   onOpenSession: (sessionId: string) => void;
 }) {
+  useRunsChanged();
   const activeRepoId = port.useActiveRepoId();
   const repoNames = port.useRepoNames();
   const [allRepos, setAllRepos] = useState(false);
@@ -93,7 +94,10 @@ export function RunsTab({
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-xs">
           <LuListFilter className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          <label className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <label
+            className="inline-flex items-center gap-1.5 text-muted-foreground"
+            title="Council and workflow runs carry no repository: they are listed only under All repositories."
+          >
             <input
               type="checkbox"
               data-testid="runs-all-repos"
@@ -167,7 +171,11 @@ export function RunsTab({
               <EmptyState
                 icon={LuListFilter}
                 title="No runs match these filters"
-                body={`${runs.data.total} run${runs.data.total === 1 ? '' : 's'} recorded — none ${scopeRepoId !== undefined ? 'in this repository ' : ''}with this verdict and skill.`}
+                body={
+                  scopeRepoId !== undefined
+                    ? `${runs.data.total} run${runs.data.total === 1 ? '' : 's'} recorded — none in this repository with this verdict and skill. Council and workflow runs carry no repository, so they show under All repositories.`
+                    : `${runs.data.total} run${runs.data.total === 1 ? '' : 's'} recorded — none with this verdict and skill.`
+                }
                 action={
                   <button
                     type="button"
@@ -191,9 +199,11 @@ export function RunsTab({
                       tabIndex={0}
                       data-testid="runs-row"
                       data-kind={run.kind}
-                      aria-current={isSelected ? 'true' : undefined}
+                      aria-pressed={isSelected}
                       onClick={() => setSelected({ kind: run.kind, id: run.id })}
                       onKeyDown={(e) => {
+                        // A key on the origin button inside the row is that button's, not the row's.
+                        if (e.target !== e.currentTarget) return;
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           setSelected({ kind: run.kind, id: run.id });

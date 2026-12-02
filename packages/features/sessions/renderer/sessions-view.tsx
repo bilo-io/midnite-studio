@@ -191,6 +191,9 @@ function dotTooltipFor(
   return 'Running';
 }
 
+const SESSIONS_TAB_LABEL = { sessions: 'Sessions', runs: 'Runs', audit: 'Audit' } as const;
+type SessionsTab = keyof typeof SESSIONS_TAB_LABEL;
+
 /**
  * The Sessions view: a manager for every terminal/agent session, live or
  * closed, in one list (Phase 86 Theme A) — and a transcript reader for the
@@ -207,9 +210,6 @@ function dotTooltipFor(
  * `window.ts` sets for a second live copy — it fetches a list and renders
  * it, seeds nothing, and drives no reveal, unlike `BrowserPane`.
  */
-const SESSIONS_TAB_LABEL = { sessions: 'Sessions', runs: 'Runs', audit: 'Audit' } as const;
-type SessionsTab = keyof typeof SESSIONS_TAB_LABEL;
-
 export function SessionsView(props: { onResume?: (session: ManagedSession) => void } = {}) {
   const host = useSessionsHost();
   const AuditPane = host.AuditPane;

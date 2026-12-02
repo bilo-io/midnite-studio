@@ -45,6 +45,8 @@ export type RunsSources = {
   councilRuns: () => Promise<readonly unknown[]>;
   workflowRuns: () => Promise<readonly unknown[]>;
   closedSessions: () => Promise<readonly unknown[]>;
+  /** Ids of every session still open (saved or live): its run may have ended while the session has not. */
+  openSessionIds: () => Promise<readonly string[]>;
   repos: () => Promise<readonly RunsRepo[]>;
   /** The repository's log between two instants, every ref — git-engine's NUL-delimited `readLog`. */
   readLog: (repoPath: string, window: { since: Date; until: Date }) => Promise<Commit[]>;
@@ -55,7 +57,7 @@ export type RunsService = {
   get: (ref: RunRef) => Promise<RunDetail | null>;
 };
 
-/** Commits made just before the run's start or just after its end still count — a clock skew, a slow hook. */
+/** Commits made just before the session's start or just after its end still count — a clock skew, a slow hook. */
 const COMMIT_WINDOW_PAD_MS = 60_000;
 const UNKNOWN = '?';
 
@@ -113,11 +115,17 @@ type Loaded = {
   repos: readonly RunsRepo[];
 };
 
+/** A carried repo id when it is still open in the app, else the repo that holds `cwd`, else the id as carried. */
+function resolveRepo(carried: string | undefined, cwd: string | null, repos: readonly RunsRepo[]): string | null {
+  if (carried !== undefined && repos.some((r) => r.id === carried)) return carried;
+  return (cwd ? repoForCwd(cwd, repos) : null) ?? carried ?? null;
+}
+
 function loopRow(record: LoopRunRecord, sessionsById: ReadonlyMap<string, ClosedSession>, repos: readonly RunsRepo[]) {
   const loop = DEFAULT_LOOPS.find((l) => l.id === record.loopId);
   const session = sessionsById.get(record.sessionId);
   const cwd = session?.cwd ?? null;
-  const repoId = record.repoId ?? session?.repoId ?? (cwd ? repoForCwd(cwd, repos) : null);
+  const repoId = resolveRepo(record.repoId ?? session?.repoId, cwd, repos);
   const run = fromLoopRun(record, {
     repoId: repoId ?? UNKNOWN,
     cwd: cwd ?? UNKNOWN,
@@ -143,8 +151,7 @@ function project(data: Loaded): { rows: RunListItem[][]; loopsById: Map<string, 
   const sessions = data.sessions
     .filter((s) => s.kind === 'agent' && !loopSessionIds.has(s.id) && s.repoId !== WORKFLOW_SESSION_REPO_ID)
     .map((s) => {
-      const known = data.repos.some((r) => r.id === s.repoId);
-      const repoId = known ? s.repoId : repoForCwd(s.cwd, data.repos) ?? s.repoId;
+      const repoId = resolveRepo(s.repoId, s.cwd, data.repos) ?? s.repoId;
       return toRunListItem(fromClosedSession(s), { repoId, cwd: s.cwd });
     });
   return { rows: [loops, councils, workflows, sessions], loopsById: new Map(data.loops.map((r) => [r.id, r])) };
@@ -165,7 +172,12 @@ export function createRunsService(sources: RunsSources): RunsService {
   async function commitsFor(run: RunListItem, sessions: readonly ClosedSession[], repos: readonly RunsRepo[]): Promise<RunCommits> {
     if (!run.sessionId) return { state: 'untracked' };
     const session = sessions.find((s) => s.id === run.sessionId);
-    if (!session) return run.status === 'running' ? { state: 'running' } : { state: 'purged' };
+    if (!session) {
+      // Not closed yet is not purged: a FAB loop's session stays open after its run ends.
+      if (run.status === 'running') return { state: 'running' };
+      const open = await sources.openSessionIds().catch(() => [] as readonly string[]);
+      return open.includes(run.sessionId) ? { state: 'running' } : { state: 'purged' };
+    }
     const repo = repos.find((r) => r.id === (run.repoId ?? session.repoId));
     if (!repo) return { state: 'unavailable', reason: 'The repository this run worked in is not open in the app.' };
     try {
@@ -173,7 +185,14 @@ export function createRunsService(sources: RunsSources): RunsService {
         since: new Date(session.createdAt - COMMIT_WINDOW_PAD_MS),
         until: new Date(session.closedAt + COMMIT_WINDOW_PAD_MS),
       });
-      return { state: 'found', commits: commitsForSession(log, { ...session, repoId: repo.id }) };
+      // The join re-applies the session window, so the pad goes on the session it is given.
+      const padded = {
+        ...session,
+        repoId: repo.id,
+        createdAt: Math.max(0, session.createdAt - COMMIT_WINDOW_PAD_MS),
+        closedAt: session.closedAt + COMMIT_WINDOW_PAD_MS,
+      };
+      return { state: 'found', commits: commitsForSession(log, padded) };
     } catch (err) {
       return { state: 'unavailable', reason: err instanceof Error ? err.message : String(err) };
     }

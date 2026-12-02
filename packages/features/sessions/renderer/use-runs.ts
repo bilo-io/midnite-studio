@@ -6,8 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 const RUNS_KEY = ['runs'] as const;
 
-/** Re-fetch every runs query whenever main says any of the four ledgers changed. */
-function useRunsChanged(): void {
+/** Re-fetch every runs query whenever main says any of the four ledgers changed. Mount once, in the tab. */
+export function useRunsChanged(): void {
   const client = useQueryClient();
   useEffect(() => {
     const api = bridge();
@@ -26,7 +26,6 @@ const unwrap = <T,>(result: { ok: true; value: T } | { ok: false; message?: stri
 
 /** The merged run list for a query (Phase 94 Theme D). Event-driven, like the loop ledger: no polling. */
 export function useRuns(query: RunsListInput) {
-  useRunsChanged();
   return useQuery<RunsListResult>({
     queryKey: [...RUNS_KEY, 'list', query],
     queryFn: async () => unwrap(await bridge()?.runs?.list(query)),
@@ -36,7 +35,6 @@ export function useRuns(query: RunsListInput) {
 
 /** One run's detail: the stored prompt, the verdict, and the commits it produced. */
 export function useRunDetail(ref: RunRef | null) {
-  useRunsChanged();
   return useQuery<RunDetail>({
     queryKey: [...RUNS_KEY, 'get', ref?.kind ?? null, ref?.id ?? null],
     queryFn: async () => unwrap(await bridge()?.runs?.get(ref as RunRef)),

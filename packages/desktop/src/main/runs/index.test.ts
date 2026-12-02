@@ -81,6 +81,7 @@ function sources(over: Partial<RunsSources> = {}): RunsSources {
     councilRuns: async () => [council()],
     workflowRuns: async () => [workflow()],
     closedSessions: async () => [closed(), closed({ id: 'sess-loop', createdAt: 1_700_000_000_000, closedAt: 1_700_000_100_000 })],
+    openSessionIds: async () => [],
     repos: async () => [REPO],
     readLog: async () => [],
     ...over,
@@ -164,6 +165,24 @@ describe('createRunsService.get', () => {
     expect(detail?.run.id).toBe('loop-1');
     expect(detail?.commits).toEqual({ state: 'purged' });
     expect(readLog).not.toHaveBeenCalled();
+  });
+
+  it('a finished loop whose session is still open is not purged', async () => {
+    const service = createRunsService(sources({ closedSessions: async () => [], openSessionIds: async () => ['sess-loop'] }));
+    expect((await service.get({ kind: 'loop', id: 'loop-1' }))?.commits).toEqual({ state: 'running' });
+  });
+
+  it('counts a commit made just after the session closed (the 60s pad reaches the join)', async () => {
+    const service = createRunsService(sources({ readLog: async () => [commit('late', 1_700_000_100 + 30), commit('too-late', 1_700_000_100 + 120)] }));
+    const detail = await service.get({ kind: 'loop', id: 'loop-1' });
+    if (detail?.commits.state !== 'found') throw new Error('expected commits');
+    expect(detail.commits.commits.map((c) => c.sha)).toEqual(['late']);
+  });
+
+  it('resolves a stale loop repo id from the session cwd', async () => {
+    const service = createRunsService(sources({ loopRuns: async () => [loopRun({ repoId: 'repo:gone' })] }));
+    const { runs } = await service.list(RunsListRequestSchema.parse({ kind: 'loop' }));
+    expect(runs[0]?.repoId).toBe(REPO.id);
   });
 
   it('a running loop with no closed session yet is running, not purged', async () => {
