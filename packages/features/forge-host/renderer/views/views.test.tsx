@@ -153,6 +153,19 @@ describe('failover flow', () => {
     expect((await screen.findByTestId('failover-restored')).textContent).toMatch(/Restored 4 refs.*branches and tags/);
   });
 
+  it('asks main to create the repository first when "Create it for me" is ticked', async () => {
+    const restoreMirror = vi.fn(async () => ({ ok: true as const, value: { key: 'github.com/a/b', target: 'https://github.com/c/b.git', mode: 'heads-tags' as const, refs: 4 } }));
+    const mirrorBlastRadius = vi.fn(async () => ({ ok: true as const, value: { key: 'github.com/a/b', exists: true, refs: 4, bytes: 2048 } }));
+    renderWith({ status: async () => ({ ok: true, value: status() }), picker: async () => picker, restoreMirror, mirrorBlastRadius }, <ForgeHostDashboard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Every token is burnt' }));
+    fireEvent.change(await screen.findByLabelText('New remote URL'), { target: { value: 'https://github.com/c/b.git' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Create it for me/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore…' }));
+    expect(await screen.findByText(/A new, private repository is created at that URL/)).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Restore' })));
+    await waitFor(() => expect(restoreMirror).toHaveBeenCalledWith({ key: 'github.com/a/b', target: { kind: 'url', url: 'https://github.com/c/b.git', create: true } }));
+  });
+
   it('"GitHub is down" restores into the local forge once it runs, and the issue replay lists what is lost', async () => {
     const running = { ...status(), forge: { state: 'running' as const, url: 'http://127.0.0.1:3000/', port: 3000, version: '15', owned: true } };
     const replayMetadata = vi.fn(async () => ({

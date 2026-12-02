@@ -30,6 +30,8 @@ export type FailoverWriteAdapter = {
   createIssue(forge: Forge, request: { title: string; body?: string }): Promise<ForgeIssueCreateResult>;
   commentIssue(forge: Forge, number: number, body: string): Promise<ForgeWriteResult>;
   setIssueState(forge: Forge, number: number, state: 'open' | 'closed'): Promise<ForgeWriteResult>;
+  /** Create the empty repository a restore pushes into (GitHub, Forgejo). Optional: absent, the user makes it. */
+  createRepo?(forge: Forge, options: { private: boolean; description?: string }): Promise<ForgeWriteResult>;
 };
 
 export type FailoverTarget = { forge: Forge; adapter: FailoverWriteAdapter };

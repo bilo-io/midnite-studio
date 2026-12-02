@@ -101,7 +101,7 @@ export function removeRunnerWithConfirm(dialogs: FrameDialogs, runner: { id: num
 }
 
 /** Where a restore goes: an empty repository the user created, or the local forge. */
-export type RestoreTarget = { kind: 'url'; url: string } | { kind: 'forgejo' };
+export type RestoreTarget = { kind: 'url'; url: string; create?: boolean } | { kind: 'forgejo' };
 
 /**
  * Restore a mirror to a new remote (Phase 119 Theme G), behind the blast-radius confirm: the refs about to be
@@ -115,7 +115,9 @@ export function confirmRestoreMirror(dialogs: FrameDialogs, key: string, target:
     body:
       target.kind === 'forgejo'
         ? 'Its branches and tags are pushed into the local forge, which creates the repository if it is not there yet. Pull-request refs stay in the mirror: the forge reserves them.'
-        : 'Its branches and tags are pushed into that remote, which must be a new, empty repository (it is checked first). Pull-request refs stay in the mirror: forges reserve them.',
+        : target.create
+          ? 'A new, private repository is created at that URL through your signed-in account, then its branches and tags are pushed into it. Pull-request refs stay in the mirror: forges reserve them.'
+          : 'Its branches and tags are pushed into that remote, which must be a new, empty repository (it is checked first). Pull-request refs stay in the mirror: forges reserve them.',
     confirmLabel: 'Restore',
     blastRadiusKind: 'restoreRefs',
     onConfirm: () => {

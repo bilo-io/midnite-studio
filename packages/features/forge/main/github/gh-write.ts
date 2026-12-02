@@ -34,7 +34,9 @@ import { describeGraphqlFailure } from './gh-graphql';
  *
  * - **Pull-request review only.** Approve, request changes, comment, merge,
  *   reviewer re-request, draft→ready, re-run checks. Nothing that touches
- *   issues, labels, branch protection, or the creation of pull requests.
+ *   issues, labels, branch protection, or the creation of pull requests. One
+ *   exception, Phase 119 Theme G's `createRepo`: an empty repository for a
+ *   failover restore, created only from the dashboard's restore confirm.
  * - **Never a rejection.** Every function resolves `ForgeWriteResult`, so a
  *   failed write is a sentence the UI renders next to the button that caused
  *   it. An exception across the IPC boundary would unmount the pane holding
@@ -438,6 +440,21 @@ export function rerunCommand(forge: Forge, runId: string, failedOnly: boolean): 
  * cache on every such refusal would mean two extra shell spawns each time
  * someone is told no.
  */
+/**
+ * `gh repo create [HOST/]OWNER/REPO` — the one write outside pull-request review (Phase 119 Theme G): a
+ * failover restore pushes a mirror into a repository that must exist and be empty. No `--clone`, no
+ * template, no README: the repository is created empty, which is the only kind a restore pushes into.
+ */
+export function createRepoCommand(forge: Forge, options: { private: boolean; description?: string }): string {
+  const target = forge.host === 'github.com' ? slug(forge) : `${forge.host}/${slug(forge)}`;
+  const description = options.description ? ` --description ${shellQuote(options.description)}` : '';
+  return `gh repo create ${shellQuote(target)} ${options.private ? '--private' : '--public'}${description}`;
+}
+
+export function createRepo(forge: Forge, options: { private: boolean; description?: string }): Promise<ForgeWriteResult> {
+  return runWrite(createRepoCommand(forge, options));
+}
+
 async function runWrite(command: string): Promise<ForgeWriteResult> {
   const cli = await ghStatus();
   if (cli.reason !== 'ready') return notReady(cli);

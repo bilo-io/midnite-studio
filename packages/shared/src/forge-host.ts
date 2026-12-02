@@ -506,7 +506,15 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('restoreMirror'),
     key: z.string().min(1).max(700),
-    target: z.discriminatedUnion('kind', [z.object({ kind: z.literal('url'), url: z.string().min(1).max(2048) }), z.object({ kind: z.literal('forgejo') })]),
+    target: z.discriminatedUnion('kind', [
+      z.object({
+        kind: z.literal('url'),
+        url: z.string().min(1).max(2048),
+        /** Create the (private) repository through the forge adapter first, so the user need not make it by hand. */
+        create: z.boolean().optional(),
+      }),
+      z.object({ kind: z.literal('forgejo') }),
+    ]),
   }),
   /**
    * Accounts for other people (Theme K.5): the admin creates a user; registration stays off. The password is returned
@@ -556,7 +564,7 @@ export type ForgeHostReplayReport = {
 export const FORGE_HOST_REPLAY_LOSSES: readonly string[] = [
   'Authors: everything is created by the account used for the restore; the original author is named in the text only.',
   'Timestamps: created and updated times are the restore time; the original date is in the text.',
-  'Issue bodies: the mirror exports titles, state, labels and milestones, not the opening text, so a re-created issue holds a header and its comments only.',
+  'Issue bodies: carried over below the header, except for issues a mirror exported before it read bodies; refresh the mirror first.',
   'Labels, milestones, assignees: named in the header, not applied.',
   'Pull requests, reviews and inline review threads: not re-created. They stay readable in the mirror’s metadata files.',
   'Reactions, releases and their assets, projects, wikis, webhooks, secrets and CI history: not re-created.',

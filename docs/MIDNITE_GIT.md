@@ -157,7 +157,8 @@ Credentials leaked, or the account is gone, so nothing may talk to the old host 
 
 1. **Your mirrors need no token.** They are local bare repositories.
 2. **Make a new, empty repository** on the host you want (a new GitHub account, GitLab, your own server) with **no
-   README or licence**, and sign in to that host so `git push` works.
+   README or licence**, and sign in to that host so `git push` works. On GitHub or a Forgejo host, tick **Create it
+   for me** in the next step instead and the restore makes a private one.
 3. **Restore the mirror into it** (Restore… ▸ paste the new URL ▸ confirm).
 4. **Re-create the issues you need**, best effort.
 5. **Point your clones at it**: `git remote set-url origin <new URL>`. Add the new host's account in Studio so the
@@ -167,9 +168,10 @@ Credentials leaked, or the account is gone, so nothing may talk to the old host 
 
 The target must be an **empty** repository: the app runs `git ls-remote` first and refuses anything that already
 has refs, so a restore can never rewrite a live repo. (Restoring *into* a live repo is a per-ref, lease-guarded
-operation this version does not offer.) The app does not create the repository itself: forge adapters have no
-"create repository" write, so you make the empty one and paste its URL; the local forge is the exception, because
-its import creates the repo.
+operation this version does not offer.) On GitHub (`gh repo create`) and any Forgejo or Gitea host (its
+`/api/v1`), **Create it for me** makes the empty, private repository through the signed-in account for that host
+before the push; elsewhere (GitLab, Bitbucket, Azure, a path on disk) you make the empty one and paste its URL. The
+local forge's import creates its repo too.
 
 | Target | Push | Why |
 |---|---|---|
@@ -187,8 +189,8 @@ issues**, so a second run cannot duplicate. It is not a restore of the original,
 
 - **Authors**: everything is created by the account used for the restore; the original author is named in the text.
 - **Timestamps**: created and updated times are the restore time; the original date is in the text.
-- **Issue bodies**: the mirror exports titles, state, labels and milestones, not the opening text, so a re-created
-  issue holds a header and its comments only.
+- **Issue bodies**: carried over below the header. The export reads each changed issue's detail for its body, so an
+  issue a mirror exported before that (and has not changed since) still has none; refresh the mirror first.
 - **Labels, milestones, assignees**: named in the header, not applied.
 - **Pull requests, reviews and inline threads**: not re-created; they stay readable in `<repo>.meta/`.
 - **Reactions, releases and assets, projects, wikis, webhooks, secrets, CI history**: not re-created.

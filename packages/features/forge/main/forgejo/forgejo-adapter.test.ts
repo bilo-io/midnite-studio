@@ -183,6 +183,16 @@ describe('forgejo writes', () => {
     expect(result).toMatchObject({ ok: true, issue: { number: 12 } });
   });
 
+  it('creates an empty repo under the account, or under an org it names', async () => {
+    fetchMock.mockImplementation(async () => json({ id: 1 }, 201));
+    const adapter = createForgejoAdapter(account);
+    expect(await adapter.createRepo!(forge, { private: true, description: 'restored' })).toMatchObject({ ok: true });
+    expect(await adapter.createRepo!({ ...forge, owner: 'team' }, { private: false })).toMatchObject({ ok: true });
+    expect(urls()).toEqual(['http://127.0.0.1:3000/api/v1/user/repos', 'http://127.0.0.1:3000/api/v1/orgs/team/repos']);
+    const body = JSON.parse((fetchMock.mock.calls[0]![1] as { body: string }).body);
+    expect(body).toEqual({ name: 'studio', private: true, auto_init: false, description: 'restored' });
+  });
+
   it('answers unimplemented writes with the error envelope', async () => {
     const adapter = createForgejoAdapter(account);
     expect(await adapter.mergePull(forge, 1, 'squash')).toMatchObject({ ok: false });

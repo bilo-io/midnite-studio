@@ -35,6 +35,7 @@ export function FailoverFlow({ status, reload }: { status: ForgeHostStatus; relo
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const [key, setKey] = useState('');
   const [url, setUrl] = useState('');
+  const [create, setCreate] = useState(false);
   const [restored, setRestored] = useState<ForgeHostRestoreResult | null>(null);
   const [replayed, setReplayed] = useState<ForgeHostReplayReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +44,7 @@ export function FailoverFlow({ status, reload }: { status: ForgeHostStatus; relo
   const selected = key || onDisk[0]?.key || '';
   const forgeUrl = status.forge.state === 'running' ? status.forge.url : null;
   const drillFailed = status.drill?.results.filter((r) => !r.ok).length ?? 0;
-  const target: RestoreTarget | null = scenario === 'down' ? { kind: 'forgejo' } : url.trim() ? { kind: 'url', url: url.trim() } : null;
+  const target: RestoreTarget | null = scenario === 'down' ? { kind: 'forgejo' } : url.trim() ? { kind: 'url', url: url.trim(), ...(create ? { create: true } : {}) } : null;
 
   const startForge = async (): Promise<void> => {
     setError(null);
@@ -74,7 +75,13 @@ export function FailoverFlow({ status, reload }: { status: ForgeHostStatus; relo
     <span className="flex flex-col gap-1">
       {mirrorPicker}
       {scenario === 'tokens' ? (
-        <input className={input} placeholder="URL of the new, empty repository" aria-label="New remote URL" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <>
+          <input className={input} placeholder="URL of the new, empty repository" aria-label="New remote URL" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={create} onChange={(e) => setCreate(e.target.checked)} />
+            <span>Create it for me (private, through the signed-in account for that host)</span>
+          </label>
+        </>
       ) : null}
       <span>
         <button
@@ -178,7 +185,7 @@ export function FailoverFlow({ status, reload }: { status: ForgeHostStatus; relo
             <span>They are bare repositories on this Mac. Read them as they are, and restore from them. The drill proves they open.</span>
           </Step>
           <Step n={2} title="Make a new, empty repository">
-            <span>On the host you want (a new GitHub account, GitLab, your own), create an empty repository with no README, then sign in to that host so git can push.</span>
+            <span>On the host you want (a new GitHub account, GitLab, your own), create an empty repository with no README, then sign in to that host so git can push. On GitHub or a Forgejo host, tick “Create it for me” below and the restore makes it.</span>
           </Step>
           <Step n={3} title="Restore the mirror into it">
             {restore}
