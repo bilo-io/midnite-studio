@@ -71,7 +71,9 @@ function kindOf(o: LevelObject): WorldKind {
 /** The floor an object's layer stands on (floor 0 for a level with no `midnite.floor`). */
 function floorOf(level: EditLevel, layerId: number) {
   const layer = level.layers.find((l) => l.id === layerId);
-  return layer ? levelFloorOf(level, layer) : undefined;
+  // The common case, a level with no tagged or grouped layer, skips the floor walk: it cannot lift anything.
+  if (!layer || (layer.properties === undefined && !level.layers.some((l) => l.type === 'group'))) return undefined;
+  return levelFloorOf(level, layer);
 }
 
 function buildItem(level: EditLevel, layerId: number, o: LevelObject, index: number, ground: number): WorldItem {
