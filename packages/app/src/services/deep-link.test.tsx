@@ -10,6 +10,7 @@ import { DialogHost } from '../components/dialog-host';
 import { ToastHost } from '../components/toast-host';
 import { useToastStore } from '../store/toast-store';
 import { useUiStore } from '../store/ui-store';
+import { useGitHostTab } from '../compose/git-host-tab';
 import { revealResource } from '@midnite/studio-feature-companion/renderer';
 import { selectCapture } from '@midnite/studio-feature-capture/renderer';
 
@@ -156,6 +157,17 @@ describe('useDeepLinks', () => {
     emit({ kind: 'reveal', ref: null }, false);
     expect(revealResource).not.toHaveBeenCalled();
     expect(useToastStore.getState().toasts.length).toBeGreaterThan(0);
+  });
+
+  it('a git link lands on Midnite Git with the tab it names (runners on Host)', () => {
+    render(<Harness />, { wrapper });
+    useUiStore.setState({ screensaverLocked: false, activeView: 'landing' });
+    useGitHostTab.setState({ tab: 'git-host' });
+    emit({ kind: 'git', view: 'git-mirrors' }, false);
+    expect(useUiStore.getState().activeView).toBe('git-host');
+    expect(useGitHostTab.getState().tab).toBe('git-mirrors');
+    emit({ kind: 'git', view: 'git-runners' }, false);
+    expect(useGitHostTab.getState().tab).toBe('git-host');
   });
 
   it('a view link (the launcher\'s tiles) lands on the view and media tab; a locked screen is a toast', () => {
