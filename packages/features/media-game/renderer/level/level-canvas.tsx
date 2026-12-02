@@ -14,6 +14,8 @@ import { fitView, screenToMap, ZOOM_MIN, zoomAround, zoomFloor, type View } from
 import { elevationReadout, planHillshades } from './level-plan-relief';
 import { reliefOf } from './3d/level-relief';
 import { useLevelViewStore } from './3d/level-view-store';
+import { LevelMinimap } from './level-minimap';
+import { viewCentredOn } from './level-minimap-model';
 
 /**
  * The editor's canvas (Phase 132 Theme D). It draws with Sprites' `map-view.ts` (`tileOf`, `sourceRect`,
@@ -209,6 +211,7 @@ export function LevelCanvas({
   const [brushAt, setBrushAt] = useState<PlanPoint | null>(null);
   // Phase 141 Theme E: the hillshade under the grid and the elevation under the pointer.
   const hillshadeOn = useLevelViewStore((s) => s.hillshade);
+  const minimapOn = useLevelViewStore((s) => s.minimap);
   const linkMode: LinkMode = useLevelViewStore((s) => (s.links ? 'all' : 'selected'));
   const planTerrain = plan?.terrain ?? null;
   const hillshades = useMemo(() => {
@@ -547,6 +550,7 @@ export function LevelCanvas({
           style={{ left: ghost.sx - ghostSize / 2, top: ghost.sy - ghostSize / 2, width: ghostSize, height: ghostSize }}
         />
       ) : null}
+      {minimapOn ? <LevelMinimap level={level} terrain={plan?.terrain ?? null} isPlan={!!plan} view={view} size={size} onCentre={(at) => setView((v) => viewCentredOn(v, size, at))} /> : null}
       {readout ? (
         <span className="pointer-events-none absolute bottom-1 left-2 rounded bg-background/80 px-1 text-[11px] tabular-nums text-muted-foreground" data-testid="level-elevation">
           {readout}

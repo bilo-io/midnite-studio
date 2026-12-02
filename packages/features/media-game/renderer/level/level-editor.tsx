@@ -405,6 +405,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   const overlays = useLevelViewStore((s) => s.overlays);
   const hillshadeOn = useLevelViewStore((s) => s.hillshade);
   const linksOn = useLevelViewStore((s) => s.links);
+  const minimapOn = useLevelViewStore((s) => s.minimap);
   const runState = useGameRunStore((s) => s.runs[gameId]?.state);
   const gameRunning = isLive(runState) && runState !== 'starting';
   const [liveOn, setLiveOn] = useState(false);
@@ -1284,7 +1285,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
         <LevelViewPopover overlays={overlays} onChange={(key, on) => {
           useLevelViewStore.getState().setOverlay(key, on);
           if (gameRunning && key !== 'spawners') pushDebug(gameId, { [key]: on });
-        }} navNeedsGame={!gameRunning} hillshade={is3d && viewTerrain?.heights ? { on: hillshadeOn, set: useLevelViewStore.getState().setHillshade } : null} links={{ on: linksOn, set: useLevelViewStore.getState().setLinks }} />
+        }} navNeedsGame={!gameRunning} hillshade={is3d && viewTerrain?.heights ? { on: hillshadeOn, set: useLevelViewStore.getState().setHillshade } : null} links={{ on: linksOn, set: useLevelViewStore.getState().setLinks }} minimap={{ on: minimapOn, set: useLevelViewStore.getState().setMinimap }} />
         <IconButton
           icon={LuRadio}
           label={liveOn ? 'Hide live entities' : 'Show live entities'}
