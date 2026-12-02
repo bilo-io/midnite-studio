@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { FORGE_HOST_DRILL_CADENCES, FORGE_HOST_START_MODES, type ForgeHostExposure, type ForgeHostLfsLimits, type ForgeHostDrillCadence, type ForgeHostSettings, type ForgeHostStartMode } from '@midnite/studio-shared';
 
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
+import { StorageSettingsSection } from './storage-settings-section';
 import { ExposureSection } from './exposure-views';
 import { LfsLimitsSection } from './lfs-views';
 
@@ -96,6 +97,22 @@ export function ForgejoSettingsView() {
     }
   };
 
+  const saveAll = async (next: ForgeHostSettings): Promise<void> => {
+    if (!draft) return;
+    const previous = draft;
+    setDraft(next);
+    setSaving(true);
+    setSaveError(null);
+    try {
+      setDraft(unwrap(await forgeHostBridge()?.saveSettings({ settings: next })));
+    } catch (e) {
+      setDraft(previous);
+      setSaveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col gap-4 overflow-auto p-6" data-testid="git-settings">
       <h2 className="text-lg font-semibold">Midnite Git</h2>
@@ -139,6 +156,7 @@ export function ForgejoSettingsView() {
           ))}
         </fieldset>
       ) : null}
+      {draft ? <StorageSettingsSection draft={draft} saving={saving} onSave={saveAll} /> : null}
     </div>
   );
 }

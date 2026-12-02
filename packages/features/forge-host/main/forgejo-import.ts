@@ -11,7 +11,9 @@ import {
   type LfsPushReport,
 } from './lfs/lfs-git';
 import { isMirrorPresent } from './mirror-git';
-import { defaultMirrorRoot, isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
+import { isSafeRemoteUrl, mirrorKey, mirrorPaths } from './mirror-layout';
+import { storageMirrorRoot } from './storage/storage-layout';
+import { loadStorageLayout } from './storage/storage-settings';
 
 /**
  * Import from the mirrors into the local forge (Phase 119 Theme B). Refs go in from the *host* side: the repo is
@@ -215,7 +217,7 @@ export async function importMirrorsToForgejo(options: ForgejoImportMirrorsOption
   const forge = await options.forge();
   if (forge === null) throw new Error('The local forge is not running. Start it, then import.');
   const config = await loadMirrorConfig(options.configFile);
-  const root = config.root ?? defaultMirrorRoot(options.home);
+  const root = storageMirrorRoot(config.root, await loadStorageLayout({ home: options.home }));
   const wanted = options.keys ? new Set(options.keys) : null;
   const isPresent = options.isPresent ?? isMirrorPresent;
   const results: ForgeHostImportResult[] = [];

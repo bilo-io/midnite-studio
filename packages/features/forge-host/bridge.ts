@@ -23,6 +23,7 @@ export function createForgeHostBridge({ call }: ForgeHostBridgeSlice): ForgeHost
     deleteMirror: (req) => call(CHANNELS.forgeHost, { op: 'deleteMirror', ...req }),
     removeRunner: (req) => call(CHANNELS.forgeHost, { op: 'removeRunner', ...req }),
     drillRun: () => call(CHANNELS.forgeHost, { op: 'drillRun' }),
+    storageInspect: (req) => call(CHANNELS.forgeHost, { op: 'storageInspect', ...req }),
     restoreMirror: (req) => call(CHANNELS.forgeHost, { op: 'restoreMirror', ...req }),
     replayMetadata: (req) => call(CHANNELS.forgeHost, { op: 'replayMetadata', ...req }),
     createForgeUser: (req) => call(CHANNELS.forgeHost, { op: 'createForgeUser', ...req }),

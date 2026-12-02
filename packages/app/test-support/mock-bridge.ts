@@ -5143,6 +5143,23 @@ export function buildMockBridge(data: MockFixtures) {
       createForgeUser: async ({ username }: { username: string }) => ({ ok: true as const, value: { username, password: 'mock-password', signInUrl: '' } }),
       remoteRunnerSetup: async () => ({ ok: true as const, value: { instance: '', steps: [] } }),
       drillRun: async () => ({ ok: true as const, value: { results: [] } }),
+      storageInspect: async ({ path }: { path: string }) => ({
+        ok: true as const,
+        value: {
+          path,
+          checkedPath: path,
+          mountPoint: '/',
+          online: true,
+          fileSystem: 'APFS',
+          freeBytes: 200 * 1024 ** 3,
+          totalBytes: 500 * 1024 ** 3,
+          removable: false,
+          internal: true,
+          network: false,
+          posixPermissions: true,
+          warnings: [],
+        },
+      }),
       restoreMirror: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, target: '', mode: 'heads-tags' as const, refs: 0 } }),
       replayMetadata: async ({ key }: { key: string }) => ({
         ok: true as const,

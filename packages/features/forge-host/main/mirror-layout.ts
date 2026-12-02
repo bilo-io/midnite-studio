@@ -25,6 +25,7 @@ const HOST = /^[A-Za-z0-9][A-Za-z0-9.-]*(:\d{1,5})?$/;
 
 export const DEFAULT_MIRROR_ROOT_SEGMENTS = ['Midnite', 'Git', 'mirrors'] as const;
 
+/** Today's default mirrors folder; `resolveStorageLayout` derives the same path, and the callers use that. */
 export function defaultMirrorRoot(home: string = homedir()): string {
   return join(home, ...DEFAULT_MIRROR_ROOT_SEGMENTS);
 }

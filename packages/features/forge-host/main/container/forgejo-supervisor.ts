@@ -112,6 +112,11 @@ export type ForgejoSupervisorOptions = {
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   root?: string;
+  /**
+   * Where the forge's data lives now (Theme J), asked on every start so a changed storage root applies without a
+   * relaunch; it wins over `root`. `lfs` is set only when LFS objects sit on a volume of their own.
+   */
+  resolveStorage?: () => Promise<{ root: string; lfs?: string }>;
   port?: number;
   /** The pinned image to run; `FORGE_IMAGES.forgejo` by default. */
   pinned?: PinnedImage;
@@ -167,7 +172,8 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
   const fetchHealth: HealthFetch = options.fetch ?? ((url, init) => guardedFetch('forge-host', url, init));
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = options.now ?? Date.now;
-  const root = options.root ?? defaultForgeRoot();
+  let root = options.root ?? defaultForgeRoot();
+  let lfsHostPath: string | undefined;
   const port = options.port ?? DEFAULT_FORGE_PORT;
   const pinned = options.pinned ?? FORGE_IMAGES.forgejo;
   const image = imageReference(pinned);
@@ -317,7 +323,13 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     );
 
     try {
+      if (options.resolveStorage) ({ root, lfs: lfsHostPath } = await options.resolveStorage());
+    } catch (error) {
+      return fail('failed', error instanceof Error ? error.message : String(error));
+    }
+    try {
       for (const dir of forgeDirectories(root)) await ensureDir(dir);
+      if (lfsHostPath) await ensureDir(lfsHostPath);
     } catch (error) {
       return fail('failed', `Could not create ${root}: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -370,6 +382,7 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
         port,
         secrets: secrets.secrets,
         lfs: { jwtSecret: lfsSecret.lfsJwtSecret, maxFileBytes: lfsMaxFileBytes },
+        ...(lfsHostPath ? { lfsHostPath } : {}),
         ...(exposed ? { exposure: exposed.exposure } : {}),
       }),
     );
