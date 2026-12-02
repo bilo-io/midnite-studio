@@ -124,7 +124,8 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
   let root = options.root ?? defaultRunnerRoot(defaultForgeRoot());
   const image = options.image ?? imageReference(FORGE_IMAGES.runner);
   const rawLog = options.log ?? (() => undefined);
-  // Theme E: every runner line goes through redactRecord before it is stored or shown.
+  // Theme E: every line this supervisor logs goes through redactRecord before it is stored or shown. (The runner's
+  // own container output is not read by the app today; when it is, it goes through sandboxRedactLog too.)
   const log = (line: string): void => rawLog(sandboxRedactLog(line));
   const writeText =
     options.writeFile ??
@@ -194,9 +195,13 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       set('running');
       return ok();
     }
-    if (!choice.enabled && (executorUp || proxyUp)) {
+    // Anything up here does not match the setting. Stop all of it first, so a sandbox start that then fails leaves
+    // nothing serving jobs (never the plain runner, with the host socket, while the setting says sandboxed).
+    if (runnerUp || executorUp || proxyUp) {
       const stopped = await stopAll(rt);
       if (!stopped.ok) return fail(stopped.kind === 'error' ? stopped.message : 'stop failed');
+      // Switched off: the sandbox's network goes with it.
+      if (!choice.enabled && (executorUp || proxyUp)) await rt.removeNetwork?.(SANDBOX_NETWORK);
     }
 
     try {
@@ -220,7 +225,11 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     const forgeUrl = local ? local.runnerUrl : runnerForgeUrl(port);
     if (choice.enabled) {
       const sandboxed = await startSandbox(rt, forgeUrl, choice);
-      if (!sandboxed.ok) return sandboxed;
+      if (!sandboxed.ok) {
+        // Leave no half-built sandbox behind: a proxy or executor that did start is stopped with the error.
+        await stopAll(rt);
+        return sandboxed;
+      }
     }
 
     log(`forge-host: pulling ${image}`);
@@ -311,12 +320,17 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
   }
 
   async function doStop(): Promise<GitOpResult> {
-    if (!runtime) {
+    // After an app restart this supervisor holds no runtime yet: take the forge's own, so a sandbox (or runner) left
+    // by the previous launch is still stopped.
+    const kind = options.forgeStatus().runtime?.selected;
+    const rt = runtime ?? (kind && NEEDS_DOCKER_SOCKET.has(kind) ? runtimeFor(kind, options.exec) : null);
+    if (!rt) {
       set('stopped');
       return ok();
     }
+    runtime = rt;
     set('stopping');
-    const stopped = await stopAll(runtime);
+    const stopped = await stopAll(rt);
     if (!stopped.ok) return fail(stopped.kind === 'error' ? stopped.message : 'stop failed');
     set('stopped');
     return ok();

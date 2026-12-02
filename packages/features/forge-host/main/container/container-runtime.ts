@@ -84,6 +84,8 @@ export interface ContainerRuntime {
   ensureNetwork?(name: string, options?: { internal?: boolean }): Promise<GitOpResult>;
   /** Theme E, Docker CLI only: attaches a running container to a second network (the egress proxy's two legs). */
   connectNetwork?(network: string, container: string): Promise<GitOpResult>;
+  /** Theme E, Docker CLI only: removes a network; one that is already gone is not an error. */
+  removeNetwork?(name: string): Promise<GitOpResult>;
 }
 
 /** A pull of a few hundred MB on a slow link. */
@@ -206,6 +208,12 @@ export function createDockerCliRuntime(
     async connectNetwork(network, container) {
       if (!NAME.test(network) || !NAME.test(container)) return failure('invalid network or container name');
       return result(await exec('docker', ['network', 'connect', network, container], { timeoutMs: LIFECYCLE_TIMEOUT_MS }), 'network connect');
+    },
+    async removeNetwork(name) {
+      if (!NAME.test(name)) return failure(`invalid network name: ${name}`);
+      const seen = await exec('docker', ['network', 'inspect', name]);
+      if (!seen.ok || seen.exitCode !== 0) return ok();
+      return result(await exec('docker', ['network', 'rm', name], { timeoutMs: LIFECYCLE_TIMEOUT_MS }), 'network rm');
     },
   };
   return runtime;

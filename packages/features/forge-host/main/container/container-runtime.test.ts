@@ -214,3 +214,14 @@ describe('sandbox fields (Phase 119 Theme E)', () => {
     expect(present.calls).toHaveLength(1);
   });
 });
+
+describe('removeNetwork (Phase 119 Theme E)', () => {
+  it('removes a network that exists and treats an absent one as done', async () => {
+    const present = fakeExec({ 'docker network inspect': out('[]'), 'docker network rm': out('net') });
+    expect((await createDockerCliRuntime(present.exec).removeNetwork!('net')).ok).toBe(true);
+    expect(present.calls.map((c) => c.args.join(' '))).toEqual(['network inspect net', 'network rm net']);
+    const absent = fakeExec({ 'docker network inspect': out('', 1) });
+    expect((await createDockerCliRuntime(absent.exec).removeNetwork!('net')).ok).toBe(true);
+    expect(absent.calls).toHaveLength(1);
+  });
+});
