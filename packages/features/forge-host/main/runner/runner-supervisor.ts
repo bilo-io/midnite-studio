@@ -1,4 +1,5 @@
-import { mkdir, rm, stat } from 'node:fs/promises';
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 
 import { failure, ok, type ForgeHostRunnersStatus, type GitOpResult } from '@midnite/studio-shared';
 
@@ -18,7 +19,27 @@ import {
   runnerForgeUrl,
   runnerRegistrationFile,
   runnerRunSpec,
+  SANDBOX_RUNNER_LABELS,
 } from './runner-config';
+import {
+  egressPolicyNormalize,
+  SANDBOX_DEFAULT_CAPS,
+  SANDBOX_DEFAULT_EGRESS_ALLOWLIST,
+  SANDBOX_EXECUTOR_NAME,
+  SANDBOX_NETWORK,
+  SANDBOX_PROXY_NAME,
+  sandboxCertsDir,
+  sandboxClientCertFile,
+  sandboxExecutorSpec,
+  sandboxGuarantees,
+  sandboxProxySpec,
+  sandboxRedactLog,
+  sandboxRunnerConfig,
+  sandboxRunnerConfigFile,
+  sandboxSquidConfig,
+  sandboxSquidConfigFile,
+  type SandboxCaps,
+} from './runner-sandbox';
 
 /**
  * The Forgejo runner supervisor (Phase 119 Theme D): once the forge is running, make sure one runner is
@@ -58,6 +79,17 @@ export type RunnerSupervisorOptions = {
    * forge): plain `http://127.0.0.1`, as before. LAN mode returns the HTTPS endpoint with the local CA pinned.
    */
   localEndpoint?: () => LocalForgeEndpoint | null;
+  /**
+   * Theme E, opt-in: whether the runner is sandboxed, with its allowlist and caps, read at each start. Absent, or
+   * `enabled: false` (the default): the Theme D runner, unchanged. Enabled without a list or caps: the default
+   * allowlist and 2 cores / 4 GB / 60 min.
+   */
+  sandbox?: () => Promise<{ enabled: boolean; allowlist?: readonly string[]; caps?: Partial<SandboxCaps> }>;
+  writeFile?: (path: string, content: string) => Promise<void>;
+  /** Waits between polls for the executor's client certificate. */
+  sleep?: (ms: number) => Promise<void>;
+  executorImage?: string;
+  proxyImage?: string;
 };
 
 export interface RunnerSupervisor {
@@ -73,7 +105,14 @@ export interface RunnerSupervisor {
   runs(owner: string, repo: string): ReturnType<ForgejoAdminApi['recentRuns']>;
 }
 
-/** Apple's `container` has no Docker socket for the runner to drive job containers through. */
+/** How long the executor gets to write its TLS certificates on first start. */
+const EXECUTOR_READY_POLLS = 60;
+const EXECUTOR_READY_INTERVAL_MS = 1000;
+
+/** The sandbox's containers, stopped runner first so no job is mid-flight when its executor goes. */
+const SANDBOX_CONTAINERS = [RUNNER_CONTAINER_NAME, SANDBOX_EXECUTOR_NAME, SANDBOX_PROXY_NAME] as const;
+
+/** Apple's `container` has no Docker API for the runner to drive job containers through. */
 const NEEDS_DOCKER_SOCKET: ReadonlySet<ContainerRuntimeKind> = new Set(['docker', 'colima']);
 
 export function createRunnerSupervisor(options: RunnerSupervisorOptions): RunnerSupervisor {
@@ -84,7 +123,19 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
   const port = options.port ?? DEFAULT_FORGE_PORT;
   let root = options.root ?? defaultRunnerRoot(defaultForgeRoot());
   const image = options.image ?? imageReference(FORGE_IMAGES.runner);
-  const log = options.log ?? (() => undefined);
+  const rawLog = options.log ?? (() => undefined);
+  // Theme E: every line this supervisor logs goes through redactRecord before it is stored or shown. (The runner's
+  // own container output is not read by the app today; when it is, it goes through sandboxRedactLog too.)
+  const log = (line: string): void => rawLog(sandboxRedactLog(line));
+  const writeText =
+    options.writeFile ??
+    (async (p: string, content: string) => {
+      await mkdir(dirname(p), { recursive: true, mode: 0o700 });
+      await writeFile(p, content, { mode: 0o644 });
+    });
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const executorImage = options.executorImage ?? imageReference(FORGE_IMAGES.executor);
+  const proxyImage = options.proxyImage ?? imageReference(FORGE_IMAGES.egressProxy);
   const forgeBase = `http://127.0.0.1:${port}/`;
   const apiFor =
     options.adminApi ??
@@ -136,9 +187,21 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     set('starting');
     const rt = runtimeFor(kind, options.exec);
     runtime = rt;
-    if ((await rt.state(RUNNER_CONTAINER_NAME)) === 'running') {
+    const choice = (await options.sandbox?.()) ?? { enabled: false };
+    // A runner that is up only counts when it matches the setting: a sandbox with no runner wrapped in it, or a
+    // runner whose sandbox is missing, is torn down and rebuilt the way the setting says.
+    const [runnerUp, executorUp, proxyUp] = await Promise.all(SANDBOX_CONTAINERS.map(async (n) => (await rt.state(n)) === 'running'));
+    if (runnerUp && (choice.enabled ? executorUp && proxyUp : !executorUp && !proxyUp)) {
       set('running');
       return ok();
+    }
+    // Anything up here does not match the setting. Stop all of it first, so a sandbox start that then fails leaves
+    // nothing serving jobs (never the plain runner, with the host socket, while the setting says sandboxed).
+    if (runnerUp || executorUp || proxyUp) {
+      const stopped = await stopAll(rt);
+      if (!stopped.ok) return fail(stopped.kind === 'error' ? stopped.message : 'stop failed');
+      // Switched off: the sandbox's network goes with it.
+      if (!choice.enabled && (executorUp || proxyUp)) await rt.removeNetwork?.(SANDBOX_NETWORK);
     }
 
     try {
@@ -159,6 +222,16 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     }
 
     const local = options.localEndpoint?.() ?? null;
+    const forgeUrl = local ? local.runnerUrl : runnerForgeUrl(port);
+    if (choice.enabled) {
+      const sandboxed = await startSandbox(rt, forgeUrl, choice);
+      if (!sandboxed.ok) {
+        // Leave no half-built sandbox behind: a proxy or executor that did start is stopped with the error.
+        await stopAll(rt);
+        return sandboxed;
+      }
+    }
+
     log(`forge-host: pulling ${image}`);
     const pulled = await rt.pull(image);
     if (!pulled.ok) return fail(pulled.kind === 'error' ? pulled.message : 'pull failed');
@@ -168,9 +241,10 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       runnerRunSpec({
         image,
         root,
-        forgeUrl: local ? local.runnerUrl : runnerForgeUrl(port),
+        forgeUrl,
         ...(registrationToken ? { registrationToken } : {}),
         ...(local ? { trust: { caCertPath: local.caCertPath } } : {}),
+        ...(choice.enabled ? { sandboxed: true } : {}),
       }),
     );
     if (!ran.ok) return fail(ran.kind === 'error' ? ran.message : 'run failed');
@@ -179,16 +253,85 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     return ok();
   }
 
+  /**
+   * Theme E: the internal network, the egress proxy and the executor, then the generated runner config — all
+   * before the runner itself starts, so a runner never runs outside the sandbox.
+   */
+  async function startSandbox(
+    rt: ContainerRuntime,
+    forgeUrl: string,
+    chosen: { allowlist?: readonly string[]; caps?: Partial<SandboxCaps> },
+  ): Promise<GitOpResult> {
+    if (!rt.ensureNetwork || !rt.connectNetwork) return fail(`${rt.kind} cannot host the runner sandbox.`, 'unsupported');
+    const caps: SandboxCaps = { ...SANDBOX_DEFAULT_CAPS, ...chosen.caps };
+    const allowlist = egressPolicyNormalize(chosen.allowlist ?? SANDBOX_DEFAULT_EGRESS_ALLOWLIST);
+    if (!allowlist.ok) return fail(`The egress allowlist has an invalid host: ${allowlist.invalid}`);
+    const forge = new URL(forgeUrl);
+    // The URL parser keeps IPv6 brackets; Squid's dstdomain wants a name, which the runner URL always is.
+    if (!/^[a-z0-9.-]+$/i.test(forge.hostname)) return fail(`The forge host cannot be allowlisted: ${forge.hostname}`);
+    const forgePort = Number(forge.port || (forge.protocol === 'https:' ? 443 : 80));
+    for (const g of sandboxGuarantees(rt.kind)) log(`forge-host: sandbox ${g.id}: ${g.status} (${g.note})`);
+
+    await writeText(sandboxSquidConfigFile(root), sandboxSquidConfig({ allowlist: allowlist.hosts, forgeHost: forge.hostname, forgePort }));
+    await writeText(sandboxRunnerConfigFile(root), sandboxRunnerConfig(caps, SANDBOX_RUNNER_LABELS));
+    await ensureDir(sandboxCertsDir(root));
+    // A client cert left by the last start would pass the readiness poll before the new executor is up.
+    await removeFile(sandboxClientCertFile(root));
+
+    const network = await rt.ensureNetwork(SANDBOX_NETWORK, { internal: true });
+    if (!network.ok) return fail(network.kind === 'error' ? network.message : 'network create failed');
+    const steps: { image: string; name: string; spec: Parameters<ContainerRuntime['run']>[0] }[] = [
+      { image: proxyImage, name: SANDBOX_PROXY_NAME, spec: sandboxProxySpec({ image: proxyImage, runnerRoot: root }) },
+      { image: executorImage, name: SANDBOX_EXECUTOR_NAME, spec: sandboxExecutorSpec({ image: executorImage, runnerRoot: root, caps }) },
+    ];
+    for (const step of steps) {
+      log(`forge-host: pulling ${step.image}`);
+      const pulled = await rt.pull(step.image);
+      if (!pulled.ok) return fail(pulled.kind === 'error' ? pulled.message : 'pull failed');
+      const cleared = await rt.remove(step.name);
+      if (!cleared.ok) return fail(cleared.kind === 'error' ? cleared.message : 'remove failed');
+      const ran = await rt.run(step.spec);
+      if (!ran.ok) return fail(ran.kind === 'error' ? ran.message : 'run failed');
+      if (step.name === SANDBOX_PROXY_NAME) {
+        // The proxy starts on the default bridge (its way out), then joins the internal network (the jobs' way in).
+        const joined = await rt.connectNetwork(SANDBOX_NETWORK, SANDBOX_PROXY_NAME);
+        if (!joined.ok) return fail(joined.kind === 'error' ? joined.message : 'network connect failed');
+      }
+    }
+    for (let i = 0; i < EXECUTOR_READY_POLLS; i++) {
+      if (await fileExists(sandboxClientCertFile(root))) {
+        const info = await rt.exec(SANDBOX_EXECUTOR_NAME, ['docker', 'info']);
+        if (info.ok && info.exitCode === 0) return ok();
+      }
+      await sleep(EXECUTOR_READY_INTERVAL_MS);
+    }
+    return fail('The job executor did not write its TLS certificates in time.');
+  }
+
+  /** Stops every sandbox container that exists, runner first; one failure does not leave the others running. */
+  async function stopAll(rt: ContainerRuntime): Promise<GitOpResult> {
+    const failed: string[] = [];
+    for (const name of SANDBOX_CONTAINERS) {
+      if ((await rt.state(name)) === 'absent') continue;
+      const stopped = await rt.stop(name);
+      if (!stopped.ok) failed.push(stopped.kind === 'error' ? stopped.message : `stop ${name} failed`);
+    }
+    return failed.length === 0 ? ok() : failure(failed.join('; '));
+  }
+
   async function doStop(): Promise<GitOpResult> {
-    if (!runtime) {
+    // After an app restart this supervisor holds no runtime yet: take the forge's own, so a sandbox (or runner) left
+    // by the previous launch is still stopped.
+    const kind = options.forgeStatus().runtime?.selected;
+    const rt = runtime ?? (kind && NEEDS_DOCKER_SOCKET.has(kind) ? runtimeFor(kind, options.exec) : null);
+    if (!rt) {
       set('stopped');
       return ok();
     }
+    runtime = rt;
     set('stopping');
-    if ((await runtime.state(RUNNER_CONTAINER_NAME)) !== 'absent') {
-      const stopped = await runtime.stop(RUNNER_CONTAINER_NAME);
-      if (!stopped.ok) return fail(stopped.kind === 'error' ? stopped.message : 'stop failed');
-    }
+    const stopped = await stopAll(rt);
+    if (!stopped.ok) return fail(stopped.kind === 'error' ? stopped.message : 'stop failed');
     set('stopped');
     return ok();
   }
@@ -237,7 +380,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
             // After an app restart this supervisor holds no runtime yet: take the forge's own.
             const kind = options.forgeStatus().runtime?.selected;
             const rt = runtime ?? (kind ? runtimeFor(kind, options.exec) : null);
-            if (rt && (await rt.state(RUNNER_CONTAINER_NAME)) !== 'absent') await rt.stop(RUNNER_CONTAINER_NAME);
+            if (rt) await stopAll(rt);
             await removeFile(runnerRegistrationFile(root));
             set('stopped');
           }

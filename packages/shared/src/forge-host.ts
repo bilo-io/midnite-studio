@@ -127,6 +127,8 @@ export const ForgeHostSettingsSchema = z.object({
   drill: ForgeHostDrillCadenceSchema.optional(),
   /** The storage root and per-category volumes (Theme J). Absent: today's `~/Midnite/Git` layout. */
   storage: StorageSettingsSchema.optional(),
+  /** Sandbox the Actions runner (Theme E, experimental, opt-in). Absent reads as off: the Theme D runner. */
+  runnerSandbox: z.boolean().optional(),
 });
 export type ForgeHostSettings = z.infer<typeof ForgeHostSettingsSchema>;
 

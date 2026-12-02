@@ -138,6 +138,25 @@ export function ForgejoSettingsView() {
         </fieldset>
         <ExposureSection key={JSON.stringify(draft.exposure ?? null)} exposure={draft.exposure} onSave={(next) => void saveExposure(next)} disabled={saving} />
         <LfsLimitsSection key={JSON.stringify(draft.lfs ?? null)} limits={draft.lfs} onSave={(lfs) => void saveLfs(lfs)} disabled={saving} />
+        <fieldset className="flex flex-col gap-2" disabled={saving}>
+          <legend className="mb-1 text-sm font-semibold">Actions runner</legend>
+          <label className="flex cursor-pointer items-start gap-2 rounded-md p-2 text-sm hover:bg-accent">
+            <input
+              type="checkbox"
+              checked={draft.runnerSandbox === true}
+              onChange={(e) => void saveAll({ ...draft, runnerSandbox: e.target.checked })}
+              className="mt-1"
+              data-testid="git-settings-runner-sandbox"
+            />
+            <span className="flex flex-col">
+              <span>Sandbox the Actions runner (experimental)</span>
+              <span className="text-xs opacity-70">
+                Jobs run in a separate executor with no Docker socket, a default-deny egress allowlist and CPU, memory and time caps.
+                Off, the runner works as before. A change applies the next time the runner starts.
+              </span>
+            </span>
+          </label>
+        </fieldset>
         </>
       ) : loading && !error ? (
         <p className="text-sm opacity-70">Loading…</p>

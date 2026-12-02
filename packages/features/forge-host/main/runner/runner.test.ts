@@ -8,6 +8,7 @@ import { fakeVault } from '../container/fake-vault.test-helper';
 import type { ForgejoStatus } from '../container/forgejo-supervisor';
 import { createForgejoAdminApi, type AdminFetch } from './forgejo-admin-api';
 import { runnerRunSpec, RUNNER_CONTAINER_NAME, RUNNER_LABELS } from './runner-config';
+import { sandboxClientCertFile } from './runner-sandbox';
 import { createRunnerSupervisor } from './runner-supervisor';
 
 const image = imageReference(FORGE_IMAGES.runner);
@@ -27,12 +28,49 @@ describe('runner pin and spec', () => {
   });
   it('LAN mode mounts the CA read-only-by-path and trusts only it; absent, the spec is unchanged', () => {
     const plain = runnerRunSpec({ image, root: '/r', forgeUrl: 'http://x/' });
-    const trusted = runnerRunSpec({ image, root: '/r', forgeUrl: 'https://host.docker.internal:3939/', trust: { caCertPath: '/t/ca.pem' } });
+    const trusted = runnerRunSpec({ image, root: '/r', forgeUrl: 'https://host.docker.internal:3939/', trust: { caCertPath: '/t/ca.pem' }, sandboxed: true });
     expect(validateSpec(trusted)).toBeNull();
-    expect(trusted.mounts).toContainEqual({ hostPath: '/t/ca.pem', containerPath: '/etc/midnite-ca/ca.pem' });
+    expect(trusted.mounts).toContainEqual({ hostPath: '/t/ca.pem', containerPath: '/etc/midnite-ca/ca.pem', readOnly: true });
     expect(trusted.env['SSL_CERT_FILE']).toBe('/etc/midnite-ca/ca.pem');
     expect(plain.env['SSL_CERT_FILE']).toBeUndefined();
     expect(plain.mounts).toHaveLength(2);
+  });
+  it('with the sandbox off (the default), builds exactly the pre-Theme E spec', () => {
+    // A snapshot of what runnerRunSpec emitted before #1800 (origin/main at 7a75bf562), written out by hand.
+    const PRE_E_SCRIPT = [
+      'set -e',
+      'cd /data',
+      'if [ ! -f .runner ]; then',
+      '  forgejo-runner register --no-interactive --instance "$FORGE_INSTANCE" --token "$RUNNER_REGISTRATION_TOKEN" --name "$RUNNER_NAME" --labels "$RUNNER_LABELS"',
+      'fi',
+      'exec forgejo-runner daemon',
+    ].join('\n');
+    const PRE_E_LABELS =
+      'ubuntu-latest:docker://catthehacker/ubuntu:act-latest,ubuntu-24.04:docker://catthehacker/ubuntu:act-24.04,ubuntu-22.04:docker://catthehacker/ubuntu:act-22.04';
+    const opts = { image, root: '/r/runner', forgeUrl: 'https://host.docker.internal:3939/', registrationToken: 'tok', trust: { caCertPath: '/t/ca.pem' } };
+    const expected = {
+      name: 'midnite-forgejo-runner',
+      image,
+      ports: [],
+      mounts: [
+        { hostPath: '/r/runner', containerPath: '/data' },
+        { hostPath: '/var/run/docker.sock', containerPath: '/var/run/docker.sock' },
+        { hostPath: '/t/ca.pem', containerPath: '/etc/midnite-ca/ca.pem' },
+      ],
+      env: {
+        FORGE_INSTANCE: 'https://host.docker.internal:3939/',
+        RUNNER_NAME: 'midnite-local',
+        RUNNER_LABELS: PRE_E_LABELS,
+        DOCKER_HOST: 'unix:///var/run/docker.sock',
+        SSL_CERT_FILE: '/etc/midnite-ca/ca.pem',
+        RUNNER_REGISTRATION_TOKEN: 'tok',
+      },
+      command: ['sh', '-c', PRE_E_SCRIPT],
+    };
+    expect(JSON.stringify(runnerRunSpec(opts))).toBe(JSON.stringify(expected));
+    expect(JSON.stringify(runnerRunSpec({ ...opts, sandboxed: false }))).toBe(JSON.stringify(expected));
+    // And the runtime port accepts it unchanged (the argv for a spec with no sandbox field is pinned in container-runtime.test.ts).
+    expect(validateSpec(runnerRunSpec(opts))).toBeNull();
   });
   it('omits the token for an already-registered runner', () => {
     expect(runnerRunSpec({ image, root: '/r', forgeUrl: 'http://x/' }).env['RUNNER_REGISTRATION_TOKEN']).toBeUndefined();
@@ -116,25 +154,37 @@ const FORGE_RUNNING: ForgejoStatus = {
 function fakeRuntime(initial: 'running' | 'absent' = 'absent') {
   const calls: string[] = [];
   const specs: ContainerSpec[] = [];
-  let state: 'running' | 'absent' | 'stopped' = initial;
+  const states = new Map<string, 'running' | 'absent' | 'stopped'>([[RUNNER_CONTAINER_NAME, initial]]);
   const rt: ContainerRuntime = {
     kind: 'docker',
     pull: async (i) => (calls.push(`pull ${i}`), { ok: true, value: undefined }),
-    run: async (s) => (calls.push('run'), specs.push(s), (state = 'running'), { ok: true, value: undefined }),
-    stop: async (n) => (calls.push(`stop ${n}`), (state = 'absent'), { ok: true, value: undefined }),
-    remove: async (n) => (calls.push(`remove ${n}`), (state = 'absent'), { ok: true, value: undefined }),
-    state: async () => state,
+    run: async (s) => (calls.push(`run ${s.name}`), specs.push(s), states.set(s.name, 'running'), { ok: true, value: undefined }),
+    stop: async (n) => (calls.push(`stop ${n}`), states.set(n, 'absent'), { ok: true, value: undefined }),
+    remove: async (n) => (calls.push(`remove ${n}`), states.set(n, 'absent'), { ok: true, value: undefined }),
+    state: async (n) => states.get(n) ?? 'absent',
+    ensureNetwork: async (n, o) => (calls.push(`network ${n}${o?.internal ? ' internal' : ''}`), { ok: true, value: undefined }),
+    connectNetwork: async (n, c) => (calls.push(`connect ${n} ${c}`), { ok: true, value: undefined }),
+    removeNetwork: async (n) => (calls.push(`network rm ${n}`), { ok: true, value: undefined }),
     logs: async () => '',
     exec: async () => ({ ok: true, stdout: '', stderr: '', exitCode: 0 }),
   };
-  return { rt, calls, specs };
+  return { rt, calls, specs, states };
 }
 
-function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean } = {}) {
+function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean; allowlist?: string[]; sandbox?: boolean } = {}) {
+  let sandboxOn = over.sandbox === true;
   const vault = fakeVault();
   if (over.token !== false) vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, 'ADMIN');
   const rt = fakeRuntime();
-  const files = new Set<string>(over.registered ? ['/runner/.runner'] : []);
+  const files = new Set<string>([sandboxClientCertFile('/runner'), ...(over.registered ? ['/runner/.runner'] : [])]);
+  // The executor writes its client certificate when it starts (unless a test says it never does).
+  let executorWritesCerts = true;
+  const run = rt.rt.run;
+  rt.rt.run = async (s) => {
+    if (s.name === 'midnite-runner-executor' && executorWritesCerts) files.add(sandboxClientCertFile('/runner'));
+    return run(s);
+  };
+  const written = new Map<string, string>();
   const api = {
     registrationToken: vi.fn(async () => ({ ok: true as const, value: 'REG' })),
     listRunners: vi.fn(async () => ({ ok: true as const, value: over.runners ?? [] })),
@@ -153,10 +203,13 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     ensureDir: async () => undefined,
     fileExists: async (p) => files.has(p),
     removeFile: async (p) => void files.delete(p),
+    writeFile: async (p, c) => void written.set(p, c),
+    sleep: async () => undefined,
+    sandbox: async () => ({ enabled: sandboxOn, ...(over.allowlist ? { allowlist: over.allowlist } : {}) }),
     root: '/runner',
     image,
   });
-  return { sup, rt, api, files, setForge: (f: ForgejoStatus) => (forge = f) };
+  return { sup, rt, api, files, written, noCerts: () => (executorWritesCerts = false), setSandbox: (on: boolean) => (sandboxOn = on), setForge: (f: ForgejoStatus) => (forge = f) };
 }
 
 describe('runner supervisor', () => {
@@ -164,15 +217,17 @@ describe('runner supervisor', () => {
     const { sup, rt, api } = setup();
     expect(await sup.start()).toEqual({ ok: true, value: undefined });
     expect(api.registrationToken).toHaveBeenCalledOnce();
-    expect(rt.calls).toEqual([`pull ${image}`, `remove ${RUNNER_CONTAINER_NAME}`, 'run']);
-    expect(rt.specs[0]!.env['RUNNER_REGISTRATION_TOKEN']).toBe('REG');
+    // Off (the default): exactly the Theme D sequence, no sandbox container and no network.
+    expect(rt.calls.filter((c) => !c.startsWith('state'))).toEqual([`pull ${image}`, `remove ${RUNNER_CONTAINER_NAME}`, `run ${RUNNER_CONTAINER_NAME}`]);
+    expect(rt.specs.at(-1)!.mounts).toContainEqual({ hostPath: '/var/run/docker.sock', containerPath: '/var/run/docker.sock' });
+    expect(rt.specs.at(-1)!.env['RUNNER_REGISTRATION_TOKEN']).toBe('REG');
     expect(sup.status().state).toBe('running');
   });
   it('asks for no token when the runner is already registered', async () => {
     const { sup, rt, api } = setup({ registered: true });
     await sup.start();
     expect(api.registrationToken).not.toHaveBeenCalled();
-    expect(rt.specs[0]!.env['RUNNER_REGISTRATION_TOKEN']).toBeUndefined();
+    expect(rt.specs.at(-1)!.env['RUNNER_REGISTRATION_TOKEN']).toBeUndefined();
   });
   it('does nothing while the forge is not running, and refuses Apple container', async () => {
     const down = setup({ forge: { ...FORGE_RUNNING, state: 'stopped' } });
@@ -196,6 +251,117 @@ describe('runner supervisor', () => {
     await vi.waitFor(() => expect(sup.status().state).toBe('stopped'));
     expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);
   });
+  it('starts the sandbox before the runner: internal network, proxy (then joined), executor, generated config', async () => {
+    const { sup, rt, written } = setup({ sandbox: true });
+    expect((await sup.start()).ok).toBe(true);
+    const order = rt.calls.filter((c) => c.startsWith('network') || c.startsWith('connect') || c.startsWith('run'));
+    expect(order).toEqual([
+      'network midnite-runner-sandbox internal',
+      'run midnite-runner-egress',
+      'connect midnite-runner-sandbox midnite-runner-egress',
+      'run midnite-runner-executor',
+      `run ${RUNNER_CONTAINER_NAME}`,
+    ]);
+    expect(written.get('/runner/egress/squid.conf')).toContain('acl sandbox_forge dstdomain -n host.docker.internal');
+    expect(written.get('/runner/config.yaml')).toContain('docker_host: "-"');
+  });
+  it('rebuilds a runner left running outside the sandbox, and leaves a whole sandbox alone', async () => {
+    const old = setup({ sandbox: true });
+    await old.rt.rt.run({ name: RUNNER_CONTAINER_NAME } as ContainerSpec); // a pre-sandbox runner still up
+    expect((await old.sup.start()).ok).toBe(true);
+    expect(old.rt.calls).toContain('run midnite-runner-executor');
+    expect(old.rt.calls).toContain(`remove ${RUNNER_CONTAINER_NAME}`);
+
+    const whole = setup({ sandbox: true });
+    for (const n of [RUNNER_CONTAINER_NAME, 'midnite-runner-executor', 'midnite-runner-egress']) await whole.rt.rt.run({ name: n } as ContainerSpec);
+    const before = whole.rt.calls.length;
+    expect((await whole.sup.start()).ok).toBe(true);
+    expect(whole.rt.calls.slice(before)).toEqual([]);
+  });
+  it('switching the sandbox off tears it down and rebuilds the plain runner on the next start', async () => {
+    const { sup, rt, setSandbox, written } = setup({ sandbox: true });
+    expect((await sup.start()).ok).toBe(true);
+    setSandbox(false);
+    written.clear();
+    const before = rt.calls.length;
+    expect((await sup.start()).ok).toBe(true);
+    const after = rt.calls.slice(before).filter((c) => !c.startsWith('state'));
+    expect(after).toEqual([
+      `stop ${RUNNER_CONTAINER_NAME}`,
+      'stop midnite-runner-executor',
+      'stop midnite-runner-egress',
+      'network rm midnite-runner-sandbox',
+      `pull ${image}`,
+      `remove ${RUNNER_CONTAINER_NAME}`,
+      `run ${RUNNER_CONTAINER_NAME}`,
+    ]);
+    expect(rt.specs.at(-1)!.network).toBeUndefined();
+    expect(written.size).toBe(0);
+  });
+  it('switching it off also removes the sandbox network', async () => {
+    const { sup, rt, setSandbox } = setup({ sandbox: true });
+    await sup.start();
+    setSandbox(false);
+    await sup.start();
+    expect(rt.calls).toContain('network rm midnite-runner-sandbox');
+  });
+  it('switching it on stops the plain runner first, so a failed sandbox start leaves nothing serving', async () => {
+    const { sup, rt, setSandbox } = setup();
+    expect((await sup.start()).ok).toBe(true);
+    setSandbox(true);
+    const pull = rt.rt.pull;
+    rt.rt.pull = async (i) => (i.includes('docker@') || i.includes('/docker@') ? { ok: false, kind: 'error', message: 'pull failed: offline' } : pull(i));
+    expect((await sup.start()).ok).toBe(false);
+    expect(rt.states.get(RUNNER_CONTAINER_NAME)).toBe('absent');
+    expect(rt.states.get('midnite-runner-egress')).toBe('absent'); // started, then stopped with the error
+    expect(rt.calls.filter((c) => c === `run ${RUNNER_CONTAINER_NAME}`)).toHaveLength(1); // only the first, plain start
+  });
+  it('a sandbox that never gets ready is stopped, not left half-built', async () => {
+    const { sup, rt, noCerts } = setup({ sandbox: true });
+    noCerts();
+    expect((await sup.start()).ok).toBe(false);
+    for (const n of ['midnite-runner-egress', 'midnite-runner-executor', RUNNER_CONTAINER_NAME]) expect(rt.states.get(n) ?? 'absent').toBe('absent');
+  });
+  it('stop after an app restart still stops what the last launch left running', async () => {
+    const { sup, rt } = setup({ sandbox: true });
+    for (const n of [RUNNER_CONTAINER_NAME, 'midnite-runner-executor', 'midnite-runner-egress']) await rt.rt.run({ name: n } as ContainerSpec);
+    expect((await sup.stop()).ok).toBe(true);
+    expect(rt.calls.filter((c) => c.startsWith('stop'))).toEqual([
+      `stop ${RUNNER_CONTAINER_NAME}`,
+      'stop midnite-runner-executor',
+      'stop midnite-runner-egress',
+    ]);
+    expect(sup.status().state).toBe('stopped');
+  });
+  it('switching it on rebuilds a plain runner inside the sandbox', async () => {
+    const { sup, rt, setSandbox } = setup();
+    expect((await sup.start()).ok).toBe(true);
+    setSandbox(true);
+    expect((await sup.start()).ok).toBe(true);
+    expect(rt.calls).toContain('run midnite-runner-executor');
+    expect(rt.specs.at(-1)!.network).toBe('midnite-runner-sandbox');
+  });
+  it('stops the whole sandbox with the forge', async () => {
+    const { sup, rt } = setup({ sandbox: true });
+    await sup.start();
+    expect((await sup.stop()).ok).toBe(true);
+    expect(rt.calls.filter((c) => c.startsWith('stop'))).toEqual([
+      `stop ${RUNNER_CONTAINER_NAME}`,
+      'stop midnite-runner-executor',
+      'stop midnite-runner-egress',
+    ]);
+  });
+  it('refuses an invalid allowlist before starting anything', async () => {
+    const { sup, rt } = setup({ sandbox: true, allowlist: ['bad host'] });
+    expect((await sup.start()).ok).toBe(false);
+    expect(rt.calls.some((c) => c.startsWith('run'))).toBe(false);
+  });
+  it('fails when the executor never writes its certificates (a stale one from the last start does not count)', async () => {
+    const { sup, rt, noCerts } = setup({ sandbox: true });
+    noCerts();
+    expect((await sup.start()).ok).toBe(false);
+    expect(rt.calls).not.toContain(`run ${RUNNER_CONTAINER_NAME}`);
+  });
   it('reports the runners row from the forge', async () => {
     expect(await setup({ forge: { ...FORGE_RUNNING, state: 'stopped' } }).sup.row()).toEqual({ state: 'stopped' });
     expect(await setup().sup.row()).toEqual({ state: 'unregistered' });
@@ -206,7 +372,7 @@ describe('runner supervisor', () => {
   });
   it('removes the local runner: deletes it from the forge, stops the container, forgets the registration', async () => {
     const { sup, rt, api, files } = setup({ registered: true, runners: [{ id: 7, name: 'midnite-local', online: true }] });
-    await rt.rt.run({} as ContainerSpec); // a runner container left running by a previous launch
+    await rt.rt.run({ name: RUNNER_CONTAINER_NAME } as ContainerSpec); // a runner container left running by a previous launch
     expect(await sup.remove(7)).toEqual({ ok: true, value: undefined });
     expect(api.deleteRunner).toHaveBeenCalledWith(7);
     expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);

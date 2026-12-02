@@ -117,6 +117,8 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     log: options.log,
     // LAN mode: this Mac's own runner trusts the local CA instead of speaking plain HTTP to a TLS forge (Theme K.6).
     localEndpoint: () => supervisor.exposure()?.local ?? null,
+    // Theme E: opt-in and off by default until its live checks pass; read at each start.
+    sandbox: async () => ({ enabled: (await settingsStore.load()).runnerSandbox === true }),
     resolveRoot: async () => {
       const at = await layout();
       const offline = await storageOfflineFolders({ runner: at.runner });

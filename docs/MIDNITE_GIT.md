@@ -37,6 +37,8 @@ Midnite pulls these images on the user's machine at the user's request; the app 
 | `<runtime>/git/mirrors.json` | What to mirror, how often, where, and how the last run of each went. Studio and Midnite Git share it; only the app holding the `mirrors.lock` lease runs the scheduler. |
 | `~/Midnite/Git/forge/{data,repos,db}` | The forge's data (0700), mounted into the container. No `app.ini` is written on the host. |
 | `~/Midnite/Git/forge/runner` | The runner's registration state. |
+| `~/Midnite/Git/forge/runner/{config.yaml,egress/squid.conf}` | With the runner sandbox on: the runner's job config and the egress proxy's allowlist, regenerated at every runner start (Theme E). |
+| `~/Midnite/Git/forge/runner/executor-certs` | The job executor's TLS certificates; only `client/` is mounted, read-only, into the runner. |
 | Runtime vault, `forge-host` namespace | Forgejo's `SECRET_KEY`, internal token and JWT secret. Generated once; a locked or unavailable vault stops the start rather than minting replacements. |
 | Runtime vault, `forge-accounts` namespace | The local forge's API token, keyed like every other forge account. |
 
@@ -58,7 +60,58 @@ Midnite pulls these images on the user's machine at the user's request; the app 
 - **No secrets on disk or in the renderer.** Keys live in the vault; the renderer is told a credential exists, never what it is.
 - **Egress is registered.** `codeberg.org`, `code.forgejo.org`, `registry-1.docker.io`, `auth.docker.io` and `127.0.0.1` are in the egress registry under the `forge-host` owner, every call goes through `guardedFetch`, and `docs/PRIVACY.md` lists them.
 - **Imports go in from the host side.** Forgejo's local-path migration stays off.
-- **Not yet a sandbox (Theme E).** Runner jobs today reach the runtime's Docker socket, have full network egress and no resource caps; `act` bind-mounts the checkout read-write, so a step can modify the working tree. Ephemeral job containers, a default-deny egress allowlist and per-job tokens are Theme E, so treat the local CI as running code you already trust.
+- **The runner sandbox is opt-in, and `act` is not sandboxed (Theme E).** By default the Forgejo runner works as it did in Theme D: it drives jobs through the host runtime's Docker socket, jobs have full network egress and no caps, and job images are pulled by tag. `Settings ▸ Midnite Git ▸ Sandbox the Actions runner (experimental)` turns on the sandbox below. `act` runs use the host runtime directly and bind-mount the checkout read-write. Until you turn the sandbox on, treat local CI as running code you already trust.
+
+## Runner sandbox
+
+**Opt-in and experimental.** The sandbox is off by default and turned on with `Settings ▸ Midnite Git ▸ Sandbox the Actions runner (experimental)`. With it off, the runner is exactly the Theme D runner: same container, same `docker run` arguments, no generated config, no extra containers or networks. A test pins that against a snapshot of the pre-sandbox spec. A change to the switch applies the next time the runner starts. A runner that does not match the setting is torn down and rebuilt: a sandbox with no runner in it, or a runner whose sandbox is missing. The sandbox becomes the default only once the live checks at the end of this section pass.
+
+With the switch on, the Forgejo Actions runner (Theme D) runs jobs inside a sandbox (Theme E). Every spec and config file is built in `packages/features/forge-host/main/runner/runner-sandbox.ts`, and `runner-sandbox.test.ts` asserts the boundary against the emitted specs without starting a container.
+
+On Docker or Colima the runner is three containers on one internal network (`midnite-runner-sandbox`, created with `--internal`, so it has no route off the runtime's VM):
+
+| Container | Image (pinned by digest) | Role |
+|---|---|---|
+| `midnite-runner-egress` | `ubuntu/squid` | The egress proxy, and the only container with a second leg on the default bridge. Default deny: it passes the allowlist, the local forge on its own port, and TLS only on 443. |
+| `midnite-runner-executor` | `docker:28-dind` | A dedicated Docker daemon that job containers live in. The runner reaches it over mutual TLS; its client certificate is mounted into the runner alone. |
+| `midnite-forgejo-runner` | `forgejo/runner` | The runner, on the internal network only. It reaches the forge through the proxy. |
+
+| Guarantee | What holds |
+|---|---|
+| No runtime socket | No socket is mounted into the runner or any job. Jobs get `docker_host: "-"`, so the executor's API is not handed to them either. |
+| Ephemeral, minimal jobs | A fresh container per job from a digest-pinned `catthehacker/ubuntu` image. The labels are set in `config.yaml`, so a runner registered before Theme E gets the pinned images too. No volumes (`valid_volumes: []`), not privileged, `--cap-drop=ALL`, `--security-opt=no-new-privileges`. The checkout is cloned inside the job container, so no host folder is mounted. |
+| Egress allowlist | Default deny, enforced at the network: a job's only way out is the proxy, which never reverse-resolves an IP-literal request (`dstdomain -n`). The default list is npm, Yarn, GitHub (clones, actions, release assets), the Go proxy, PyPI, Forgejo's action mirror and Docker Hub, which the executor pulls job images through. A request to any other host gets a 403, and the proxy's log (`docker logs midnite-runner-egress`) names the host. |
+| Tokens | A job sees Forgejo's per-job token and nothing else. The runner config carries no credential. Vault secrets reach a job only through Forgejo's own per-repo secrets, which the user sets. |
+| Caps | 2 cores, 4 GB, 4,096 processes and 60 minutes per job, and one job at a time (`capacity: 1`). The runner kills a job over its time cap and logs the reason. The executor is capped too (the job's CPU, 512 MB above its memory, twice its process limit), and that is the hard ceiling for everything a job starts, `services:` included. |
+| Logs | Every runner log line goes through `redactRecord` before it is stored or shown. |
+| Artefacts | `quarantineRunArtifacts` puts `com.apple.quarantine` on each file and writes a SHA-256 `manifest.json` beside them, the same treatment Phase 117 D gives a browser download. |
+
+What it does **not** give, stated plainly:
+
+- **The executor is privileged.** A nested daemon needs `--privileged`. Job containers are not privileged, but a job that escapes its container into the executor holds root on the runtime's VM, which is also where the forge's container runs.
+- **Egress on Docker Desktop is advisory** until it has been tested live. The mechanism is the same as on Colima, where it is reported as enforced. DNS lookups use Docker's embedded resolver, which stops forwarding for internal networks from Docker Engine 26. On an older engine a job can still leak data through DNS queries.
+- **No disk cap.** Docker on a macOS VM has no per-container disk quota, so a job can fill the executor's volume. The intended cap is recorded and reported as not enforceable.
+- **A workflow's own `container.options` may override the per-job flags** (`--cap-drop`, `--memory` and so on). That is untested against forgejo-runner 13. The executor's caps and network still hold, because they sit outside the job.
+- **`--cap-drop=ALL` can break steps.** A step that changes file ownership as root (some `tar` extractions, `apt-get` through `sudo`) fails without `CHOWN`/`SETUID`. That is the cost of the default. The workaround is to fix the step, not to widen the sandbox.
+- **The allowlist is per runner, not yet per repo**, and it is not yet editable in the app. The supervisor reads it at each start (`sandbox` option), with the default list when unset.
+- **Apple `container`** cannot host the runner at all: it has no Docker API.
+- **The live checks are owed by hand, and the sandbox stays opt-in until they pass.** On Colima and on Docker Desktop:
+  1. The proxy, the executor and the runner start, and a job runs green.
+  2. A job running `curl` against an unlisted host fails, and the proxy log names the host.
+  3. A job's token cannot read a second repo.
+  4. A 1-minute cap kills a `sleep 120` step, and the reason is in the log.
+  5. A workflow's `container.options` cannot widen the per-job flags.
+  6. `actions/cache` works through the cache server.
+
+## The supply-chain floor
+
+Read this before you enable a runner on a repo that holds secrets. The sandbox limits what a malicious dependency can reach. These habits limit how one gets in:
+
+- **Lockfile-only installs.** `pnpm install --frozen-lockfile`, `npm ci`, `yarn install --immutable`. An install that can rewrite the lockfile can pull a version nobody reviewed.
+- **A minimum release age.** Do not take a version published in the last few days (`minimumReleaseAge` in pnpm 10.16+, Renovate's `minimumReleaseAge`). Most hijacked releases are caught and pulled within that window.
+- **Actions pinned by SHA.** `uses: actions/checkout@<40-hex sha>`, never a tag. A tag can be moved, and this repo's own [`ci.yml`](../.github/workflows/ci.yml) pins every action this way.
+- **`postinstall` is the attack vector.** Install scripts run with the job's token and network. Use `--ignore-scripts` or pnpm's `onlyBuiltDependencies` allowlist, and review any new package that wants a build step.
+- **Secrets only where needed.** Map a secret to the one repo and the one workflow that uses it. The egress allowlist is what stops a leaked secret from leaving, so keep it short on any repo that has secrets.
 
 ## Failover
 
