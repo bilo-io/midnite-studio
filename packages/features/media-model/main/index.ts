@@ -35,6 +35,7 @@ export {
   type ResolvedAgent,
   type ScopedDispatch,
 } from './model/iterative';
+export { createHostedClient, HostedModelError, type HostedClient } from './model/hosted/hosted-client';
 export { createSf3dInstaller, type Sf3dInstaller } from './model/sf3d/installer';
 export { createSf3dBroker, sf3dWorkerScriptPath, type Sf3dBroker, type Sf3dWorkerHandle } from './model/sf3d/sf3d-broker';
 export { createSf3dMcpTools, SF3D_NOT_READY_HINT, type Sf3dMcpTools } from './model/sf3d/sf3d-mcp';

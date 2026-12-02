@@ -27,6 +27,10 @@ export const SECRET_KEYS = [
   // Phase 125 Theme E — the user's own Sketchfab API token (BYOK; there is no default). Read only by main's
   // `media-model/main/animation/sketchfab.ts`, which sends it only to https://api.sketchfab.com; never the renderer.
   'media.sketchfabApiToken',
+  // Phase 103 Theme K — the user's own Meshy / Tripo API keys for the opt-in hosted 3D tier (off by default).
+  // Read only by main's `media-model/main/model/hosted/`, sent only to that provider's API origin; never the renderer.
+  'media.meshyApiKey',
+  'media.tripoApiKey',
   // Phase 113 Theme J slice 2 — LLM agent API keys, moved out of the renderer's `agentApiKeys`. Write-only
   // from the renderer (`secretsHas`/`secretsSet`); `copilot`'s GITHUB_TOKEN is a forge credential, not here.
   'agent.claude.apiKey',

@@ -19,6 +19,7 @@ import { MediaProjectNameSchema } from './media';
 import { MODEL_MAX_CLIPS, ModelAnatomySchema, ModelClipSchema, ModelRigSchema } from './media-model-rig';
 import { ModelMapFileSchema, ModelPbrSchema } from './media-model-pbr';
 import { ModelSculptSdfSchema } from './media-model-sdf';
+import { HOSTED_MODEL_PROMPT_MAX, HostedModelEngineSchema } from './media-model-hosted';
 import { Sf3dOptionsSchema, Sf3dRigShape, Sf3dTextureSizeSchema } from './media-model-sf3d-options';
 import { ReferenceViewsSchema } from './media-model-reference';
 
@@ -424,6 +425,11 @@ export const ModelEngineSchema = z.discriminatedUnion('kind', [
    * Needs the user's licence consent and install first (`media-model-sf3d.ts`).
    */
   z.object({ kind: z.literal('sf3d'), textureSize: Sf3dTextureSizeSchema.optional(), options: Sf3dOptionsSchema.optional(), ...Sf3dRigShape }),
+  /**
+   * Tier 2, hosted image/text-to-3D (Phase 103 Theme K): Meshy or Tripo, with the user's own key, off by default
+   * and only after the off-device notice (`media-model-hosted.ts`). Lands as an `asset` part, like SF3D.
+   */
+  HostedModelEngineSchema,
 ]);
 export type ModelEngine = z.infer<typeof ModelEngineSchema>;
 
@@ -533,6 +539,10 @@ export const ModelGenerateRequestSchema = z
     message: 'SF3D turns a picture into a model — attach one.',
     path: ['image'],
   })
+  .refine((req) => req.engine.kind !== 'hosted' || req.prompt.length <= HOSTED_MODEL_PROMPT_MAX, {
+    message: `A hosted provider takes at most ${HOSTED_MODEL_PROMPT_MAX} characters of prompt.`,
+    path: ['prompt'],
+  })
   .refine((req) => req.edit === undefined || req.engine.kind === 'agent', {
     message: 'Refining a model needs an agent that can iterate (Claude Code or Codex).',
     path: ['edit'],
@@ -548,7 +558,7 @@ export const ModelGenerateRequestSchema = z
 export type ModelGenerateRequest = z.infer<typeof ModelGenerateRequestSchema>;
 export type ModelGenerateInput = z.input<typeof ModelGenerateRequestSchema>;
 
-export const MODEL_GENERATE_STAGES = ['describing', 'generating', 'repairing', 'building', 'writing', 'iterating'] as const;
+export const MODEL_GENERATE_STAGES = ['describing', 'generating', 'repairing', 'building', 'writing', 'iterating', 'remote'] as const;
 export const ModelGenerateStageSchema = z.enum(MODEL_GENERATE_STAGES);
 export type ModelGenerateStage = z.infer<typeof ModelGenerateStageSchema>;
 
@@ -559,6 +569,8 @@ export const MODEL_STAGE_LABELS: Record<ModelGenerateStage, string> = {
   building: 'Building the mesh…',
   writing: 'Writing .obj and .fbx…',
   iterating: 'Refining with the agent…',
+  /** Tier 2 (Phase 103 Theme K): the provider is building it on its own servers. */
+  remote: 'Generating on the provider’s servers…',
 };
 
 /** Pushed on `mstudio:media:model-progress`. */

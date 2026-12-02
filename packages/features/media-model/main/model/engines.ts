@@ -66,6 +66,8 @@ export function createLlmCall(deps: EngineDeps): LlmCall {
     }
     // SF3D is not a language model: `ModelService.generate` routes it to the sf3d service before any prompt is written.
     if (engine.kind === 'sf3d') return failure('SF3D writes no design text — it is routed to the image-to-3D engine.');
+    // Nor is a hosted 3D provider (Phase 103 Theme K): it is never handed a design prompt, only its own request.
+    if (engine.kind === 'hosted') return failure('A hosted 3D provider writes no design text — it is routed to the hosted engine.');
     try {
       const text = await deps.ollama.chat(
         {

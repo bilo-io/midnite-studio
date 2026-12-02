@@ -31,8 +31,11 @@ import {
   registerModelAsset,
   type Sf3dGenerateRequest,
   type Sf3dGenerateResult,
+  hostedModelEngineLabel,
+  HOSTED_MODEL_PROVIDER_INFO,
 } from '@midnite/studio-shared';
 
+import type { HostedClient } from './hosted/hosted-client';
 import { asBytes, designDir, loadModelAssets } from './model-assets';
 
 import { writeFbxAscii, writeFbxBinary } from './fbx-writer';
@@ -103,6 +106,11 @@ export type ModelServiceDeps = {
     generate: (req: Sf3dGenerateRequest) => Promise<GitOpResult<Sf3dGenerateResult>>;
     cancel: (generationId: string) => GitOpResult | Promise<GitOpResult>;
   };
+  /**
+   * Tier 2, hosted image/text-to-3D (Phase 103 Theme K) — Meshy or Tripo with the user's own key. Absent in a
+   * test or a build without it (Midnite Gamer), where a `hosted` engine request is refused.
+   */
+  hosted?: Pick<HostedClient, 'run'>;
 };
 
 const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -133,7 +141,13 @@ export function modelTimeStamp(date: Date): string {
 }
 
 export const engineLabel = (engine: ModelEngine): string =>
-  engine.kind === 'ollama' ? `ollama:${engine.model}` : engine.kind === 'sf3d' ? 'sf3d' : `agent:${engine.agentId}${engine.model ? `:${engine.model}` : ''}`;
+  engine.kind === 'ollama'
+    ? `ollama:${engine.model}`
+    : engine.kind === 'sf3d'
+      ? 'sf3d'
+      : engine.kind === 'hosted'
+        ? hostedModelEngineLabel(engine.provider)
+        : `agent:${engine.agentId}${engine.model ? `:${engine.model}` : ''}`;
 
 /** The imported mesh an asset design draws, beside it in its folder: `<stem>.asset.glb`. */
 export const assetFileName = (stem: string): string => `${stem}.asset.glb`;
@@ -390,6 +404,7 @@ export function createModelService(deps: ModelServiceDeps) {
 
     try {
       if (req.engine.kind === 'sf3d') return await viaSf3d(req, req.engine, files, progress, fail);
+      if (req.engine.kind === 'hosted') return await viaHosted(req, req.engine, signal, files, progress, fail);
       if (req.edit) return await refine({ ...req, edit: req.edit }, signal, files, progress, fail);
       // An agent CLI that speaks MCP iterates: it builds, renders, looks and refines through the model_* tools.
       let reuse: { stem: string; reference: string | undefined } | null = null;
@@ -494,6 +509,59 @@ export function createModelService(deps: ModelServiceDeps) {
     } finally {
       signal?.removeEventListener('abort', onAbort);
     }
+  }
+
+  /**
+   * Tier 2 (Phase 103 Theme K): the prompt and/or picture go to Meshy or Tripo, which builds the model on its
+   * own servers; the `.glb` it returns is imported exactly like an SF3D result — a design with one `asset` part.
+   * Main refuses unless the request carries the off-device acknowledgement (the schema demands the literal).
+   */
+  async function viaHosted(
+    req: ModelGenerateRequest,
+    engine: Extract<ModelEngine, { kind: 'hosted' }>,
+    signal: AbortSignal,
+    files: string[],
+    progress: Progress,
+    fail: (message: string) => GitOpResult<ModelGenerateResult>,
+  ): Promise<GitOpResult<ModelGenerateResult>> {
+    if (!deps.hosted) return fail('Hosted 3D is not available in this build.');
+    if (engine.acknowledgedOffDevice !== true) return fail('Accept the off-device notice before sending anything to a hosted provider.');
+    const { label } = HOSTED_MODEL_PROVIDER_INFO[engine.provider];
+    progress('running', 'remote');
+    let run: Awaited<ReturnType<HostedClient['run']>>;
+    try {
+      run = await deps.hosted.run(
+        {
+          provider: engine.provider,
+          prompt: req.prompt,
+          ...(req.image ? { image: { data: Buffer.from(req.image.data, 'base64'), mime: req.image.mime } } : {}),
+        },
+        { signal },
+      );
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : String(error));
+    }
+    if (signal.aborted) return fail('cancelled');
+    progress('running', 'writing');
+    const createdAt = now();
+    const name = req.prompt.trim() || req.image?.name.replace(/\.[^.]+$/, '') || 'model';
+    const stem = `${modelSlug(name)}-${engine.provider}-${modelTimeStamp(createdAt)}`;
+    const imported = await importAsset({
+      repoId: req.repoId,
+      project: req.project,
+      stem,
+      name: name.slice(0, 80),
+      prompt: req.prompt || `Image to 3D (${label}): ${req.image?.name ?? ''}`.trim(),
+      engine: hostedModelEngineLabel(engine.provider),
+      glb: Buffer.from(run.glb),
+      ...(req.image ? { reference: { file: `${stem}.ref.${IMAGE_EXT[req.image.mime] ?? 'png'}`, data: Buffer.from(req.image.data, 'base64') } } : {}),
+      extra: { hosted: { provider: engine.provider, taskId: run.taskId } },
+      createdAt,
+    });
+    if (!imported.ok) return fail(imported.kind === 'error' ? imported.message : 'Could not write the model.');
+    files.push(...imported.value.files);
+    progress('succeeded', undefined, undefined, { primary: imported.value.primary });
+    return ok({ files: [...files], primary: imported.value.primary });
   }
 
   /**
