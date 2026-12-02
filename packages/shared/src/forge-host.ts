@@ -118,6 +118,58 @@ export const ForgeHostExposureSchema = z.object({
 });
 export type ForgeHostExposure = z.infer<typeof ForgeHostExposureSchema>;
 
+/**
+ * The sandboxed runner's egress allowlist (Phase 119 Theme E). Every sandboxed job may reach these hosts through
+ * the egress proxy, plus the local forge on its own port. A leading `.` allows a domain and all its subdomains
+ * (Squid's `dstdomain` form).
+ */
+export const FORGE_HOST_EGRESS_DEFAULT_HOSTS: readonly string[] = [
+  'registry.npmjs.org',
+  'registry.yarnpkg.com',
+  'github.com',
+  'codeload.github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+  'proxy.golang.org',
+  'sum.golang.org',
+  'pypi.org',
+  'files.pythonhosted.org',
+  'data.forgejo.org',
+  'code.forgejo.org',
+  'registry-1.docker.io',
+  'auth.docker.io',
+  'production.cloudflare.docker.com',
+];
+
+const EGRESS_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+const EGRESS_HOST = new RegExp(`^\\.?(?=.{1,253}$)${EGRESS_LABEL}(?:\\.${EGRESS_LABEL})+$`);
+
+/**
+ * An egress allowlist entry, in its stored form: a lower-case DNS name with at least two labels, or `.domain`
+ * for that domain and its subdomains. Not allowed: IP addresses (the last label is all digits), `*` wildcards,
+ * ports, schemes, paths, whitespace. Because only `[a-z0-9.-]` passes, an entry cannot change the meaning of
+ * the generated `squid.conf` line it goes into.
+ */
+export function forgeHostEgressHostValid(host: string): boolean {
+  if (!EGRESS_HOST.test(host)) return false;
+  const last = host.slice(host.lastIndexOf('.') + 1);
+  return !/^\d+$/.test(last);
+}
+
+/** A Forgejo repo as `owner/name`. Neither half may be `.` or `..`, and neither may start with a `.` or `-`. */
+const EGRESS_REPO = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
+
+/**
+ * One repo's extra egress hosts (Theme E). The sandbox's proxy cannot yet tell one repo's jobs from another's, so
+ * the proxy allows the default list plus every repo's hosts together. Each entry records which repo needs which
+ * host, and removing it removes that host.
+ */
+export const ForgeHostRepoEgressSchema = z.object({
+  repo: z.string().regex(EGRESS_REPO, 'expected owner/name'),
+  hosts: z.array(z.string().max(254).refine(forgeHostEgressHostValid, 'not a host name')).max(100),
+});
+export type ForgeHostRepoEgress = z.infer<typeof ForgeHostRepoEgressSchema>;
+
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
   /** Reachability from other machines (Theme K). Absent reads as off: 127.0.0.1 only. */
@@ -129,6 +181,8 @@ export const ForgeHostSettingsSchema = z.object({
   storage: StorageSettingsSchema.optional(),
   /** Sandbox the Actions runner (Theme E, experimental, opt-in). Absent reads as off: the Theme D runner. */
   runnerSandbox: z.boolean().optional(),
+  /** Per-repo hosts added to the sandbox's egress allowlist (Theme E). Absent: the default list alone. Unused while the sandbox is off. */
+  runnerEgress: z.array(ForgeHostRepoEgressSchema).max(200).optional(),
 });
 export type ForgeHostSettings = z.infer<typeof ForgeHostSettingsSchema>;
 
