@@ -133,7 +133,7 @@ function fakeRuntime(initial: 'running' | 'absent' = 'absent') {
   return { rt, calls, specs };
 }
 
-function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean } = {}) {
+function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean; allowlist?: string[] } = {}) {
   const vault = fakeVault();
   if (over.token !== false) vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, 'ADMIN');
   const rt = fakeRuntime();
@@ -159,6 +159,7 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     removeFile: async (p) => void files.delete(p),
     writeFile: async (p, c) => void written.set(p, c),
     sleep: async () => undefined,
+    ...(over.allowlist ? { sandbox: async () => ({ allowlist: over.allowlist }) } : {}),
     root: '/runner',
     image,
   });
@@ -201,6 +202,41 @@ describe('runner supervisor', () => {
     sup.syncWithForge({ ...FORGE_RUNNING, state: 'stopping' });
     await vi.waitFor(() => expect(sup.status().state).toBe('stopped'));
     expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);
+  });
+  it('starts the sandbox before the runner: internal network, proxy (then joined), executor, generated config', async () => {
+    const { sup, rt, written } = setup();
+    expect((await sup.start()).ok).toBe(true);
+    const order = rt.calls.filter((c) => c.startsWith('network') || c.startsWith('connect') || c.startsWith('run'));
+    expect(order).toEqual([
+      'network midnite-runner-sandbox internal',
+      'run midnite-runner-egress',
+      'connect midnite-runner-sandbox midnite-runner-egress',
+      'run midnite-runner-executor',
+      `run ${RUNNER_CONTAINER_NAME}`,
+    ]);
+    expect(written.get('/runner/egress/squid.conf')).toContain('acl sandbox_forge dstdomain host.docker.internal');
+    expect(written.get('/runner/config.yaml')).toContain('docker_host: "-"');
+  });
+  it('stops the whole sandbox with the forge', async () => {
+    const { sup, rt } = setup();
+    await sup.start();
+    expect((await sup.stop()).ok).toBe(true);
+    expect(rt.calls.filter((c) => c.startsWith('stop'))).toEqual([
+      `stop ${RUNNER_CONTAINER_NAME}`,
+      'stop midnite-runner-executor',
+      'stop midnite-runner-egress',
+    ]);
+  });
+  it('refuses an invalid allowlist before starting anything', async () => {
+    const { sup, rt } = setup({ allowlist: ['bad host'] });
+    expect((await sup.start()).ok).toBe(false);
+    expect(rt.calls.some((c) => c.startsWith('run'))).toBe(false);
+  });
+  it('fails when the executor never writes its certificates', async () => {
+    const { sup, rt, files } = setup();
+    files.delete(sandboxClientCertFile('/runner'));
+    expect((await sup.start()).ok).toBe(false);
+    expect(rt.calls).not.toContain(`run ${RUNNER_CONTAINER_NAME}`);
   });
   it('reports the runners row from the forge', async () => {
     expect(await setup({ forge: { ...FORGE_RUNNING, state: 'stopped' } }).sup.row()).toEqual({ state: 'stopped' });

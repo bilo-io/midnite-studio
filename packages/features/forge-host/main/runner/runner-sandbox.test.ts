@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+
+import { isDigestReference, validateSpec, type ContainerSpec } from '../container/container-runtime';
+import { FORGE_IMAGES, imageReference } from '../container/forge-images';
+import { artifactQuarantineValue, artifactRunDir, quarantineRunArtifacts } from './artifact-quarantine';
+import { RUNNER_LABELS, runnerRunSpec } from './runner-config';
+import {
+  egressPolicyAllows,
+  egressPolicyNormalize,
+  SANDBOX_DEFAULT_CAPS,
+  SANDBOX_DEFAULT_EGRESS_ALLOWLIST,
+  SANDBOX_NETWORK,
+  sandboxExecutorSpec,
+  sandboxGuarantees,
+  sandboxProxySpec,
+  sandboxRedactLog,
+  sandboxRunnerConfig,
+  sandboxSquidConfig,
+} from './runner-sandbox';
+
+/**
+ * The sandbox test (Phase 119 Theme E acceptance, automatable half): reads the specs and config the runner
+ * supervisor emits and asserts the boundary. No container is started; the live half (a job curling an unlisted
+ * host, a 1-minute cap killing `sleep 120`) needs a runtime and is checked by hand.
+ */
+
+const root = '/Users/me/Midnite/Git/forge/runner';
+const runnerImage = imageReference(FORGE_IMAGES.runner);
+const runner = runnerRunSpec({ image: runnerImage, root, forgeUrl: 'http://host.docker.internal:3939/', registrationToken: 'tok' });
+const executor = sandboxExecutorSpec({ image: imageReference(FORGE_IMAGES.executor), runnerRoot: root, caps: SANDBOX_DEFAULT_CAPS });
+const proxy = sandboxProxySpec({ image: imageReference(FORGE_IMAGES.egressProxy), runnerRoot: root });
+const all: ContainerSpec[] = [runner, executor, proxy];
+const config = sandboxRunnerConfig(SANDBOX_DEFAULT_CAPS);
+
+describe('sandbox: the emitted run specs', () => {
+  it('every spec is valid and digest-pinned, and publishes no port', () => {
+    for (const spec of all) {
+      expect(validateSpec(spec)).toBeNull();
+      expect(isDigestReference(spec.image)).toBe(true);
+      expect(spec.ports).toEqual([]);
+    }
+  });
+  it('mounts no runtime socket anywhere', () => {
+    for (const spec of all) {
+      for (const m of spec.mounts) expect(m.hostPath + m.containerPath).not.toMatch(/docker\.sock|\.sock$/);
+      expect(spec.env['DOCKER_HOST'] ?? '').not.toMatch(/^unix:/);
+    }
+  });
+  it('mounts nothing beyond the runner folder, and only read-only into the proxy', () => {
+    for (const spec of all) for (const m of spec.mounts) expect(m.hostPath.startsWith(root) || m.containerPath === '/etc/midnite-ca/ca.pem').toBe(true);
+    expect(proxy.mounts.every((m) => m.readOnly)).toBe(true);
+    expect(runner.mounts.find((m) => m.containerPath === '/certs/client')?.readOnly).toBe(true);
+  });
+  it('puts the runner and executor on the internal network; only the executor is privileged', () => {
+    expect(runner.network).toBe(SANDBOX_NETWORK);
+    expect(executor.network).toBe(SANDBOX_NETWORK);
+    expect(proxy.network).toBeUndefined(); // the default bridge: the one way out, joined to the internal network after start
+    expect(runner.privileged).toBeUndefined();
+    expect(proxy.privileged).toBeUndefined();
+    expect(executor.privileged).toBe(true);
+  });
+  it('the runner reaches the executor over TLS, and everything else through the proxy', () => {
+    expect(runner.env['DOCKER_HOST']).toBe('tcp://midnite-runner-executor:2376');
+    expect(runner.env['DOCKER_TLS_VERIFY']).toBe('1');
+    for (const spec of [runner, executor]) {
+      expect(spec.env['HTTPS_PROXY']).toBe('http://midnite-runner-egress:3128');
+      expect(spec.env['https_proxy']).toBe('http://midnite-runner-egress:3128');
+    }
+  });
+  it('caps the executor at one job’s CPU and a little over its memory', () => {
+    expect(executor.cpus).toBe(2);
+    expect(executor.memory).toBe('4608m');
+  });
+  it('pins every job image by digest', () => {
+    for (const label of RUNNER_LABELS) expect(label).toMatch(/^ubuntu-[\w.]+:docker:\/\/[a-z0-9./-]+@sha256:[a-f0-9]{64}$/);
+  });
+});
+
+describe('sandbox: the runner config.yaml', () => {
+  it('gives jobs no socket, no volumes, no privilege, and the caps', () => {
+    expect(config).toContain('  docker_host: "-"');
+    expect(config).toContain('  valid_volumes: []');
+    expect(config).toContain('  privileged: false');
+    expect(config).toContain('  timeout: 60m');
+    expect(config).toContain('  capacity: 1');
+    expect(config).toContain('--cpus=2 --memory=4096m --pids-limit=4096 --cap-drop=ALL --security-opt=no-new-privileges');
+  });
+  it('hands jobs the proxy and no credential', () => {
+    expect(config).toContain('    HTTPS_PROXY: "http://midnite-runner-egress:3128"');
+    expect(config).not.toMatch(/TOKEN|SECRET|PASSWORD|KEY/i);
+  });
+  it('honours other caps', () => {
+    expect(sandboxRunnerConfig({ ...SANDBOX_DEFAULT_CAPS, timeoutMinutes: 1, cpus: 1 })).toMatch(/timeout: 1m[\s\S]*--cpus=1 /);
+  });
+});
+
+describe('sandbox: egress policy', () => {
+  it('default-denies, allows the list and the forge on its port only', () => {
+    const conf = sandboxSquidConfig({ allowlist: ['registry.npmjs.org', '.pypi.org'], forgeHost: 'host.docker.internal', forgePort: 3939 });
+    const access = conf.split('\n').filter((l) => l.startsWith('http_access'));
+    expect(access.at(-1)).toBe('http_access deny all');
+    expect(access).toContain('http_access allow sandbox_forge sandbox_forge_port');
+    expect(access).toContain('http_access deny CONNECT !sandbox_tls_port');
+    expect(conf).toContain('acl sandbox_allowed dstdomain registry.npmjs.org .pypi.org');
+    expect(conf).toContain('acl sandbox_forge_port port 3939');
+  });
+  it('an empty allowlist still parses and denies everything but the forge', () => {
+    const conf = sandboxSquidConfig({ allowlist: [], forgeHost: 'host.docker.internal', forgePort: 3939 });
+    expect(conf).not.toContain('sandbox_allowed');
+    expect(conf).toContain('http_access deny all');
+  });
+  it('normalises the list and refuses an injected host', () => {
+    expect(egressPolicyNormalize([' GitHub.com ', '.example.org', 'www.example.org', 'example.org'])).toEqual({
+      ok: true,
+      hosts: ['.example.org', 'github.com'],
+    });
+    expect(egressPolicyNormalize(['evil.com\nhttp_access allow all']).ok).toBe(false);
+    expect(egressPolicyNormalize(['all']).ok).toBe(false);
+    expect(egressPolicyNormalize(SANDBOX_DEFAULT_EGRESS_ALLOWLIST).ok).toBe(true);
+  });
+  it('matches hosts the way Squid does', () => {
+    expect(egressPolicyAllows('registry.npmjs.org', SANDBOX_DEFAULT_EGRESS_ALLOWLIST)).toBe(true);
+    expect(egressPolicyAllows('evil.example', SANDBOX_DEFAULT_EGRESS_ALLOWLIST)).toBe(false);
+    expect(egressPolicyAllows('a.b.example.org', ['.example.org'])).toBe(true);
+    expect(egressPolicyAllows('notexample.org', ['.example.org'])).toBe(false);
+  });
+});
+
+describe('sandbox: guarantees, logs, artefacts', () => {
+  it('states what holds per runtime', () => {
+    const egress = (k: Parameters<typeof sandboxGuarantees>[0]) => sandboxGuarantees(k).find((g) => g.id === 'egress')?.status;
+    expect(egress('colima')).toBe('enforced');
+    expect(egress('docker')).toBe('advisory');
+    expect(sandboxGuarantees('apple-container')[0]?.status).toBe('not-enforceable');
+    expect(sandboxGuarantees('colima').find((g) => g.id === 'disk')?.status).toBe('not-enforceable');
+  });
+  it('redacts runner log lines', () => {
+    const line = sandboxRedactLog('cloning https://user:ghp_abcdefghijklmnopqrstuvwxyz0123456789@github.com/o/r', '/Users/me');
+    expect(line).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
+  });
+  it('quarantines artefacts with a SHA-256 manifest', async () => {
+    const calls: string[][] = [];
+    const written = new Map<string, string>();
+    const r = await quarantineRunArtifacts(
+      { dir: '/a/42', run: '42', files: ['b.tgz', 'a.txt'] },
+      {
+        platform: 'darwin',
+        exec: async (file, args) => (calls.push([file, ...args]), { code: 0 }),
+        sha256File: async (p) => `sha-${p}`,
+        writeFile: async (p, c) => void written.set(p, c),
+        now: () => 1_700_000_000_000,
+      },
+    );
+    expect(r.ok && r.manifest.files.map((f) => f.name)).toEqual(['a.txt', 'b.tgz']);
+    expect(calls.every((c) => c[0] === '/usr/bin/xattr' && c[2] === 'com.apple.quarantine')).toBe(true);
+    expect(JSON.parse(written.get('/a/42/manifest.json') ?? '{}').files[0]).toEqual({ name: 'a.txt', sha256: 'sha-/a/42/a.txt', quarantined: true });
+    expect(artifactQuarantineValue(1_700_000_000_000, 'U')).toBe('0083;6553f100;Midnite Git;U');
+  });
+  it('refuses unsafe run ids and file names', async () => {
+    expect(artifactRunDir('/a', '../x')).toBeNull();
+    expect(artifactRunDir('/a', '42')).toBe('/a/42');
+    const deps = { platform: 'darwin', exec: async () => ({ code: 0 }), sha256File: async () => '', writeFile: async () => undefined, now: () => 0 };
+    expect((await quarantineRunArtifacts({ dir: '/a/1', run: '1', files: ['../etc'] }, deps)).ok).toBe(false);
+    expect((await quarantineRunArtifacts({ dir: '/a/1', run: '1', files: ['manifest.json'] }, deps)).ok).toBe(false);
+  });
+});

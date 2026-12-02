@@ -170,3 +170,47 @@ describe('exposure guard (Phase 119 Theme K)', () => {
     }
   });
 });
+
+describe('sandbox fields (Phase 119 Theme E)', () => {
+  const base: ContainerSpec = { name: 'x', image: imageReference(FORGE_IMAGES.executor), ports: [], mounts: [], env: {} };
+  it('emits no new flag when no sandbox field is set', async () => {
+    const { exec, calls } = fakeExec({ 'docker run': out('cid\n') });
+    await createDockerCliRuntime(exec).run(base);
+    expect(calls[0]!.args).toEqual(['run', '--detach', '--rm', '--name', 'x', base.image]);
+  });
+  it('emits each hardening flag, and :ro for a read-only mount', async () => {
+    const { exec, calls } = fakeExec({ 'docker run': out('cid\n') });
+    await createDockerCliRuntime(exec).run({
+      ...base,
+      mounts: [{ hostPath: '/h', containerPath: '/c', readOnly: true }],
+      network: 'net',
+      cpus: 2,
+      memory: '4096m',
+      pidsLimit: 64,
+      capDrop: ['ALL'],
+      noNewPrivileges: true,
+      readOnlyRootfs: true,
+      tmpfs: [{ path: '/tmp', sizeMb: 64 }],
+      privileged: true,
+    });
+    expect(calls[0]!.args.join(' ')).toBe(
+      `run --detach --rm --name x --volume /h:/c:ro --network net --cpus 2 --memory 4096m --pids-limit 64 --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,size=64m --privileged ${base.image}`,
+    );
+  });
+  it('refuses malformed sandbox fields', () => {
+    expect(validateSpec({ ...base, memory: '4 g' })).toMatch(/memory/);
+    expect(validateSpec({ ...base, network: 'a b' })).toMatch(/network/);
+    expect(validateSpec({ ...base, capDrop: ['all;rm'] })).toMatch(/capability/);
+    expect(validateSpec({ ...base, cpus: 0 })).toMatch(/cpus/);
+  });
+  it('creates an internal network only when absent, and connects a container', async () => {
+    const missing = fakeExec({ 'docker network inspect': out('', 1), 'docker network create': out('id'), 'docker network connect': out('') });
+    const rt = createDockerCliRuntime(missing.exec);
+    expect((await rt.ensureNetwork!('net', { internal: true })).ok).toBe(true);
+    expect((await rt.connectNetwork!('net', 'proxy')).ok).toBe(true);
+    expect(missing.calls.map((c) => c.args.join(' '))).toEqual(['network inspect net', 'network create --internal net', 'network connect net proxy']);
+    const present = fakeExec({ 'docker network inspect': out('[]') });
+    expect((await createDockerCliRuntime(present.exec).ensureNetwork!('net', { internal: true })).ok).toBe(true);
+    expect(present.calls).toHaveLength(1);
+  });
+});
