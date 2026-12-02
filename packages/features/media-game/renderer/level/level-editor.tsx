@@ -94,6 +94,7 @@ import {
   prefabInstanceOf,
   revertOverride,
   selectInstancesOf,
+  moveObjectToSection,
   selectPrefabInstance,
   unpackInstance,
   layerById,
@@ -1140,6 +1141,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     copyLivePosition: () => copyLiveOf(edit.selection ?? edit.selected[edit.selected.length - 1] ?? null),
     saveAsPrefab: openSavePrefab,
     selectInstances: (prefab) => update((s) => selectInstancesOf(s, prefab)),
+    moveToSection: (section) => update((s) => (s.selection ? moveObjectToSection(s, s.selection, section) : s)),
   });
 
   /** "Copy live position": the object takes its live twin's position, as one undo step. */

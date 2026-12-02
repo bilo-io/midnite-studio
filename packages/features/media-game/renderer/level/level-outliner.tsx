@@ -3,6 +3,8 @@ import { LuEye, LuEyeOff, LuLock, LuLockOpen, LuMessageSquare, LuPanelLeftOpen, 
 
 import { EmptyState, EmptyStateButton, ExplorerSearch, ResizeHandle, useResizable } from '@midnite/studio-frame';
 
+import { levelSections } from '@midnite/studio-shared';
+
 import { IconButton } from '../chrome';
 import { addLayer, addSelected, renameLayer, selectOnly, setActiveLayer, toggleSelected, toggleVisible, type EditLevel, type EditState, type ObjectRef } from './level-edit-model';
 import type { LevelMenuTarget } from './level-context-menu';
@@ -11,12 +13,15 @@ import { hiddenKeys, lockedKeys, OUTLINER_WIDTH, useLevelOutlinerStore } from '.
 import { PLAN_COLOURS } from './level-plan-draw';
 import { refKey } from './level-selection';
 
+/** The legend dot's colour; an object type with no entry in PLAN_COLOURS falls back to neutral grey. */
+const legendColour = (type: string): string => PLAN_COLOURS[type] ?? '#9ca3af';
+
 type Updater = (fn: (state: EditState) => EditState) => void;
 
 const ROW_H = 24;
 /** Past this many rows the list renders only the rows in view. */
 export const VIRTUALISE_OVER = 2000;
-const rowKey = (row: OutlineRow): string => (row.kind === 'layer' ? `L${row.layerId}` : refKey(row.ref));
+const rowKey = (row: OutlineRow): string => (row.kind === 'layer' ? `L${row.layerId}` : row.kind === 'section' ? `SEC:${row.name}` : row.kind === 'section-object' ? row.key : refKey(row.ref));
 
 export type LevelOutlinerProps = {
   gameId: string;
@@ -63,6 +68,7 @@ export function LevelOutliner(props: LevelOutlinerProps) {
   });
 
   const [query, setQuery] = useState('');
+  const [sectionFilter, setSectionFilter] = useState<string | null>(null);
   const [collapsedLayers, setCollapsedLayers] = useState<ReadonlySet<number>>(new Set());
   const [renaming, setRenaming] = useState<number | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
@@ -73,7 +79,10 @@ export function LevelOutliner(props: LevelOutlinerProps) {
 
   const hidden = useMemo(() => new Set(hiddenList), [hiddenList]);
   const locked = useMemo(() => new Set(lockedList), [lockedList]);
-  const rows = useMemo(() => buildLevelOutline(level, { query, collapsed: collapsedLayers, hidden, locked }), [level, query, collapsedLayers, hidden, locked]);
+  const sectionNames = useMemo(() => levelSections(level).map((x) => x.name), [level]);
+  // A filter naming a section that no longer exists (undo, reload) falls back to the full tree.
+  const section = sectionFilter !== null && sectionNames.includes(sectionFilter) ? sectionFilter : null;
+  const rows = useMemo(() => buildLevelOutline(level, { query, collapsed: collapsedLayers, hidden, locked, section }), [level, query, collapsedLayers, hidden, locked, section]);
   const selectedKeys = useMemo(() => new Set(selected.map(refKey)), [selected]);
   const hasObjectLayer = level.layers.some((l) => l.type === 'objectgroup');
   const keys = rows.map(rowKey);
@@ -121,6 +130,7 @@ export function LevelOutliner(props: LevelOutlinerProps) {
   };
 
   const activate = (row: OutlineRow) => {
+    if (row.kind === 'section' || row.kind === 'section-object') return;
     if (row.kind === 'object') clickObject(row, { shiftKey: false, metaKey: false, ctrlKey: false });
     else update((s) => setActiveLayer(s, row.layerId));
   };
@@ -149,7 +159,7 @@ export function LevelOutliner(props: LevelOutlinerProps) {
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
       if (row.kind === 'layer') toggleLayer(row.layerId, false);
-      else focusRow(`L${row.ref.layerId}`);
+      else if (row.kind === 'object') focusRow(`L${row.ref.layerId}`);
     } else if (e.key === 'ArrowRight' && row.kind === 'layer') {
       e.preventDefault();
       toggleLayer(row.layerId, true);
@@ -176,6 +186,21 @@ export function LevelOutliner(props: LevelOutlinerProps) {
   const renderRow = (row: OutlineRow) => {
     const key = rowKey(row);
     const tab = key === current ? 0 : -1;
+    if (row.kind === 'section') {
+      return (
+        <div key={key} role="treeitem" aria-level={1} aria-selected={false} data-rowkey={key} tabIndex={tab} style={{ height: ROW_H }} onFocus={() => setFocusKey(key)} className="flex items-center gap-1 px-1.5 text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <span className="min-w-0 flex-1 truncate">{row.name}<span className="ml-1 opacity-60">{`▣ ${row.count}`}</span></span>
+        </div>
+      );
+    }
+    if (row.kind === 'section-object') {
+      return (
+        <div key={key} role="treeitem" aria-level={2} aria-label={row.name} aria-selected={false} data-rowkey={key} tabIndex={tab} style={{ height: ROW_H }} onFocus={() => setFocusKey(key)} title="Inside a section group; edit it in Tiled" className="flex cursor-default items-center gap-1.5 pl-5 pr-1.5 text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary">
+          <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: legendColour(row.type) }} />
+          <span className="min-w-0 flex-1 truncate">{row.name}</span>
+        </div>
+      );
+    }
     if (row.kind === 'layer') {
       const active = row.layerId === activeLayerId;
       const open = !collapsedLayers.has(row.layerId) || query !== '';
@@ -259,7 +284,7 @@ export function LevelOutliner(props: LevelOutlinerProps) {
         }}
         className={`group flex cursor-default items-center gap-1.5 pl-5 pr-1.5 outline-none focus-visible:ring-1 focus-visible:ring-primary ${chosen ? 'bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-accent/50'} ${primary ? 'font-medium' : ''} ${row.hidden ? 'opacity-50' : ''}`}
       >
-        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: PLAN_COLOURS[row.type] ?? '#9ca3af' }} />
+        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: legendColour(row.type) }} />
         <span className="min-w-0 flex-1 truncate">{row.name}</span>
         <span className={row.hidden ? '' : 'invisible group-hover:visible group-focus-within:visible'} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
           <IconButton icon={row.hidden ? LuEyeOff : LuEye} label={row.hidden ? 'Show in editor' : 'Hide in editor'} onClick={() => toggleHidden(sceneKey, [key])} />
@@ -274,7 +299,15 @@ export function LevelOutliner(props: LevelOutlinerProps) {
   return (
     <>
       <aside className="relative flex shrink-0 flex-col border-r border-border text-xs" style={{ width: resizable.snap === 'collapse' ? 0 : resizable.current }} aria-label="Outliner" data-testid="level-outliner">
-        <div className="shrink-0 p-1.5">
+        <div className="shrink-0 space-y-1 p-1.5">
+          {sectionNames.length > 0 ? (
+            <select aria-label="Section filter" value={section ?? ''} onChange={(e) => setSectionFilter(e.target.value === '' ? null : e.target.value)} className="w-full rounded border border-border bg-background px-1 py-0.5">
+              <option value="">All layers</option>
+              {sectionNames.map((n) => (
+                <option key={n} value={n}>{`Section: ${n}`}</option>
+              ))}
+            </select>
+          ) : null}
           <ExplorerSearch value={query} onChange={setQuery} placeholder="Search objects" ariaLabel="Search objects" clearLabel="Clear search" />
         </div>
         <div
@@ -287,7 +320,7 @@ export function LevelOutliner(props: LevelOutlinerProps) {
           onScroll={(e) => setScroll({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}
           onContextMenu={(e) => e.preventDefault()}
         >
-          {!hasObjectLayer && query === '' ? (
+          {!hasObjectLayer && query === '' && section === null ? (
             <EmptyState
               icon={LuPlus}
               title="No object layers"
@@ -295,7 +328,7 @@ export function LevelOutliner(props: LevelOutlinerProps) {
               action={<EmptyStateButton label="Add object layer" disabled={readOnly} onClick={() => update((s) => addLayer(s, 'object', 'objects'))} />}
             />
           ) : null}
-          {query !== '' && rows.length === 0 ? <p className="px-2 py-3 text-muted-foreground">No objects match “{query}”</p> : null}
+          {(query !== '' || section !== null) && rows.length === 0 ? <p className="px-2 py-3 text-muted-foreground">No objects match “{query}”</p> : null}
           {virtual ? <div style={{ height: first * ROW_H }} aria-hidden /> : null}
           {rows.slice(first, last).map(renderRow)}
           {virtual ? <div style={{ height: (rows.length - last) * ROW_H }} aria-hidden /> : null}

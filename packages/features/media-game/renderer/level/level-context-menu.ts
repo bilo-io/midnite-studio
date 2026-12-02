@@ -2,6 +2,7 @@
  * The level editor's right-click menus (Phase 137 Theme I): pure, no React. `levelContextMenu` turns what was clicked
  * and what can be done into the frame's menu entries; the editor wires the actions and opens the result.
  */
+import { levelSections } from '@midnite/studio-shared';
 import {
   LuAlignCenterHorizontal,
   LuAlignCenterVertical,
@@ -52,6 +53,8 @@ export type LevelMenuActions = {
   saveAsPrefab(): void;
   /** Select every instance of a prefab in the level. */
   selectInstances(prefab: string): void;
+  /** Phase 144 Theme H: re-parent the selection's object under the named `midnite.section` group, one undo step. */
+  moveToSection?(section: string): void;
 };
 
 const SEP: FrameMenuEntry = { type: 'separator' };
@@ -93,6 +96,7 @@ export function levelContextMenu(state: EditState, target: LevelMenuTarget, ctx:
     const type = object ? objectType(object) : '';
     const many = state.selected.length >= 2;
     const instance = object ? prefabInstanceOf(object) : null;
+    const sections = levelSections(state.level).map((x) => x.name);
     const selectType: FrameMenuEntry = { label: type ? `Select all “${type}”` : 'Select all', icon: LuLayers, onSelect: () => (type ? actions.selectAllOfType(type) : actions.selectAll(target.ref.layerId)) };
     const frame: FrameMenuEntry = { label: 'Frame', description: hint('F'), icon: LuFocus, onSelect: actions.frame };
     const copy: FrameMenuEntry = { label: 'Copy', description: hint('⌘C'), icon: LuCopy, onSelect: actions.copy };
@@ -110,6 +114,9 @@ export function levelContextMenu(state: EditState, target: LevelMenuTarget, ctx:
       selectType,
       SEP,
       { label: 'Save as prefab…', icon: LuBoxes, onSelect: actions.saveAsPrefab },
+      ...(actions.moveToSection && sections.length > 0 && !many
+        ? [{ label: 'Move to section', icon: LuLayers, submenu: sections.map((n) => ({ label: n, onSelect: () => actions.moveToSection!(n) })) } as FrameMenuEntry]
+        : []),
       ...(instance ? [{ label: `Select instances of “${instance.prefab}”`, icon: LuLayers, onSelect: () => actions.selectInstances(instance.prefab) } as FrameMenuEntry] : []),
       SEP,
       many
