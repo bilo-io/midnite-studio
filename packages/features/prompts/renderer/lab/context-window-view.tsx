@@ -97,7 +97,7 @@ export function ContextWindowVisualizer({
             </p>
           ) : null}
           <div className="relative pt-3">
-            <div role="img" aria-label="Token breakdown" className="relative flex h-5 overflow-hidden rounded bg-muted">
+            <div role="group" aria-label="Token breakdown" className="relative flex h-5 overflow-hidden rounded bg-muted">
               {breakdown.segments
                 .filter((s) => s.tokens > 0)
                 .map((s) => (
