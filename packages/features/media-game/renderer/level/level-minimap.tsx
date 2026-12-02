@@ -40,7 +40,9 @@ export function LevelMinimap({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const dragging = useRef(false);
-  const settled = useDebounced({ level, terrain, view, size }, MINIMAP_DEBOUNCE_MS);
+  // Memoised: a fresh object each render would never settle, and the debounce would loop.
+  const live = useMemo(() => ({ level, terrain, view, size }), [level, terrain, view, size]);
+  const settled = useDebounced(live, MINIMAP_DEBOUNCE_MS);
   const layout = useMemo(() => {
     const b = isPlan ? planBounds(level, terrain) : { minX: 0, minY: 0, maxX: mapPixelSize(level).width, maxY: mapPixelSize(level).height };
     return minimapLayout(b);

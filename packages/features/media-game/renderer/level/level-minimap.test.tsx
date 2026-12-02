@@ -48,5 +48,8 @@ describe('LevelMinimap', () => {
     expect(clears).toBe(base);
     act(() => void vi.advanceTimersByTime(MINIMAP_DEBOUNCE_MS));
     expect(clears).toBe(base + 1);
+    // Settled: nothing keeps redrawing.
+    act(() => void vi.advanceTimersByTime(MINIMAP_DEBOUNCE_MS * 5));
+    expect(clears).toBe(base + 1);
   });
 });
