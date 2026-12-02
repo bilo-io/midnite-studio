@@ -226,7 +226,7 @@ export function settingsSectionOnScreen(page: SettingsPageId, now: number = Date
  */
 export async function revealSettingControl(
   key: string,
-  options: { source: 'voice' | 'mcp'; quietly?: boolean },
+  options: { source: 'voice' | 'mcp' | 'palette'; quietly?: boolean },
   deps: SettingRevealDeps = liveSettingRevealDeps(),
 ): Promise<SettingRevealResult> {
   if (options.quietly === true) return 'quietly';
@@ -270,7 +270,7 @@ export async function revealSettingControl(
  */
 export async function revealSettingChange<C extends RevealableChange = CompanionSettingChange>(
   change: C,
-  source: Exclude<CompanionSettingSource, 'page'>,
+  source: Exclude<CompanionSettingSource, 'page'> | 'palette',
   quietly: boolean,
   preview: (change: C, source: CompanionSettingSource) => RevealPreview = previewCompanionSetting as unknown as (
     change: C,
@@ -281,7 +281,7 @@ export async function revealSettingChange<C extends RevealableChange = Companion
   // Previewed exactly as it will be applied. A confirm-tier change that has not been confirmed is
   // refused here, so it is not shown before the user has been asked; once it carries `confirmed`
   // (after the yes) it is shown and applied.
-  const checked = preview(change, source);
+  const checked = preview(change, source as CompanionSettingSource);
   if (!checked.ok) return 'refused';
   if (JSON.stringify(checked.previous) === JSON.stringify(checked.next)) return 'unchanged';
   return revealSettingControl(change.key, { source, quietly }, deps);

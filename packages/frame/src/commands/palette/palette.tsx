@@ -133,7 +133,7 @@ export function CommandPalette({
   const scoredResults = useMemo(() => {
     const results: ScoredPaletteItem[] = [];
     for (const source of sources) {
-      for (const item of source.items()) {
+      for (const item of source.items(needle)) {
         const scored = scorePaletteItem(item, needle, source.key);
         if (scored) results.push(scored);
       }
