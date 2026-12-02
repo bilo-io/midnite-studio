@@ -135,6 +135,7 @@ import { registerStatsHandlers } from './ipc/stats-handlers';
 import { registerStatusHandlers } from './ipc/status-handlers';
 import { configureTests, createTestTrustStore } from '@midnite/studio-feature-tests/main';
 import { registerTestsFeatureHandlers } from './ipc/tests-feature-handlers';
+import { registerPromptsHandlers } from './ipc/prompts-handlers';
 import { installMainCrashHooks } from './crash-hooks';
 import { defaultLogger, setLogSink, type Logger } from './log';
 import { installMenu } from './menu';
@@ -590,6 +591,7 @@ export const startStudioMain: StartStudioMain = () => {
       registerPermissionsHandlers();
       registerFeatureDataHandlers();
       registerNotesHandlers();
+      registerPromptsHandlers();
       registerChatsHandlers();
       // The Database feature's channels (Phase 113 Theme O) register below, beside its stores and the vault.
       registerKnowledgeHandlers();
