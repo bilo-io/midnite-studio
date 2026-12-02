@@ -51,6 +51,7 @@ export function registerGitHost(el: GitHostElectron, forge?: ForgejoHost): GitMi
     lockFile,
     home: el.home,
     drill,
+    mirrorsIdle: () => mirrors.idle(),
     // A saved selection may make repos due now or change the interval: the holder re-runs what is due; a
     // follower does nothing here, because the holder sees the file change on its next lease poll.
     onSelectionSaved: () => void shared.reschedule(),

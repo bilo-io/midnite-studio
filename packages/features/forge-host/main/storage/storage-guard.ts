@@ -46,7 +46,11 @@ export type StorageGuardState = {
   offline: Array<{ category: StorageCategory; path: string }>;
   /** Categories below `minFreeBytes`, with what is free. */
   low: Array<{ category: StorageCategory; path: string; freeBytes: number }>;
+  /** A move between drives is running (J.4): everything pauses until it ends. */
+  moving?: { to: string; startedAt: string; pid: number };
 };
+
+export const storageMovingMessage = (moving: { to: string }): string => `storage move in progress to ${moving.to}`;
 
 const gib = (bytes: number): string => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
@@ -78,12 +82,13 @@ export function createStorageGuard(deps: StorageGuardDeps = {}) {
         if (bytes !== null && bytes < minFreeBytes) low.push({ category, path, freeBytes: bytes });
       }
     }
-    return { layout, minFreeBytes, offline, low };
+    return { layout, minFreeBytes, offline, low, ...(storage?.moving ? { moving: storage.moving } : {}) };
   }
 
   /** Why writing to these categories must not happen now; null: go ahead. Offline wins over low space. */
   async function blocked(categories: readonly StorageCategory[]): Promise<string | null> {
     const now = await state();
+    if (now.moving) return storageMovingMessage(now.moving);
     const offline = storageOfflineMessage(now.offline.filter((o) => categories.includes(o.category)));
     return offline ?? storageLowMessage(now, categories);
   }

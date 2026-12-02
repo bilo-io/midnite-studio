@@ -124,6 +124,11 @@ export function createMirrorScheduler(deps: MirrorSchedulerDeps) {
   }
 
   return {
+    /** Resolves once the run in flight (if any) has finished; never rejects. */
+    idle: (): Promise<void> => (running ?? Promise.resolve([])).then(
+      () => undefined,
+      () => undefined,
+    ),
     async start(): Promise<void> {
       stopped = false;
       controller = new AbortController();

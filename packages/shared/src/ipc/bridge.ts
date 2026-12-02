@@ -72,6 +72,8 @@ import type {
   ForgeHostRemoteRunnerSetup,
   StorageCategory,
   StorageVolumeInfo,
+  StorageMovePlan,
+  StorageMoveResult,
   ForgeHostReplayReport,
   ForgeHostRestoreResult,
   ForgeHostImportResult,
@@ -184,6 +186,10 @@ export type ForgeHostBridge = {
   drillRun: () => Promise<GitOpResult<{ results: ForgeHostDrillResult[] }>>;
   /** Theme J.2: the volume check for a folder about to hold Midnite Git's data. */
   storageInspect: (req: { path: string; category?: StorageCategory }) => Promise<GitOpResult<StorageVolumeInfo>>;
+  /** Theme J.4: the move's blast radius; then the move itself, and clearing a crashed one's marker. */
+  storageMovePlan: (req: { root: string }) => Promise<GitOpResult<StorageMovePlan>>;
+  storageMove: (req: { root: string }) => Promise<GitOpResult<StorageMoveResult>>;
+  storageMoveClear: () => Promise<GitOpResult>;
   restoreMirror: (req: { key: string; target: { kind: 'url'; url: string } | { kind: 'forgejo' } }) => Promise<GitOpResult<ForgeHostRestoreResult>>;
   replayMetadata: (req: { key: string; targetUrl: string }) => Promise<GitOpResult<ForgeHostReplayReport>>;
   /** Theme K.5: the admin creates an account for another person (registration stays off). */

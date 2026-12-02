@@ -15,7 +15,7 @@ import { RUNNER_LABELS } from './runner/runner-config';
 import { createForgejoAdminApi } from './runner/forgejo-admin-api';
 import type { ForgeHostForgePort } from './host-main';
 import { createRunnerSupervisor, type RunnerSupervisor } from './runner/runner-supervisor';
-import { createStorageGuard, type StorageGuard } from './storage/storage-guard';
+import { createStorageGuard, storageMovingMessage, type StorageGuard } from './storage/storage-guard';
 import { storageOfflineFolders, storageOfflineMessage, storageVolumeOf } from './storage/storage-volume';
 
 export type ForgejoHostOptions = {
@@ -79,6 +79,7 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
   // is not mounted refuses the start: the forge never comes up on an empty folder on the internal disk.
   const resolveStorage = async () => {
     const now = await storage.state();
+    if (now.moving) throw new Error(storageMovingMessage(now.moving));
     const offline = storageOfflineMessage(now.offline.filter((o) => o.category === 'forge' || o.category === 'lfs'));
     if (offline !== null) throw new Error(offline);
     const at = now.layout;
@@ -183,9 +184,9 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
       // save: pointing the forge at an empty folder would look like data loss. Everything else saves as before.
       saveSettings: async (settings) => {
         const current = (await settingsStore.load()).storage;
-        const { root, volumes } = current ?? {};
+        const { root, volumes, moving } = current ?? {};
         const minFreeBytes = settings.storage?.minFreeBytes;
-        const storage = { ...(root ? { root } : {}), ...(volumes ? { volumes } : {}), ...(minFreeBytes ? { minFreeBytes } : {}) };
+        const storage = { ...(root ? { root } : {}), ...(volumes ? { volumes } : {}), ...(minFreeBytes ? { minFreeBytes } : {}), ...(moving ? { moving } : {}) };
         const { storage: _ignored, ...rest } = settings;
         return lifecycle.saveSettings(Object.keys(storage).length > 0 ? { ...rest, storage } : rest);
       },

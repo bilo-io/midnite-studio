@@ -5143,6 +5143,13 @@ export function buildMockBridge(data: MockFixtures) {
       createForgeUser: async ({ username }: { username: string }) => ({ ok: true as const, value: { username, password: 'mock-password', signInUrl: '' } }),
       remoteRunnerSetup: async () => ({ ok: true as const, value: { instance: '', steps: [] } }),
       drillRun: async () => ({ ok: true as const, value: { results: [] } }),
+      storageMovePlan: async ({ root }: { root: string }) => ({
+        ok: false as const,
+        kind: 'error' as const,
+        message: `The mock bridge does not move storage (${root}).`,
+      }),
+      storageMove: async () => ({ ok: false as const, kind: 'error' as const, message: 'The mock bridge does not move storage.' }),
+      storageMoveClear: async () => ({ ok: true as const, value: undefined }),
       storageInspect: async ({ path }: { path: string }) => ({
         ok: true as const,
         value: {

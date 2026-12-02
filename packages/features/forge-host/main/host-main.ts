@@ -1,5 +1,5 @@
 import { lstat, readdir } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 
 import { defineFeatureMain, type FeatureMainContext } from '@midnite/studio-runtime';
 import {
@@ -34,6 +34,8 @@ import { createStorageGuard, type StorageGuard } from './storage/storage-guard';
 import { loadStorageLayout } from './storage/storage-settings';
 import { storageCategoryStatuses, storagePausedReason } from './storage/storage-status';
 import { inspectStorageVolume } from './storage/storage-volume';
+import { createStorageMover, type StorageMover } from './storage/storage-move';
+import { createStorageUsage } from './storage/storage-usage';
 import { createContainerExec, type ContainerExec } from './container/exec-port';
 import { listRefs } from './mirror-git';
 import { lfsUsage } from './lfs/lfs-usage';
@@ -101,6 +103,8 @@ export type ForgeHostServices = {
   drill?: ForgeHostDrillPort;
   /** Metadata re-creation onto a new remote (Theme G). Absent: `replayMetadata` says this app cannot. */
   failover?: ForgeHostFailoverPort;
+  /** Resolves once this app's mirror run in flight has finished; a storage move waits for it (Theme J.4). */
+  mirrorsIdle?: () => Promise<void>;
   /** The exec port for `df`/`diskutil` (Theme J.2); the real one when absent. */
   exec?: ContainerExec;
   /** Theme J's storage guard (offline volumes, low space); built from `home` when absent. */
@@ -213,12 +217,54 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
   };
 }
 
+/** `storage-usage.json` beside `mirrors.json`, as `drill.json` is (Theme J.5). */
+const usages = new WeakMap<ForgeHostServices, ReturnType<typeof createStorageUsage>>();
+function usageFor(services: ForgeHostServices): ReturnType<typeof createStorageUsage> {
+  let usage = usages.get(services);
+  if (!usage) {
+    usage = createStorageUsage({ file: join(dirname(services.configFile), 'storage-usage.json') });
+    usages.set(services, usage);
+  }
+  return usage;
+}
+
+/** One mover per registered host, so "a move is already running" holds within the app (Theme J.4). */
+const movers = new WeakMap<ForgeHostServices, StorageMover>();
+function moverFor(services: ForgeHostServices): StorageMover {
+  let mover = movers.get(services);
+  if (!mover) {
+    const forge = services.forge;
+    mover = createStorageMover({
+      home: services.home,
+      configFile: services.configFile,
+      exec: services.exec ?? createContainerExec(),
+      ...(forge
+        ? {
+            forge: {
+              running: async () => (await forge.rows()).forge.state === 'running',
+              stop: () => forge.stop(),
+              start: () => forge.start(),
+            },
+          }
+        : {}),
+      ...(services.mirrorsIdle ? { mirrorsIdle: services.mirrorsIdle } : {}),
+    });
+    movers.set(services, mover);
+  }
+  return mover;
+}
+
 /** Theme J's rows: per category, and why mirrors are paused. A failed read leaves them out, never the dashboard. */
 async function storageRows(services: ForgeHostServices): Promise<Pick<ForgeHostStatus['storage'], 'categories' | 'paused'>> {
   try {
     const state = await (services.storage ?? createStorageGuard({ home: services.home })).state();
     const paused = storagePausedReason(state);
-    return { categories: await storageCategoryStatuses(state, { sizeOf: directoryBytes }), ...(paused ? { paused } : {}) };
+    const usage = usageFor(services);
+    let rows = await storageCategoryStatuses(state, { sizeOf: directoryBytes });
+    // Growth (J.5): one sample per category at most every six hours, compared with the oldest of the last week.
+    const growth = await usage.observe(Object.fromEntries(rows.map((r) => [r.category, r.online ? r.bytes : null]))).catch(() => null);
+    if (growth) rows = rows.map((r) => ({ ...r, growthBytes: growth[r.category] }));
+    return { categories: rows, ...(paused ? { paused } : {}) };
   } catch {
     return {};
   }
@@ -393,6 +439,13 @@ async function dispatch(services: ForgeHostServices, ctx: FeatureMainContext, re
     case 'storageInspect':
       if (!isAbsolute(req.path)) return fail('Choose an absolute folder.');
       return ok(await inspectStorageVolume(req.path, { exec: services.exec ?? createContainerExec(), ...(req.category ? { category: req.category } : {}) }));
+    case 'storageMovePlan':
+      return ok(await moverFor(services).plan(req.root));
+    case 'storageMove':
+      return ok(await moverFor(services).move(req.root));
+    case 'storageMoveClear':
+      await moverFor(services).clear();
+      return ok(undefined);
     case 'drillRun':
       return services.drill ? ok({ results: await services.drill.run() }) : fail('The restore drill is not available in this app.');
     case 'restoreMirror':

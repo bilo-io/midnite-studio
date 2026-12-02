@@ -131,6 +131,8 @@ export function createMirrorHost(deps: MirrorHostDeps) {
     /** A changed config: due repos now, timer re-armed; nothing before `start()`. Reports errors, never throws. */
     reschedule: (): Promise<void> => scheduler.reschedule().catch((error) => warn(`mirror scheduler: ${error instanceof Error ? error.message : String(error)}`)),
     runNow: scheduler.runNow,
+    /** Theme J.4: a storage move waits for the run in flight. */
+    idle: scheduler.idle,
   };
 }
 

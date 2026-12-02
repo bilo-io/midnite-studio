@@ -27,7 +27,7 @@ const DRILL_COPY: Record<ForgeHostDrillCadence, { label: string; detail: string 
  * forge now.
  */
 export function ForgejoSettingsView() {
-  const { data, error, loading } = useForgeHostRead(readSettings);
+  const { data, error, loading, reload } = useForgeHostRead(readSettings);
   const [draft, setDraft] = useState<ForgeHostSettings | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -156,7 +156,7 @@ export function ForgejoSettingsView() {
           ))}
         </fieldset>
       ) : null}
-      {draft ? <StorageSettingsSection draft={draft} saving={saving} onSave={saveAll} /> : null}
+      {draft ? <StorageSettingsSection draft={draft} saving={saving} onSave={saveAll} onMoved={reload} /> : null}
     </div>
   );
 }

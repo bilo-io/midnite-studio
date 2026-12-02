@@ -138,6 +138,11 @@ const BLAST_RADIUS_COPY = {
     consequence: 'will be cancelled — running ones stop mid-step, queued ones never start.',
     noEffect: 'No job is running or queued.',
   },
+  storageMove: {
+    subject: (n: number) => `${n} file${n === 1 ? '' : 's'}`,
+    consequence: 'will be copied to the new drive and checked; the old copy stays until you delete it.',
+    noEffect: 'Nothing is stored yet; only the root changes.',
+  },
 } as const satisfies Record<BlastRadiusKind, { subject: (n: number) => string; consequence: string; noEffect: string }>;
 
 export type { ConfirmRequest } from '@midnite/studio-frame';
