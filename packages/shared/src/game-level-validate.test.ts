@@ -100,6 +100,43 @@ describe('gameplay rules (Phase 142 F)', () => {
   });
 });
 
+describe('gameplay rules edge cases (review)', () => {
+  const p = (name: string, type: string, value: unknown) => ({ name, type, value });
+  const gctx = { entityTypes: ['spawn', 'exit', 'trigger'], modelAssets: null };
+
+  it('a negative link id is one finding at most, and a string target says to relink', () => {
+    const neg = validateLevel(level([obj(1, 'spawn'), obj(2, 'trigger', 10, 10, [p('target', 'object', -1)])]), gctx).map((i) => i.rule);
+    expect(neg.filter((r) => r.startsWith('level/dangling') || r === 'level/field-type')).toEqual(['level/field-type']);
+    const str = validateLevel(level([obj(1, 'spawn'), obj(2, 'trigger', 10, 10, [p('target', 'string', 'door1')])]), gctx);
+    expect(str.find((i) => i.rule === 'level/field-type')!.message).toContain('is a name, not a link; relink it');
+  });
+
+  it('an isometric map reads object pixels in tileheight units on both axes', () => {
+    const data = new Array(80).fill(0);
+    for (let y = 0; y < 8; y++) data[y * 10 + 3] = y === 7 ? 0 : 1;
+    const iso = {
+      ...level([]),
+      orientation: 'isometric', width: 10, height: 8, tilewidth: 64, tileheight: 32,
+      layers: [
+        { id: 1, type: 'objectgroup', name: 'Objects', objects: [obj(1, 'spawn', 144, 48), obj(2, 'exit', 272, 176)] },
+        { id: 2, type: 'tilelayer', name: 'collision', width: 10, height: 8, data },
+      ],
+    };
+    expect(validateLevel(iso, gctx).map((i) => i.rule)).toEqual([]);
+  });
+
+  it('a collision layer shorter than the map leaves the uncovered rows empty, not blocked', () => {
+    const short = {
+      ...level([]),
+      layers: [
+        { id: 1, type: 'objectgroup', name: 'Objects', objects: [obj(1, 'spawn', 15, 15), obj(2, 'exit', 15, 250)] },
+        { id: 2, type: 'tilelayer', name: 'collision', width: 10, height: 5, data: new Array(50).fill(0) },
+      ],
+    };
+    expect(validateLevel(short, gctx).map((i) => i.rule)).toEqual([]);
+  });
+});
+
 describe('gameplay rules on the starters', () => {
   it('F1 fire on none of the shipped starter levels', async () => {
     const { readdirSync, readFileSync, existsSync } = await import('node:fs');

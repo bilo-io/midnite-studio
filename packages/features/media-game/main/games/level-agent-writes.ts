@@ -4,9 +4,11 @@ import {
   applyLevelOps,
   failure,
   levelEntityTypes,
+  levelValidateContext,
   ok,
   validateLevel,
   type GameEntityWriteOutput,
+  type GameManifest,
   type GamePrefab,
   type GitOpResult,
   type LevelIssue,
@@ -26,6 +28,8 @@ export type LevelAgentWriteDeps = {
   levelEditor: Pick<LevelEditorBridge, 'request'>;
   /** The game's model asset names, or `null` when its manifest cannot say (the model-missing rule is skipped). */
   modelAssets: (gameId: string) => Promise<readonly string[] | null>;
+  /** The game's manifest (typed entity schemas, perspective) for the gameplay rules; absent means the defaults. */
+  manifest?: (gameId: string) => Promise<Pick<GameManifest, 'entityTypes' | 'perspective'> | null>;
   /** One prefab file by name (Phase 139 Theme I), `null` when it is missing or invalid; needed for `place-prefab` ops. */
   prefab?: (gameId: string, name: string) => Promise<GamePrefab | null>;
   /**
@@ -64,9 +68,11 @@ const joinErrors = (errors: readonly { index: number; op: string; message: strin
 
 async function issuesFor(deps: LevelAgentWriteDeps, gameId: string, level: unknown): Promise<LevelIssue[]> {
   const modelAssets = await deps.modelAssets(gameId).catch(() => null);
-  return validateLevel(level, { entityTypes: levelEntityTypes(level), modelAssets })
-    .filter((issue) => issue.severity !== 'info')
-    .slice(0, 50);
+  const manifest = deps.manifest ? await deps.manifest(gameId).catch(() => null) : null;
+  const all = validateLevel(level, levelValidateContext(manifest, level, modelAssets, levelEntityTypes(level))).filter((issue) => issue.severity !== 'info');
+  // The cap must not push out the rules a player trips over first: keep every no-spawn, then fill by sorted order.
+  const first = all.filter((i) => i.rule === 'level/no-spawn');
+  return [...first, ...all.filter((i) => i.rule !== 'level/no-spawn')].slice(0, 50);
 }
 
 /** The prefab files the batch's `place-prefab` ops name; a missing one is left out so the op reports it by name. */

@@ -22,7 +22,7 @@ export function collisionGridOf(level: GameLevel): ReachGrid | null {
   if (!layer || !Array.isArray(layer.data)) return null;
   const width = Math.floor(Number(layer.width ?? level.width)) || 0;
   if (width <= 0) return null;
-  const height = Math.ceil(layer.data.length / width);
+  const height = Math.max(Math.ceil(layer.data.length / width), Math.floor(level.height) || 0);
   const solid = new Uint8Array(width * height);
   layer.data.forEach((gid, i) => {
     solid[i] = gid ? 1 : 0;

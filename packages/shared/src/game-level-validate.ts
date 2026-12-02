@@ -1,5 +1,6 @@
-import { GAME_ENTITY_DEFAULT_SCHEMAS, type GameEntityField, type GameEntityType } from './game-entity-types';
+import { entityTypesFor, GAME_ENTITY_DEFAULT_SCHEMAS, type GameEntityField, type GameEntityType } from './game-entity-types';
 import { GAME_LEVEL_PROPS, levelProperties, parseGameLevel, type GameLevel } from './game-level';
+import type { GameManifest } from './media-game';
 import { collisionGridOf, exitReachable, REACH_DEFAULT_JUMP_TILES, type ReachMovement } from './game-level-reach';
 
 /**
@@ -42,7 +43,11 @@ type Obj = { id: number; x: number; y: number; width?: number; height?: number; 
 
 type Placed = { object: Obj; layerId: number; type: string };
 
+const PLACED = new WeakMap<GameLevel, Placed[]>();
+
 function placed(level: GameLevel): Placed[] {
+  const cached = PLACED.get(level);
+  if (cached) return cached;
   const out: Placed[] = [];
   level.layers.forEach((layer, i) => {
     if (layer.type !== 'objectgroup') return;
@@ -52,6 +57,7 @@ function placed(level: GameLevel): Placed[] {
       out.push({ object, layerId: typeof (layer as { id?: unknown }).id === 'number' ? (layer as unknown as { id: number }).id : i + 1, type });
     }
   });
+  PLACED.set(level, out);
   return out;
 }
 
@@ -126,7 +132,6 @@ const CORE_RULES: readonly LevelRule[] = [
   },
 ];
 
-
 const BY_ID = (ps: readonly Placed[]): Map<number, Placed> => new Map(ps.map((p) => [p.object.id, p]));
 
 /** The schema for a placed object's type, within the level's dimension; an undeclared type has none (it is untyped, not wrong). */
@@ -159,6 +164,7 @@ function fieldMisfit(field: GameEntityField, value: unknown): string | null {
     case 'asset':
       return typeof value === 'string' ? null : 'is not an asset name';
     case 'link':
+      if (typeof value === 'string') return 'is a name, not a link; relink it';
       return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? null : 'is not an object id';
   }
 }
@@ -170,7 +176,7 @@ function linksOf(p: Placed, schema: GameEntityType | undefined): Array<[string, 
   const names = new Set<string>(schema?.fields.filter((f) => f.kind === 'link').map((f) => f.name) ?? []);
   for (const prop of p.object.properties ?? []) if ((prop as { type?: unknown }).type === 'object') names.add(prop.name);
   const props = levelProperties(p.object);
-  return [...names].flatMap((n): Array<[string, number]> => (typeof props[n] === 'number' && props[n] !== 0 ? [[n, props[n] as number]] : []));
+  return [...names].flatMap((n): Array<[string, number]> => (typeof props[n] === 'number' && props[n] > 0 ? [[n, props[n] as number]] : []));
 }
 
 const GAMEPLAY_RULES: readonly LevelRule[] = [
@@ -217,7 +223,7 @@ const GAMEPLAY_RULES: readonly LevelRule[] = [
         return (schema?.fields ?? []).flatMap((f): LevelIssue[] => {
           if (f.kind !== 'link' || !f.targetTypes?.length) return [];
           const to = levelProperties(p.object)[f.name];
-          const target = typeof to === 'number' && to !== 0 ? ids.get(to) : undefined;
+          const target = typeof to === 'number' && to > 0 ? ids.get(to) : undefined;
           if (!target || f.targetTypes.includes(target.type)) return [];
           return [{ rule: 'level/link-target-type', severity: 'warning', message: `${label(p)} field "${f.name}" links to ${label(target)}; expected ${f.targetTypes.join(' or ')}.`, objectId: p.object.id, layerId: p.layerId }];
         });
@@ -235,7 +241,10 @@ const GAMEPLAY_RULES: readonly LevelRule[] = [
       if (!spawn || exits.length === 0 || !grid) return [];
       const jump = levelProperties(level)['midnite.jumpTiles'];
       const centre = (p: Placed) => ({ x: p.object.x + (p.object.width ?? 0) / 2, y: p.object.y + (p.object.height ?? 0) / 2 });
-      const result = exitReachable(grid, { w: level.tilewidth, h: level.tileheight }, centre(spawn), exits.map(centre), {
+      if (level.orientation !== 'orthogonal' && level.orientation !== 'isometric') return [];
+      // Tiled isometric object coordinates are in tileheight units on both axes (the kit's isometric base does the same).
+      const tw = level.orientation === 'isometric' ? level.tileheight : level.tilewidth;
+      const result = exitReachable(grid, { w: tw, h: level.tileheight }, centre(spawn), exits.map(centre), {
         movement: ctx.movement ?? 'top-down',
         jumpTiles: typeof jump === 'number' && jump >= 0 ? jump : REACH_DEFAULT_JUMP_TILES,
       });
@@ -268,4 +277,20 @@ export function validateLevel(level: unknown, ctx: LevelValidateContext): LevelI
         cmp(a.layerId ?? -1, b.layerId ?? -1),
     )
     .slice(0, LEVEL_ISSUES_MAX);
+}
+
+/** The validator context a game's manifest implies: its typed entity schemas and how a 2D player moves. */
+export function levelValidateContext(
+  manifest: Pick<GameManifest, 'entityTypes' | 'perspective'> | null | undefined,
+  level: unknown,
+  modelAssets: readonly string[] | null,
+  entityTypes: readonly string[],
+): LevelValidateContext {
+  const dim = parseGameLevel(level);
+  return {
+    entityTypes,
+    modelAssets,
+    schemas: entityTypesFor(manifest, dim.ok ? dim.dimension : '2d'),
+    movement: manifest?.perspective === 'platformer' ? 'platformer' : 'top-down',
+  };
 }
