@@ -399,3 +399,30 @@ describe('every tool in 3D (Phase 137 Theme G)', () => {
     expect(rayHitsItem([1.5, 5, 0], [0, -1, 0], item)).toBe(false);
   });
 });
+
+describe('floors (Phase 144 G)', () => {
+  const upstairs = () => {
+    const { s, layerId } = withProps();
+    const layers = s.level.layers.map((l) => (l.id === layerId ? { ...l, properties: [{ name: 'midnite.floor', type: 'int', value: 2 }, { name: 'midnite.floorHeight', type: 'float', value: 4 }] } : l));
+    return { s: { ...s, level: { ...s.level, layers } }, layerId };
+  };
+
+  it('a level with no floor tags places items exactly as before (no floorOffset)', () => {
+    const { s } = withProps();
+    for (const item of levelWorldItems(s.level)) {
+      expect(item.floorOffset).toBeUndefined();
+      expect(item.position[1]).toBe(item.grounded ? 0 : item.position[1]);
+    }
+  });
+
+  it('lifts a grounded item by floor × floorHeight and writes elevation back without the offset', () => {
+    const { s, layerId } = upstairs();
+    const item = levelWorldItems(s.level).find((i) => i.kind === 'box')!;
+    expect(item.floorOffset).toBe(8);
+    expect(item.position[1]).toBe(8);
+    const next = gizmoEdit(s, { layerId, objectId: item.sel.objectId }, { elevation: 9.5 });
+    const o = findObject(next.level, item.sel)!;
+    expect(o.properties?.find((p) => p.name === 'elevation')?.value).toBe(1.5);
+    expect(levelWorldItems(next.level).find((i) => i.sel.objectId === item.sel.objectId)!.position[1]).toBe(9.5);
+  });
+});
