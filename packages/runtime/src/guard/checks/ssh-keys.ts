@@ -2,6 +2,11 @@ import type { SecurityFinding } from '@midnite/studio-shared';
 
 import { createGuardFinding, type GuardCheck } from '../check';
 
+/** A path as one shell word: bare when it is plainly safe, else single-quoted. */
+export function shellQuote(word: string): string {
+  return /^[A-Za-z0-9_./~-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`;
+}
+
 export const SSH_KEYS_CHECK_ID = 'ssh-keys';
 
 export interface SshKeyFile {
@@ -84,6 +89,7 @@ export const sshKeysCheck: GuardCheck = {
             title: `Private key ${f.path} has no passphrase`,
             detail: `Anyone who copies the file can use it. Add one: ssh-keygen -p -f ${f.path}`,
             evidence: [{ kind: 'path', path: f.path }, { kind: 'command', command: 'ssh-keygen', args: ['-p', '-f', f.path] }],
+            remediation: [{ id: 'copy-fix-command', command: `ssh-keygen -p -f ${shellQuote(f.path)}` }],
           }),
         );
       }

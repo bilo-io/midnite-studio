@@ -316,8 +316,6 @@ export const REMEDIATION_PENDING: Readonly<Partial<Record<RemediationActionId, {
     reason: 'Pinning an override is not run from the app yet; the finding names the version to pin. Update runs on a branch from the Guard tab.',
     dependsOn: 'Phase 122 Theme G follow-up',
   },
-  'move-to-vault': { reason: 'Move the secret into the vault by hand until the import path is wired to Guard.', dependsOn: 'Phase 118 import path' },
-  'redact-line': { reason: 'Edit the file to remove the line until Guard can rewrite it.', dependsOn: 'Phase 122 Theme G follow-up' },
   rotate: { reason: 'Rotate the credential at its provider until Guard can open the page.', dependsOn: 'Phase 122 Theme G follow-up' },
   'open-tab': { reason: 'Open the site from the Browser until Guard can open the tab.', dependsOn: 'Phase 122 Theme G follow-up' },
   'close-tab': { reason: 'Close the tab in the Browser until Guard can close it.', dependsOn: 'Phase 122 Theme G follow-up' },

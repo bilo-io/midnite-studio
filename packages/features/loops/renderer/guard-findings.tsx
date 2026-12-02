@@ -227,7 +227,7 @@ function FindingRow({
           ) : null}
           <div className="flex flex-wrap gap-1">
             {finding.remediation.map((a, i) => (
-              <button key={i} type="button" onClick={() => void run(a)} className="rounded border border-border px-1.5 py-0.5 hover:text-foreground">
+              <button key={i} type="button" title={a.description} onClick={() => void run(a)} className="rounded border border-border px-1.5 py-0.5 hover:text-foreground">
                 {REMEDIATION_ACTION_LABEL[a.id]}
               </button>
             ))}

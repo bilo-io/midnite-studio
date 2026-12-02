@@ -71,6 +71,28 @@ export const accountCredentials = {
 };
 
 /**
+ * Guard Theme D's `move-to-vault`: a free-named `secrets` entry (`guard.<name>.L<line>`, never a `SecretKey`, so
+ * no channel can ask for it back). Available only with a working keychain: a session-held write would forget a
+ * secret the file no longer keeps. `put` refuses an existing name and reads the value back before it reports
+ * success; neither it nor its errors ever carry the value.
+ */
+export const guardSecretStore = {
+  available: (): boolean => vault?.isAvailable() ?? false,
+  has: async (name: string): Promise<boolean> => (vault ? (await vault.getEntry(name)) !== null : false),
+  put: async (name: string, value: string): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const v = vault;
+    if (!v || !v.isAvailable()) return { ok: false, error: 'the vault has no keychain to keep it' };
+    try {
+      if ((await v.getEntry(name)) !== null) return { ok: false, error: `an entry named ${name} already exists` };
+      await v.setEntry(name, value);
+      return (await v.getEntry(name)) === value ? { ok: true } : { ok: false, error: 'the value did not read back' };
+    } catch {
+      return { ok: false, error: 'the vault write failed' };
+    }
+  },
+};
+
+/**
  * Exposed for `ollama-handlers.ts` (the cloud catalogue fetch) and
  * `pty-service.ts`'s `useOllamaKey` marker resolution (Phase 96 Theme F) —
  * the key never crosses back to the renderer either way.

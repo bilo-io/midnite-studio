@@ -110,36 +110,25 @@ export function isHighEntropySecret(token: string): boolean {
   return shannonEntropy(token) >= 3.8;
 }
 
-/**
- * Scans a single line of text for secrets:
- * 1. Live vault secrets (literal matches of length >= 12)
- * 2. SECRET_PATTERNS from redact.ts (known token shapes)
- * 3. High-entropy candidate tokens (runs of base64/hex characters >= 20)
- */
-export function scanLine(
-  line: string,
-  lineNumber: number,
-  options?: ScanSecretsOptions,
-): SecretFinding[] {
-  const findings: SecretFinding[] = [];
-  const matchedSpans: [number, number][] = [];
+/** Where one secret sits on a line: `[start, end)` as string offsets, and the pattern kind. Never the value. */
+export interface SecretSpan {
+  start: number;
+  end: number;
+  pattern: string;
+}
 
-  const addFinding = (pattern: string, raw: string, col: number) => {
-    // Avoid duplicate overlapping findings for the same span
-    const start = col - 1;
-    const end = start + raw.length;
-    for (const [s, e] of matchedSpans) {
-      if ((start >= s && start < e) || (end > s && end <= e)) return;
+/**
+ * The secrets on one line as spans, in the order {@link scanLine} reports them (vault values, then known shapes,
+ * then high-entropy tokens; an overlapping later hit is dropped). What an edit that blanks the secret needs.
+ */
+export function scanLineSpans(line: string, options?: Pick<ScanSecretsOptions, 'extraSecrets'>): SecretSpan[] {
+  const spans: SecretSpan[] = [];
+  const add = (pattern: string, start: number, length: number) => {
+    const end = start + length;
+    for (const s of spans) {
+      if ((start >= s.start && start < s.end) || (end > s.start && end <= s.end)) return;
     }
-    matchedSpans.push([start, end]);
-    findings.push({
-      file: options?.file,
-      line: lineNumber,
-      column: col,
-      pattern,
-      masked: maskSecret(raw),
-      commit: options?.commit,
-    });
+    spans.push({ start, end, pattern });
   };
 
   // 1. Live vault values (literal match)
@@ -151,7 +140,7 @@ export function scanLine(
     for (const secret of sortedSecrets) {
       let idx = line.indexOf(secret);
       while (idx !== -1) {
-        addFinding('vault-secret', secret, idx + 1);
+        add('vault-secret', idx, secret.length);
         idx = line.indexOf(secret, idx + secret.length);
       }
     }
@@ -164,7 +153,7 @@ export function scanLine(
     while ((match = rx.exec(line)) !== null) {
       const matchedText = match[0];
       if (!matchedText) break;
-      addFinding(classifySecret(matchedText), matchedText, match.index + 1);
+      add(classifySecret(matchedText), match.index, matchedText.length);
       if (!rx.global) break;
     }
   }
@@ -175,11 +164,32 @@ export function scanLine(
   while ((candidateMatch = candidateRx.exec(line)) !== null) {
     const candidate = candidateMatch[0];
     if (isHighEntropySecret(candidate)) {
-      addFinding('high-entropy', candidate, candidateMatch.index + 1);
+      add('high-entropy', candidateMatch.index, candidate.length);
     }
   }
 
-  return findings;
+  return spans;
+}
+
+/**
+ * Scans a single line of text for secrets:
+ * 1. Live vault secrets (literal matches of length >= 12)
+ * 2. SECRET_PATTERNS from redact.ts (known token shapes)
+ * 3. High-entropy candidate tokens (runs of base64/hex characters >= 20)
+ */
+export function scanLine(
+  line: string,
+  lineNumber: number,
+  options?: ScanSecretsOptions,
+): SecretFinding[] {
+  return scanLineSpans(line, options).map((span) => ({
+    file: options?.file,
+    line: lineNumber,
+    column: span.start + 1,
+    pattern: span.pattern,
+    masked: maskSecret(line.slice(span.start, span.end)),
+    commit: options?.commit,
+  }));
 }
 
 /**

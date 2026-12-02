@@ -18,7 +18,7 @@ import {
   type FindingsLedger,
 } from '@midnite/studio-runtime';
 import { EVENT_CHANNELS } from '@midnite/studio-shared';
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, clipboard, shell } from 'electron';
 
 import { agentAuditTrail } from '../agent-audit';
 import { createFullDiskAccessProbe } from '../full-disk-access';
@@ -31,6 +31,7 @@ import { liveAgentSessions, listTerminals } from '../terminal-service';
 import { revokeMcpServer } from '../mcp-trust-wiring';
 import { probeBinary } from '../system-health';
 import { currentSettings, settingsSynced } from '../settings-mirror';
+import { guardSecretStore } from './secrets-handlers';
 import { agentPtyOutputSource, agentSessionPids } from './vanguard-sensor-wiring';
 import { handle, handleBare, handleSend } from './handle';
 
@@ -199,6 +200,13 @@ export async function startVanguardSensors(userData: string): Promise<void> {
           return false;
         }
       },
+      // Guard Theme D: a fix command goes on the clipboard and nothing runs it; a moved secret goes into the vault's
+      // `secrets` namespace before its file is touched.
+      copyText: async (text) => {
+        clipboard.writeText(text);
+        return true;
+      },
+      secretStore: guardSecretStore,
     },
     log: (level, message) =>
       defaultLogger[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'info'](message),

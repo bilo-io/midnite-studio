@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { macConfigCheck, parseFileVault, parseGatekeeper, parseSecurityUpdates, parseSip } from './mac-config';
 import { isWildcardAddress, macPortsCheck, parseLsofListeners, type ListeningPort } from './mac-ports';
 import { secretsOutsideVaultCheck } from './secrets-outside-vault';
-import { parseAuthorizedKeys, sshKeysCheck } from './ssh-keys';
+import { parseAuthorizedKeys, shellQuote, sshKeysCheck } from './ssh-keys';
 
 const LSOF = ['p100', 'cnode', 'n*:5173', 'p200', 'cmystery', 'n*:9999', 'n127.0.0.1:9998', 'p300', 'cControlCenter', 'n*:7000', 'p400', 'cdevtool', 'n[::]:4444'].join('\n');
 
@@ -52,7 +52,7 @@ describe('configuration', () => {
       ['mac-config:remoteLogin', 'medium'],
     ]);
     const pane = (macConfigCheck.run({ macConfig: { firewall: 'off', gatekeeper: 'off' } }) as { remediation: unknown[] }[]).map((x) => x.remediation);
-    expect(pane).toEqual([[{ id: 'open-system-settings', pane: 'Network > Firewall' }], []]);
+    expect(pane).toEqual([[{ id: 'open-system-settings', pane: 'Network > Firewall' }], [{ id: 'copy-fix-command', command: 'sudo spctl --global-enable' }]]);
     expect(macConfigCheck.run({ macConfig: { fileVault: 'on', firewall: 'on', gatekeeper: 'on', sip: 'on', remoteLogin: 'off', screenSharing: 'off', pendingSecurityUpdates: 'off', autoUpdates: 'on' } })).toEqual([]);
   });
 });
@@ -77,6 +77,12 @@ describe('keys', () => {
       ['ssh-keys:gnupg:/h/.gnupg', 'medium'],
     ]);
     expect(f[0]!.remediation[0]!.id).toBe('chmod-600');
+    expect(f[1]!.remediation).toEqual([{ id: 'copy-fix-command', command: 'ssh-keygen -p -f /h/.ssh/id_b' }]);
+  });
+
+  it('quotes a path that is not one plain shell word', () => {
+    expect(shellQuote('/h/.ssh/id_b')).toBe('/h/.ssh/id_b');
+    expect(shellQuote("/h/my keys/it's")).toBe(`'/h/my keys/it'\\''s'`);
   });
 
   it('lists authorized_keys options without the key material', () => {
@@ -100,6 +106,23 @@ describe('secrets outside the vault', () => {
     expect(f).toHaveLength(1);
     expect(f[0]!.severity).toBe('high');
     expect(f[0]!.detail).toContain('2, 5');
+  });
+
+  it('offers move-to-vault and redact-line for the first line, with the scanned hash as evidence', () => {
+    const f = secretsOutsideVaultCheck.run({
+      dotfileSecrets: [
+        { file: '/h/.npmrc', line: 2, pattern: 'npm token', sha256: 'abc' },
+        { file: '/h/.npmrc', line: 5, pattern: 'npm token', sha256: 'abc' },
+      ],
+    }) as { evidence: unknown[]; remediation: unknown[] }[];
+    expect(f[0]!.evidence).toEqual([{ kind: 'path', path: '/h/.npmrc', hash: 'abc' }]);
+    expect(f[0]!.remediation).toEqual([
+      { id: 'move-to-vault', path: '/h/.npmrc', line: 2, description: 'Line 2' },
+      { id: 'redact-line', path: '/h/.npmrc', line: 2, description: 'Line 2' },
+    ]);
+    // Without a hash the edits could not prove the file unchanged, so none is offered.
+    const bare = secretsOutsideVaultCheck.run({ dotfileSecrets: [{ file: '/h/.npmrc', line: 2, pattern: 'npm token' }] }) as { remediation: unknown[] }[];
+    expect(bare[0]!.remediation).toEqual([]);
   });
 
   it('is clean when nothing matched', () => {

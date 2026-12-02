@@ -8,6 +8,7 @@ import {
   redactPaths,
   REMEDIATION_PENDING,
   REMEDIATION_UNCONFIRMED,
+  scanText,
   type ActionBlastRadius,
   type EvidenceItem,
   type FindingActionResult,
@@ -41,11 +42,20 @@ import {
 import type { QuarantineStore } from './response/quarantine';
 import { systemSettingsUrl } from './response/system-settings';
 import {
+  editSecretLine,
+  MOVED_MARK,
+  readSnapshot,
+  REDACTED_MARK,
+  replaceIfUnchanged,
+  vaultEntryName,
+} from './response/secret-line';
+import {
   checkFileTarget,
   checkFileUnchanged,
   expandHome,
   formatMode,
   formatSize,
+  recordedHash,
   STALE_SLACK_MS,
 } from './response/target';
 import type { SensorRunProcess } from './sensor-host';
@@ -107,6 +117,14 @@ export interface ResponseActionDeps {
    * the app has no shell to open it with: the action is then unavailable.
    */
   openSystemSettings?: (url: string) => Promise<boolean>;
+  /** Puts a fix command on the clipboard (Guard Theme D's `copy-fix-command`); runs nothing. Absent: unavailable. */
+  copyText?: (text: string) => Promise<boolean>;
+  /**
+   * The vault's `secrets` namespace, for `move-to-vault` (Guard Theme D). Absent, or not `available()` (no working
+   * keychain, so a write would last only the session), and the action is unavailable: a secret is never taken out
+   * of a file into a store that forgets it.
+   */
+  secretStore?: GuardSecretStore;
   /** The app's userData; Guard's package fixes make their temporary worktrees beneath it. Absent: those two actions are unavailable. */
   userData?: string;
   /** The issue form's App dropdown value. */
@@ -116,6 +134,16 @@ export interface ResponseActionDeps {
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   killGraceMs?: number;
+}
+
+/** Where `move-to-vault` puts a secret. The value goes in and never comes back out through this seam. */
+export interface GuardSecretStore {
+  /** Whether a write persists (a keychain is available). */
+  available(): boolean;
+  /** Whether an entry of this name exists already; a moved secret never overwrites one. */
+  has(name: string): Promise<boolean>;
+  /** Stores the value; resolves ok only once it is persisted and reads back equal. Never logs the value. */
+  put(name: string, value: string): Promise<{ ok: true } | { ok: false; error: string }>;
 }
 
 type Run = () => Promise<
@@ -251,6 +279,14 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
     }
     if (!deps.openSystemSettings) {
       out['open-system-settings'] = { reason: 'Open System Settings yourself; the pane is named in the finding.' };
+    }
+    if (!deps.copyText) {
+      out['copy-fix-command'] = { reason: 'Copy the command from the finding’s evidence and run it yourself.' };
+    }
+    if (!deps.secretStore?.available()) {
+      out['move-to-vault'] = {
+        reason: 'The vault cannot keep the secret on this Mac (no keychain, or the vault is not set up), so it stays in the file. Redact the line and store the value somewhere safe yourself.',
+      };
     }
     return out;
   };
@@ -571,6 +607,105 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
     };
   };
 
+  // --- copy-fix-command (Guard Theme D) ----------------------------------------------------------------
+  const copyFix = (action: Extract<RemediationAction, { id: 'copy-fix-command' }>): Plan => {
+    const copy = deps.copyText;
+    if (!copy) return { kind: 'unavailable', unavailable: unavailable()['copy-fix-command']! };
+    return {
+      kind: 'ready',
+      radius: radius('copy-fix-command', {
+        title: 'Copy the fix command',
+        confirmLabel: 'Copy',
+        summary: 'Puts the command on the clipboard. Midnite runs nothing: you paste it into a terminal yourself.',
+      }),
+      run: async () =>
+        (await copy(action.command).catch(() => false))
+          ? { ok: true, detail: 'Copied. Run it in a terminal yourself.' }
+          : { ok: false, error: 'The clipboard could not be written.' },
+    };
+  };
+
+  // --- redact-line / move-to-vault (Guard Theme D) -----------------------------------------------------
+  const MAX_NAME_TRIES = 20;
+  const secretLine = async (
+    finding: SecurityFinding,
+    action: Extract<RemediationAction, { id: 'redact-line' | 'move-to-vault' }>,
+  ): Promise<Plan> => {
+    const moving = action.id === 'move-to-vault';
+    const store = deps.secretStore;
+    if (moving && !store?.available()) return { kind: 'unavailable', unavailable: unavailable()['move-to-vault']! };
+    if (action.line === undefined) return { kind: 'refused', error: 'The finding does not name a line, so nothing is edited.' };
+    const target = await checkFileTarget(action.path, reach());
+    if (!target.ok) return { kind: 'refused', error: target.error };
+    if (recordedHash(finding, target.path, home) === null) {
+      return { kind: 'refused', error: `The finding recorded no hash of ${target.path}, so Guard cannot tell it is unchanged; sweep again first.` };
+    }
+    const same = await checkFileUnchanged(finding, target, home);
+    if (!same.ok) return { kind: 'refused', error: same.error };
+    if (target.stat.nlink > 1) {
+      return { kind: 'refused', error: `${target.path} has other hard links; rewriting one name would leave the secret under the others.` };
+    }
+    const snap = await readSnapshot(target.path);
+    if (!snap || snap.sha256 !== same.sha256) {
+      return { kind: 'refused', error: `${target.path} changed while it was being read, or is too large to edit; sweep again first.` };
+    }
+    const edit = editSecretLine(snap.bytes, action.line, moving ? MOVED_MARK : REDACTED_MARK);
+    if (!edit) return { kind: 'refused', error: `Line ${action.line} of ${target.path} no longer holds a secret Guard recognises.` };
+    if (moving && edit.secret === null) {
+      return { kind: 'refused', error: `Line ${action.line} holds ${edit.patterns.length} secrets; redact the line instead and store each one yourself.` };
+    }
+    let name: string | null = null;
+    if (moving) {
+      const base = vaultEntryName(target.path, edit);
+      for (let i = 1; i <= MAX_NAME_TRIES && name === null; i++) {
+        const candidate = i === 1 ? base : `${base}.${i}`;
+        if (!(await store!.has(candidate))) name = candidate;
+      }
+      if (name === null) return { kind: 'refused', error: `The vault already has entries named ${base}; nothing was moved.` };
+    }
+    const kinds = edit.patterns.join(', ');
+    const mark = moving ? MOVED_MARK : REDACTED_MARK;
+    return {
+      kind: 'ready',
+      radius: radius(action.id, moving
+        ? {
+            title: 'Move the secret into the vault?',
+            confirmLabel: 'Move to vault',
+            summary: `Stores the ${kinds} from line ${action.line} in the vault as “${name}”, then replaces it in the file with ${mark}. The file changes only after the vault holds the value; nothing else in the file changes.`,
+            moves: [`the ${kinds} on line ${action.line} of ${target.path} into the vault as “${name}”`, `${target.path} line ${action.line}: the value becomes ${mark}`],
+            warnings: ['Whatever reads the value from this file stops finding it there. Point it at the vault, or rotate the credential and store the new one.'],
+          }
+        : {
+            title: `Redact line ${action.line}?`,
+            confirmLabel: `Redact line ${action.line}`,
+            summary: `Replaces the ${kinds} on line ${action.line} with ${mark}. Only that line changes, and the value is not kept anywhere, so rotate it if the file was ever shared.`,
+            moves: [`${target.path} line ${action.line}: the value becomes ${mark}`],
+            warnings: ['Whatever reads the value from this file stops finding it there.'],
+          }),
+      identity: `${snap.sha256}\n${snap.dev}:${snap.ino}\n${action.line}\n${name ?? ''}`,
+      run: async () => {
+        // The plan was built from these exact bytes; refuse if the file moved on since (re-checked again just before the rename).
+        const again = await readSnapshot(target.path);
+        if (!again || again.sha256 !== snap.sha256 || again.ino !== snap.ino || again.dev !== snap.dev) {
+          return { ok: false, error: `${target.path} changed since the preview; nothing was changed.` };
+        }
+        if (moving) {
+          const put = await store!.put(name!, edit.secret!).catch((): { ok: false; error: string } => ({ ok: false, error: 'the write failed' }));
+          if (!put.ok) return { ok: false, error: `The vault did not take the value (${put.error}); the file was not changed.` };
+        }
+        const replaced = await replaceIfUnchanged(target.path, snap, edit.next);
+        if (!replaced.ok) {
+          return { ok: false, error: moving ? `${replaced.error} The value is in the vault as “${name}”, and the file still holds it.` : replaced.error };
+        }
+        const left = scanText(edit.next.toString('utf8')).filter((f) => edit.patterns.includes(f.pattern)).length;
+        const detail = moving ? `Moved the ${kinds} on line ${action.line} into the vault as “${name}”.` : `Redacted line ${action.line} of ${target.path}.`;
+        return left === 0
+          ? { ok: true, detail, status: resolvedBy(action.id) }
+          : { ok: true, detail: `${detail} ${left} more line${left === 1 ? '' : 's'} in the file still hold one; the next sweep offers them.` };
+      },
+    };
+  };
+
   // --- revoke-mcp-server -------------------------------------------------------------------------------
   const revokeMcp = (action: Extract<RemediationAction, { id: 'revoke-mcp-server' }>, finding: SecurityFinding): Plan => {
     const revoke = deps.revokeMcpServer;
@@ -671,10 +806,12 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
           return packageFix(finding, action);
         case 'open-system-settings':
           return openSettings(action);
-        case 'pin-package':
         case 'copy-fix-command':
+          return copyFix(action);
         case 'move-to-vault':
         case 'redact-line':
+          return secretLine(finding, action);
+        case 'pin-package':
         case 'rotate':
         case 'open-tab':
         case 'close-tab':
