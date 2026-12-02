@@ -24,6 +24,7 @@ export const PAGE_ROLE_TITLE: Record<PageWindowRole, string> = {
   chats: 'Chats',
   councils: 'Councils',
   workflows: 'Graphs',
+  prompts: 'Prompt Lab',
   media: 'Media',
   models: 'Models',
   agents: 'Agents',

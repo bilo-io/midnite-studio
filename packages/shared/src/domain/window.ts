@@ -61,6 +61,7 @@ export const PAGE_WINDOW_ROLES = [
   'chats',
   'councils',
   'workflows',
+  'prompts',
   'media',
   'models',
   'agents',

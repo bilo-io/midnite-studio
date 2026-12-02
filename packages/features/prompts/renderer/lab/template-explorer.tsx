@@ -44,7 +44,7 @@ export function TemplateExplorer({
   ];
 
   return (
-    <nav aria-label="Prompt templates" className="flex min-h-0 flex-col gap-2 p-2">
+    <nav aria-label="Prompt templates" className="flex min-h-0 flex-1 flex-col gap-2 p-2">
       <ExplorerSearch value={query} onChange={setQuery} placeholder="Filter templates" ariaLabel="Filter templates" clearLabel="Clear filter" />
       <div className="min-h-0 flex-1 overflow-auto">
         {groups.map((group) => (

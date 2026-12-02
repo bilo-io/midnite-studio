@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LuBraces, LuCopy, LuFileDown, LuMessageSquarePlus, LuPanelRight, LuPlus, LuSquareTerminal } from 'react-icons/lu';
 
 import { EmptyState, EmptyStateButton, useFrameChrome, useToastStore } from '@midnite/studio-frame';
-import { checkPromptTemplateVariables, type PromptTemplateEntry, type PromptTemplateScope } from '@midnite/studio-shared';
+import { checkPromptTemplateVariables, type PageWindowRole, type PromptTemplateEntry, type PromptTemplateScope } from '@midnite/studio-shared';
 
 import { DEFAULT_CONTEXT_BUDGET } from '../context-collector';
 import { ContextDrawer } from './context-drawer';
@@ -46,6 +46,22 @@ const EMPTY_VALUES: Record<string, string> = {};
 const EMPTY_SETS: VariableSet[] = [];
 /** What the preview assembles while nothing is open: one stable object, so its effect does not re-run each render. */
 const NO_TEMPLATE = blankTemplate('none');
+
+/** The chrome's detach mark, like every Agents rail page: the Lab can open in a window of its own. */
+function PageDetachMark({ role }: { role: PageWindowRole }) {
+  const { PageDetachMark: Impl } = useFrameChrome();
+  return <Impl role={role} />;
+}
+
+/** The column heading over the explorer, carrying the detach mark. */
+function LabTitle() {
+  return (
+    <div className="flex items-center gap-2 px-3 pt-2 text-sm font-medium">
+      <PageDetachMark role="prompts" />
+      <span>Prompt Lab</span>
+    </div>
+  );
+}
 
 let localIds = 0;
 /** A key for a draft never saved, so its test values survive edits to its id. */
@@ -136,7 +152,8 @@ export function PromptsView() {
   if (!draft || !template) {
     return (
       <div className="flex h-full min-h-0" data-testid="prompts-view">
-        <div className="w-60 shrink-0 border-r border-border">
+        <div className="flex w-60 shrink-0 flex-col border-r border-border">
+          <LabTitle />
           <TemplateExplorer
             entries={entries}
             problems={library.data?.problems ?? []}
@@ -249,7 +266,8 @@ export function PromptsView() {
 
   return (
     <div className="flex h-full min-h-0" data-testid="prompts-view">
-      <div className="w-60 shrink-0 border-r border-border">
+      <div className="flex w-60 shrink-0 flex-col border-r border-border">
+          <LabTitle />
         <TemplateExplorer
           entries={entries}
           problems={library.data?.problems ?? []}
