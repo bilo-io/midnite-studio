@@ -153,6 +153,44 @@ describe('the renderer cannot name a target', () => {
   });
 });
 
+describe('open-system-settings (Phase 122 Theme D)', () => {
+  const withPane = (pane = 'Network > Firewall') =>
+    record({ category: 'config', remediation: [{ id: 'open-system-settings', pane }] });
+
+  it('is unavailable where the app has no shell to open it with', async () => {
+    const finding = await withPane();
+    const actions = createResponseActions(deps());
+    expect(actions.unavailable()).toHaveProperty('open-system-settings');
+    const result = await runAction(ledger, actions, finding.id, { id: 'open-system-settings', pane: 'Network > Firewall' });
+    expect(result).toMatchObject({ ok: true, value: { unavailable: { reason: expect.any(String) } } });
+  });
+
+  it('opens the pane’s URL behind the confirm', async () => {
+    const finding = await withPane();
+    const openSystemSettings = vi.fn(async () => true);
+    const actions = createResponseActions(deps({ openSystemSettings }));
+    expect(actions.unavailable()).not.toHaveProperty('open-system-settings');
+    const action = { id: 'open-system-settings', pane: 'Network > Firewall' } as const;
+    const preview = await previewAction(ledger, actions, finding.id, action);
+    expect(preview).toMatchObject({ ok: true, value: { actionId: 'open-system-settings', confirm: true } });
+    expect(openSystemSettings).not.toHaveBeenCalled();
+    const result = await runAction(ledger, actions, finding.id, action, digestOf(preview));
+    expect(result).toMatchObject({ ok: true, value: { actionId: 'open-system-settings' } });
+    expect(openSystemSettings).toHaveBeenCalledWith('x-apple.systempreferences:com.apple.Network-Settings.extension');
+  });
+
+  it('refuses a pane it has no URL for, and records an open that failed', async () => {
+    const openSystemSettings = vi.fn(async () => false);
+    const actions = createResponseActions(deps({ openSystemSettings }));
+    const odd = await withPane('Nowhere > Else');
+    expect(await runAction(ledger, actions, odd.id, { id: 'open-system-settings', pane: 'Nowhere > Else' })).toMatchObject({ ok: false });
+    const finding = await withPane();
+    const action = { id: 'open-system-settings', pane: 'Network > Firewall' } as const;
+    const preview = await previewAction(ledger, actions, finding.id, action);
+    expect(await runAction(ledger, actions, finding.id, action, digestOf(preview))).toMatchObject({ ok: false });
+  });
+});
+
 describe('revoke-mcp-server (Phase 121 Theme C)', () => {
   const withMcpFinding = () =>
     record({
