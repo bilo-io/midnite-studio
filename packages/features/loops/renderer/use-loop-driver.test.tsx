@@ -45,7 +45,7 @@ const event: LoopDriverIterationEvent = {
   agentId: 'claude',
   command: 'claude',
   extraArgs: ['--model', 'opus'],
-  model: 'opus',
+  model: 'opus-5',
   verifySuiteId: 'app::test',
 };
 
@@ -64,7 +64,7 @@ describe('useLoopDriverHost', () => {
       sessionId: 'session-2',
       composedPrompt: event.prompt,
       checkedModifierIds: ['routine'],
-      model: 'opus',
+      model: 'opus-5',
       repoId: 'repo-1',
       verifySuiteId: 'app::test',
     });
