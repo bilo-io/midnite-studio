@@ -39,6 +39,7 @@ import {
   type PackageFixAction,
 } from './response/package-fix';
 import type { QuarantineStore } from './response/quarantine';
+import { systemSettingsUrl } from './response/system-settings';
 import {
   checkFileTarget,
   checkFileUnchanged,
@@ -101,6 +102,11 @@ export interface ResponseActionDeps {
    * to how many entries it cleared. Absent where the app keeps no allowlist.
    */
   revokeMcpServer?: (serverName: string, repoId?: string) => Promise<number>;
+  /**
+   * Opens an `x-apple.systempreferences:` URL (Phase 122 Theme D); resolves false when it could not. Absent where
+   * the app has no shell to open it with: the action is then unavailable.
+   */
+  openSystemSettings?: (url: string) => Promise<boolean>;
   /** The app's userData; Guard's package fixes make their temporary worktrees beneath it. Absent: those two actions are unavailable. */
   userData?: string;
   /** The issue form's App dropdown value. */
@@ -242,6 +248,9 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
     }
     if (!deps.revokeMcpServer) {
       out['revoke-mcp-server'] = { reason: 'This app keeps no MCP allowlist, so there is nothing to revoke from.' };
+    }
+    if (!deps.openSystemSettings) {
+      out['open-system-settings'] = { reason: 'Open System Settings yourself; the pane is named in the finding.' };
     }
     return out;
   };
@@ -542,6 +551,26 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
     };
   };
 
+  // --- open-system-settings ----------------------------------------------------------------------------
+  const openSettings = (action: Extract<RemediationAction, { id: 'open-system-settings' }>): Plan => {
+    const open = deps.openSystemSettings;
+    if (!open) return { kind: 'unavailable', unavailable: unavailable()['open-system-settings']! };
+    const url = systemSettingsUrl(action.pane);
+    if (!url) return { kind: 'refused', error: `“${action.pane}” is not a System Settings pane Guard can open.` };
+    return {
+      kind: 'ready',
+      radius: radius('open-system-settings', {
+        title: 'Open System Settings?',
+        confirmLabel: 'Open System Settings',
+        summary: `Opens System Settings at ${action.pane}. You flip the switch yourself; nothing changes until you do.`,
+      }),
+      run: async () =>
+        (await open(url).catch(() => false))
+          ? { ok: true, detail: `Opened System Settings (${action.pane}).` }
+          : { ok: false, error: 'System Settings could not be opened.' },
+    };
+  };
+
   // --- revoke-mcp-server -------------------------------------------------------------------------------
   const revokeMcp = (action: Extract<RemediationAction, { id: 'revoke-mcp-server' }>, finding: SecurityFinding): Plan => {
     const revoke = deps.revokeMcpServer;
@@ -640,8 +669,9 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         case 'update-package':
         case 'remove-package':
           return packageFix(finding, action);
-        case 'pin-package':
         case 'open-system-settings':
+          return openSettings(action);
+        case 'pin-package':
         case 'copy-fix-command':
         case 'move-to-vault':
         case 'redact-line':

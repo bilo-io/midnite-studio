@@ -39,6 +39,8 @@ export interface GuardResolverOptions {
   allowConfigRead?: () => boolean;
   /** Runs a binary for the installed-software inventory; without it that input has no resolver and is skipped. */
   exec?: ExecFile;
+  /** Whether Guard may ask Apple for pending updates (the `guard-feeds` switch); absent: it may not. */
+  allowUpdateCheck?: () => boolean;
   /**
    * The browser's visited origins since `sinceMs`, handed in by the composer (a feature never reaches Guard and Guard
    * never imports a feature). Without it `history` has no resolver and the sites check is skipped.
@@ -118,7 +120,7 @@ export function createGuardResolvers(options: GuardResolverOptions): Record<stri
       ? {
           installedSoftware: () => resolveInstalledSoftware(exec),
           ports: () => resolveListeningPorts(exec),
-          macConfig: () => resolveMacConfig(exec),
+          macConfig: () => resolveMacConfig(exec, options.allowUpdateCheck ? { allowUpdateCheck: options.allowUpdateCheck } : {}),
           sshKeys: () => resolveSshInputs(exec, options.home),
           localLockfileChanges: async () => resolveLocalLockfileChanges(exec, await repos(), (options.now ?? Date.now)() - LOCKFILE_CHANGE_WINDOW_MS),
         }
