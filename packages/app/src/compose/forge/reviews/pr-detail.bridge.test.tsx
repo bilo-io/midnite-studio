@@ -673,3 +673,43 @@ describe('ReviewsList/PrDetail loading states, assembled through the real bridge
     expect(screen.getByText('Loading the checks…')).toBeTruthy();
   });
 });
+
+/**
+ * Migrated from `e2e/busy-spinner.spec.ts` (Phase 82 Theme C, wave 8) — a
+ * re-run in flight holds the shared sweeping ring instead of the refresh
+ * glyph. The glyph must be *gone* (not spinning in place), which is a DOM
+ * fact, so it needs no browser. `forgeLatencyMs` holds the write open; kept
+ * short because it slows reads too.
+ */
+describe('busy re-run button', () => {
+  it('shows the ring and no svg glyph while the write is in flight', async () => {
+    const run = {
+      id: '7001',
+      name: 'CI',
+      workflowName: 'CI',
+      workflowId: '1',
+      status: 'in_progress',
+      conclusion: null,
+      headBranch: 'feature/writes',
+      headSha: 'c'.repeat(40),
+      createdAt: '2026-09-02T09:00:00Z',
+      updatedAt: '2026-09-02T09:00:10Z',
+      url: 'https://github.com/bilo-io/midnite-studio/actions/runs/7001',
+      event: 'pull_request',
+    };
+    await openPull(
+      { ...base, forgeLatencyMs: 300, forge: { ...base.forge, runs: [run] } },
+      { writes: true },
+    );
+    fireEvent.click(screen.getByRole('tab', { name: /Checks/ }));
+
+    const rerun = (await screen.findByRole('button', {
+      name: 'Re-run all jobs',
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(rerun.disabled).toBe(false));
+    fireEvent.click(rerun);
+
+    await waitFor(() => expect(rerun.querySelector('.animate-spin')).not.toBeNull());
+    expect(rerun.querySelector('svg')).toBeNull();
+  });
+});

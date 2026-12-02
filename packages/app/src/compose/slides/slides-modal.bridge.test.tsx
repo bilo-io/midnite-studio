@@ -12,7 +12,8 @@ import { VersionPill } from '../../features/version/version-pill';
  * Migrated from `e2e/slides.spec.ts` (Phase 82 Theme C, wave 5) — the deck
  * itself (cover slide, step reveal, slide navigation, the help overlay, and
  * Escape closing it) plus presenting from the release-notes panel. 4 of the
- * original 7 tests moved here; 3 stay in Playwright, below.
+ * original 7 tests moved here; the other 3 (PR description, issue body, comment)
+ * moved in wave 8 to `slides-surfaces.bridge.test.tsx` and the spec is deleted.
  *
  * `PresentButton` + `SlidesModal` are the real, shared pair every markdown
  * surface (Files preview, a PR/review description, an issue body, release
