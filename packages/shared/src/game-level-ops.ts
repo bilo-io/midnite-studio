@@ -288,6 +288,8 @@ export function applyLevelOps(level: unknown, ops: readonly LevelOp[], ctx: Leve
         if (!findObject(map, op.to)) return fail(index, 'link', `No object with id ${op.to} to link to.`);
         const list = [...(source.properties ?? [])];
         const at = list.findIndex((p) => p.name === op.field);
+        const held = at >= 0 ? list[at]!.type : undefined;
+        if (held !== undefined && held !== 'object') return fail(index, 'link', `Field "${op.field}" on object ${op.from} holds a ${held} value; unlink or update it first.`);
         const next: TiledProperty = { name: op.field, type: 'object', value: op.to };
         if (at >= 0) list[at] = next;
         else list.push(next);

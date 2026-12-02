@@ -762,12 +762,12 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
       unwrap(
         await deps.service.manifestUpdate(found.gameId, (current) => {
           const list = (Array.isArray(current.entityTypes) ? current.entityTypes : []) as Array<Record<string, unknown>>;
-          const typeOf = (e: Record<string, unknown>): unknown => (Object.hasOwn(e, 'type') ? e.type : undefined);
+          const typeOf = (e: Record<string, unknown>): unknown => (typeof e === 'object' && e !== null && Object.hasOwn(e, 'type') ? e.type : undefined);
           let next = [...list];
           result.added = [];
           result.replaced = [];
           result.removed = [];
-          for (const name of remove) {
+          for (const name of new Set(remove)) {
             if (!next.some((e) => typeOf(e) === name)) {
               return GAME_ENTITY_DEFAULT_SCHEMAS.some((d) => d.type === name)
                 ? `"${name}" is a built-in type the manifest does not declare, so there is nothing to remove.`

@@ -96,7 +96,8 @@ export function createGameService(deps: GameServiceDeps) {
   const manifestLocks = new Map<string, Promise<unknown>>();
   /**
    * Read the raw manifest, let `change` return the next one (or a refusal message), validate and write it, all under
-   * one per-game lock so two manifest writers never read the same file and drop each other's change.
+   * one per-game lock so two manifest writers never read the same file and drop each other's change. The lock covers
+   * `manifestUpdate` and `manifestSet` callers only; the asset import and the kit upgrade still write the file directly.
    */
   async function manifestUpdate(gameId: string, change: (current: Record<string, unknown>) => Record<string, unknown> | string): Promise<GitOpResult> {
     const game = await find(gameId);
@@ -109,7 +110,12 @@ export function createGameService(deps: GameServiceDeps) {
       } catch (error) {
         return failure(`Could not read ${GAME_MANIFEST_FILE}: ${error instanceof Error ? error.message : String(error)}`);
       }
-      const merged = change(current);
+      let merged: Record<string, unknown> | string;
+      try {
+        merged = change(current);
+      } catch (error) {
+        return failure(error instanceof Error ? error.message : String(error));
+      }
       if (typeof merged === 'string') return failure(merged);
       const parsed = parseGameManifest(merged);
       if (!parsed.ok) {
@@ -124,7 +130,11 @@ export function createGameService(deps: GameServiceDeps) {
       deps.send(EVENT_CHANNELS.gamesChanged, { reason: 'manifest' });
       return ok();
     });
-    manifestLocks.set(gameId, run.catch(() => undefined));
+    const tail = run.then(() => undefined, () => undefined);
+    manifestLocks.set(gameId, tail);
+    void tail.then(() => {
+      if (manifestLocks.get(gameId) === tail) manifestLocks.delete(gameId);
+    });
     return run;
   }
 

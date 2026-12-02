@@ -26,8 +26,8 @@ describe('link and unlink ops', () => {
     expect(props(second, 10)).toEqual([{ name: 'opens', type: 'object', value: 11 }]);
   });
 
-  it('replaces an existing property of that name and keeps the rest', () => {
-    const l = level([obj(1, 'switch', [{ name: 'opens', type: 'string', value: 'x' }, { name: 'keep', type: 'int', value: 1 }]), obj(2, 'door')]);
+  it('repoints an existing link of that name and keeps the rest', () => {
+    const l = level([obj(1, 'switch', [{ name: 'opens', type: 'object', value: 9 }, { name: 'keep', type: 'int', value: 1 }]), obj(2, 'door')]);
     expect(props(applyLevelOps(l, [{ op: 'link', from: 1, field: 'opens', to: 2 }], ctx), 1)).toEqual([{ name: 'opens', type: 'object', value: 2 }, { name: 'keep', type: 'int', value: 1 }]);
   });
 
@@ -41,6 +41,13 @@ describe('link and unlink ops', () => {
     expect(msg({ op: 'link', from: 1, field: 'opens', to: 1 })).toMatch(/itself/);
     expect(LevelOpSchema.safeParse({ op: 'link', from: 1, field: 'midnite.sky', to: 2 }).success).toBe(false);
     expect(LevelOpSchema.safeParse({ op: 'link', from: 1, field: '__proto__', to: 2 }).success).toBe(false);
+  });
+
+  it('refuses to overwrite a property that holds another type, and a prototype-named field', () => {
+    const l = level([obj(1, 'switch', [{ name: 'opens', type: 'string', value: 'x' }]), obj(2, 'door')]);
+    const r = applyLevelOps(l, [{ op: 'link', from: 1, field: 'opens', to: 2 }], ctx);
+    expect(!r.ok && r.errors[0]!.message).toMatch(/holds a string value/);
+    expect(LevelOpSchema.safeParse({ op: 'link', from: 1, field: 'constructor', to: 2 }).success).toBe(false);
   });
 
   it('unlink removes the link and the empty property list; an absent link is an error', () => {
