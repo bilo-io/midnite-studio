@@ -35,3 +35,9 @@ const trim = (n: number, digits: number): string => String(Number(n.toFixed(digi
 export function measureLabel(m: Measurement): string {
   return `${trim(m.metres, 2)} m · ${trim(m.tiles, 2)} tiles · ${Math.round(m.pixels)} px · ${Math.round(m.angle)}°`;
 }
+
+/** In 3D the distance is the straight one with the rise included, the horizontal one in brackets: `5 m (4 m flat) · 2 tiles · 45°`. */
+export function measureLabel3d(m: Measurement, rise: number): string {
+  const straight = Math.hypot(m.metres, rise);
+  return `${trim(straight, 2)} m (${trim(m.metres, 2)} m flat) · ${trim(m.tiles, 2)} tiles · ${Math.round(m.angle)}°`;
+}

@@ -150,6 +150,7 @@ export function LevelCanvas({
   assetDrop,
   brush,
   ruler,
+  hideMinimap,
 }: {
   level: EditLevel;
   images: ReadonlyArray<{ path: string; dataUrl: string }>;
@@ -191,6 +192,8 @@ export function LevelCanvas({
   brush?: { radius: number } | undefined;
   /** Phase 145 Theme F: the Measure tool's ruler, in object coordinates. */
   ruler?: { from: PlanPoint; to: PlanPoint } | null | undefined;
+  /** The 3D view draws its own minimap (with the camera's footprint) over this canvas: do not draw a second one. */
+  hideMinimap?: boolean | undefined;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -584,7 +587,7 @@ export function LevelCanvas({
           style={{ left: ghost.sx - ghostSize / 2, top: ghost.sy - ghostSize / 2, width: ghostSize, height: ghostSize }}
         />
       ) : null}
-      {minimapOn ? <LevelMinimap level={level} terrain={plan?.terrain ?? null} isPlan={!!plan} view={view} size={size} onCentre={(at) => setView((v) => viewCentredOn(v, size, at))} /> : null}
+      {minimapOn && !hideMinimap ? <LevelMinimap level={level} terrain={plan?.terrain ?? null} isPlan={!!plan} view={view} size={size} onCentre={(at) => setView((v) => viewCentredOn(v, size, at))} /> : null}
       {readout ? (
         <span className="pointer-events-none absolute bottom-1 left-2 rounded bg-background/80 px-1 text-[11px] tabular-nums text-muted-foreground" data-testid="level-elevation">
           {readout}

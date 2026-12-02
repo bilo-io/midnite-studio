@@ -23,7 +23,7 @@ export type CanvasExtras = {
   /** The History overlay (Phase 145 Theme C): what changed between a commit and the open level. */
   diff?: readonly DiffOverlayItem[];
   /** Comment pins (Phase 145 Theme D), already placed (a pin on an object sits on it). */
-  pins?: ReadonlyArray<{ id: string; at: PlanPoint; resolved: boolean }>;
+  pins?: ReadonlyArray<{ id: string; at: PlanPoint; resolved: boolean; objectId?: number | undefined }>;
 };
 
 export const NO_EXTRAS: CanvasExtras = { colliders: [], triggers: [], spawners: [], nav: [], ghosts: [], links: [] };
