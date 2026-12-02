@@ -316,6 +316,7 @@ import {
   LoopDriverStateResponseSchema,
   LoopDriverStateSchema,
 } from '../loop-driver';
+import { RunDetailSchema, RunsGetRequestSchema, RunsListRequestSchema, RunsListResultSchema } from '../runs';
 import { AgentProfileSchema } from '../agent-profiles';
 import {
   OllamaDaemonStatusSchema,
@@ -2582,6 +2583,13 @@ export const LoopDriverArmResponse = GitOpResultOf(LoopDriverStateSchema);
 export const LoopDriverDisarmRequest = LoopDriverDisarmRequestSchema;
 export const LoopDriverDisarmResponse = GitOpResultSchema;
 export const LoopDriverStateResponse = GitOpResultOf(LoopDriverStateResponseSchema);
+
+// --- runs: the four ledgers as one list (Phase 94 Theme D) --------------------------
+
+export const RunsListRequest = RunsListRequestSchema;
+export const RunsListResponse = GitOpResultOf(RunsListResultSchema);
+export const RunsGetRequest = RunsGetRequestSchema;
+export const RunsGetResponse = GitOpResultOf(RunDetailSchema);
 
 export const ClaudeInfoResponse = ClaudeInfoSchema;
 
