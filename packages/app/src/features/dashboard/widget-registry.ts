@@ -143,6 +143,15 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
     minW: 3,
     minH: 4,
   },
+  'agent-share': {
+    id: 'agent-share',
+    title: 'Agent share',
+    description: 'How much of the loaded graph agents wrote, per agent, from commit provenance.',
+    source: 'none',
+    category: 'agents',
+    minW: 3,
+    minH: 4,
+  },
   'fin-bank-cards': {
     id: 'fin-bank-cards',
     title: 'Bank cards',

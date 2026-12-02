@@ -9,7 +9,7 @@ import { useSessionHistory } from '../../../services/queries';
 import { useSessionsStore } from '../../../store/sessions-store';
 import { useUiStore } from '../../../store/ui-store';
 import { useLoopRuns } from '../../loops/use-loop-runs';
-import { relativeAge } from '@midnite/studio-frame';
+import { relativeAge, useGraphStore } from '@midnite/studio-frame';
 import {
   agentLabelFor,
   resolveSessionAgentId,
@@ -19,7 +19,13 @@ import {
 } from '../../terminal/terminal-store';
 import { useAgents } from '../../terminal/use-agents';
 import { WidgetState } from '../widget-frame';
-import { orderLoopRuns, recentlyClosed, SHELL_KEY, tallyAgentSessions } from '../agent-derive';
+import {
+  agentShare,
+  orderLoopRuns,
+  recentlyClosed,
+  SHELL_KEY,
+  tallyAgentSessions,
+} from '../agent-derive';
 
 /**
  * The Agents dashboard's cards. Every one reads state the app already holds —
@@ -234,6 +240,39 @@ export function LoopRunsWidget() {
           </li>
         ))}
       </ul>
+    </WidgetState>
+  );
+}
+
+/** What share of the loaded graph rows agents wrote — the Agents filter's own predicate, tallied. */
+export function AgentShareWidget() {
+  const { agents } = useAgents();
+  const rows = useGraphStore((s) => s.rows);
+  const provenance = useGraphStore((s) => s.provenance);
+  const share = useMemo(() => agentShare(rows, provenance), [rows, provenance]);
+  const pct = share.total === 0 ? 0 : Math.round((share.agents / share.total) * 100);
+
+  return (
+    <WidgetState loading={false} empty={share.total === 0} emptyLabel="Open a repository's graph.">
+      <div className="flex flex-col gap-2 text-xs">
+        <div className="flex items-baseline justify-between">
+          <span className="text-2xl font-semibold tabular-nums">{pct}%</span>
+          <span className="tabular-nums text-muted-foreground">
+            {share.agents} of {share.total} loaded commits
+          </span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded bg-muted">
+          <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+        </div>
+        <ul className="flex flex-col gap-1">
+          {share.perAgent.map(({ agentId, count }) => (
+            <li key={agentId} className="flex items-center justify-between">
+              <span className="truncate">{agentLabelFor(agentId, agents) ?? agentId}</span>
+              <span className="tabular-nums text-muted-foreground">{count}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </WidgetState>
   );
 }
