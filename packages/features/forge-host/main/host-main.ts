@@ -342,13 +342,17 @@ async function restoreSource(services: ForgeHostServices, rawKey: string): Promi
  * on a push, and `--mirror` into a path needs a bare repo the user chose.
  */
 async function createRestoreRepo(services: ForgeHostServices, key: string, url: string): Promise<string | null> {
+  // Checked before anything is created, so a URL the push would refuse never leaves an empty repo behind.
+  if (!isSafeRemoteUrl(url)) return 'That is not a remote URL this app will push to.';
   if (failoverIsLocalTarget(url)) return 'A path on this Mac is not created here: run `git init --bare` there first.';
   if (!services.failover) return 'Creating the repository is not available in this app. Create it on the host, then restore.';
   const target = await services.failover.resolveTarget(url);
   if (!target) return 'No signed-in account can write to that host. Add its account in Studio first, or create the repository by hand.';
   if (!target.adapter.createRepo) return `This app cannot create a repository on ${target.forge.host}. Create it there (empty, no README), then restore.`;
   const made = await target.adapter.createRepo(target.forge, { private: true, description: `Restored from a Midnite Git mirror of ${key}.` });
-  return made.ok ? null : `Could not create ${target.forge.owner}/${target.forge.repo}: ${made.error ?? 'the host refused'}`;
+  // A repository that already exists is fine to try: the restore's emptiness check decides whether it is used.
+  if (made.ok || /already exists/i.test(made.error ?? '')) return null;
+  return `Could not create ${target.forge.owner}/${target.forge.repo}: ${made.error ?? 'the host refused'}`;
 }
 
 async function restoreMirrorOp(services: ForgeHostServices, req: Extract<ForgeHostRequest, { op: 'restoreMirror' }>): Promise<Result> {

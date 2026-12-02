@@ -94,9 +94,9 @@ describe('restoreMirror', () => {
     expect(createRepo).toHaveBeenCalledWith(forge, { private: true, description: `Restored from a Midnite Git mirror of ${key}.` });
     expect(res).toMatchObject({ ok: false, message: expect.stringMatching(/^The repository was created, but the restore failed/) });
 
-    const refused = vi.fn(async () => ({ ok: false, cli: {} as never, error: 'name already exists' }));
+    const refused = vi.fn(async () => ({ ok: false, cli: {} as never, error: 'permission denied' }));
     const call2 = mount({ failover: { resolveTarget: async () => ({ forge, adapter: { createRepo: refused } as never }) } });
-    expect(await call2({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } })).toMatchObject({ ok: false, message: 'Could not create me/thing: name already exists' });
+    expect(await call2({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } })).toMatchObject({ ok: false, message: 'Could not create me/thing: permission denied' });
 
     expect(await mount()({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } })).toMatchObject({ ok: false, message: expect.stringMatching(/not available/) });
     expect(await mount({ failover: { resolveTarget: async () => null } })({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } })).toMatchObject({ ok: false, message: expect.stringMatching(/No signed-in account/) });

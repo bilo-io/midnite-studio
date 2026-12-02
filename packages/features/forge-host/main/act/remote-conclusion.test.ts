@@ -87,6 +87,8 @@ describe('createRemoteConclusion', () => {
     expect(await lookup(adapter())({ ...REQ, workflow: '.github/workflows/other.yml' })).toBeNull();
     expect(await lookup(adapter({ runs: [run({ status: 'in_progress', conclusion: null })] }))(REQ)).toBeNull();
     expect(await lookup(adapter({ jobs: { '1': [job('lint', 'success')] } }))(REQ)).toBeNull();
+    // A named job is matched by its name, never by an id another job happens to be called.
+    expect(await lookup(adapter({ jobs: { '1': [job('build', 'success')] } }))({ ...REQ, name: 'Build and test' })).toBeNull();
     expect(await lookup(adapter({ jobs: { '1': [job('build', 'cancelled')] } }))(REQ)).toBeNull();
     expect(await lookup(adapter({ jobs: { '1': [job('build', null, 'in_progress')] } }))(REQ)).toBeNull();
   });

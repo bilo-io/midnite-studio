@@ -56,6 +56,18 @@ export type ForgeMetadataSourceOptions = {
   defaultBranch?: () => Promise<{ ref: string; sha: string } | null>;
 };
 
+/** Issue detail reads in flight at once: enough to make a first full export bearable, few enough for an API. */
+const DETAIL_CONCURRENCY = 6;
+
+/** Runs `fn` over `items`, at most `limit` at once; the first rejection rejects the whole. */
+async function eachLimited<T>(items: readonly T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) await fn(items[next++]!);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
 const RATE_LIMIT = /rate.?limit|too many requests|\b(?:http|status)\s*(?:403|429)\b/i;
 
 /** An adapter reports failure in `error`, never by throwing; turn it back into what the export understands. */
@@ -98,6 +110,7 @@ export function createForgeMetadataSource(options: ForgeMetadataSourceOptions): 
   let issues: Promise<ForgeIssue[]> | null = null;
   let pulls: Promise<ForgePull[]> | null = null;
   const pullConvo = new Map<number, Promise<ForgePullCommentsResult>>();
+  const bodies = new Map<number, string>();
   // Memoised per refresh; a rejection clears only its own entry, so a backoff retry re-fetches.
   const memo = <T>(slot: () => Promise<T> | null, set: (p: Promise<T> | null) => void, load: () => Promise<T>): Promise<T> => {
     const existing = slot();
@@ -149,13 +162,18 @@ export function createForgeMetadataSource(options: ForgeMetadataSourceOptions): 
     async records(kind: NdjsonKind, since: string | null): Promise<MetadataRecord[]> {
       if (kind === 'issues') {
         const changed = (await listIssues()).filter((i) => isAfter(i.updatedAt, since));
-        const out: MetadataRecord[] = [];
-        for (const i of changed) {
-          // A listing has no body; the detail read adds it (Phase 119 Theme G replays it into the new issue).
-          const body = adapter.issueDetail ? (unwrap(await adapter.issueDetail(forge, i.number), `issue #${i.number}`).issue?.body ?? '') : undefined;
-          out.push({ ...i, id: i.number, ...(body === undefined ? {} : { body }) });
+        // A listing has no body; the detail read adds it (Phase 119 Theme G replays it into the new issue). A few
+        // at a time, and kept across a backoff retry so a late failure does not re-read every earlier body.
+        const read = adapter.issueDetail?.bind(adapter);
+        if (read) {
+          await eachLimited(changed.filter((i) => !bodies.has(i.number)), DETAIL_CONCURRENCY, async (i) => {
+            bodies.set(i.number, unwrap(await read(forge, i.number), `issue #${i.number}`).issue?.body ?? '');
+          });
         }
-        return out;
+        return changed.map((i) => {
+          const body = bodies.get(i.number);
+          return { ...i, id: i.number, ...(body === undefined ? {} : { body }) };
+        });
       }
       if (kind === 'pulls') {
         const all = await listPulls();

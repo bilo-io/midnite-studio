@@ -82,7 +82,10 @@ export function failoverIssueBody(issue: StoredIssue): string {
   if (!issue.body?.trim()) return header;
   // GitHub caps a body at 65,536 characters; the header must not push an original at the cap over it.
   const room = MAX_BODY - header.length - TRUNCATED.length - 2;
-  return `${header}\n\n${issue.body.length > room ? `${issue.body.slice(0, room)}${TRUNCATED}` : issue.body}`;
+  if (issue.body.length <= room) return `${header}\n\n${issue.body}`;
+  // Never cut a surrogate pair in half (half an emoji).
+  const cut = /[\uD800-\uDBFF]/.test(issue.body.charAt(room - 1)) ? room - 1 : room;
+  return `${header}\n\n${issue.body.slice(0, cut)}${TRUNCATED}`;
 }
 
 export function failoverCommentBody(comment: ForgeComment): string {

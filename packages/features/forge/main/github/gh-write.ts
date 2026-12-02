@@ -427,20 +427,6 @@ export function rerunCommand(forge: Forge, runId: string, failedOnly: boolean): 
 }
 
 /**
- * Run one CLI write, and report it the way every forge call reports itself.
- *
- * The probe comes first because a signed-out `gh` fails with a message about
- * authentication that is true but unhelpful — the UI has a better sentence for
- * that state, and this is where it gets the chance to use it.
- *
- * Unlike `apiPost`, this does NOT call `invalidateGhProbe` on failure. That call
- * exists so a listing that failed on a stale credential re-probes; a *write*
- * that failed may well have failed on a permission the user genuinely lacks
- * (approving your own PR, merging without write access), and dropping the probe
- * cache on every such refusal would mean two extra shell spawns each time
- * someone is told no.
- */
-/**
  * `gh repo create [HOST/]OWNER/REPO` — the one write outside pull-request review (Phase 119 Theme G): a
  * failover restore pushes a mirror into a repository that must exist and be empty. No `--clone`, no
  * template, no README: the repository is created empty, which is the only kind a restore pushes into.
@@ -455,6 +441,20 @@ export function createRepo(forge: Forge, options: { private: boolean; descriptio
   return runWrite(createRepoCommand(forge, options));
 }
 
+/**
+ * Run one CLI write, and report it the way every forge call reports itself.
+ *
+ * The probe comes first because a signed-out `gh` fails with a message about
+ * authentication that is true but unhelpful — the UI has a better sentence for
+ * that state, and this is where it gets the chance to use it.
+ *
+ * Unlike `apiPost`, this does NOT call `invalidateGhProbe` on failure. That call
+ * exists so a listing that failed on a stale credential re-probes; a *write*
+ * that failed may well have failed on a permission the user genuinely lacks
+ * (approving your own PR, merging without write access), and dropping the probe
+ * cache on every such refusal would mean two extra shell spawns each time
+ * someone is told no.
+ */
 async function runWrite(command: string): Promise<ForgeWriteResult> {
   const cli = await ghStatus();
   if (cli.reason !== 'ready') return notReady(cli);

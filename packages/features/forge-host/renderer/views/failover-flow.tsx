@@ -79,7 +79,7 @@ export function FailoverFlow({ status, reload }: { status: ForgeHostStatus; relo
           <input className={input} placeholder="URL of the new, empty repository" aria-label="New remote URL" value={url} onChange={(e) => setUrl(e.target.value)} />
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={create} onChange={(e) => setCreate(e.target.checked)} />
-            <span>Create it for me (private, through the signed-in account for that host)</span>
+            <span>Create it for me (private: on GitHub as your `gh` account, on a Forgejo host as its account in Studio)</span>
           </label>
         </>
       ) : null}

@@ -58,15 +58,17 @@ export function createRemoteConclusion(ports: RemoteConclusionPorts): (req: Remo
 
     const listed = adapter.listRunsForCommit
       ? await adapter.listRunsForCommit(forge, sha)
-      : await adapter.listRuns(forge, { limit: RECENT_RUNS });
+      : await adapter.listRuns(forge, { limit: RECENT_RUNS, workflow: workflowId });
     if (listed.error) return null;
     const run = listed.runs.filter((r) => r.headSha === sha && r.workflowId === workflowId).sort(newest)[0];
     if (!run || run.status !== 'completed') return null;
 
     const detail = await adapter.runDetail(forge, run.id);
     if (detail.error || !detail.detail) return null;
-    const names = new Set([req.job, req.name].filter((n): n is string => !!n));
-    const job = detail.detail.jobs.find((j) => names.has(j.name));
+    // GitHub shows a job by its display name (the id only when it has no `name:`, which `parseWorkflow` already
+    // falls back to), so the id alone could match a different job that happens to be named like it.
+    const name = req.name ?? req.job;
+    const job = detail.detail.jobs.find((j) => j.name === name);
     if (!job || job.status !== 'completed') return null;
     if (job.conclusion === 'success') return 'success';
     if (job.conclusion === 'failure') return 'failure';
