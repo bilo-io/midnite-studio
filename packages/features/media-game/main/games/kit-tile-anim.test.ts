@@ -36,7 +36,7 @@ describe('tile animations', () => {
     const { tileAnimations, createTileAnimator } = await load();
     const a = createTileAnimator(tileAnimations(map));
     const at = () => [a.current(1), a.current(103)];
-    expect(at(0)).toEqual([1, 103]);
+    expect(at()).toEqual([1, 103]);
     a.advance(99); // t=99
     expect(at(99)).toEqual([1, 104]);
     a.advance(1); // t=100: tile 1 -> frame 2 (300 ms), tile 103 loops
@@ -69,7 +69,8 @@ describe('tile animations', () => {
   it('G1: a 0 ms duration cannot stall the cycle', async () => {
     const { tileAnimations, createTileAnimator } = await load();
     const a = createTileAnimator(tileAnimations({ tilesets: [{ firstgid: 1, tiles: [{ id: 0, animation: [{ tileid: 0, duration: 0 }, { tileid: 1, duration: 0 }] }] }] }));
-    expect(() => a.advance(5)).not.toThrow();
+    expect(a.advance(1)).toEqual([[1, 2]]); // each frame floored to 1 ms
+    expect(a.advance(1)).toEqual([[1, 1]]);
   });
 
   it('G1: a map with no animations has nothing to advance', async () => {
