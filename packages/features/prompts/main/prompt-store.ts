@@ -16,6 +16,7 @@ import {
   PROMPT_FILE_EXTENSION,
   promptTemplateFileName,
   PROMPTS_REPO_DIR,
+  PromptTemplateIdSchema,
   type GitOpResult,
   type PromptTemplate,
   type PromptTemplateEntry,
@@ -183,6 +184,8 @@ export function createPromptStore(opts: PromptStoreOptions): PromptStore {
 
     async save(scope, repoId, template) {
       try {
+        // The id is the file name: re-checked here, not only at the IPC boundary, since any caller may reach the store.
+        if (!PromptTemplateIdSchema.safeParse(template.id).success) return failure(`Invalid prompt template id "${template.id}"`);
         const location = await locate(scope, repoId);
         if (typeof location === 'string') return failure(location);
         return await serial(keyOf(location), async () => {
@@ -210,6 +213,7 @@ export function createPromptStore(opts: PromptStoreOptions): PromptStore {
 
     async delete(scope, repoId, id) {
       try {
+        if (!PromptTemplateIdSchema.safeParse(id).success) return failure(`Invalid prompt template id "${id}"`);
         const location = await locate(scope, repoId);
         if (typeof location === 'string') return failure(location);
         return await serial(keyOf(location), async () => {

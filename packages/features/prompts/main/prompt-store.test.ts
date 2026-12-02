@@ -138,6 +138,14 @@ describe('prompt store — writing', () => {
   });
 });
 
+describe('prompt store — ids', () => {
+  it('refuses an id that is not a slug even when called directly, past the IPC schema', async () => {
+    expect(await store.save('user', undefined, { ...template('ok'), id: '../escape' })).toMatchObject({ ok: false, kind: 'error' });
+    expect(await store.delete('user', undefined, '../escape')).toMatchObject({ ok: false, kind: 'error' });
+    expect(existsSync(join(base, 'user-data', 'escape.json'))).toBe(false);
+  });
+});
+
 describe('prompt store — deleting', () => {
   it('removes a template from its scope only', async () => {
     await store.save('repo', 'r1', template('same'));

@@ -105,6 +105,11 @@ describe('placeholders and substitution', () => {
     expect(substitutePromptVariables('\\{{a}} {{a}}', { a: 'x' }).text).toBe('{{a}} x');
   });
 
+  it('treats a __proto__ key as an ordinary value when rendering', () => {
+    const t = PromptTemplateSchema.parse({ ...minimal, userTemplate: '{{__proto__}}' });
+    expect(renderPromptTemplate(t, JSON.parse('{"__proto__":"x"}') as Record<string, string>).user).toBe('x');
+  });
+
   it('does not read inherited properties as values', () => {
     expect(substitutePromptVariables('{{toString}}', {}).missing).toEqual(['toString']);
   });

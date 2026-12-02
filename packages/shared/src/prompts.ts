@@ -32,6 +32,7 @@ export const PROMPT_LIMITS = {
   /** A literal variable's default value. */
   literalLength: 50_000,
   pathLength: 1_024,
+  refLength: 255,
   queryLength: 2_000,
 } as const;
 
@@ -108,7 +109,7 @@ export const PromptGitDiffVariableSchema = z.object({
   kind: z.literal('git-diff'),
   scope: PromptGitDiffScopeSchema.default('staged'),
   /** The base ref for `scope: 'branch'` (defaults to the repository's default branch when absent). */
-  base: z.string().min(1).max(PROMPT_LIMITS.modelLength).optional(),
+  base: z.string().min(1).max(PROMPT_LIMITS.refLength).optional(),
 });
 
 /** Nodes from the repository's knowledge graph. */
@@ -257,7 +258,8 @@ export function renderPromptTemplate(
   template: Pick<PromptTemplate, 'systemPrompt' | 'userTemplate' | 'variables'>,
   values: Readonly<Record<string, string | undefined>>,
 ): { system: string; user: string; missing: string[] } {
-  const resolved: Record<string, string | undefined> = {};
+  // Null-prototype, so a value keyed `__proto__` is just a value.
+  const resolved: Record<string, string | undefined> = Object.create(null) as Record<string, string | undefined>;
   for (const [name, value] of Object.entries(values)) resolved[name] = value;
   for (const variable of template.variables) {
     if (resolved[variable.name] !== undefined) continue;
