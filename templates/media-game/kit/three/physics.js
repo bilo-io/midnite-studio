@@ -55,6 +55,15 @@ export async function initPhysics(options = {}) {
       );
       return world.createCollider(RAPIER.ColliderDesc.cuboid(half[0] ?? 0.5, half[1] ?? 0.5, half[2] ?? 0.5), body);
     },
+    /**
+     * Take a collider `addBox` returned back out of the world, with its body (a streamed section going away).
+     * @param {RAPIER.Collider} collider
+     */
+    remove(collider) {
+      const body = collider.parent();
+      world.removeCollider(collider, true);
+      if (body) world.removeRigidBody(body);
+    },
     /** A flat static ground at `y`, `size` metres across. */
     addGround(size = 200, y = 0) {
       return world.createCollider(RAPIER.ColliderDesc.cuboid(size / 2, 0.5, size / 2).setTranslation(0, y - 0.5, 0));

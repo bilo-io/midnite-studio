@@ -63,6 +63,10 @@ export const GAME_LEVEL_PROPS = {
   floorHeight: 'midnite.floorHeight',
   /** On a Tiled group layer (Phase 144 H): the group is a named section of the level. */
   section: 'midnite.section',
+  /** Phase 144 I: metres from a section's bounds within which the 3D kit builds it; absent = build everything at load. */
+  streamRadius: 'midnite.streamRadius',
+  /** Extra metres beyond the radius before a built section is disposed of; absent = a quarter of the radius, at least 1. */
+  streamHysteresis: 'midnite.streamHysteresis',
 } as const;
 
 /** Metres between floors when neither the layer nor the map says. */
