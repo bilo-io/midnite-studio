@@ -16,6 +16,7 @@ import {
 import { compatFindings, failedActSteps, type RemoteJobConclusion } from './compat-findings';
 import { detectAct, detectContainerRuntime } from './detect';
 import type { ExecPort, RunningProcess } from './exec-port';
+import type { RemoteConclusionRequest } from './remote-conclusion';
 import { parseWorkflow } from './workflow-parse';
 
 /**
@@ -40,7 +41,7 @@ export type ActServicePorts = {
   emitLog: (event: ActLogEvent) => void;
   now?: () => number;
   /** GitHub's result for this job at the checkout's HEAD, to compare a failed local run against. Absent: no findings. */
-  remoteConclusion?: (req: { repoId: string; workflow: string; job: string }) => Promise<RemoteJobConclusion>;
+  remoteConclusion?: (req: RemoteConclusionRequest) => Promise<RemoteJobConclusion>;
 };
 
 export type ActService = {
@@ -77,7 +78,7 @@ export function createActService(ports: ActServicePorts): ActService {
 
   /** Compares a failed run with GitHub's result; a lookup that throws is no finding, never a failed run. */
   async function findingsFor(
-    req: { repoId: string; workflow: string; job: string },
+    req: RemoteConclusionRequest,
     exitCode: number | null,
     cancelled: boolean,
     output: readonly string[],
@@ -145,7 +146,7 @@ export function createActService(ports: ActServicePorts): ActService {
       live.set(runId, entry);
       const { exitCode } = await entry.proc.done;
       live.delete(runId);
-      const findings = await findingsFor(req, exitCode, entry.cancelled, output);
+      const findings = await findingsFor({ repoId: req.repoId, workflow: req.workflow, job: req.job, name: job.name }, exitCode, entry.cancelled, output);
       return ok({ runId, exitCode, cancelled: entry.cancelled, ...(findings.length > 0 ? { findings } : {}), durationMs: now() - started });
     },
 

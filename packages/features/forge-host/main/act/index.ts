@@ -4,3 +4,4 @@ export * from './detect';
 export * from './exec-port';
 export * from './workflow-parse';
 export * from './matrix';
+export * from './remote-conclusion';
