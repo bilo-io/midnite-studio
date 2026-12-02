@@ -5,6 +5,7 @@ import { fixtures } from '../../../test-support/fixtures';
 import { renderView } from '../../../test-support/render';
 import { ToastHost } from '../../components/toast-host';
 import type { MockFixtures } from '../../../test-support/mock-bridge';
+import { discardPendingWrites } from '../../store/debounced-storage';
 import { useUiStore } from '../../store/ui-store';
 import { ReposPanel } from './repos-panel';
 
@@ -14,6 +15,12 @@ import { ReposPanel } from './repos-panel';
  * `ui-store`'s `collapsedRepoSections`/`collapsedRefGroups` rather than a
  * per-mount `useState`, so they survive `RepoTree` unmounting and remounting
  * when the repo row itself is collapsed and re-expanded.
+ *
+ * **Wave 8 update: the reload half is twinned too, and the e2e spec is
+ * deleted.** `useUiStore.persist.rehydrate()` re-reads `localStorage`, which
+ * is what a reload does to the store, so the "reload" tests below stash the
+ * persisted blob, wipe the in-memory state, restore the blob, rehydrate and
+ * remount. (The paragraph below is the pre-wave-8 reasoning, kept as history.)
  *
  * **Both original tests stay in Playwright too, unweakened** — each also
  * asserts the fold state survives a real `page.reload()`, which is
@@ -115,6 +122,46 @@ describe('repo section folds', () => {
     fireEvent.click(section('origin'));
     expect(section('origin').getAttribute('aria-expanded')).toBe('false');
     // Folding one remote group must not touch the section it lives inside.
+    expect(section('Remotes').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  /**
+   * What `page.reload()` did to the store: the persisted blob survives, the
+   * in-memory state does not, and `zustand/persist` rehydrates from storage.
+   */
+  const reload = async () => {
+    // The mock install seeds its own storage blob, so serialise the live store
+    // the way `persist` would have on a real page, then replay it.
+    const opts = useUiStore.persist.getOptions();
+    const blob = JSON.stringify({
+      state: opts.partialize?.(useUiStore.getState()),
+      version: opts.version,
+    });
+    cleanup();
+    useUiStore.setState({ collapsedRepoSections: [] });
+    // `debouncedStorage` serves a queued write before storage; drop it.
+    discardPendingWrites();
+    localStorage.setItem('midnite-studio.ui', blob);
+    await useUiStore.persist.rehydrate();
+    await open();
+  };
+
+  it('folding Remotes survives a reload', async () => {
+    await open();
+    fireEvent.click(section('Remotes'));
+    expect(section('Remotes').getAttribute('aria-expanded')).toBe('false');
+
+    await reload();
+    expect(section('Remotes').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it("a remote group's own fold survives a reload, independently of Remotes", async () => {
+    await open();
+    fireEvent.click(section('origin'));
+    expect(section('origin').getAttribute('aria-expanded')).toBe('false');
+
+    await reload();
+    expect(section('origin').getAttribute('aria-expanded')).toBe('false');
     expect(section('Remotes').getAttribute('aria-expanded')).toBe('true');
   });
 });
