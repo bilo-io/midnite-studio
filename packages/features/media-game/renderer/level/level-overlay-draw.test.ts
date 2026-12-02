@@ -75,3 +75,38 @@ describe('extras', () => {
     expect(calls.filter((c) => c[0] === 'fill' || c[0] === 'stroke')).toEqual([]);
   });
 });
+
+describe('History overlay and pins (Phase 145 Themes C and D)', () => {
+  it('C4 sets a different dash per kind and draws the moved arrow', () => {
+    const { ctx, calls } = recorder();
+    drawExtras(ctx, {
+      view,
+      extras: {
+        ...NO_EXTRAS,
+        diff: [
+          { kind: 'added', id: 1, label: 'a', x: 10, y: 10 },
+          { kind: 'removed', id: 2, label: 'b', x: 20, y: 20 },
+          { kind: 'moved', id: 3, label: 'c', x: 40, y: 40, from: { x: 30, y: 30 } },
+          { kind: 'changed', id: 4, label: 'd', x: 50, y: 50 },
+        ],
+      },
+    });
+    const dashes = calls.filter((c) => c[0] === 'setLineDash').map((c) => (c[1] as number[]).join(','));
+    expect(dashes).toContain('4,3');
+    expect(dashes).toContain('6,2,1,2');
+    expect(dashes).toContain('8,3');
+    expect(dashes).toContain('');
+    expect(calls.some((c) => c[0] === 'lineTo' && c[1] === 40 && c[2] === 40)).toBe(true);
+  });
+  it('counts diff items and pins as extras, and a plain level as none', () => {
+    expect(hasExtras(NO_EXTRAS)).toBe(false);
+    expect(hasExtras({ ...NO_EXTRAS, diff: [{ kind: 'added', id: 1, label: 'a', x: 0, y: 0 }] })).toBe(true);
+    expect(hasExtras({ ...NO_EXTRAS, pins: [{ id: 'p', at: { x: 0, y: 0 }, resolved: false }] })).toBe(true);
+  });
+  it('draws a resolved pin hollow and faint', () => {
+    const { ctx, calls } = recorder();
+    drawExtras(ctx, { view, extras: { ...NO_EXTRAS, pins: [{ id: 'p', at: { x: 5, y: 5 }, resolved: true }] } });
+    expect(calls.some((c) => c[0] === 'set globalAlpha' && c[1] === 0.4)).toBe(true);
+    expect(calls.some((c) => c[0] === 'fill')).toBe(false);
+  });
+});

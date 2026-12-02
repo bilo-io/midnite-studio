@@ -1,4 +1,4 @@
-import type { GameEntitySnapshot, OverlayShape } from '@midnite/studio-shared';
+import { overlayDrawList, OVERLAY_COLOUR, type DiffOverlayItem, type GameEntitySnapshot, type OverlayShape } from '@midnite/studio-shared';
 
 import type { PlanPoint } from './level-edit-model';
 import type { GhostLink } from './live/live-model';
@@ -20,11 +20,15 @@ export type CanvasExtras = {
   nav: ReadonlyArray<readonly PlanPoint[]>;
   ghosts: ReadonlyArray<{ ghost: GameEntitySnapshot; at: PlanPoint }>;
   links: readonly GhostLink[];
+  /** The History overlay (Phase 145 Theme C): what changed between a commit and the open level. */
+  diff?: readonly DiffOverlayItem[];
+  /** Comment pins (Phase 145 Theme D), already placed (a pin on an object sits on it). */
+  pins?: ReadonlyArray<{ id: string; at: PlanPoint; resolved: boolean }>;
 };
 
 export const NO_EXTRAS: CanvasExtras = { colliders: [], triggers: [], spawners: [], nav: [], ghosts: [], links: [] };
 
-export const hasExtras = (x: CanvasExtras | undefined): x is CanvasExtras => !!x && (x.colliders.length > 0 || x.triggers.length > 0 || x.spawners.length > 0 || x.nav.length > 0 || x.ghosts.length > 0);
+export const hasExtras = (x: CanvasExtras | undefined): x is CanvasExtras => !!x && (x.colliders.length > 0 || x.triggers.length > 0 || x.spawners.length > 0 || x.nav.length > 0 || x.ghosts.length > 0 || (x.diff?.length ?? 0) > 0 || (x.pins?.length ?? 0) > 0);
 
 type Mapper = (p: PlanPoint) => PlanPoint;
 const IDENTITY: Mapper = (p) => p;
@@ -178,6 +182,77 @@ export function drawExtras(ctx: CanvasRenderingContext2D, input: { extras: Canva
   drawOverlayShapes(ctx, { ...base, ...cell, shapes: extras.triggers, colour: colours.trigger });
   drawSpawners(ctx, { ...base, spawners: extras.spawners, colour: colours.spawner, text: input.text ?? colours.text });
   if (extras.ghosts.length) drawGhosts(ctx, { ...base, ghosts: extras.ghosts, links: extras.links, colour: colours.ghost });
+  if (extras.diff?.length) drawDiffOverlay(ctx, { ...base, items: extras.diff });
+  if (extras.pins?.length) drawPins(ctx, { ...base, pins: extras.pins, colour: themeColour('primary', '#6366f1') });
+}
+
+/** Half the side of a diff box, in screen pixels. */
+const DIFF_HALF = 8;
+
+/**
+ * The History overlay: a box per changed object, stroked in its kind's colour and dash (`OVERLAY_DASH`, so the
+ * kinds differ without colour), a 25% fill for the added and the removed ghost, and an arrow from where a moved object was.
+ */
+export function drawDiffOverlay(ctx: CanvasRenderingContext2D, input: { items: readonly DiffOverlayItem[]; view: View; toMap?: Mapper }): void {
+  if (input.items.length === 0) return;
+  const toMap = input.toMap ?? IDENTITY;
+  const px = 1 / input.view.zoom;
+  ctx.lineWidth = 1.5 * px;
+  for (const op of overlayDrawList(input.items)) {
+    const c = OVERLAY_COLOUR[op.kind];
+    const colour = themeColour(c.token, c.fallback);
+    ctx.strokeStyle = colour;
+    ctx.fillStyle = colour;
+    ctx.setLineDash(op.dash.map((d) => d * px));
+    const a = toMap({ x: op.x, y: op.y });
+    if (op.shape === 'arrow' && op.toX !== undefined && op.toY !== undefined) {
+      const b = toMap({ x: op.toX, y: op.toY });
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - 8 * px * Math.cos(angle - 0.4), b.y - 8 * px * Math.sin(angle - 0.4));
+      ctx.lineTo(b.x - 8 * px * Math.cos(angle + 0.4), b.y - 8 * px * Math.sin(angle + 0.4));
+      ctx.closePath();
+      ctx.fill();
+      continue;
+    }
+    const h = DIFF_HALF * px;
+    ctx.globalAlpha = op.kind === 'added' || op.kind === 'removed' ? 0.25 : 0.1;
+    ctx.fillRect(a.x - h, a.y - h, 2 * h, 2 * h);
+    ctx.globalAlpha = 1;
+    ctx.strokeRect(a.x - h, a.y - h, 2 * h, 2 * h);
+  }
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+}
+
+/** Comment pins: a filled disc with a speech tail mark; a resolved pin (shown on request) is hollow and faint. */
+export function drawPins(ctx: CanvasRenderingContext2D, input: { pins: NonNullable<CanvasExtras['pins']>; view: View; colour: string; toMap?: Mapper }): void {
+  const toMap = input.toMap ?? IDENTITY;
+  const px = 1 / input.view.zoom;
+  ctx.setLineDash([]);
+  ctx.lineWidth = 1.5 * px;
+  ctx.strokeStyle = input.colour;
+  ctx.fillStyle = input.colour;
+  for (const pin of input.pins) {
+    const c = toMap(pin.at);
+    ctx.globalAlpha = pin.resolved ? 0.4 : 1;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y - 10 * px, 6 * px, 0, Math.PI * 2);
+    if (pin.resolved) ctx.stroke();
+    else ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(c.x - 3 * px, c.y - 5 * px);
+    ctx.lineTo(c.x, c.y);
+    ctx.lineTo(c.x + 3 * px, c.y - 5 * px);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** The scatter brush's circle (Phase 139 Theme H) at `at` (object coordinates), `radius` in the same units. */

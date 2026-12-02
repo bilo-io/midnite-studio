@@ -259,7 +259,14 @@ export function createGameLevels(deps: GameLevelsDeps) {
     if (!game) return failure('That game was not found.');
     const located = await levelPath(game, req.scene);
     if (!located.ok) return located;
-    const text = `${JSON.stringify(req.notes, null, 2)}\n`;
+    // A new pin arrives with no author: the repo's own git identity names it.
+    let notes = req.notes;
+    if (notes.pins.some((p) => p.author === '')) {
+      const who = await execGit(game.path, ['config', 'user.name']);
+      const name = who.exitCode === 0 ? who.stdout.trim() : '';
+      notes = { ...notes, pins: notes.pins.map((p) => (p.author === '' ? { ...p, author: name || 'unknown' } : p)) };
+    }
+    const text = `${JSON.stringify(notes, null, 2)}\n`;
     if (Buffer.byteLength(text) > GAME_NOTES_MAX_BYTES) return failure(`The notes are over ${GAME_NOTES_MAX_BYTES / 1048576} MB.`);
     const rel = posix.join(GAME_LEVELS_DIR, `${req.scene}${GAME_NOTES_EXT}`);
     const file = join(dirname(located.value), `${req.scene}${GAME_NOTES_EXT}`);

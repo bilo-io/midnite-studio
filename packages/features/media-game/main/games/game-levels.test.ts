@@ -369,6 +369,13 @@ describe('createGameLevels (Phase 132 Theme C)', () => {
       expect(await levels.setNotes({ gameId: 'g1', scene: 'level', notes: { version: 1, pins: [pin('a')] } })).toEqual({ ok: true, value: { sha: null } });
     });
 
+    it('names a new pin after the repo git identity', async () => {
+      await repo.git(['config', 'user.name', 'Pin Author']);
+      await levels.setNotes({ gameId: 'g1', scene: 'level', notes: { version: 1, pins: [{ ...pin('a'), author: '' }] } });
+      const read = await levels.notes('g1', 'level');
+      expect(read.ok && read.value.notes.pins[0]!.author).toBe('Pin Author');
+    });
+
     it('D4: the notes file is not listed as a level', async () => {
       await levels.setNotes({ gameId: 'g1', scene: 'level', notes: { version: 1, pins: [pin('a')] } });
       const listed = await levels.list('g1');
