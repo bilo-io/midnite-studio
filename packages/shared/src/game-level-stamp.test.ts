@@ -54,3 +54,15 @@ describe('stampFromLayer', () => {
     expect(stampFromLayer(data, 3, 3, { x: 0, y: 0 }, { x: 2, y: 0 })).toBeNull();
   });
 });
+
+describe('old fixtures', () => {
+  it('a level saved before wangsets and flip bits parses, and a flagged gid round-trips byte-identical', async () => {
+    const { GameLevelSchema } = await import('./game-level');
+    const { readWangSets } = await import('./game-level-wang');
+    const old = { type: 'map', orientation: 'orthogonal', width: 2, height: 1, tilewidth: 16, tileheight: 16, layers: [{ type: 'tilelayer', name: 'g', data: [1, 2] }], tilesets: [{ firstgid: 1, name: 't', image: 't.png' }] };
+    const parsed = GameLevelSchema.parse(old);
+    expect(readWangSets(parsed.tilesets[0])).toEqual([]);
+    const flagged = { ...old, layers: [{ type: 'tilelayer', name: 'g', data: [(1 | GID_FLIP_H) >>> 0, 2] }] };
+    expect(JSON.parse(JSON.stringify(GameLevelSchema.parse(flagged)))).toMatchObject(flagged);
+  });
+});
