@@ -38,9 +38,9 @@ describe('tile animations', () => {
     const at = () => [a.current(1), a.current(103)];
     expect(at()).toEqual([1, 103]);
     a.advance(99); // t=99
-    expect(at(99)).toEqual([1, 104]);
+    expect(at()).toEqual([1, 104]);
     a.advance(1); // t=100: tile 1 -> frame 2 (300 ms), tile 103 loops
-    expect(at(100)).toEqual([2, 103]);
+    expect(at()).toEqual([2, 103]);
     a.advance(299); // t=399: still frame 2
     expect(a.current(1)).toBe(2);
     a.advance(1); // t=400: frame 3 (100 ms)
