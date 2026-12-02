@@ -128,6 +128,7 @@ export const SETTINGS_SECTIONS: Record<SettingsPageId, readonly SettingsSection[
     section('Let agents edit music'),
     section('Let agents run and edit games'),
     section('Let agents change companion settings'),
+    section('Let agents change app settings'),
     section('Tools'),
     section('Recent calls'),
   ],

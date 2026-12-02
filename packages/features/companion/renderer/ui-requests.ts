@@ -49,6 +49,7 @@ import { announceCompanionProfileSwitch, announceCompanionSettingChange } from '
 import { inSettingOrder, revealSettingChange } from './settings-reveal';
 import { loadCompanionVoices } from './speaker';
 import { buildAgentStateReply, buildModelsListReply, resolveAgentSet } from './agent-switch';
+import { buildAppSettingsListReply, resolveAppSettingApply } from './app-settings-requests';
 import { revealResource } from './reveal/reveal';
 import { lastRevealed } from './reveal/reveal-history';
 import { findResources } from './reveal/resolve';
@@ -111,6 +112,12 @@ export async function resolveUiAction(action: CompanionUiAction): Promise<Compan
   if (action.kind === 'agentState') return ok({ did: 'agentState', ...(await buildAgentStateReply()) });
   if (action.kind === 'modelsList') return ok({ did: 'modelsList', ...(await buildModelsListReply(action)) });
   if (action.kind === 'agentSet') return ok(await resolveAgentSetAction(action));
+  // Phase 114 Theme E: the `settings_*` tools. The list answers while locked; the setter refuses a
+  // locked write itself, as a status. A companion key goes through the `setting` arm's own path.
+  if (action.kind === 'settingsList') return ok(buildAppSettingsListReply(action));
+  if (action.kind === 'settingApply') {
+    return ok(await resolveAppSettingApply(action, { companionSetting: resolveCompanionSettingReply }));
+  }
 
   // Both write actions share the lock check — a misheard sentence and an
   // unattended agent are the identical hazard while the screen is locked.
@@ -365,7 +372,7 @@ async function buildVoicesReply(): Promise<SettingReply> {
 function settingAnswer(
   status: CompanionSettingsSetOutput['status'],
   result: CompanionSettingApplied | CompanionSettingRefused,
-): SettingReply {
+): Extract<SettingReply, { did: 'setting' }> {
   if (!result.ok) {
     return { did: 'setting', status: 'refused', key: result.key, reason: result.reason, message: result.message };
   }
@@ -384,6 +391,12 @@ const MCP_REPLY_MARGIN_MS = 500;
  * inside the deadline writes it.
  */
 async function resolveSettingAction(action: Extract<CompanionUiAction, { kind: 'setting' }>): Promise<SettingReply> {
+  return resolveCompanionSettingReply(action);
+}
+
+async function resolveCompanionSettingReply(
+  action: Extract<CompanionUiAction, { kind: 'setting' }>,
+): Promise<Extract<SettingReply, { did: 'setting' }>> {
   const change = { key: action.key, value: action.value };
   // Phase 114 Theme C: show the control before it flips, but only where `ui.navigate` could (main sends
   // `reveal` from `allowUi`; absent reads as off). Never a gate: a refusal, an unchanged value or a

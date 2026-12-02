@@ -5,6 +5,7 @@ import type { ToastRequest } from './ext';
 import { useUiStore } from './ext';
 import {
   announceCompanionSettingChange,
+  announceRegistrySettingChange,
   applyAndAnnounceCompanionSetting,
   companionSettingAnnouncement,
   defaultAnnounceDeps,
@@ -232,5 +233,27 @@ describe('"undo that"', () => {
     expect(late).toEqual({ ok: false, reason: 'expired' });
     expect(deps.said.at(-1)?.text).toMatch(/^That was too long ago/);
     expect(useUiStore.getState().companionVoices.local).toBe('af_bella');
+  });
+});
+
+describe('a registry setting changed by an agent (Phase 114 Theme E)', () => {
+  const spec = { label: 'Font size', value: { kind: 'number' as const, min: 9, max: 20, step: 1, spokenUnit: 'px' as const }, readBack: (next: unknown) => `Font size is ${String(next)} pixels.` };
+
+  it('says "Your agent changed …" in the read-back and the Undo toast', async () => {
+    const deps = recorder();
+    const at = Date.now();
+    deps.lastChange = () => ({ keys: ['terminalFontSize'] as never, at, restore: {} } as never);
+    deps.now = () => at;
+    await announceRegistrySettingChange({ ok: true, key: 'terminalFontSize', previous: 13, next: 14 }, spec, deps, 'mcp');
+    expect(deps.said.map((line) => line.text)).toEqual(['Your agent changed font size. Font size is 14 pixels.']);
+    expect(deps.toasts[0]?.message).toBe('Your agent changed Font size to 14 pixels.');
+  });
+
+  it('keeps the voice wording unattributed, and says nothing for a no-op', async () => {
+    const deps = recorder();
+    await announceRegistrySettingChange({ ok: true, key: 'terminalFontSize', previous: 13, next: 14 }, spec, deps);
+    expect(deps.said.map((line) => line.text)).toEqual(['Font size is 14 pixels.']);
+    await announceRegistrySettingChange({ ok: true, key: 'terminalFontSize', previous: 14, next: 14 }, spec, deps, 'mcp');
+    expect(deps.said).toHaveLength(1);
   });
 });

@@ -241,6 +241,34 @@ describe('McpToolsView', () => {
     await waitFor(() => expect(set).toHaveBeenCalledWith({ allowCompanionSettings: true }));
   });
 
+  it('toggling the app settings switch calls mcp.set with allowSettings alone, and it is disabled with the server off (Phase 114 Theme E)', async () => {
+    const off = installBridge();
+    const first = render(<McpToolsView />, { wrapper: createWrapper() });
+    fireEvent.click(await screen.findByRole('button', { name: 'Let agents change app settings' }));
+    expect(((await screen.findByTestId('mcp-allow-settings')) as HTMLInputElement).disabled).toBe(true);
+    first.unmount();
+    expect(off.set).not.toHaveBeenCalled();
+
+    const { set } = installBridge({
+      get: vi.fn().mockResolvedValue({
+        enabled: true,
+        running: true,
+        socketPath: '/tmp/x.sock',
+        shimPath: '/app/mcp-shim.js',
+        allowCompanionSettings: true,
+        allowSettings: false,
+      }),
+    });
+    render(<McpToolsView />, { wrapper: createWrapper() });
+    fireEvent.click(await screen.findByRole('button', { name: 'Let agents change app settings' }));
+    const checkbox = await screen.findByTestId('mcp-allow-settings');
+    await waitFor(() => expect((checkbox as HTMLInputElement).disabled).toBe(false));
+    // The companion grant being on does not show this one as on.
+    expect((checkbox as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(checkbox);
+    await waitFor(() => expect(set).toHaveBeenCalledWith({ allowSettings: true }));
+  });
+
   it('registers Midnite in Antigravity only after an explicit confirmation, and can unregister', async () => {
     const agyState = { registered: false };
     const agy = {

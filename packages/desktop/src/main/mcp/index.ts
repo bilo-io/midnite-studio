@@ -10,6 +10,7 @@ import {
   getMcpAllowMaps,
   getMcpAllowMusic,
   getMcpAllowCompanionSettings,
+  getMcpAllowSettings,
   getMcpAllowSprites,
   getMcpAllowModels,
   getMcpAllowUi,
@@ -20,12 +21,13 @@ import {
   setMcpAllowMapsState,
   setMcpAllowMusicState,
   setMcpAllowCompanionSettingsState,
+  setMcpAllowSettingsState,
   setMcpAllowSpritesState,
   setMcpAllowModelsState,
   setMcpAllowUiState,
 } from './ui-gate';
 
-export { getMcpAllowCompanionSettings, getMcpAllowGames, getMcpAllowGateDecide, getMcpAllowMaps, getMcpAllowModels, getMcpAllowMusic, getMcpAllowSprites, getMcpAllowTerrains, getMcpAllowUi } from './ui-gate';
+export { getMcpAllowCompanionSettings, getMcpAllowSettings, getMcpAllowGames, getMcpAllowGateDecide, getMcpAllowMaps, getMcpAllowModels, getMcpAllowMusic, getMcpAllowSprites, getMcpAllowTerrains, getMcpAllowUi } from './ui-gate';
 
 /**
  * Where this build's stdio shim lives on disk (Theme F). Same resolution
@@ -71,6 +73,8 @@ export type McpStatus = {
   allowMusic: boolean;
   /** Phase 109 Theme D's tenth switch — whether any `companion_*` tool answers, reads included. */
   allowCompanionSettings: boolean;
+  /** Phase 114 Theme E's eleventh switch — whether any `settings_*` tool answers, reads included. */
+  allowSettings: boolean;
 };
 
 export type SetMcpEnabledResult = { ok: true; status: McpStatus } | { ok: false; message: string };
@@ -119,6 +123,7 @@ export async function registerMcpServer(opts: RegisterMcpServerOptions): Promise
   setMcpAllowMapsState(settings.allowMaps);
   setMcpAllowMusicState(settings.allowMusic);
   setMcpAllowCompanionSettingsState(settings.allowCompanionSettings);
+  setMcpAllowSettingsState(settings.allowSettings);
   if (!enabled) return null;
 
   const result = await startMcpServer({ ...opts, log: boundLog });
@@ -151,6 +156,7 @@ export function getMcpStatus(): McpStatus {
     allowMaps: getMcpAllowMaps(),
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
 }
 
@@ -168,7 +174,7 @@ export async function setMcpEnabled(next: boolean): Promise<SetMcpEnabledResult>
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled: next,
     allowUi: getMcpAllowUi(),
     allowGateDecide: getMcpAllowGateDecide(),
@@ -179,6 +185,7 @@ export async function setMcpEnabled(next: boolean): Promise<SetMcpEnabledResult>
     allowMaps: getMcpAllowMaps(),
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   enabled = next;
@@ -213,7 +220,7 @@ export async function setMcpAllowUi(next: boolean): Promise<SetMcpEnabledResult>
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled,
     allowUi: next,
     allowGateDecide: getMcpAllowGateDecide(),
@@ -224,6 +231,7 @@ export async function setMcpAllowUi(next: boolean): Promise<SetMcpEnabledResult>
     allowMaps: getMcpAllowMaps(),
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   setMcpAllowUiState(next);
@@ -242,7 +250,7 @@ export async function setMcpAllowGateDecide(next: boolean): Promise<SetMcpEnable
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled,
     allowUi: getMcpAllowUi(),
     allowGateDecide: next,
@@ -253,6 +261,7 @@ export async function setMcpAllowGateDecide(next: boolean): Promise<SetMcpEnable
     allowMaps: getMcpAllowMaps(),
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   setMcpAllowGateDecideState(next);
@@ -271,7 +280,7 @@ export async function setMcpAllowModels(next: boolean): Promise<SetMcpEnabledRes
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled,
     allowUi: getMcpAllowUi(),
     allowGateDecide: getMcpAllowGateDecide(),
@@ -282,6 +291,7 @@ export async function setMcpAllowModels(next: boolean): Promise<SetMcpEnabledRes
     allowMaps: getMcpAllowMaps(),
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   setMcpAllowModelsState(next);
@@ -300,7 +310,7 @@ export async function setMcpAllowGames(next: boolean): Promise<SetMcpEnabledResu
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled,
     allowUi: getMcpAllowUi(),
     allowGateDecide: getMcpAllowGateDecide(),
@@ -311,6 +321,7 @@ export async function setMcpAllowGames(next: boolean): Promise<SetMcpEnabledResu
     allowMaps: getMcpAllowMaps(),
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   setMcpAllowGamesState(next);
@@ -329,7 +340,7 @@ export async function setMcpAllowTerrains(next: boolean): Promise<SetMcpEnabledR
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled,
     allowUi: getMcpAllowUi(),
     allowGateDecide: getMcpAllowGateDecide(),
@@ -340,6 +351,7 @@ export async function setMcpAllowTerrains(next: boolean): Promise<SetMcpEnabledR
     allowMaps: getMcpAllowMaps(),
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   setMcpAllowTerrainsState(next);
@@ -358,7 +370,7 @@ export async function setMcpAllowSprites(next: boolean): Promise<SetMcpEnabledRe
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled,
     allowUi: getMcpAllowUi(),
     allowGateDecide: getMcpAllowGateDecide(),
@@ -369,6 +381,7 @@ export async function setMcpAllowSprites(next: boolean): Promise<SetMcpEnabledRe
     allowMaps: getMcpAllowMaps(),
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   setMcpAllowSpritesState(next);
@@ -386,7 +399,7 @@ export async function setMcpAllowMaps(next: boolean): Promise<SetMcpEnabledResul
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled,
     allowUi: getMcpAllowUi(),
     allowGateDecide: getMcpAllowGateDecide(),
@@ -397,6 +410,7 @@ export async function setMcpAllowMaps(next: boolean): Promise<SetMcpEnabledResul
     allowMaps: next,
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   setMcpAllowMapsState(next);
@@ -414,7 +428,7 @@ export async function setMcpAllowMusic(next: boolean): Promise<SetMcpEnabledResu
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled,
     allowUi: getMcpAllowUi(),
     allowGateDecide: getMcpAllowGateDecide(),
@@ -425,6 +439,7 @@ export async function setMcpAllowMusic(next: boolean): Promise<SetMcpEnabledResu
     allowMaps: getMcpAllowMaps(),
     allowMusic: next,
     allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   setMcpAllowMusicState(next);
@@ -442,7 +457,7 @@ export async function setMcpAllowCompanionSettings(next: boolean): Promise<SetMc
   }
 
   const settings: McpSettings = {
-    version: 10,
+    version: 11,
     enabled,
     allowUi: getMcpAllowUi(),
     allowGateDecide: getMcpAllowGateDecide(),
@@ -453,9 +468,39 @@ export async function setMcpAllowCompanionSettings(next: boolean): Promise<SetMc
     allowMaps: getMcpAllowMaps(),
     allowMusic: getMcpAllowMusic(),
     allowCompanionSettings: next,
+    allowSettings: getMcpAllowSettings(),
   };
   await createMcpStore(bootOpts.userDataDir).save(settings);
   setMcpAllowCompanionSettingsState(next);
+
+  return { ok: true, status: getMcpStatus() };
+}
+
+/**
+ * Phase 114 Theme E's eleventh Settings switch. Same shape as the others — never starts or stops the
+ * socket — and, like the companion switch, it gates every `settings_*` tool, reads included.
+ */
+export async function setMcpAllowSettings(next: boolean): Promise<SetMcpEnabledResult> {
+  if (!bootOpts) {
+    return { ok: false, message: 'The MCP server has not finished starting up yet.' };
+  }
+
+  const settings: McpSettings = {
+    version: 11,
+    enabled,
+    allowUi: getMcpAllowUi(),
+    allowGateDecide: getMcpAllowGateDecide(),
+    allowModels: getMcpAllowModels(),
+    allowGames: getMcpAllowGames(),
+    allowTerrains: getMcpAllowTerrains(),
+    allowSprites: getMcpAllowSprites(),
+    allowMaps: getMcpAllowMaps(),
+    allowMusic: getMcpAllowMusic(),
+    allowCompanionSettings: getMcpAllowCompanionSettings(),
+    allowSettings: next,
+  };
+  await createMcpStore(bootOpts.userDataDir).save(settings);
+  setMcpAllowSettingsState(next);
 
   return { ok: true, status: getMcpStatus() };
 }

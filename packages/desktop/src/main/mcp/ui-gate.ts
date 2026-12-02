@@ -20,6 +20,7 @@ let allowSprites = false;
 let allowMaps = false;
 let allowMusic = false;
 let allowCompanionSettings = false;
+let allowSettings = false;
 
 /** Read synchronously by `tools.ts`'s `ui.navigate`/`ui.command` handlers before doing anything else — the gate that must run before any IPC is sent. */
 export function getMcpAllowUi(): boolean {
@@ -111,6 +112,19 @@ export function setMcpAllowCompanionSettingsState(next: boolean): void {
   allowCompanionSettings = next;
 }
 
+/**
+ * Read synchronously by every `settings_*` tool (Phase 114 Theme E) — reads included — before any IPC is
+ * sent. Independent of {@link getMcpAllowCompanionSettings}: neither switch implies the other.
+ */
+export function getMcpAllowSettings(): boolean {
+  return allowSettings;
+}
+
+/** Written by `main/mcp/index.ts` after `mcp-store.ts` has persisted the new value. */
+export function setMcpAllowSettingsState(next: boolean): void {
+  allowSettings = next;
+}
+
 /** Test-only: module state otherwise survives across a suite's test cases. */
 export function resetMcpAllowUiStateForTests(): void {
   allowUi = false;
@@ -122,4 +136,5 @@ export function resetMcpAllowUiStateForTests(): void {
   allowMaps = false;
   allowMusic = false;
   allowCompanionSettings = false;
+  allowSettings = false;
 }

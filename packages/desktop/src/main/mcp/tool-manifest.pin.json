@@ -1,5 +1,5 @@
 {
-  "hash": "ece6dc54f5a2ad5dfd2fab0a7830dba45f65ac3b66027c5260e5ab85212c5ccf",
+  "hash": "bc29a0185c4b00d192ec09ee0b9c4d175fcb82810547867cc34ff8dd909b5723",
   "tools": {
     "repo.list": "c2254fa779e5cb87",
     "repo.resolve": "b39c228fe331d5d8",
@@ -160,6 +160,10 @@
     "companion_profile_delete": "5b8ed9bc8eb52d08",
     "companion_agent_get": "8d93d31fb62f98ca",
     "companion_agent_set": "92c3d7a6d96eed4d",
-    "companion_models_list": "318a36c08a1cae26"
+    "companion_models_list": "318a36c08a1cae26",
+    "settings_list": "59efa0d48a9095fa",
+    "settings_get": "95be113a4d5d61e2",
+    "settings_set": "e9c6bb011d7c4dc3",
+    "settings_reset": "7fd9fcb90d65f926"
   }
 }

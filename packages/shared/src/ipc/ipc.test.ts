@@ -1012,6 +1012,7 @@ describe('ui.* MCP tools contract (Phase 81 Theme F)', () => {
         allowMaps: false,
         allowMusic: false,
         allowCompanionSettings: false,
+        allowSettings: false,
       }).success,
     ).toBe(true);
     expect(schemas.McpSetRequest.safeParse({ allowCompanionSettings: true }).success).toBe(true);

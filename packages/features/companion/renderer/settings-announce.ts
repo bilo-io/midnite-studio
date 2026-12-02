@@ -311,23 +311,33 @@ export async function announceCompanionSettingChange(
 
 /**
  * Phase 114 Theme D: the read-back and Undo toast for a change to any other registry setting, made
- * by the voice — its spec's own `readBack` sentence after the write, and the same one-at-a-time toast
+ * by the voice (or, since Theme E, by an agent over MCP, which is attributed) — its spec's own `readBack` sentence after the write, and the same one-at-a-time toast
  * the companion's changes get. A refusal, or a change that changed nothing, is not announced.
  */
 export async function announceRegistrySettingChange(
   result: { ok: true; key: string; previous: unknown; next: unknown } | { ok: false },
   spec: Pick<SettingSpec, 'label' | 'value' | 'readBack'>,
   deps: AnnounceDeps = defaultAnnounceDeps(),
+  source: 'voice' | 'mcp' = 'voice',
 ): Promise<void> {
   if (!result.ok || !changed(result.previous, result.next)) return;
+  const value = describeSettingValue(spec.value, result.next);
+  // Phase 114 Theme E: an agent's change says so, in the toast and the read-back alike.
+  const agent = source === 'mcp';
   const change = deps.lastChange();
   if (change !== null && (change.keys as readonly string[]).includes(result.key)) {
     const remaining = COMPANION_UNDO_WINDOW_MS - (deps.now() - change.at);
     if (remaining > 0) {
-      showUndoToastFor(change, remaining, `${spec.label} set to ${describeSettingValue(spec.value, result.next)}.`, deps);
+      showUndoToastFor(
+        change,
+        remaining,
+        agent ? `Your agent changed ${spec.label} to ${value}.` : `${spec.label} set to ${value}.`,
+        deps,
+      );
     }
   }
-  await deps.speak(spec.readBack(result.next));
+  const readBack = spec.readBack(result.next);
+  await deps.speak(agent ? `Your agent changed ${spec.label.toLowerCase()}. ${readBack}` : readBack);
 }
 
 /** The setter as this module uses it — injectable so a test can watch the write land between two sentences. */
