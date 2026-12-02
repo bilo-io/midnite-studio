@@ -1519,6 +1519,9 @@ importers:
       '@midnite/studio-feature-optimizer':
         specifier: workspace:*
         version: link:../features/optimizer
+      '@midnite/studio-feature-prompts':
+        specifier: workspace:*
+        version: link:../features/prompts
       '@midnite/studio-feature-report':
         specifier: workspace:*
         version: link:../features/report
@@ -22648,10 +22651,6 @@ snapshots:
   react-icons@5.7.0(react@19.2.8):
     dependencies:
       react: 19.2.8
-
-  react-icons@5.7.0(react@19.3.0):
-    dependencies:
-      react: 19.3.0
 
   react-is@16.13.1: {}
 

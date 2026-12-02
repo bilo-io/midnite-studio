@@ -165,6 +165,12 @@ export const AGENT_NAV_ITEMS: RailNavItem[] = [
     description: 'Build and run node-based automations',
   },
   {
+    view: 'prompts',
+    label: 'Prompt Lab',
+    icon: VIEW_ICON.prompts,
+    description: 'Author prompt templates and preview them with live values and repo context',
+  },
+  {
     view: 'media',
     label: 'Media',
     icon: VIEW_ICON.media,

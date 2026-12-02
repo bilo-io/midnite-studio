@@ -9,6 +9,7 @@ import {
   LuAudioLines,
   LuBookOpen,
   LuBot,
+  LuBraces,
   LuCircleUserRound,
   LuDatabase,
   LuDiff,
@@ -108,6 +109,8 @@ export const VIEW_ICON: Record<ViewId, IconType> = {
   // Phase 154 — Custom agents (the Agents rail row).
   agents: LuBot,
   workflows: IoIosGitNetwork,
+  // Phase 110 Theme D — the Prompt Lab: a template's {{braces}}.
+  prompts: LuBraces,
   // Phase 99 Theme A — Media (Docs/Images/Video/Audio); Video's clapperboard is its tab glyph now.
   media: DiHtml5Multimedia,
   // Phase 96 Theme C — Ollama's own mark, not a Lucide model/box glyph: this

@@ -74,7 +74,7 @@ export function completionContext(text: string, caret: number): CompletionContex
   const typed = before.slice(open + 2);
   if (typed.includes('}') || typed.includes('\n') || typed.includes('{')) return null;
   const query = typed.trimStart();
-  if (!/^[A-Za-z0-9_.:/\-]*$/.test(query)) return null;
+  if (!/^[A-Za-z0-9_.:/-]*$/.test(query)) return null;
   return { start: open + 2, query };
 }
 
