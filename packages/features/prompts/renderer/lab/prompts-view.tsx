@@ -399,6 +399,7 @@ export function PromptsView() {
                 budget={budget}
                 onBudgetChange={setBudget}
                 repoName={repoId ? (repoName ?? repoId) : null}
+                targetModels={template.targetModels}
                 onClose={() => setDrawerOpen(false)}
               />
             ) : null}
