@@ -153,6 +153,15 @@ tasks:
     options:
       cache: false
 
+  # skills-check (Phase 94 Theme E): the skill mirror gate. Fails on a missing or wrong script reference in
+  # a skill, SKILL.md drift between `.agents/skills` and `.claude/skills` (and the two kit mirrors under
+  # `templates/`) beyond the SUBSTITUTIONS table in scripts/skills/sync-skills.mjs, byte drift of the
+  # non-SKILL files, and a stale onboarding kit. Node-only; no macOS job.
+  skills-check:
+    command: 'node scripts/skills/sync-skills.mjs --lint'
+    options:
+      cache: false
+
   # test-node (Phase 116 Theme A): workspace-level Vitest multi-project run
   # covering all 35 node-portable packages plus scripts/**/*.test.mjs in a single
   # shared process pool, cutting gate-node from 35 cold Vite boots to 1.

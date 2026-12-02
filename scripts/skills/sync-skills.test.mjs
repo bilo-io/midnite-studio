@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { fileURLToPath } from 'node:url';
 
-import { acceptedFlags, audit, compare, extractRefs, lint, normalise, splitSkill, write } from './sync-skills.mjs';
+import { SUBSTITUTIONS, acceptedFlags, audit, compare, extractRefs, lint, normalise, splitSkill, write } from './sync-skills.mjs';
 
 const claude = `---\nname: s\ndescription: d\nargument-hint: "[x]"\nallowed-tools: Bash, AskUserQuestion\n---\n\n# S\n\n1. Stop for confirmation via AskUserQuestion.\n`;
 const neutral = `---\nname: s\ndescription: d\n---\n\n**Invoke with:** [x]\n\n# S\n\n1. Stop for confirmation.\n`;
@@ -102,6 +102,21 @@ describe('lint', () => {
       '.agents/skills/s/only.md': 'a',
     });
     expect(lint(root).map((p) => p.kind).sort()).toEqual(['mirror-drift', 'mirror-missing']);
+  });
+  it('flags SKILL.md drift beyond the substitution table, and a skill missing from one mirror', () => {
+    const root = tree({
+      '.agents/skills/s/SKILL.md': skill('Ask a direct question to the user.'),
+      '.claude/skills/s/SKILL.md': skill('Ask a different thing.'),
+      '.agents/skills/t/SKILL.md': skill('x'),
+    });
+    expect(lint(root).map((p) => p.kind).sort()).toEqual(['skill-drift', 'skill-missing']);
+  });
+  it('accepts a tool name from the substitution table as a mirror variant', () => {
+    expect(compare(skill('Ask via **a direct question to the user**.'), skill('Ask via **AskUserQuestion**.'))).toBe('mirror-variant');
+  });
+  it('every substitution row names a distinct Claude form', () => {
+    const forms = SUBSTITUTIONS.map(([f]) => String(f));
+    expect(new Set(forms).size).toBe(forms.length);
   });
   // Keeps the real tree honest: a skill that names a script or flag that does not exist fails here.
   it('the real skill tree lints clean', () => {

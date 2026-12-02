@@ -241,6 +241,12 @@ jobs:
       - name: E2E budget and visual ratchet
         run: pnpm exec moon run root:e2e-budget
 
+      # Skill mirrors (Phase 94 Theme E): .agents/skills vs .claude/skills and the two kits, normalised
+      # through the SUBSTITUTIONS table, plus script references and the generated onboarding kit.
+      # Node-only, runs in gate-node: no macOS job added.
+      - name: Skills mirror check
+        run: pnpm exec moon run root:skills-check
+
       # Boot and background code stays out of macOS's protected folders (ISSUES Phase 2
       # Theme D). Node-only, runs in gate-node: no macOS job added.
       - name: TCC guard
