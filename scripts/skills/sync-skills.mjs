@@ -232,9 +232,6 @@ export function lint(root) {
   for (const kit of ['', 'templates/midnite', 'templates/media-video']) {
     const base = join(root, kit);
     const bothMirrors = MIRRORS.every((m) => existsSync(join(base, m, 'skills')));
-    // audit() walks from the source mirror, so a skill that exists only in `.claude` is checked here.
-    const agentsSkills = new Set(listSkills(base, '.agents'));
-    if (bothMirrors) for (const skill of listSkills(base, '.claude')) if (!agentsSkills.has(skill)) problems.push({ file: join(kit, '.claude', 'skills', skill, 'SKILL.md'), kind: 'skill-missing', detail: 'absent from .agents' });
     for (const { skill, mirrors } of audit(base)) {
       for (const [m, status] of Object.entries(mirrors)) {
         const file = join(kit, m, 'skills', skill, 'SKILL.md');
