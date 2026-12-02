@@ -94,6 +94,7 @@ function setup(
         assetThumb: notStubbed,
         notes: notStubbed,
         setNotes: notStubbed,
+        updateNotes: notStubbed,
         history: notStubbed,
         at: notStubbed,
         terrainDetail: notStubbed,
@@ -241,6 +242,7 @@ describe('game_* over the global MCP dispatcher', () => {
       ['game_entity_delete', { game: 'gabc', scene: 'level', ids: [1] }],
       ['game_goto', { game: 'gabc', scene: 'level' }],
       ['game_prefab_save', { game: 'gabc', name: 'hut', dimension: '2d', objects: [{ type: 'prop', x: 1, y: 1 }] }],
+      ['game_level_pins', { game: 'gabc', scene: 'level', add: [{ x: 1, y: 2, text: 'look here' }] }],
       ['game_level_scatter', { game: 'gabc', scene: 'level', area: { cx: 50, cy: 50, radius: 40 }, options: { sources: [{ kind: 'type', type: 'crate' }], radius: 40, density: 1, spacing: 8, seed: 1 } }],
     ] as const) {
       expect(await dispatchMcpCall(tool, input), tool).toEqual({ ok: false, kind: 'refused', message: GAMES_OFF_MESSAGE });
@@ -255,6 +257,13 @@ describe('game_* over the global MCP dispatcher', () => {
     expect(await dispatchMcpCall('game_list', {})).toMatchObject({ ok: true, value: { games: [{ gameId: 'gabc' }] } });
     expect(await dispatchMcpCall('game_get_manifest', { game: 'gabc' })).toMatchObject({ ok: true });
     expect(await dispatchMcpCall('game_logs', { game: 'gabc' })).toMatchObject({ ok: true, value: { next: 2 } });
+  });
+
+  it('H2: game_level_pins lists with the switch off and refuses an add', async () => {
+    const notes = vi.fn(async () => ({ ok: true as const, value: { notes: { version: 1 as const, pins: [] } } }));
+    setup(fakeWebContents(), { levels: { notes } });
+    expect(await dispatchMcpCall('game_level_pins', { game: 'gabc', scene: 'level' })).toMatchObject({ ok: true, value: { pins: [] } });
+    expect(await dispatchMcpCall('game_level_pins', { game: 'gabc', scene: 'level', add: [{ x: 1, y: 2, text: 'x' }] })).toEqual({ ok: false, kind: 'refused', message: GAMES_OFF_MESSAGE });
   });
 
   it('runs, reloads and stops with the switch on, and opens through the window event', async () => {

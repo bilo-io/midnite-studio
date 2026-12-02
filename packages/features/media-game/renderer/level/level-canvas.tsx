@@ -542,6 +542,8 @@ export function LevelCanvas({
         width={size.width}
         height={size.height}
         data-testid="level-canvas"
+        role="img"
+        aria-label="Level plan. A pointer drawing surface: select and edit objects without a pointer from the outliner and the inspector."
         className="block h-full w-full touch-none"
         style={{ imageRendering: view.zoom >= 1 ? 'pixelated' : 'auto', cursor: hoverEnabled ? 'crosshair' : 'default' }}
         onWheel={(e) => {

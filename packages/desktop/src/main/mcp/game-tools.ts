@@ -60,6 +60,15 @@ export const gameLevelScatter = async (input: McpToolInput<'game_level_scatter'>
   allowed();
   return tools().game_level_scatter(input);
 };
+export const gameLevelHistory = async (input: McpToolInput<'game_level_history'>): Promise<McpToolOutput<'game_level_history'>> =>
+  tools().game_level_history(input);
+export const gameLevelDiff = async (input: McpToolInput<'game_level_diff'>): Promise<McpToolOutput<'game_level_diff'>> =>
+  tools().game_level_diff(input);
+/** Listing pins is a read and answers with the edit switch off; any write field makes it a write, refused while it is off. */
+export const gameLevelPins = async (input: McpToolInput<'game_level_pins'>): Promise<McpToolOutput<'game_level_pins'>> => {
+  if (input.add || input.resolve || input.unresolve || input.remove) allowed();
+  return tools().game_level_pins(input);
+};
 export const gameLevelGet = async (input: McpToolInput<'game_level_get'>): Promise<McpToolOutput<'game_level_get'>> =>
   tools().game_level_get(input);
 export const gameLevelSet = async (input: McpToolInput<'game_level_set'>): Promise<McpToolOutput<'game_level_set'>> => {

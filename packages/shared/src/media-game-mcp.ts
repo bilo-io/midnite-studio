@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import { LEVEL_OPS_MAX, LevelEntityFieldsSchema, LevelOpSchema, LevelOpSnapSchema, LevelQuerySchema } from './game-level-ops';
 import { GamePrefabNameSchema, GamePrefabWriteResultSchema, GamePrefabsResultSchema } from './game-level-prefab';
+import { GAME_PIN_TEXT_MAX, LevelPinSchema } from './game-level-notes';
 import { ScatterOptionsSchema } from './game-level-scatter';
 
 import {
@@ -43,7 +44,7 @@ import {
 } from './media-game';
 import { GameFixIdSchema } from './game-standard';
 import { LevelViewCameraSchema } from './game-level-editor-bridge';
-import { GameGotoResultSchema, GameLevelsResultSchema } from './game-level';
+import { GAME_LEVEL_HISTORY_MAX, GameGotoResultSchema, GameLevelHistoryResultSchema, GameLevelsResultSchema } from './game-level';
 
 /** Ids of the tools, in the order an agent meets them. Themes N and O append their own. */
 export const GAME_MCP_TOOL_IDS = [
@@ -96,6 +97,10 @@ export const GAME_MCP_TOOL_IDS = [
   'game_level_scatter',
   // Phase 141 Theme F.
   'game_terrain_height',
+  // Phase 145 Theme H.
+  'game_level_history',
+  'game_level_diff',
+  'game_level_pins',
 ] as const;
 export type GameMcpToolId = (typeof GAME_MCP_TOOL_IDS)[number];
 export const isGameMcpToolId = (value: string): value is GameMcpToolId =>
@@ -108,7 +113,10 @@ export const isGameMcpToolId = (value: string): value is GameMcpToolId =>
  */
 export const GAME_AGENT_TOOL_IDS: readonly GameMcpToolId[] = GAME_MCP_TOOL_IDS.filter((id) => id !== 'game_create' && id !== 'game_open');
 
-/** Tools that only read: they answer whenever the MCP server is on. Every other id is a write. */
+/**
+ * Tools that only read: they answer whenever the MCP server is on. Every other id is a write.
+ * `game_level_pins` is both: a read with no write field, a write with one, so the desktop gate checks its input.
+ */
 export const GAME_MCP_READ_TOOL_IDS: readonly GameMcpToolId[] = [
   'game_list',
   'game_get_manifest',
@@ -125,6 +133,8 @@ export const GAME_MCP_READ_TOOL_IDS: readonly GameMcpToolId[] = [
   'game_assets_list',
   'game_prefab_list',
   'game_terrain_height',
+  'game_level_history',
+  'game_level_diff',
 ];
 
 /** Tools that outlast the shim's default 60 s call timeout (a run boots a renderer, a burst waits between frames). */
@@ -540,3 +550,55 @@ export const GameTerrainHeightOutputSchema = z.object({
 
 /** `game_assert_frame` and `game_playtest` answer a JSON text block, then any diff or failure images. */
 export const GameContentOutputSchema = z.object({ _content: z.array(z.unknown()) });
+
+// --- history, diff and pins (Phase 145 Theme H) -----------------------------------------
+
+const CommitRefSchema = z.string().regex(/^[0-9a-f]{7,40}$/i, 'Not a commit sha.');
+
+/** `game_level_history`: the commits that touched a scene's level file, newest first. */
+export const GameLevelHistoryInputSchema = GameToolTargetSchema.extend({
+  scene: GameSceneNameSchema,
+  limit: z.number().int().min(1).max(GAME_LEVEL_HISTORY_MAX).optional(),
+  before: CommitRefSchema.optional(),
+});
+export const GameLevelHistoryOutputSchema = GameLevelHistoryResultSchema;
+
+/**
+ * `game_level_diff`: what changed from `from` to `to`. A side is a commit sha, `saved` (the level file as committed)
+ * or `current` (the open editor's level, unsaved edits included, else the file). Defaults: `from` is `saved`, `to` is `current`.
+ */
+export const GameLevelDiffSideSchema = z.union([CommitRefSchema, z.enum(['saved', 'current'])]);
+export const GameLevelDiffInputSchema = GameToolTargetSchema.extend({
+  scene: GameSceneNameSchema,
+  from: GameLevelDiffSideSchema.default('saved'),
+  to: GameLevelDiffSideSchema.default('current'),
+});
+const DiffObjectsSchema = z.array(z.record(z.string(), z.unknown()));
+export const GameLevelDiffOutputSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  /** Where the `current` side was read from, when a side was `current`. */
+  source: z.enum(['editor', 'file']).optional(),
+  summary: z.string(),
+  objects: z.object({ added: DiffObjectsSchema, removed: DiffObjectsSchema, moved: DiffObjectsSchema, changed: DiffObjectsSchema }),
+  tiles: z.array(z.record(z.string(), z.unknown())),
+  layers: z.object({ added: z.array(z.string()), removed: z.array(z.string()) }),
+  properties: z.array(z.record(z.string(), z.unknown())),
+  links: z.array(z.record(z.string(), z.unknown())),
+});
+
+/** `game_level_pins` is a read or a write depending on its input, so it is not in `GAME_MCP_READ_TOOL_IDS`: the desktop gate checks the write fields. List a scene's comment pins; `add`, `resolve`, `unresolve` and `remove` write them (the edit switch). */
+export const GAME_PIN_BATCH_MAX = 50;
+export const GameLevelPinsInputSchema = GameToolTargetSchema.extend({
+  scene: GameSceneNameSchema,
+  showResolved: z.boolean().default(true),
+  add: z
+    .array(z.object({ x: z.number().finite(), y: z.number().finite(), text: z.string().min(1).max(GAME_PIN_TEXT_MAX), objectId: z.number().int().optional() }))
+    .min(1)
+    .max(GAME_PIN_BATCH_MAX)
+    .optional(),
+  resolve: z.array(z.string().min(1)).min(1).max(GAME_PIN_BATCH_MAX).optional(),
+  unresolve: z.array(z.string().min(1)).min(1).max(GAME_PIN_BATCH_MAX).optional(),
+  remove: z.array(z.string().min(1)).min(1).max(GAME_PIN_BATCH_MAX).optional(),
+});
+export const GameLevelPinsOutputSchema = z.object({ pins: z.array(LevelPinSchema), sha: z.string().nullable().optional() });
