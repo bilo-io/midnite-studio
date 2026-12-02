@@ -2,6 +2,14 @@ import {
   AGENT_PROFILE_ID_PREFIX,
   BUILTIN_AGENTS,
   COMPANION_COMMAND_IDS,
+  COMPANION_INTENT_SETTING_KEYS,
+  COMPANION_SETTING_KEYS,
+  describeSettingValue,
+  spokenSettingValue,
+  type CompanionIntentSettingKey,
+  type ResourceRef,
+  type SettingSpec,
+  type SettingsPageId,
   COMPANION_LOCAL_VOICES,
   COMPANION_NEVER_AUTOSEND,
   COMPANION_READBACK_TAIL_CHARS,
@@ -26,7 +34,10 @@ import {
   type SessionActivity,
 } from '@midnite/studio-shared';
 
+import type { SettingEngineChange, SettingEvaluation } from '@midnite/studio-frame';
+
 import { overlayDepth } from './ext';
+import { CHOICE_LIMIT, countWord } from './reveal/choice';
 import type { PendingAction } from './companion-store';
 import {
   continueAudition,
@@ -141,6 +152,12 @@ export type HandoffDeps = ConciergeDeps & {
    */
   companionSettings: CompanionSettingsPort;
   /**
+   * Phase 114 Theme D: every other registry setting, through the app's one setter (the host's
+   * `settings` port, assembled in `runtime.ts`). Absent — a host without the setter — only the
+   * companion's own settings change by voice, exactly as before Theme D.
+   */
+  appSettings?: AppSettingsPort | undefined;
+  /**
    * `window.midniteStudio.companion.ask` in `'persona'` mode (Phase 109 Theme
    * H): personality or About me text from an interview or a tweak, or why
    * there is none. A reply that was not the `{text, summary}` shape comes back
@@ -149,6 +166,33 @@ export type HandoffDeps = ConciergeDeps & {
   persona: (request: CompanionPersonaRequest) => Promise<GitOpResult<CompanionPersonaReply>>;
   /** Whether the agent roster has anything with a headless mode — without one a tweak points to the page. */
   hasAgentCli: () => boolean;
+};
+
+/**
+ * What the registry-wide `setting`, `settingRead` and `settingsHere` arms need (Phase 114 Theme D).
+ * The setter's tiers and guards are its own: `preview` and `applyAndAnnounce` are `voice`-source calls,
+ * so a `never` key is refused there too, and a `confirm` key needs `confirmed`.
+ */
+export type AppSettingsPort = {
+  /** The live registry's spec for a key or sub-key. */
+  spec: (key: string) => SettingSpec | undefined;
+  /** Every spec, for "what's in here?". */
+  specs: () => readonly SettingSpec[];
+  read: (key: string) => unknown;
+  preview: (change: SettingEngineChange) => SettingEvaluation;
+  /** Reveal the control (unless `quietly`), write, then read back with an Undo toast — Theme C's order. */
+  applyAndAnnounce: (
+    change: SettingEngineChange,
+    speak: (text: string) => Promise<void>,
+    options?: { quietly?: boolean },
+  ) => Promise<SettingEvaluation>;
+  /** The settings page on screen, or `null` when Settings is not the active view. */
+  pageOnScreen: () => SettingsPageId | null;
+  /** When a key last changed through the setter, or `null` — a choice lists the most recent first. */
+  changedAt: (key: string) => number | null;
+  /** The section "what's in here?" reads on `page`: the one last revealed, else the top one on screen. */
+  sectionOnScreen: (page: SettingsPageId) => string | null;
+  sectionLabel: (page: SettingsPageId, section: string) => string | null;
 };
 
 /**
@@ -405,9 +449,15 @@ async function act(
     case 'switchAgent':
       return switchAgent(intent, deps);
 
-    // Phase 109 — the companion changes itself.
+    // Phase 109 — the companion changes itself; Phase 114 Theme D — and every other setting.
     case 'setting':
-      return changeSetting(intent, deps, quietly);
+      return routeSetting(intent, deps, quietly);
+
+    case 'settingRead':
+      return routeSettingRead(intent, deps);
+
+    case 'settingsHere':
+      return readSettingsHere(deps);
 
     case 'undoSetting':
       if (lastAgentSwitchChange && Date.now() - lastAgentSwitchChange.at <= COMPANION_UNDO_WINDOW_MS) {
@@ -417,6 +467,8 @@ async function act(
       return;
 
     case 'pageOnlySetting':
+      // Phase 114 Theme D: a `never` key on another page offers that page; the companion's own keep their line.
+      if (intent.page !== undefined && intent.page !== 'companion') return offerPageOnly(intent.key, intent.page, deps);
       return offerSettingsPage(deps);
 
     // Phase 109 Theme F — "try some British voices", in `audition.ts`.
@@ -669,15 +721,29 @@ async function resolvePending(deps: HandoffDeps): Promise<void> {
   deps.setPendingAction(null);
 
   if (pending.kind === 'setting') {
+    // Phase 114 Theme D: a registry key's yes goes through the app's setter, a companion key's as before.
+    const registry = !isCompanionSettingKey(pending.key) ? deps.appSettings?.spec(pending.key) : undefined;
+    if (registry !== undefined) {
+      return applyRegistrySetting({ key: pending.key, value: pending.value, confirmed: true }, registry, deps, pending.quietly === true);
+    }
     return applySetting(
-      { key: pending.key, value: pending.value, confirmed: true, ...(pending.tuned ? { tuned: true } : {}) },
+      {
+        key: pending.key as CompanionSettingKey,
+        value: pending.value,
+        confirmed: true,
+        ...(pending.tuned ? { tuned: true } : {}),
+      },
       deps,
       pending.quietly === true,
     );
   }
 
   if (pending.kind === 'openSettings') {
-    const outcome = await deps.navigate({ kind: 'navigate', view: 'settings', page: 'companion' });
+    const outcome = await deps.navigate(
+      pending.target !== undefined
+        ? { kind: 'navigate', target: pending.target }
+        : { kind: 'navigate', view: 'settings', page: 'companion' },
+    );
     await say(deps, outcome.say);
     return;
   }
@@ -729,6 +795,16 @@ async function runAndReport(
   await say(deps, result.message);
 }
 
+/** The most settings "what can you do?" lists before pointing at the pages' own hints (Phase 114 Theme D). */
+const HELP_SETTINGS_LIMIT = 20;
+
+function settingsHelpLines(settings: NonNullable<CompanionVocabulary['settings']>): string[] {
+  const line = (row: (typeof settings)[number]) => `- ${row.label} — "${row.example}"`;
+  if (settings.length <= HELP_SETTINGS_LIMIT) return settings.map(line);
+  const shown = settings.filter((row) => row.example !== '').slice(0, HELP_SETTINGS_LIMIT);
+  return [...shown.map(line), `- …and ${settings.length - shown.length} more — every settings page shows a "Try:" line.`];
+}
+
 /** "What can you do?" — a spoken summary, and the full list posted as markdown. */
 async function speakHelp(deps: HandoffDeps): Promise<void> {
   const vocabulary = deps.vocabulary();
@@ -761,7 +837,7 @@ async function speakHelp(deps: HandoffDeps): Promise<void> {
     '**Skills**',
     ...vocabulary.skills.map((skill) => `- ${skill.label} — ${skill.hint}`),
     ...(settings.length > 0
-      ? ['', '**Settings**', ...settings.map((row) => `- ${row.label} — "${row.example}"`)]
+      ? ['', '**Settings**', ...settingsHelpLines(settings)]
       : []),
   ].join('\n');
 
@@ -902,6 +978,15 @@ function speakLive(deps: HandoffDeps): (text: string) => Promise<void> {
   };
 }
 
+/** A `setting` intent that names one of the companion's own keys — Phase 109's path. */
+type CompanionKeySettingIntent = CompanionSettingIntent & { key: CompanionIntentSettingKey };
+
+const isCompanionIntentKey = (key: string): key is CompanionIntentSettingKey =>
+  (COMPANION_INTENT_SETTING_KEYS as readonly string[]).includes(key);
+
+const isCompanionSettingKey = (key: string): key is CompanionSettingKey =>
+  (COMPANION_SETTING_KEYS as readonly string[]).includes(key);
+
 /** What a `setting` intent's `op` resolves to against the current value. */
 type ResolvedSetting =
   | { kind: 'value'; value: unknown }
@@ -915,7 +1000,7 @@ const sameWord = (a: string, b: string): boolean => a.trim().toLowerCase() === b
  * grammar cannot know the current volume or list, and only the renderer has
  * the system voices, so this is where an `op` becomes a value.
  */
-function resolveSettingValue(intent: CompanionSettingIntent, deps: HandoffDeps): ResolvedSetting {
+function resolveSettingValue(intent: CompanionKeySettingIntent, deps: HandoffDeps): ResolvedSetting {
   const op = intent.op ?? 'set';
   const current = deps.companionSettings.read(intent.key);
 
@@ -950,6 +1035,9 @@ function resolveSettingValue(intent: CompanionSettingIntent, deps: HandoffDeps):
       return { kind: 'value', value: list.filter((entry) => !sameWord(entry, word)) };
     }
 
+    case 'toggle':
+      return { kind: 'value', value: current !== true };
+
     case 'match': {
       const heard = String(intent.value);
       const local = intent.key === 'companionVoices.local';
@@ -980,7 +1068,7 @@ function systemVoiceOptions(deps: HandoffDeps): VoiceOption[] {
 }
 
 /** "use voice Bella", "louder", "call me boss" — resolve the value, then propose it. */
-async function changeSetting(intent: CompanionSettingIntent, deps: HandoffDeps, quietly = false): Promise<void> {
+async function changeSetting(intent: CompanionKeySettingIntent, deps: HandoffDeps, quietly = false): Promise<void> {
   const resolved = resolveSettingValue(intent, deps);
   if (resolved.kind === 'say') {
     await say(deps, resolved.text);
@@ -1087,6 +1175,247 @@ async function offerSettingsPage(
 ): Promise<void> {
   replacePending(deps, { kind: 'openSettings', label: 'Open Settings ▸ Companion', at: Date.now() });
   await say(deps, line);
+}
+
+// --- every other setting (Phase 114 Theme D) ---------------------------------
+
+type RegistrySettingIntent = Extract<CompanionIntent, { kind: 'setting' }>;
+type SettingReadIntent = Extract<CompanionIntent, { kind: 'settingRead' }>;
+
+/**
+ * Which setting a phrase means. One match is it. Several: the one on the settings page on screen
+ * wins outright (Decision 9); otherwise the user is asked, the most recently changed first.
+ */
+function decideSetting(keys: readonly string[], port: AppSettingsPort): { decided: SettingSpec } | { choose: SettingSpec[] } | null {
+  const specs = [...new Set(keys)].map((key) => port.spec(key)).filter((spec): spec is SettingSpec => spec !== undefined);
+  const first = specs[0];
+  if (first === undefined) return null;
+  if (specs.length === 1) return { decided: first };
+  const page = port.pageOnScreen();
+  const here = page === null ? undefined : specs.find((spec) => spec.page === page);
+  if (here !== undefined) return { decided: here };
+  const recency = (spec: SettingSpec): number => port.changedAt(spec.key) ?? Number.NEGATIVE_INFINITY;
+  const ordered = specs
+    .map((spec, index) => ({ spec, index }))
+    .sort((a, b) => recency(b.spec) - recency(a.spec) || a.index - b.index)
+    .map((entry) => entry.spec);
+  return { choose: ordered.slice(0, CHOICE_LIMIT) };
+}
+
+const pageLabelOf = (deps: HandoffDeps, page: SettingsPageId): string =>
+  deps.vocabulary().settingsPages.find((entry) => entry.id === page)?.label ?? page;
+
+const settingRef = (spec: SettingSpec): ResourceRef | undefined =>
+  spec.page === null
+    ? undefined
+    : { kind: 'setting', page: spec.page, ...(spec.section === undefined ? {} : { section: spec.section }), key: spec.key };
+
+/** "Two settings match — the first is Font size on Terminal." Chips through Phase 112's choice slot. */
+async function askWhichSetting(
+  specs: readonly SettingSpec[],
+  deps: HandoffDeps,
+  then: (spec: SettingSpec) => Promise<void>,
+): Promise<void> {
+  const options = specs.map((spec) => {
+    const ref = settingRef(spec);
+    return {
+      ...(ref === undefined ? {} : { ref }),
+      title: spec.label,
+      detail: spec.page === null ? undefined : pageLabelOf(deps, spec.page),
+    };
+  });
+  const label = `${countWord(options.length)} settings match`;
+  deps.setPendingAction({
+    kind: 'choice',
+    label,
+    at: Date.now(),
+    options,
+    onPick: async (index) => {
+      const spec = specs[index];
+      if (spec !== undefined) await then(spec);
+    },
+  });
+  const first = options[0]!;
+  await say(deps, `${label.charAt(0).toUpperCase()}${label.slice(1)} — the first is ${first.title}${first.detail ? ` on ${first.detail}` : ''}.`);
+}
+
+/**
+ * A `setting` intent: a companion key with nothing else in play goes down Phase 109's path
+ * untouched; anything else is decided against the registry first.
+ */
+async function routeSetting(intent: RegistrySettingIntent, deps: HandoffDeps, quietly: boolean): Promise<void> {
+  const port = deps.appSettings;
+  if (isCompanionIntentKey(intent.key) && (intent.alternatives === undefined || port === undefined)) {
+    return changeSetting({ ...intent, key: intent.key }, deps, quietly);
+  }
+  if (port === undefined) {
+    await say(deps, "I can't change that one from here — it's on its Settings page.");
+    return;
+  }
+  const decided = decideSetting([intent.key, ...(intent.alternatives ?? [])], port);
+  if (decided === null) {
+    await say(deps, "That isn't a setting I know.");
+    return;
+  }
+  if ('choose' in decided) return askWhichSetting(decided.choose, deps, (spec) => changeChosenSetting(intent, spec, deps, quietly));
+  return changeChosenSetting(intent, decided.decided, deps, quietly);
+}
+
+/** The change, carried over to the key that was chosen — the value read again against that row's kind. */
+async function changeChosenSetting(intent: RegistrySettingIntent, spec: SettingSpec, deps: HandoffDeps, quietly: boolean): Promise<void> {
+  let value = intent.value;
+  if (spec.key !== intent.key) {
+    if (intent.op === 'step') {
+      value = Math.sign(Number(intent.value)) * (spec.value.kind === 'number' ? spec.value.step : 1);
+    } else if (intent.op !== 'toggle' && intent.said !== undefined) {
+      const heard = spokenSettingValue(spec.value, intent.said);
+      if (heard === undefined) {
+        await say(deps, `${spec.label} can't be set to ${intent.said}.`);
+        return;
+      }
+      value = heard;
+    }
+  }
+  if (isCompanionIntentKey(spec.key)) {
+    return changeSetting({ kind: 'setting', key: spec.key, value, ...(intent.op === undefined ? {} : { op: intent.op }) }, deps, quietly);
+  }
+  const port = deps.appSettings!;
+  const resolved = resolveRegistryValue(spec, value, intent.op, port.read(spec.key));
+  if ('say' in resolved) {
+    await say(deps, resolved.say);
+    return;
+  }
+  return proposeRegistrySetting({ key: spec.key, value: resolved.value }, spec, deps, quietly);
+}
+
+/** A toggle flips what is there; a step moves along the spec's own grid and stops at its ends. */
+function resolveRegistryValue(spec: SettingSpec, value: unknown, op: RegistrySettingIntent['op'], current: unknown): { value: unknown } | { say: string } {
+  if (op === 'toggle') return { value: current !== true };
+  if (op === 'step' && spec.value.kind === 'number') {
+    const { min, max, step } = spec.value;
+    const from = typeof current === 'number' ? current : typeof spec.default === 'number' ? spec.default : min;
+    // Snap to the grid, then clamp, so a range that is not a whole number of steps never overshoots.
+    const snapped = Math.round((from + Number(value) - min) / step) * step + min;
+    const clean = Math.round(Math.min(max, Math.max(min, snapped)) * 1e6) / 1e6;
+    if (clean === from) return { say: Number(value) > 0 ? `${spec.label} is as high as it goes.` : `${spec.label} is as low as it goes.` };
+    return { value: clean };
+  }
+  return { value };
+}
+
+/** Phase 109's order, over the app's setter: refuse at once, ask for a `confirm` tier, else apply. */
+async function proposeRegistrySetting(change: SettingEngineChange, spec: SettingSpec, deps: HandoffDeps, quietly: boolean): Promise<void> {
+  const port = deps.appSettings!;
+  const checked = port.preview({ ...change, confirmed: true });
+  if (!checked.ok) {
+    if (checked.reason === 'never' && spec.page !== null) return offerPageOnly(spec.key, spec.page, deps);
+    await say(deps, checked.message);
+    return;
+  }
+  const tiered = port.preview(change);
+  if (!tiered.ok && tiered.reason === 'confirm') {
+    const question = `Set ${spec.label} to ${describeSettingValue(spec.value, checked.next)}`;
+    const previous = replacePending(deps, {
+      kind: 'setting',
+      key: change.key,
+      value: checked.next,
+      label: question,
+      at: Date.now(),
+      ...(quietly ? { quietly: true as const } : {}),
+    });
+    await say(
+      deps,
+      previous
+        ? `Never mind ${neverMind(previous)} — ${question}? Say yes, press Return, or tap Run.`
+        : `${question}? Say yes, press Return, or tap Run.`,
+    );
+    return;
+  }
+  return applyRegistrySetting(change, spec, deps, quietly);
+}
+
+/** Reveal, write and read back through the port; say why not, or that nothing changed. */
+async function applyRegistrySetting(change: SettingEngineChange, spec: SettingSpec, deps: HandoffDeps, quietly: boolean): Promise<void> {
+  const port = deps.appSettings!;
+  const result = await port.applyAndAnnounce(change, speakLive(deps), quietly ? { quietly } : undefined);
+  if (!result.ok) {
+    if (result.reason === 'never' && spec.page !== null) return offerPageOnly(spec.key, spec.page, deps);
+    await say(deps, result.message);
+    return;
+  }
+  if (JSON.stringify(result.previous) === JSON.stringify(result.next)) {
+    await say(deps, `No change — it's already ${describeSettingValue(spec.value, result.next)}.`);
+  }
+}
+
+/** "What's the terminal font size?" / "What does Auto fetch do?" */
+async function routeSettingRead(intent: SettingReadIntent, deps: HandoffDeps): Promise<void> {
+  const port = deps.appSettings;
+  if (port === undefined) {
+    // A host without the app's setter still knows the companion's own values.
+    if (intent.ask === 'value' && isCompanionIntentKey(intent.key)) {
+      const spec = companionSettingSpec(intent.key);
+      await say(deps, `${spec.label} is ${describeCompanionSettingValue(intent.key, deps.companionSettings.read(intent.key))}.`);
+      return;
+    }
+    return offerSettingsPage(deps);
+  }
+  const decided = decideSetting([intent.key, ...(intent.alternatives ?? [])], port);
+  if (decided === null) {
+    await say(deps, "That isn't a setting I know.");
+    return;
+  }
+  if ('choose' in decided) return askWhichSetting(decided.choose, deps, (spec) => readChosenSetting(spec, intent.ask, deps));
+  return readChosenSetting(decided.decided, intent.ask, deps);
+}
+
+async function readChosenSetting(spec: SettingSpec, ask: SettingReadIntent['ask'], deps: HandoffDeps): Promise<void> {
+  const port = deps.appSettings!;
+  if (ask === 'value') {
+    await say(deps, spec.readBack(port.read(spec.key)));
+    return;
+  }
+  const ref = settingRef(spec);
+  if (ref !== undefined) replacePending(deps, { kind: 'openSettings', label: `Show ${spec.label}`, at: Date.now(), target: ref });
+  await say(deps, ref === undefined ? `${spec.help} Tell me what to set it to.` : `${spec.help} Want me to change it? Say yes and I'll show it.`);
+}
+
+/** The most "what's in here?" reads out loud — a section, not the whole page. */
+const HERE_LIMIT = 8;
+
+/** "What's in here?" — the section last revealed on the page on screen, or the one at its top. */
+async function readSettingsHere(deps: HandoffDeps): Promise<void> {
+  const port = deps.appSettings;
+  const page = port?.pageOnScreen() ?? null;
+  if (port === undefined || page === null) {
+    await say(deps, 'Open a settings page first, then ask me what is in it.');
+    return;
+  }
+  const section = port.sectionOnScreen(page);
+  const onPage = port.specs().filter((spec) => spec.page === page && spec.tier !== 'never');
+  const inSection = section === null ? onPage : onPage.filter((spec) => spec.section === section);
+  const specs = (inSection.length > 0 ? inSection : onPage).slice(0, HERE_LIMIT);
+  const pageLabel = pageLabelOf(deps, page);
+  if (specs.length === 0) {
+    await say(deps, `Nothing on ${pageLabel} is mine to change — it all stays on the page.`);
+    return;
+  }
+  const heading = inSection.length > 0 && section !== null ? (port.sectionLabel(page, section) ?? pageLabel) : pageLabel;
+  const lines = specs.map((spec) => `${spec.label}: ${describeSettingValue(spec.value, port.read(spec.key))}`);
+  await say(deps, `${heading} — ${lines.join('; ')}.`);
+}
+
+/** A `never`-tier setting asked for by name (Phase 114 Theme D): refused, with its page offered. */
+async function offerPageOnly(key: string, page: SettingsPageId, deps: HandoffDeps): Promise<void> {
+  const spec = deps.appSettings?.spec(key);
+  const target: ResourceRef = {
+    kind: 'setting',
+    page,
+    ...(spec?.section === undefined ? {} : { section: spec.section }),
+    ...(spec === undefined ? {} : { key }),
+  };
+  replacePending(deps, { kind: 'openSettings', label: `Open Settings ▸ ${pageLabelOf(deps, page)}`, at: Date.now(), target });
+  await say(deps, "That one's page-only — want me to open it?");
 }
 
 /**

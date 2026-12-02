@@ -21,7 +21,7 @@ export const EDITOR_SETTING_SPECS: readonly SettingSpec[] = [
   defineSetting({
     key: 'editorFontSize',
     label: 'Editor font size',
-    aliases: ['editor font size', 'editor text size'],
+    aliases: ['editor font size', 'editor text size', 'font size'],
     help: 'The file editor’s font size in pixels.',
     page: null,
     noControl: true,

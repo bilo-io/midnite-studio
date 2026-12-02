@@ -333,6 +333,7 @@ export {
   lastSettingReadBack,
   previewSettingChange,
   resetSettingUndoForTest,
+  settingChangedAt,
   undoLastSettingChange,
   type SettingBatchResult,
   type SettingEngineChange,

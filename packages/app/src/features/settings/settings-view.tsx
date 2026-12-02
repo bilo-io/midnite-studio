@@ -3,6 +3,7 @@ import { featureForSettingsPage } from '@midnite/studio-shared';
 import { optimizerSettingsPages } from '@midnite/studio-feature-optimizer/renderer';
 
 import { FeatureOffState } from '../../components/feature-off-state';
+import { settingTryHints } from './setting-registry';
 import { SETTINGS_PAGE_ICON } from '../../components/nav-icons';
 import {
   SETTINGS_PAGES,
@@ -118,6 +119,8 @@ export function SettingsView() {
   const toggleGroup = useUiStore((s) => s.toggleSettingsGroup);
   const layout = useUiStore((s) => s.layout);
   const setLayout = useUiStore((s) => s.setLayout);
+  // "Try: …" only means something when there is a companion to say it to.
+  const companionEnabled = useUiStore((s) => s.companionEnabled);
   const disabled = useDisabledFeatures();
   // A switched-off feature's pages leave the list — except the one already open, which shows why it is off.
   const pages = STUDIO_PAGES.filter((entry) => {
@@ -134,6 +137,7 @@ export function SettingsView() {
       onToggleGroup={toggleGroup}
       navWidth={layout.settingsNavWidth}
       onNavWidthChange={(value) => setLayout('settingsNavWidth', value)}
+      pageHints={companionEnabled ? (id) => settingTryHints(id) : undefined}
     />
   );
 }
