@@ -8,6 +8,7 @@ import { TerminalPanel } from './terminal-panel';
 
 vi.mock('../../services/queries', () => ({
   useRepos: () => ({ data: [] }),
+  useRepoLogo: () => ({ data: undefined }),
 }));
 
 vi.mock('./lazy-terminal-view', () => ({

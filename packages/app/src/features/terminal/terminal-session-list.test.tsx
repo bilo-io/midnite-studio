@@ -1,10 +1,16 @@
 import { BUILTIN_AGENTS, type TerminalSession } from '@midnite/studio-shared';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogHost } from '../../components/dialog-host';
 import { ActivityIndicator, TerminalSessionList } from './terminal-session-list';
 import { useTerminalStore } from './terminal-store';
+
+// The Studio terminal host reads repos and repo logos through react-query; no QueryClient here.
+vi.mock('../../services/queries', () => ({
+  useRepos: () => ({ data: [] }),
+  useRepoLogo: () => ({ data: undefined }),
+}));
 
 afterEach(() => {
   cleanup();
@@ -136,7 +142,7 @@ describe('TerminalSessionList — legacy banner docking and actions', () => {
     expect(scrollWrapper.className).toContain('overflow-y-auto');
   });
 
-  it('renders Dismiss first, then the two actions that end processes', () => {
+  it('renders Dismiss first, then the two actions that end processes, then the Permissions link', () => {
     useTerminalStore.setState({
       sessions: [session('s-legacy'), session('s-2')],
       states: { 's-legacy': 'open', 's-2': 'open' },
@@ -152,7 +158,8 @@ describe('TerminalSessionList — legacy banner docking and actions', () => {
 
     const alert = screen.getByRole('alert');
     const buttons = within(alert).getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['Dismiss', 'End all…', 'Restart…']);
+    // Studio's host wires openPermissions (#1270), so the notice ends with its Settings ▸ Permissions link.
+    expect(buttons.map((b) => b.textContent)).toEqual(['Dismiss', 'End all…', 'Restart…', 'Permissions']);
   });
 
   it('dismisses the banner when clicking Dismiss', () => {

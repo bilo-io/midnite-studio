@@ -1,10 +1,16 @@
 import type { TerminalSession } from '@midnite/studio-shared';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogHost } from '../../components/dialog-host';
 import { TerminalSessionList } from './terminal-session-list';
 import { useTerminalStore } from './terminal-store';
+
+// The Studio terminal host reads repos and repo logos through react-query; no QueryClient here.
+vi.mock('../../services/queries', () => ({
+  useRepos: () => ({ data: [] }),
+  useRepoLogo: () => ({ data: undefined }),
+}));
 
 afterEach(() => {
   cleanup();
