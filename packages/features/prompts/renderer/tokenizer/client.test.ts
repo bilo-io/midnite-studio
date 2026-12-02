@@ -57,4 +57,26 @@ describe('createTokenizerClient', () => {
     again.dispose();
     expect(await p2).toEqual(estimateAll('abc def'));
   });
+
+  it('counts inline after dispose and ignores a reply with an unknown id', async () => {
+    const worker = new FakeWorker();
+    const client = createTokenizerClient({ createWorker: () => worker, thresholdChars: 1 });
+    expect(await client.count('some text here')).toEqual(estimateAll('some text here'));
+    worker.onmessage?.({ data: { id: 999, counts: estimateAll('x') } });
+    client.dispose();
+    expect(await client.count('after dispose')).toEqual(estimateAll('after dispose'));
+    expect(worker.posted).toHaveLength(1);
+  });
+
+  it('restarts the worker once after an error when it had worked, then stays inline', async () => {
+    const workers: FakeWorker[] = [];
+    const client = createTokenizerClient({ createWorker: () => { const w = new FakeWorker(); workers.push(w); return w; }, thresholdChars: 1 });
+    await client.count('first text');
+    workers[0]!.onerror?.(new Error('transient'));
+    await client.count('second text');
+    expect(workers).toHaveLength(2);
+    workers[1]!.onerror?.(new Error('again'));
+    await client.count('third text');
+    expect(workers).toHaveLength(2);
+  });
 });

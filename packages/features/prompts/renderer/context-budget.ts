@@ -6,9 +6,10 @@
  * guard rail against a 2 MB diff, not an exact fit, and a real tokenizer is model-specific.
  */
 
-export { CHARS_PER_TOKEN };
 
 import { CHARS_PER_TOKEN, estimateTokensFast } from './tokenizer/engine';
+
+export { CHARS_PER_TOKEN };
 
 export type TruncationStrategy = 'head' | 'tail' | 'smart';
 export const TRUNCATION_STRATEGIES: readonly TruncationStrategy[] = ['head', 'tail', 'smart'];

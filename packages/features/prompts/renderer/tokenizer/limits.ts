@@ -43,7 +43,7 @@ const CLAUDE_LIMITS: ModelContextLimit[] = LOOP_MODELS.filter((m) => m.cliModel 
     contextWindow: CLAUDE_CONTEXT_WINDOW,
     tokenizer: 'claude',
     ...(price ? { inputPerMTok: price.in, outputPerMTok: price.out } : {}),
-    approximate: price === undefined,
+    approximate: true,
   };
 });
 
@@ -71,6 +71,7 @@ export interface Saturation {
   /** Fraction of the window used; may exceed 1. */
   fraction: number;
   level: SaturationLevel;
+  /** Tokens left in the window; negative once the prompt is over it. */
   remaining: number;
   /** Input cost in US dollars, or null when the model has no known price. */
   inputCost: number | null;

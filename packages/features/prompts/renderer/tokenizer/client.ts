@@ -7,13 +7,17 @@ export interface TokenizerWorkerLike {
   terminate(): void;
   onmessage: ((event: { data: TokenizerResponse }) => void) | null;
   onerror: ((event: unknown) => void) | null;
+  onmessageerror?: ((event: unknown) => void) | null;
 }
 
 /** Below this many characters counting on the calling thread is cheaper than a message round trip. */
 export const WORKER_THRESHOLD_CHARS = 8_000;
 
 export interface TokenizerClient {
-  /** Every tokenizer's estimate for `text`. Large texts are counted in the worker. */
+  /**
+   * Every tokenizer's estimate for `text`. Large texts are counted in the worker. Requests are not cancelled or
+   * coalesced and may resolve out of order: a live preview should keep a sequence number and drop stale results.
+   */
   count(text: string): Promise<TokenCounts>;
   /** Stop the worker; pending counts settle on the calling thread. */
   dispose(): void;
@@ -32,13 +36,20 @@ export function createTokenizerClient(options: TokenizerClientOptions = {}): Tok
   let failed = options.createWorker === undefined;
   let nextId = 1;
 
+  let workedOnce = false;
+  let retried = false;
+
+  // One at a time, a tick apart, so several large prompts do not block the thread in a single burst.
   const settleInline = (): void => {
-    for (const [, entry] of pending) entry.resolve(estimateAll(entry.text));
+    const entries = [...pending.values()];
     pending.clear();
+    entries.forEach((entry, i) => setTimeout(() => entry.resolve(estimateAll(entry.text)), i));
   };
 
   const fail = (): void => {
-    failed = true;
+    // A worker that had answered before gets one fresh start after an error; otherwise (or after that) count inline.
+    if (!(workedOnce && !retried)) failed = true;
+    else retried = true;
     worker?.terminate();
     worker = null;
     settleInline();
@@ -52,9 +63,11 @@ export function createTokenizerClient(options: TokenizerClientOptions = {}): Tok
         const entry = pending.get(event.data.id);
         if (!entry) return;
         pending.delete(event.data.id);
+        workedOnce = true;
         entry.resolve(event.data.counts);
       };
       w.onerror = fail;
+      w.onmessageerror = fail;
       worker = w;
     } catch {
       failed = true;

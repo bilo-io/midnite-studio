@@ -83,6 +83,16 @@ describe('estimateTokensFor', () => {
   });
 });
 
+describe('estimateTokensFor edge cases', () => {
+  it('does not read a punctuation run that starts with a quote as a contraction', () => {
+    expect(estimateTokensFor("'" + '='.repeat(40), 'cl100k')).toBeGreaterThan(10);
+    expect(estimateTokensFor("it's", 'cl100k')).toBe(2);
+  });
+  it('keeps a decomposed accent with its word', () => {
+    expect(estimateTokensFor('cafe\u0301', 'cl100k')).toBe(estimateTokensFor('caf\u00e9', 'cl100k'));
+  });
+});
+
 describe('estimateTokensFast', () => {
   it('is the 4-characters-per-token guard rail the budget truncation uses', () => {
     expect(CHARS_PER_TOKEN).toBe(4);
