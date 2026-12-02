@@ -157,6 +157,7 @@ import {
 } from './sprite-tools';
 import { mapCaptureTerrain, mapGoto, mapList, mapMeasure } from './map-tools';
 import { sfxGenerate, sfxStatus } from './sfx-tools';
+import { settingsGet, settingsList, settingsReset, settingsSet } from './settings-tools';
 import { musicAddCc, musicAddNotes, musicAddPitchbends, musicAddTrack, musicGetInfo, musicGetNotes, musicGetTrack, musicGetTracks, musicList, musicOpen, musicRemoveNotes, musicRenderPreview, musicSave, musicSetTempo } from './music-tools';
 
 const startupElsewhere = async (): Promise<unknown> => ({ error: STARTUP_OPEN_APP_MESSAGE });
@@ -329,6 +330,10 @@ export const MCP_HANDLERS: {
   companion_agent_get: companionAgentGet,
   companion_agent_set: companionAgentSet,
   companion_models_list: companionModelsList,
+  settings_list: settingsList,
+  settings_get: settingsGet,
+  settings_set: settingsSet,
+  settings_reset: settingsReset,
   // Startup's tools are served from Startup's own socket and the shim routes them there; this map is exhaustive,
   // so Studio answers the same words if one ever lands here (Phase 153 Theme C).
   startup_summary: startupElsewhere,

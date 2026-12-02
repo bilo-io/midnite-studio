@@ -38,7 +38,7 @@ import { join } from 'node:path';
  * Theme F's own precedent for `allowUi`.
  */
 export type McpSettings = {
-  version: 10;
+  version: 11;
   enabled: boolean;
   allowUi: boolean;
   allowGateDecide: boolean;
@@ -49,6 +49,7 @@ export type McpSettings = {
   allowMaps: boolean;
   allowMusic: boolean;
   allowCompanionSettings: boolean;
+  allowSettings: boolean;
 };
 
 export type McpStore = {
@@ -59,7 +60,7 @@ export type McpStore = {
 const FILE_NAME = 'mcp.json';
 
 export const DEFAULT_MCP_SETTINGS: McpSettings = {
-  version: 10,
+  version: 11,
   enabled: false,
   allowUi: false,
   allowGateDecide: false,
@@ -70,6 +71,7 @@ export const DEFAULT_MCP_SETTINGS: McpSettings = {
   allowMaps: false,
   allowMusic: false,
   allowCompanionSettings: false,
+  allowSettings: false,
 };
 
 export function createMcpStore(directory: string): McpStore {
@@ -133,6 +135,11 @@ export function createMcpStore(directory: string): McpStore {
  * reads included (Decision 13): About me is personal. Older files have no key, which `=== true`
  * already reads as `false`.
  *
+ * **`version: 11` adds `allowSettings`** (Phase 114 Theme E) — an ELEVENTH switch, same off-by-default
+ * posture, gating the whole `settings_*` family, reads included. It is independent of
+ * `allowCompanionSettings` (Decision 6), so an existing companion grant does not widen into every app
+ * setting. A version-10 file has no key, which `=== true` reads as `false`: the upgrade lands it off.
+ *
  * Validate without zod: this module is main-only and the shape is four
  * fields, matching `repo-store.ts`'s own reasoning for a hand-rolled guard.
  *
@@ -155,8 +162,9 @@ export function parseStoredSettings(value: unknown): McpSettings {
   const allowMaps = (value as { allowMaps?: unknown }).allowMaps === true;
   const allowMusic = (value as { allowMusic?: unknown }).allowMusic === true;
   const allowCompanionSettings = (value as { allowCompanionSettings?: unknown }).allowCompanionSettings === true;
+  const allowSettings = (value as { allowSettings?: unknown }).allowSettings === true;
   return {
-    version: 10,
+    version: 11,
     enabled,
     allowUi,
     allowGateDecide,
@@ -167,6 +175,7 @@ export function parseStoredSettings(value: unknown): McpSettings {
     allowMaps,
     allowMusic,
     allowCompanionSettings,
+    allowSettings,
   };
 }
 
