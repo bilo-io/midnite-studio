@@ -12,7 +12,6 @@ vi.mock('../../services/queries', () => ({
   useRepoLogo: () => ({ data: undefined }),
 }));
 
-
 afterEach(() => {
   cleanup();
   useTerminalStore.setState({ sessions: [], states: {}, legacy: {} });
