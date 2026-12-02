@@ -20,6 +20,7 @@ import { formatNumber, MARKDOWN_PROSE_CLASSES, useFrameChrome } from '@midnite/s
 import { useAddReviewComment, useForgePullComments, useForgePullDetail, useForgePullFiles, useForgePulls, useForgePullThreads, useForgeRuns, useReplyToReviewComment, useSetThreadResolved } from '../queries/forge-queries';
 import { checksStatus, mergeVerb, PrStatePill, StatusPill } from '../status/forge-status';
 import { useForgeHost } from '../host';
+import { OpenInMidniteGitButton } from '../status/open-in-midnite-git';
 import {
   ExternalLink,
   ForgeRefLink,
@@ -460,13 +461,15 @@ function PrHeader({
             candidates={previewCandidates}
             className="ml-auto"
           />
-          <IconButton
-            icon={LuSquareArrowOutUpRight}
-            label={`Open #${pull.number} on GitHub`}
-            size="sm"
-            className={previewCandidates.length > 0 ? '' : 'ml-auto'}
-            onClick={(event) => openLinkFromEvent(pull.url, event, { originRepoId: repoId })}
-          />
+          <span className={`flex items-center gap-1 ${previewCandidates.length > 0 ? '' : 'ml-auto'}`}>
+            <OpenInMidniteGitButton repoId={repoId} origin={pull.forge} />
+            <IconButton
+              icon={LuSquareArrowOutUpRight}
+              label={`Open #${pull.number} on GitHub`}
+              size="sm"
+              onClick={(event) => openLinkFromEvent(pull.url, event, { originRepoId: repoId })}
+            />
+          </span>
         </div>
 
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
