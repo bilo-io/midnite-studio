@@ -72,7 +72,14 @@ export const FEATURE_GATE_CHANNELS: Partial<Record<FeatureToggleId, readonly str
   models: modelsMain.channels,
   browser: browserMain.channels,
   companion: companionMain.channels,
-  loops: [CHANNELS.loopRunsList, CHANNELS.loopRunsStart, CHANNELS.loopRunsStop],
+  loops: [
+    CHANNELS.loopRunsList,
+    CHANNELS.loopRunsStart,
+    CHANNELS.loopRunsStop,
+    CHANNELS.loopDriverArm,
+    CHANNELS.loopDriverDisarm,
+    CHANNELS.loopDriverState,
+  ],
   finance: financeMain.channels,
   report: reportMain.channels,
 };

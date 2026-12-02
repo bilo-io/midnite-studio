@@ -30,6 +30,7 @@ import {
   type LoopModel,
   type LoopRunOptions,
   type LoopSchedule,
+  type LoopStopOn,
   createBlankCustomLoop,
   DEFAULT_LOOPS,
   duplicateLoopAsCustom,
@@ -219,6 +220,8 @@ const PER_LOOP_KEYS = [
   'loopModels',
   'loopSchedules',
   'loopVerifySuite',
+  'loopMaxIterations',
+  'loopStopOn',
   'loopExtras',
   'loopEnabled',
   'loopModifierSkills',
@@ -1047,6 +1050,15 @@ export type UiState = {
    */
   loopVerifySuite: Record<string, string | null>;
   setLoopVerifySuite: (loopId: string, suiteId: string | null) => void;
+  /**
+   * Phase 94 Theme C: the loop driver's per-loop limits. Read only when the user arms a loop — an
+   * unarmed loop behaves exactly as before. `loopMaxIterations` 0 (or absent) is unbounded;
+   * `loopStopOn` absent is `'never'`.
+   */
+  loopMaxIterations: Record<string, number>;
+  setLoopMaxIterations: (loopId: string, max: number) => void;
+  loopStopOn: Record<string, LoopStopOn>;
+  setLoopStopOn: (loopId: string, stopOn: LoopStopOn) => void;
   /** Per-loop free-text extras — ephemeral, on the same reasoning as above. */
   loopExtras: Record<string, string>;
   setLoopExtras: (loopId: string, text: string) => void;
@@ -2393,6 +2405,8 @@ export type PersistedUi = Pick<
   | 'loopModels'
   | 'loopSchedules'
   | 'loopVerifySuite'
+  | 'loopMaxIterations'
+  | 'loopStopOn'
   | 'loopEnabled'
   | 'loopModifierSkills'
   | 'loopRunOptions'
@@ -2957,6 +2971,11 @@ export const useUiStore = create<UiState>()(
       loopVerifySuite: {},
       setLoopVerifySuite: (loopId, suiteId) =>
         set((state) => ({ loopVerifySuite: { ...state.loopVerifySuite, [loopId]: suiteId } })),
+      loopMaxIterations: {},
+      setLoopMaxIterations: (loopId, max) =>
+        set((state) => ({ loopMaxIterations: { ...state.loopMaxIterations, [loopId]: Math.max(0, Math.floor(max)) } })),
+      loopStopOn: {},
+      setLoopStopOn: (loopId, stopOn) => set((state) => ({ loopStopOn: { ...state.loopStopOn, [loopId]: stopOn } })),
       loopExtras: {},
       setLoopExtras: (loopId, text) =>
         set((state) => ({ loopExtras: { ...state.loopExtras, [loopId]: text } })),
@@ -3643,6 +3662,8 @@ export const useUiStore = create<UiState>()(
         loopModels: state.loopModels,
         loopSchedules: state.loopSchedules,
         loopVerifySuite: state.loopVerifySuite,
+        loopMaxIterations: state.loopMaxIterations,
+        loopStopOn: state.loopStopOn,
         loopEnabled: state.loopEnabled,
         loopModifierSkills: state.loopModifierSkills,
         loopRunOptions: state.loopRunOptions,
@@ -4132,6 +4153,8 @@ export const useUiStore = create<UiState>()(
           loopModels: { ...current.loopModels, ...saved.loopModels },
           loopSchedules: { ...current.loopSchedules, ...saved.loopSchedules },
           loopVerifySuite: { ...current.loopVerifySuite, ...(saved.loopVerifySuite ?? {}) },
+          loopMaxIterations: { ...current.loopMaxIterations, ...(saved.loopMaxIterations ?? {}) },
+          loopStopOn: { ...current.loopStopOn, ...(saved.loopStopOn ?? {}) },
           loopEnabled: { ...current.loopEnabled, ...saved.loopEnabled },
           loopModifierSkills: { ...current.loopModifierSkills, ...(saved.loopModifierSkills ?? {}) },
           loopRunOptions: { ...current.loopRunOptions, ...(saved.loopRunOptions ?? {}) },

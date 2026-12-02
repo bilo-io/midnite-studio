@@ -18,6 +18,8 @@ import { LoopComposer } from './loop-composer';
 import { GuardFindings } from './guard-findings';
 import { LoopHistory } from './loop-history';
 import { contributorOptions } from './loop-option-row';
+import { LoopDriverControls } from './loop-driver-controls';
+import { disarmLoopDriver, useLoopDriverState } from './use-loop-driver';
 import { useLoopSession } from './use-loop-session';
 import { useLoopsState } from './use-loops-host-state';
 
@@ -81,6 +83,12 @@ export function LoopTab({
   const model = useLoopsState((s) => s.loopModels[loop.id] ?? 'default');
   const schedule = useLoopsState((s) => s.loopSchedules[loop.id] ?? DEFAULT_LOOP_SCHEDULE);
   const verifySuiteId = useLoopsState((s) => (loop.verifiable ? (s.loopVerifySuite[loop.id] ?? null) : null));
+  // Phase 94 Theme C: the driver's limits, read only when the loop is armed.
+  const maxIterations = useLoopsState((s) => s.loopMaxIterations[loop.id] ?? 0);
+  const stopOn = useLoopsState((s) => s.loopStopOn[loop.id] ?? 'never');
+  const setMaxIterations = useLoopsState((s) => s.setLoopMaxIterations);
+  const setStopOn = useLoopsState((s) => s.setLoopStopOn);
+  const driverState = useLoopDriverState(loop.id);
   const setVerifySuite = useLoopsState((s) => s.setLoopVerifySuite);
   const extras = useLoopsState((s) => s.loopExtras[loop.id] ?? '');
   const setCheck = useLoopsState((s) => s.setLoopModifierCheck);
@@ -179,7 +187,7 @@ export function LoopTab({
   const runAgentId = profile?.baseAgentId ?? agentId;
   // The roster's own command, not the id — see `useLoopSession`'s note.
   const command = agents.agents.find((a) => a.id === runAgentId)?.command ?? runAgentId;
-  const { start, fixFinding } = useLoopSession(runLoop, {
+  const { start, fixFinding, arm } = useLoopSession(runLoop, {
     repoId: selectedRepoId,
     cwd,
     basePrompt,
@@ -251,6 +259,21 @@ export function LoopTab({
         repoId={selectedRepoId}
         verifySuiteId={verifySuiteId}
         onVerifySuite={(suiteId) => setVerifySuite(loop.id, suiteId)}
+        drive={{
+          meta: driverState?.status === 'armed' ? 'Armed' : 'Off',
+          body: (
+            <LoopDriverControls
+              state={driverState}
+              maxIterations={maxIterations}
+              stopOn={stopOn}
+              canArm={Boolean(repo) && Boolean(cwd) && !blocked}
+              onMaxIterations={(max) => setMaxIterations(loop.id, max)}
+              onStopOn={(next) => setStopOn(loop.id, next)}
+              onArm={() => arm({ maxIterations, stopOn })}
+              onDisarm={() => void disarmLoopDriver(loop.id)}
+            />
+          ),
+        }}
       />
       {loop.id === 'guard' ? (
         <GuardFindings

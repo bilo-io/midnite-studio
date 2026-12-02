@@ -176,6 +176,8 @@ export const SESSION_STATE_KEYS = [
   'cardSkillByTask', // last-chosen skill per Projects card, set from the card itself — not a settings form
   'loopAgentProfiles', // custom agent per loop (#1699), picked in the loop's own provider select — not a settings form
   'loopVerifySuite', // the suite a loop's Check runs (Phase 94 B), picked in the loop's own Check select — not a settings form
+  'loopMaxIterations', // the loop driver's iteration cap (Phase 94 C), set in the loop's own Drive section — not a settings form
+  'loopStopOn', // the loop driver's stop-on verdict (Phase 94 C), set in the loop's own Drive section — not a settings form
   'collapsedAccordionSections', // folded Accordion section ids — disclosure state
   'collapsedNavSections', // folded-section ids — disclosure state
   'collapsedRepoGroups', // folded-section ids — disclosure state
