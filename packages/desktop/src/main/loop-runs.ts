@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { MAX_STORED_LOOP_RUNS, nullLoopRunsStore, type LoopRunsStore } from '@midnite/studio-runtime';
-import { EVENT_CHANNELS, type LoopModel, type LoopRunFindingsSummary, type LoopRunRecord } from '@midnite/studio-shared';
+import { EVENT_CHANNELS, type AgentRunVerdict, type LoopModel, type LoopRunFindingsSummary, type LoopRunRecord } from '@midnite/studio-shared';
 import type { BrowserWindow } from 'electron';
 
 
@@ -89,6 +89,32 @@ export function setGuardSummaryProvider(provider: (() => Promise<LoopRunFindings
   guardSummaryProvider = provider;
 }
 
+/**
+ * The Check a verifiable loop's run gets when it ends (Phase 94 Theme B) — the
+ * tests feature's `createRunVerifier`, set at boot; absent in tests and in an
+ * app without the tests feature, where a run with a suite simply never gains a
+ * verdict. Fire-and-forget: the verdict lands on the run through
+ * {@link setLoopRunVerdict} whenever the suite finishes.
+ */
+type LoopRunVerifier = (req: { runId: string; repoId: string; suiteId: string }) => Promise<unknown>;
+let verifier: LoopRunVerifier | null = null;
+export function setLoopRunVerifier(next: LoopRunVerifier | null): void {
+  verifier = next;
+}
+
+/** Write a Check's verdict onto its run. A no-op when the run has aged out of the ledger. */
+export async function setLoopRunVerdict(runId: string, verdict: AgentRunVerdict): Promise<void> {
+  await withLock(async () => {
+    await ensureLoaded();
+    const index = runs.findIndex((run) => run.id === runId);
+    const current = runs[index];
+    if (index === -1 || !current) return;
+    runs = [...runs.slice(0, index), { ...current, verdict }, ...runs.slice(index + 1)];
+    await store.save(runs);
+    emitChanged();
+  });
+}
+
 export async function startLoopRun(req: {
   loopId: string;
   sessionId: string;
@@ -97,6 +123,8 @@ export async function startLoopRun(req: {
   model?: LoopModel | undefined;
   findingsSummary?: LoopRunFindingsSummary | undefined;
   findingFingerprint?: string | undefined;
+  repoId?: string | undefined;
+  verifySuiteId?: string | undefined;
 }): Promise<LoopRunRecord> {
   const findingsSummary =
     req.findingsSummary ?? (req.loopId === 'guard' ? await guardSummaryProvider?.().catch(() => undefined) : undefined);
@@ -115,6 +143,9 @@ export async function startLoopRun(req: {
       ...(req.model === undefined ? {} : { model: req.model }),
       ...(findingsSummary === undefined ? {} : { findingsSummary }),
       ...(req.findingFingerprint === undefined ? {} : { findingFingerprint: req.findingFingerprint }),
+      ...(req.repoId === undefined ? {} : { repoId: req.repoId }),
+      // A suite with no repository to resolve it against is no Check at all.
+      ...(req.verifySuiteId === undefined || req.repoId === undefined ? {} : { verifySuiteId: req.verifySuiteId }),
       status: 'running',
     };
     /*
@@ -150,12 +181,12 @@ async function finalize(
   sessionId: string,
   end: { status: 'stopped' | 'exited'; exitCode?: number },
 ): Promise<void> {
-  await withLock(async () => {
+  const ended = await withLock(async () => {
     await ensureLoaded();
     const index = runs.findIndex((run) => run.sessionId === sessionId && run.status === 'running');
-    if (index === -1) return;
+    if (index === -1) return null;
     const current = runs[index];
-    if (!current) return;
+    if (!current) return null;
     const next: LoopRunRecord = {
       ...current,
       status: end.status,
@@ -165,5 +196,11 @@ async function finalize(
     runs = [...runs.slice(0, index), next, ...runs.slice(index + 1)];
     await store.save(runs);
     emitChanged();
+    return next;
   });
+  // The iteration is over — Stop or exit alike — so its Check runs now, outside
+  // the ledger's lock: a suite takes minutes, and the ledger must not wait on it.
+  if (ended?.verifySuiteId && ended.repoId && verifier) {
+    void verifier({ runId: ended.id, repoId: ended.repoId, suiteId: ended.verifySuiteId }).catch(() => undefined);
+  }
 }
