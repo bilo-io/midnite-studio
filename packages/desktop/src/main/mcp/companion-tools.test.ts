@@ -125,8 +125,23 @@ describe('companion_settings_set', () => {
 
     const answer = await companionSettingsSet({ key: 'companionVolume', value: 0.8 });
 
-    expect(requestUiAction).toHaveBeenCalledWith({ kind: 'setting', key: 'companionVolume', value: 0.8 }, {});
+    expect(requestUiAction).toHaveBeenCalledWith({ kind: 'setting', key: 'companionVolume', value: 0.8, reveal: false }, {});
     expect(answer).toEqual({ status: 'applied', key: 'companionVolume', previous: 0.5, next: 0.8 });
+  });
+
+  it('lets the change reveal its control only while allowUi is on (Phase 114 Theme C)', async () => {
+    requestUiAction.mockResolvedValue({
+      ok: true,
+      value: { did: 'setting', status: 'applied', key: 'companionVolume', previous: 0.5, next: 0.8 },
+    });
+
+    setMcpAllowUiState(true);
+    await companionSettingsSet({ key: 'companionVolume', value: 0.8 });
+    expect(requestUiAction).toHaveBeenLastCalledWith({ kind: 'setting', key: 'companionVolume', value: 0.8, reveal: true }, {});
+
+    setMcpAllowUiState(false);
+    await companionSettingsSet({ key: 'companionVolume', value: 0.8 });
+    expect(requestUiAction).toHaveBeenLastCalledWith({ kind: 'setting', key: 'companionVolume', value: 0.8, reveal: false }, {});
   });
 
   it('gives a confirm-tier change the prompt’s 30 s plus a grace', async () => {
@@ -138,7 +153,7 @@ describe('companion_settings_set', () => {
     const answer = await companionSettingsSet({ key: 'companionNames', value: ['Nova'] });
 
     expect(requestUiAction).toHaveBeenCalledWith(
-      { kind: 'setting', key: 'companionNames', value: ['Nova'] },
+      { kind: 'setting', key: 'companionNames', value: ['Nova'], reveal: false },
       { timeoutMs: 35_000 },
     );
     expect(answer.status).toBe('approved');

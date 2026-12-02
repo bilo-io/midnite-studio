@@ -31,8 +31,8 @@ import {
   liveCompanionSpeaker,
   undoAndAnnounceCompanionSetting,
 } from './settings-announce';
-import { previewCompanionSetting, readCompanionSetting } from './settings-apply';
-import { revealSettingChange } from './settings-reveal';
+import { previewCompanionSetting, readCompanionSetting, type CompanionSettingResult } from './settings-apply';
+import { inSettingOrder, revealSettingChange } from './settings-reveal';
 import {
   deleteCompanionProfile,
   previewDeleteCompanionProfile,
@@ -276,11 +276,14 @@ function handoffDeps(signal: AbortSignal, repo: RepoSnapshot): HandoffDeps {
     companionSettings: {
       read: (key) => readCompanionSetting(useUiStore.getState(), key),
       preview: (change) => previewCompanionSetting(change, 'voice'),
-      applyAndAnnounce: async (change, speak, options) => {
-        // Phase 114 Theme C: show the control before it flips, unless asked to do it quietly.
-        await revealSettingChange(change, 'voice', options?.quietly === true);
-        return applyAndAnnounceCompanionSetting(change, 'voice', { ...defaultAnnounceDeps(), speak });
-      },
+      applyAndAnnounce: (change, speak, options) =>
+        // Phase 114 Theme C: show the control before it flips, unless asked to do it quietly, in the
+        // order changes were asked for. A turn interrupted during the reveal writes nothing.
+        inSettingOrder(async () => {
+          await revealSettingChange(change, 'voice', options?.quietly === true);
+          if (signal.aborted) return { ok: false, key: change.key, reason: 'invalid', message: 'Left it.' } as CompanionSettingResult;
+          return applyAndAnnounceCompanionSetting(change, 'voice', { ...defaultAnnounceDeps(), speak });
+        }),
       undoAndAnnounce: (speak) => undoAndAnnounceCompanionSetting({ ...defaultAnnounceDeps(), speak }),
       systemVoices: () =>
         (typeof window === 'undefined' ? [] : (window.speechSynthesis?.getVoices() ?? [])).map((voice) => ({

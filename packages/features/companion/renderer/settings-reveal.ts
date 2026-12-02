@@ -6,6 +6,7 @@ import {
 } from '@midnite/studio-shared';
 
 import { previewCompanionSetting, type CompanionSettingChange } from './settings-apply';
+import { getCompanionHost } from './host';
 import { revealResource, type RevealOutcome } from './reveal/reveal';
 
 /**
@@ -32,6 +33,8 @@ export type SettingRevealResult =
   | 'on-screen'
   /** The reveal was refused (a locked screen, an unsaved-file dialog) or threw. */
   | 'failed'
+  /** The file editor has unsaved edits: a reveal would raise its Save/Discard dialog, so nothing is shown. */
+  | 'unsaved'
   /** The ring had not started within {@link SETTING_REVEAL_WAIT_MS}. */
   | 'timeout';
 
@@ -41,19 +44,54 @@ export type SettingRevealDeps = {
   reveal: (ref: ResourceRef, caller: 'companion' | 'mcp') => Promise<RevealOutcome>;
   /** True when the control is mounted, visible and inside the viewport. */
   onScreen: (key: string) => boolean;
+  /** True when the file editor has unsaved edits or a navigation held behind its Save/Discard dialog. */
+  unsavedFile: () => boolean;
 };
 
 const SPEC_BY_KEY: ReadonlyMap<string, SettingSpec> = new Map(SETTING_SPECS.map((spec) => [spec.key, spec]));
 
-/** True when the stamped control is mounted, laid out, not inert and inside the viewport. */
+/** True when the stamped control is mounted, laid out, not inert and inside the viewport and every scroll container around it. */
 function controlOnScreen(key: string): boolean {
   for (const el of document.querySelectorAll<HTMLElement>('[data-setting-key]')) {
     if (el.getAttribute('data-setting-key') !== key) continue;
     if (el.closest('[inert]') !== null) return false;
     const rect = el.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    let top = 0;
+    let bottom = window.innerHeight;
+    for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+      const overflow = getComputedStyle(parent).overflowY;
+      if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'hidden' && overflow !== 'clip') continue;
+      const box = parent.getBoundingClientRect();
+      top = Math.max(top, box.top);
+      bottom = Math.min(bottom, box.bottom);
+    }
+    return rect.bottom > top && rect.top < bottom;
   }
   return false;
+}
+
+/** The file editor's own dirty check, through the host; a host without one has nothing unsaved. */
+function unsavedFile(): boolean {
+  try {
+    const host = getCompanionHost();
+    return host.hasUnsavedFileNav() || host.hasUnsavedFileEdits?.() === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Settings changes land one at a time, in the order they were asked for. A reveal can take seconds,
+ * and without this a later change (an agent's, say) could write before an earlier one finished
+ * showing, so the undo slot and the read-backs would come out in the wrong order.
+ */
+let settingQueueTail: Promise<unknown> = Promise.resolve();
+
+export function inSettingOrder<T>(task: () => Promise<T>): Promise<T> {
+  const run = settingQueueTail.then(task, task);
+  settingQueueTail = run.catch(() => undefined);
+  return run;
 }
 
 export function liveSettingRevealDeps(): SettingRevealDeps {
@@ -61,6 +99,7 @@ export function liveSettingRevealDeps(): SettingRevealDeps {
     specFor: (key) => SPEC_BY_KEY.get(key),
     reveal: (ref, caller) => revealResource(ref, { caller }),
     onScreen: controlOnScreen,
+    unsavedFile,
   };
 }
 
@@ -77,6 +116,9 @@ export async function revealSettingControl(
   const spec = deps.specFor(key);
   if (spec === undefined || spec.noControl === true || spec.page === null) return 'no-control';
   if (deps.onScreen(key)) return 'on-screen';
+  // Navigating to Settings runs the editor's navigation guard, which raises Save/Discard for a dirty
+  // file. A courtesy reveal never does that: skip it, and the change still applies.
+  if (deps.unsavedFile()) return 'unsaved';
 
   const ref: ResourceRef = {
     kind: 'setting',
@@ -101,9 +143,9 @@ export async function revealSettingControl(
 }
 
 /**
- * Reveal the control for a change the setter would accept and that would actually change
- * something. A refusal, or a change to the value it already has, shows nothing: there is no
- * flip to watch.
+ * Reveal the control for a change the setter would accept as given and that would actually change
+ * something. A refusal (including a confirm-tier change not yet confirmed), or a change to the
+ * value it already has, shows nothing: there is no flip to watch.
  */
 export async function revealSettingChange(
   change: CompanionSettingChange,
@@ -112,9 +154,10 @@ export async function revealSettingChange(
   preview: (change: CompanionSettingChange, source: CompanionSettingSource) => ReturnType<typeof previewCompanionSetting> = previewCompanionSetting,
   deps?: SettingRevealDeps,
 ): Promise<SettingRevealResult | 'unchanged' | 'refused'> {
-  // Previewed as confirmed, like the handoff's own pre-check: a confirm-tier change reaches here
-  // only after its yes, and a refusal for want of one is not a reason to skip showing it.
-  const checked = preview({ ...change, confirmed: true }, source);
+  // Previewed exactly as it will be applied. A confirm-tier change that has not been confirmed is
+  // refused here, so it is not shown before the user has been asked; once it carries `confirmed`
+  // (after the yes) it is shown and applied.
+  const checked = preview(change, source);
   if (!checked.ok) return 'refused';
   if (JSON.stringify(checked.previous) === JSON.stringify(checked.next)) return 'unchanged';
   return revealSettingControl(change.key, { source, quietly }, deps);

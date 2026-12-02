@@ -45,7 +45,7 @@ import {
   type CompanionSettingRefused,
 } from './settings-apply';
 import { announceCompanionProfileSwitch, announceCompanionSettingChange } from './settings-announce';
-import { revealSettingChange } from './settings-reveal';
+import { inSettingOrder, revealSettingChange } from './settings-reveal';
 import { loadCompanionVoices } from './speaker';
 import { buildAgentStateReply, buildModelsListReply, resolveAgentSet } from './agent-switch';
 import { revealResource } from './reveal/reveal';
@@ -381,10 +381,15 @@ function settingAnswer(
  */
 async function resolveSettingAction(action: Extract<CompanionUiAction, { kind: 'setting' }>): Promise<SettingReply> {
   const change = { key: action.key, value: action.value };
-  // Phase 114 Theme C: show the control before it flips. Never a gate: a refusal, an unchanged value
-  // or a failed reveal falls straight through to the same apply below.
-  await revealSettingChange(change, 'mcp', false);
-  const first = applyCompanionSetting(change, 'mcp');
+  // Phase 114 Theme C: show the control before it flips, but only where `ui.navigate` could (main sends
+  // `reveal` from `allowUi`; absent reads as off). Never a gate: a refusal, an unchanged value or a
+  // failed reveal falls straight through to the same apply. An unconfirmed confirm-tier change is
+  // refused by the preview, so it is not shown before the user has been asked.
+  const quietly = action.reveal !== true;
+  const first = await inSettingOrder(async () => {
+    await revealSettingChange(change, 'mcp', quietly);
+    return applyCompanionSetting(change, 'mcp');
+  });
   if (first.ok) {
     // Not awaited: the agent's reply must not wait for a sentence to be spoken.
     void announceCompanionSettingChange(first, 'mcp');
@@ -397,18 +402,23 @@ async function resolveSettingAction(action: Extract<CompanionUiAction, { kind: '
   // Already set that way: nothing to ask about, and nothing is written.
   if (JSON.stringify(preview.previous) === JSON.stringify(preview.next)) return settingAnswer('applied', preview);
 
+  const deadline = Date.now() + COMPANION_MCP_CONFIRM_MS;
   const answer = await askToConfirmMcpSetting({
     key: preview.key,
     previous: preview.previous,
     next: preview.next,
-    deadline: Date.now() + COMPANION_MCP_CONFIRM_MS,
+    deadline,
   });
   if (answer !== 'approved') return { did: 'setting', status: answer, key: action.key };
 
   // Checked again, not trusted from the preview: the screen may have locked,
-  // or the value moved, while the question was open.
-  await revealSettingChange({ ...change, confirmed: true }, 'mcp', false);
-  const applied = applyCompanionSetting({ ...change, confirmed: true }, 'mcp');
+  // or the value moved, while the question was open. The yes is shown now, and the reveal can take
+  // a few seconds, so the deadline is read again after it: nothing applies past it.
+  const applied = await inSettingOrder(async () => {
+    await revealSettingChange({ ...change, confirmed: true }, 'mcp', quietly);
+    return Date.now() > deadline ? null : applyCompanionSetting({ ...change, confirmed: true }, 'mcp');
+  });
+  if (applied === null) return { did: 'setting', status: 'timeout', key: action.key };
   if (!applied.ok) return settingAnswer('refused', applied);
   void announceCompanionSettingChange(applied, 'mcp');
   return settingAnswer('approved', applied);

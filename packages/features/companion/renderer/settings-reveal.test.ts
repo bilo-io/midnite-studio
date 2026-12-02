@@ -3,6 +3,7 @@ import type { ResourceRef } from '@midnite/studio-shared';
 
 import type { RevealOutcome } from './reveal/reveal';
 import {
+  inSettingOrder,
   revealSettingChange,
   revealSettingControl,
   SETTING_REVEAL_WAIT_MS,
@@ -30,6 +31,7 @@ function setup(over: Partial<SettingRevealDeps> = {}) {
       })[key] as ReturnType<SettingRevealDeps['specFor']>,
     reveal,
     onScreen: () => false,
+    unsavedFile: () => false,
     ...over,
   };
   return { deps, reveal };
@@ -58,6 +60,12 @@ describe('revealSettingControl', () => {
     const { deps, reveal } = setup();
     await expect(revealSettingControl('editorFontSize', { source: 'voice' }, deps)).resolves.toBe('no-control');
     await expect(revealSettingControl('nonsense', { source: 'voice' }, deps)).resolves.toBe('no-control');
+    expect(reveal).not.toHaveBeenCalled();
+  });
+
+  it('skips the reveal while the file editor has unsaved edits, so no Save/Discard dialog is raised', async () => {
+    const { deps, reveal } = setup({ unsavedFile: () => true });
+    await expect(revealSettingControl('companionVolume', { source: 'voice' }, deps)).resolves.toBe('unsaved');
     expect(reveal).not.toHaveBeenCalled();
   });
 
@@ -114,10 +122,39 @@ describe('revealSettingChange', () => {
     expect(reveal).not.toHaveBeenCalled();
   });
 
-  it('previews as confirmed, so a confirm-tier change is still shown after its yes', async () => {
-    const { deps } = setup();
-    const preview = vi.fn(() => accepted);
-    await revealSettingChange(change, 'voice', false, preview, deps);
-    expect(preview).toHaveBeenCalledWith({ ...change, confirmed: true }, 'voice');
+  it('previews the change as given, so an unconfirmed confirm-tier change is not shown before the ask', async () => {
+    const { deps, reveal } = setup();
+    const preview = vi.fn(() => ({ ok: false, key: 'companionVolume', reason: 'confirm', message: 'Needs a yes.' }) as never);
+    await expect(revealSettingChange(change, 'mcp', false, preview, deps)).resolves.toBe('refused');
+    expect(preview).toHaveBeenCalledWith(change, 'mcp');
+    expect(reveal).not.toHaveBeenCalled();
+  });
+
+  it('shows a confirm-tier change once it carries its yes', async () => {
+    const { deps, reveal } = setup();
+    const confirmed = { ...change, confirmed: true };
+    await expect(revealSettingChange(confirmed, 'mcp', false, () => accepted, deps)).resolves.toBe('revealed');
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('inSettingOrder', () => {
+  it('runs tasks one after another, in the order asked, even when an earlier one is slower', async () => {
+    const order: string[] = [];
+    const gate = new Promise<void>((resolve) => setTimeout(resolve, 20));
+    const first = inSettingOrder(async () => {
+      await gate;
+      order.push('first');
+    });
+    const second = inSettingOrder(async () => {
+      order.push('second');
+    });
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first', 'second']);
+  });
+
+  it('keeps going after a task that throws', async () => {
+    await expect(inSettingOrder(async () => Promise.reject(new Error('x')))).rejects.toThrow('x');
+    await expect(inSettingOrder(async () => 'next')).resolves.toBe('next');
   });
 });

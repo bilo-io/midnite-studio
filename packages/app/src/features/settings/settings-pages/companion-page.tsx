@@ -192,7 +192,7 @@ export function CompanionPage() {
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
             settingKey="companionEnabled"
-          id="companion-enabled"
+            id="companion-enabled"
             label="Enable companion"
             description="Adds a chat panel and a quick-access row, and lets the app speak. Off by default — an app that talks unprompted has to be asked for."
             on={companionEnabled}
@@ -214,7 +214,7 @@ export function CompanionPage() {
           */}
           <SettingsSwitchRow
             settingKey="companionSpeakAloud"
-          id="companion-speak-aloud"
+            id="companion-speak-aloud"
             label="Speak replies aloud"
             description="On by default. Turn off to keep the thread and routing silent — a shared office, a call."
             on={companionSpeakAloud}
@@ -473,7 +473,7 @@ export function CompanionPage() {
         <div className="flex flex-col gap-4 p-3">
           <SettingsSwitchRow
             settingKey="companionHandsFree"
-          id="companion-hands-free"
+            id="companion-hands-free"
             label="Allow hands-free run"
             description="Off: a prepared command is typed but left for you to send. On: the companion sends it itself, after saying which command out loud."
             on={companionHandsFree}
@@ -573,7 +573,7 @@ export function CompanionPage() {
 
           <SettingsSwitchRow
             settingKey="companionMusicOffer"
-          id="companion-music-offer"
+            id="companion-music-offer"
             label="Offer elevator music"
             description="After 20s waiting on an agent, offers something to listen to. Never plays without a yes."
             on={companionMusicOffer}

@@ -55,7 +55,10 @@ function ring(element: HTMLElement, className: string): void {
   setTimeout(() => element.classList.remove(className), HIGHLIGHT_MS);
 }
 
-/** The control a page stamped with `data-setting-key` (Phase 114 Theme C), scoped to the page that is showing. */
+/**
+ * The control stamped with `data-setting-key` (Phase 114 Theme C). Looked up across the document, not scoped to a
+ * view root: only the Settings pages carry the stamp, and `settings-controls.test.tsx` holds each key to one control.
+ */
 function findControl(key: string): HTMLElement | null {
   for (const el of document.querySelectorAll<HTMLElement>('[data-setting-key]')) {
     if (el.getAttribute('data-setting-key') === key) return el;
