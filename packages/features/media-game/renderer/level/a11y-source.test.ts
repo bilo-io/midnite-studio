@@ -14,7 +14,7 @@ const read = (f: string): string => RAW[f] ?? '';
 
 /**
  * Colour literals a panel file may carry, and why. Canvas painters (`level-canvas`, `level-plan-draw`,
- * `level-overlay-draw`, `level-plan-capture`, `3d/`) are not panels: a canvas cannot read a CSS variable, so they
+ * `level-overlay-draw`, `level-plan-capture`, `level-minimap`, `3d/`) are not panels: a canvas cannot read a CSS variable, so they
  * paint with `themeColour(token, fallback)` or a per-type legend and are outside this rule.
  */
 const AUDITED: Record<string, { count: number; why: string }> = {
@@ -23,7 +23,7 @@ const AUDITED: Record<string, { count: number; why: string }> = {
   'level-editor.tsx': { count: 1, why: 'the colour input\'s empty value' },
   'level-outliner.tsx': { count: 1, why: 'the legend dot for an object type with no entry in PLAN_COLOURS' },
 };
-const PAINTERS = new Set(['level-canvas.tsx', 'level-plan-draw.ts', 'level-overlay-draw.ts', 'level-plan-capture.ts']);
+const PAINTERS = new Set(['level-canvas.tsx', 'level-plan-draw.ts', 'level-overlay-draw.ts', 'level-plan-capture.ts', 'level-minimap.tsx']);
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g;
 
 describe('G2 no stray colour literals in the panels', () => {
