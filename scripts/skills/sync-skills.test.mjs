@@ -108,8 +108,9 @@ describe('lint', () => {
       '.agents/skills/s/SKILL.md': skill('Ask a direct question to the user.'),
       '.claude/skills/s/SKILL.md': skill('Ask a different thing.'),
       '.agents/skills/t/SKILL.md': skill('x'),
+      '.claude/skills/u/SKILL.md': skill('y'),
     });
-    expect(lint(root).map((p) => p.kind).sort()).toEqual(['skill-drift', 'skill-missing']);
+    expect(lint(root).map((p) => p.kind).sort()).toEqual(['skill-drift', 'skill-missing', 'skill-missing']);
   });
   it('accepts a tool name from the substitution table as a mirror variant', () => {
     expect(compare(skill('Ask via **a direct question to the user**.'), skill('Ask via **AskUserQuestion**.'))).toBe('mirror-variant');
