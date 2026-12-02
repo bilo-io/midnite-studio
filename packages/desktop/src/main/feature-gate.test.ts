@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SUITE_PREFS_FILE_NAME } from '@midnite/studio-shared';
+import { CHANNELS, SUITE_PREFS_FILE_NAME } from '@midnite/studio-shared';
 
 import {
   applyDisabledFeatures,
@@ -19,7 +19,7 @@ import {
   mcpToolOffMessage,
   resetFeatureGateForTests,
 } from './feature-gate';
-import { FEATURE_GATE_MCP_TOOLS } from './feature-gate-channels';
+import { FEATURE_GATE_MCP_TOOLS, FEATURE_GATE_OWNED_CHANNELS } from './feature-gate-channels';
 import type { Logger } from './log';
 
 const quiet = Object.assign(() => undefined, { info: () => undefined, warn: () => undefined, error: () => undefined }) as Logger;
@@ -58,6 +58,16 @@ describe('feature gate (Phase 135 Theme E)', () => {
     applyDisabledFeatures(['vault', 'sessions']);
     expect(channelFeatureOff('secrets:has')).toBeUndefined();
     expect(channelFeatureOff('terminal:list')).toBeUndefined();
+  });
+
+  it('gates the channels an open toggle owns outright — the Runs list under Sessions (Phase 94 D)', () => {
+    configureFeatureChannels({ sessions: ['terminal:list'] }, FEATURE_GATE_OWNED_CHANNELS);
+    expect(channelFeatureOff(CHANNELS.runsList)).toBeUndefined();
+    applyDisabledFeatures(['sessions']);
+    expect(channelFeatureOff(CHANNELS.runsList)).toBe('sessions');
+    expect(channelFeatureOff(CHANNELS.runsGet)).toBe('sessions');
+    expect(channelFeatureOff('terminal:list')).toBeUndefined();
+    applyDisabledFeatures([]);
   });
 
   it('starts work only while on, stops it when switched off and restarts it when back on', () => {

@@ -69,6 +69,18 @@ export const gameLevelPins = async (input: McpToolInput<'game_level_pins'>): Pro
   if (input.add || input.resolve || input.unresolve || input.remove) allowed();
   return tools().game_level_pins(input);
 };
+export const gameTilesPaint = async (input: McpToolInput<'game_tiles_paint'>): Promise<McpToolOutput<'game_tiles_paint'>> => {
+  allowed();
+  return tools().game_tiles_paint(input);
+};
+export const gameTilesFill = async (input: McpToolInput<'game_tiles_fill'>): Promise<McpToolOutput<'game_tiles_fill'>> => {
+  allowed();
+  return tools().game_tiles_fill(input);
+};
+export const gameTilesAutotile = async (input: McpToolInput<'game_tiles_autotile'>): Promise<McpToolOutput<'game_tiles_autotile'>> => {
+  allowed();
+  return tools().game_tiles_autotile(input);
+};
 export const gameLevelGet = async (input: McpToolInput<'game_level_get'>): Promise<McpToolOutput<'game_level_get'>> =>
   tools().game_level_get(input);
 export const gameLevelSet = async (input: McpToolInput<'game_level_set'>): Promise<McpToolOutput<'game_level_set'>> => {

@@ -46,7 +46,7 @@ function applyAgentRequest(request: Extract<LevelEditorRequest, { kind: 'apply' 
     at: Date.now(),
     undoDepth: state.past.length,
   });
-  const value: LevelApplyValue = { changeSetId, added: result.added, updated: result.updated, deleted: result.deleted, refs: result.refs };
+  const value: LevelApplyValue = { changeSetId, added: result.added, updated: result.updated, deleted: result.deleted, refs: result.refs, tilesChanged: result.tilesChanged };
   return { handled: true, value };
 }
 

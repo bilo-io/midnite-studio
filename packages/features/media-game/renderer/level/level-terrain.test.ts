@@ -1,6 +1,9 @@
 // vitest: pure edit-model transitions for the terrain brush (Phase 143 Theme B); no browser capability needed.
 import { describe, expect, it } from 'vitest';
 
+import { applyAgentOps } from './level-edit-model';
+import { autotileTileCells, type TileLevel } from '@midnite/studio-shared';
+
 import { beginStroke, createEditState, endStroke, paintTerrain, terrainColourAt, terrainSets, undo, type EditLevel } from './level-edit-model';
 import { buildBlankLevel } from './new-scene-model';
 
@@ -33,6 +36,23 @@ describe('terrain brush', () => {
     expect(data[1 * 6 + 2]).not.toBe(1); // the cell above it changed too
     expect(s.past.length).toBe(s0.past.length + 1);
     expect(undo(s).level).toBe(s0.level);
+  });
+
+  it('Theme J J2: game_tiles_autotile over a rect equals the brush on the same cells', () => {
+    const s0 = createEditState(level([wangset]));
+    const id = s0.level.layers.find((l) => l.type === 'tilelayer')!.id!;
+    // A differently coloured cell outside the rect and its neighbours: neither path may touch it.
+    const seeded = { ...s0, level: { ...s0.level, layers: s0.level.layers.map((l) => (l.id === id ? { ...l, data: l.data!.map((g, i) => (i === 0 ? 16 : g)) } : l)) } } as typeof s0;
+    const cells = [];
+    for (let y = 1; y < 4; y++) for (let x = 2; x < 5; x++) cells.push({ x, y });
+    const brushed = paintTerrain(seeded, id, cells, 0, 2).level.layers.find((l) => l.id === id)!.data!;
+    const intent = applyAgentOps(seeded, [{ op: 'tile-autotile', layer: id, wangset: 'ground', color: 'grass', rect: { x: 2, y: 1, width: 3, height: 3 } }], { unit: 'px', entityTypes: [] });
+    expect(intent.result.ok).toBe(true);
+    const applied = intent.state.level.layers.find((l) => l.id === id)!.data!;
+    expect(applied).toEqual(brushed);
+    expect(applied[0]).toBe(16);
+    const compiled = autotileTileCells(seeded.level as unknown as TileLevel, id, { wangset: 'ground', color: 'grass', rect: { x: 2, y: 1, width: 3, height: 3 } });
+    expect(typeof compiled).not.toBe('string');
   });
 
   it('an unknown set, layer or off-map cell changes nothing', () => {

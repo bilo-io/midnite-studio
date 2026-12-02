@@ -67,7 +67,7 @@ import {
   featureGateSummary,
   loadFeatureGate,
 } from './feature-gate';
-import { FEATURE_GATE_CHANNELS, FEATURE_GATE_MCP_TOOLS } from './feature-gate-channels';
+import { FEATURE_GATE_CHANNELS, FEATURE_GATE_MCP_TOOLS, FEATURE_GATE_OWNED_CHANNELS } from './feature-gate-channels';
 import { installCsp } from './csp';
 import { registerBrowserFeatureHandlers } from './ipc/browser-feature-handlers';
 import { registerClaudeHandlers } from './ipc/claude-handlers';
@@ -177,6 +177,7 @@ import {
   watchSessionExits,
 } from './terminal-service';
 import { closeRepo, configureRegistry, listRepos, openRepo, resolveWorkdir, restoreRepos } from './repo-registry';
+import { wireRuns } from './runs/wiring';
 import { reconcileWatchers, stopAllWatchers } from './watch-service';
 import { initFetchScheduler, reconcileFetchScheduler } from './fetch-scheduler';
 import { registerSettingsHandlers } from './ipc/settings-handlers';
@@ -546,7 +547,7 @@ export const startStudioMain: StartStudioMain = () => {
       registerWindowChrome();
       // Phase 135: which features are switched off, read before any feature's handlers or work start.
       loadFeatureGate(studioRuntimeDirectory(app.getPath('appData'), app.getPath('userData')), defaultLogger);
-      configureFeatureChannels(FEATURE_GATE_CHANNELS);
+      configureFeatureChannels(FEATURE_GATE_CHANNELS, FEATURE_GATE_OWNED_CHANNELS);
       configureFeatureMcpTools(FEATURE_GATE_MCP_TOOLS);
       registerLockHandlers(app.getPath('userData'), (message) => defaultLogger.warn(message));
       registerRepoHandlers(getMainWindow);
@@ -857,6 +858,9 @@ export const startStudioMain: StartStudioMain = () => {
       const sessionHistory = createSessionHistoryStore(userData);
       configureSessions(sessionHistory);
       configurePrivacy(sessionHistory);
+      // Phase 94 Theme D: the four run ledgers as one read-only list, `mstudio:runs:*`.
+      const runsFeed = wireRuns({ userData, sessionHistory, broadcast: broadcastToAllWindows });
+      app.on('will-quit', () => runsFeed.close());
       const resolveSessionsMarkdownPath = (): string | null => {
         const override = process.env.MSTUDIO_SESSIONS_MD;
         if (override !== undefined) {

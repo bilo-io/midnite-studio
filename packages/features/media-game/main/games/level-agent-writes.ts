@@ -2,6 +2,7 @@ import {
   LevelApplyValueSchema,
   LevelEditorSnapshotSchema,
   applyLevelOps,
+  isTileOp,
   failure,
   levelEntityTypes,
   levelValidateContext,
@@ -24,7 +25,8 @@ import { LEVEL_EDITOR_TIMEOUT_MESSAGE, type LevelEditorBridge } from './level-ed
  * a batch is all-or-nothing: a bad op writes nothing and the failure names each op's index.
  */
 export type LevelAgentWriteDeps = {
-  levels: Pick<GameLevels, 'get' | 'set'>;
+  /** `update` is the read-modify-write inside the repo's write queue; without it a file write is a get then a set. */
+  levels: Pick<GameLevels, 'get' | 'set'> & Partial<Pick<GameLevels, 'update'>>;
   levelEditor: Pick<LevelEditorBridge, 'request'>;
   /** The game's model asset names, or `null` when its manifest cannot say (the model-missing rule is skipped). */
   modelAssets: (gameId: string) => Promise<readonly string[] | null>;
@@ -56,6 +58,9 @@ export function defaultLevelWriteLabel(ops: readonly LevelOp[]): string {
   const kinds = new Set(ops.map((op) => op.op));
   const n = ops.length;
   if (kinds.size === 1 && kinds.has('place-prefab')) return `Place ${plural(n, 'prefab')}`;
+  if (kinds.size === 1 && kinds.has('tile-fill')) return 'Fill tiles';
+  if (kinds.size === 1 && kinds.has('tile-autotile')) return 'Paint terrain';
+  if ([...kinds].every((k) => k === 'tiles' || k === 'tile-paint')) return 'Paint tiles';
   if (kinds.size === 1) {
     const verb = kinds.has('add') ? 'Add' : kinds.has('update') ? 'Update' : 'Delete';
     return `${verb} ${plural(n, 'object')}`;
@@ -117,7 +122,7 @@ export async function writeLevelOps(deps: LevelAgentWriteDeps, req: LevelAgentWr
 async function finishEditorWrite(
   deps: LevelAgentWriteDeps,
   req: LevelAgentWriteRequest,
-  applied: { changeSetId: string; added: number[]; updated: number[]; deleted: number[]; refs: Record<string, number> },
+  applied: { changeSetId: string; added: number[]; updated: number[]; deleted: number[]; refs: Record<string, number>; tilesChanged?: number | undefined },
 ): Promise<GitOpResult<GameEntityWriteOutput>> {
   let issues: LevelIssue[] = [];
   let sha: string | null = null;
@@ -135,7 +140,7 @@ async function finishEditorWrite(
   } else if (req.save) {
     return failure('The change was applied in the editor, but its level could not be read back to save.');
   }
-  return ok<GameEntityWriteOutput>({ applied: 'editor', changeSetId: applied.changeSetId, ...pick(applied), saved, sha, issues });
+  return ok<GameEntityWriteOutput>({ applied: 'editor', changeSetId: applied.changeSetId, ...pick(applied), ...(applied.tilesChanged === undefined ? {} : { tilesChanged: applied.tilesChanged }), saved, sha, issues });
 }
 
 const pick = (a: { added: number[]; updated: number[]; deleted: number[]; refs: Record<string, number> }) => ({
@@ -146,19 +151,39 @@ const pick = (a: { added: number[]; updated: number[]; deleted: number[]; refs: 
 });
 
 async function writeToFile(deps: LevelAgentWriteDeps, req: LevelAgentWriteRequest, prefabs: Record<string, GamePrefab>): Promise<GitOpResult<GameEntityWriteOutput>> {
+  // A snap reads the ground of the level as it is now; everything else is decided on the level the write sees.
+  let heightAt: ((x: number, z: number) => number | null) | null = null;
+  if (deps.ground && req.ops.some((op) => 'snap' in op && op.snap)) {
+    const file = await deps.levels.get(req.gameId, req.scene);
+    if (!file.ok) return file;
+    heightAt = await deps.ground(req.gameId, file.value.level);
+  }
+  const apply = (level: unknown) => applyLevelOps(level, req.ops, { unit: req.unit, entityTypes: levelEntityTypes(level), prefabs, ...(heightAt ? { heightAt } : {}) });
+  const output = async (result: Extract<ReturnType<typeof apply>, { ok: true }>, sha: string | null): Promise<GitOpResult<GameEntityWriteOutput>> =>
+    ok<GameEntityWriteOutput>({
+      applied: 'file',
+      changeSetId: null,
+      ...pick(result),
+      ...(req.ops.some((op) => isTileOp(op)) ? { tilesChanged: result.tilesChanged } : {}),
+      saved: true,
+      sha,
+      issues: await issuesFor(deps, req.gameId, result.level),
+    });
+
+  if (deps.levels.update) {
+    // Read, apply and write inside the repo's write queue, so a tile op sees (and never reverts) the latest file.
+    const written = await deps.levels.update(req.gameId, req.scene, (level) => {
+      const result = apply(level);
+      return result.ok ? ok({ level: result.level, result }) : failure(joinErrors(result.errors));
+    });
+    if (!written.ok) return written;
+    return output(written.value.result, written.value.sha);
+  }
   const file = await deps.levels.get(req.gameId, req.scene);
   if (!file.ok) return file;
-  const heightAt = deps.ground && req.ops.some((op) => op.op !== 'delete' && op.snap) ? await deps.ground(req.gameId, file.value.level) : null;
-  const result = applyLevelOps(file.value.level, req.ops, { unit: req.unit, entityTypes: levelEntityTypes(file.value.level), prefabs, ...(heightAt ? { heightAt } : {}) });
+  const result = apply(file.value.level);
   if (!result.ok) return failure(joinErrors(result.errors));
   const written = await deps.levels.set(req.gameId, req.scene, result.level);
   if (!written.ok) return written;
-  return ok<GameEntityWriteOutput>({
-    applied: 'file',
-    changeSetId: null,
-    ...pick(result),
-    saved: true,
-    sha: written.value.sha,
-    issues: await issuesFor(deps, req.gameId, result.level),
-  });
+  return output(result, written.value.sha);
 }

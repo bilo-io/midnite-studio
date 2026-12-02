@@ -1352,6 +1352,16 @@ export type MidniteStudioBridge = {
     onChanged: (handler: () => void) => Unsubscribe;
   };
 
+  /**
+   * Phase 94 Theme D: the loop, council, workflow and session ledgers as one read-only list. `onChanged`
+   * pings when any of them changes; the consumer re-fetches.
+   */
+  runs: {
+    list: (req: In<typeof S.RunsListRequest>) => Promise<z.infer<typeof S.RunsListResponse>>;
+    get: (req: In<typeof S.RunsGetRequest>) => Promise<z.infer<typeof S.RunsGetResponse>>;
+    onChanged: (handler: () => void) => Unsubscribe;
+  };
+
   /** Local CI with `act` (Phase 119 Theme D): probe, list a repo's workflows, run one job, cancel. */
   act: {
     status: () => Promise<GitOpResult<ActStatus>>;
