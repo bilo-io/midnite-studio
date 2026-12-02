@@ -47,6 +47,8 @@ export function createSectionStreamer(options) {
   const loading = new Set();
   /** @type {Set<number>} */
   const cancelled = new Set();
+  /** Sections whose load threw: not retried until the player has left their range. @type {Set<number>} */
+  const failed = new Set();
   return {
     /**
      * Move the player. Loads each section now within `radius` and unloads each now beyond `radius + hysteresis`.
@@ -67,17 +69,28 @@ export function createSectionStreamer(options) {
         const d = distanceToBounds(section.bounds, x, z);
         if (d <= radius) {
           cancelled.delete(i);
-          if (loaded.has(i) || loading.has(i)) return;
+          if (loaded.has(i) || loading.has(i) || failed.has(i)) return;
           loading.add(i);
           didLoad.push(section.name);
           pending.push(
-            Promise.resolve(load(section)).then(() => {
-              loading.delete(i);
-              if (cancelled.delete(i)) unload(section);
-              else loaded.add(i);
-            }),
+            (async () => load(section))().then(
+              () => {
+                loading.delete(i);
+                if (cancelled.delete(i)) unload(section);
+                else loaded.add(i);
+              },
+              (error) => {
+                // A half-built section is taken back out; the failure is reported once, not on every frame.
+                loading.delete(i);
+                cancelled.delete(i);
+                failed.add(i);
+                unload(section);
+                console.warn(`[midnite] section "${section.name}" failed to load`, error);
+              },
+            ),
           );
         } else if (d > radius + hysteresis) {
+          failed.delete(i);
           if (loading.has(i)) cancelled.add(i);
           if (!loaded.has(i)) return;
           loaded.delete(i);

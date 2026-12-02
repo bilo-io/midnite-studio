@@ -2,7 +2,7 @@
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 /**
  * Phase 144 Theme I: section streaming, from the kit's engine-free cores (`core/stream.js`, `core/level.js`), imported
@@ -84,6 +84,21 @@ describe('createSectionStreamer', () => {
     await first;
     expect(log).toEqual(['+A', '-A']);
     expect(s.loadedNames()).toEqual([]);
+  });
+
+  it('a load that throws is taken back out, reported once and not retried until the player leaves', async () => {
+    const { createSectionStreamer } = await load('stream.js');
+    const log: string[] = [];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const s = createSectionStreamer({ sections: [{ name: 'A', bounds: bounds(0, 10), data: 0 }], radius: 5, hysteresis: 5, load: () => { log.push('+A'); throw new Error('no model'); }, unload: () => { log.push('-A'); } });
+    await s.update(0, 0);
+    await s.update(1, 0);
+    expect(log).toEqual(['+A', '-A']);
+    expect(warn).toHaveBeenCalledTimes(1);
+    await s.update(500, 0);
+    await s.update(0, 0);
+    expect(log).toEqual(['+A', '-A', '+A', '-A']);
+    warn.mockRestore();
   });
 
   it('default hysteresis is a quarter of the radius, at least 1 m', async () => {
