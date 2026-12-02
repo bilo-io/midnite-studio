@@ -8,6 +8,7 @@ import {
   type ModelProviders,
   type ModelSpec,
   type LoopModel,
+  type HostedModelProvider,
 } from '@midnite/studio-shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -23,13 +24,19 @@ import { bridge, noBridge, reportFailure, useMediaKit } from '@midnite/studio-fr
  */
 export const MODEL_KEYS = { providers: ['media-model-providers'] as const };
 
+/** The tier the panel shows: a remembered `hosted` falls back to Procedural once Tier 2 is switched off. */
+export const effectiveModelTier = (tier: ModelTier, hostedEnabled: boolean): ModelTier => (tier === 'hosted' && !hostedEnabled ? 'procedural' : tier);
+
 /**
  * The engine the panel remembers: `'ollama'` or a headless agent's id. Its own
  * tiny persisted store, like Images' prefs, so Media tabs landing in parallel
  * never race on the `ui-store` migrations.
  */
-/** Phase 103: `procedural` (Tier 0, the LLM-designed parts) or `sf3d` (Tier 1, local neural image-to-3D). */
-export type ModelTier = 'procedural' | 'sf3d';
+/**
+ * Phase 103: `procedural` (Tier 0, the LLM-designed parts), `sf3d` (Tier 1, local neural image-to-3D) or
+ * `hosted` (Tier 2, Meshy/Tripo — offered only while `hostedEnabled` is on).
+ */
+export type ModelTier = 'procedural' | 'sf3d' | 'hosted';
 
 type ModelPrefs = {
   tier: ModelTier;
@@ -40,6 +47,11 @@ type ModelPrefs = {
   visionModel: string;
   /** Preview-and-refine passes an iterative (MCP) agent run gets. */
   maxIterations: number;
+  /** Tier 2 (Phase 103 Theme K): off by default; Settings ▸ Media ▸ Models switches it on. */
+  hostedEnabled: boolean;
+  hostedProvider: HostedModelProvider;
+  /** Providers whose off-device notice the user has accepted; switching the tier off clears it. */
+  hostedAcknowledged: HostedModelProvider[];
   set: (patch: Partial<Omit<ModelPrefs, 'set'>>) => void;
 };
 
@@ -52,6 +64,9 @@ export const useModelPrefs = create<ModelPrefs>()(
       agentModel: 'default',
       visionModel: '',
       maxIterations: MODEL_ITERATIONS_DEFAULT,
+      hostedEnabled: false,
+      hostedProvider: 'meshy',
+      hostedAcknowledged: [],
       set: (patch) => set(patch),
     }),
     { name: 'mstudio.media.model-prefs', storage: createJSONStorage(() => localStorage), version: 1 },
@@ -119,7 +134,7 @@ export function useModelGeneration(repoId: string | null) {
       setLastError(null);
       setPending((current) => ({
         ...current,
-        [generationId]: { generationId, project: input.project, stage: input.image ? 'describing' : 'generating' },
+        [generationId]: { generationId, project: input.project, stage: input.engine.kind === 'hosted' ? 'remote' : input.image ? 'describing' : 'generating' },
       }));
       const result = (await bridge()?.media.model.generate({ ...input, generationId, repoId })) ?? noBridge<ModelGenerateResult>();
       setPending(({ [generationId]: _done, ...rest }) => rest);

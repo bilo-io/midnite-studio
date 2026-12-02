@@ -22,8 +22,9 @@ import { MediaPanelBody, MediaPanelFooter, MediaPanelLayout, RingSpinner as Spin
 import { ModelComposer } from './model-composer';
 import { useAgentRoster, type ModelPickerProvider } from './host';
 import { generateBlockedReason, pickOllamaModel, readImageAttachment, textModels, visionModels } from './model-utils';
+import { HostedPanel } from './hosted-panel';
 import { Sf3dPanel } from './sf3d-panel';
-import { useModelGeneration, useModelPrefs, useModelProviders, type ModelTier } from './use-model';
+import { effectiveModelTier, useModelGeneration, useModelPrefs, useModelProviders, type ModelTier } from './use-model';
 
 /**
  * The model open in the editor, offered to the prompt box as something to continue rather than replace
@@ -62,12 +63,13 @@ export function ModelPanel(props: {
   /** The model open in the editor, when it has a design to continue. */
   refineTarget?: ModelRefineTarget | null;
 }) {
-  const tier = useModelPrefs((s) => s.tier);
+  const hostedEnabled = useModelPrefs((s) => s.hostedEnabled);
+  const tier = effectiveModelTier(useModelPrefs((s) => s.tier), hostedEnabled);
   const setPrefs = useModelPrefs((s) => s.set);
   const { agents, primaryAgent } = useAgentRoster();
   const { refineTarget, ...rest } = props;
 
-  // An SF3D run hands over to the normal prompt box: the next thing to do with its model is refine it with
+  // An SF3D (or hosted) run hands over to the normal prompt box: the next thing to do with its model is refine it with
   // Claude (or Codex), so switch there and, if the engine picked is one-shot, to the primary agent.
   const afterSf3d = (project: string, primary: string) => {
     props.onGenerated(project, primary);
@@ -77,9 +79,15 @@ export function ModelPanel(props: {
   };
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TierSwitch tier={tier} onChange={(next) => setPrefs({ tier: next })} />
+      <TierSwitch tier={tier} hosted={hostedEnabled} onChange={(next) => setPrefs({ tier: next })} />
       <div className="flex min-h-0 flex-1 flex-col">
-        {tier === 'sf3d' ? <Sf3dPanel {...rest} onGenerated={afterSf3d} /> : <ProceduralPanel {...rest} refineTarget={refineTarget ?? null} />}
+        {tier === 'sf3d' ? (
+          <Sf3dPanel {...rest} onGenerated={afterSf3d} />
+        ) : tier === 'hosted' ? (
+          <HostedPanel {...rest} onGenerated={afterSf3d} />
+        ) : (
+          <ProceduralPanel {...rest} refineTarget={refineTarget ?? null} />
+        )}
       </div>
     </div>
   );
@@ -87,12 +95,15 @@ export function ModelPanel(props: {
 
 /**
  * The fidelity tier (Phase 103): Tier 0 is the LLM-authored, procedural design the editor rigs and
- * animates; Tier 1 is SF3D, an opt-in local neural network that returns a textured mesh.
+ * animates; Tier 1 is SF3D, an opt-in local neural network that returns a textured mesh; Tier 2 (hidden
+ * until switched on) is a hosted provider.
  */
-function TierSwitch({ tier, onChange }: { tier: ModelTier; onChange: (tier: ModelTier) => void }) {
+function TierSwitch({ tier, hosted, onChange }: { tier: ModelTier; hosted: boolean; onChange: (tier: ModelTier) => void }) {
   const options: { id: ModelTier; label: string; hint: string }[] = [
     { id: 'procedural', label: 'Procedural', hint: 'Tier 0 — an LLM designs editable parts; riggable, no download' },
     { id: 'sf3d', label: 'SF3D · image → 3D', hint: 'Tier 1 — a local neural network returns a textured mesh; opt-in download' },
+    // Tier 2 is offered only once switched on in Settings ▸ Media ▸ Models (Phase 103 Theme K).
+    ...(hosted ? [{ id: 'hosted' as const, label: 'Hosted', hint: 'Tier 2 — Meshy or Tripo builds it on their servers with your own key; sends your prompt off-device' }] : []),
   ];
   return (
     <div role="radiogroup" aria-label="Model engine tier" data-testid="model-tier" className="flex shrink-0 gap-1 border-b border-border/50 p-2">

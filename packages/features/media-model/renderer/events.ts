@@ -5,4 +5,4 @@
  * small modules, not the whole tab with its editor, explorer and panels.
  */
 export { useModelOpenRequest } from './use-model-agent-events';
-export { useModelPrefs, useModelProviders, type ModelTier } from './use-model';
+export { effectiveModelTier, useModelPrefs, useModelProviders, type ModelTier } from './use-model';

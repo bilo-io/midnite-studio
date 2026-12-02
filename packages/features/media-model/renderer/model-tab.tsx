@@ -154,7 +154,8 @@ function ModelTabBody({ repoId }: { repoId: string }) {
       project: modelProject,
       path: selectedPath,
       name: design.spec.name,
-      sf3d: design.engine.startsWith('sf3d'),
+      // An imported neural mesh — SF3D's or a hosted provider's (Phase 103 Theme K) — is refined by default.
+      sf3d: design.engine.startsWith('sf3d') || design.engine.startsWith('hosted:'),
       referenceUrl: design.reference ? modelFileUrl(repoId, modelProject, folder ? `${folder}/${design.reference}` : design.reference) : null,
     };
   }, [design, modelProject, selectedPath, centre.kind, repoId]);

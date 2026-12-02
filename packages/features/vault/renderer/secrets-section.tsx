@@ -19,6 +19,8 @@ export const SECRET_LABELS = {
   'media.mapTilerApiKey': 'MapTiler API key',
   'media.tmdbApiKey': 'TMDB API key',
   'media.sketchfabApiToken': 'Sketchfab API token',
+  'media.meshyApiKey': 'Meshy API key',
+  'media.tripoApiKey': 'Tripo API key',
 } as const satisfies Partial<Record<SecretKey, string>>;
 
 /** The LLM agent keys (`agent.<id>.apiKey`), labelled by the agent they belong to. */
