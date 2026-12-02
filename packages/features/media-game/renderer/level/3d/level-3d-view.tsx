@@ -22,6 +22,7 @@ import { commitSpawner, commitVolume, groundPoint, rayHitsItem, rotateToward, sn
 import { marqueeHits, type ScreenPoint, type ScreenRect } from './level-marquee';
 import { isMac, matchShortcut } from '../level-shortcuts';
 import { isAssetDrag, readDroppedAsset, useDraggedAsset, type AssetDragPayload, type AssetDropTarget } from '../assets/asset-drag';
+import { linkArcs3d } from '../level-link-curves';
 import { useLevelViewStore, type GizmoPivot, type GizmoSpace } from './level-view-store';
 import { conformElevation, groundUnder, liftItems, reliefOf, reliefPoint } from './level-relief';
 import { gizmoEdit, gizmoEditGroup, groundY, groupPivot, levelWorldItems, POINT_SIZE, worldItemOf, worldToObjectPoint, type GizmoChange, type GroupDelta, type GroupPivot } from './level-world';
@@ -146,6 +147,8 @@ export default function Level3dView(props: Level3dViewProps) {
   const lighting = useMemo(() => (lit ? lightingFor(levelEnvironment(level)) : null), [lit, level]);
   const setConform = useLevelViewStore((s) => s.setConform);
   const selectedRefs = useMemo(() => selectedIdx.map((i) => items[i]!.sel), [items, selectedIdx]);
+  const linkMode = useLevelViewStore((s) => (s.links ? 'all' : 'selected'));
+  const linkArcs = useMemo(() => linkArcs3d(level, items, { mode: linkMode, selected: selectedRefs, hidden: hiddenKeys }), [level, items, linkMode, selectedRefs, hiddenKeys]);
   const pivot = useMemo(() => (selectedRefs.length > 1 ? groupPivot(level, selectedRefs, props.selection ?? selectedRefs[0]!, pivotMode) : null), [level, selectedRefs, props.selection, pivotMode]);
 
   const step = useLevelViewStore((s) => s.optimisation);
@@ -532,6 +535,7 @@ export default function Level3dView(props: Level3dViewProps) {
           setOrbit={setOrbit}
           draft={draft}
           extras={props.extras}
+          links={linkArcs}
           project={project}
           gizmo={gizmo}
           snap={snap}

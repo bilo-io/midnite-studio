@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { LuEye, LuEyeOff, LuLock, LuLockOpen, LuPanelLeftOpen, LuPlus } from 'react-icons/lu';
+import { LuEye, LuEyeOff, LuLock, LuLockOpen, LuMessageSquare, LuPanelLeftOpen, LuPlus } from 'react-icons/lu';
 
 import { EmptyState, EmptyStateButton, ExplorerSearch, ResizeHandle, useResizable } from '@midnite/studio-frame';
 
@@ -31,6 +31,8 @@ export type LevelOutlinerProps = {
   /** Double-click or F: select the object and bring it into view. */
   onFrame: (ref: ObjectRef) => void;
   onContextMenu: (event: ReactMouseEvent, target: LevelMenuTarget) => void;
+  /** Comment pins (Phase 145 Theme D): the visible ones, listed under the tree; a click frames the pin. */
+  pins?: { list: ReadonlyArray<{ id: string; text: string; resolved: boolean }>; onFrame: (id: string) => void };
 };
 
 /**
@@ -298,6 +300,18 @@ export function LevelOutliner(props: LevelOutlinerProps) {
           {rows.slice(first, last).map(renderRow)}
           {virtual ? <div style={{ height: (rows.length - last) * ROW_H }} aria-hidden /> : null}
         </div>
+        {props.pins && props.pins.list.length > 0 ? (
+          <ul className="max-h-24 overflow-y-auto border-t border-border py-1" aria-label="Pins" data-testid="level-outliner-pins">
+            {props.pins.list.map((pin) => (
+              <li key={pin.id}>
+                <button type="button" onClick={() => props.pins!.onFrame(pin.id)} className={`flex w-full items-center gap-1 px-2 py-0.5 text-left hover:bg-accent ${pin.resolved ? 'text-muted-foreground line-through' : 'text-foreground'}`}>
+                  <LuMessageSquare aria-hidden className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{pin.text}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <div className="flex gap-1 border-t border-border p-1.5">
           {is3d ? null : (
             <button type="button" disabled={readOnly} onClick={() => update((s) => addLayer(s, 'tile', 'tiles'))} className="flex flex-1 items-center justify-center gap-1 rounded border border-border px-1 py-0.5 hover:bg-accent disabled:opacity-40">

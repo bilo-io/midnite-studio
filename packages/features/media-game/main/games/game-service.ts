@@ -348,6 +348,8 @@ export function createGameService(deps: GameServiceDeps) {
       model: levels.model,
       prefabs,
       assetThumb: levels.assetThumb,
+      notes: levels.notes,
+      setNotes: levels.setNotes,
       history: levels.history,
       at: levels.at,
       terrainDetail: levels.terrainDetail,

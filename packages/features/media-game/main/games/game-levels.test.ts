@@ -59,7 +59,7 @@ describe('createGameLevels (Phase 132 Theme C)', () => {
     await repo.cleanup();
   });
 
-  const log = async () => (await repo.git(['log', '--format=%s'])).trim().split('\n');
+  const log = async () => (await repo.git(['log', '--format=%s'])).trim().split('\n').filter(Boolean);
 
   describe('list', () => {
     it('lists scenes with the start scene first, their dimension and any issue', async () => {
@@ -344,6 +344,47 @@ describe('createGameLevels (Phase 132 Theme C)', () => {
 
     it('is empty for a scene with no commits', async () => {
       expect(await levels.history({ gameId: 'g1', scene: 'ghost' })).toEqual({ ok: true, value: { commits: [], more: false } });
+    });
+  });
+
+  describe('notes (Phase 145 Theme D)', () => {
+    const pin = (id: string) => ({ id, x: 1, y: 2, text: 'look', author: 'bilo', createdAt: '2026-12-02T10:00:00Z' });
+
+    it('a scene with no notes file has no pins (old-fixture: a level without pins is unchanged)', async () => {
+      expect(await levels.notes('g1', 'level')).toEqual({ ok: true, value: { notes: { version: 1, pins: [] } } });
+    });
+
+    it('D1: saving pins writes the notes file and commits only it, leaving the level and other work alone', async () => {
+      const before = await readFile(join(repo.path, 'levels/level.tmj'), 'utf8');
+      await repo.writeFile('src/main.js', 'console.log(2);');
+      const saved = await levels.setNotes({ gameId: 'g1', scene: 'level', notes: { version: 1, pins: [pin('a')] }, summary: 'Add pin' });
+      expect(saved.ok && saved.value.sha).toMatch(/^[0-9a-f]{40}$/);
+      const files = (await repo.git(['show', '--name-only', '--format=%s', 'HEAD'])).trim().split('\n').filter(Boolean);
+      expect(files).toEqual(['Add pin on level', 'levels/level.notes.json']);
+      expect(await readFile(join(repo.path, 'levels/level.tmj'), 'utf8')).toBe(before);
+      expect((await repo.git(['status', '--porcelain'])).trim()).toBe('M src/main.js');
+      const read = await levels.notes('g1', 'level');
+      expect(read.ok && read.value.notes.pins.map((p) => p.id)).toEqual(['a']);
+      // The same pins again stage nothing.
+      expect(await levels.setNotes({ gameId: 'g1', scene: 'level', notes: { version: 1, pins: [pin('a')] } })).toEqual({ ok: true, value: { sha: null } });
+    });
+
+    it('names a new pin after the repo git identity', async () => {
+      await repo.git(['config', 'user.name', 'Pin Author']);
+      await levels.setNotes({ gameId: 'g1', scene: 'level', notes: { version: 1, pins: [{ ...pin('a'), author: '' }] } });
+      const read = await levels.notes('g1', 'level');
+      expect(read.ok && read.value.notes.pins[0]!.author).toBe('Pin Author');
+    });
+
+    it('D4: the notes file is not listed as a level', async () => {
+      await levels.setNotes({ gameId: 'g1', scene: 'level', notes: { version: 1, pins: [pin('a')] } });
+      const listed = await levels.list('g1');
+      expect(listed.ok && listed.value.scenes.map((l) => l.scene)).toEqual(['level']);
+    });
+
+    it('refuses a scene that does not exist and a path outside the levels folder', async () => {
+      expect(await levels.setNotes({ gameId: 'g1', scene: 'ghost', notes: { version: 1, pins: [] } })).toMatchObject({ ok: false });
+      expect(await levels.setNotes({ gameId: 'g1', scene: '../x', notes: { version: 1, pins: [] } })).toMatchObject({ ok: false });
     });
   });
 });

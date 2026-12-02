@@ -44,6 +44,8 @@ import { farPlane, fogRange, hazeRange, viewOffset } from './level-lod';
 import type { ScreenPoint } from './level-marquee';
 import { DEFAULT_SIZE_Y } from '../level-edit-model';
 import { ExtrasView } from './level-extras-view';
+import { LinkArcs } from './level-link-arcs';
+import type { LinkArc3d } from '../level-link-curves';
 import { LightGizmos, type LightRangePhase } from './level-light-gizmos';
 import type { SceneExtras } from './level-extras';
 import type { GizmoPivot, GizmoSpace } from './level-view-store';
@@ -102,6 +104,8 @@ export type LevelSceneProps = {
   draft: ToolDraft;
   /** Collider / trigger volumes, the nav-mesh and live ghosts (Phase 140 Themes E to G). */
   extras?: SceneExtras;
+  /** Phase 142 Theme D: the arcs between linked objects, already resolved to world metres. */
+  links?: readonly LinkArc3d[];
   /** Draws the scene once through a temporary camera (`game_level_view`); the live camera never moves. */
   capture: MutableRefObject<((view: LevelViewCamera, width: number, height: number) => CapturedPixels & { visible: number }) | null>;
   /** Projects a world point to the canvas (px), for the marquee. */
@@ -750,6 +754,7 @@ export function LevelScene(props: LevelSceneProps) {
           }}
         />
       ) : null}
+      {props.links && props.links.length > 0 ? <LinkArcs arcs={props.links} /> : null}
       {props.extras ? <ExtrasView items={items} extras={props.extras} ground={props.ground} heightAt={relief ? relief.heightAt : null} /> : null}
       <OrbitControls makeDefault enabled={props.orbit} enableDamping={false} maxPolarAngle={Math.PI / 2 - 0.02} />
       <GizmoHelper alignment="bottom-right" margin={[56, 56]}>

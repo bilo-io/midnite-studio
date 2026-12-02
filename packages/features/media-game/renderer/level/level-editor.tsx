@@ -13,6 +13,8 @@ import {
   LuPipette,
   LuPencilRuler,
   LuPlus,
+  LuHistory,
+  LuMessageSquare,
   LuRadio,
   LuRedo2,
   LuRotateCw,
@@ -29,7 +31,7 @@ import {
 } from 'react-icons/lu';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { entitySchemaFor, GAME_LEVEL_ENTITY_TYPES_2D, GAME_LEVEL_ENTITY_TYPES_3D, SCATTER_STROKE_CAP, SPAWNER_DEFAULT_DENSITY, SPAWNER_KINDS, SPAWNER_TYPE, levelEntityToWorld, levelOrigin, levelProperties, metresPerTile, transformStamp, type GameEntityType, type GameLevelGetResult, type GamePrefab, type Stamp } from '@midnite/studio-shared';
+import { addPin, diffLevels, diffOverlayItems, EMPTY_LEVEL_NOTES, pinPosition, removePin, setPinResolved, visiblePins, entitySchemaFor, GAME_LEVEL_ENTITY_TYPES_2D, GAME_LEVEL_ENTITY_TYPES_3D, SCATTER_STROKE_CAP, SPAWNER_DEFAULT_DENSITY, SPAWNER_KINDS, SPAWNER_TYPE, levelEntityToWorld, levelOrigin, levelProperties, metresPerTile, transformStamp, type GameEntityType, type GameLevelGetResult, type GamePrefab, type Stamp } from '@midnite/studio-shared';
 import { EmptyState, EmptyStateButton, KitContextMenu, Skeleton, useFrameChrome, type FrameMenuEntry } from '@midnite/studio-frame';
 
 import { IconButton, useNotify } from '../chrome';
@@ -44,6 +46,9 @@ import { registerEditorControls } from './level-editor-controls';
 import { frameView } from './level-frame';
 import { capturePlan } from './level-plan-capture';
 import { AgentChangeBanner } from './agent-change-banner';
+import { copyFromHistory } from './level-history-model';
+import { LevelHistoryPanel, type LevelBottomTab } from './level-history-panel';
+import { useLevelAt, useLevelHistory, useLevelNotes, useSaveLevelNotes } from './use-level-history';
 import { decideReload } from './level-reload';
 import { LevelCanvas, type CanvasPointer } from './level-canvas';
 import { levelContextMenu, type LevelMenuTarget } from './level-context-menu';
@@ -89,6 +94,7 @@ import {
   selectPrefabInstance,
   unpackInstance,
   layerById,
+  toEditLevel,
   moveObjects,
   nudgeObjects,
   paint,
@@ -343,7 +349,21 @@ function Banner({ children, testId }: { children: string; testId: string }) {
 
 function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: string; entry: OpenLevel; readsLevels: boolean; onPlayStarted?: ((started: Promise<string | null>) => void) | undefined }) {
   const { edit } = entry;
-  const level = edit.level as EditLevel;
+  const current = edit.level as EditLevel;
+  // History and pins (Phase 145 Themes C and D): the bottom panel, the picked commit, and "open this version" (read-only).
+  const [bottom, setBottom] = useState<LevelBottomTab | null>(null);
+  const [histSha, setHistSha] = useState<string | null>(null);
+  const [viewingSha, setViewingSha] = useState<string | null>(null);
+  const [showResolved, setShowResolved] = useState(false);
+  const historyQuery = useLevelHistory(gameId, entry.scene, bottom === 'history');
+  const atQuery = useLevelAt(gameId, entry.scene, histSha);
+  const histLevel = useMemo(() => (atQuery.data?.level ? toEditLevel(atQuery.data.level) : null), [atQuery.data]);
+  const histDiff = useMemo(() => (histLevel ? diffLevels(histLevel, current) : null), [histLevel, current]);
+  const viewingOld = viewingSha !== null && viewingSha === histSha && histLevel !== null;
+  const level: EditLevel = viewingOld && histLevel ? histLevel : current;
+  const notesQuery = useLevelNotes(gameId, entry.scene);
+  const notes = notesQuery.data ?? EMPTY_LEVEL_NOTES;
+  const saveNotes = useSaveLevelNotes(gameId, entry.scene);
   const save = useSaveOpenLevel(gameId);
   const [saving, setSaving] = useState(false);
   const is3d = isLevel3d(level);
@@ -394,6 +414,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   // Live ghosts and the View overlays (Phase 140 Themes E to G). Live needs a running game and turns itself off with it.
   const overlays = useLevelViewStore((s) => s.overlays);
   const hillshadeOn = useLevelViewStore((s) => s.hillshade);
+  const linksOn = useLevelViewStore((s) => s.links);
   const runState = useGameRunStore((s) => s.runs[gameId]?.state);
   const gameRunning = isLive(runState) && runState !== 'starting';
   const [liveOn, setLiveOn] = useState(false);
@@ -411,6 +432,11 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameRunning, runId]);
   const extras = useMemo(() => levelExtras({ level, is3d, overlays, ghosts, nav: navPolygons }), [level, is3d, overlays, ghosts, navPolygons]);
+  const canvasExtras = useMemo(() => {
+    const diff = histDiff ? diffOverlayItems(histDiff) : [];
+    const pins = visiblePins(notes, showResolved).map((p) => ({ id: p.id, at: pinPosition(p, current), resolved: p.resolved === true }));
+    return diff.length === 0 && pins.length === 0 ? extras.canvas : { ...extras.canvas, ...(diff.length ? { diff } : {}), ...(pins.length ? { pins } : {}) };
+  }, [extras.canvas, histDiff, notes, showResolved, current]);
   const kitNoticed = useRef(false);
   useEffect(() => {
     if (liveFeed?.unsupported && !kitNoticed.current) {
@@ -423,7 +449,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   const blocking = blockingIssues(entry);
   // A 3D level is a top-down orthogonal map; an isometric one has no plan to place on.
   const planBroken = is3d && level.orientation !== 'orthogonal';
-  const readOnly = entry.unreadable || blocking.length > 0 || planBroken;
+  const readOnly = entry.unreadable || blocking.length > 0 || planBroken || viewingOld;
   // Floorplan | 3D (Phase 136 Theme E): persisted per game; the switch eases the camera between the two.
   const can3d = is3d && !planBroken;
   const storedMode = useLevelViewStore((s) => levelViewMode(s, gameId));
@@ -1305,7 +1331,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
         <LevelViewPopover overlays={overlays} onChange={(key, on) => {
           useLevelViewStore.getState().setOverlay(key, on);
           if (gameRunning && key !== 'spawners') pushDebug(gameId, { [key]: on });
-        }} navNeedsGame={!gameRunning} hillshade={is3d && viewTerrain?.heights ? { on: hillshadeOn, set: useLevelViewStore.getState().setHillshade } : null} />
+        }} navNeedsGame={!gameRunning} hillshade={is3d && viewTerrain?.heights ? { on: hillshadeOn, set: useLevelViewStore.getState().setHillshade } : null} links={{ on: linksOn, set: useLevelViewStore.getState().setLinks }} />
         <IconButton
           icon={LuRadio}
           label={liveOn ? 'Hide live entities' : 'Show live entities'}
@@ -1317,6 +1343,8 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           data-testid="level-live-toggle"
           onClick={() => setLiveOn((on) => !on)}
         />
+        <IconButton icon={LuHistory} label="History" aria-pressed={bottom === 'history'} tone={bottom === 'history' ? 'brand' : 'ghost'} size="sm" data-testid="level-history-toggle" onClick={() => setBottom((b) => (b === 'history' ? null : 'history'))} />
+        <IconButton icon={LuMessageSquare} label="Pins" aria-pressed={bottom === 'pins'} tone={bottom === 'pins' ? 'brand' : 'ghost'} size="sm" data-testid="level-pins-toggle" onClick={() => setBottom((b) => (b === 'pins' ? null : 'pins'))} />
         {is3d && (ghosted.size > 0 || floorNow !== 0) ? (
           <span data-testid="level-floor" title="Active floor: PageUp / PageDown" className="rounded border border-border px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
             Floor {floorNow}
@@ -1380,6 +1408,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           This game does not read level files yet. Edits are saved, but Play will not show them until its scenes load levels/ — the game-build skill has the recipe.
         </Banner>
       ) : null}
+      {viewingOld ? <Banner testId="level-banner-history">{`Viewing ${histSha!.slice(0, 7)} read-only. Editing is off; use Copy selection to current in the History tab to bring objects back.`}</Banner> : null}
       {planBroken ? <Banner testId="level-banner-readonly">This 3D level is not an orthogonal top-down map, so it opens read-only.</Banner> : null}
       {firstIssue ? <Banner testId="level-banner-readonly">{`This level opens read-only: ${firstIssue}`}</Banner> : null}
       {entry.issues.filter((i) => !blocking.includes(i)).length > 0 ? <Banner testId="level-banner-images">{entry.issues.find((i) => !blocking.includes(i))!}</Banner> : null}
@@ -1396,6 +1425,15 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           update={update}
           onFrame={frameObject}
           onContextMenu={(e, target) => void openLevelMenu(e, target)}
+          pins={{
+            list: visiblePins(notes, showResolved).map((p) => ({ id: p.id, text: p.text, resolved: p.resolved === true })),
+            onFrame: (id) => {
+              const pin = notes.pins.find((p) => p.id === id);
+              if (!pin) return;
+              const at = pinPosition(pin, current);
+              setCentreOn((c) => ({ x: at.x, y: at.y, n: (c?.n ?? 0) + 1 }));
+            },
+          }}
         />
         <AssetBrowser gameId={gameId} assets={manifestQuery.isLoading ? undefined : (manifest?.assets ?? [])} tabs={browserTabs}>
         <div ref={canvasBox} className="relative h-full min-w-0">
@@ -1414,7 +1452,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
             hoverEnabled={!readOnly && !is3d && tool !== 'select' && tool !== 'scatter'}
             brush={!readOnly && tool === 'scatter' ? { radius: scatter.radius } : undefined}
             plan={is3d && !planBroken ? { terrain: viewTerrain, draft, volume: volumeDrag } : undefined}
-            extras={extras.canvas}
+            extras={canvasExtras}
             preview={preview}
             onPointer={onPointer}
             onKeyDown={onKeyDown}
@@ -1503,6 +1541,55 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           {selected && edit.selection ? <Inspector object={selected} readOnly={readOnly} typed={typedInspector} onField={(f, v) => update((s) => setObjectField(s, edit.selection!, f, v))} onProperty={(n, t, v) => update((s) => setProperty(s, edit.selection!, n, t, v))} onRemove={(n) => update((s) => removeProperty(s, edit.selection!, n))} onDelete={() => update((s) => deleteObject(s, edit.selection!))} properties={selected.properties ?? []} onCopyLive={liveOn && liveTwin(ghosts, edit.selection) ? () => copyLiveOf(edit.selection) : undefined} prefab={(() => { const info = prefabInstanceOf(selected); return info ? { info, overrides: overriddenFields(selected), onSelectInstances: () => update((s) => selectInstancesOf(s, info.prefab)), onUpdate: () => void updateFromPrefab(info.prefab), onUnpack: () => update((s) => unpackInstance(s, edit.selection!)), onRevert: (f: string) => void revertField(edit.selection!, info.prefab, f) } : undefined; })()} plan={is3d ? { level, models, onNumber: (n, raw) => update((s) => setOptionalNumber(s, edit.selection!, n, raw)), onText: (n, raw) => update((s) => setOptionalText(s, edit.selection!, n, raw)) } : undefined} /> : null}
         </aside>
       </div>
+      {bottom ? (
+        <LevelHistoryPanel
+          tab={bottom}
+          onTab={setBottom}
+          onClose={() => {
+            setBottom(null);
+            setViewingSha(null);
+            setHistSha(null);
+          }}
+          history={{
+            commits: historyQuery.data?.commits,
+            loading: historyQuery.isLoading,
+            error: historyQuery.error instanceof Error ? historyQuery.error.message : null,
+            sha: histSha,
+            onSelect: (sha) => {
+              setHistSha(sha);
+              setViewingSha(null);
+            },
+            diff: histDiff,
+            viewing: viewingOld,
+            onView: (on) => setViewingSha(on ? histSha : null),
+            onCopy: (ids) => {
+              if (!histLevel || objectLayerId === null) return;
+              update((st) => copyFromHistory(st, histLevel, ids, objectLayerId));
+              setViewingSha(null);
+              notify(`Copied ${ids.length} ${ids.length === 1 ? 'object' : 'objects'} from ${histSha!.slice(0, 7)}`);
+            },
+            copyDisabled: !histLevel || objectLayerId === null || entry.unreadable || blocking.length > 0 || planBroken,
+          }}
+          pins={{
+            notes,
+            showResolved,
+            onShowResolved: setShowResolved,
+            anchorLabel: selected ? selected.name || selected.type || `#${selected.id}` : null,
+            disabled: saveNotes.isPending || viewingOld,
+            onAdd: (text) => {
+              const at = selected ? { x: selected.x, y: selected.y } : (lastPointer.current ?? { x: (current.width * current.tilewidth) / 2, y: (current.height * current.tileheight) / 2 });
+              const pin = { id: crypto.randomUUID(), x: at.x, y: at.y, text, author: '', createdAt: new Date().toISOString(), ...(selected ? { objectId: selected.id } : {}) };
+              saveNotes.mutate({ notes: addPin(notes, pin), summary: 'Add pin' });
+            },
+            onResolve: (id, resolved) => saveNotes.mutate({ notes: setPinResolved(notes, id, resolved), summary: resolved ? 'Resolve pin' : 'Reopen pin' }),
+            onRemove: (id) => saveNotes.mutate({ notes: removePin(notes, id), summary: 'Remove pin' }),
+            onFrame: (pin) => {
+              const at = pinPosition(pin, current);
+              setCentreOn((c) => ({ x: at.x, y: at.y, n: (c?.n ?? 0) + 1 }));
+            },
+          }}
+        />
+      ) : null}
       {savingPrefab ? (
         <SavePrefabDialog
           initialName={suggestPrefabName(selected?.name ?? '')}
