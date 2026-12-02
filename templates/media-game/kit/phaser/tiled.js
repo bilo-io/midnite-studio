@@ -8,6 +8,7 @@
  * and named points.
  */
 
+import { createTileAnimator, tileAnimations } from '../core/tile-anim.js';
 import { tiledObjects } from '../core/tiled-objects.js';
 
 /**
@@ -58,5 +59,43 @@ export async function buildTiledMap(scene, key, base) {
     collision.setCollisionByExclusion([-1]);
     collision.setVisible(false);
   }
+  playTileAnimations(scene, json, layers);
   return { map, layers, collision, objects: tiledObjects(json) };
+}
+
+/**
+ * Phase 143 G: play the tileset's tile animations. Phaser does not, so each animated tile is found once and its index swapped
+ * as the shared animator (`core/tile-anim.js`) changes frame. A map with none adds no listener at all. Tiles placed later
+ * (`putTileAt`) do not animate, and `tile.index` reads as the frame on show, not the authored id.
+ * @param {Phaser.Scene} scene
+ * @param {any} json
+ * @param {Record<string, Phaser.Tilemaps.TilemapLayer>} layers
+ */
+function playTileAnimations(scene, json, layers) {
+  const animator = createTileAnimator(tileAnimations(json));
+  if (animator.size === 0) return;
+  /** @type {Map<number, Phaser.Tilemaps.Tile[]>} */
+  const tiles = new Map();
+  for (const layer of Object.values(layers)) {
+    layer.forEachTile((tile) => {
+      if (!animator.has(tile.index)) return;
+      const list = tiles.get(tile.index);
+      if (list) list.push(tile);
+      else tiles.set(tile.index, [tile]);
+    });
+  }
+  if (tiles.size === 0) return;
+  // Frame 0 is often a different tile from the animated tile's own id, so show it from the first frame.
+  for (const [gid, list] of tiles) for (const tile of list) tile.index = animator.current(gid);
+  /** @param {number} _time @param {number} delta */
+  const onUpdate = (_time, delta) => {
+    for (const [gid, frame] of animator.advance(delta)) {
+      for (const tile of tiles.get(gid) ?? []) tile.index = frame;
+    }
+  };
+  const stop = () => scene.events.off('update', onUpdate);
+  scene.events.on('update', onUpdate);
+  scene.events.once('shutdown', stop);
+  // A rebuild in place destroys the old layers; stop animating them.
+  for (const layer of Object.values(layers)) layer.once('destroy', stop);
 }
