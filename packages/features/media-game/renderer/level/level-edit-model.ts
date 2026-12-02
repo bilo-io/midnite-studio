@@ -20,6 +20,8 @@ import {
   autotile,
   readWangSets,
   WANG_GID_MASK,
+  WangSetSchema,
+  stampFromLayer,
   instantiatePrefab,
   prefabFromObjects,
   prefabOverrides,
@@ -30,6 +32,7 @@ import {
   type LevelOpsContext,
   type LevelOpsResult,
   type PrefabSourceObject,
+  type Stamp,
   type WangSet,
 } from '@midnite/studio-shared';
 
@@ -318,6 +321,60 @@ export function terrainColourAt(state: EditState, layerId: number, cell: Cell, s
   let best = 0, n = 0;
   for (const [c, k] of counts) if (k > n) { best = c; n = k; }
   return best;
+}
+
+/** Whether a tileset is read-only in the wangset editor: an external one (`source`) is owned by its file, not this level. */
+export const tilesetReadOnly = (tileset: Record<string, unknown> | undefined): boolean => !tileset || typeof tileset.source === 'string';
+
+/**
+ * Replace tileset `tilesetIndex`'s wangsets with `sets` (Phase 143 Theme C): one undo step. Entries of the old list that
+ * do not parse as a wangset are kept after the new ones, so nothing a hand-written map carries is lost; a read-only
+ * tileset, an unknown index or an identical list changes nothing.
+ */
+export function setTilesetWangsets(state: EditState, tilesetIndex: number, sets: readonly WangSet[]): EditState {
+  const tileset = state.level.tilesets[tilesetIndex];
+  if (tilesetReadOnly(tileset)) return state;
+  const raw = Array.isArray(tileset!.wangsets) ? (tileset!.wangsets as unknown[]) : [];
+  const kept = raw.filter((e) => !WangSetSchema.safeParse(e).success);
+  const next = [...sets, ...kept];
+  if (next.length === raw.length && next.every((e, i) => JSON.stringify(e) === JSON.stringify(raw[i]))) return state;
+  const tilesets = state.level.tilesets.map((t, i) => {
+    if (i !== tilesetIndex) return t;
+    const { wangsets: _old, ...rest } = t;
+    return next.length > 0 ? { ...rest, wangsets: next } : rest;
+  });
+  return commit(state, { ...state.level, tilesets });
+}
+
+/** The stamp in the cell rectangle `from`..`to` of a tile layer (flip bits kept), or null when it is empty. */
+export function takeStamp(state: EditState, layerId: number, from: Cell, to: Cell): Stamp | null {
+  const layer = layerById(state.level, layerId);
+  if (!layer || !isTile(layer) || !layer.data) return null;
+  return stampFromLayer(layer.data, state.level.width, state.level.height, from, to);
+}
+
+/**
+ * Paint `stamp` with its top-left on `origin` (Phase 143 Theme D). A transparent cell (0) keeps what was there, cells off
+ * the map are clipped, and the whole stamp is one undo step (or part of the open stroke's).
+ */
+export function paintStamp(state: EditState, layerId: number, origin: Cell, stamp: Stamp): EditState {
+  const layer = layerById(state.level, layerId);
+  if (!layer || !isTile(layer) || !layer.data) return state;
+  let data: number[] | null = null;
+  for (let j = 0; j < stamp.height; j++) {
+    for (let i = 0; i < stamp.width; i++) {
+      const gid = stamp.cells[j * stamp.width + i] ?? 0;
+      const cell = { x: origin.x + i, y: origin.y + j };
+      if (gid === 0 || !inBounds(state.level, cell)) continue;
+      const k = cell.y * state.level.width + cell.x;
+      if ((data ?? layer.data)[k] === gid) continue;
+      data ??= layer.data.slice();
+      data[k] = gid;
+    }
+  }
+  if (!data) return state;
+  const next = data;
+  return commit(state, mapLayers(state.level, layerId, (l) => ({ ...l, data: next })));
 }
 
 /** The cells of the rectangle with corners `from` and `to`, clipped to the map. */

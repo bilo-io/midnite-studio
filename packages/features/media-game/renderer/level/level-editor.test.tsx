@@ -73,8 +73,20 @@ describe('LevelEditor', () => {
     expect(get).toHaveBeenCalledWith({ gameId: 'g1', scene: 'level' });
     const group = screen.getByRole('radiogroup', { name: 'Tool' });
     const radios = Array.from(group.querySelectorAll('[role=radio]')).map((r) => r.getAttribute('aria-label'));
-    expect(radios).toEqual(['Paint', 'Erase', 'Rectangle', 'Pick', 'Entity', 'Select', 'Link', 'Scatter']);
+    expect(radios).toEqual(['Paint', 'Erase', 'Rectangle', 'Pick', 'Stamp', 'Entity', 'Select', 'Link', 'Scatter']);
     expect(screen.getByRole('radio', { name: 'Paint' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('M picks the stamp brush, X / Y / Z are inert outside it', async () => {
+    renderEditor();
+    await ready();
+    const canvas = screen.getByTestId('level-canvas-wrap');
+    fireEvent.keyDown(canvas, { key: 'x' });
+    expect(screen.getByRole('radio', { name: 'Paint' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(canvas, { key: 'm' });
+    expect(screen.getByRole('radio', { name: 'Stamp' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(canvas, { key: 'z' });
+    expect(screen.getByRole('radio', { name: 'Stamp' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('switches tools with B E R I O V while the canvas has focus', async () => {
