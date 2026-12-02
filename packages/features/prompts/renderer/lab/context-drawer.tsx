@@ -6,6 +6,7 @@ import type { AssembledPrompt } from '../assemble';
 import { DEFAULT_CONTEXT_BUDGET } from '../context-collector';
 import type { TokenCounts } from '../tokenizer/engine';
 import { simulateBudget, type Saturation, type SaturationLevel } from '../tokenizer/limits';
+import { ContextWindowVisualizer } from './context-window-view';
 
 /**
  * The context inspection drawer (Phase 110 Theme D): what each dynamic token resolved to (Theme B), how much
@@ -30,6 +31,7 @@ export function ContextDrawer({
   budget,
   onBudgetChange,
   repoName,
+  targetModels,
   onClose,
 }: {
   assembled: AssembledPrompt | null;
@@ -37,6 +39,8 @@ export function ContextDrawer({
   budget: number;
   onBudgetChange: (budget: number) => void;
   repoName: string | null;
+  /** The open template's `targetModels`, which pick the visualizer's default window. */
+  targetModels?: readonly string[];
   onClose: () => void;
 }) {
   const saturations: Saturation[] = counts ? simulateBudget(counts) : [];
@@ -55,6 +59,8 @@ export function ContextDrawer({
         </button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-3 text-xs">
+        <ContextWindowVisualizer assembled={assembled} counts={counts} targetModels={targetModels} />
+
         <section aria-label="Injected context" className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Injected context</h4>
