@@ -130,6 +130,7 @@ export function LevelCanvas({
   highlight,
   marquee,
   hidden,
+  ghosted,
   locked,
   centreOn,
   onContextMenu,
@@ -157,6 +158,8 @@ export function LevelCanvas({
   marquee?: PlanRect | null;
   /** Objects hidden in the outliner (refKeys): not drawn, not hit. Editor-only (Phase 137 Theme H). */
   hidden?: ReadonlySet<string>;
+  /** Object layers on another floor than the active one (layer ids): drawn faint (Phase 144 G). */
+  ghosted?: ReadonlySet<number>;
   /** Objects locked in the outliner (refKeys): drawn, not hit. */
   locked?: ReadonlySet<string>;
   /** Recentre the view on a map-pixel point at the current zoom; `n` makes each request distinct. */
@@ -314,7 +317,7 @@ export function LevelCanvas({
     };
     if (plan) {
       const overlay: PlanOverlay = { terrain: plan.terrain, terrainImage, terrainDetailImage, terrainPackImages, hillshades, draft: plan.draft, cursor: plan.draft.length > 0 ? cursor : null, volume: plan.volume };
-      drawPlan(ctx, { level, view, selection, selected, marquee, hidden, overlay, outline, text, highlight, links: linkMode });
+      drawPlan(ctx, { level, view, selection, selected, marquee, hidden, ghosted, overlay, outline, text, highlight, links: linkMode });
       if (hasExtras(extras)) drawExtras(ctx, { extras, view });
       if (brush && brushAt) drawBrush(ctx, { at: brushAt, radius: brush.radius, view, outline });
       return;
@@ -396,7 +399,7 @@ export function LevelCanvas({
       ctx.stroke();
     }
     if (brush && brushAt) drawBrush(ctx, { at: brushAt, radius: brush.radius, view, outline, toMap: (p) => objectToMapPoint(level, p.x, p.y) });
-  }, [tmj, level, tilesetImages, loaded, view, size, hover, hoverEnabled, preview, selection, selected, marquee, hidden, plan, terrainImage, terrainLoaded, terrainDetailImage, terrainDetailLoaded, terrainPackImages, terrainPacksLoaded, hillshades, linkMode, cursor, highlight, pulseTick, extras, brush, brushAt]);
+  }, [tmj, level, tilesetImages, loaded, view, size, hover, hoverEnabled, preview, selection, selected, marquee, hidden, ghosted, plan, terrainImage, terrainLoaded, terrainDetailImage, terrainDetailLoaded, terrainPackImages, terrainPacksLoaded, hillshades, linkMode, cursor, highlight, pulseTick, extras, brush, brushAt]);
 
   const local = (e: { clientX: number; clientY: number }) => {
     const rect = canvas.current?.getBoundingClientRect();

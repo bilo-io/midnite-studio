@@ -11,6 +11,10 @@ import {
   addObject,
   addPathPoint,
   addSpawner,
+  activeFloor,
+  ghostedLayerIds,
+  stepActiveFloor,
+  moveObjectToSection,
   setLevelTimeOfDay,
   setLevelTimeScale,
   setLevelWeather,
@@ -614,5 +618,67 @@ describe('level environment and spawners', () => {
     expect(o).toMatchObject({ type: 'spawner', x: 10, y: 20, width: s0.level.tilewidth * 10, height: s0.level.tileheight * 10 });
     expect(o.properties).toEqual([{ name: 'spawns', type: 'string', value: 'traffic' }, { name: 'density', type: 'float', value: 1 }]);
     expect(s.selection?.objectId).toBe(o.id);
+  });
+});
+
+describe('floors (Phase 144 G2)', () => {
+  const base = () => {
+    let s = createEditState(blankLevel3d());
+    s = { ...s, activeLayerId: s.level.layers.find((l) => l.type === 'objectgroup')!.id! };
+    return s;
+  };
+
+  it('a level with no floors is on floor 0, ghosts nothing, and PageUp opens floor 1 in one undo step', () => {
+    const s = base();
+    expect(activeFloor(s)).toBe(0);
+    expect(ghostedLayerIds(s).size).toBe(0);
+    const up = stepActiveFloor(s, 1);
+    expect(activeFloor(up)).toBe(1);
+    const layer = up.level.layers.find((l) => l.id === up.activeLayerId)!;
+    expect(layer.properties).toEqual([{ name: 'midnite.floor', type: 'int', value: 1 }]);
+    expect(up.past).toHaveLength(s.past.length + 1);
+    expect(undo(up).level).toBe(s.level);
+  });
+
+  it('PageDown and PageUp move between existing floors without adding layers, and new objects land on the active floor layer', () => {
+    const up = stepActiveFloor(base(), 1);
+    const down = stepActiveFloor(up, -1);
+    expect(activeFloor(down)).toBe(0);
+    expect(down.level.layers).toHaveLength(up.level.layers.length);
+    expect(ghostedLayerIds(down)).toEqual(new Set([up.activeLayerId]));
+    const again = stepActiveFloor(down, 1);
+    expect(again.activeLayerId).toBe(up.activeLayerId);
+    const placed = addObject(again, again.activeLayerId!, { type: 'prop', name: 'crate', x: 32, y: 32 });
+    expect(placed.level.layers.find((l) => l.id === again.activeLayerId)!.objects).toHaveLength(1);
+  });
+});
+
+describe('sections (Phase 144 H2)', () => {
+  const withSection = (children: unknown[]) => {
+    const s = createEditState(blankLevel3d());
+    const layerId = s.level.layers.find((l) => l.type === 'objectgroup')!.id!;
+    const placed = addObject(s, layerId, { type: 'prop', name: 'crate', x: 96, y: 64 });
+    const group = { id: 90, name: 'Keep', type: 'group', properties: [{ name: 'midnite.section', type: 'bool', value: true }], layers: children };
+    return { s: { ...placed, level: { ...placed.level, layers: [...placed.level.layers, group as never] }, saved: placed.level }, layerId, objectId: placed.selection!.objectId };
+  };
+
+  it('moves an object under the section group in one undo step, keeping it whole', () => {
+    const { s, layerId, objectId } = withSection([{ id: 91, name: 'in', type: 'objectgroup', objects: [] }]);
+    const moved = moveObjectToSection(s, { layerId, objectId }, 'Keep');
+    expect(moved.level.layers.find((l) => l.id === layerId)!.objects?.some((o) => o.id === objectId)).toBe(false);
+    const inner = (moved.level.layers.find((l) => l.id === 90) as unknown as { layers: Array<{ objects: Array<{ id: number; name: string }> }> }).layers[0]!;
+    expect(inner.objects.map((o) => [o.id, o.name])).toEqual([[objectId, 'crate']]);
+    expect(moved.selection).toBeNull();
+    expect(moved.past).toHaveLength(s.past.length + 1);
+    expect(undo(moved).level).toBe(s.level);
+  });
+
+  it('makes an object layer when the group has none, and ignores an unknown section or object', () => {
+    const { s, layerId, objectId } = withSection([]);
+    const moved = moveObjectToSection(s, { layerId, objectId }, 'Keep');
+    const group = moved.level.layers.find((l) => l.id === 90) as unknown as { layers: Array<{ name: string; type: string; objects: unknown[] }> };
+    expect(group.layers.map((l) => [l.name, l.type, l.objects.length])).toEqual([['Keep objects', 'objectgroup', 1]]);
+    expect(moveObjectToSection(s, { layerId, objectId }, 'Nowhere')).toBe(s);
+    expect(moveObjectToSection(s, { layerId, objectId: 9999 }, 'Keep')).toBe(s);
   });
 });

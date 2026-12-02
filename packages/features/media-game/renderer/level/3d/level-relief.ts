@@ -74,9 +74,9 @@ export const inRelief = (r: Pick<Relief, 'fine' | 'coarse' | 'packs'>, x: number
   [r.fine, r.coarse, ...r.packs].some((f) => f !== null && inField(f, x, z));
 
 /** Items as drawn on a relief: one with no `elevation` of its own sits on the ground under its centre. */
-export function liftItems<T extends Pick<WorldItem, 'position' | 'grounded'>>(items: readonly T[], relief: Relief | null): T[] {
+export function liftItems<T extends Pick<WorldItem, 'position' | 'grounded' | 'floorOffset'>>(items: readonly T[], relief: Relief | null): T[] {
   if (!relief) return items as T[];
-  return items.map((it) => (it.grounded ? { ...it, position: [it.position[0], relief.heightAt(it.position[0], it.position[2]), it.position[2]] as V3 } : it));
+  return items.map((it) => (it.grounded ? { ...it, position: [it.position[0], relief.heightAt(it.position[0], it.position[2]) + (it.floorOffset ?? 0), it.position[2]] as V3 } : it));
 }
 
 /**

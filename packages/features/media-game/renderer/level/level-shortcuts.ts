@@ -11,7 +11,7 @@ export type LevelCommandId =
   | 'path.finish'
   | 'edit.undo' | 'edit.redo' | 'edit.cut' | 'edit.copy' | 'edit.paste' | 'edit.duplicate' | 'edit.delete'
   | 'select.all' | 'select.none' | 'select.nudge' | 'view.frame' | 'gizmo.translate' | 'gizmo.rotate' | 'gizmo.scale'
-  | 'gizmo.pivot' | 'gizmo.space' | 'help.shortcuts' | 'play.stop' | 'play.here' | 'ground.drop' | 'ground.bake';
+  | 'gizmo.pivot' | 'gizmo.space' | 'help.shortcuts' | 'play.stop' | 'play.here' | 'ground.drop' | 'ground.bake' | 'floor.up' | 'floor.down';
 
 export type LevelShortcut = {
   id: LevelCommandId;
@@ -53,6 +53,8 @@ export const LEVEL_SHORTCUTS: readonly LevelShortcut[] = [
   // Shift+End is listed first: a plain chord otherwise ignores Shift, so End would shadow it.
   { id: 'ground.bake', chord: 'Shift+End', label: 'Bake the ground height into the selection', group: 'Edit', views: IN_3D, dimension: '3d' },
   { id: 'ground.drop', chord: 'End', label: 'Drop the selection to the ground', group: 'Edit', views: IN_3D, dimension: '3d' },
+  { id: 'floor.up', chord: 'PageUp', label: 'Floor up (opens a new one past the top)', group: 'View', views: BOTH, dimension: '3d' },
+  { id: 'floor.down', chord: 'PageDown', label: 'Floor down (opens a new one below)', group: 'View', views: BOTH, dimension: '3d' },
   { id: 'select.all', chord: 'Mod+A', label: 'Select all in the layer', group: 'Selection', views: BOTH },
   { id: 'select.none', chord: 'Escape', label: 'Clear selection / cancel path', group: 'Selection', views: BOTH },
   { id: 'select.nudge', chord: 'Arrows', label: 'Nudge by the snap step (Shift x10)', group: 'Selection', views: BOTH },
