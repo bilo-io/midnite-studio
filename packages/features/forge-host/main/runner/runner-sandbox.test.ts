@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isDigestReference, validateSpec, type ContainerSpec } from '../container/container-runtime';
 import { FORGE_IMAGES, imageReference } from '../container/forge-images';
 import { artifactQuarantineValue, artifactRunDir, quarantineRunArtifacts } from './artifact-quarantine';
-import { RUNNER_LABELS, runnerRunSpec } from './runner-config';
+import { SANDBOX_RUNNER_LABELS as RUNNER_LABELS, runnerRunSpec } from './runner-config';
 import {
   egressPolicyAllows,
   egressPolicyNormalize,
@@ -26,7 +26,7 @@ import {
 
 const root = '/Users/me/Midnite/Git/forge/runner';
 const runnerImage = imageReference(FORGE_IMAGES.runner);
-const runner = runnerRunSpec({ image: runnerImage, root, forgeUrl: 'http://host.docker.internal:3939/', registrationToken: 'tok' });
+const runner = runnerRunSpec({ image: runnerImage, root, forgeUrl: 'http://host.docker.internal:3939/', registrationToken: 'tok', sandboxed: true });
 const executor = sandboxExecutorSpec({ image: imageReference(FORGE_IMAGES.executor), runnerRoot: root, caps: SANDBOX_DEFAULT_CAPS });
 const proxy = sandboxProxySpec({ image: imageReference(FORGE_IMAGES.egressProxy), runnerRoot: root });
 const all: ContainerSpec[] = [runner, executor, proxy];

@@ -37,7 +37,7 @@ Midnite pulls these images on the user's machine at the user's request; the app 
 | `<runtime>/git/mirrors.json` | What to mirror, how often, where, and how the last run of each went. Studio and Midnite Git share it; only the app holding the `mirrors.lock` lease runs the scheduler. |
 | `~/Midnite/Git/forge/{data,repos,db}` | The forge's data (0700), mounted into the container. No `app.ini` is written on the host. |
 | `~/Midnite/Git/forge/runner` | The runner's registration state. |
-| `~/Midnite/Git/forge/runner/{config.yaml,egress/squid.conf}` | The runner's job config and the egress proxy's allowlist, regenerated at every runner start (Theme E). |
+| `~/Midnite/Git/forge/runner/{config.yaml,egress/squid.conf}` | With the runner sandbox on: the runner's job config and the egress proxy's allowlist, regenerated at every runner start (Theme E). |
 | `~/Midnite/Git/forge/runner/executor-certs` | The job executor's TLS certificates; only `client/` is mounted, read-only, into the runner. |
 | Runtime vault, `forge-host` namespace | Forgejo's `SECRET_KEY`, internal token and JWT secret. Generated once; a locked or unavailable vault stops the start rather than minting replacements. |
 | Runtime vault, `forge-accounts` namespace | The local forge's API token, keyed like every other forge account. |
@@ -60,11 +60,13 @@ Midnite pulls these images on the user's machine at the user's request; the app 
 - **No secrets on disk or in the renderer.** Keys live in the vault; the renderer is told a credential exists, never what it is.
 - **Egress is registered.** `codeberg.org`, `code.forgejo.org`, `registry-1.docker.io`, `auth.docker.io` and `127.0.0.1` are in the egress registry under the `forge-host` owner, every call goes through `guardedFetch`, and `docs/PRIVACY.md` lists them.
 - **Imports go in from the host side.** Forgejo's local-path migration stays off.
-- **The runner is sandboxed; `act` is not (Theme E).** Forgejo runner jobs run under the sandbox below. `act` runs are unchanged: they use the host runtime directly and bind-mount the checkout read-write, so treat an `act` run as running code you already trust.
+- **The runner sandbox is opt-in, and `act` is not sandboxed (Theme E).** By default the Forgejo runner works as it did in Theme D: it drives jobs through the host runtime's Docker socket, jobs have full network egress and no caps, and job images are pulled by tag. `Settings ▸ Midnite Git ▸ Sandbox the Actions runner (experimental)` turns on the sandbox below. `act` runs use the host runtime directly and bind-mount the checkout read-write. Until you turn the sandbox on, treat local CI as running code you already trust.
 
 ## Runner sandbox
 
-The Forgejo Actions runner (Theme D) runs jobs inside a sandbox (Theme E). Every spec and config file is built in `packages/features/forge-host/main/runner/runner-sandbox.ts`, and `runner-sandbox.test.ts` asserts the boundary against the emitted specs without starting a container.
+**Opt-in and experimental.** The sandbox is off by default and turned on with `Settings ▸ Midnite Git ▸ Sandbox the Actions runner (experimental)`. With it off, the runner is exactly the Theme D runner: same container, same `docker run` arguments, no generated config, no extra containers or networks. A test pins that against a snapshot of the pre-sandbox spec. A change to the switch applies the next time the runner starts. A runner that does not match the setting is torn down and rebuilt: a sandbox with no runner in it, or a runner whose sandbox is missing. The sandbox becomes the default only once the live checks at the end of this section pass.
+
+With the switch on, the Forgejo Actions runner (Theme D) runs jobs inside a sandbox (Theme E). Every spec and config file is built in `packages/features/forge-host/main/runner/runner-sandbox.ts`, and `runner-sandbox.test.ts` asserts the boundary against the emitted specs without starting a container.
 
 On Docker or Colima the runner is three containers on one internal network (`midnite-runner-sandbox`, created with `--internal`, so it has no route off the runtime's VM):
 
@@ -93,7 +95,13 @@ What it does **not** give, stated plainly:
 - **`--cap-drop=ALL` can break steps.** A step that changes file ownership as root (some `tar` extractions, `apt-get` through `sudo`) fails without `CHOWN`/`SETUID`. That is the cost of the default. The workaround is to fix the step, not to widen the sandbox.
 - **The allowlist is per runner, not yet per repo**, and it is not yet editable in the app. The supervisor reads it at each start (`sandbox` option), with the default list when unset.
 - **Apple `container`** cannot host the runner at all: it has no Docker API.
-- **The live half of the acceptance is owed by hand**: a job running `curl` against an unlisted host fails with the host named, a job's token cannot read a second repo, and a 1-minute cap kills `sleep 120`.
+- **The live checks are owed by hand, and the sandbox stays opt-in until they pass.** On Colima and on Docker Desktop:
+  1. The proxy, the executor and the runner start, and a job runs green.
+  2. A job running `curl` against an unlisted host fails, and the proxy log names the host.
+  3. A job's token cannot read a second repo.
+  4. A 1-minute cap kills a `sleep 120` step, and the reason is in the log.
+  5. A workflow's `container.options` cannot widen the per-job flags.
+  6. `actions/cache` works through the cache server.
 
 ## The supply-chain floor
 

@@ -15,10 +15,15 @@ import {
 /**
  * The Forgejo Actions runner, configured (Phase 119 Theme D, sandboxed in Theme E).
  *
- * {@link runnerRunSpec} is the ONE place the runner container's spec is built; the rest of the sandbox (the
- * egress proxy, the executor daemon, the runner's `config.yaml`) is built in `runner-sandbox.ts`. Since Theme E
- * the runner mounts no runtime socket: it drives a dedicated executor over mutual TLS on an internal network
- * whose only way out is the allowlist proxy, and every job image is pinned by digest.
+ * {@link runnerRunSpec} is the ONE place the runner container's spec is built. The sandbox (Theme E) is OPT-IN
+ * for now (`Settings ▸ Midnite Git ▸ Sandbox the Actions runner`, default off) until its live checks pass:
+ *
+ *  - off (the default): exactly the Theme D runner — it drives job containers through the host runtime's Docker
+ *    socket, jobs get the runtime's default network (full egress) and no limits, and run in the
+ *    {@link RUNNER_LABELS} images pulled by tag;
+ *  - on: no runtime socket — the runner drives a dedicated executor over mutual TLS on an internal network whose
+ *    only way out is the allowlist proxy, and every job image is pinned by digest ({@link SANDBOX_RUNNER_LABELS}).
+ *    The proxy, the executor and the runner's `config.yaml` are built in `runner-sandbox.ts`.
  *
  * The runner publishes no port: it dials the forge (outbound, through the proxy), so the 127.0.0.1-only rule on
  * `ContainerSpec.ports` holds trivially.
@@ -28,16 +33,27 @@ export const RUNNER_CONTAINER_NAME = RUNNER_CONTAINER_NAME_SANDBOX;
 export const RUNNER_NAME = 'midnite-local';
 /** The runner's persistent state (its `.runner` registration file) inside the container. */
 export const RUNNER_DATA_DIR = '/data';
-/** Where the executor's client certificate is mounted (read-only) in the runner: the runner's only key to it. */
+/** The runtime socket the unsandboxed runner drives to start job containers. */
+export const RUNNER_DOCKER_SOCKET = '/var/run/docker.sock';
+/** Where the executor's client certificate is mounted (read-only) in the sandboxed runner: its only key to it. */
 export const RUNNER_EXECUTOR_CERTS = '/certs/client';
 
 /**
- * Which `runs-on:` labels this runner takes, and the container image each runs in, pinned by digest (Theme E;
- * the multi-arch indexes of `catthehacker/ubuntu:act-latest`, `act-24.04` and `act-22.04` as served by Docker Hub
- * on 2026-12-02). Linux only: a `macos-*` label is deliberately absent, so a macOS job stays queued for Theme L's
- * host runner rather than being claimed and failing here.
+ * Which `runs-on:` labels the unsandboxed runner (and a remote one) takes, and the container image each runs in.
+ * Linux only: a `macos-*` label is deliberately absent, so a macOS job stays queued for Theme L's host runner
+ * rather than being claimed and failing here.
  */
 export const RUNNER_LABELS = [
+  'ubuntu-latest:docker://catthehacker/ubuntu:act-latest',
+  'ubuntu-24.04:docker://catthehacker/ubuntu:act-24.04',
+  'ubuntu-22.04:docker://catthehacker/ubuntu:act-22.04',
+] as const;
+
+/**
+ * The sandboxed runner's labels: the same images pinned by digest (Theme E; the multi-arch indexes of
+ * `catthehacker/ubuntu:act-latest`, `act-24.04` and `act-22.04` as served by Docker Hub on 2026-12-02).
+ */
+export const SANDBOX_RUNNER_LABELS = [
   'ubuntu-latest:docker://catthehacker/ubuntu@sha256:ce282bb6fcc8e8e41f46e4bbec8ebfeb522766d6d89d818340ec1373f68e310f',
   'ubuntu-24.04:docker://catthehacker/ubuntu@sha256:ff299bad5405fdd19a8246375a7818db4d19d2487b6c91147ec629338aece732',
   'ubuntu-22.04:docker://catthehacker/ubuntu@sha256:eabae41ffc1a3321ac6a428a00eb03cac6b776065e67806c8d3c630bdca65ebc',
@@ -54,13 +70,13 @@ export const runnerRegistrationFile = (runnerRoot: string): string => join(runne
 export const runnerForgeUrl = (port: number): string => `http://host.docker.internal:${port}/`;
 
 /** Registers on first run (no `.runner` yet), then serves jobs. The token comes from the environment, never an argument. */
-const RUNNER_SCRIPT = [
+const runnerScript = (sandboxed: boolean): string => [
   'set -e',
   `cd ${RUNNER_DATA_DIR}`,
   'if [ ! -f .runner ]; then',
   '  forgejo-runner register --no-interactive --instance "$FORGE_INSTANCE" --token "$RUNNER_REGISTRATION_TOKEN" --name "$RUNNER_NAME" --labels "$RUNNER_LABELS"',
   'fi',
-  `exec forgejo-runner daemon --config ${RUNNER_DATA_DIR}/${SANDBOX_RUNNER_CONFIG}`,
+  sandboxed ? `exec forgejo-runner daemon --config ${RUNNER_DATA_DIR}/${SANDBOX_RUNNER_CONFIG}` : 'exec forgejo-runner daemon',
 ].join('\n');
 
 export function runnerRunSpec(options: {
@@ -76,7 +92,30 @@ export function runnerRunSpec(options: {
    * told to trust only it. Absent, the spec is exactly what it was.
    */
   trust?: { caCertPath: string };
+  /** Theme E, opt-in: absent or false builds exactly the Theme D spec. */
+  sandboxed?: boolean;
 }): ContainerSpec {
+  if (!options.sandboxed) {
+    return {
+      name: RUNNER_CONTAINER_NAME,
+      image: options.image,
+      ports: [],
+      mounts: [
+        { hostPath: options.root, containerPath: RUNNER_DATA_DIR },
+        { hostPath: RUNNER_DOCKER_SOCKET, containerPath: RUNNER_DOCKER_SOCKET },
+        ...(options.trust ? [{ hostPath: options.trust.caCertPath, containerPath: RUNNER_CA_FILE }] : []),
+      ],
+      env: {
+        FORGE_INSTANCE: options.forgeUrl,
+        RUNNER_NAME,
+        RUNNER_LABELS: RUNNER_LABELS.join(','),
+        DOCKER_HOST: `unix://${RUNNER_DOCKER_SOCKET}`,
+        ...(options.trust ? { SSL_CERT_FILE: RUNNER_CA_FILE } : {}),
+        ...(options.registrationToken ? { RUNNER_REGISTRATION_TOKEN: options.registrationToken } : {}),
+      },
+      command: ['sh', '-c', runnerScript(false)],
+    };
+  }
   return {
     name: RUNNER_CONTAINER_NAME,
     image: options.image,
@@ -89,7 +128,7 @@ export function runnerRunSpec(options: {
     env: {
       FORGE_INSTANCE: options.forgeUrl,
       RUNNER_NAME,
-      RUNNER_LABELS: RUNNER_LABELS.join(','),
+      RUNNER_LABELS: SANDBOX_RUNNER_LABELS.join(','),
       DOCKER_HOST: `tcp://${SANDBOX_EXECUTOR_NAME}:${SANDBOX_EXECUTOR_PORT}`,
       DOCKER_TLS_VERIFY: '1',
       DOCKER_CERT_PATH: RUNNER_EXECUTOR_CERTS,
@@ -97,7 +136,7 @@ export function runnerRunSpec(options: {
       ...(options.trust ? { SSL_CERT_FILE: RUNNER_CA_FILE } : {}),
       ...(options.registrationToken ? { RUNNER_REGISTRATION_TOKEN: options.registrationToken } : {}),
     },
-    command: ['sh', '-c', RUNNER_SCRIPT],
+    command: ['sh', '-c', runnerScript(true)],
     network: SANDBOX_NETWORK,
     noNewPrivileges: true,
   };

@@ -96,6 +96,15 @@ describe('ForgejoSettingsView', () => {
     expect((screen.getByRole('radio', { name: /While the app is open/ }) as HTMLInputElement).checked).toBe(true);
   });
 
+  it('shows the runner sandbox switch off by default and saves it on (Theme E, opt-in)', async () => {
+    const saveSettings = vi.fn(async (req: { settings: { startMode: string } }) => ({ ok: true, value: req.settings }) as never);
+    renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), saveSettings }, <ForgejoSettingsView />);
+    const box = (await screen.findByRole('checkbox', { name: /Sandbox the Actions runner \(experimental\)/ })) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    await waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settings: { startMode: 'manual', runnerSandbox: true } }));
+  });
+
   it('rolls back and shows the error when a save fails', async () => {
     const saveSettings = vi.fn(async () => ({ ok: false, kind: 'error', message: 'disk full' }) as const);
     renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), saveSettings }, <ForgejoSettingsView />);
