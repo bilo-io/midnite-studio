@@ -13,6 +13,10 @@ import { installMockBridge } from '../test-support/mock-bridge';
  * `mock-bridge.ts`'s `browser` mock) — these specs exercise the tab model,
  * the chrome shell and the pane's container behaviour, which is everything
  * a mocked bridge can prove.
+ *
+ * Phase 82 Theme C wave 6: the cases that need no real browser (Enter-to-navigate, closing the last
+ * tab, Stop vs Reload, sleeping glyph, Keep awake) moved to `src/compose/browser/browser-pane.test.tsx`
+ * and `tab-strip.test.tsx`. What stays needs real focus order, hit-testing, layout or chord routing.
  */
 
 /**
@@ -108,19 +112,6 @@ test('opening the pane creates one blank tab, focused on the address bar', async
   await expect(page.getByRole('textbox', { name: 'Address' })).toBeFocused();
 });
 
-test('typing a URL and pressing Enter navigates the blank tab and clears the placeholder', async ({ page }) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
-
-  const address = page.getByRole('textbox', { name: 'Address' });
-  await address.fill('https://example.com');
-  await address.press('Enter');
-
-  await expect(page.getByTestId('browser-newtab')).toHaveCount(0);
-  await expect(address).toHaveValue('example.com');
-});
-
 test('Mod+T opens a new tab, and the strip shows both', async ({ page }) => {
   await installMockBridge(page, { ...fixtures });
   await page.goto('/');
@@ -145,20 +136,6 @@ test('Mod+W closes the active browser tab rather than the repository, while the 
   // and the pane stays open, which is the whole point of the chord carve-out.
   await expect(browserTabs(page)).toHaveCount(1);
   await expect(page.getByRole('textbox', { name: 'Address' })).toBeVisible();
-});
-
-test('closing the only tab leaves one fresh blank tab, not zero', async ({ page }) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
-  await expect(browserTabs(page)).toHaveCount(1);
-
-  await page
-    .getByRole('tablist', { name: 'Browser tabs' })
-    .getByRole('button', { name: /^Close / })
-    .click();
-  await expect(browserTabs(page)).toHaveCount(1);
-  await expect(page.getByTestId('browser-newtab')).toBeVisible();
 });
 
 /**
@@ -588,27 +565,10 @@ const browserZoomCalls = (page: Page) =>
       ).__mstudioBrowserZoomCalls(),
   );
 
-const browserStopCalls = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window as unknown as { __mstudioBrowserStopCalls: () => Array<{ tabId: string }> })
-        .__mstudioBrowserStopCalls(),
-  );
-
 const activeTabId = (page: Page) =>
   page
     .evaluate(() => (window as unknown as { __mstudioBrowserTabs: () => string[] }).__mstudioBrowserTabs())
     .then((ids) => ids[0]!);
-
-const browserKeepAwakeCalls = (page: Page) =>
-  page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          __mstudioBrowserKeepAwakeCalls: () => Array<{ tabId: string; keepAwake: boolean }>;
-        }
-      ).__mstudioBrowserKeepAwakeCalls(),
-  );
 
 test('Mod+= zooms the active tab, and revisiting the same origin restores the factor', async ({ page }) => {
   await installMockBridge(page, { ...fixtures });
@@ -650,98 +610,3 @@ test('Mod+= zooms the active tab, and revisiting the same origin restores the fa
   expect((await browserZoomCalls(page)).at(-1)).toEqual({ tabId, factor: zoomedFactor });
 });
 
-test('Stop replaces Reload while the active tab is loading, and calls browser.stop', async ({ page }) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
-
-  const address = page.getByRole('textbox', { name: 'Address' });
-  await address.fill('https://example.com');
-  await address.press('Enter');
-  const tabId = await activeTabId(page);
-
-  await page.evaluate((tabId) => {
-    (window as unknown as { __mstudioBrowserEvent: (e: unknown) => void }).__mstudioBrowserEvent({
-      kind: 'loading',
-      tabId,
-      loading: true,
-    });
-  }, tabId);
-
-  // Scoped to the pane itself: the app's own title bar carries an unrelated
-  // "Reload" (`app.reload`) button, which an unscoped query would also match.
-  const pane = page.getByRole('dialog', { name: 'Browser' });
-  const stopButton = pane.getByRole('button', { name: 'Stop loading' });
-  await expect(stopButton).toBeVisible();
-  await expect(pane.getByRole('button', { name: 'Reload' })).toHaveCount(0);
-
-  await stopButton.click();
-  expect(await browserStopCalls(page)).toEqual([{ tabId }]);
-});
-
-test('a discarded tab shows the sleeping glyph, and reactivating it clears the flag (Phase 84 Theme F)', async ({
-  page,
-}) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
-
-  const address = page.getByRole('textbox', { name: 'Address' });
-  await address.fill('https://example.com');
-  await address.press('Enter');
-  const tabId = await activeTabId(page);
-
-  const tab = browserTabs(page).first();
-  await expect(tab.locator('[data-tab-sleeping]')).toHaveCount(0);
-
-  // Main decided this on its own — the renderer never asked, unlike a close.
-  await page.evaluate((tabId) => {
-    (window as unknown as { __mstudioBrowserEvent: (e: unknown) => void }).__mstudioBrowserEvent({
-      kind: 'discarded',
-      tabId,
-    });
-  }, tabId);
-
-  await expect(tab.locator('[data-tab-sleeping]')).toHaveCount(1);
-
-  // Reactivating re-creates the view, whose first `loading: true` clears the
-  // glyph — exactly the sequence `use-browser-tabs.ts`'s activation effect
-  // and `browser.create`'s own `did-start-loading` produce for real.
-  await page.evaluate((tabId) => {
-    (window as unknown as { __mstudioBrowserEvent: (e: unknown) => void }).__mstudioBrowserEvent({
-      kind: 'loading',
-      tabId,
-      loading: true,
-    });
-  }, tabId);
-
-  await expect(tab.locator('[data-tab-sleeping]')).toHaveCount(0);
-});
-
-test('"Keep awake" toggles per-tab, updates the label, and tells main (Phase 84 Theme F)', async ({
-  page,
-}) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
-
-  const address = page.getByRole('textbox', { name: 'Address' });
-  await address.fill('https://example.com');
-  await address.press('Enter');
-  const tabId = await activeTabId(page);
-
-  const tab = browserTabs(page).first();
-  await tab.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Keep awake' }).click();
-
-  expect(await browserKeepAwakeCalls(page)).toEqual([{ tabId, keepAwake: true }]);
-
-  await tab.click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'Allow this tab to sleep' })).toBeVisible();
-  await page.getByRole('menuitem', { name: 'Allow this tab to sleep' }).click();
-
-  expect(await browserKeepAwakeCalls(page)).toEqual([
-    { tabId, keepAwake: true },
-    { tabId, keepAwake: false },
-  ]);
-});

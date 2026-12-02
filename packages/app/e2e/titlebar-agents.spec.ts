@@ -126,21 +126,6 @@ test('the cluster precedes the status pill, and its hairline sits between them',
 });
 
 /**
- * `LiveAgentCount` returns `null` with nothing running — the default fixture's
- * state — which is exactly why the hairline is the cluster's own and not one
- * `chrome` draws when the count appears. The strip's collapsed glyph is what
- * keeps the cluster non-empty, so the rule always has something on its left.
- */
-// vitest-twin: packages/app/src/components/title-bar-agents.test.tsx (pre-existing)
-test('the hairline holds with no agents running', async ({ page }) => {
-  await open(page);
-
-  await expect(page.getByTestId('titlebar-agent-count')).toHaveCount(0);
-  await expect(page.getByTestId('fab-launchers-collapsed')).toBeVisible();
-  await expect(page.getByTestId('titlebar-agents-sep')).toBeVisible();
-});
-
-/**
  * The live readout shimmers and breathes: rainbow gradient text on the digit
  * and word, and an opacity + box-shadow pulse on the button — three effects
  * the unit test can only see as class names. Read here as computed style, so
@@ -385,20 +370,6 @@ test('the theme toggle stays in the window once full no longer fits', async ({ p
  * into the title bar, where the corner is the window's highest-attention one.
  */
 // vitest-twin: packages/features/loops/renderer/fab-launchers.test.tsx (pre-existing)
-test('the loop strip rests as one glyph and expands to six on hover', async ({ page }) => {
-  await open(page);
-  const strip = page.getByTestId('fab-launchers');
-  await expect(strip).toHaveAttribute('data-expanded', 'false');
-  await expect(page.getByTestId('fab-launchers-collapsed')).toBeVisible();
-
-  await strip.hover();
-  await expect(strip).toHaveAttribute('data-expanded', 'true');
-  for (const id of ['guard', 'innovate', 'automate', 'watchdog', 'medic', 'overhaul']) {
-    await expect(page.getByTestId(`loop-launcher-${id}`)).toBeVisible();
-  }
-});
-
-// vitest-twin: packages/features/loops/renderer/fab-launchers.test.tsx (pre-existing)
 test('a launcher opens the FAB console on its own tab', async ({ page }) => {
   await open(page);
   await page.getByTestId('fab-launchers').hover();
@@ -408,17 +379,6 @@ test('a launcher opens the FAB console on its own tab', async ({ page }) => {
     'data-loop-open',
     'true',
   );
-});
-
-// vitest-twin: packages/features/loops/renderer/fab-launchers.test.tsx (pre-existing)
-test('clicking the open tab’s launcher closes the panel', async ({ page }) => {
-  await open(page);
-  await page.getByTestId('fab-launchers').hover();
-  const medic = page.getByTestId('loop-launcher-medic');
-  await medic.click();
-  await expect(medic).toHaveAttribute('data-loop-open', 'true');
-  await medic.click();
-  await expect(medic).not.toHaveAttribute('data-loop-open', 'true');
 });
 
 /**

@@ -20,6 +20,10 @@ import { settle } from './shots-helper';
  * a loop is ended there — slept or closed — like every other session. So
  * "is it running" is read off the tab's own running arc, and "stop" is the
  * session row's Sleep.
+ *
+ * Phase 82 Theme C wave 6: the composer-only assertions (tabs, switches/radios, Start gating,
+ * prompt composition, inert tabs) live in `src/components/fab-panel.test.tsx`. What stays here
+ * needs the terminal panel + xterm, computed CSS or geometry.
  */
 
 const panel = (page: Page) => page.locator('[data-terminal-panel]');
@@ -136,20 +140,6 @@ async function emitActivity(
 }
 
 test.describe('FAB loop console', () => {
-  test('renders the six loops from the registry, with no session spawned on mount', async ({
-    page,
-  }) => {
-    await open(page);
-    await openFab(page, 'Plan');
-
-    for (const label of ['Guard', 'Plan', 'Build', 'Patrol', 'Medic', 'Maintain']) {
-      await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
-    }
-    // The eager-spawn bug: four panes used to appear before anything was pressed.
-    await expect(page.locator('.xterm-screen')).toHaveCount(0);
-    expect(await loopRuns(page)).toEqual([]);
-  });
-
   test('the X-close button closes the panel, restoring the large FAB', async ({ page }) => {
     await open(page);
     await openFab(page, 'Plan');
@@ -164,168 +154,6 @@ test.describe('FAB loop console', () => {
     // The large FAB reclaims the corner exactly as it does for the statusbar
     // mini-FAB's own close click — same flag, same one-FAB-on-screen invariant.
     await expect(page.getByRole('button', { name: 'Open quick access panel' })).toBeVisible();
-  });
-
-  test('a loop tab draws each on/off setting as a switch and each contradiction as radios', async ({ page }) => {
-    await open(page);
-    await openFab(page, 'Patrol');
-
-    const composer = page.getByTestId('loop-composer-watchdog');
-    // Additive jobs are switches…
-    await expect(composer.getByRole('switch', { name: 'Routine' })).toBeVisible();
-    await expect(composer.getByRole('switch', { name: 'Review PRs' })).toBeVisible();
-    await expect(composer.getByRole('switch', { name: 'Reply to PRs' })).toBeVisible();
-    await expect(composer.getByRole('switch', { name: 'Security review' })).toBeVisible();
-    // …so are standing policies…
-    await expect(composer.getByRole('switch', { name: 'Triage only' })).toBeVisible();
-    await expect(composer.getByRole('switch', { name: 'Auto-approve clean PRs' })).toBeVisible();
-    // …and contradictory answers are radios.
-    await expect(composer.getByRole('radiogroup', { name: 'Which PRs' })).toBeVisible();
-    await expect(composer.getByRole('radio', { name: 'Recommended' })).toBeVisible();
-    await expect(composer.getByPlaceholder('Extra instructions…')).toBeVisible();
-  });
-
-  test('every tab offers the autonomy radio, a model and a schedule', async ({ page }) => {
-    await open(page);
-    await openFab(page, 'Medic');
-
-    const composer = page.getByTestId('loop-composer-medic');
-    await expect(composer.getByRole('switch', { name: 'Dependabot PRs' })).toBeVisible();
-    await expect(composer.getByRole('switch', { name: 'Renovate PRs' })).toBeVisible();
-    await expect(composer.getByRole('switch', { name: 'Triage only' })).toBeVisible();
-
-    // The run settings are the thing every tab carries, so they are asserted on
-    // the tabs that declare nothing else in common with Medic. The panel is
-    // already open, so switching tabs is a click on the tab — `openFab` would
-    // toggle the panel shut.
-    for (const [tab, id] of [
-      ['Plan', 'innovate'],
-      ['Build', 'automate'],
-      ['Medic', 'medic'],
-    ] as const) {
-      await page.getByRole('button', { name: tab, exact: true }).click();
-      const other = page.getByTestId(`loop-composer-${id}`);
-      await expect(other.getByRole('radio', { name: 'Ask me' })).toBeChecked();
-      // Provider and model are two selects now, not a row of model pills.
-      await expect(other.getByRole('combobox', { name: 'Provider' })).toBeVisible();
-      await expect(other.getByRole('combobox', { name: 'Model' })).toBeVisible();
-      await expect(other.getByRole('switch', { name: 'Window' })).not.toBeChecked();
-      // …and the schedule's cadence and day set are two more.
-      await expect(other.getByRole('combobox', { name: 'Every' })).toBeVisible();
-      await expect(other.getByRole('combobox', { name: 'Days' })).toBeVisible();
-    }
-  });
-
-  test('Patrol will not start with every box unchecked — its base names no skill', async ({
-    page,
-  }) => {
-    await open(page);
-    await openFab(page, 'Patrol');
-
-    const composer = page.getByTestId('loop-composer-watchdog');
-    const start = composer.getByTestId('loop-extras-send');
-    await expect(start).toBeEnabled();
-
-    // Switching off the default-on task leaves a bare `/loop` — an agent
-    // launched and told nothing — so Start goes away rather than sending it.
-    // The "Approve routine PRs" switch in Run is a standing policy, not a task.
-    await composer.getByRole('switch', { name: 'Review PRs' }).uncheck();
-    await expect(start).toBeDisabled();
-    await start.hover();
-    await expect(page.getByRole('tooltip')).toContainText(/Pick a task/);
-
-    // Turning on another task enables Start again:
-    await composer.getByRole('switch', { name: 'Reply to PRs' }).check();
-    await expect(start).toBeEnabled();
-    await composer.getByRole('switch', { name: 'Reply to PRs' }).uncheck();
-    await expect(start).toBeDisabled();
-
-    // A standing rule is not a task: the autonomy radio does not satisfy it.
-    await composer.getByRole('radio', { name: 'Recommended' }).check();
-    await expect(start).toBeDisabled();
-
-    // Any control that names a skill does — the Triage only switch included.
-    await composer.getByRole('switch', { name: 'Triage only' }).check();
-    await expect(start).toBeEnabled();
-  });
-
-  test('Start composes the prompt from every control, in group order', async ({ page }) => {
-    await open(page);
-    await openFab(page, 'Patrol');
-
-    const composer = page.getByTestId('loop-composer-watchdog');
-    // "Review PRs" and "Approve routine PRs" are `defaultOn`, so they arrive checked;
-    // replying to PRs is the extra pass.
-    await expect(composer.getByRole('switch', { name: 'Review PRs' })).toBeChecked();
-    await expect(composer.getByRole('switch', { name: 'Approve routine PRs' })).toBeChecked();
-    await composer.getByRole('switch', { name: 'Reply to PRs' }).check();
-    await composer.getByRole('radio', { name: 'Ready only' }).check();
-    await composer.getByRole('radio', { name: 'Recommended' }).check();
-    await composer.getByRole('switch', { name: 'Window' }).check();
-    await composer.getByLabel('Run Patrol from').fill('09:00');
-    await composer.getByLabel('Run Patrol until').fill('17:00');
-    await pickInSelect(page, composer, 'Model', 'Opus 5');
-    /*
-      Drop the weekend, so the day axis is on the line as well as the window.
-      One visit for both days: the picker keeps its menu open across a pick
-      (`closeMenuOnSelect={false}`), and clicking a selected row removes it.
-    */
-    await composer.getByRole('combobox', { name: 'Days' }).click();
-    await page.getByRole('option', { name: 'Sat', exact: true }).click();
-    await page.getByRole('option', { name: 'Sun', exact: true }).click();
-    await page.keyboard.press('Escape');
-    await composer.getByPlaceholder('Extra instructions…').fill('Skip drafts.');
-    await composer.getByTestId('loop-extras-send').click();
-
-    await expect.poll(async () => (await loopRuns(page)).length).toBe(1);
-    const [run] = await loopRuns(page);
-    expect(run?.['loopId']).toBe('watchdog');
-    /*
-      Patrol's "Approve routine PRs" fragment, spelled out rather than imported: under
-      Playwright `@midnite/studio-shared` resolves to shared's compiled `dist`
-      and exposes no named exports (see `midnite-menu.spec.ts`). `loops.test.ts`
-      pins the constant itself; this only proves it reaches the line.
-    */
-    const ROUTINE_PR_FRAGMENT =
-      'When reviewing PRs, if an open PR carries the `routine` label and the review finds no critical issues, approve it with a body of just "LGTM" or "🚀" (otherwise leave findings as review comments and do not approve). Do not restrict reviews to `routine` PRs — review all PRs targeted by the rest of the prompt.';
-    // Tasks, then scope, then the standing rules, then the window, extras last.
-    expect(run?.['composedPrompt']).toBe(
-      '/loop /midnite-pr-review /midnite-pr-feedback Look only at PRs that are ready for review — skip drafts. ' +
-        `${ROUTINE_PR_FRAGMENT} ` +
-        'Do every piece of work in its own git worktree — never edit the primary checkout. ' +
-        'Never stop to ask: keep advancing and always take the recommended option. ' +
-        'Auto-rotate subagents at 30% context. ' +
-        'Work on weekdays only — idle through Saturday and Sunday. ' +
-        'Work only between 09:00 and 17:00 local time — outside that window, idle and wait rather than starting new work. ' +
-        'Skip drafts.',
-    );
-    // Only what is on — the unflipped "Triage only" fragment must not ride along.
-    expect(run?.['checkedModifierIds']).toEqual(['pr-review', 'pr-feedback', 'routine', 'worktree-only']);
-    // The model is a `--model` flag, so the ledger records it beside the line.
-    expect(run?.['model']).toBe('opus-5');
-  });
-
-  test('the three tabs you are not looking at take neither clicks nor focus', async ({
-    page,
-  }) => {
-    await open(page);
-    await openFab(page, 'Patrol');
-
-    /*
-      `visibility: hidden` on the pane is not enough on its own: it inherits,
-      but a descendant setting `visibility: visible` climbs back out of it, and
-      `react-select`'s input does. Three hidden composers' selects sat at the
-      same coordinates as the visible one's and swallowed its clicks.
-    */
-    for (const id of ['guard', 'innovate', 'automate', 'medic', 'overhaul']) {
-      await expect(page.locator(`[inert] [data-testid="loop-composer-${id}"]`)).toHaveCount(1);
-    }
-    await expect(page.locator('[inert] [data-testid="loop-composer-watchdog"]')).toHaveCount(0);
-
-    // And the visible tab's own controls answer, which is the point of it.
-    const composer = page.getByTestId('loop-composer-watchdog');
-    await composer.getByRole('combobox', { name: 'Model' }).click();
-    await expect(page.getByRole('option', { name: 'Opus 5', exact: true })).toBeVisible();
   });
 
   test('the provider select decides what the launch actually runs', async ({ page }) => {
