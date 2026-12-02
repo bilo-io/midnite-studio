@@ -559,6 +559,26 @@ describe('level query and validate tools (Phase 138 Theme D)', () => {
     expect(await dispatchMcpCall('game_level_validate', { game: 'gabc', scene: 'x' })).toMatchObject({ ok: false, kind: 'not-found' });
   });
 
+  it('F: validate applies the manifest — a required field, and a platformer wall too high to jump', async () => {
+    const gate = { id: 2, name: 'g', type: 'gate', x: 16, y: 16, width: 16, height: 16 };
+    const manifest = { kitVersion: '0.1.0', vendored: {}, assets: [], perspective: 'platformer', entityTypes: [{ type: 'gate', dimension: 'both', fields: [{ kind: 'string', name: 'key', maxLength: 20, required: true }] }] };
+    setup(null, { manifest, levelEditor: snapshot(map([{ id: 1, name: 's', type: 'spawn', x: 24, y: 130, width: 0, height: 0 }, gate]), false) });
+    const result = await dispatchMcpCall('game_level_validate', { game: 'gabc', scene: 'level' });
+    expect(result.ok && (result.value as { issues: Array<{ rule: string }> }).issues.map((i) => i.rule)).toContain('level/required-field');
+
+    const data = new Array(100).fill(0);
+    for (let x = 0; x < 10; x++) data[90 + x] = 1;
+    for (let i = 1; i <= 4; i++) data[(9 - i) * 10 + 5] = 1;
+    const level = { ...map([{ id: 1, name: 's', type: 'spawn', x: 24, y: 136, width: 0, height: 0 }, { id: 3, name: 'e', type: 'exit', x: 150, y: 136, width: 0, height: 0 }]) };
+    level.layers.push({ id: 2, name: 'collision', type: 'tilelayer', width: 10, height: 10, data } as never);
+    setup(null, { manifest, levelEditor: snapshot(level, false) });
+    const wall = await dispatchMcpCall('game_level_validate', { game: 'gabc', scene: 'level' });
+    expect(wall.ok && (wall.value as { issues: Array<{ rule: string }> }).issues.map((i) => i.rule)).toContain('level/unreachable-exit');
+    setup(null, { manifest: { ...manifest, perspective: 'top-down' }, levelEditor: snapshot(level, false) });
+    const free = await dispatchMcpCall('game_level_validate', { game: 'gabc', scene: 'level' });
+    expect(free.ok && (free.value as { issues: Array<{ rule: string }> }).issues.map((i) => i.rule)).not.toContain('level/unreachable-exit');
+  });
+
   it('D4: both answer while the games switch is off', async () => {
     setup(null);
     expect(await dispatchMcpCall('game_level_query', { game: 'gabc', scene: 'level' })).toMatchObject({ ok: true });

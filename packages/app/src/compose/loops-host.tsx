@@ -15,6 +15,7 @@ import {
   companionPorts,
   useCompanionStore,
 } from '@midnite/studio-feature-companion/renderer';
+import { SuiteTrustPrompt } from '@midnite/studio-feature-tests/renderer';
 
 import { AiComposer, useComposerMic } from '../components/ai-thread';
 import { resolveAgentIcon } from '../components/icons';
@@ -73,6 +74,8 @@ export const STUDIO_LOOPS_HOST = {
     revealSession(sessionId);
   },
   renderCompanionLauncher: () => <CompanionLauncher />,
+  // Phase 94 B: the tests feature's own trust prompt, inline in a loop's Check picker — one consent surface.
+  renderSuiteTrustPrompt: (props) => <SuiteTrustPrompt {...props} />,
   companion: {
     useStatus: () => {
       const enabled = useUiStore((s) => s.companionEnabled);

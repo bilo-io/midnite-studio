@@ -2,7 +2,7 @@ import type { LoopRunRecord, TestSuite } from '@midnite/studio-shared';
 import { describe, expect, it } from 'vitest';
 
 import { verdictPill } from './verdict-pill';
-import { NO_CHECK, resolveVerifyValue, verifySuiteOptions } from './verify-suite-picker';
+import { NO_CHECK, resolveVerifyPick, resolveVerifyValue, verifySuiteOptions } from './verify-suite-picker';
 
 const run = (over: Partial<LoopRunRecord> = {}): LoopRunRecord => ({
   id: 'r1',
@@ -74,5 +74,17 @@ describe('the Check picker', () => {
     // Still named by the run, so main records it Unchecked — the select must not say No check.
     expect(resolveVerifyValue('app::e2e', suites)).toBe('app::e2e');
     expect(resolveVerifyValue('gone::test', suites)).toBe(NO_CHECK);
+  });
+
+  it('with the host trust prompt, lists an untrusted suite as choosable and marks it not trusted', () => {
+    const options = verifySuiteOptions(suites, { inlineTrust: true });
+    expect(options.find((o) => o.id === 'app::e2e')).toMatchObject({ label: expect.stringContaining('(not trusted)') });
+    expect(options.find((o) => o.id === 'app::e2e')?.isDisabled).toBeUndefined();
+  });
+
+  it('saves a trusted pick at once, and holds an untrusted one for its grant', () => {
+    expect(resolveVerifyPick(NO_CHECK, suites)).toEqual({ save: null });
+    expect(resolveVerifyPick('app::test', suites)).toEqual({ save: 'app::test' });
+    expect(resolveVerifyPick('app::e2e', suites)).toEqual({ awaitTrust: 'app::e2e' });
   });
 });

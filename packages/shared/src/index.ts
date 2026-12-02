@@ -45,6 +45,7 @@ export * from './suite-prefs';
 export * from './ipc';
 export * from './keybindings';
 export * from './loops';
+export * from './loop-driver';
 export * from './custom-loops';
 export * from './prompts';
 export * from './macos-protected-paths';
