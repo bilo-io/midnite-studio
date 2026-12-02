@@ -12,7 +12,8 @@ export type AdminFetch = (
   init: { method: string; headers: Record<string, string>; signal: AbortSignal; body?: string },
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 
-export type ForgejoRunnerInfo = { id: number; name: string; online: boolean };
+/** `busy`: running a job now (Forgejo's `status: active`, or Gitea's `busy`); absent when the forge said neither. */
+export type ForgejoRunnerInfo = { id: number; name: string; online: boolean; busy?: boolean };
 export type ForgejoActionRun = { id: number; name: string; status: string; sha: string; branch: string | null; url: string | null };
 
 const TIMEOUT_MS = 10_000;
@@ -26,6 +27,11 @@ export type ForgejoAdminApi = {
   repoRegistrationToken(owner: string, repo: string): Promise<GitOpResult<string>>;
   /** Creates a non-admin account (Theme K.5). The password is chosen by the caller and must be changed at first sign-in. */
   createUser(input: { username: string; email: string; password: string }): Promise<GitOpResult>;
+  /**
+   * Jobs waiting for a runner across the forge (Theme C's stop confirm). `null` when this forge has no such
+   * listing (older lines answer 404): the confirm then says it cannot count them. Optional for test fakes.
+   */
+  queuedJobs?(): Promise<GitOpResult<number | null>>;
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -75,10 +81,12 @@ export function createForgejoAdminApi(options: { baseUrl: string; token: string;
       for (const item of list as unknown[]) {
         if (!isRecord(item) || typeof item['id'] !== 'number') continue;
         const status = typeof item['status'] === 'string' ? item['status'] : 'offline';
+        const busy = typeof item['busy'] === 'boolean' ? item['busy'] : typeof item['status'] === 'string' ? status === 'active' : undefined;
         runners.push({
           id: item['id'],
           name: typeof item['name'] === 'string' ? item['name'] : String(item['id']),
           online: status !== 'offline' && status !== 'unknown',
+          ...(busy === undefined ? {} : { busy }),
         });
       }
       return ok(runners);
@@ -114,6 +122,15 @@ export function createForgejoAdminApi(options: { baseUrl: string; token: string;
       if (r.status === 201) return ok();
       if (r.status === 422) return failure('The forge refused that username or email (already taken, or not allowed).');
       return failure(`Creating the account failed (HTTP ${r.status}).`);
+    },
+
+    async queuedJobs() {
+      // Forgejo's job search: the jobs a runner could pick up now, i.e. the queue. Absent on older lines.
+      const r = await call('GET', 'admin/runners/jobs');
+      if ('error' in r) return failure(`The forge did not answer: ${r.error}`);
+      if (r.status === 404 || r.status === 405) return ok(null);
+      if (r.status !== 200 || !Array.isArray(r.body)) return failure(`Listing queued jobs failed (HTTP ${r.status}).`);
+      return ok((r.body as unknown[]).filter((j) => isRecord(j) && (j['status'] === undefined || j['status'] === 'waiting' || j['status'] === 'blocked')).length);
     },
 
     async recentRuns(owner, repo) {

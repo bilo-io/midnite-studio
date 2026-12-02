@@ -123,9 +123,21 @@ describe('forgejo admin api', () => {
     for (const body of [list, { runners: list }]) {
       expect(await api(async () => res(200, body)).listRunners()).toEqual({
         ok: true,
-        value: [{ id: 1, name: 'a', online: true }, { id: 2, name: 'b', online: false }],
+        value: [{ id: 1, name: 'a', online: true, busy: false }, { id: 2, name: 'b', online: false, busy: false }],
       });
     }
+  });
+  it("reads a runner's busy flag from Forgejo's status or Gitea's busy, and leaves it out when neither is said", async () => {
+    const list = [{ id: 1, name: 'a', status: 'active' }, { id: 2, name: 'b', busy: true }, { id: 3, name: 'c' }];
+    expect(await api(async () => res(200, list)).listRunners()).toEqual({
+      ok: true,
+      value: [{ id: 1, name: 'a', online: true, busy: true }, { id: 2, name: 'b', online: false, busy: true }, { id: 3, name: 'c', online: false }],
+    });
+  });
+  it('counts queued jobs, and a forge without the listing is null, not zero', async () => {
+    expect(await api(async () => res(200, [{ id: 1, status: 'waiting' }, { id: 2, status: 'running' }, { id: 3 }])).queuedJobs!()).toEqual({ ok: true, value: 2 });
+    expect(await api(async () => res(404, {})).queuedJobs!()).toEqual({ ok: true, value: null });
+    expect((await api(async () => res(500, {})).queuedJobs!()).ok).toBe(false);
   });
   it('treats a delete of an absent runner as done, and a refusal as an error', async () => {
     expect((await api(async () => res(404, {})).deleteRunner(3)).ok).toBe(true);
@@ -371,6 +383,9 @@ describe('runner supervisor', () => {
     expect(await setup().sup.row()).toEqual({ state: 'unregistered' });
     const r = { id: 1, name: 'midnite-local', online: true };
     expect(await setup({ runners: [r] }).sup.row()).toEqual({ state: 'online', count: 1, runners: [r] });
+    const queued = setup({ runners: [r] });
+    (queued.api as { queuedJobs?: () => Promise<unknown> }).queuedJobs = async () => ({ ok: true, value: 3 });
+    expect(await queued.sup.row()).toEqual({ state: 'online', count: 1, runners: [r], queued: 3 });
     expect(await setup({ runners: [{ ...r, online: false }] }).sup.row()).toMatchObject({ state: 'offline', count: 1 });
     expect(await setup({ token: false }).sup.row()).toMatchObject({ state: 'error' });
   });
