@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import { AgentAuditView } from '@midnite/studio-feature-mcp-tools/renderer';
 import { ChatPane, useChatEvents, useChatsStore } from '@midnite/studio-feature-chats/renderer';
+import { pushCouncilEntry } from '@midnite/studio-feature-councils/renderer';
 import { useWorkflowRevealStore, useWorkflows } from '@midnite/studio-feature-workflows/renderer';
 import type { ManagedSession, SessionsHost } from '@midnite/studio-feature-sessions/renderer';
 import { useGraphStore } from '@midnite/studio-frame';
@@ -29,9 +30,9 @@ import { useAgents } from '../features/terminal/use-agents';
 import { useCascadeReveal, useRevealCount } from '../lib/use-cascade-reveal';
 import { bridge } from '../services/bridge';
 import { requestHandoff } from '../services/handoff';
-import { useRefreshSessionHistory, useSessionHistory } from '../services/queries';
+import { useRefreshSessionHistory, useRepos, useSessionHistory } from '../services/queries';
 import { useSessionsStore } from '../store/sessions-store';
-import { DEFAULT_LAYOUT, LAYOUT_BOUNDS, useUiStore } from '../store/ui-store';
+import { DEFAULT_LAYOUT, LAYOUT_BOUNDS, useUiStore, type FabTab } from '../store/ui-store';
 import { selectRepoForSessionOrChat } from './select-repo-for-item';
 
 /**
@@ -99,6 +100,11 @@ function useWorkflowNames(): ReadonlyMap<string, string> | undefined {
 }
 
 /** Ending a session from the list is the terminal panel's own close — the confirm the user already knows. */
+function useRepoNames(): ReadonlyMap<string, string> {
+  const repos = useRepos().data;
+  return useMemo(() => new Map((repos ?? []).map((r) => [r.id, r.name])), [repos]);
+}
+
 function useKill() {
   const dialogs = useDialogs();
   return useCallback((session: TerminalSession) => closeSessionWithConfirm(dialogs, session), [dialogs]);
@@ -183,6 +189,16 @@ export const STUDIO_SESSIONS_HOST = {
     openKillSwitch: (ref) => useUiStore.getState().openKillSwitch(ref),
   },
   loops: { useLoopIdBySession, loopIcon },
+  runs: {
+    useActiveRepoId: () => useUiStore((s) => s.selectedRepoId),
+    useRepoNames,
+    // A loop run's home is its FAB tab; a council run's is that council, open on the run.
+    openLoop: (loopId) => useUiStore.getState().openFabTab(loopId as FabTab),
+    openCouncil: ({ councilId, runId }) => {
+      pushCouncilEntry(councilId, runId);
+      useUiStore.getState().setActiveView('councils');
+    },
+  },
   chats: {
     useChats: useUnifiedChats,
     selectChat: selectUnifiedChat,

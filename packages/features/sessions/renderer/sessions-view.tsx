@@ -71,6 +71,7 @@ import {
   type SessionGroup,
   type WorkflowRunSessionGroup,
 } from './session-order';
+import { RunsTab } from './runs-tab';
 import {
   NO_LOOP_SESSIONS_EMPTY,
   NO_SESSIONS_EMPTY,
@@ -206,16 +207,28 @@ function dotTooltipFor(
  * `window.ts` sets for a second live copy — it fetches a list and renders
  * it, seeds nothing, and drives no reveal, unlike `BrowserPane`.
  */
+const SESSIONS_TAB_LABEL = { sessions: 'Sessions', runs: 'Runs', audit: 'Audit' } as const;
+type SessionsTab = keyof typeof SESSIONS_TAB_LABEL;
+
 export function SessionsView(props: { onResume?: (session: ManagedSession) => void } = {}) {
   const host = useSessionsHost();
   const AuditPane = host.AuditPane;
-  const [tab, setTab] = useState<'sessions' | 'audit'>('sessions');
-  // An app that supplies no audit pane (Coder, Vanguard) gets the list alone, exactly as before.
-  if (!AuditPane) return <SessionsManager {...props} />;
+  const runsPort = host.runs;
+  const selection = host.useSelection();
+  const [tab, setTab] = useState<SessionsTab>('sessions');
+  // An app that supplies neither an audit pane nor a runs port (Coder, Vanguard) gets the list alone, exactly as before.
+  if (!AuditPane && !runsPort) return <SessionsManager {...props} />;
+  const tabs: SessionsTab[] = ['sessions', ...(runsPort ? (['runs'] as const) : []), ...(AuditPane ? (['audit'] as const) : [])];
+  // A session row in Runs opens that session's own home: this view's Sessions tab, with it selected.
+  const openSession = (sessionId: string) => {
+    selection.selectLive(null);
+    selection.selectClosed(sessionId);
+    setTab('sessions');
+  };
   return (
     <div className="flex h-full min-h-0 flex-col">
       <nav aria-label="Sessions views" className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1">
-        {(['sessions', 'audit'] as const).map((id) => (
+        {tabs.map((id) => (
           <button
             key={id}
             type="button"
@@ -226,11 +239,19 @@ export function SessionsView(props: { onResume?: (session: ManagedSession) => vo
               tab === id ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
             }`}
           >
-            {id === 'sessions' ? 'Sessions' : 'Audit'}
+            {SESSIONS_TAB_LABEL[id]}
           </button>
         ))}
       </nav>
-      <div className="min-h-0 flex-1">{tab === 'audit' ? <AuditPane /> : <SessionsManager {...props} />}</div>
+      <div className="min-h-0 flex-1">
+        {tab === 'audit' && AuditPane ? (
+          <AuditPane />
+        ) : tab === 'runs' && runsPort ? (
+          <RunsTab port={runsPort} workflows={host.workflows} onOpenSession={openSession} />
+        ) : (
+          <SessionsManager {...props} />
+        )}
+      </div>
     </div>
   );
 }

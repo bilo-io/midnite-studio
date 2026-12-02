@@ -20,6 +20,7 @@ export {
   type SessionsHost,
   type SessionsListWidth,
   type SessionsLoopsPort,
+  type SessionsRunsPort,
   type SessionsSelection,
   type SessionsWorkflowPort,
 } from './host';
