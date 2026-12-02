@@ -2515,6 +2515,13 @@ export const LoopRunStartRequest = z.object({
   model: LoopModelSchema.optional(),
   /** Set by *Fix with agent*: the fingerprint of the one finding the run is scoped to. */
   findingFingerprint: z.string().min(1).optional(),
+  /**
+   * Phase 94 Theme B: the repository the run works in and the `TestSuite.id` its Check runs when the
+   * iteration ends. An id, never a path or a command — main resolves the checkout and the suite from
+   * its own state, and refuses a suite the trust store has not granted. Absent: no Check.
+   */
+  repoId: z.string().min(1).optional(),
+  verifySuiteId: z.string().min(1).optional(),
 });
 export const LoopRunStartResponse = GitOpResultOf(LoopRunRecordSchema);
 
