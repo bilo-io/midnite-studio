@@ -28,7 +28,7 @@ export function RunDetailPanel({
   pulls?: readonly ForgePull[] | null;
   pollMs?: number | false;
 }) {
-  const detail = useForgeRunDetail(repoId, run.id, true, run.status === 'completed' ? false : pollMs);
+  const detail = useForgeRunDetail(repoId, run.id, true, run.status === 'completed' ? false : pollMs, run.forge?.host);
   return (
     <RunDetail
       repoId={repoId}

@@ -364,7 +364,7 @@ describe('useBroadcastSync — companion settings (Phase 109 Theme B)', () => {
  */
 describe('useBroadcastSync — page selection (Theme H)', () => {
   beforeEach(() => {
-    useActionsStore.setState({ selectedRun: {}, selectedJob: {} });
+    useActionsStore.setState({ selectedRun: {}, selectedRunHost: {}, selectedJob: {} });
     useFilesStore.setState({ scopeKey: null, selectedPath: null });
     useWorkbenchStore.setState({ tabs: [], activeQueryTabId: null });
     useSessionsStore.setState({ selectedClosedSessionId: null });
@@ -384,7 +384,7 @@ describe('useBroadcastSync — page selection (Theme H)', () => {
 
     const sent = relay.mock.calls.map(([m]) => m as RelayMessage).filter((m) => m.kind === 'actions');
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.payload).toEqual({ selectedRun: { 'repo-1': '42' }, selectedJob: {} });
+    expect(sent[0]?.payload).toEqual({ selectedRun: { 'repo-1': '42' }, selectedRunHost: {}, selectedJob: {} });
   });
 
   it('applies an incoming run selection', () => {

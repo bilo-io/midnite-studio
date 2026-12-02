@@ -347,13 +347,14 @@ function pickBrowser(state: BrowserSlice): BrowserSlice {
   holds and nothing else — see the module doc on why furniture stays local.
 */
 
-type ActionsSlice = Pick<ActionsState, 'selectedRun' | 'selectedJob'>;
+type ActionsSlice = Pick<ActionsState, 'selectedRun' | 'selectedRunHost' | 'selectedJob'>;
 
 function pickActions(state: ActionsState): ActionsSlice {
   // `selectedJob` comes along because `selectRun` clears it in the same
   // update: relaying the run alone would leave the other window showing a job
   // name from the previous run, which resolves to nothing in the new model.
-  return { selectedRun: state.selectedRun, selectedJob: state.selectedJob };
+  // `selectedRunHost` too (Phase 119 Theme F): the id alone is ambiguous across two forges.
+  return { selectedRun: state.selectedRun, selectedRunHost: state.selectedRunHost, selectedJob: state.selectedJob };
 }
 
 type FilesSlice = { scopeKey: string | null; selectedPath: string | null };

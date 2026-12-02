@@ -81,8 +81,8 @@ export function RunDetail({
     previous answer on screen until the new one arrives, which is what the
     disabled "Loading…" button is there to explain.
   */
-  const capped = useForgeRunLog(repoId, run.id, true, false);
-  const log = useForgeRunLog(repoId, run.id, true, full, full ? capped.data : undefined);
+  const capped = useForgeRunLog(repoId, run.id, true, false, undefined, run.forge?.host);
+  const log = useForgeRunLog(repoId, run.id, true, full, full ? capped.data : undefined, run.forge?.host);
 
   /*
     One parse per payload, not one per render.

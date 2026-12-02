@@ -74,7 +74,7 @@ export function PrChecks({
   // its stored job.
   const active = matching.find((run) => run.id === selectedId) ?? matching[0] ?? null;
 
-  const detail = useForgeRunDetail(repoId, active?.id ?? null, active !== null);
+  const detail = useForgeRunDetail(repoId, active?.id ?? null, active !== null, false, active?.forge?.host);
   const rerun = useRerunChecks(repoId);
 
   // "We are still asking" comes before every claim about what GitHub said.
@@ -143,7 +143,7 @@ export function PrChecks({
           run={active}
           pending={rerun.isPending}
           error={failureOf(rerun.data)}
-          onRerun={(failedOnly) => rerun.mutate({ runId: active.id, failedOnly })}
+          onRerun={(failedOnly) => rerun.mutate({ runId: active.id, failedOnly, forgeHost: active.forge?.host })}
         />
       </div>
 
