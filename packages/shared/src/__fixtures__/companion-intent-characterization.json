@@ -1,0 +1,4974 @@
+{
+ "phrases": {
+  "2": {
+   "bare": {
+    "kind": "freeform",
+    "text": "2"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "2"
+   }
+  },
+  "   ": {
+   "bare": {
+    "kind": "freeform",
+    "text": ""
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": ""
+   }
+  },
+  "  STOP! ": {
+   "bare": {
+    "kind": "stop"
+   },
+   "vocabulary": {
+    "kind": "stop"
+   }
+  },
+  "\"%s\" applies the change with the reveal skipped": {
+   "bare": {
+    "kind": "freeform",
+    "text": "\"%s\" applies the change with the reveal skipped"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "\"%s\" applies the change with the reveal skipped"
+   }
+  },
+  "\"%s\" asks for the overview any time, offer or not": {
+   "bare": {
+    "kind": "freeform",
+    "text": "\"%s\" asks for the overview any time, offer or not"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "\"%s\" asks for the overview any time, offer or not"
+   }
+  },
+  "# Done — append-only log": {
+   "bare": {
+    "kind": "freeform",
+    "text": "# Done — append-only log"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "# Done — append-only log"
+   }
+  },
+  "## 2026-09-06 - Phase 61 Theme J": {
+   "bare": {
+    "kind": "freeform",
+    "text": "## 2026-09-06 - Phase 61 Theme J"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "## 2026-09-06 - Phase 61 Theme J"
+   }
+  },
+  "## 2026-09-08 — Phase 26 Themes C, H — the reverted items": {
+   "bare": {
+    "kind": "freeform",
+    "text": "## 2026-09-08 — Phase 26 Themes C, H — the reverted items"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "## 2026-09-08 — Phase 26 Themes C, H — the reverted items"
+   }
+  },
+  "## 2026-13-45 — impossible date": {
+   "bare": {
+    "kind": "freeform",
+    "text": "## 2026-13-45 — impossible date"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "## 2026-13-45 — impossible date"
+   }
+  },
+  "## not-a-date — nope": {
+   "bare": {
+    "kind": "freeform",
+    "text": "## not-a-date — nope"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "## not-a-date — nope"
+   }
+  },
+  "### 2026-01-01 — not a top-level entry": {
+   "bare": {
+    "kind": "freeform",
+    "text": "### 2026-01-01 — not a top-level entry"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "### 2026-01-01 — not a top-level entry"
+   }
+  },
+  "%j is undoSetting": {
+   "bare": {
+    "kind": "freeform",
+    "text": "%j is undoSetting"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "%j is undoSetting"
+   }
+  },
+  "**midnite-studio** — on a detached head": {
+   "bare": {
+    "kind": "freeform",
+    "text": "**midnite-studio** — on a detached head"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "**midnite-studio** — on a detached head"
+   }
+  },
+  "- [Phase 79 Themes A, B \\\\[M · 4-6h\\\\]](https://github.com/bilo-io/midnite-studio/pull/269) (`#269`)": {
+   "bare": {
+    "kind": "freeform",
+    "text": "- [Phase 79 Themes A, B \\\\[M · 4-6h\\\\]](https://github.com/bilo-io/midnite-studio/pull/269) (`#269`)"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "- [Phase 79 Themes A, B \\\\[M · 4-6h\\\\]](https://github.com/bilo-io/midnite-studio/pull/269) (`#269`)"
+   }
+  },
+  "0 checks passing, 3 failing — 0 percent.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "0 checks passing, 3 failing — 0 percent."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "0 checks passing, 3 failing — 0 percent."
+   }
+  },
+  "2026-09-01T09:00:00Z": {
+   "bare": {
+    "kind": "freeform",
+    "text": "2026-09-01T09:00:00Z"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "2026-09-01T09:00:00Z"
+   }
+  },
+  "2026-09-02T09:00:00Z": {
+   "bare": {
+    "kind": "freeform",
+    "text": "2026-09-02T09:00:00Z"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "2026-09-02T09:00:00Z"
+   }
+  },
+  "2026-09-07T09:00:00Z": {
+   "bare": {
+    "kind": "freeform",
+    "text": "2026-09-07T09:00:00Z"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "2026-09-07T09:00:00Z"
+   }
+  },
+  "2026-09-08T09:00:00Z": {
+   "bare": {
+    "kind": "freeform",
+    "text": "2026-09-08T09:00:00Z"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "2026-09-08T09:00:00Z"
+   }
+  },
+  "2026-09-08T12:00:00Z": {
+   "bare": {
+    "kind": "freeform",
+    "text": "2026-09-08T12:00:00Z"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "2026-09-08T12:00:00Z"
+   }
+  },
+  "79 · Companion audio.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "79 · Companion audio."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "79 · Companion audio."
+   }
+  },
+  "All 412 tests passed.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "All 412 tests passed."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "All 412 tests passed."
+   }
+  },
+  "Audition British voices.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Audition British voices."
+   },
+   "vocabulary": {
+    "kind": "audition",
+    "accent": "british"
+   }
+  },
+  "Auth bug": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Auth bug"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Auth bug"
+   }
+  },
+  "Auth docs": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Auth docs"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Auth docs"
+   }
+  },
+  "Auth rewrite": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Auth rewrite"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Auth rewrite"
+   }
+  },
+  "Be more sarcastic.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Be more sarcastic."
+   },
+   "vocabulary": {
+    "kind": "tweak",
+    "instruction": "be more sarcastic"
+   }
+  },
+  "Body prose that is not an entry heading.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Body prose that is not an entry heading."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Body prose that is not an entry heading."
+   }
+  },
+  "Bump the dependency to a new version today.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Bump the dependency to a new version today."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Bump the dependency to a new version today."
+   }
+  },
+  "Bump the dependency to v1.4.0 today.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Bump the dependency to v1.4.0 today."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Bump the dependency to v1.4.0 today."
+   }
+  },
+  "Call me Bilo": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Call me Bilo"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "Bilo",
+    "op": "add"
+   }
+  },
+  "Chore - Dependencies: update actions/cache to v6.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Chore - Dependencies: update actions/cache to v6."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Chore - Dependencies: update actions/cache to v6."
+   }
+  },
+  "CompanionAboutUserSchema": {
+   "bare": {
+    "kind": "freeform",
+    "text": "CompanionAboutUserSchema"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "CompanionAboutUserSchema"
+   }
+  },
+  "CompanionPersonalitySchema": {
+   "bare": {
+    "kind": "freeform",
+    "text": "CompanionPersonalitySchema"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "CompanionPersonalitySchema"
+   }
+  },
+  "Conversation mode, on.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Conversation mode, on."
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "voiceConversation",
+    "value": true
+   }
+  },
+  "Cut from release/v0.3.1.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Cut from release/v0.3.1."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Cut from release/v0.3.1."
+   }
+  },
+  "Details at a link.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Details at a link."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Details at a link."
+   }
+  },
+  "Details at https://example.test/pull/1.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Details at https://example.test/pull/1."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Details at https://example.test/pull/1."
+   }
+  },
+  "Don't be so chirpy please": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Don't be so chirpy please"
+   },
+   "vocabulary": {
+    "kind": "tweak",
+    "instruction": "don't be so chirpy"
+   }
+  },
+  "Feature - (agent): support primary agent selection in PR 372 and extend companion, sync, and video features in PR 371.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Feature - (agent): support primary agent selection in PR 372 and extend companion, sync, and video features in PR 371."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Feature - (agent): support primary agent selection in PR 372 and extend companion, sync, and video features in PR 371."
+   }
+  },
+  "Feature: support parseStatus output.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Feature: support parseStatus output."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Feature: support parseStatus output."
+   }
+  },
+  "Fix the thing (a1b2c3d).": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Fix the thing (a1b2c3d)."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Fix the thing (a1b2c3d)."
+   }
+  },
+  "Fix: correct a and correct b.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Fix: correct a and correct b."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Fix: correct a and correct b."
+   }
+  },
+  "Fix: correct the thing in PR 42.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Fix: correct the thing in PR 42."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Fix: correct the thing in PR 42."
+   }
+  },
+  "Fix: correct the thing.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Fix: correct the thing."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Fix: correct the thing."
+   }
+  },
+  "I'll call you Nova": {
+   "bare": {
+    "kind": "freeform",
+    "text": "I'll call you Nova"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionNames",
+    "value": "Nova",
+    "op": "add"
+   }
+  },
+  "I'll call you Nova quietly": {
+   "bare": {
+    "kind": "freeform",
+    "text": "I'll call you Nova quietly"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionNames",
+    "value": "Nova quietly",
+    "op": "add"
+   }
+  },
+  "I'll take number 4": {
+   "bare": {
+    "kind": "freeform",
+    "text": "I'll take number 4"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "I'll take number 4"
+   }
+  },
+  "In the last 4 weeks, 6 fixes landed — including updating correct thing 0 in app.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "In the last 4 weeks, 6 fixes landed — including updating correct thing 0 in app."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "In the last 4 weeks, 6 fixes landed — including updating correct thing 0 in app."
+   }
+  },
+  "Isabella": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Isabella"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Isabella"
+   }
+  },
+  "It is 1 commit ahead of the remote.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "It is 1 commit ahead of the remote."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "It is 1 commit ahead of the remote."
+   }
+  },
+  "It is 2 commits behind the remote.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "It is 2 commits behind the remote."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "It is 2 commits behind the remote."
+   }
+  },
+  "I’ll call you, Nova.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "I’ll call you, Nova."
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionNames",
+    "value": "Nova",
+    "op": "add"
+   }
+  },
+  "Let me tell you about me": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Let me tell you about me"
+   },
+   "vocabulary": {
+    "kind": "tune",
+    "target": "companionAboutUser"
+   }
+  },
+  "Let's change your personality.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Let's change your personality."
+   },
+   "vocabulary": {
+    "kind": "tune",
+    "target": "companionPersonality"
+   }
+  },
+  "Louder please.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Louder please."
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 0.1,
+    "op": "step"
+   }
+  },
+  "Merged onto main.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Merged onto main."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Merged onto main."
+   }
+  },
+  "Narrator": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Narrator"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Narrator"
+   }
+  },
+  "No repository is open — you have 3 ones to choose from.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "No repository is open — you have 3 ones to choose from."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "No repository is open — you have 3 ones to choose from."
+   }
+  },
+  "Okay, call me boss.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Okay, call me boss."
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "boss",
+    "op": "add"
+   }
+  },
+  "One sentence.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "One sentence."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "One sentence."
+   }
+  },
+  "Opened from a branch.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Opened from a branch."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Opened from a branch."
+   }
+  },
+  "Opened from feature/companion-plan.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Opened from feature/companion-plan."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Opened from feature/companion-plan."
+   }
+  },
+  "Phase 79 (#269).": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Phase 79 (#269)."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Phase 79 (#269)."
+   }
+  },
+  "Phase 79 [M · 4-6h].": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Phase 79 [M · 4-6h]."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Phase 79 [M · 4-6h]."
+   }
+  },
+  "Pirate Captain": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Pirate Captain"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Pirate Captain"
+   }
+  },
+  "Push-to-talk.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Push-to-talk."
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionMicMode",
+    "value": "push"
+   }
+  },
+  "Reverted a commit entirely.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Reverted a commit entirely."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Reverted a commit entirely."
+   }
+  },
+  "Reverted commit a1b2c3d entirely.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Reverted commit a1b2c3d entirely."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Reverted commit a1b2c3d entirely."
+   }
+  },
+  "Reverted commit entirely.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Reverted commit entirely."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Reverted commit entirely."
+   }
+  },
+  "SWITCH TO CLAUDE": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": null
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": null
+   }
+  },
+  "Save this as the narrator.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Save this as the narrator."
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "save",
+    "name": "narrator"
+   }
+  },
+  "See #372 for details.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "See #372 for details."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "See #372 for details."
+   }
+  },
+  "See a file for the change.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "See a file for the change."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "See a file for the change."
+   }
+  },
+  "See companion.ts for the change.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "See companion.ts for the change."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "See companion.ts for the change."
+   }
+  },
+  "See packages/app/src/index.ts for the change.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "See packages/app/src/index.ts for the change."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "See packages/app/src/index.ts for the change."
+   }
+  },
+  "See packages/shared/src/companion.ts for the change.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "See packages/shared/src/companion.ts for the change."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "See packages/shared/src/companion.ts for the change."
+   }
+  },
+  "Situation report": {
+   "bare": {
+    "kind": "status"
+   },
+   "vocabulary": {
+    "kind": "status"
+   }
+  },
+  "Start A Swarm.": {
+   "bare": {
+    "kind": "command",
+    "id": "execSwarm"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execSwarm"
+   }
+  },
+  "Status report.": {
+   "bare": {
+    "kind": "status"
+   },
+   "vocabulary": {
+    "kind": "status"
+   }
+  },
+  "Stop being so formal": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Stop being so formal"
+   },
+   "vocabulary": {
+    "kind": "tweak",
+    "instruction": "stop being so formal"
+   }
+  },
+  "That branch is 3 commits ahead and 1 commit behind.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "That branch is 3 commits ahead and 1 commit behind."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "That branch is 3 commits ahead and 1 commit behind."
+   }
+  },
+  "The old logo was effaced.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "The old logo was effaced."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "The old logo was effaced."
+   }
+  },
+  "Too.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Too."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "Too."
+   }
+  },
+  "Use Reviewer.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Use Reviewer."
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "reviewer"
+   }
+  },
+  "Use voice Hart.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Use voice Hart."
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "Hart",
+    "op": "match"
+   }
+  },
+  "Volume fifty.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "Volume fifty."
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 0.5
+   }
+  },
+  "Want to switch to another one?": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "another"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "another"
+   }
+  },
+  "You are in midnite-studio, on a detached head.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "You are in midnite-studio, on a detached head."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "You are in midnite-studio, on a detached head."
+   }
+  },
+  "You can tell me to change my voice, what I call you, or how loud I am — or say \"tune yourself\".": {
+   "bare": {
+    "kind": "freeform",
+    "text": "You can tell me to change my voice, what I call you, or how loud I am — or say \"tune yourself\"."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "You can tell me to change my voice, what I call you, or how loud I am — or say \"tune yourself\"."
+   }
+  },
+  "You have one profile: Narrator. Narrator is on, with changes since you saved it.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "You have one profile: Narrator. Narrator is on, with changes since you saved it."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "You have one profile: Narrator. Narrator is on, with changes since you saved it."
+   }
+  },
+  "\\x1b(B\\x1b[m": {
+   "bare": {
+    "kind": "freeform",
+    "text": "\\x1b(B\\x1b[m"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "\\x1b(B\\x1b[m"
+   }
+  },
+  "\\x1b[1;36m> \\x1b[0mrun the tests": {
+   "bare": {
+    "kind": "freeform",
+    "text": "\\x1b[1;36m> \\x1b[0mrun the tests"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "\\x1b[1;36m> \\x1b[0mrun the tests"
+   }
+  },
+  "\\x1b[2K\\x1b[1A": {
+   "bare": {
+    "kind": "freeform",
+    "text": "\\x1b[2K\\x1b[1A"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "\\x1b[2K\\x1b[1A"
+   }
+  },
+  "\\x1b[?1049h\\x1b[?25l": {
+   "bare": {
+    "kind": "freeform",
+    "text": "\\x1b[?1049h\\x1b[?25l"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "\\x1b[?1049h\\x1b[?25l"
+   }
+  },
+  "\\x1b[?25h? for shortcuts": {
+   "bare": {
+    "kind": "freeform",
+    "text": "\\x1b[?25h? for shortcuts"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "\\x1b[?25h? for shortcuts"
+   }
+  },
+  "\\x1b]0;claude — midnite-studio\\x07": {
+   "bare": {
+    "kind": "freeform",
+    "text": "\\x1b]0;claude — midnite-studio\\x07"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "\\x1b]0;claude — midnite-studio\\x07"
+   }
+  },
+  "a 65-character name": {
+   "bare": {
+    "kind": "freeform",
+    "text": "a 65-character name"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "a 65-character name"
+   }
+  },
+  "a bit quieter": {
+   "bare": {
+    "kind": "freeform",
+    "text": "a bit quieter"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": -0.1,
+    "op": "step"
+   }
+  },
+  "a non-ISO date": {
+   "bare": {
+    "kind": "freeform",
+    "text": "a non-ISO date"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "a non-ISO date"
+   }
+  },
+  "a plain subject, with punctuation.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "a plain subject, with punctuation."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "a plain subject, with punctuation."
+   }
+  },
+  "a swarm has not started yet — did you press Return?": {
+   "bare": {
+    "kind": "freeform",
+    "text": "a swarm has not started yet — did you press Return?"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "a swarm has not started yet — did you press Return?"
+   }
+  },
+  "a swarm of bees": {
+   "bare": {
+    "kind": "freeform",
+    "text": "a swarm of bees"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "a swarm of bees"
+   }
+  },
+  "a swarm of bees settled on the porch": {
+   "bare": {
+    "kind": "freeform",
+    "text": "a swarm of bees settled on the porch"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "a swarm of bees settled on the porch"
+   }
+  },
+  "a tracker entry.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "a tracker entry."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "a tracker entry."
+   }
+  },
+  "a.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "a."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "a."
+   }
+  },
+  "about me: I am a backend developer who hates meetings": {
+   "bare": {
+    "kind": "freeform",
+    "text": "about me: I am a backend developer who hates meetings"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "about me: I am a backend developer who hates meetings"
+   }
+  },
+  "address an issue": {
+   "bare": {
+    "kind": "command",
+    "id": "addressIssue"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "addressIssue"
+   }
+  },
+  "address feedback": {
+   "bare": {
+    "kind": "command",
+    "id": "prFeedback"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "prFeedback"
+   }
+  },
+  "again": {
+   "bare": {
+    "kind": "repeat"
+   },
+   "vocabulary": {
+    "kind": "repeat"
+   }
+  },
+  "an empty honorific": {
+   "bare": {
+    "kind": "freeform",
+    "text": "an empty honorific"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "an empty honorific"
+   }
+  },
+  "an empty name": {
+   "bare": {
+    "kind": "freeform",
+    "text": "an empty name"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "an empty name"
+   }
+  },
+  "another repo": {
+   "bare": {
+    "kind": "switchRepo"
+   },
+   "vocabulary": {
+    "kind": "switchRepo"
+   }
+  },
+  "answer to Nova": {
+   "bare": {
+    "kind": "freeform",
+    "text": "answer to Nova"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionNames",
+    "value": "Nova",
+    "op": "add"
+   }
+  },
+  "answer to the question": {
+   "bare": {
+    "kind": "freeform",
+    "text": "answer to the question"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "answer to the question"
+   }
+  },
+  "anyway": {
+   "bare": {
+    "kind": "anyway"
+   },
+   "vocabulary": {
+    "kind": "anyway"
+   }
+  },
+  "audition British female voices": {
+   "bare": {
+    "kind": "freeform",
+    "text": "audition British female voices"
+   },
+   "vocabulary": {
+    "kind": "audition",
+    "accent": "british",
+    "gender": "female"
+   }
+  },
+  "audition British voices": {
+   "bare": {
+    "kind": "freeform",
+    "text": "audition British voices"
+   },
+   "vocabulary": {
+    "kind": "audition",
+    "accent": "british"
+   }
+  },
+  "be Narrator": {
+   "bare": {
+    "kind": "freeform",
+    "text": "be Narrator"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "switch",
+    "name": "Narrator"
+   }
+  },
+  "be a bit louder": {
+   "bare": {
+    "kind": "freeform",
+    "text": "be a bit louder"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 0.1,
+    "op": "step"
+   }
+  },
+  "be more sarcastic": {
+   "bare": {
+    "kind": "freeform",
+    "text": "be more sarcastic"
+   },
+   "vocabulary": {
+    "kind": "tweak",
+    "instruction": "be more sarcastic"
+   }
+  },
+  "be quiet": {
+   "bare": {
+    "kind": "stop"
+   },
+   "vocabulary": {
+    "kind": "stop"
+   }
+  },
+  "be quieter": {
+   "bare": {
+    "kind": "freeform",
+    "text": "be quieter"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": -0.1,
+    "op": "step"
+   }
+  },
+  "become the narrator again": {
+   "bare": {
+    "kind": "freeform",
+    "text": "become the narrator again"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "switch",
+    "name": "Narrator"
+   }
+  },
+  "bring up the api client": {
+   "bare": {
+    "kind": "freeform",
+    "text": "bring up the api client"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "api client"
+   }
+  },
+  "bring up the latest workflow run": {
+   "bare": {
+    "kind": "freeform",
+    "text": "bring up the latest workflow run"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "latest workflow run"
+   }
+  },
+  "bring up the settings": {
+   "bare": {
+    "kind": "freeform",
+    "text": "bring up the settings"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "settings"
+   }
+  },
+  "call me Ada Lovelace": {
+   "bare": {
+    "kind": "freeform",
+    "text": "call me Ada Lovelace"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "Ada Lovelace",
+    "op": "add"
+   }
+  },
+  "call me Sir": {
+   "bare": {
+    "kind": "freeform",
+    "text": "call me Sir"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "Sir",
+    "op": "add"
+   }
+  },
+  "call me back": {
+   "bare": {
+    "kind": "freeform",
+    "text": "call me back"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "call me back"
+   }
+  },
+  "call me boss": {
+   "bare": {
+    "kind": "freeform",
+    "text": "call me boss"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "boss",
+    "op": "add"
+   }
+  },
+  "call me boss from now on": {
+   "bare": {
+    "kind": "freeform",
+    "text": "call me boss from now on"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "boss",
+    "op": "add"
+   }
+  },
+  "call me later": {
+   "bare": {
+    "kind": "freeform",
+    "text": "call me later"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "call me later"
+   }
+  },
+  "call me when the build is done": {
+   "bare": {
+    "kind": "freeform",
+    "text": "call me when the build is done"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "call me when the build is done"
+   }
+  },
+  "can I hear some British female voices please": {
+   "bare": {
+    "kind": "freeform",
+    "text": "can I hear some British female voices please"
+   },
+   "vocabulary": {
+    "kind": "audition",
+    "accent": "british",
+    "gender": "female"
+   }
+  },
+  "cancel": {
+   "bare": {
+    "kind": "dismiss"
+   },
+   "vocabulary": {
+    "kind": "dismiss"
+   }
+  },
+  "catch me up": {
+   "bare": {
+    "kind": "status"
+   },
+   "vocabulary": {
+    "kind": "status"
+   }
+  },
+  "change model to haiku": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "haiku-4-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "haiku-4-5"
+   }
+  },
+  "change model to opus": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "opus-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "opus-5"
+   }
+  },
+  "change your personality to sarcastic": {
+   "bare": {
+    "kind": "freeform",
+    "text": "change your personality to sarcastic"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "change your personality to sarcastic"
+   }
+  },
+  "change your voice to Emma": {
+   "bare": {
+    "kind": "freeform",
+    "text": "change your voice to Emma"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "Emma",
+    "op": "match"
+   }
+  },
+  "clean up branches": {
+   "bare": {
+    "kind": "command",
+    "id": "gitCleanup"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "gitCleanup"
+   }
+  },
+  "code review this": {
+   "bare": {
+    "kind": "command",
+    "id": "prReview",
+    "body": "this"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "prReview",
+    "body": "this"
+   }
+  },
+  "commit": {
+   "bare": {
+    "kind": "freeform",
+    "text": "commit"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "commit"
+   }
+  },
+  "companion: Answer to \"Nova\" from now on? Say yes, press Return, or tap Run.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: Answer to \"Nova\" from now on? Say yes, press Return, or tap Run."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "companion: Answer to \"Nova\" from now on? Say yes, press Return, or tap Run."
+   }
+  },
+  "companion: I cannot think about that myself, so I have typed it into a new agent session for you.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: I cannot think about that myself, so I have typed it into a new agent session for you."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "companion: I cannot think about that myself, so I have typed it into a new agent session for you."
+   }
+  },
+  "companion: I could not start that one — check the agent and skill settings.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: I could not start that one — check the agent and skill settings."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "companion: I could not start that one — check the agent and skill settings."
+   }
+  },
+  "companion: I have typed an ad hoc task in a new session — press Return when you are ready.": {
+   "bare": {
+    "kind": "command",
+    "id": "execAdhoc",
+    "body": "in a new session — press Return when you are ready"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execAdhoc",
+    "body": "in a new session — press Return when you are ready"
+   }
+  },
+  "companion: I have typed release prep — this one I always leave for you to send.": {
+   "bare": {
+    "kind": "command",
+    "id": "releasePrep",
+    "body": "— this one I always leave for you to send"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "releasePrep",
+    "body": "— this one I always leave for you to send"
+   }
+  },
+  "companion: I need an agent CLI for that — want me to open Settings, Companion?": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: I need an agent CLI for that — want me to open Settings, Companion?"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "settings",
+    "page": "companion"
+   }
+  },
+  "companion: Never mind Push — Pull? Say yes, press Return, or tap Run.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: Never mind Push — Pull? Say yes, press Return, or tap Run."
+   },
+   "vocabulary": {
+    "kind": "run",
+    "id": "sync.push"
+   }
+  },
+  "companion: Never mind delete the Narrator profile — Delete the Pirate profile? Say yes, press Return, or tap Run.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: Never mind delete the Narrator profile — Delete the Pirate profile? Say yes, press Return, or tap Run."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "companion: Never mind delete the Narrator profile — Delete the Pirate profile? Say yes, press Return, or tap Run."
+   }
+  },
+  "companion: Never mind let your agent set the mic button to tap to toggle — Answer to \"Nova\" from now on? Say yes, press Return, or tap Run.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: Never mind let your agent set the mic button to tap to toggle — Answer to \"Nova\" from now on? Say yes, press Return, or tap Run."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "companion: Never mind let your agent set the mic button to tap to toggle — Answer to \"Nova\" from now on? Say yes, press Return, or tap Run."
+   }
+  },
+  "companion: That one finished, but it left nothing I could read back.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: That one finished, but it left nothing I could read back."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "companion: That one finished, but it left nothing I could read back."
+   }
+  },
+  "companion: That session ended with an error — the details are in the thread.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: That session ended with an error — the details are in the thread."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "companion: That session ended with an error — the details are in the thread."
+   }
+  },
+  "companion: Toggle Terminal is unavailable — No terminal selected": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: Toggle Terminal is unavailable — No terminal selected"
+   },
+   "vocabulary": {
+    "kind": "run",
+    "id": "terminal.toggle"
+   }
+  },
+  "companion: a swarm is still running — say \"anyway\" to start another.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "companion: a swarm is still running — say \"anyway\" to start another."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "companion: a swarm is still running — say \"anyway\" to start another."
+   }
+  },
+  "confirm": {
+   "bare": {
+    "kind": "freeform",
+    "text": "confirm"
+   },
+   "vocabulary": {
+    "kind": "confirm"
+   }
+  },
+  "conversation mode off": {
+   "bare": {
+    "kind": "freeform",
+    "text": "conversation mode off"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "voiceConversation",
+    "value": false
+   }
+  },
+  "conversation mode on": {
+   "bare": {
+    "kind": "freeform",
+    "text": "conversation mode on"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "voiceConversation",
+    "value": true
+   }
+  },
+  "could you be a touch less loud": {
+   "bare": {
+    "kind": "freeform",
+    "text": "could you be a touch less loud"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "could you be a touch less loud"
+   }
+  },
+  "could you have a look at whatever is next": {
+   "bare": {
+    "kind": "freeform",
+    "text": "could you have a look at whatever is next"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "could you have a look at whatever is next"
+   }
+  },
+  "create a new persona named Butler": {
+   "bare": {
+    "kind": "freeform",
+    "text": "create a new persona named Butler"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "save",
+    "name": "Butler"
+   }
+  },
+  "cut a release": {
+   "bare": {
+    "kind": "command",
+    "id": "releasePrep"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "releasePrep"
+   }
+  },
+  "delete the Narrator profile": {
+   "bare": {
+    "kind": "freeform",
+    "text": "delete the Narrator profile"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "delete",
+    "name": "Narrator"
+   }
+  },
+  "delete the Pirate profile": {
+   "bare": {
+    "kind": "freeform",
+    "text": "delete the Pirate profile"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "delete",
+    "name": "Pirate"
+   }
+  },
+  "delete the narrator profile": {
+   "bare": {
+    "kind": "freeform",
+    "text": "delete the narrator profile"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "delete",
+    "name": "narrator"
+   }
+  },
+  "delete this profile": {
+   "bare": {
+    "kind": "freeform",
+    "text": "delete this profile"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "delete this profile"
+   }
+  },
+  "disable yourself": {
+   "bare": {
+    "kind": "freeform",
+    "text": "disable yourself"
+   },
+   "vocabulary": {
+    "kind": "pageOnlySetting",
+    "key": "companionEnabled"
+   }
+  },
+  "do a one off": {
+   "bare": {
+    "kind": "command",
+    "id": "execAdhoc"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execAdhoc"
+   }
+  },
+  "do something clever": {
+   "bare": {
+    "kind": "freeform",
+    "text": "do something clever"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "do something clever"
+   }
+  },
+  "do the backlog": {
+   "bare": {
+    "kind": "command",
+    "id": "execBacklog"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execBacklog"
+   }
+  },
+  "don't call me boss": {
+   "bare": {
+    "kind": "freeform",
+    "text": "don't call me boss"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "boss",
+    "op": "remove"
+   }
+  },
+  "don't call me sir": {
+   "bare": {
+    "kind": "freeform",
+    "text": "don't call me sir"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "sir",
+    "op": "remove"
+   }
+  },
+  "dry": {
+   "bare": {
+    "kind": "freeform",
+    "text": "dry"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "dry"
+   }
+  },
+  "exit conversation mode": {
+   "bare": {
+    "kind": "freeform",
+    "text": "exit conversation mode"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "voiceConversation",
+    "value": false
+   }
+  },
+  "fetch": {
+   "bare": {
+    "kind": "freeform",
+    "text": "fetch"
+   },
+   "vocabulary": {
+    "kind": "run",
+    "id": "sync.fetch"
+   }
+  },
+  "fillers": {
+   "bare": {
+    "kind": "freeform",
+    "text": "fillers"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "fillers"
+   }
+  },
+  "first": {
+   "bare": {
+    "kind": "freeform",
+    "text": "first"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "first"
+   }
+  },
+  "fix \\\\*\\\\*bold\\\\*\\\\* and snake\\\\_case and \\\\`code\\\\`": {
+   "bare": {
+    "kind": "freeform",
+    "text": "fix \\\\*\\\\*bold\\\\*\\\\* and snake\\\\_case and \\\\`code\\\\`"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "fix \\\\*\\\\*bold\\\\*\\\\* and snake\\\\_case and \\\\`code\\\\`"
+   }
+  },
+  "fix an issue": {
+   "bare": {
+    "kind": "command",
+    "id": "addressIssue"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "addressIssue"
+   }
+  },
+  "forget the profile called Narrator": {
+   "bare": {
+    "kind": "freeform",
+    "text": "forget the profile called Narrator"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "delete",
+    "name": "Narrator"
+   }
+  },
+  "from now on speak like a pirate in every answer you give me": {
+   "bare": {
+    "kind": "freeform",
+    "text": "from now on speak like a pirate in every answer you give me"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "from now on speak like a pirate in every answer you give me"
+   }
+  },
+  "get rid of the Butler profile": {
+   "bare": {
+    "kind": "freeform",
+    "text": "get rid of the Butler profile"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "delete",
+    "name": "Butler"
+   }
+  },
+  "git cleanup": {
+   "bare": {
+    "kind": "command",
+    "id": "gitCleanup"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "gitCleanup"
+   }
+  },
+  "git report": {
+   "bare": {
+    "kind": "command",
+    "id": "gitReport"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "gitReport"
+   }
+  },
+  "go ahead": {
+   "bare": {
+    "kind": "anyway"
+   },
+   "vocabulary": {
+    "kind": "anyway"
+   }
+  },
+  "go back": {
+   "bare": {
+    "kind": "freeform",
+    "text": "go back"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "back"
+   }
+  },
+  "go back to being Pirate Captain": {
+   "bare": {
+    "kind": "freeform",
+    "text": "go back to being Pirate Captain"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "go back to being Pirate Captain"
+   }
+  },
+  "go over to the ekko repo": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "ekko"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "ekko"
+   }
+  },
+  "go to the board": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "board"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "tasks"
+   }
+  },
+  "go to the previous session": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "previous session"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "previous",
+    "about": "session"
+   }
+  },
+  "go to the pull request about the lock screen": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "pull request about the lock screen"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "pull request about the lock screen"
+   }
+  },
+  "graph": {
+   "bare": {
+    "kind": "freeform",
+    "text": "graph"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "graph"
+   }
+  },
+  "hands free on": {
+   "bare": {
+    "kind": "freeform",
+    "text": "hands free on"
+   },
+   "vocabulary": {
+    "kind": "pageOnlySetting",
+    "key": "companionHandsFree"
+   }
+  },
+  "hear me out": {
+   "bare": {
+    "kind": "freeform",
+    "text": "hear me out"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "hear me out"
+   }
+  },
+  "hello there": {
+   "bare": {
+    "kind": "freeform",
+    "text": "hello there"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "hello there"
+   }
+  },
+  "help": {
+   "bare": {
+    "kind": "freeform",
+    "text": "help"
+   },
+   "vocabulary": {
+    "kind": "help"
+   }
+  },
+  "hmm what was the weather": {
+   "bare": {
+    "kind": "freeform",
+    "text": "hmm what was the weather"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "hmm what was the weather"
+   }
+  },
+  "i refined my technique over the years": {
+   "bare": {
+    "kind": "freeform",
+    "text": "i refined my technique over the years"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "i refined my technique over the years"
+   }
+  },
+  "ill call you nova": {
+   "bare": {
+    "kind": "freeform",
+    "text": "ill call you nova"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionNames",
+    "value": "nova",
+    "op": "add"
+   }
+  },
+  "in the last 4 weeks": {
+   "bare": {
+    "kind": "freeform",
+    "text": "in the last 4 weeks"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "in the last 4 weeks"
+   }
+  },
+  "its PR": {
+   "bare": {
+    "kind": "freeform",
+    "text": "its PR"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "related": "pull"
+   }
+  },
+  "jump to issues": {
+   "bare": {
+    "kind": "freeform",
+    "text": "jump to issues"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "tasks"
+   }
+  },
+  "jump to the auth session": {
+   "bare": {
+    "kind": "freeform",
+    "text": "jump to the auth session"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "auth session"
+   }
+  },
+  "keep the current one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "keep the current one"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "keep the current one"
+   }
+  },
+  "kick off an ad-hoc task": {
+   "bare": {
+    "kind": "command",
+    "id": "execAdhoc"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execAdhoc"
+   }
+  },
+  "launch the exec swarm": {
+   "bare": {
+    "kind": "command",
+    "id": "execSwarm"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execSwarm"
+   }
+  },
+  "let me hear British female voices": {
+   "bare": {
+    "kind": "freeform",
+    "text": "let me hear British female voices"
+   },
+   "vocabulary": {
+    "kind": "audition",
+    "accent": "british",
+    "gender": "female"
+   }
+  },
+  "let me hear female voices": {
+   "bare": {
+    "kind": "freeform",
+    "text": "let me hear female voices"
+   },
+   "vocabulary": {
+    "kind": "audition",
+    "gender": "female"
+   }
+  },
+  "let me tell you about me": {
+   "bare": {
+    "kind": "freeform",
+    "text": "let me tell you about me"
+   },
+   "vocabulary": {
+    "kind": "tune",
+    "target": "companionAboutUser"
+   }
+  },
+  "let's brainstorm": {
+   "bare": {
+    "kind": "command",
+    "id": "brainstorm"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "brainstorm"
+   }
+  },
+  "let's hear other men's voices": {
+   "bare": {
+    "kind": "freeform",
+    "text": "let's hear other men's voices"
+   },
+   "vocabulary": {
+    "kind": "audition",
+    "gender": "male"
+   }
+  },
+  "list my profiles": {
+   "bare": {
+    "kind": "freeform",
+    "text": "list my profiles"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "list"
+   }
+  },
+  "listen to everything": {
+   "bare": {
+    "kind": "freeform",
+    "text": "listen to everything"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "voiceConversationTrigger",
+    "value": "always"
+   }
+  },
+  "load profile Pirate Captain": {
+   "bare": {
+    "kind": "freeform",
+    "text": "load profile Pirate Captain"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "switch",
+    "name": "Pirate Captain"
+   }
+  },
+  "lock the screen": {
+   "bare": {
+    "kind": "freeform",
+    "text": "lock the screen"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "lock the screen"
+   }
+  },
+  "louder": {
+   "bare": {
+    "kind": "freeform",
+    "text": "louder"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 0.1,
+    "op": "step"
+   }
+  },
+  "mumble": {
+   "bare": {
+    "kind": "freeform",
+    "text": "mumble"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "mumble"
+   }
+  },
+  "music on": {
+   "bare": {
+    "kind": "music",
+    "on": true
+   },
+   "vocabulary": {
+    "kind": "music",
+    "on": true
+   }
+  },
+  "music please": {
+   "bare": {
+    "kind": "music",
+    "on": true
+   },
+   "vocabulary": {
+    "kind": "music",
+    "on": true
+   }
+  },
+  "mute yourself": {
+   "bare": {
+    "kind": "freeform",
+    "text": "mute yourself"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionSpeakAloud",
+    "value": false
+   }
+  },
+  "my name is Bilo and I work on the desktop app": {
+   "bare": {
+    "kind": "freeform",
+    "text": "my name is Bilo and I work on the desktop app"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "my name is Bilo and I work on the desktop app"
+   }
+  },
+  "my profiles": {
+   "bare": {
+    "kind": "freeform",
+    "text": "my profiles"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "list"
+   }
+  },
+  "nah": {
+   "bare": {
+    "kind": "freeform",
+    "text": "nah"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "nah"
+   }
+  },
+  "never mind": {
+   "bare": {
+    "kind": "dismiss"
+   },
+   "vocabulary": {
+    "kind": "dismiss"
+   }
+  },
+  "new terminal": {
+   "bare": {
+    "kind": "freeform",
+    "text": "new terminal"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "new terminal"
+   }
+  },
+  "next": {
+   "bare": {
+    "kind": "freeform",
+    "text": "next"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "next"
+   }
+  },
+  "next one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "next one"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "next"
+   }
+  },
+  "no": {
+   "bare": {
+    "kind": "dismiss"
+   },
+   "vocabulary": {
+    "kind": "dismiss"
+   }
+  },
+  "no music": {
+   "bare": {
+    "kind": "music",
+    "on": false
+   },
+   "vocabulary": {
+    "kind": "music",
+    "on": false
+   }
+  },
+  "no thanks": {
+   "bare": {
+    "kind": "dismiss"
+   },
+   "vocabulary": {
+    "kind": "dismiss"
+   }
+  },
+  "none": {
+   "bare": {
+    "kind": "freeform",
+    "text": "none"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "none"
+   }
+  },
+  "none of them": {
+   "bare": {
+    "kind": "freeform",
+    "text": "none of them"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "none of them"
+   }
+  },
+  "not a table row at all": {
+   "bare": {
+    "kind": "freeform",
+    "text": "not a table row at all"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "not a table row at all"
+   }
+  },
+  "number five": {
+   "bare": {
+    "kind": "freeform",
+    "text": "number five"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "number five"
+   }
+  },
+  "number one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "number one"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "number one"
+   }
+  },
+  "number three": {
+   "bare": {
+    "kind": "freeform",
+    "text": "number three"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "number three"
+   }
+  },
+  "number two": {
+   "bare": {
+    "kind": "freeform",
+    "text": "number two"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "number two"
+   }
+  },
+  "okay June your self": {
+   "bare": {
+    "kind": "freeform",
+    "text": "okay June your self"
+   },
+   "vocabulary": {
+    "kind": "tune",
+    "target": "companionPersonality"
+   }
+  },
+  "okay, show me voices": {
+   "bare": {
+    "kind": "freeform",
+    "text": "okay, show me voices"
+   },
+   "vocabulary": {
+    "kind": "audition"
+   }
+  },
+  "one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "one"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "one"
+   }
+  },
+  "only listen for your name": {
+   "bare": {
+    "kind": "freeform",
+    "text": "only listen for your name"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "voiceConversationTrigger",
+    "value": "wake"
+   }
+  },
+  "open #812": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open #812"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "#812"
+   }
+  },
+  "open chat 812": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open chat 812"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "chat 812"
+   }
+  },
+  "open chats": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open chats"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "chats"
+   }
+  },
+  "open https://example.com/foo": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open https://example.com/foo"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "url": "https://example.com/foo"
+   }
+  },
+  "open its PR": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open its PR"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "related": "pull"
+   }
+  },
+  "open my chat about auth": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open my chat about auth"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "my chat about auth"
+   }
+  },
+  "open my last chat": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open my last chat"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "my last chat"
+   }
+  },
+  "open settings, companion": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open settings, companion"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "settings",
+    "page": "companion"
+   }
+  },
+  "open the commit for this PR": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the commit for this PR"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "related": "commit",
+    "about": "pull"
+   }
+  },
+  "open the commit graph": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the commit graph"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "graph"
+   }
+  },
+  "open the database": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the database"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "open the database"
+   }
+  },
+  "open the dragon model": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the dragon model"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "dragon model"
+   }
+  },
+  "open the graph": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the graph"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "graph"
+   }
+  },
+  "open the latest chats": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the latest chats"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "latest chats"
+   }
+  },
+  "open the next chapter": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the next chapter"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "open the next chapter"
+   }
+  },
+  "open the next chat": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the next chat"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "next",
+    "about": "chat"
+   }
+  },
+  "open the note about onboarding": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the note about onboarding"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "note about onboarding"
+   }
+  },
+  "open the pod bay doors": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open the pod bay doors"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "open the pod bay doors"
+   }
+  },
+  "open this chat": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open this chat"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "about": "chat"
+   }
+  },
+  "open this commit's PR": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open this commit's PR"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "related": "pull",
+    "about": "commit"
+   }
+  },
+  "open this one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "open this one"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this"
+   }
+  },
+  "personality: speak like a pirate": {
+   "bare": {
+    "kind": "freeform",
+    "text": "personality: speak like a pirate"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "personality: speak like a pirate"
+   }
+  },
+  "pick my custom agent Ship It": {
+   "bare": {
+    "kind": "freeform",
+    "text": "pick my custom agent Ship It"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "pick my custom agent Ship It"
+   }
+  },
+  "play me some American male voices": {
+   "bare": {
+    "kind": "freeform",
+    "text": "play me some American male voices"
+   },
+   "vocabulary": {
+    "kind": "audition",
+    "accent": "american",
+    "gender": "male"
+   }
+  },
+  "play some music": {
+   "bare": {
+    "kind": "music",
+    "on": true
+   },
+   "vocabulary": {
+    "kind": "music",
+    "on": true
+   }
+  },
+  "play them again": {
+   "bare": {
+    "kind": "freeform",
+    "text": "play them again"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "play them again"
+   }
+  },
+  "please brain storm something": {
+   "bare": {
+    "kind": "command",
+    "id": "brainstorm",
+    "body": "something"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "brainstorm",
+    "body": "something"
+   }
+  },
+  "please go back": {
+   "bare": {
+    "kind": "freeform",
+    "text": "please go back"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "back"
+   }
+  },
+  "please save yourself as Butler": {
+   "bare": {
+    "kind": "freeform",
+    "text": "please save yourself as Butler"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "save",
+    "name": "Butler"
+   }
+  },
+  "please speak out loud again": {
+   "bare": {
+    "kind": "freeform",
+    "text": "please speak out loud again"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionSpeakAloud",
+    "value": true
+   }
+  },
+  "please switch to Ship It": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "Ship It"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "Ship It"
+   }
+  },
+  "pr feedback": {
+   "bare": {
+    "kind": "command",
+    "id": "prFeedback"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "prFeedback"
+   }
+  },
+  "pr review please": {
+   "bare": {
+    "kind": "command",
+    "id": "prReview",
+    "body": "please"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "prReview",
+    "body": "please"
+   }
+  },
+  "prep a release": {
+   "bare": {
+    "kind": "command",
+    "id": "releasePrep"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "releasePrep"
+   }
+  },
+  "prepare a release": {
+   "bare": {
+    "kind": "command",
+    "id": "releasePrep"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "releasePrep"
+   }
+  },
+  "previous commit": {
+   "bare": {
+    "kind": "freeform",
+    "text": "previous commit"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "previous",
+    "about": "commit"
+   }
+  },
+  "pull": {
+   "bare": {
+    "kind": "freeform",
+    "text": "pull"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "pull"
+   }
+  },
+  "pull up my last chat": {
+   "bare": {
+    "kind": "freeform",
+    "text": "pull up my last chat"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "my last chat"
+   }
+  },
+  "push": {
+   "bare": {
+    "kind": "freeform",
+    "text": "push"
+   },
+   "vocabulary": {
+    "kind": "run",
+    "id": "sync.push"
+   }
+  },
+  "push to talk": {
+   "bare": {
+    "kind": "freeform",
+    "text": "push to talk"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionMicMode",
+    "value": "push"
+   }
+  },
+  "put some music on": {
+   "bare": {
+    "kind": "music",
+    "on": true
+   },
+   "vocabulary": {
+    "kind": "music",
+    "on": true
+   }
+  },
+  "quieter": {
+   "bare": {
+    "kind": "freeform",
+    "text": "quieter"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": -0.1,
+    "op": "step"
+   }
+  },
+  "read me my saved personas": {
+   "bare": {
+    "kind": "freeform",
+    "text": "read me my saved personas"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "list"
+   }
+  },
+  "reads %j as a dismissal": {
+   "bare": {
+    "kind": "freeform",
+    "text": "reads %j as a dismissal"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "reads %j as a dismissal"
+   }
+  },
+  "refine phase 79": {
+   "bare": {
+    "kind": "command",
+    "id": "refine",
+    "body": "phase 79"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "refine",
+    "body": "phase 79"
+   }
+  },
+  "refine your personality": {
+   "bare": {
+    "kind": "command",
+    "id": "refine",
+    "body": "your personality"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "refine",
+    "body": "your personality"
+   }
+  },
+  "refresh": {
+   "bare": {
+    "kind": "freeform",
+    "text": "refresh"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "refresh"
+   }
+  },
+  "release prep": {
+   "bare": {
+    "kind": "command",
+    "id": "releasePrep"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "releasePrep"
+   }
+  },
+  "release the hounds": {
+   "bare": {
+    "kind": "freeform",
+    "text": "release the hounds"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "release the hounds"
+   }
+  },
+  "remember that I like short answers": {
+   "bare": {
+    "kind": "freeform",
+    "text": "remember that I like short answers"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "remember that I like short answers"
+   }
+  },
+  "remove my pirate captain persona": {
+   "bare": {
+    "kind": "freeform",
+    "text": "remove my pirate captain persona"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "delete",
+    "name": "pirate captain"
+   }
+  },
+  "repeat": {
+   "bare": {
+    "kind": "repeat"
+   },
+   "vocabulary": {
+    "kind": "repeat"
+   }
+  },
+  "review the pr": {
+   "bare": {
+    "kind": "command",
+    "id": "prReview"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "prReview"
+   }
+  },
+  "run an ad hoc task on the parser anyway": {
+   "bare": {
+    "kind": "command",
+    "id": "execAdhoc",
+    "body": "the parser",
+    "override": true
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execAdhoc",
+    "body": "the parser",
+    "override": true
+   }
+  },
+  "run an adhoc task": {
+   "bare": {
+    "kind": "command",
+    "id": "execAdhoc"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execAdhoc"
+   }
+  },
+  "run the next ad hoc task": {
+   "bare": {
+    "kind": "command",
+    "id": "execAdhoc"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execAdhoc"
+   }
+  },
+  "run the next task": {
+   "bare": {
+    "kind": "command",
+    "id": "execBacklog"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execBacklog"
+   }
+  },
+  "save a profile called Butler": {
+   "bare": {
+    "kind": "freeform",
+    "text": "save a profile called Butler"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "save",
+    "name": "Butler"
+   }
+  },
+  "save how you sound as Butler profile": {
+   "bare": {
+    "kind": "freeform",
+    "text": "save how you sound as Butler profile"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "save",
+    "name": "Butler"
+   }
+  },
+  "save this as Narrator": {
+   "bare": {
+    "kind": "freeform",
+    "text": "save this as Narrator"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "save",
+    "name": "Narrator"
+   }
+  },
+  "save this as a new profile called Butler": {
+   "bare": {
+    "kind": "freeform",
+    "text": "save this as a new profile called Butler"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "save",
+    "name": "Butler"
+   }
+  },
+  "save this as narrator": {
+   "bare": {
+    "kind": "freeform",
+    "text": "save this as narrator"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "save",
+    "name": "narrator"
+   }
+  },
+  "save this as the thing we talked about yesterday": {
+   "bare": {
+    "kind": "freeform",
+    "text": "save this as the thing we talked about yesterday"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "save this as the thing we talked about yesterday"
+   }
+  },
+  "save your current voice as \"Night Owl\"": {
+   "bare": {
+    "kind": "freeform",
+    "text": "save your current voice as \"Night Owl\""
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "save",
+    "name": "Night Owl"
+   }
+  },
+  "say that again": {
+   "bare": {
+    "kind": "repeat"
+   },
+   "vocabulary": {
+    "kind": "repeat"
+   }
+  },
+  "session-1": {
+   "bare": {
+    "kind": "freeform",
+    "text": "session-1"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "session-1"
+   }
+  },
+  "set about me to I work on the parser": {
+   "bare": {
+    "kind": "freeform",
+    "text": "set about me to I work on the parser"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "set about me to I work on the parser"
+   }
+  },
+  "set agent to gemini": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "agy",
+    "modelId": null
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "agy",
+    "modelId": null
+   }
+  },
+  "set agent to ship it": {
+   "bare": {
+    "kind": "freeform",
+    "text": "set agent to ship it"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "set agent to ship it"
+   }
+  },
+  "set model to sonnet 5.5": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "sonnet-5-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "sonnet-5-5"
+   }
+  },
+  "set the volume to 30 percent": {
+   "bare": {
+    "kind": "freeform",
+    "text": "set the volume to 30 percent"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 0.3
+   }
+  },
+  "set your personality to grumpy pirate": {
+   "bare": {
+    "kind": "freeform",
+    "text": "set your personality to grumpy pirate"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "set your personality to grumpy pirate"
+   }
+  },
+  "seven": {
+   "bare": {
+    "kind": "freeform",
+    "text": "seven"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "seven"
+   }
+  },
+  "show me issue #212": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me issue #212"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "tasks",
+    "issue": 212
+   }
+  },
+  "show me issue 212": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me issue 212"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "tasks",
+    "issue": 212
+   }
+  },
+  "show me its commit": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me its commit"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "related": "commit"
+   }
+  },
+  "show me my most recent chat": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me my most recent chat"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "my most recent chat"
+   }
+  },
+  "show me sessions": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me sessions"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "show me sessions"
+   }
+  },
+  "show me the conversation": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me the conversation"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "chats"
+   }
+  },
+  "show me the latest commit": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me the latest commit"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "latest commit"
+   }
+  },
+  "show me the next commit": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me the next commit"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "next",
+    "about": "commit"
+   }
+  },
+  "show me the profiles": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me the profiles"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "list"
+   }
+  },
+  "show me the run for this commit": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me the run for this commit"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "related": "ciRun",
+    "about": "commit"
+   }
+  },
+  "show me this": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show me this"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this"
+   }
+  },
+  "show the commit about the lock screen": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show the commit about the lock screen"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "commit about the lock screen"
+   }
+  },
+  "show this commit": {
+   "bare": {
+    "kind": "freeform",
+    "text": "show this commit"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "about": "commit"
+   }
+  },
+  "sitrep": {
+   "bare": {
+    "kind": "status"
+   },
+   "vocabulary": {
+    "kind": "status"
+   }
+  },
+  "some other ones": {
+   "bare": {
+    "kind": "freeform",
+    "text": "some other ones"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "some other ones"
+   }
+  },
+  "speak out loud": {
+   "bare": {
+    "kind": "freeform",
+    "text": "speak out loud"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionSpeakAloud",
+    "value": true
+   }
+  },
+  "start a swarm": {
+   "bare": {
+    "kind": "command",
+    "id": "execSwarm"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execSwarm"
+   }
+  },
+  "start a swarm anyway": {
+   "bare": {
+    "kind": "command",
+    "id": "execSwarm",
+    "override": true
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execSwarm",
+    "override": true
+   }
+  },
+  "start an ad hoc task": {
+   "bare": {
+    "kind": "command",
+    "id": "execAdhoc"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execAdhoc"
+   }
+  },
+  "start an ad hoc task anyway": {
+   "bare": {
+    "kind": "command",
+    "id": "execAdhoc",
+    "override": true
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execAdhoc",
+    "override": true
+   }
+  },
+  "start an ad hoc task to fix the flaky spec": {
+   "bare": {
+    "kind": "command",
+    "id": "execAdhoc",
+    "body": "fix the flaky spec"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execAdhoc",
+    "body": "fix the flaky spec"
+   }
+  },
+  "start talking again": {
+   "bare": {
+    "kind": "freeform",
+    "text": "start talking again"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionSpeakAloud",
+    "value": true
+   }
+  },
+  "start the next phase": {
+   "bare": {
+    "kind": "command",
+    "id": "execBacklog"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execBacklog"
+   }
+  },
+  "status": {
+   "bare": {
+    "kind": "status"
+   },
+   "vocabulary": {
+    "kind": "status"
+   }
+  },
+  "status of the build": {
+   "bare": {
+    "kind": "freeform",
+    "text": "status of the build"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "status of the build"
+   }
+  },
+  "stop": {
+   "bare": {
+    "kind": "stop"
+   },
+   "vocabulary": {
+    "kind": "stop"
+   }
+  },
+  "stop answering to Nova": {
+   "bare": {
+    "kind": "freeform",
+    "text": "stop answering to Nova"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionNames",
+    "value": "Nova",
+    "op": "remove"
+   }
+  },
+  "stop calling me boss": {
+   "bare": {
+    "kind": "freeform",
+    "text": "stop calling me boss"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "boss",
+    "op": "remove"
+   }
+  },
+  "stop calling me captain": {
+   "bare": {
+    "kind": "freeform",
+    "text": "stop calling me captain"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionHonorifics",
+    "value": "captain",
+    "op": "remove"
+   }
+  },
+  "stop offering music": {
+   "bare": {
+    "kind": "music",
+    "on": false
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionMusicOffer",
+    "value": false
+   }
+  },
+  "stop talking out loud": {
+   "bare": {
+    "kind": "freeform",
+    "text": "stop talking out loud"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionSpeakAloud",
+    "value": false
+   }
+  },
+  "stop the music": {
+   "bare": {
+    "kind": "music",
+    "on": false
+   },
+   "vocabulary": {
+    "kind": "music",
+    "on": false
+   }
+  },
+  "stop the swarm": {
+   "bare": {
+    "kind": "freeform",
+    "text": "stop the swarm"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "stop the swarm"
+   }
+  },
+  "swarm": {
+   "bare": {
+    "kind": "command",
+    "id": "execSwarm"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "execSwarm"
+   }
+  },
+  "switch": {
+   "bare": {
+    "kind": "switchRepo"
+   },
+   "vocabulary": {
+    "kind": "switchRepo"
+   }
+  },
+  "switch over to the Reviewer agent": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "Reviewer agent"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "reviewer"
+   }
+  },
+  "switch primary agent to claude code": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": null
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": null
+   }
+  },
+  "switch primary agent to unknown-agent-xyz": {
+   "bare": {
+    "kind": "freeform",
+    "text": "switch primary agent to unknown-agent-xyz"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "switch primary agent to unknown-agent-xyz"
+   }
+  },
+  "switch to Bella": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "Bella"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "Bella",
+    "op": "match"
+   }
+  },
+  "switch to Narrator": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "Narrator"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "switch",
+    "name": "Narrator"
+   }
+  },
+  "switch to OpenAI whisper": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "OpenAI whisper"
+   },
+   "vocabulary": {
+    "kind": "pageOnlySetting",
+    "key": "companionSttProvider"
+   }
+  },
+  "switch to bilo-mono": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "bilo-mono"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "bilo-mono"
+   }
+  },
+  "switch to claude": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": null
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": null
+   }
+  },
+  "switch to claude haiku": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "haiku-4-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "haiku-4-5"
+   }
+  },
+  "switch to claude opus": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "opus-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "opus-5"
+   }
+  },
+  "switch to claude opus 5": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "opus-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "opus-5"
+   }
+  },
+  "switch to claude sonnet 5.5": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "sonnet-5-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "sonnet-5-5"
+   }
+  },
+  "switch to claude with opus": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "opus-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "opus-5"
+   }
+  },
+  "switch to claude with sonnet 5.5": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "sonnet-5-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "sonnet-5-5"
+   }
+  },
+  "switch to codex": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "codex",
+    "modelId": null
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "codex",
+    "modelId": null
+   }
+  },
+  "switch to graph": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "graph"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "graph"
+   }
+  },
+  "switch to isa bella": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "isa bella"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "isa bella",
+    "op": "match"
+   }
+  },
+  "switch to jabberwocky": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "jabberwocky"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "jabberwocky"
+   }
+  },
+  "switch to narrator": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "narrator"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "switch",
+    "name": "Narrator"
+   }
+  },
+  "switch to nonesuch": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "nonesuch"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "nonesuch"
+   }
+  },
+  "switch to nowhere in particular": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "nowhere in particular"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "nowhere in particular"
+   }
+  },
+  "switch to push to talk": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "push to talk"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionMicMode",
+    "value": "push"
+   }
+  },
+  "switch to reviewer": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "reviewer"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "reviewer"
+   }
+  },
+  "switch to the Butler profile": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "Butler profile"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "switch",
+    "name": "Butler"
+   }
+  },
+  "switch to the database": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "database"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "database"
+   }
+  },
+  "switch to the graph": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "graph"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "graph"
+   }
+  },
+  "switch to the narrator persona": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "narrator persona"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "switch",
+    "name": "Narrator"
+   }
+  },
+  "switch to the other repo": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "other"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "other"
+   }
+  },
+  "switch to web speech": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "web speech"
+   },
+   "vocabulary": {
+    "kind": "pageOnlySetting",
+    "key": "companionSttEngine"
+   }
+  },
+  "switch to x": {
+   "bare": {
+    "kind": "switchRepo",
+    "name": "x"
+   },
+   "vocabulary": {
+    "kind": "switchRepo",
+    "name": "x"
+   }
+  },
+  "take me back": {
+   "bare": {
+    "kind": "freeform",
+    "text": "take me back"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "back"
+   }
+  },
+  "take me to PR 812": {
+   "bare": {
+    "kind": "freeform",
+    "text": "take me to PR 812"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "query": "PR 812"
+   }
+  },
+  "take me to chats": {
+   "bare": {
+    "kind": "freeform",
+    "text": "take me to chats"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "chats"
+   }
+  },
+  "take me to its run": {
+   "bare": {
+    "kind": "freeform",
+    "text": "take me to its run"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "related": "ciRun"
+   }
+  },
+  "take me to the graph": {
+   "bare": {
+    "kind": "freeform",
+    "text": "take me to the graph"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "view": "graph"
+   }
+  },
+  "talk less": {
+   "bare": {
+    "kind": "freeform",
+    "text": "talk less"
+   },
+   "vocabulary": {
+    "kind": "tweak",
+    "instruction": "talk less"
+   }
+  },
+  "talk like the pirate captain": {
+   "bare": {
+    "kind": "freeform",
+    "text": "talk like the pirate captain"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "talk like the pirate captain"
+   }
+  },
+  "that one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "that one"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "that one"
+   }
+  },
+  "that's the one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "that's the one"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "that's the one"
+   }
+  },
+  "the PR for this commit": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the PR for this commit"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "this",
+    "related": "pull",
+    "about": "commit"
+   }
+  },
+  "the backlog is a diary, not a plan": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the backlog is a diary, not a plan"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "the backlog is a diary, not a plan"
+   }
+  },
+  "the first one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the first one"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "the first one"
+   }
+  },
+  "the last one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the last one"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "the last one"
+   }
+  },
+  "the local voice": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the local voice"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "the local voice"
+   }
+  },
+  "the next one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the next one"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "next"
+   }
+  },
+  "the order of what it calls you": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the order of what it calls you"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "the order of what it calls you"
+   }
+  },
+  "the personality": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the personality"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "the personality"
+   }
+  },
+  "the previous one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the previous one"
+   },
+   "vocabulary": {
+    "kind": "navigate",
+    "reference": "previous"
+   }
+  },
+  "the second": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the second"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "the second"
+   }
+  },
+  "the system voice": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the system voice"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "the system voice"
+   }
+  },
+  "the third one": {
+   "bare": {
+    "kind": "freeform",
+    "text": "the third one"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "the third one"
+   }
+  },
+  "this": {
+   "bare": {
+    "kind": "freeform",
+    "text": "this"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "this"
+   }
+  },
+  "this codebase is a swarm": {
+   "bare": {
+    "kind": "freeform",
+    "text": "this codebase is a swarm"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "this codebase is a swarm"
+   }
+  },
+  "toggle the mic": {
+   "bare": {
+    "kind": "freeform",
+    "text": "toggle the mic"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionMicMode",
+    "value": "toggle"
+   }
+  },
+  "toggle the terminal": {
+   "bare": {
+    "kind": "freeform",
+    "text": "toggle the terminal"
+   },
+   "vocabulary": {
+    "kind": "run",
+    "id": "terminal.toggle"
+   }
+  },
+  "triage": {
+   "bare": {
+    "kind": "command",
+    "id": "triage"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "triage"
+   }
+  },
+  "triage the board": {
+   "bare": {
+    "kind": "command",
+    "id": "triage"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "triage"
+   }
+  },
+  "triage the issues": {
+   "bare": {
+    "kind": "command",
+    "id": "addressIssue"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "addressIssue"
+   }
+  },
+  "try Bella's voice": {
+   "bare": {
+    "kind": "freeform",
+    "text": "try Bella's voice"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "Bella",
+    "op": "match"
+   }
+  },
+  "try a different voice": {
+   "bare": {
+    "kind": "freeform",
+    "text": "try a different voice"
+   },
+   "vocabulary": {
+    "kind": "audition"
+   }
+  },
+  "try some voices": {
+   "bare": {
+    "kind": "freeform",
+    "text": "try some voices"
+   },
+   "vocabulary": {
+    "kind": "audition"
+   }
+  },
+  "try the build again": {
+   "bare": {
+    "kind": "freeform",
+    "text": "try the build again"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "try the build again"
+   }
+  },
+  "try voice Bella": {
+   "bare": {
+    "kind": "freeform",
+    "text": "try voice Bella"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "Bella",
+    "op": "match"
+   }
+  },
+  "tune yourself": {
+   "bare": {
+    "kind": "freeform",
+    "text": "tune yourself"
+   },
+   "vocabulary": {
+    "kind": "tune",
+    "target": "companionPersonality"
+   }
+  },
+  "turn elevator music off": {
+   "bare": {
+    "kind": "music",
+    "on": false
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionMusicOffer",
+    "value": false
+   }
+  },
+  "turn elevator music on": {
+   "bare": {
+    "kind": "music",
+    "on": true
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionMusicOffer",
+    "value": true
+   }
+  },
+  "turn it down": {
+   "bare": {
+    "kind": "freeform",
+    "text": "turn it down"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": -0.1,
+    "op": "step"
+   }
+  },
+  "turn off conversation mode": {
+   "bare": {
+    "kind": "freeform",
+    "text": "turn off conversation mode"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "voiceConversation",
+    "value": false
+   }
+  },
+  "turn on hands-free": {
+   "bare": {
+    "kind": "freeform",
+    "text": "turn on hands-free"
+   },
+   "vocabulary": {
+    "kind": "pageOnlySetting",
+    "key": "companionHandsFree"
+   }
+  },
+  "turn on the elevator music": {
+   "bare": {
+    "kind": "music",
+    "on": true
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionMusicOffer",
+    "value": true
+   }
+  },
+  "turn the volume up": {
+   "bare": {
+    "kind": "freeform",
+    "text": "turn the volume up"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 0.1,
+    "op": "step"
+   }
+  },
+  "turn yourself off": {
+   "bare": {
+    "kind": "freeform",
+    "text": "turn yourself off"
+   },
+   "vocabulary": {
+    "kind": "pageOnlySetting",
+    "key": "companionEnabled"
+   }
+  },
+  "two": {
+   "bare": {
+    "kind": "freeform",
+    "text": "two"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "two"
+   }
+  },
+  "undo that": {
+   "bare": {
+    "kind": "freeform",
+    "text": "undo that"
+   },
+   "vocabulary": {
+    "kind": "undoSetting"
+   }
+  },
+  "update what you know about me": {
+   "bare": {
+    "kind": "freeform",
+    "text": "update what you know about me"
+   },
+   "vocabulary": {
+    "kind": "tune",
+    "target": "companionAboutUser"
+   }
+  },
+  "use Bella's voice": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use Bella's voice"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "Bella",
+    "op": "match"
+   }
+  },
+  "use OpenAI": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "codex",
+    "modelId": null
+   },
+   "vocabulary": {
+    "kind": "pageOnlySetting",
+    "key": "companionSttProvider"
+   }
+  },
+  "use Reviewer": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use Reviewer"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "reviewer"
+   }
+  },
+  "use a british voice": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use a british voice"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "use a british voice"
+   }
+  },
+  "use antigravity": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "agy",
+    "modelId": null
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "agy",
+    "modelId": null
+   }
+  },
+  "use claude sonnet 5.5": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "sonnet-5-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "sonnet-5-5"
+   }
+  },
+  "use claude with model haiku": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "haiku-4-5"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "claude",
+    "modelId": "haiku-4-5"
+   }
+  },
+  "use codex": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "codex",
+    "modelId": null
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "codex",
+    "modelId": null
+   }
+  },
+  "use codex with gpt-5-mini": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "codex",
+    "modelId": "gpt-5-mini"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "codex",
+    "modelId": "gpt-5-mini"
+   }
+  },
+  "use deepgram": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use deepgram"
+   },
+   "vocabulary": {
+    "kind": "pageOnlySetting",
+    "key": "companionSttProvider"
+   }
+  },
+  "use imaginary-agent-abc": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use imaginary-agent-abc"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "use imaginary-agent-abc"
+   }
+  },
+  "use model gpt-5-mini": {
+   "bare": {
+    "kind": "switchAgent",
+    "agentId": "codex",
+    "modelId": "gpt-5-mini"
+   },
+   "vocabulary": {
+    "kind": "switchAgent",
+    "agentId": "codex",
+    "modelId": "gpt-5-mini"
+   }
+  },
+  "use tap to toggle": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use tap to toggle"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionMicMode",
+    "value": "toggle"
+   }
+  },
+  "use the British Emma voice": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use the British Emma voice"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "British Emma",
+    "op": "match"
+   }
+  },
+  "use the Butler profile": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use the Butler profile"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "switch",
+    "name": "Butler"
+   }
+  },
+  "use the Narrator profile": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use the Narrator profile"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "switch",
+    "name": "Narrator"
+   }
+  },
+  "use the browser speech recognition": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use the browser speech recognition"
+   },
+   "vocabulary": {
+    "kind": "pageOnlySetting",
+    "key": "companionSttEngine"
+   }
+  },
+  "use the default voice": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use the default voice"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": null
+   }
+  },
+  "use the system voice Samantha": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use the system voice Samantha"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.system",
+    "value": "Samantha",
+    "op": "match"
+   }
+  },
+  "use the system voice Zork": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use the system voice Zork"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.system",
+    "value": "Zork",
+    "op": "match"
+   }
+  },
+  "use voice Bella": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use voice Bella"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "Bella",
+    "op": "match"
+   }
+  },
+  "use voice Samantha": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use voice Samantha"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.system",
+    "value": "Samantha",
+    "op": "match"
+   }
+  },
+  "use voice bela.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "use voice bela."
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVoices.local",
+    "value": "bela",
+    "op": "match"
+   }
+  },
+  "v0.3.1.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "v0.3.1."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "v0.3.1."
+   }
+  },
+  "voice audition": {
+   "bare": {
+    "kind": "freeform",
+    "text": "voice audition"
+   },
+   "vocabulary": {
+    "kind": "audition"
+   }
+  },
+  "volume 50": {
+   "bare": {
+    "kind": "freeform",
+    "text": "volume 50"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 0.5
+   }
+  },
+  "volume a hundred": {
+   "bare": {
+    "kind": "freeform",
+    "text": "volume a hundred"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 1
+   }
+  },
+  "volume max": {
+   "bare": {
+    "kind": "freeform",
+    "text": "volume max"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 1
+   }
+  },
+  "volume seventy five percent": {
+   "bare": {
+    "kind": "freeform",
+    "text": "volume seventy five percent"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionVolume",
+    "value": 0.75
+   }
+  },
+  "what can you do": {
+   "bare": {
+    "kind": "freeform",
+    "text": "what can you do"
+   },
+   "vocabulary": {
+    "kind": "help"
+   }
+  },
+  "what did I miss": {
+   "bare": {
+    "kind": "status"
+   },
+   "vocabulary": {
+    "kind": "status"
+   }
+  },
+  "what did i do this week": {
+   "bare": {
+    "kind": "command",
+    "id": "gitReport",
+    "body": "this week"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "gitReport",
+    "body": "this week"
+   }
+  },
+  "what does refine mean": {
+   "bare": {
+    "kind": "freeform",
+    "text": "what does refine mean"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "what does refine mean"
+   }
+  },
+  "what even is a rebase": {
+   "bare": {
+    "kind": "freeform",
+    "text": "what even is a rebase"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "what even is a rebase"
+   }
+  },
+  "what is going on quietly": {
+   "bare": {
+    "kind": "freeform",
+    "text": "what is going on quietly"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "what is going on quietly"
+   }
+  },
+  "what it calls you": {
+   "bare": {
+    "kind": "freeform",
+    "text": "what it calls you"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "what it calls you"
+   }
+  },
+  "what profiles do I have?": {
+   "bare": {
+    "kind": "freeform",
+    "text": "what profiles do I have?"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "list"
+   }
+  },
+  "what's open": {
+   "bare": {
+    "kind": "command",
+    "id": "triage"
+   },
+   "vocabulary": {
+    "kind": "command",
+    "id": "triage"
+   }
+  },
+  "where are we?": {
+   "bare": {
+    "kind": "status"
+   },
+   "vocabulary": {
+    "kind": "status"
+   }
+  },
+  "which personas have I saved": {
+   "bare": {
+    "kind": "freeform",
+    "text": "which personas have I saved"
+   },
+   "vocabulary": {
+    "kind": "profile",
+    "op": "list"
+   }
+  },
+  "wip: half a thing.": {
+   "bare": {
+    "kind": "freeform",
+    "text": "wip: half a thing."
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "wip: half a thing."
+   }
+  },
+  "write this down as your personality: be blunt": {
+   "bare": {
+    "kind": "freeform",
+    "text": "write this down as your personality: be blunt"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "write this down as your personality: be blunt"
+   }
+  },
+  "yes": {
+   "bare": {
+    "kind": "freeform",
+    "text": "yes"
+   },
+   "vocabulary": {
+    "kind": "confirm"
+   }
+  },
+  "yes please, music": {
+   "bare": {
+    "kind": "music",
+    "on": true
+   },
+   "vocabulary": {
+    "kind": "music",
+    "on": true
+   }
+  },
+  "your name is Jarvis": {
+   "bare": {
+    "kind": "freeform",
+    "text": "your name is Jarvis"
+   },
+   "vocabulary": {
+    "kind": "setting",
+    "key": "companionNames",
+    "value": "Jarvis",
+    "op": "add"
+   }
+  },
+  "your personality is be terse and never apologise": {
+   "bare": {
+    "kind": "freeform",
+    "text": "your personality is be terse and never apologise"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "your personality is be terse and never apologise"
+   }
+  },
+  "| Phase | Status | Refined | Done | Progress | % | 🔄 WIP | ◻ TODO |": {
+   "bare": {
+    "kind": "freeform",
+    "text": "| Phase | Status | Refined | Done | Progress | % | 🔄 WIP | ◻ TODO |"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "| Phase | Status | Refined | Done | Progress | % | 🔄 WIP | ◻ TODO |"
+   }
+  },
+  "| [74 · Media caches](phases/phase-74-x.md) | 🔄 WIP | x1 | 68/70 | `██████████` | 97% | — | E |": {
+   "bare": {
+    "kind": "freeform",
+    "text": "| [74 · Media caches](phases/phase-74-x.md) | 🔄 WIP | x1 | 68/70 | `██████████` | 97% | — | E |"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "| [74 · Media caches](phases/phase-74-x.md) | 🔄 WIP | x1 | 68/70 | `██████████` | 97% | — | E |"
+   }
+  },
+  "| [75 · What blocks what](phases/phase-75-x.md) | ✅ DONE | x1 | 99/106 | `█████████░` | 93% | — | — |": {
+   "bare": {
+    "kind": "freeform",
+    "text": "| [75 · What blocks what](phases/phase-75-x.md) | ✅ DONE | x1 | 99/106 | `█████████░` | 93% | — | — |"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "| [75 · What blocks what](phases/phase-75-x.md) | ✅ DONE | x1 | 99/106 | `█████████░` | 93% | — | — |"
+   }
+  },
+  "| [78 · Whose hands](phases/phase-78-x.md) | ◻ TODO | — | 0/32 | `░░░░░░░░░░` | 0% | — | A B |": {
+   "bare": {
+    "kind": "freeform",
+    "text": "| [78 · Whose hands](phases/phase-78-x.md) | ◻ TODO | — | 0/32 | `░░░░░░░░░░` | 0% | — | A B |"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "| [78 · Whose hands](phases/phase-78-x.md) | ◻ TODO | — | 0/32 | `░░░░░░░░░░` | 0% | — | A B |"
+   }
+  },
+  "| [79 · The companion that answers back](phases/phase-79-x.md) | 🔄 WIP | — | 0/67 | `░░░░░░░░░░` | 0% | A B | C D |": {
+   "bare": {
+    "kind": "freeform",
+    "text": "| [79 · The companion that answers back](phases/phase-79-x.md) | 🔄 WIP | — | 0/67 | `░░░░░░░░░░` | 0% | A B | C D |"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "| [79 · The companion that answers back](phases/phase-79-x.md) | 🔄 WIP | — | 0/67 | `░░░░░░░░░░` | 0% | A B | C D |"
+   }
+  },
+  "| too | few | cells |": {
+   "bare": {
+    "kind": "freeform",
+    "text": "| too | few | cells |"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "| too | few | cells |"
+   }
+  },
+  "|-------|--------|---------|------|----------|---|--------|--------|": {
+   "bare": {
+    "kind": "freeform",
+    "text": "|-------|--------|---------|------|----------|---|--------|--------|"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "|-------|--------|---------|------|----------|---|--------|--------|"
+   }
+  },
+  "✳ Thinking… \\x1b[90m(3s)\\x1b[0m\\r✶ Thinking… \\x1b[90m(4s)\\x1b[0m": {
+   "bare": {
+    "kind": "freeform",
+    "text": "✳ Thinking… \\x1b[90m(3s)\\x1b[0m\\r✶ Thinking… \\x1b[90m(4s)\\x1b[0m"
+   },
+   "vocabulary": {
+    "kind": "freeform",
+    "text": "✳ Thinking… \\x1b[90m(3s)\\x1b[0m\\r✶ Thinking… \\x1b[90m(4s)\\x1b[0m"
+   }
+  }
+ }
+}
