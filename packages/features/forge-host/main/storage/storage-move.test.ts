@@ -15,7 +15,6 @@ afterEach(async () => {
   if (base) await rm(base, { recursive: true, force: true });
 });
 
-const GB = 1024 ** 3;
 /** Every path is on one disk here; the target's `df` says there is room. */
 const sameDisk: StorageStat = async () => ({ dev: 1 });
 const execWithRoom = (freeKb = 100 * 1024 * 1024) =>

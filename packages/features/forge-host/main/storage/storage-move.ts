@@ -205,6 +205,8 @@ export function createStorageMover(deps: StorageMoveDeps) {
         copied.set(e.rel, e);
       } else {
         await mkdir(dirname(dest), { recursive: true, mode: 0o700 });
+        // A re-copy replaces the file: git's packs are read-only (0444), so writing over one would fail.
+        if (prev) await rm(dest, { force: true });
         copied.set(e.rel, { ...e, sha256: await copyFile(join(from, e.rel), dest, e.mode, e.mtimeMs) });
       }
     }
