@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import { GID_FLIP_H, GID_FLIP_V, transformGid } from './game-level-stamp';
-import { WANG_GID_MASK, autotile, readWangSets, type WangCell } from './game-level-wang';
+import { transformGid } from './game-level-stamp';
+import { autotile, readWangSets, type WangCell } from './game-level-wang';
 
 /**
  * Tile writes for agents (Phase 143 Theme J). The `tiles` level op carries resolved gids (flip bits included); the
@@ -171,5 +171,3 @@ export function changedTileCells(level: TileLevel, layerTarget: TileLayerTarget,
   if (typeof found === 'string') return [...cells];
   return cells.filter((c) => !inBounds(level, c) || ((found.layer.data[c.y * level.width + c.x] ?? 0) >>> 0) !== c.gid);
 }
-
-export { GID_FLIP_H, GID_FLIP_V, WANG_GID_MASK };
