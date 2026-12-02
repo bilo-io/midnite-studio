@@ -4,15 +4,17 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { checkA11y, formatViolations } from '../a11y-rules';
 import { createEditState } from '../level-edit-model';
 import { blankLevel3d } from '../test-helpers';
 import Level3dView from './level-3d-view';
 import { useLevelViewStore } from './level-view-store';
 
-const scene = vi.hoisted(() => ({ props: null as Record<string, any> | null }));
-vi.mock('@react-three/fiber', () => ({ Canvas: ({ children }: { children?: React.ReactNode }) => <><canvas data-testid="gl" />{children}</> }));
+type SceneProps = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the stub reads whatever the view hands the scene
+const scene = vi.hoisted(() => ({ props: null as Record<string, any> | null })); // eslint-disable-line @typescript-eslint/no-explicit-any
+vi.mock('@react-three/fiber', () => ({ Canvas: ({ children }: { children?: React.ReactNode }) => <><canvas data-testid="gl" aria-label="3D scene" />{children}</> }));
 vi.mock('./level-scene', () => ({
-  LevelScene: (p: Record<string, any>) => {
+  LevelScene: (p: SceneProps) => {
     scene.props = p;
     // A camera straight above the level, looking down: the pointer's ray hits the ground under the cursor's x.
     p.ray.current = (x: number) => ({ origin: [x / 10, 10, 0], dir: [0, -1, 0] });
@@ -148,6 +150,12 @@ describe('Level3dView review layers (Phase 145 Themes C, D, E, F)', () => {
   it('F the ruler comes back as a readout in the scene', () => {
     mount({ tool: 'measure', ruler: { from: { x: 0, y: 0 }, to: { x: 128, y: 0 }, fromH: 0, toH: 3 } });
     expect(scene.props?.review.ruler.label).toBe('5 m (4 m flat) · 4 tiles · 0°');
+  });
+
+  it('G the 3D view with its minimap, a measure tool and the review layers passes the structural a11y rules', () => {
+    mount({ tool: 'measure', ruler: { from: { x: 0, y: 0 }, to: { x: 64, y: 0 } }, review: { diff: [{ kind: 'moved', id: 1, label: 'crate', x: 64, y: 64, from: { x: 32, y: 32 } }], pins: [{ id: 'p', at: { x: 0, y: 0 }, resolved: false }] } });
+    expect(screen.getByLabelText(/Minimap/)).toBeTruthy();
+    expect(formatViolations(checkA11y())).toBe('');
   });
 
   it('F the minimap is not a tool surface: pressing it with a drawing tool does not start a gesture', () => {

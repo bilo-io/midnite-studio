@@ -519,7 +519,7 @@ describe('LevelEditor, Floorplan | 3D switch (Phase 136 Theme E)', () => {
     expect(view.dataset.tool).toBe('volume');
     expect(screen.getByRole('radio', { name: 'Volume' }).getAttribute('aria-checked')).toBe('true');
     const labels = Array.from(screen.getByRole('radiogroup', { name: 'Tool' }).querySelectorAll('[role=radio]')).map((r) => r.getAttribute('aria-label'));
-    expect(labels).toEqual(['Select / Move', 'Place', 'Volume', 'Spawn zone', 'Path', 'Rotate', 'Scatter']);
+    expect(labels).toEqual(['Select / Move', 'Place', 'Volume', 'Spawn zone', 'Path', 'Rotate', 'Measure', 'Scatter']);
     expect(useLevelViewStore.getState().modeByGame).toEqual({ g1: '3d' });
   });
 

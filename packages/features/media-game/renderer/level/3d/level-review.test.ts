@@ -135,8 +135,8 @@ describe('cameraFootprint (E)', () => {
 
   it('is cut at the reach when the camera sees past the horizon', () => {
     const quad = cameraFootprint({ ...CAMERA_ORBIT_FOR_TEST, pitch: 0.1 }, 1.6, 0, 500);
-    const eye = [CAMERA_ORBIT_FOR_TEST.target[0], CAMERA_ORBIT_FOR_TEST.target[2]];
-    for (const p of quad.slice(0, 2)) expect(Math.hypot(p[0] - eye[0], p[1] - eye[1])).toBeLessThanOrEqual(500 + CAMERA_ORBIT_FOR_TEST.span * 4);
+    const eye = [CAMERA_ORBIT_FOR_TEST.target[0]!, CAMERA_ORBIT_FOR_TEST.target[2]!];
+    for (const p of quad.slice(0, 2)) expect(Math.hypot(p[0] - eye[0]!, p[1] - eye[1]!)).toBeLessThanOrEqual(500 + CAMERA_ORBIT_FOR_TEST.span * 4);
     expect(quad.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))).toBe(true);
   });
 
