@@ -195,7 +195,7 @@ export function LevelCanvas({
   const motionReduced = prefersReducedMotion();
   useEffect(() => {
     // Reduced motion: every animated tile stays on its first frame, and no animation frame is requested.
-    if (anims.size === 0 || motionReduced) {
+    if (anims.size === 0 || motionReduced || plan) {
       setAnimClock((c) => (c.t === 0 && c.sig === '' ? c : { t: 0, sig: '' }));
       return undefined;
     }
@@ -209,7 +209,7 @@ export function LevelCanvas({
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [anims, motionReduced]);
+  }, [anims, motionReduced, plan]);
   const { map: tilesetImages, loaded } = useTilesetImages(images);
   const [size, setSize] = useState({ width: 640, height: 400 });
   /** What the first fit frames: the map, or for a plan its real bounds (a level may sit at negative pixels). */
