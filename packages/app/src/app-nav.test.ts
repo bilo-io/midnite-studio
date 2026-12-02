@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { ALL_NAV_ITEMS } from './app';
-import { isNavViewVisible } from './components/nav-visibility';
+import { effectiveNavVisibility, isNavViewVisible } from './components/nav-visibility';
 import { VIEW_COMPONENT } from './components/view-registry';
+import { useUiStore } from './store/ui-store';
 
 describe('rail nav order', () => {
   it('places Chats directly above Sessions, and Knowledge directly under Sessions', () => {
@@ -45,7 +46,9 @@ describe('rail nav order', () => {
   ] as const)('the %s rail row reaches the %s view', (label, view) => {
     const item = ALL_NAV_ITEMS.find((i) => i.label === label);
     expect(item?.view).toBe(view);
-    expect(isNavViewVisible({}, view)).toBe(true);
+    // The store's own default, through the same filter the rail applies (no feature switched off).
+    const railVisibility = effectiveNavVisibility(useUiStore.getState().navVisibility, []);
+    expect(isNavViewVisible(railVisibility, view)).toBe(true);
     expect(VIEW_COMPONENT[view].Component).toBeTruthy();
   });
 });
