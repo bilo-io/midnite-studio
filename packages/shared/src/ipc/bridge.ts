@@ -1088,6 +1088,16 @@ export type MidniteStudioBridge = {
   };
 
   /**
+   * Prompt templates (Phase 110 Theme A): a repository's `.midnite/prompts/` and the app-wide
+   * user library. Saves and deletes answer the `GitOpResult` envelope and never throw.
+   */
+  prompts: {
+    list: (req?: In<typeof S.PromptsListRequest>) => Promise<z.infer<typeof S.PromptsListResponse>>;
+    save: (req: In<typeof S.PromptsSaveRequest>) => Promise<z.infer<typeof S.PromptsSaveResponse>>;
+    delete: (req: In<typeof S.PromptsDeleteRequest>) => Promise<z.infer<typeof S.PromptsDeleteResponse>>;
+  };
+
+  /**
    * The embedded browser engine (Phase 32) — one `WebContentsView` per tab,
    * owned by main's `browser-service.ts`. Chrome state (nav, title, favicon,
    * loading) arrives on the single `onEvent` push rather than per-kind

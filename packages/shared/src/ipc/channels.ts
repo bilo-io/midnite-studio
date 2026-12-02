@@ -658,6 +658,16 @@ export const CHANNELS = {
    */
   notesCapture: 'mstudio:notes:capture',
 
+  // --- prompts (Phase 110 Theme A) ------------------------------------------
+  // Prompt templates: a repository's `.midnite/prompts/<id>.json` and the app-wide
+  // user library. The directory is created on the first save, never on a read.
+  /** Every template in the user library, plus the repository's when a `repoId` is given. */
+  promptsList: 'mstudio:prompts:list',
+  /** Write one template to a scope; main stamps `createdAt`/`updatedAt`. */
+  promptsSave: 'mstudio:prompts:save',
+  /** Remove one template from a scope. */
+  promptsDelete: 'mstudio:prompts:delete',
+
   // --- browser (Phase 32) ---------------------------------------------------
   // A `WebContentsView` per tab, owned by `browser-service.ts`. Chrome state
   // (nav, title, favicon, loading) pushes over the single `browserEvent`

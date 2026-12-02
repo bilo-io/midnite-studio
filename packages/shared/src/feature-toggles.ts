@@ -405,6 +405,8 @@ export const ALWAYS_ON_FEATURE_PACKAGES = {
   terminal: 'Terminal is always on: every agent, session and the companion run in it.',
   'forge-host': 'The git engine behind the graph and the forge; Accounts and the git client need it.',
   'mcp-tools': "The midnite MCP server's trust, approvals and audit, which every agent's tool calls go through.",
+  // Phase 110 Theme A: storage and IPC only. Theme D's Prompt Lab view moves it onto a toggle.
+  prompts: 'Prompt template storage only, with no view yet: nothing to switch off until the Prompt Lab lands.',
 } as const satisfies Record<string, string>;
 
 export function isFeatureToggleId(value: unknown): value is FeatureToggleId {

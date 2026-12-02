@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { CHANNELS, schemas } from './ipc';
+
 import {
   checkPromptTemplateVariables,
   parsePromptTemplate,
@@ -140,5 +142,36 @@ describe('template-level checks', () => {
       user: 'Tone: warm\n\n\n!',
       missing: [],
     });
+  });
+});
+
+describe('prompts IPC contract', () => {
+  it('namespaces the three channels under mstudio:prompts:', () => {
+    expect([CHANNELS.promptsList, CHANNELS.promptsSave, CHANNELS.promptsDelete]).toEqual([
+      'mstudio:prompts:list',
+      'mstudio:prompts:save',
+      'mstudio:prompts:delete',
+    ]);
+  });
+
+  it('lists with no payload, or for one repository', () => {
+    expect(schemas.PromptsListRequest.safeParse(undefined).success).toBe(true);
+    expect(schemas.PromptsListRequest.safeParse({ repoId: 'r1' }).success).toBe(true);
+    expect(schemas.PromptsListRequest.safeParse({ repoId: '' }).success).toBe(false);
+  });
+
+  it('needs a repoId for a repo-scoped save or delete, not a user-scoped one', () => {
+    expect(schemas.PromptsSaveRequest.safeParse({ scope: 'repo', template: minimal }).success).toBe(false);
+    expect(schemas.PromptsSaveRequest.safeParse({ scope: 'repo', repoId: 'r1', template: minimal }).success).toBe(true);
+    expect(schemas.PromptsSaveRequest.safeParse({ scope: 'user', template: minimal }).success).toBe(true);
+    expect(schemas.PromptsDeleteRequest.safeParse({ scope: 'repo', id: 'x' }).success).toBe(false);
+    expect(schemas.PromptsDeleteRequest.safeParse({ scope: 'user', id: '../x' }).success).toBe(false);
+    expect(schemas.PromptsDeleteRequest.safeParse({ scope: 'user', id: 'x' }).success).toBe(true);
+  });
+
+  it('answers a save with the GitOpResult envelope', () => {
+    expect(schemas.PromptsSaveResponse.safeParse({ ok: false, kind: 'error', message: 'disk full' }).success).toBe(true);
+    const entry = { scope: 'user', file: 'review-diff.json', template: minimal };
+    expect(schemas.PromptsSaveResponse.safeParse({ ok: true, value: entry }).success).toBe(true);
   });
 });

@@ -542,6 +542,13 @@ import {
 } from '../workflow';
 import { WorkflowTemplateSchema } from '../workflow-templates/types';
 import { PLACEMENT_APP_IDS } from '../domain/placement';
+import {
+  PromptTemplateEntrySchema,
+  PromptTemplateIdSchema,
+  PromptTemplateProblemSchema,
+  PromptTemplateSchema,
+  PromptTemplateScopeSchema,
+} from '../prompts';
 import { SECRET_KEYS } from '../domain/secrets';
 
 /**
@@ -2331,6 +2338,34 @@ export const NotesCaptureResponse = z.object({
   target: NotesCaptureTargetSchema,
   noteId: z.string().optional(),
 });
+
+// --- prompts (Phase 110 Theme A) --------------------------------------------
+
+/** The user library always; the repository's `.midnite/prompts/` too when `repoId` names one. */
+export const PromptsListRequest = z.object({ repoId: z.string().min(1).optional() }).optional();
+export const PromptsListResponse = z.object({
+  templates: z.array(PromptTemplateEntrySchema),
+  /** Files that could not be read, so one bad file never hides the rest. */
+  problems: z.array(PromptTemplateProblemSchema),
+});
+
+/** A repo-scoped request must name the repository; a user-scoped one need not. */
+const needsRepoId = <T extends z.ZodObject<{ scope: typeof PromptTemplateScopeSchema; repoId: z.ZodOptional<z.ZodString> }>>(schema: T) =>
+  schema.refine((req) => req.scope !== 'repo' || req.repoId !== undefined, {
+    message: 'a repo-scoped prompt request needs a repoId',
+    path: ['repoId'],
+  });
+
+export const PromptsSaveRequest = needsRepoId(
+  z.object({ scope: PromptTemplateScopeSchema, repoId: z.string().min(1).optional(), template: PromptTemplateSchema }),
+);
+/** The stored entry, as written (timestamps stamped). */
+export const PromptsSaveResponse = GitOpResultOf(PromptTemplateEntrySchema);
+
+export const PromptsDeleteRequest = needsRepoId(
+  z.object({ scope: PromptTemplateScopeSchema, repoId: z.string().min(1).optional(), id: PromptTemplateIdSchema }),
+);
+export const PromptsDeleteResponse = GitOpResultSchema;
 
 /**
  * The roster, plus what main could learn about it on this machine.
