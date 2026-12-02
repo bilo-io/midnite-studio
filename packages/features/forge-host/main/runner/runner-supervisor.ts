@@ -15,6 +15,7 @@ import { createForgejoAdminApi, type ForgejoAdminApi } from './forgejo-admin-api
 import {
   defaultRunnerRoot,
   RUNNER_CONTAINER_NAME,
+  RUNNER_LABELS,
   RUNNER_NAME,
   runnerForgeUrl,
   runnerRegistrationFile,
@@ -184,7 +185,9 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     set('starting');
     const rt = runtimeFor(kind, options.exec);
     runtime = rt;
-    if ((await rt.state(RUNNER_CONTAINER_NAME)) === 'running') {
+    // Up only counts when the whole sandbox is up: a runner left running by a pre-sandbox build is rebuilt.
+    const up = await Promise.all(SANDBOX_CONTAINERS.map((n) => rt.state(n)));
+    if (up.every((s) => s === 'running')) {
       set('running');
       return ok();
     }
@@ -242,12 +245,16 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     const allowlist = egressPolicyNormalize(chosen.allowlist ?? SANDBOX_DEFAULT_EGRESS_ALLOWLIST);
     if (!allowlist.ok) return fail(`The egress allowlist has an invalid host: ${allowlist.invalid}`);
     const forge = new URL(forgeUrl);
+    // The URL parser keeps IPv6 brackets; Squid's dstdomain wants a name, which the runner URL always is.
+    if (!/^[a-z0-9.-]+$/i.test(forge.hostname)) return fail(`The forge host cannot be allowlisted: ${forge.hostname}`);
     const forgePort = Number(forge.port || (forge.protocol === 'https:' ? 443 : 80));
     for (const g of sandboxGuarantees(rt.kind)) log(`forge-host: sandbox ${g.id}: ${g.status} (${g.note})`);
 
     await writeText(sandboxSquidConfigFile(root), sandboxSquidConfig({ allowlist: allowlist.hosts, forgeHost: forge.hostname, forgePort }));
-    await writeText(sandboxRunnerConfigFile(root), sandboxRunnerConfig(caps));
+    await writeText(sandboxRunnerConfigFile(root), sandboxRunnerConfig(caps, RUNNER_LABELS));
     await ensureDir(sandboxCertsDir(root));
+    // A client cert left by the last start would pass the readiness poll before the new executor is up.
+    await removeFile(sandboxClientCertFile(root));
 
     const network = await rt.ensureNetwork(SANDBOX_NETWORK, { internal: true });
     if (!network.ok) return fail(network.kind === 'error' ? network.message : 'network create failed');
@@ -270,20 +277,24 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       }
     }
     for (let i = 0; i < EXECUTOR_READY_POLLS; i++) {
-      if (await fileExists(sandboxClientCertFile(root))) return ok();
+      if (await fileExists(sandboxClientCertFile(root))) {
+        const info = await rt.exec(SANDBOX_EXECUTOR_NAME, ['docker', 'info']);
+        if (info.ok && info.exitCode === 0) return ok();
+      }
       await sleep(EXECUTOR_READY_INTERVAL_MS);
     }
     return fail('The job executor did not write its TLS certificates in time.');
   }
 
-  /** Stops every sandbox container that exists, runner first. */
+  /** Stops every sandbox container that exists, runner first; one failure does not leave the others running. */
   async function stopAll(rt: ContainerRuntime): Promise<GitOpResult> {
+    const failed: string[] = [];
     for (const name of SANDBOX_CONTAINERS) {
       if ((await rt.state(name)) === 'absent') continue;
       const stopped = await rt.stop(name);
-      if (!stopped.ok) return stopped;
+      if (!stopped.ok) failed.push(stopped.kind === 'error' ? stopped.message : `stop ${name} failed`);
     }
-    return ok();
+    return failed.length === 0 ? ok() : failure(failed.join('; '));
   }
 
   async function doStop(): Promise<GitOpResult> {

@@ -30,7 +30,7 @@ const runner = runnerRunSpec({ image: runnerImage, root, forgeUrl: 'http://host.
 const executor = sandboxExecutorSpec({ image: imageReference(FORGE_IMAGES.executor), runnerRoot: root, caps: SANDBOX_DEFAULT_CAPS });
 const proxy = sandboxProxySpec({ image: imageReference(FORGE_IMAGES.egressProxy), runnerRoot: root });
 const all: ContainerSpec[] = [runner, executor, proxy];
-const config = sandboxRunnerConfig(SANDBOX_DEFAULT_CAPS);
+const config = sandboxRunnerConfig(SANDBOX_DEFAULT_CAPS, RUNNER_LABELS);
 
 describe('sandbox: the emitted run specs', () => {
   it('every spec is valid and digest-pinned, and publishes no port', () => {
@@ -85,12 +85,15 @@ describe('sandbox: the runner config.yaml', () => {
     expect(config).toContain('  capacity: 1');
     expect(config).toContain('--cpus=2 --memory=4096m --pids-limit=4096 --cap-drop=ALL --security-opt=no-new-privileges');
   });
+  it('sets the pinned labels in the config, so they win over an older registration', () => {
+    for (const label of RUNNER_LABELS) expect(config).toContain(`    - "${label}"`);
+  });
   it('hands jobs the proxy and no credential', () => {
     expect(config).toContain('    HTTPS_PROXY: "http://midnite-runner-egress:3128"');
     expect(config).not.toMatch(/TOKEN|SECRET|PASSWORD|KEY/i);
   });
   it('honours other caps', () => {
-    expect(sandboxRunnerConfig({ ...SANDBOX_DEFAULT_CAPS, timeoutMinutes: 1, cpus: 1 })).toMatch(/timeout: 1m[\s\S]*--cpus=1 /);
+    expect(sandboxRunnerConfig({ ...SANDBOX_DEFAULT_CAPS, timeoutMinutes: 1, cpus: 1 }, RUNNER_LABELS)).toMatch(/timeout: 1m[\s\S]*--cpus=1 /);
   });
 });
 
@@ -101,8 +104,13 @@ describe('sandbox: egress policy', () => {
     expect(access.at(-1)).toBe('http_access deny all');
     expect(access).toContain('http_access allow sandbox_forge sandbox_forge_port');
     expect(access).toContain('http_access deny CONNECT !sandbox_tls_port');
-    expect(conf).toContain('acl sandbox_allowed dstdomain registry.npmjs.org .pypi.org');
+    expect(conf).toContain('acl sandbox_allowed dstdomain -n registry.npmjs.org .pypi.org');
+    expect(conf).toContain('acl sandbox_forge dstdomain -n host.docker.internal');
     expect(conf).toContain('acl sandbox_forge_port port 3939');
+  });
+  it('refuses a forge host or port that could inject config', () => {
+    expect(() => sandboxSquidConfig({ allowlist: [], forgeHost: 'x\nhttp_access allow all', forgePort: 3939 })).toThrow();
+    expect(() => sandboxSquidConfig({ allowlist: [], forgeHost: 'host.docker.internal', forgePort: 0 })).toThrow();
   });
   it('an empty allowlist still parses and denies everything but the forge', () => {
     const conf = sandboxSquidConfig({ allowlist: [], forgeHost: 'host.docker.internal', forgePort: 3939 });

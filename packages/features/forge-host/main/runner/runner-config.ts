@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import type { ContainerSpec } from '../container/container-runtime';
 import { RUNNER_CA_FILE } from '../expose/local-trust';
+import { RUNNER_CONTAINER_NAME_SANDBOX } from './runner-names';
 import {
   SANDBOX_EXECUTOR_NAME,
   SANDBOX_EXECUTOR_PORT,
@@ -23,7 +24,7 @@ import {
  * `ContainerSpec.ports` holds trivially.
  */
 
-export const RUNNER_CONTAINER_NAME = 'midnite-forgejo-runner';
+export const RUNNER_CONTAINER_NAME = RUNNER_CONTAINER_NAME_SANDBOX;
 export const RUNNER_NAME = 'midnite-local';
 /** The runner's persistent state (its `.runner` registration file) inside the container. */
 export const RUNNER_DATA_DIR = '/data';

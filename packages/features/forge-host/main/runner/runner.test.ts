@@ -138,6 +138,13 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
   if (over.token !== false) vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, 'ADMIN');
   const rt = fakeRuntime();
   const files = new Set<string>([sandboxClientCertFile('/runner'), ...(over.registered ? ['/runner/.runner'] : [])]);
+  // The executor writes its client certificate when it starts (unless a test says it never does).
+  let executorWritesCerts = true;
+  const run = rt.rt.run;
+  rt.rt.run = async (s) => {
+    if (s.name === 'midnite-runner-executor' && executorWritesCerts) files.add(sandboxClientCertFile('/runner'));
+    return run(s);
+  };
   const written = new Map<string, string>();
   const api = {
     registrationToken: vi.fn(async () => ({ ok: true as const, value: 'REG' })),
@@ -163,7 +170,7 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     root: '/runner',
     image,
   });
-  return { sup, rt, api, files, written, setForge: (f: ForgejoStatus) => (forge = f) };
+  return { sup, rt, api, files, written, noCerts: () => (executorWritesCerts = false), setForge: (f: ForgejoStatus) => (forge = f) };
 }
 
 describe('runner supervisor', () => {
@@ -214,8 +221,21 @@ describe('runner supervisor', () => {
       'run midnite-runner-executor',
       `run ${RUNNER_CONTAINER_NAME}`,
     ]);
-    expect(written.get('/runner/egress/squid.conf')).toContain('acl sandbox_forge dstdomain host.docker.internal');
+    expect(written.get('/runner/egress/squid.conf')).toContain('acl sandbox_forge dstdomain -n host.docker.internal');
     expect(written.get('/runner/config.yaml')).toContain('docker_host: "-"');
+  });
+  it('rebuilds a runner left running outside the sandbox, and leaves a whole sandbox alone', async () => {
+    const old = setup();
+    await old.rt.rt.run({ name: RUNNER_CONTAINER_NAME } as ContainerSpec); // a pre-sandbox runner still up
+    expect((await old.sup.start()).ok).toBe(true);
+    expect(old.rt.calls).toContain('run midnite-runner-executor');
+    expect(old.rt.calls).toContain(`remove ${RUNNER_CONTAINER_NAME}`);
+
+    const whole = setup();
+    for (const n of [RUNNER_CONTAINER_NAME, 'midnite-runner-executor', 'midnite-runner-egress']) await whole.rt.rt.run({ name: n } as ContainerSpec);
+    const before = whole.rt.calls.length;
+    expect((await whole.sup.start()).ok).toBe(true);
+    expect(whole.rt.calls.slice(before)).toEqual([]);
   });
   it('stops the whole sandbox with the forge', async () => {
     const { sup, rt } = setup();
@@ -232,9 +252,9 @@ describe('runner supervisor', () => {
     expect((await sup.start()).ok).toBe(false);
     expect(rt.calls.some((c) => c.startsWith('run'))).toBe(false);
   });
-  it('fails when the executor never writes its certificates', async () => {
-    const { sup, rt, files } = setup();
-    files.delete(sandboxClientCertFile('/runner'));
+  it('fails when the executor never writes its certificates (a stale one from the last start does not count)', async () => {
+    const { sup, rt, noCerts } = setup();
+    noCerts();
     expect((await sup.start()).ok).toBe(false);
     expect(rt.calls).not.toContain(`run ${RUNNER_CONTAINER_NAME}`);
   });
