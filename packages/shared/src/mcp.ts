@@ -74,6 +74,10 @@ import {
   GameTilesWriteOutputSchema,
   GameLevelEnvironmentInputSchema,
   GameLevelEnvironmentOutputSchema,
+  GameEntityTypesInputSchema,
+  GameEntityTypesOutputSchema,
+  GameEntityTypesSetInputSchema,
+  GameEntityTypesSetOutputSchema,
   GameTerrainHeightInputSchema,
   GameTerrainHeightOutputSchema,
   GameEntityAddInputSchema,
@@ -384,6 +388,8 @@ type McpToolEntry = {
     | 'game_tiles_fill'
     | 'game_tiles_autotile'
     | 'game_level_environment'
+    | 'game_entity_types'
+    | 'game_entity_types_set'
     | 'game_terrain_height'
     | 'terrain_list'
     | 'terrain_open'
@@ -1484,6 +1490,24 @@ export const MCP_TOOLS = {
       'Reads a scene\'s weather, clock, sky, sun, fog and post look, or sets them with `set` (`null` clears one) as one undoable change — reading works with the edit switch off, setting is refused unless it is on.',
     input: GameLevelEnvironmentInputSchema,
     output: GameLevelEnvironmentOutputSchema,
+    readOnly: false,
+  },
+  game_entity_types: {
+    id: 'game_entity_types',
+    title: 'List entity types',
+    description:
+      'Lists a game\'s typed entity schemas, each with `source` default or manifest, so objects get the right fields — reads with the edit switch off.',
+    input: GameEntityTypesInputSchema,
+    output: GameEntityTypesOutputSchema,
+    readOnly: true,
+  },
+  game_entity_types_set: {
+    id: 'game_entity_types_set',
+    title: 'Set entity types',
+    description:
+      'Adds, replaces or removes (`remove`) the game\'s own entity types by `type` in one atomic manifest write — refused unless the edit switch is on.',
+    input: GameEntityTypesSetInputSchema,
+    output: GameEntityTypesSetOutputSchema,
     readOnly: false,
   },
   game_doctor_fix: {

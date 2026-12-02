@@ -81,6 +81,10 @@ function setup(
   const baseSet = async (_g?: string, _s?: string, _l?: unknown) => ({ ok: true as const, value: { sha: 'abc123' } });
   const emitted: Array<[string, unknown]> = [];
   const manifestSet = vi.fn(async () => ({ ok: true as const }));
+  const manifestUpdate = vi.fn(async (_g: string, change: (current: Record<string, unknown>) => Record<string, unknown> | string) => {
+    const next = change({ ...(opts.manifest ?? {}) });
+    return typeof next === 'string' ? { ok: false as const, kind: 'error' as const, message: next } : { ok: true as const };
+  });
   const tools = createGameMcpTools({
     service: {
       resolve: async (target) => (target === GAME.gameId || target === GAME.path ? GAME : null),
@@ -123,6 +127,7 @@ function setup(
       create: async () => ({ ok: true as const, value: { path: '/games/new', gameId: 'gnew' } }),
       manifestGet: async () => ({ manifest: (opts.manifest ?? { kitVersion: '0.1.0', vendored: { phaser: '3.80.1' }, assets: [] }) as never, issues: [] }),
       manifestSet,
+      manifestUpdate,
       run: async () => ({ ok: true as const, value: { runId: 'r1' } }),
       stop: () => ({ ok: true as const }),
       reload: () => ({ ok: true as const }),
@@ -135,7 +140,7 @@ function setup(
     playtests: opts.playtests,
   });
   setGameTools(tools);
-  return { emitted, manifestSet };
+  return { emitted, manifestSet, manifestUpdate };
 }
 
 const entry = (seq: number, level: GameLogEntry['level'] = 'log'): GameLogEntry => ({ seq, at: seq, level, text: `line ${seq}` });
@@ -231,7 +236,7 @@ describe('game_* over the global MCP dispatcher', () => {
 
   it('refuses every write tool with the named reason while the switch is off, touching nothing', async () => {
     const wc = fakeWebContents();
-    const { manifestSet, emitted } = setup(wc);
+    const { manifestSet, manifestUpdate, emitted } = setup(wc);
     for (const [tool, input] of [
       ['game_create', { name: 'X', engine: 'phaser', perspective: 'top-down' }],
       ['game_open', { game: 'gabc' }],
@@ -257,12 +262,14 @@ describe('game_* over the global MCP dispatcher', () => {
       ['game_tiles_fill', { game: 'gabc', scene: 'level', layer: 'ground', at: { x: 0, y: 0 }, tile: 1 }],
       ['game_tiles_autotile', { game: 'gabc', scene: 'level', layer: 'ground', wangset: 'w', color: 'c', cells: [{ x: 0, y: 0 }] }],
       ['game_level_environment', { game: 'gabc', scene: 'level', set: { timeOfDay: 18 } }],
+      ['game_entity_types_set', { game: 'gabc', types: [{ type: 'door', fields: [] }] }],
       ['game_level_pins', { game: 'gabc', scene: 'level', add: [{ x: 1, y: 2, text: 'look here' }] }],
       ['game_level_scatter', { game: 'gabc', scene: 'level', area: { cx: 50, cy: 50, radius: 40 }, options: { sources: [{ kind: 'type', type: 'crate' }], radius: 40, density: 1, spacing: 8, seed: 1 } }],
     ] as const) {
       expect(await dispatchMcpCall(tool, input), tool).toEqual({ ok: false, kind: 'refused', message: GAMES_OFF_MESSAGE });
     }
     expect(manifestSet).not.toHaveBeenCalled();
+    expect(manifestUpdate).not.toHaveBeenCalled();
     expect(emitted).toEqual([]);
     expect(wc.sent).toEqual([]);
   });
@@ -287,6 +294,16 @@ describe('game_* over the global MCP dispatcher', () => {
     setup(fakeWebContents(), { levels: { get } });
     expect(await dispatchMcpCall('game_level_environment', { game: 'gabc', scene: 'level' })).toMatchObject({ ok: true, value: { environment: { timeOfDay: 18, weather: 'auto' }, source: 'file' } });
     expect(await dispatchMcpCall('game_level_environment', { game: 'gabc', scene: 'level', set: { timeOfDay: 6 } })).toEqual({ ok: false, kind: 'refused', message: GAMES_OFF_MESSAGE });
+  });
+
+  it('H3: game_entity_types reads with the switch off; game_entity_types_set refuses off and commits once on', async () => {
+    const { manifestUpdate } = setup(fakeWebContents(), { manifest: { kitVersion: '0.1.0', assets: [], entityTypes: [] } });
+    expect(await dispatchMcpCall('game_entity_types', { game: 'gabc' })).toMatchObject({ ok: true, value: { gameId: 'gabc', types: expect.arrayContaining([expect.objectContaining({ type: 'spawn', source: 'default' })]) } });
+    expect(await dispatchMcpCall('game_entity_types_set', { game: 'gabc', types: [{ type: 'door', fields: [] }] })).toEqual({ ok: false, kind: 'refused', message: GAMES_OFF_MESSAGE });
+    expect(manifestUpdate).not.toHaveBeenCalled();
+    setMcpAllowGamesState(true);
+    expect(await dispatchMcpCall('game_entity_types_set', { game: 'gabc', types: [{ type: 'door', fields: [] }] })).toMatchObject({ ok: true, value: { added: ['door'], declared: ['door'] } });
+    expect(manifestUpdate).toHaveBeenCalledTimes(1);
   });
 
   it('runs, reloads and stops with the switch on, and opens through the window event', async () => {
