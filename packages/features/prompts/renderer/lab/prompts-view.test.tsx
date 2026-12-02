@@ -220,4 +220,36 @@ describe('PromptsView', () => {
     fireEvent.click(within(nav).getByText('Review'));
     expect(await screen.findByDisplayValue('code')).toBeTruthy();
   });
+  it('compares models on the assembled prompt and saves a bookmarked output with the template', async () => {
+    const runner = vi.fn(async (_t: unknown, _p: string, { onEvent }: { onEvent: (e: { kind: 'delta'; text: string }) => void }) => {
+      onEvent({ kind: 'delta', text: 'Looks fine.' });
+      return { status: 'done' as const };
+    });
+    renderLab({
+      comparison: {
+        useTargets: () => [{ id: 'ollama:llama3', label: 'llama3', engine: 'ollama', agentProfileId: null, model: 'llama3', kind: 'ollama', hosted: false, available: true }],
+        runner,
+      },
+    });
+    fireEvent.change(await screen.findByLabelText('Value of focus'), { target: { value: 'naming' } });
+    await waitFor(async () => expect(await userText()).toBe('Focus on naming.'));
+    fireEvent.click(screen.getByRole('button', { name: /Compare models/ }));
+    fireEvent.click(screen.getByLabelText(/llama3/));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Run on 1 model' }) as HTMLButtonElement).disabled).toBe(false));
+    expect(runner).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Run on 1 model' }));
+    await waitFor(() => expect(screen.getByText('Done')).toBeTruthy());
+    expect(runner.mock.calls[0]?.[1]).toBe('You review code.\n\nFocus on naming.');
+    fireEvent.click(screen.getByRole('button', { name: 'Bookmark as preferred' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0]?.[0].template.history).toEqual([expect.objectContaining({ engine: 'ollama', model: 'llama3', output: 'Looks fine.' })]);
+  });
+
+  it('offers no Compare action when the host has no comparison lane', async () => {
+    renderLab();
+    await screen.findByDisplayValue('Review');
+    expect(screen.queryByRole('button', { name: /Compare models/ })).toBeNull();
+  });
 });

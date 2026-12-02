@@ -6,7 +6,7 @@ import { useToastStore } from '@midnite/studio-frame';
 
 import { keys } from '../services/queries';
 import { appQueryClient } from '../services/query-client';
-import { STUDIO_PROMPTS_HOST } from './prompts-host';
+import { comparisonTargets, STUDIO_PROMPTS_HOST } from './prompts-host';
 
 const mocks = vi.hoisted(() => ({ start: vi.fn(), handoff: vi.fn() }));
 
@@ -49,5 +49,29 @@ describe('STUDIO_PROMPTS_HOST', () => {
     const counts = await client!.count('hello world');
     expect(counts.cl100k).toBeGreaterThan(0);
     client!.dispose();
+  });
+
+  it('lists one comparison target per Ollama model and one per agent, marking hosted ones', () => {
+    const icon = () => null;
+    const targets = comparisonTargets([
+      { id: 'claude', label: 'Claude', kind: 'agent', icon, available: true, models: [], defaultModelId: 'default' },
+      { id: 'profile-x', label: 'Reviewer', kind: 'agent', icon, available: false, reason: 'not installed', profile: { id: 'profile-x', baseAgentId: 'claude' }, models: [], defaultModelId: 'default' },
+      { id: 'ollama', label: 'Ollama (local)', kind: 'ollama', icon, available: true, models: [{ id: 'llama3' , label: 'llama3' }, { id: 'gpt-oss:120b-cloud', label: 'gpt-oss:120b-cloud' }], defaultModelId: 'llama3' },
+    ]);
+    expect(targets.map((t) => [t.id, t.engine, t.agentProfileId, t.model, t.hosted, t.available])).toEqual([
+      ['claude', 'claude', null, null, true, true],
+      ['profile:profile-x', 'claude', 'profile-x', null, true, false],
+      ['ollama:llama3', 'ollama', null, 'llama3', false, true],
+      ['ollama:gpt-oss:120b-cloud', 'ollama', null, 'gpt-oss:120b-cloud', true, true],
+    ]);
+  });
+
+  it('runs nothing outside the app: the comparison lane reports an error without a bridge', async () => {
+    const out = await STUDIO_PROMPTS_HOST.comparison!.runner(
+      { id: 'a', label: 'a', engine: 'ollama', agentProfileId: null, model: 'a', kind: 'ollama', hosted: false, available: true },
+      'p',
+      { signal: new AbortController().signal, onEvent: () => undefined },
+    );
+    expect(out.status).toBe('error');
   });
 });
