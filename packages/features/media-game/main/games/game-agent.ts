@@ -309,6 +309,9 @@ const ACTION_LABELS: Partial<Record<GameMcpToolId, string>> = {
   game_level_history: 'Read the level history',
   game_level_diff: 'Diffed the level',
   game_level_pins: 'Read or wrote comment pins',
+  game_tiles_paint: 'Painted tiles',
+  game_tiles_fill: 'Filled tiles',
+  game_tiles_autotile: 'Painted terrain',
   game_terrain_height: 'Read terrain heights',
 };
 

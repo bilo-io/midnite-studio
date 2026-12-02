@@ -77,6 +77,7 @@ export * from './game-level-validate';
 export * from './game-level-animation';
 export * from './game-level-wang';
 export * from './game-level-stamp';
+export * from './game-level-tiles';
 export * from './media-game-templates';
 export * from './media-game-options';
 export * from './media-model';

@@ -6,6 +6,11 @@ import {
   GAME_PLACEABLE_ASSET_KINDS,
   prefabFromObjects,
   scatterOps,
+  paintTileCells,
+  fillTileCells,
+  autotileTileCells,
+  changedTileCells,
+  type TileLevel,
   diffLevels,
   addPin,
   removePin,
@@ -133,7 +138,10 @@ export type GameMcpTools = {
     | 'game_terrain_height'
     | 'game_level_history'
     | 'game_level_diff'
-    | 'game_level_pins']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
+    | 'game_level_pins'
+    | 'game_tiles_paint'
+    | 'game_tiles_fill'
+    | 'game_tiles_autotile']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
 };
 
 export { GAME_STATE_TIMEOUT_MS } from './game-state';
@@ -246,6 +254,35 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
     const parsed = schema.safeParse(answer.value.value);
     if (!parsed.success) throw new McpToolError('error', 'The level editor answered something this build cannot read.');
     return parsed.data;
+  };
+
+  /**
+   * The `game_tiles_*` write path (Phase 143 Theme J): read the level (the open editor's, else the file), compile the
+   * tool's input to gids, keep only the cells that change, and write one `tiles` op. A compile problem is a tool error
+   * and writes nothing; a call that changes nothing writes nothing (no empty commit) and says `tilesChanged: 0`.
+   */
+  const writeTiles = async (
+    game: string,
+    scene: string,
+    layer: number | string,
+    label: string | undefined,
+    save: boolean | undefined,
+    compile: (level: TileLevel) => { x: number; y: number; gid: number }[] | string,
+  ): Promise<McpToolOutput<'game_tiles_paint'>> => {
+    const found = await need(game);
+    const read = unwrapLevel(await readLevelForTool(deps.service, found.gameId, scene));
+    const level = read.level as TileLevel;
+    const compiled = compile(level);
+    if (typeof compiled === 'string') throw new McpToolError('error', clip(compiled));
+    const cells = changedTileCells(level, layer, compiled);
+    if (cells.length === 0) {
+      return { applied: read.source, changeSetId: null, added: [], updated: [], deleted: [], refs: {}, saved: false, sha: null, issues: [], tilesChanged: 0 };
+    }
+    const written = await writeEntityOps(
+      { game: found.gameId, scene, unit: 'px', label: label ?? `Paint ${cells.length} tile${cells.length === 1 ? '' : 's'}`, save, select: false },
+      [{ op: 'tiles', layer, cells }],
+    );
+    return { ...written, tilesChanged: cells.length };
   };
 
   const playtests = (): Playtests => {
@@ -646,6 +683,18 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
       }
       const written = await writeEntityOps({ game: found.gameId, scene, unit: 'px', label: label ?? `Scatter ${ops.length} objects`, save, select }, ops);
       return { ...written, points, capped };
+    },
+
+    async game_tiles_paint({ game, scene, layer, cells, tileset, label, save }) {
+      return writeTiles(game, scene, layer, label, save, (level) => paintTileCells(level, tileset, cells));
+    },
+
+    async game_tiles_fill({ game, scene, layer, at, tile, flipX, flipY, rotate, tileset, mode, label, save }) {
+      return writeTiles(game, scene, layer, label, save, (level) => fillTileCells(level, layer, tileset, at, { tile, flipX, flipY, rotate }, mode));
+    },
+
+    async game_tiles_autotile({ game, scene, layer, tileset, wangset, color, cells, rect, label, save }) {
+      return writeTiles(game, scene, layer, label, save, (level) => autotileTileCells(level, layer, { tileset, wangset, color, cells, rect }));
     },
 
     async game_terrain_height({ game, scene, points, normals }) {

@@ -68,6 +68,10 @@ import {
   GameLevelDiffOutputSchema,
   GameLevelPinsInputSchema,
   GameLevelPinsOutputSchema,
+  GameTilesPaintInputSchema,
+  GameTilesFillInputSchema,
+  GameTilesAutotileInputSchema,
+  GameTilesWriteOutputSchema,
   GameTerrainHeightInputSchema,
   GameTerrainHeightOutputSchema,
   GameEntityAddInputSchema,
@@ -374,6 +378,9 @@ type McpToolEntry = {
     | 'game_level_history'
     | 'game_level_diff'
     | 'game_level_pins'
+    | 'game_tiles_paint'
+    | 'game_tiles_fill'
+    | 'game_tiles_autotile'
     | 'game_terrain_height'
     | 'terrain_list'
     | 'terrain_open'
@@ -1438,6 +1445,33 @@ export const MCP_TOOLS = {
       'Lists a scene\'s comment pins, or writes them with `add`, `resolve`, `unresolve` or `remove` as one commit — reading works with the edit switch off, writing is refused unless it is on.',
     input: GameLevelPinsInputSchema,
     output: GameLevelPinsOutputSchema,
+    readOnly: false,
+  },
+  game_tiles_paint: {
+    id: 'game_tiles_paint',
+    title: 'Paint tiles',
+    description:
+      'Sets tile cells on a tile layer (10,000 max) with tileset-local ids (`null` erases) as one undoable change; a cell outside the level fails the call — refused unless its Settings switch is on.',
+    input: GameTilesPaintInputSchema,
+    output: GameTilesWriteOutputSchema,
+    readOnly: false,
+  },
+  game_tiles_fill: {
+    id: 'game_tiles_fill',
+    title: 'Flood-fill tiles',
+    description:
+      'Flood-fills a tile layer from a cell with one tile, `contiguous` (4-connected) or `global` (every matching cell), as one undoable change — refused unless its Settings switch is on.',
+    input: GameTilesFillInputSchema,
+    output: GameTilesWriteOutputSchema,
+    readOnly: false,
+  },
+  game_tiles_autotile: {
+    id: 'game_tiles_autotile',
+    title: 'Paint terrain with a wangset',
+    description:
+      'Paints a wangset colour over `cells` or a `rect` and re-resolves the neighbours, exactly as the terrain brush does — use when the tileset has a terrain set; refused unless its Settings switch is on.',
+    input: GameTilesAutotileInputSchema,
+    output: GameTilesWriteOutputSchema,
     readOnly: false,
   },
   game_doctor_fix: {

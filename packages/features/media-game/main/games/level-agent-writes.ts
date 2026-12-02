@@ -52,6 +52,10 @@ export function defaultLevelWriteLabel(ops: readonly LevelOp[]): string {
   const kinds = new Set(ops.map((op) => op.op));
   const n = ops.length;
   if (kinds.size === 1 && kinds.has('place-prefab')) return `Place ${plural(n, 'prefab')}`;
+  if (kinds.size === 1 && kinds.has('tiles')) {
+    const cells = ops.reduce((n, op) => n + (op.op === 'tiles' ? op.cells.length : 0), 0);
+    return `Paint ${plural(cells, 'tile')}`;
+  }
   if (kinds.size === 1) {
     const verb = kinds.has('add') ? 'Add' : kinds.has('update') ? 'Update' : 'Delete';
     return `${verb} ${plural(n, 'object')}`;
@@ -142,7 +146,7 @@ const pick = (a: { added: number[]; updated: number[]; deleted: number[]; refs: 
 async function writeToFile(deps: LevelAgentWriteDeps, req: LevelAgentWriteRequest, prefabs: Record<string, GamePrefab>): Promise<GitOpResult<GameEntityWriteOutput>> {
   const file = await deps.levels.get(req.gameId, req.scene);
   if (!file.ok) return file;
-  const heightAt = deps.ground && req.ops.some((op) => op.op !== 'delete' && op.snap) ? await deps.ground(req.gameId, file.value.level) : null;
+  const heightAt = deps.ground && req.ops.some((op) => op.op !== 'delete' && op.op !== 'tiles' && op.snap) ? await deps.ground(req.gameId, file.value.level) : null;
   const result = applyLevelOps(file.value.level, req.ops, { unit: req.unit, entityTypes: levelEntityTypes(file.value.level), prefabs, ...(heightAt ? { heightAt } : {}) });
   if (!result.ok) return failure(joinErrors(result.errors));
   const written = await deps.levels.set(req.gameId, req.scene, result.level);

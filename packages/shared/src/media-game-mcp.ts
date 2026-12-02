@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { LEVEL_OPS_MAX, LevelEntityFieldsSchema, LevelOpSchema, LevelOpSnapSchema, LevelQuerySchema } from './game-level-ops';
 import { GamePrefabNameSchema, GamePrefabWriteResultSchema, GamePrefabsResultSchema } from './game-level-prefab';
 import { GAME_PIN_TEXT_MAX, LevelPinSchema } from './game-level-notes';
+import { GAME_TILES_PAINT_MAX } from './game-level-tiles';
 import { ScatterOptionsSchema } from './game-level-scatter';
 
 import {
@@ -101,6 +102,10 @@ export const GAME_MCP_TOOL_IDS = [
   'game_level_history',
   'game_level_diff',
   'game_level_pins',
+  // Phase 143 Theme J.
+  'game_tiles_paint',
+  'game_tiles_fill',
+  'game_tiles_autotile',
 ] as const;
 export type GameMcpToolId = (typeof GAME_MCP_TOOL_IDS)[number];
 export const isGameMcpToolId = (value: string): value is GameMcpToolId =>
@@ -602,3 +607,40 @@ export const GameLevelPinsInputSchema = GameToolTargetSchema.extend({
   remove: z.array(z.string().min(1)).min(1).max(GAME_PIN_BATCH_MAX).optional(),
 });
 export const GameLevelPinsOutputSchema = z.object({ pins: z.array(LevelPinSchema), sha: z.string().nullable().optional() });
+
+// --- tile tools (Phase 143 Theme J) ------------------------------------------------------
+
+const TileLayerRefSchema = z.union([z.number().int(), z.string().min(1)]);
+const TileFlipsSchema = { flipX: z.boolean().optional(), flipY: z.boolean().optional(), rotate: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional() };
+const GameTilesWriteOptions = { label: LevelWriteOptions.label, save: LevelWriteOptions.save };
+
+/** `game_tiles_paint`: `tile` is the tileset-local id, `null` erases; `rotate` is clockwise degrees, applied before the flips. */
+export const GameTilesPaintInputSchema = GameToolTargetSchema.extend({
+  scene: GameSceneNameSchema,
+  layer: TileLayerRefSchema,
+  cells: z.array(z.object({ x: z.number().int(), y: z.number().int(), tile: z.number().int().nonnegative().nullable(), ...TileFlipsSchema })).min(1).max(GAME_TILES_PAINT_MAX),
+  tileset: z.string().min(1).optional(),
+  ...GameTilesWriteOptions,
+});
+export const GameTilesFillInputSchema = GameToolTargetSchema.extend({
+  scene: GameSceneNameSchema,
+  layer: TileLayerRefSchema,
+  at: z.object({ x: z.number().int(), y: z.number().int() }),
+  tile: z.number().int().nonnegative().nullable(),
+  ...TileFlipsSchema,
+  tileset: z.string().min(1).optional(),
+  mode: z.enum(['contiguous', 'global']).default('contiguous'),
+  ...GameTilesWriteOptions,
+});
+export const GameTilesAutotileInputSchema = GameToolTargetSchema.extend({
+  scene: GameSceneNameSchema,
+  layer: TileLayerRefSchema,
+  tileset: z.string().min(1).optional(),
+  wangset: z.string().min(1),
+  color: z.string().min(1),
+  cells: z.array(z.object({ x: z.number().int(), y: z.number().int() })).min(1).max(GAME_TILES_PAINT_MAX).optional(),
+  rect: z.object({ x: z.number().int(), y: z.number().int(), width: z.number().int().min(1), height: z.number().int().min(1) }).optional(),
+  ...GameTilesWriteOptions,
+});
+/** The batch result plus how many cells actually changed (a repeat of the same paint changes none). */
+export const GameTilesWriteOutputSchema = GameEntityWriteOutputSchema.extend({ tilesChanged: z.number().int().nonnegative() });

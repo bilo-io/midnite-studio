@@ -12,6 +12,7 @@ import {
   parseGameLevel,
 } from './game-level';
 import { LevelEntityFieldsSchema, type LevelEntityFields, type LevelPropertyValue } from './game-level-entity';
+import { LEVEL_TILE_CELLS_MAX, LevelTileCellSchema, findTileLayer } from './game-level-tiles';
 import { instantiatePrefab, type GamePrefab } from './game-level-prefab';
 
 /**
@@ -72,6 +73,15 @@ export const LevelOpSchema = z.discriminatedUnion('op', [
     ref: z.string().min(1).max(64).optional(),
     snap: LevelOpSnapSchema.optional(),
   }),
+  /**
+   * Phase 143 Theme J: write resolved gids (flip bits included) into a tile layer. A cell outside the level is an op
+   * error; the tools `game_tiles_paint`, `game_tiles_fill` and `game_tiles_autotile` compile to this.
+   */
+  z.object({
+    op: z.literal('tiles'),
+    layer: z.union([z.number().int(), z.string().min(1)]),
+    cells: z.array(LevelTileCellSchema).min(1).max(LEVEL_TILE_CELLS_MAX),
+  }),
 ]);
 export type LevelOp = z.infer<typeof LevelOpSchema>;
 
@@ -89,7 +99,7 @@ export type LevelOpsContext = {
 };
 export type LevelOpError = { index: number; op: LevelOp['op']; message: string };
 export type LevelOpsResult =
-  | { ok: true; level: Record<string, unknown>; added: number[]; updated: number[]; deleted: number[]; refs: Record<string, number> }
+  | { ok: true; level: Record<string, unknown>; added: number[]; updated: number[]; deleted: number[]; refs: Record<string, number>; tilesChanged: number }
   | { ok: false; errors: LevelOpError[] };
 
 /** The entity types a level accepts: the 3D palette for a 3D level, the 2D one otherwise. */
@@ -236,8 +246,21 @@ export function applyLevelOps(level: unknown, ops: readonly LevelOp[], ctx: Leve
   };
   const NO_TERRAIN = "This level has no terrain, so `snap: 'terrain'` has nothing to land on — `game_terrain_height` reads it.";
 
+  let tilesChanged = 0;
   ops.forEach((op, index) => {
     if (errors.length >= LEVEL_OP_ERRORS_MAX) return;
+    if (op.op === 'tiles') {
+      const found = findTileLayer(map, op.layer);
+      if (typeof found === 'string') return fail(index, 'tiles', found);
+      const outside = op.cells.find((c) => c.x < 0 || c.y < 0 || c.x >= map.width || c.y >= map.height);
+      if (outside) return fail(index, 'tiles', `Cell (${outside.x}, ${outside.y}) is outside the ${map.width} x ${map.height} level.`);
+      for (const c of op.cells) {
+        const at = c.y * map.width + c.x;
+        if (((found.layer.data[at] ?? 0) >>> 0) !== c.gid) tilesChanged += 1;
+        found.layer.data[at] = c.gid;
+      }
+      return;
+    }
     if (op.op !== 'delete' && op.snap && !ctx.heightAt) return fail(index, op.op, NO_TERRAIN);
     if (op.op === 'place-prefab') {
       const prefab = ctx.prefabs?.[op.prefab];
@@ -313,7 +336,7 @@ export function applyLevelOps(level: unknown, ops: readonly LevelOp[], ctx: Leve
   });
 
   if (errors.length) return { ok: false, errors };
-  return { ok: true, level: map, added, updated, deleted, refs };
+  return { ok: true, level: map, added, updated, deleted, refs, tilesChanged };
 }
 
 // --- Query -----------------------------------------------------------------------
