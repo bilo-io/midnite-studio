@@ -89,6 +89,7 @@ import type {
 import type { ScienceDiscipline, ScienceNotebook, ScienceNotebookId, ScienceNotebookSummary, ScienceCell } from '../science';
 import type { SfxGenerateRequest, SfxGenerateResult, SfxProgressEvent, SfxStatus } from '../media-sfx';
 import type { PerfMark } from '../perf';
+import type { LoopDriverIterationEvent } from '../loop-driver';
 import type * as S from './schemas';
 import type { GitIdentitySetRequest, GitIdentityGetResponse, GitIdentitySetResponse } from '../git-identity';
 import type {
@@ -1334,6 +1335,18 @@ export type MidniteStudioBridge = {
       req: In<typeof S.LoopRunStartRequest>,
     ) => Promise<z.infer<typeof S.LoopRunStartResponse>>;
     stop: (req: In<typeof S.LoopRunStopRequest>) => Promise<z.infer<typeof S.LoopRunStopResponse>>;
+    onChanged: (handler: () => void) => Unsubscribe;
+  };
+
+  /**
+   * Phase 94 Theme C: the loop driver. `arm` makes this window the loop's session host; main runs
+   * the cadence and sends `onIteration` for each fresh session it wants started.
+   */
+  loopDriver: {
+    arm: (req: In<typeof S.LoopDriverArmRequest>) => Promise<z.infer<typeof S.LoopDriverArmResponse>>;
+    disarm: (req: In<typeof S.LoopDriverDisarmRequest>) => Promise<z.infer<typeof S.LoopDriverDisarmResponse>>;
+    state: () => Promise<z.infer<typeof S.LoopDriverStateResponse>>;
+    onIteration: (handler: (event: LoopDriverIterationEvent) => void) => Unsubscribe;
     onChanged: (handler: () => void) => Unsubscribe;
   };
 

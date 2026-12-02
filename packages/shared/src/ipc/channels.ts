@@ -905,6 +905,11 @@ export const CHANNELS = {
   loopRunsList: 'mstudio:loop-runs:list',
   loopRunsStart: 'mstudio:loop-runs:start',
   loopRunsStop: 'mstudio:loop-runs:stop',
+  // Phase 94 Theme C: the loop driver. The renderer arms; main owns the timer, the stop conditions
+  // and the re-prompt, and asks the arming window (the session host) for each fresh session.
+  loopDriverArm: 'mstudio:loops:driver:arm',
+  loopDriverDisarm: 'mstudio:loops:driver:disarm',
+  loopDriverState: 'mstudio:loops:driver:state',
 
   // --- workflows (Phase 43) --------------------------------------------------
   // A workflow is global, not per-repo, and nothing here touches git — see
@@ -1967,6 +1972,10 @@ export const EVENT_CHANNELS = {
    * which is tiny (capped) and saves inventing a second shape for one row.
    */
   loopRunsChanged: 'mstudio:loop-runs:changed',
+  /** Phase 94 C: main asks the session host to start one driver iteration — a `LoopDriverIterationEvent`. */
+  loopDriverIteration: 'mstudio:loops:driver:iteration',
+  /** Phase 94 C: an armed loop's driver state changed. A ping; the consumer re-fetches `loopDriverState`. */
+  loopDriverChanged: 'mstudio:loops:driver:changed',
   /**
    * A workflow run advanced — started, a node settled, cancelled, finished.
    * Carries nothing, exactly as `loopRunsChanged` does: the consumer re-fetches
