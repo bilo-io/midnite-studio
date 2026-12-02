@@ -4,6 +4,7 @@ import {
   LuLink,
   LuMap,
   LuMountain,
+  LuPaintBucket,
   LuStamp,
   LuStethoscope,
   LuMapPin,
@@ -99,6 +100,7 @@ import {
   nudgeObjects,
   paint,
   paintTerrain,
+  floodFill,
   paintStamp,
   takeStamp,
   setTilesetWangsets,
@@ -185,7 +187,7 @@ export function useAssetBrowserTabs({ gameId, is3d, onDeletePrefab }: { gameId: 
   );
 }
 
-export type LevelTool = 'stamp' | 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter' | 'link' | 'terrain';
+export type LevelTool = 'stamp' | 'paint' | 'erase' | 'rect' | 'pick' | 'entity' | 'select' | 'volume' | 'spawner' | 'path' | 'rotate' | 'scatter' | 'link' | 'terrain' | 'fill';
 
 const TOOLS: readonly { tool: LevelTool; label: string; key: string; icon: typeof LuPaintbrush }[] = [
   { tool: 'paint', label: 'Paint', key: 'b', icon: LuPaintbrush },
@@ -194,6 +196,7 @@ const TOOLS: readonly { tool: LevelTool; label: string; key: string; icon: typeo
   { tool: 'pick', label: 'Pick', key: 'i', icon: LuPipette },
   { tool: 'terrain', label: 'Terrain', key: 't', icon: LuMountain },
   { tool: 'stamp', label: 'Stamp', key: 'm', icon: LuStamp },
+  { tool: 'fill', label: 'Fill', key: 'g', icon: LuPaintBucket },
   { tool: 'entity', label: 'Entity', key: 'o', icon: LuMapPin },
   { tool: 'select', label: 'Select', key: 'v', icon: LuMousePointer2 },
   { tool: 'link', label: 'Link', key: 'l', icon: LuLink },
@@ -967,6 +970,9 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
           return;
         }
         update((s) => paintStamp(s, tileLayerId, e.cell!, activeStamp));
+      } else if (tool === 'fill') {
+        if (tileLayerId === null || !e.cell) return;
+        update((s) => floodFill(s, tileLayerId, e.cell!, activeStamp, e.shift));
       } else if (tool === 'terrain') {
         if (tileLayerId === null || !e.cell || !terrainSet) return;
         if (e.alt) {
@@ -1246,6 +1252,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
       case 'tool.rotate':
       case 'tool.scatter':
       case 'tool.link':
+      case 'tool.fill':
       case 'tool.terrain':
         if (!readOnly && (cmd !== 'tool.terrain' || terrains.length > 0)) {
           event.preventDefault();
