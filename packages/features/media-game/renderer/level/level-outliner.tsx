@@ -13,6 +13,9 @@ import { hiddenKeys, lockedKeys, OUTLINER_WIDTH, useLevelOutlinerStore } from '.
 import { PLAN_COLOURS } from './level-plan-draw';
 import { refKey } from './level-selection';
 
+/** The legend dot's colour; an object type with no entry in PLAN_COLOURS falls back to neutral grey. */
+const legendColour = (type: string): string => PLAN_COLOURS[type] ?? '#9ca3af';
+
 type Updater = (fn: (state: EditState) => EditState) => void;
 
 const ROW_H = 24;
@@ -193,7 +196,7 @@ export function LevelOutliner(props: LevelOutlinerProps) {
     if (row.kind === 'section-object') {
       return (
         <div key={key} role="treeitem" aria-level={2} aria-label={row.name} aria-selected={false} data-rowkey={key} tabIndex={tab} style={{ height: ROW_H }} onFocus={() => setFocusKey(key)} title="Inside a section group; edit it in Tiled" className="flex cursor-default items-center gap-1.5 pl-5 pr-1.5 text-muted-foreground outline-none focus-visible:ring-1 focus-visible:ring-primary">
-          <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: PLAN_COLOURS[row.type] ?? '#9ca3af' }} />
+          <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: legendColour(row.type) }} />
           <span className="min-w-0 flex-1 truncate">{row.name}</span>
         </div>
       );
@@ -281,7 +284,7 @@ export function LevelOutliner(props: LevelOutlinerProps) {
         }}
         className={`group flex cursor-default items-center gap-1.5 pl-5 pr-1.5 outline-none focus-visible:ring-1 focus-visible:ring-primary ${chosen ? 'bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-accent/50'} ${primary ? 'font-medium' : ''} ${row.hidden ? 'opacity-50' : ''}`}
       >
-        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: PLAN_COLOURS[row.type] ?? '#9ca3af' }} />
+        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: legendColour(row.type) }} />
         <span className="min-w-0 flex-1 truncate">{row.name}</span>
         <span className={row.hidden ? '' : 'invisible group-hover:visible group-focus-within:visible'} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
           <IconButton icon={row.hidden ? LuEyeOff : LuEye} label={row.hidden ? 'Show in editor' : 'Hide in editor'} onClick={() => toggleHidden(sceneKey, [key])} />
