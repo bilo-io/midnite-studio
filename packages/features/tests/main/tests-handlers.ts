@@ -43,6 +43,11 @@ export function configureTests(next: TestTrustStore): void {
   store = next;
 }
 
+/** The live trust store — what a loop's Check (`verify.ts`) asks before it runs a suite. */
+export function currentTestTrustStore(): TestTrustStore {
+  return store;
+}
+
 const NO_TRUST: TestTrustStatus = { state: 'untrusted', trustedAt: null };
 
 /** In-flight runs, for `cancel` — the process handle only, nothing else. */

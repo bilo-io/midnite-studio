@@ -1028,3 +1028,72 @@ describe('Guard loop upgrade — Theme A (The sweep runner)', () => {
   });
 });
 
+
+describe('Phase 94 Theme B — a loop Check', () => {
+  // The shape a `LoopDefinition` was persisted in before `verifiable` existed —
+  // a custom loop in `settings.json`, say. It must parse, and parse as no Check.
+  const OLD_DEFINITION = {
+    id: 'legacy',
+    label: 'Legacy',
+    icon: 'bot',
+    color: 'text-sky-500',
+    agentId: 'claude',
+    agentCommandId: 'loopExecBacklog',
+    fallbackPrompt: '/loop /midnite-build',
+    requiresModifier: false,
+    reviewsPrs: false,
+    modifiers: [],
+    choices: [],
+  };
+
+  it('parses a definition persisted before `verifiable`, as not verifiable', () => {
+    const parsed = LoopDefinitionSchema.parse(OLD_DEFINITION);
+    expect(parsed.verifiable).toBe(false);
+  });
+
+  it('offers a Check only on the loops that write code', () => {
+    expect(DEFAULT_LOOPS.filter((l) => l.verifiable).map((l) => l.id)).toEqual(['automate', 'medic', 'overhaul']);
+  });
+
+  it('parses a run record written before the Check, with no suite and no verdict', () => {
+    const old = {
+      id: 'r0',
+      loopId: 'automate',
+      sessionId: 's0',
+      startedAt: 1,
+      endedAt: 2,
+      composedPrompt: '/loop /midnite-build',
+      checkedModifierIds: [],
+      status: 'stopped',
+    };
+    const parsed = LoopRunRecordSchema.parse(old);
+    expect(parsed.verifySuiteId).toBeUndefined();
+    expect(parsed.verdict).toBeUndefined();
+  });
+
+  it('round-trips a run with its suite and verdict', () => {
+    const run = {
+      id: 'r1',
+      loopId: 'automate',
+      sessionId: 's1',
+      startedAt: 1,
+      endedAt: 2,
+      composedPrompt: '/loop /midnite-build',
+      checkedModifierIds: [],
+      status: 'stopped' as const,
+      repoId: 'repo-1',
+      verifySuiteId: 'app::test',
+      verdict: {
+        checkedAt: 3,
+        suiteId: 'app::test',
+        outcome: 'fail' as const,
+        passed: 4,
+        failed: 1,
+        skipped: 0,
+        durationMs: 10,
+        failures: [{ name: 'adds', file: 'src/a.test.ts', message: 'expected 2' }],
+      },
+    };
+    expect(LoopRunRecordSchema.parse(run)).toEqual(run);
+  });
+});

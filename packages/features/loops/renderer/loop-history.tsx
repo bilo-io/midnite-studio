@@ -4,6 +4,8 @@ import { LuChevronDown, LuChevronRight } from 'react-icons/lu';
 
 import { activityStatusVar } from '@midnite/studio-frame';
 
+import { VerdictPill } from './verdict-pill';
+
 /**
  * One loop's past runs, collapsed by default.
  *
@@ -38,6 +40,12 @@ export function LoopHistory({ runs }: { runs: LoopRunRecord[] }) {
           <LuChevronRight aria-hidden className="h-3 w-3" />
         )}
         History ({ordered.length})
+        {/* The current (newest) run's Check, on screen even while the list is shut. */}
+        {ordered[0] ? (
+          <span className="ml-auto">
+            <VerdictPill run={ordered[0]} />
+          </span>
+        ) : null}
       </button>
       {open ? (
         <div className="px-2 pb-2">
@@ -68,11 +76,24 @@ function HistoryRow({ run }: { run: LoopRunRecord }) {
         <span className="shrink-0 font-mono">{clock(run.startedAt)}</span>
         <span className="shrink-0">{duration(run)}</span>
         <span className="min-w-0 flex-1 truncate text-right">{outcome(run)}</span>
+        <VerdictPill run={run} />
       </button>
       {open ? (
-        <p className="mt-1 break-words rounded bg-muted/50 p-1.5 font-mono text-[10px] text-muted-foreground">
-          {run.composedPrompt}
-        </p>
+        <>
+          <p className="mt-1 break-words rounded bg-muted/50 p-1.5 font-mono text-[10px] text-muted-foreground">
+            {run.composedPrompt}
+          </p>
+          {run.verdict && run.verdict.failures.length > 0 ? (
+            <ul className="mt-1 space-y-0.5 text-[10px] text-red-600 dark:text-red-400" data-testid="loop-verdict-failures">
+              {run.verdict.failures.map((failure, index) => (
+                <li key={`${failure.file ?? ''}:${failure.name}:${index}`} className="break-words font-mono">
+                  {failure.name}
+                  {failure.file ? <span className="text-muted-foreground"> · {failure.file}</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
       ) : null}
     </div>
   );

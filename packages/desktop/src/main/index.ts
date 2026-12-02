@@ -133,7 +133,7 @@ import { registerRepoHandlers } from './ipc/repo-handlers';
 import { registerSearchHandlers } from './ipc/search-handlers';
 import { registerStatsHandlers } from './ipc/stats-handlers';
 import { registerStatusHandlers } from './ipc/status-handlers';
-import { configureTests, createTestTrustStore } from '@midnite/studio-feature-tests/main';
+import { configureTests, createRunVerifier, createTestTrustStore, currentTestTrustStore } from '@midnite/studio-feature-tests/main';
 import { registerTestsFeatureHandlers } from './ipc/tests-feature-handlers';
 import { registerPromptsHandlers } from './ipc/prompts-handlers';
 import { installMainCrashHooks } from './crash-hooks';
@@ -154,7 +154,14 @@ import {
 } from './pty-service';
 import { registerLoopRunsHandlers } from './ipc/loop-runs-handlers';
 import { registerSuitePrefsHandlers } from './ipc/suite-prefs-handlers';
-import { configureLoopRuns, emitChanged as emitLoopRunsChanged, noteSessionExit, setGuardSummaryProvider } from './loop-runs';
+import {
+  configureLoopRuns,
+  emitChanged as emitLoopRunsChanged,
+  noteSessionExit,
+  setGuardSummaryProvider,
+  setLoopRunVerdict,
+  setLoopRunVerifier,
+} from './loop-runs';
 import { latestGuardSweepSummary, startGuardSweeps, stopGuardSweeps, sweepGuardNow } from './guard-sweep-wiring';
 import { createTerminalStore } from './terminal-store';
 import {
@@ -166,7 +173,7 @@ import {
   startTerminalFlush,
   watchSessionExits,
 } from './terminal-service';
-import { closeRepo, configureRegistry, listRepos, openRepo, restoreRepos } from './repo-registry';
+import { closeRepo, configureRegistry, listRepos, openRepo, resolveWorkdir, restoreRepos } from './repo-registry';
 import { reconcileWatchers, stopAllWatchers } from './watch-service';
 import { initFetchScheduler, reconcileFetchScheduler } from './fetch-scheduler';
 import { registerSettingsHandlers } from './ipc/settings-handlers';
@@ -1208,6 +1215,20 @@ export const startStudioMain: StartStudioMain = () => {
           loopRunFiles.watch();
           app.on('will-quit', () => loopRunFiles.close());
           configureLoopRuns(loopRunFiles, getMainWindow);
+          /*
+            A verifiable loop's Check (Phase 94 Theme B): when a run that names a suite ends, the
+            tests feature's sensor runs that suite — trusted only, one at a time per checkout, never
+            writing to the repository — and the verdict lands back on the run.
+          */
+          const runVerifier = createRunVerifier({
+            workdir: (repoId) => resolveWorkdir(repoId),
+            trust: currentTestTrustStore,
+            record: (runId, verdict) =>
+              setLoopRunVerdict(runId, verdict).catch((error: unknown) =>
+                defaultLogger.warn(`loop check: could not record the verdict for ${runId}: ${String(error)}`),
+              ),
+          });
+          setLoopRunVerifier(runVerifier.verifyRun);
           onSessionExit(noteSessionExit);
           // The second consumer of the same seam: a session's exit code, kept
           // until the close that archives it finally comes (Phase 67).
