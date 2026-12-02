@@ -252,6 +252,36 @@ describe('TerminalSessionList — the row icon wears the activity glow (Phase 95
     expect(mark.getAttribute('class')).toContain('size-3.5');
   });
 
+  /**
+   * Migrated from `e2e/phase-21-roster.spec.ts` (Phase 82 Theme C, wave 8):
+   * one row per session, and four agents carry four different marks rather
+   * than four copies of Claude's. (The `+` menu's greyed-out uninstalled agent
+   * is covered by `new-session-picker.test.tsx`, the Dark switch by
+   * `theme-toggle.test.tsx`.)
+   */
+  it('renders one row per session, each agent with its own avatar', () => {
+    const agentIds = ['claude', 'agy', 'codex', 'openclaude'];
+    const sessions: TerminalSession[] = [
+      shellSession('s-0'),
+      ...agentIds.map((agentId, i) => ({ ...agentSession(`s-${i + 1}`), agentId })),
+    ];
+    useTerminalStore.setState({
+      sessions,
+      states: Object.fromEntries(sessions.map((x) => [x.id, 'open' as const])),
+    });
+
+    const { container } = render(
+      <DialogHost>
+        <TerminalSessionList agents={BUILTIN_AGENTS} width={220} />
+      </DialogHost>,
+    );
+
+    expect(container.querySelectorAll('[data-session-row]')).toHaveLength(5);
+    for (const id of agentIds) {
+      expect(container.querySelector(`[data-agent-avatar="${id}"] svg`)).not.toBeNull();
+    }
+  });
+
   it('a live plain shell row wears the metallic shell ring', () => {
     useTerminalStore.setState({ sessions: [shellSession('s1')], states: { s1: 'open' } });
 
