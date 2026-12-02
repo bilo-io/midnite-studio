@@ -57,6 +57,7 @@ const VIEW_LABELS: Record<ViewId, string> = {
   'git-host': 'Midnite Git',
   councils: 'Councils',
   workflows: 'Graphs',
+  prompts: 'Prompt Lab',
   media: 'Media',
   models: 'Models',
   agents: 'Agents',

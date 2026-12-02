@@ -82,7 +82,7 @@ The apps, grouped by owner:
 | `chats` | agents |  |
 | `councils` | agents |  |
 | `models` | agents |  |
-| `prompts` | agents | Phase 110: prompt template storage (`packages/features/prompts`) — a repo's `.midnite/prompts/` and the user library; main half only until Theme D's Prompt Lab view, always-on until then |
+| `prompts` | agents | Phase 110: prompt templates (`packages/features/prompts`) — a repo's `.midnite/prompts/` and the user library, the context pipeline and tokenizer, and the Prompt Lab (`prompts` rail view, Theme D) behind its own feature toggle |
 | `workflows` | agents | user decision; the engine, executors, stores, trigger scheduler and demo API (main) and the Graphs view (renderer) are the `workflows` package |
 | `web-apps` | browser | Phase 83 third-party rail, renamed from `apps` |
 | `optimizer` | cleaner | Cleaner |

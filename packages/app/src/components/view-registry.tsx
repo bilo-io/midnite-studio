@@ -10,6 +10,7 @@ import { testsViews } from '@midnite/studio-feature-tests/renderer';
 import { tasksViews } from '@midnite/studio-feature-tasks/renderer';
 import { councilsViews } from '@midnite/studio-feature-councils/renderer';
 import { workflowsViews } from '@midnite/studio-feature-workflows/renderer';
+import { promptsViews } from '@midnite/studio-feature-prompts/renderer';
 import { modelsViews } from '@midnite/studio-feature-models/renderer';
 import { notesViews } from '@midnite/studio-feature-notes/renderer';
 import { monitorManifest, monitorViews } from '@midnite/studio-feature-monitor/renderer';
@@ -62,6 +63,8 @@ const loadCouncilsView = () => councilsViews.councils();
 const CouncilsView = lazy(() => loadCouncilsView().then((Component) => ({ default: Component })));
 const loadWorkflowsView = () => workflowsViews.workflows();
 const WorkflowsView = lazy(() => loadWorkflowsView().then((Component) => ({ default: Component })));
+const loadPromptsView = () => promptsViews.prompts();
+const PromptsView = lazy(() => loadPromptsView().then((Component) => ({ default: Component })));
 const loadMediaView = () => import('../features/media/media-view');
 const MediaView = lazy(() => loadMediaView().then((m) => ({ default: m.MediaView })));
 const loadAgentsView = () => agentProfilesViews.agents();
@@ -220,6 +223,8 @@ export const VIEW_COMPONENT: Record<ViewId, ViewEntry> = {
   councils: { Component: CouncilsView, global: true },
   // Global too (Phase 43) — a workflow is not scoped to a repo.
   workflows: { Component: WorkflowsView, global: true },
+  // Global (Phase 110 Theme D): the user library needs no repository; repo templates wait for one.
+  prompts: { Component: PromptsView, global: true },
   // Global (Phase 99 Theme A, inheriting Phase 44's `video`): Docs, Images and
   // Audio are repo-scoped and render their own "Open a repo" state, but Video
   // resolves a global root, so the view must stay reachable with no repo open.

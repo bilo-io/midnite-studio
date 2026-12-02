@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CHANNELS, FEATURE_PLACEMENT, placementOwners } from '@midnite/studio-shared';
+import { CHANNELS, FEATURE_PLACEMENT, FEATURE_VIEWS, placementOwners } from '@midnite/studio-shared';
 
 import { promptsManifest } from './manifest';
 
@@ -9,8 +9,8 @@ describe('prompts manifest', () => {
     expect(placementOwners(FEATURE_PLACEMENT[promptsManifest.feature])[0]).toBe(promptsManifest.owner);
   });
 
-  it('has no view until the Prompt Lab lands (Theme D)', () => {
-    expect(promptsManifest.views).toEqual([]);
+  it('owns the Prompt Lab view, registered for it in shared', () => {
+    expect(promptsManifest.views.map((v) => v.id)).toEqual([...FEATURE_VIEWS.prompts]);
   });
 
   it('names only real prompts channels', () => {

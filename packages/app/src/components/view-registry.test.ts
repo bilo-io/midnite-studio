@@ -74,6 +74,8 @@ describe('VIEW_COMPONENT', () => {
         'books',
         // Phase 119 Theme C: mirrors and the local forge are machine-wide.
         'git-host',
+        // Phase 110 Theme D: the prompt library is the user's; a repo's templates wait for one.
+        'prompts',
       ]),
     );
   });

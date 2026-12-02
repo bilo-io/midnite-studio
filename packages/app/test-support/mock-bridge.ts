@@ -2730,6 +2730,37 @@ export function buildMockBridge(data: MockFixtures) {
       checkGraph: async () => ({ exists: data.knowledge?.graph !== undefined }),
       onLayoutProgress: () => () => {},
     },
+    /**
+     * Phase 110 Theme D — the Prompt Lab's template store, in memory: the user library plus each repository's
+     * `.midnite/prompts/`. Saves stamp `updatedAt` (and `createdAt` once) as the real store does; nothing persists
+     * across a reload. `history` answers no commits, so `{{repo.log}}` resolves to an empty list.
+     */
+    prompts: (() => {
+      type Scope = 'user' | 'repo';
+      type Stored = { scope: Scope; repoId?: string; template: { id: string; createdAt?: string; updatedAt?: string } & Record<string, unknown> };
+      const stored = new Map<string, Stored>();
+      const key = (scope: Scope, repoId: string | undefined, id: string): string => `${scope}:${scope === 'repo' ? (repoId ?? '') : ''}:${id}`;
+      return {
+        list: async (req?: { repoId?: string }) => ({
+          templates: [...stored.values()]
+            .filter((e) => e.scope === 'user' || (req?.repoId !== undefined && e.repoId === req.repoId))
+            .map((e) => ({ scope: e.scope, file: `${e.template.id}.json`, template: e.template })),
+          problems: [],
+        }),
+        save: async (req: { scope: Scope; repoId?: string; template: { id: string; createdAt?: string } & Record<string, unknown> }) => {
+          const k = key(req.scope, req.repoId, req.template.id);
+          const now = new Date().toISOString();
+          const template = { ...req.template, createdAt: stored.get(k)?.template.createdAt ?? req.template.createdAt ?? now, updatedAt: now };
+          stored.set(k, { scope: req.scope, ...(req.repoId ? { repoId: req.repoId } : {}), template });
+          return { ok: true as const, value: { scope: req.scope, file: `${template.id}.json`, template } };
+        },
+        delete: async (req: { scope: Scope; repoId?: string; id: string }) => {
+          stored.delete(key(req.scope, req.repoId, req.id));
+          return { ok: true as const };
+        },
+        history: async () => ({ ok: true as const, value: { commits: [] } }),
+      };
+    })(),
     notes: {
       list: async (req?: { repoId?: string }) => {
         const filtered = req?.repoId ? notes.filter((n) => n.repoId === req.repoId) : notes;

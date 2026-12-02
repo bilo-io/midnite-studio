@@ -14,6 +14,7 @@ import { MediaHostProvider } from '@midnite/studio-feature-media-core/renderer';
 import { ModelsHostProvider } from '@midnite/studio-feature-models/renderer';
 import { NotesHostProvider } from '@midnite/studio-feature-notes/renderer';
 import { OptimizerHostProvider } from '@midnite/studio-feature-optimizer/renderer';
+import { PromptsHostProvider } from '@midnite/studio-feature-prompts/renderer';
 import { SessionsHostProvider } from '@midnite/studio-feature-sessions/renderer';
 import { SlidesHostProvider } from '@midnite/studio-feature-slides/renderer';
 import { TasksHostProvider } from '@midnite/studio-feature-tasks/renderer';
@@ -38,6 +39,7 @@ import { STUDIO_MEDIA_HOST } from './media-host';
 import { STUDIO_MODELS_HOST } from './models-host';
 import { STUDIO_NOTES_HOST } from './notes-host';
 import { STUDIO_OPTIMIZER_HOST } from './optimizer-host';
+import { STUDIO_PROMPTS_HOST } from './prompts-host';
 import { STUDIO_SESSIONS_HOST } from './sessions-host';
 import { STUDIO_SLIDES_HOST } from './slides-host';
 import { STUDIO_TASKS_HOST } from './tasks-host';
@@ -83,7 +85,9 @@ export function StudioProviders({ children }: { children: ReactNode }) {
                                         <BrowserHostProvider host={STUDIO_BROWSER_HOST}>
                                           <VaultHostProvider host={STUDIO_VAULT_HOST}>
                                             <CaptureHostProvider host={STUDIO_CAPTURE_HOST}>
-                                              <CompanionHostProvider host={STUDIO_COMPANION_HOST}>{children}</CompanionHostProvider>
+                                              <CompanionHostProvider host={STUDIO_COMPANION_HOST}>
+                                                <PromptsHostProvider host={STUDIO_PROMPTS_HOST}>{children}</PromptsHostProvider>
+                                              </CompanionHostProvider>
                                             </CaptureHostProvider>
                                           </VaultHostProvider>
                                         </BrowserHostProvider>

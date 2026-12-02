@@ -32,6 +32,7 @@ export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[
   ['agents', 'Agents'],
   ['councils', 'Councils'],
   ['workflows', 'Graphs'],
+  ['prompts', 'Prompt Lab'],
   ['media', 'Media'],
   ['models', 'Models'],
 ];

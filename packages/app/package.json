@@ -24,6 +24,7 @@
     "@midnite/studio-feature-finance": "workspace:*",
     "@midnite/studio-feature-ledger": "workspace:*",
     "@midnite/studio-feature-tests": "workspace:*",
+    "@midnite/studio-feature-prompts": "workspace:*",
     "@midnite/studio-feature-forge": "workspace:*",
     "@midnite/studio-feature-forge-host": "workspace:*",
     "@midnite/studio-feature-browser": "workspace:*",

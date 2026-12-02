@@ -66,6 +66,8 @@ const DEFAULT_POPOUT_SIZE: Record<Exclude<WindowRole, 'main'>, { width: number; 
   chats: { width: 1180, height: 820 },
   councils: { width: 1180, height: 820 },
   workflows: { width: 1400, height: 900 },
+  // The Prompt Lab (Phase 110 Theme D): split editor plus the context drawer.
+  prompts: { width: 1400, height: 900 },
   media: { width: 1280, height: 860 },
   models: { width: 1080, height: 800 },
   agents: { width: 1100, height: 800 },

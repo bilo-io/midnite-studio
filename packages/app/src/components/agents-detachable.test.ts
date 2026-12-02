@@ -16,6 +16,8 @@ const SOURCES = import.meta.glob<string>(
     '../../../features/media-core/renderer/media-shell.tsx',
     // Models moved into its feature package (Phase 113 Theme N).
     '../../../features/models/renderer/models-view.tsx',
+    // The Prompt Lab (Phase 110 Theme D).
+    '../../../features/prompts/renderer/lab/prompts-view.tsx',
   ],
   { query: '?raw', import: 'default', eager: true },
 );

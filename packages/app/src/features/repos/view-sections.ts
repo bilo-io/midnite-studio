@@ -224,6 +224,8 @@ export const VIEW_FILTERS: Record<ViewId, ViewFilter> = {
   'git-host': WORK_IN_PROGRESS,
   councils: WORK_IN_PROGRESS,
   workflows: WORK_IN_PROGRESS,
+  // Prompt templates: the user library is machine-wide, a repo's are read from the selected checkout.
+  prompts: WORK_IN_PROGRESS,
   media: WORK_IN_PROGRESS,
   // A formality the `Record` demands, same reasoning as `database`: an
   // Ollama daemon is not repo-scoped, so this view shows no sidebar section
