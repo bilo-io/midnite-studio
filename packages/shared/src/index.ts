@@ -71,6 +71,7 @@ export * from './game-level-scatter';
 export * from './game-level-scatter-ops';
 export * from './game-level-validate';
 export * from './game-level-wang';
+export * from './game-level-stamp';
 export * from './media-game-templates';
 export * from './media-game-options';
 export * from './media-model';
