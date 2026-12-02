@@ -72,7 +72,7 @@ import { useSpriteOpenListener } from './compose/media-sprite/use-sprite-open-li
 import { loadSpriteRenderJob } from './compose/media-sprite/load-render-job';
 import { FabLoopHalo, fabGlowClass, useAnyLoopRunning } from './features/loops/fab-loop-halo';
 import { captureFabMorphOrigin, useFabMorphRef } from './features/loops/fab-morph';
-import { useLoopAttention } from './features/loops/use-loop-attention';
+import { useLoopAttention, useLoopDriverHost } from './features/loops/use-loop-attention';
 import { useActiveLoopSpectrum } from './features/loops/use-all-loops';
 import { PaletteHost } from './components/palette-host';
 import { ResizeHandle } from './components/resizable/resize-handle';
@@ -620,6 +620,7 @@ function Shell() {
   // panel is open — a loop that goes quiet unattended is the case it exists
   // for — so both live here rather than inside <FabPanel>.
   useLoopAttention();
+  useLoopDriverHost();
   const loopsRunning = useAnyLoopRunning();
   // The FLIP entrance for the big FAB reappearing after the statusbar's mini
   // version closed the panel — see `fab-morph.ts`.

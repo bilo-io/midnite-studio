@@ -253,26 +253,40 @@ export function createGameLevels(deps: GameLevelsDeps) {
     }
   }
 
-  /** Write a scene's pins as one commit that names only the notes file (the level and the user's other work stay out). */
-  async function levelSetNotes(req: { gameId: string; scene: string; notes: LevelNotes; summary?: string | undefined }): Promise<GitOpResult<GameLevelNotesSetResult>> {
+  /**
+   * Write a scene's pins as one commit that names only the notes file (the level and the user's other work stay out).
+   * `change` (when given) is applied to the pins as read inside the write queue, so a concurrent edit is never reverted;
+   * `req.notes` is then only the fallback and is ignored.
+   */
+  async function writeNotes(
+    req: { gameId: string; scene: string; notes?: LevelNotes | undefined; summary?: string | undefined },
+    change?: (current: LevelNotes) => GitOpResult<LevelNotes>,
+  ): Promise<GitOpResult<GameLevelNotesSetResult>> {
     const game = await deps.resolve(req.gameId);
     if (!game) return failure('That game was not found.');
     const located = await levelPath(game, req.scene);
     if (!located.ok) return located;
-    // A new pin arrives with no author: the repo's own git identity names it.
-    let notes = req.notes;
-    if (notes.pins.some((p) => p.author === '')) {
-      const who = await execGit(game.path, ['config', 'user.name']);
-      const name = who.exitCode === 0 ? who.stdout.trim() : '';
-      notes = { ...notes, pins: notes.pins.map((p) => (p.author === '' ? { ...p, author: name || 'unknown' } : p)) };
-    }
-    const text = `${JSON.stringify(notes, null, 2)}\n`;
-    if (Buffer.byteLength(text) > GAME_NOTES_MAX_BYTES) return failure(`The notes are over ${GAME_NOTES_MAX_BYTES / 1048576} MB.`);
     const rel = posix.join(GAME_LEVELS_DIR, `${req.scene}${GAME_NOTES_EXT}`);
     const file = join(dirname(located.value), `${req.scene}${GAME_NOTES_EXT}`);
     const verb = (req.summary ?? 'Edit pins').replace(/[\r\n]+/g, ' ').trim() || 'Edit pins';
-    const result = await writeQueue.run(game.path, async (): Promise<GitOpResult<GameLevelNotesSetResult>> => {
+    const result = await writeQueue.run(game.path, async (): Promise<GitOpResult<GameLevelNotesSetResult & { notes: LevelNotes }>> => {
       if (!(await stat(located.value).then(() => true, () => false))) return failure(`Level "${req.scene}" not found in ${GAME_LEVELS_DIR}/.`);
+      let notes: LevelNotes = req.notes ?? parseLevelNotes(null);
+      if (change) {
+        const current = await levelNotes(req.gameId, req.scene);
+        if (!current.ok) return current;
+        const changed = change(current.value.notes);
+        if (!changed.ok) return changed;
+        notes = changed.value;
+      }
+      // A new pin arrives with no author: the repo's own git identity names it.
+      if (notes.pins.some((p) => p.author === '')) {
+        const who = await execGit(game.path, ['config', 'user.name']);
+        const name = who.exitCode === 0 ? who.stdout.trim() : '';
+        notes = { ...notes, pins: notes.pins.map((p) => (p.author === '' ? { ...p, author: name || 'unknown' } : p)) };
+      }
+      const text = `${JSON.stringify(notes, null, 2)}\n`;
+      if (Buffer.byteLength(text) > GAME_NOTES_MAX_BYTES) return failure(`The notes are over ${GAME_NOTES_MAX_BYTES / 1048576} MB.`);
       const temp = join(dirname(file), `.${req.scene}.notes.${randomBytes(4).toString('hex')}.tmp`);
       try {
         await writeFile(temp, text, 'utf8');
@@ -284,14 +298,31 @@ export function createGameLevels(deps: GameLevelsDeps) {
       const added = await execGit(game.path, ['add', '--', rel], { write: true });
       if (added.exitCode !== 0) return failure(added.stderr.trim() || `Could not stage ${rel}.`);
       const quiet = await execGit(game.path, ['diff', '--cached', '--quiet', '--', rel]);
-      if (quiet.exitCode === 0) return ok({ sha: null });
+      if (quiet.exitCode === 0) return ok({ sha: null, notes });
       const committed = await execGit(game.path, ['commit', '--no-verify', '-m', `${verb} on ${req.scene}`, '--', rel], { write: true });
       if (committed.exitCode !== 0) return failure(committed.stderr.trim() || committed.stdout.trim() || `Could not commit ${rel}.`);
       const head = await execGit(game.path, ['rev-parse', 'HEAD']);
-      return ok({ sha: head.exitCode === 0 ? head.stdout.trim() : null });
+      return ok({ sha: head.exitCode === 0 ? head.stdout.trim() : null, notes });
     });
     if (result.ok) deps.log.info(`game level notes saved ${req.gameId} scene=${req.scene} sha=${result.value.sha ?? 'none'}`);
-    return result;
+    return result.ok ? ok({ sha: result.value.sha }) : result;
+  }
+  const levelSetNotes = (req: { gameId: string; scene: string; notes: LevelNotes; summary?: string | undefined }) => writeNotes(req);
+  /** Read-modify-write a scene's pins inside the write queue; returns the pins as written. */
+  async function levelUpdateNotes(
+    gameId: string,
+    scene: string,
+    change: (current: LevelNotes) => GitOpResult<LevelNotes>,
+    summary?: string,
+  ): Promise<GitOpResult<{ sha: string | null; notes: LevelNotes }>> {
+    let written: LevelNotes | null = null;
+    const result = await writeNotes({ gameId, scene, summary }, (current) => {
+      const changed = change(current);
+      if (changed.ok) written = changed.value;
+      return changed;
+    });
+    if (!result.ok) return result;
+    return ok({ sha: result.value.sha, notes: written ?? parseLevelNotes(null) });
   }
 
   /** `levels/<scene>.tmj` as git sees it, relative to the repo root's game folder: the pathspec for log and show. */
@@ -493,7 +524,7 @@ export function createGameLevels(deps: GameLevelsDeps) {
     return entries.find((f) => THUMB_TYPES[extname(f).toLowerCase()]) ?? null;
   }
 
-  return { list: levels, get: levelGet, set: levelSet, history: levelHistory, at: levelAt, notes: levelNotes, setNotes: levelSetNotes, mapAsset, goto, model: levelModel, assetThumb, terrainDetail };
+  return { list: levels, get: levelGet, set: levelSet, history: levelHistory, at: levelAt, notes: levelNotes, setNotes: levelSetNotes, updateNotes: levelUpdateNotes, mapAsset, goto, model: levelModel, assetThumb, terrainDetail };
 }
 
 export type GameLevels = ReturnType<typeof createGameLevels>;

@@ -62,6 +62,12 @@ import {
   GamePrefabSaveInputSchema,
   GamePrefabSaveOutputSchema,
   GameLevelScatterInputSchema,
+  GameLevelHistoryInputSchema,
+  GameLevelHistoryOutputSchema,
+  GameLevelDiffInputSchema,
+  GameLevelDiffOutputSchema,
+  GameLevelPinsInputSchema,
+  GameLevelPinsOutputSchema,
   GameTerrainHeightInputSchema,
   GameTerrainHeightOutputSchema,
   GameEntityAddInputSchema,
@@ -365,6 +371,9 @@ type McpToolEntry = {
     | 'game_prefab_list'
     | 'game_prefab_save'
     | 'game_level_scatter'
+    | 'game_level_history'
+    | 'game_level_diff'
+    | 'game_level_pins'
     | 'game_terrain_height'
     | 'terrain_list'
     | 'terrain_open'
@@ -1403,6 +1412,33 @@ export const MCP_TOOLS = {
     input: GameTerrainHeightInputSchema,
     output: GameTerrainHeightOutputSchema,
     readOnly: true,
+  },
+  game_level_history: {
+    id: 'game_level_history',
+    title: 'List a level\'s history',
+    description:
+      'Lists the commits that changed a scene\'s level file, newest first, with a `before` cursor — use to find a `sha` for `game_level_diff`.',
+    input: GameLevelHistoryInputSchema,
+    output: GameLevelHistoryOutputSchema,
+    readOnly: true,
+  },
+  game_level_diff: {
+    id: 'game_level_diff',
+    title: 'Diff a level',
+    description:
+      'Diffs a level between two versions (objects, tiles, layers, links); `from: \'saved\'` with the editor open compares the file against the unsaved edits — use instead of two `game_level_get` calls.',
+    input: GameLevelDiffInputSchema,
+    output: GameLevelDiffOutputSchema,
+    readOnly: true,
+  },
+  game_level_pins: {
+    id: 'game_level_pins',
+    title: 'Read or write comment pins',
+    description:
+      'Lists a scene\'s comment pins, or writes them with `add`, `resolve`, `unresolve` or `remove` as one commit — reading works with the edit switch off, writing is refused unless it is on.',
+    input: GameLevelPinsInputSchema,
+    output: GameLevelPinsOutputSchema,
+    readOnly: false,
   },
   game_doctor_fix: {
     id: 'game_doctor_fix',

@@ -89,6 +89,7 @@ import type {
 import type { ScienceDiscipline, ScienceNotebook, ScienceNotebookId, ScienceNotebookSummary, ScienceCell } from '../science';
 import type { SfxGenerateRequest, SfxGenerateResult, SfxProgressEvent, SfxStatus } from '../media-sfx';
 import type { PerfMark } from '../perf';
+import type { LoopDriverIterationEvent } from '../loop-driver';
 import type * as S from './schemas';
 import type { GitIdentitySetRequest, GitIdentityGetResponse, GitIdentitySetResponse } from '../git-identity';
 import type {
@@ -1095,6 +1096,8 @@ export type MidniteStudioBridge = {
     list: (req?: In<typeof S.PromptsListRequest>) => Promise<z.infer<typeof S.PromptsListResponse>>;
     save: (req: In<typeof S.PromptsSaveRequest>) => Promise<z.infer<typeof S.PromptsSaveResponse>>;
     delete: (req: In<typeof S.PromptsDeleteRequest>) => Promise<z.infer<typeof S.PromptsDeleteResponse>>;
+    /** One-shot read of HEAD's newest commits for `{{repo.log}}`; never the shared log stream. */
+    history: (req: In<typeof S.PromptsHistoryRequest>) => Promise<z.infer<typeof S.PromptsHistoryResponse>>;
   };
 
   /**
@@ -1334,6 +1337,18 @@ export type MidniteStudioBridge = {
       req: In<typeof S.LoopRunStartRequest>,
     ) => Promise<z.infer<typeof S.LoopRunStartResponse>>;
     stop: (req: In<typeof S.LoopRunStopRequest>) => Promise<z.infer<typeof S.LoopRunStopResponse>>;
+    onChanged: (handler: () => void) => Unsubscribe;
+  };
+
+  /**
+   * Phase 94 Theme C: the loop driver. `arm` makes this window the loop's session host; main runs
+   * the cadence and sends `onIteration` for each fresh session it wants started.
+   */
+  loopDriver: {
+    arm: (req: In<typeof S.LoopDriverArmRequest>) => Promise<z.infer<typeof S.LoopDriverArmResponse>>;
+    disarm: (req: In<typeof S.LoopDriverDisarmRequest>) => Promise<z.infer<typeof S.LoopDriverDisarmResponse>>;
+    state: () => Promise<z.infer<typeof S.LoopDriverStateResponse>>;
+    onIteration: (handler: (event: LoopDriverIterationEvent) => void) => Unsubscribe;
     onChanged: (handler: () => void) => Unsubscribe;
   };
 

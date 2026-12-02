@@ -310,6 +310,12 @@ import {
   CouncilSchema,
 } from '../council';
 import { LoopModelSchema, LoopRunRecordSchema } from '../loops';
+import {
+  LoopDriverArmRequestSchema,
+  LoopDriverDisarmRequestSchema,
+  LoopDriverStateResponseSchema,
+  LoopDriverStateSchema,
+} from '../loop-driver';
 import { AgentProfileSchema } from '../agent-profiles';
 import {
   OllamaDaemonStatusSchema,
@@ -2368,6 +2374,14 @@ export const PromptsDeleteRequest = needsRepoId(
 );
 export const PromptsDeleteResponse = GitOpResultSchema;
 
+/** The newest `limit` commits reachable from HEAD in a repo's checkout (or one of its worktrees). */
+export const PromptsHistoryRequest = z.object({
+  repoId: z.string().min(1),
+  worktreePath: z.string().optional(),
+  limit: z.number().int().min(1).max(200).default(20),
+});
+export const PromptsHistoryResponse = GitOpResultOf(z.object({ commits: z.array(CommitSchema) }));
+
 /**
  * The roster, plus what main could learn about it on this machine.
  *
@@ -2568,6 +2582,14 @@ export const LoopRunStartResponse = GitOpResultOf(LoopRunRecordSchema);
  */
 export const LoopRunStopRequest = z.object({ sessionId: z.string().min(1) });
 export const LoopRunStopResponse = GitOpResultSchema;
+
+// --- the loop driver (Phase 94 Theme C) ------------------------------------------
+
+export const LoopDriverArmRequest = LoopDriverArmRequestSchema;
+export const LoopDriverArmResponse = GitOpResultOf(LoopDriverStateSchema);
+export const LoopDriverDisarmRequest = LoopDriverDisarmRequestSchema;
+export const LoopDriverDisarmResponse = GitOpResultSchema;
+export const LoopDriverStateResponse = GitOpResultOf(LoopDriverStateResponseSchema);
 
 export const ClaudeInfoResponse = ClaudeInfoSchema;
 

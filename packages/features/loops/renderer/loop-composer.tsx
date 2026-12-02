@@ -37,6 +37,7 @@ import {
   LuRepeat,
   LuSettings2,
   LuTarget,
+  LuTimer,
 } from 'react-icons/lu';
 
 import { RadioRow, SwitchTrack, type IconComponent } from '@midnite/studio-frame';
@@ -138,6 +139,7 @@ export function LoopComposer({
   repoId = null,
   verifySuiteId = null,
   onVerifySuite,
+  drive,
 }: {
   loop: LoopDefinition;
   checked: Record<string, boolean>;
@@ -192,6 +194,8 @@ export function LoopComposer({
   verifySuiteId?: string | null;
   /** Omitted, or on a loop that is not `verifiable`, there is no Check section. */
   onVerifySuite?: (suiteId: string | null) => void;
+  /** Phase 94 Theme C: the Drive section's body and its shut-state meta. Omitted: no Drive section. */
+  drive?: { meta: string; body: ReactNode };
 }) {
   /*
     Which accordions are open, per composer instance.
@@ -336,6 +340,19 @@ export function LoopComposer({
             onToggle={() => toggleSection('check')}
           >
             <VerifySuitePicker repoId={repoId} suiteId={verifySuiteId} onSuite={onVerifySuite} />
+          </ComposerSection>
+        ) : null}
+
+        {drive ? (
+          <ComposerSection
+            id="drive"
+            title="Drive"
+            icon={LuTimer}
+            meta={drive.meta}
+            open={!closed['drive']}
+            onToggle={() => toggleSection('drive')}
+          >
+            {drive.body}
           </ComposerSection>
         ) : null}
 

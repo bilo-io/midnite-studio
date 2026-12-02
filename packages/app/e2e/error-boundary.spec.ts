@@ -24,7 +24,10 @@ async function open(page: import('@playwright/test').Page): Promise<void> {
   await expect(page.getByRole('link', { name: 'History' })).toBeVisible({ timeout: 30_000 });
 }
 
-/** Keyboard activation, not `.click()` — see history.spec.ts for why. */
+/**
+ * Keyboard activation, not `.click()`: a trusted mouse click on a rail `<a>` was unreliable here (it
+ * reproduced on views unrelated to the one under test), while `Enter` on the focused link works every time.
+ */
 async function goTo(page: import('@playwright/test').Page, name: string): Promise<void> {
   await page.getByRole('link', { name }).focus();
   await page.keyboard.press('Enter');

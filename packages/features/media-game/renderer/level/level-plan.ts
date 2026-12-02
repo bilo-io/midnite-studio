@@ -172,3 +172,42 @@ export function gridLines(
   };
   return { x: axis(box.minX, box.maxX, ppm.x, origin.x), z: axis(box.minY, box.maxY, ppm.z, origin.z) };
 }
+
+// --- isometric polish (Phase 143 Theme I) ---------------------------------------------------
+
+type IsoMap = Pick<EditLevel, 'orientation' | 'height' | 'tilewidth' | 'tileheight'>;
+
+/**
+ * A cell's outline in map pixels, clockwise from the top: the diamond inscribed in its grid box on an isometric map
+ * (the same box `cellOrigin` places), the plain rectangle on any other.
+ */
+export function isoDiamond(map: IsoMap, cell: { x: number; y: number }): PlanPoint[] {
+  const { tilewidth: tw, tileheight: th } = map;
+  const o = map.orientation === 'isometric'
+    ? { x: ((cell.x - cell.y + map.height - 1) * tw) / 2, y: ((cell.x + cell.y) * th) / 2 }
+    : { x: cell.x * tw, y: cell.y * th };
+  if (map.orientation !== 'isometric') return [{ x: o.x, y: o.y }, { x: o.x + tw, y: o.y }, { x: o.x + tw, y: o.y + th }, { x: o.x, y: o.y + th }];
+  return [{ x: o.x + tw / 2, y: o.y }, { x: o.x + tw, y: o.y + th / 2 }, { x: o.x + tw / 2, y: o.y + th }, { x: o.x, y: o.y + th / 2 }];
+}
+
+/** The diamond grid of a `width` × `height` isometric map: one segment per cell edge line, running the whole map. */
+export function isoGridLines(map: IsoMap & { width: number }): Array<[PlanPoint, PlanPoint]> {
+  const lines: Array<[PlanPoint, PlanPoint]> = [];
+  for (let x = 0; x <= map.width; x += 1) lines.push([isoCorner(map, x, 0), isoCorner(map, x, map.height)]);
+  for (let y = 0; y <= map.height; y += 1) lines.push([isoCorner(map, 0, y), isoCorner(map, map.width, y)]);
+  return lines;
+}
+
+/** The grid point at cell coordinates `(x, y)` (a cell's top corner is `(x, y)`). */
+function isoCorner(map: IsoMap, x: number, y: number): PlanPoint {
+  return { x: ((x - y + map.height) * map.tilewidth) / 2, y: ((x + y) * map.tileheight) / 2 };
+}
+
+/**
+ * Objects in screen-depth order, back to front: by `y`, then `x`, ties keeping their file order (the kit's
+ * `core/iso.js` order). Only an isometric map is sorted; any other map keeps its objects as given.
+ */
+export function depthSorted<T extends { x: number; y: number }>(map: Pick<EditLevel, 'orientation'>, objects: readonly T[]): T[] {
+  if (map.orientation !== 'isometric') return [...objects];
+  return objects.map((o, i) => ({ o, i })).sort((a, b) => a.o.y - b.o.y || a.o.x - b.o.x || a.i - b.i).map(({ o }) => o);
+}

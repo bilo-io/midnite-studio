@@ -1,4 +1,4 @@
-// e2e-candidate: pure DOM — migrate to Vitest
+// e2e-capability: canvas/WebGL — three.js renders into a real WebGL + OffscreenCanvas context, which jsdom lacks
 import { expect, test } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';

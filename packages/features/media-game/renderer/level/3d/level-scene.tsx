@@ -35,7 +35,8 @@ import {
 
 import { SPAWNER_TYPE, type GameLevelTerrainDetail, type LevelViewCamera } from '@midnite/studio-shared';
 import { captureScene, type CapturedPixels } from './level-capture';
-import { blendPose, cameraPosition, dollyOffset, poseFromCamera, TRANSITION_MS, type CameraPose } from './camera-transition';
+import { prefersReducedMotion } from '../level-plan-draw';
+import { blendPose, cameraPosition, dollyOffset, poseFromCamera, transitionProgress, type CameraPose } from './camera-transition';
 import { cull, groundTiles, itemRadius, tileInReach, type GroundTile, type ViewStats } from './level-cull';
 import { detailSegments, gridUnit, packTiles, reachFor, tileSizeFor } from './level-big';
 import { drapedGrid, drapedRing, drapedRuns, ringIndices, type Relief } from './level-relief';
@@ -69,7 +70,7 @@ export type ToolDraft = {
 };
 export const NO_DRAFT: ToolDraft = { volume: null, path: [], aim: null };
 
-export type CameraMove = { from: CameraPose; to: CameraPose; startedAt: number | null; onDone?: () => void };
+export type CameraMove = { from: CameraPose; to: CameraPose; startedAt: number | null; onDone?: () => void; /** Read once when the move starts, not every frame. */ reduced?: boolean };
 
 export type LevelSceneProps = {
   items: readonly WorldItem[];
@@ -503,7 +504,7 @@ export function LevelScene(props: LevelSceneProps) {
     const move = props.move.current;
     if (move && controls) {
       if (move.startedAt === null) move.startedAt = now;
-      const t = (now - move.startedAt) / TRANSITION_MS;
+      const t = transitionProgress(now - move.startedAt, (move.reduced ??= prefersReducedMotion()));
       const pose = blendPose(move.from, move.to, t);
       camera.fov = pose.fov;
       camera.position.set(...cameraPosition(pose));

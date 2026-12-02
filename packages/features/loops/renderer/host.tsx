@@ -20,10 +20,12 @@ import type {
   LoopModel,
   LoopRunOptions,
   LoopSchedule,
+  LoopStopOn,
   RepoDescriptor,
   SessionActivity,
   SuiteAppId,
   TerminalSession,
+  TestSuite,
 } from '@midnite/studio-shared';
 
 /**
@@ -79,6 +81,11 @@ export type LoopsState = {
    */
   loopVerifySuite: Record<string, string | null>;
   setLoopVerifySuite: (loopId: string, suiteId: string | null) => void;
+  /** Phase 94 Theme C: the driver's per-loop limits — 0 / absent is unbounded, absent stop-on is `'never'`. */
+  loopMaxIterations: Record<string, number>;
+  setLoopMaxIterations: (loopId: string, max: number) => void;
+  loopStopOn: Record<string, LoopStopOn>;
+  setLoopStopOn: (loopId: string, stopOn: LoopStopOn) => void;
   loopExtras: Record<string, string>;
   setLoopExtras: (loopId: string, text: string) => void;
   loopEnabled: Record<string, boolean>;
@@ -249,6 +256,13 @@ export type LoopsHost = {
   revealSession?: (sessionId: string) => void;
 
   renderCompanionLauncher: () => ReactNode;
+  /**
+   * Phase 94 Theme B: the tests feature's trust prompt for one suite, rendered inline in the Check
+   * picker when an untrusted suite is chosen. The loops never grant trust themselves — this slot is
+   * the one consent surface, owned by the tests feature. Absent: an untrusted suite is listed
+   * disabled and points at the Tests view instead.
+   */
+  renderSuiteTrustPrompt?: (props: { repoId: string; suite: TestSuite; onTrusted: () => void }) => ReactNode;
   companion?: LoopsCompanionPort;
   /** Absent: the N row is hidden. */
   openNotes?: () => void;

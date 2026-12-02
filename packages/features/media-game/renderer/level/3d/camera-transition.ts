@@ -27,6 +27,9 @@ export const PLAN_PITCH = Math.PI / 2 - 1e-4;
 export const ORBIT_PITCH = (55 * Math.PI) / 180;
 export const TRANSITION_MS = 650;
 
+/** How far a camera move has got, 0 to 1. Under reduced motion it is over at once: the camera jumps, with no easing frames. */
+export const transitionProgress = (elapsedMs: number, reduced: boolean): number => (reduced ? 1 : elapsedMs / TRANSITION_MS);
+
 export const easeInOutCubic = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp01 = (t: number): number => Math.min(1, Math.max(0, t));

@@ -5,7 +5,7 @@ import { animatedGid, animationSignature, cellAt, collectAnimations, cellOrigin,
 import type { GameLevelTerrain } from '@midnite/studio-shared';
 
 import { objectToMapPoint, mapPointToObject, type Cell, type EditLevel, type EditSelection, type LevelObject, type ObjectRef, type PlanPoint, type PlanRect } from './level-edit-model';
-import { hitPlan, levelMetresPerTile, pixelsPerMetre, planBounds, planFrameBounds } from './level-plan';
+import { depthSorted, hitPlan, isoDiamond, isoGridLines, levelMetresPerTile, pixelsPerMetre, planBounds, planFrameBounds } from './level-plan';
 import { isAssetDrag, readDroppedAsset, useDraggedAsset, type AssetDropTarget } from './assets/asset-drag';
 import type { LinkMode } from './level-link-curves';
 import { drawHighlight, drawLinks, drawPlan, drawSelectionExtras, prefersReducedMotion, PULSE_MS, SELECTED_COLOUR, type PlanHighlight, type PlanOverlay } from './level-plan-draw';
@@ -334,15 +334,10 @@ export function LevelCanvas({
     const outline = themeColour(el, '--primary', '#6366f1');
     const text = themeColour(el, '--foreground', NEUTRAL);
     const cellPath = (x: number, y: number) => {
-      const o = cellOrigin(tmj, x, y);
+      const corners = isoDiamond(tmj, { x, y });
       ctx.beginPath();
-      if (tmj.orientation === 'isometric') {
-        ctx.moveTo(o.x + tmj.tilewidth / 2, o.y);
-        ctx.lineTo(o.x + tmj.tilewidth, o.y + tmj.tileheight / 2);
-        ctx.lineTo(o.x + tmj.tilewidth / 2, o.y + tmj.tileheight);
-        ctx.lineTo(o.x, o.y + tmj.tileheight / 2);
-        ctx.closePath();
-      } else ctx.rect(o.x, o.y, tmj.tilewidth, tmj.tileheight);
+      corners.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+      ctx.closePath();
     };
     if (plan) {
       const overlay: PlanOverlay = { terrain: plan.terrain, terrainImage, terrainDetailImage, terrainPackImages, hillshades, draft: plan.draft, cursor: plan.draft.length > 0 ? cursor : null, volume: plan.volume };
@@ -356,6 +351,14 @@ export function LevelCanvas({
     ctx.strokeStyle = 'rgba(128,128,128,0.35)';
     ctx.lineWidth = 1 / view.zoom;
     if (tmj.orientation !== 'isometric') ctx.strokeRect(0, 0, pixel.width, pixel.height);
+    else {
+      ctx.beginPath();
+      for (const [a, b] of isoGridLines(tmj)) {
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.stroke();
+    }
     const collision = collisionLayer(tmj);
     for (const layer of tmj.layers) {
       if (!layer.visible) continue;
@@ -386,7 +389,7 @@ export function LevelCanvas({
     ctx.textAlign = 'center';
     for (const layer of level.layers) {
       if (layer.type !== 'objectgroup' || layer.visible === false) continue;
-      for (const o of layer.objects ?? []) {
+      for (const o of depthSorted(level, layer.objects ?? [])) {
         if (hidden?.has(`${layer.id}:${o.id}`)) continue;
         const at = objectToMapPoint(level, o.x, o.y);
         const r = Math.max(3, tmj.tileheight / 4);
@@ -542,6 +545,8 @@ export function LevelCanvas({
         width={size.width}
         height={size.height}
         data-testid="level-canvas"
+        role="img"
+        aria-label="Level plan. A pointer drawing surface: select and edit objects without a pointer from the outliner and the inspector."
         className="block h-full w-full touch-none"
         style={{ imageRendering: view.zoom >= 1 ? 'pixelated' : 'auto', cursor: hoverEnabled ? 'crosshair' : 'default' }}
         onWheel={(e) => {

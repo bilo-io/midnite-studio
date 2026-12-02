@@ -15,7 +15,7 @@ export const promptsManifest = defineFeatureManifest({
   owner: 'agents',
   views: [],
   settingsPages: [],
-  ipc: [CHANNELS.promptsList, CHANNELS.promptsSave, CHANNELS.promptsDelete],
+  ipc: [CHANNELS.promptsList, CHANNELS.promptsSave, CHANNELS.promptsDelete, CHANNELS.promptsHistory],
   events: [],
   mcpTools: [],
 });
