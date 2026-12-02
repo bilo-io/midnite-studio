@@ -6,8 +6,9 @@
 export type LevelShortcutGroup = 'Tools' | 'Selection' | 'Edit' | 'View';
 
 export type LevelCommandId =
-  | 'tool.select' | 'tool.entity' | 'tool.paint' | 'tool.erase' | 'tool.rect' | 'tool.pick' | 'tool.volume' | 'tool.spawner' | 'tool.path' | 'tool.rotate' | 'tool.scatter' | 'tool.link' | 'tool.terrain' | 'tool.measure'
+  | 'tool.select' | 'tool.entity' | 'tool.paint' | 'tool.erase' | 'tool.rect' | 'tool.pick' | 'tool.volume' | 'tool.spawner' | 'tool.path' | 'tool.rotate' | 'tool.scatter' | 'tool.link' | 'tool.terrain' | 'tool.stamp' | 'tool.measure'
   | 'scatter.smaller' | 'scatter.larger'
+  | 'stamp.flipX' | 'stamp.flipY' | 'stamp.rotate'
   | 'path.finish'
   | 'edit.undo' | 'edit.redo' | 'edit.cut' | 'edit.copy' | 'edit.paste' | 'edit.duplicate' | 'edit.delete'
   | 'select.all' | 'select.none' | 'select.nudge' | 'view.frame' | 'gizmo.translate' | 'gizmo.rotate' | 'gizmo.scale'
@@ -32,7 +33,7 @@ export const LEVEL_SHORTCUTS: readonly LevelShortcut[] = [
   { id: 'tool.select', chord: 'V', label: 'Select / move', group: 'Tools', views: BOTH },
   { id: 'tool.entity', chord: 'O', label: 'Place entity', group: 'Tools', views: BOTH },
   { id: 'tool.link', chord: 'L', label: 'Link two objects', group: 'Tools', views: PLAN },
-  { id: 'tool.measure', chord: 'M', label: 'Measure (Shift snaps to 45 degrees)', group: 'Tools', views: PLAN },
+  { id: 'tool.measure', chord: 'D', label: 'Measure (Shift snaps to 45 degrees)', group: 'Tools', views: PLAN },
   { id: 'tool.scatter', chord: 'S', label: 'Scatter brush (Alt erases)', group: 'Tools', views: BOTH },
   { id: 'scatter.smaller', chord: '[', label: 'Scatter brush smaller', group: 'Tools', views: BOTH },
   { id: 'scatter.larger', chord: ']', label: 'Scatter brush larger', group: 'Tools', views: BOTH },
@@ -41,6 +42,10 @@ export const LEVEL_SHORTCUTS: readonly LevelShortcut[] = [
   { id: 'tool.rect', chord: 'R', label: 'Rectangle', group: 'Tools', views: PLAN, dimension: '2d' },
   { id: 'tool.pick', chord: 'I', label: 'Pick a tile', group: 'Tools', views: PLAN, dimension: '2d' },
   { id: 'tool.terrain', chord: 'T', label: 'Terrain brush (Alt picks a colour)', group: 'Tools', views: PLAN, dimension: '2d' },
+  { id: 'tool.stamp', chord: 'M', label: 'Stamp brush (Alt-drag takes a stamp)', group: 'Tools', views: PLAN, dimension: '2d' },
+  { id: 'stamp.flipX', chord: 'X', label: 'Flip the stamp horizontally', group: 'Tools', views: PLAN, dimension: '2d' },
+  { id: 'stamp.flipY', chord: 'Y', label: 'Flip the stamp vertically', group: 'Tools', views: PLAN, dimension: '2d' },
+  { id: 'stamp.rotate', chord: 'Z', label: 'Rotate the stamp clockwise', group: 'Tools', views: PLAN, dimension: '2d' },
   { id: 'tool.volume', chord: 'R', label: 'Volume', group: 'Tools', views: PLAN, dimension: '3d' },
   { id: 'tool.spawner', chord: 'N', label: 'Spawn zone', group: 'Tools', views: BOTH, dimension: '3d' },
   { id: 'tool.path', chord: 'P', label: 'Path', group: 'Tools', views: BOTH, dimension: '3d' },

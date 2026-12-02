@@ -188,3 +188,47 @@ export function autotile(
   }
   return changes;
 }
+
+// --- editing (Phase 143 Theme C): pure helpers the wangset editor builds a draft with ------------------------------
+
+/** The wangid slots a set of this type uses (Tiled: 0 top, 1 top-right, 2 right, 3 bottom-right, 4 bottom, 5 bottom-left, 6 left, 7 top-left). */
+export function wangSlotsOf(type: WangSet['type']): readonly number[] {
+  return slotsOf(type);
+}
+
+export function newWangSet(name: string, type: WangSet['type']): WangSet {
+  return { name, type, tile: -1, colors: [{ name: 'Colour 1', color: '#4caf50', tile: -1, probability: 1 }], wangtiles: [] };
+}
+
+/** `set` with another colour appended (colours are 1-based in a wangid; Tiled allows up to 254). */
+export function addWangColor(set: WangSet, color: Partial<WangColor> = {}): WangSet {
+  if (set.colors.length >= 254) return set;
+  const n = set.colors.length + 1;
+  return { ...set, colors: [...set.colors, { name: color.name ?? `Colour ${n}`, color: color.color ?? '#808080', tile: color.tile ?? -1, probability: color.probability ?? 1 }] };
+}
+
+/** `set` with colour `index` (1-based) removed: its slots clear, higher colours shift down, tiles left with no colour drop. */
+export function removeWangColor(set: WangSet, index: number): WangSet {
+  if (!Number.isInteger(index) || index < 1 || index > set.colors.length) return set;
+  const wangtiles = set.wangtiles
+    .map((wt) => ({ ...wt, wangid: wt.wangid.map((c) => (c === index ? 0 : c > index ? c - 1 : c)) }))
+    .filter((wt) => wt.wangid.some((c) => c > 0));
+  return { ...set, colors: set.colors.filter((_, i) => i !== index - 1), wangtiles };
+}
+
+/**
+ * `set` with `slot` of tile `tileid` painted `colour` (`0` clears it). Only the slots the set's type uses are accepted;
+ * a tile whose slots all clear leaves the set. An out-of-range slot or colour returns `set` unchanged.
+ */
+export function assignWangSlot(set: WangSet, tileid: number, slot: number, colour: number): WangSet {
+  if (!Number.isInteger(tileid) || tileid < 0 || !slotsOf(set.type).includes(slot)) return set;
+  if (!Number.isInteger(colour) || colour < 0 || colour > set.colors.length) return set;
+  const existing = set.wangtiles.find((w) => w.tileid === tileid);
+  const wangid = (existing?.wangid ?? [0, 0, 0, 0, 0, 0, 0, 0]).slice();
+  if (wangid[slot] === colour) return set;
+  wangid[slot] = colour;
+  const rest = set.wangtiles.filter((w) => w.tileid !== tileid);
+  if (!wangid.some((c) => c > 0)) return { ...set, wangtiles: rest };
+  const next = { tileid, wangid };
+  return { ...set, wangtiles: existing ? set.wangtiles.map((w) => (w.tileid === tileid ? next : w)) : [...rest, next].sort((a, b) => a.tileid - b.tileid) };
+}

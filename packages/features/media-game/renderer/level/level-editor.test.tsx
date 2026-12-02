@@ -73,15 +73,27 @@ describe('LevelEditor', () => {
     expect(get).toHaveBeenCalledWith({ gameId: 'g1', scene: 'level' });
     const group = screen.getByRole('radiogroup', { name: 'Tool' });
     const radios = Array.from(group.querySelectorAll('[role=radio]')).map((r) => r.getAttribute('aria-label'));
-    expect(radios).toEqual(['Paint', 'Erase', 'Rectangle', 'Pick', 'Entity', 'Select', 'Link', 'Measure', 'Scatter']);
+    expect(radios).toEqual(['Paint', 'Erase', 'Rectangle', 'Pick', 'Stamp', 'Entity', 'Select', 'Link', 'Measure', 'Scatter']);
     expect(screen.getByRole('radio', { name: 'Paint' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('switches tools with B E R I O V M while the canvas has focus', async () => {
+  it('M picks the stamp brush, X / Y / Z are inert outside it', async () => {
     renderEditor();
     await ready();
     const canvas = screen.getByTestId('level-canvas-wrap');
-    const keys: Array<[string, string]> = [['e', 'Erase'], ['r', 'Rectangle'], ['i', 'Pick'], ['o', 'Entity'], ['v', 'Select'], ['m', 'Measure'], ['b', 'Paint']];
+    fireEvent.keyDown(canvas, { key: 'x' });
+    expect(screen.getByRole('radio', { name: 'Paint' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(canvas, { key: 'm' });
+    expect(screen.getByRole('radio', { name: 'Stamp' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(canvas, { key: 'z' });
+    expect(screen.getByRole('radio', { name: 'Stamp' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('switches tools with B E R I O V D while the canvas has focus', async () => {
+    renderEditor();
+    await ready();
+    const canvas = screen.getByTestId('level-canvas-wrap');
+    const keys: Array<[string, string]> = [['e', 'Erase'], ['r', 'Rectangle'], ['i', 'Pick'], ['o', 'Entity'], ['v', 'Select'], ['d', 'Measure'], ['b', 'Paint']];
     for (const [key, label] of keys) {
       fireEvent.keyDown(canvas, { key });
       expect(screen.getByRole('radio', { name: label }).getAttribute('aria-checked')).toBe('true');
