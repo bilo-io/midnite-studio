@@ -21,6 +21,7 @@ describe('STUDIO_SESSIONS_HOST.runs.showFootprint', () => {
       commitCount: 2,
       commitsSkipped: 0,
       nodeIds: ['n1', 'n2'],
+      nodeIdsTruncated: false,
       matchedPathCount: 1,
       unmatchedPathCount: 1,
       unmatchedPaths: ['src/new.ts'],

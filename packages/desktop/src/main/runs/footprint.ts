@@ -2,6 +2,7 @@ import { footprintForPaths, type QueryIndex } from '@midnite/studio-knowledge';
 import {
   RUN_FOOTPRINT_MAX_COMMITS,
   RUN_FOOTPRINT_MAX_LISTED_PATHS,
+  RUN_FOOTPRINT_MAX_NODES,
   type RunCommits,
   type RunFootprint,
   type RunRef,
@@ -20,8 +21,8 @@ import type { RunsRepo, RunsService } from './index';
 export type RunFootprintDeps = {
   runs: Pick<RunsService, 'get'>;
   repos: () => Promise<readonly RunsRepo[]>;
-  /** Repo-relative paths a commit changed (git-engine's NUL-delimited numstat). Empty for an unknown sha. */
-  changedPaths: (repoPath: string, sha: string) => Promise<string[]>;
+  /** Repo-relative paths each commit changed, keyed by sha — one batched git call. An unknown sha is absent. */
+  changedPaths: (repoPath: string, shas: readonly string[]) => Promise<Record<string, readonly string[]>>;
   /** The repo's knowledge graph index, or why there is none. */
   graph: (repoPath: string) => Promise<{ ok: true; index: QueryIndex } | { ok: false; message: string }>;
 };
@@ -49,10 +50,9 @@ export async function runFootprint(ref: RunRef, deps: RunFootprintDeps): Promise
   if (!graph.ok) return { ok: false, message: graph.message };
 
   const commits = detail.commits.commits.slice(0, RUN_FOOTPRINT_MAX_COMMITS);
+  const changed = await deps.changedPaths(repo.path, commits.map((c) => c.sha));
   const paths = new Set<string>();
-  for (const commit of commits) {
-    for (const path of await deps.changedPaths(repo.path, commit.sha)) paths.add(path);
-  }
+  for (const commit of commits) for (const path of changed[commit.sha] ?? []) paths.add(path);
 
   const { nodeIds, matchedPaths, unmatchedPaths } = footprintForPaths(graph.index, [...paths]);
   return {
@@ -62,7 +62,8 @@ export async function runFootprint(ref: RunRef, deps: RunFootprintDeps): Promise
       builtAtCommit: graph.index.builtAtCommit,
       commitCount: commits.length,
       commitsSkipped: detail.commits.commits.length - commits.length,
-      nodeIds,
+      nodeIds: nodeIds.slice(0, RUN_FOOTPRINT_MAX_NODES),
+      nodeIdsTruncated: nodeIds.length > RUN_FOOTPRINT_MAX_NODES,
       matchedPathCount: matchedPaths.length,
       unmatchedPathCount: unmatchedPaths.length,
       unmatchedPaths: unmatchedPaths.slice(0, RUN_FOOTPRINT_MAX_LISTED_PATHS),

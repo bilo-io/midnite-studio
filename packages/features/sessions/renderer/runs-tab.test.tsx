@@ -257,6 +257,7 @@ describe('Runs tab (Phase 94 Theme D)', () => {
       commitCount: 1,
       commitsSkipped: 0,
       nodeIds: ['n1'],
+      nodeIdsTruncated: false,
       matchedPathCount: 1,
       unmatchedPathCount: 1,
       unmatchedPaths: ['src/new.ts'],

@@ -30,7 +30,7 @@ function deps(over: Partial<RunFootprintDeps> & { detail?: RunDetail | null } = 
   return {
     runs: { get: async () => (over.detail === undefined ? detail({ state: 'found', commits: [commit('c1'), commit('c2')] }) : over.detail) },
     repos: async () => [{ id: 'r1', path: '/repo' }],
-    changedPaths: over.changedPaths ?? (async (_repo, sha) => (sha === 'c1' ? ['src/auth.ts', 'src/new.ts'] : ['src/auth.ts', 'README.md'])),
+    changedPaths: over.changedPaths ?? (async () => ({ c1: ['src/auth.ts', 'src/new.ts'], c2: ['src/auth.ts', 'README.md'] })),
     graph: over.graph ?? (async () => ({ ok: true, index })),
   };
 }
@@ -46,6 +46,7 @@ describe('runFootprint', () => {
         commitCount: 2,
         commitsSkipped: 0,
         nodeIds: ['auth_login', 'auth_logout'],
+        nodeIdsTruncated: false,
         matchedPathCount: 1,
         unmatchedPathCount: 2,
         unmatchedPaths: ['src/new.ts', 'README.md'],
@@ -55,9 +56,10 @@ describe('runFootprint', () => {
 
   it('caps the commits it reads and reports how many it skipped', async () => {
     const many = Array.from({ length: 130 }, (_, i) => commit(`c${i}`));
-    const changedPaths = vi.fn(async () => ['src/db.ts']);
+    const changedPaths = vi.fn(async (_repo: string, shas: readonly string[]) => Object.fromEntries(shas.map((sha) => [sha, ['src/db.ts']])));
     const result = await runFootprint({ kind: 'session', id: 'run1' }, deps({ detail: detail({ state: 'found', commits: many }), changedPaths }));
-    expect(changedPaths).toHaveBeenCalledTimes(100);
+    expect(changedPaths).toHaveBeenCalledOnce();
+    expect(changedPaths.mock.calls[0]![1]).toHaveLength(100);
     expect(result).toMatchObject({ ok: true, footprint: { commitCount: 100, commitsSkipped: 30, nodeIds: ['db'] } });
   });
 

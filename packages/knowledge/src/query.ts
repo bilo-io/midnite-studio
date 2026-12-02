@@ -29,6 +29,8 @@ export type QueryLink = { source: string; target: string; relation: string; weig
 export type QueryIndex = {
   builtAtCommit: string;
   nodes: readonly QueryNode[];
+  /** Lower-cased label / id / file per node, same order as `nodes` — built once, not per query. */
+  folded: readonly { label: string; id: string; file: string }[];
   byId: ReadonlyMap<string, QueryNode>;
   /** Undirected adjacency: node id → every link touching it (either end). */
   linksByNode: ReadonlyMap<string, readonly QueryLink[]>;
@@ -40,20 +42,27 @@ export type QueryIndex = {
  * the repo is made relative, and one outside it (or anything that climbs out with `..`) is dropped to
  * `null` rather than handing an agent a path on the user's disk it did not ask about.
  */
-export function repoRelativeSourceFile(sourceFile: unknown, repoRoot: string): string | null {
+export function repoRelativeSourceFile(sourceFile: unknown, repoRoot: string | readonly string[]): string | null {
   if (typeof sourceFile !== 'string' || sourceFile.length === 0) return null;
+  // A Windows drive path is absolute somewhere; never "relative" here.
+  if (/^[A-Za-z]:[\\/]/.test(sourceFile)) return null;
   let path = sourceFile;
   if (isAbsolute(path)) {
-    path = relative(repoRoot, path);
-    if (path.length === 0 || isAbsolute(path)) return null;
+    const roots = typeof repoRoot === 'string' ? [repoRoot] : repoRoot;
+    const inside = roots.map((root) => relative(root, path)).find((rel) => rel.length > 0 && !isAbsolute(rel) && rel !== '..' && !rel.startsWith('../'));
+    if (inside === undefined) return null;
+    path = inside;
   }
   const normalised = posix.normalize(path.split(sep).join('/').replace(/\\/g, '/')).replace(/^\.\//, '');
   if (normalised === '..' || normalised.startsWith('../') || normalised.startsWith('/')) return null;
   return normalised;
 }
 
-/** Build once per graph read; every query below runs against it. */
-export function buildQueryIndex(graph: RawGraph, repoRoot: string): QueryIndex {
+/** graphify's `L<n>` (or a range); anything else is not a location this tool vouches for. */
+const SOURCE_LOCATION = /^L\d+(?:-L?\d+)?$/;
+
+/** Build once per graph read; every query below runs against it. `repoRoot` may name several spellings of one root. */
+export function buildQueryIndex(graph: RawGraph, repoRoot: string | readonly string[]): QueryIndex {
   const nodes: QueryNode[] = [];
   const byId = new Map<string, QueryNode>();
   for (const raw of graph.nodes) {
@@ -61,7 +70,8 @@ export function buildQueryIndex(graph: RawGraph, repoRoot: string): QueryIndex {
       id: raw.id,
       label: raw.label,
       source_file: repoRelativeSourceFile(raw.source_file, repoRoot),
-      source_location: typeof raw.source_location === 'string' && raw.source_location.length > 0 ? raw.source_location : null,
+      source_location:
+        typeof raw.source_location === 'string' && SOURCE_LOCATION.test(raw.source_location) ? raw.source_location : null,
       community_name: raw.community_name,
     };
     nodes.push(node);
@@ -81,7 +91,12 @@ export function buildQueryIndex(graph: RawGraph, repoRoot: string): QueryIndex {
     if (raw.target !== raw.source) push(raw.target, link);
   }
 
-  return { builtAtCommit: graph.built_at_commit, nodes, byId, linksByNode };
+  const folded = nodes.map((node) => ({
+    label: node.label.toLowerCase(),
+    id: node.id.toLowerCase(),
+    file: node.source_file?.toLowerCase() ?? '',
+  }));
+  return { builtAtCommit: graph.built_at_commit, nodes, folded, byId, linksByNode };
 }
 
 export type FindResult = { nodes: QueryNode[]; total: number };
@@ -95,15 +110,13 @@ export function findNodes(index: QueryIndex, query: string, limit: number): Find
   const needle = query.trim().toLowerCase();
   if (needle.length === 0) return { nodes: [], total: 0 };
   const tiers: QueryNode[][] = [[], [], [], []];
-  for (const node of index.nodes) {
-    const label = node.label.toLowerCase();
+  index.nodes.forEach((node, i) => {
+    const { label, id, file } = index.folded[i]!;
     if (label === needle) tiers[0]!.push(node);
     else if (label.startsWith(needle)) tiers[1]!.push(node);
     else if (label.includes(needle)) tiers[2]!.push(node);
-    else if (node.id.toLowerCase().includes(needle) || (node.source_file?.toLowerCase().includes(needle) ?? false)) {
-      tiers[3]!.push(node);
-    }
-  }
+    else if (id.includes(needle) || file.includes(needle)) tiers[3]!.push(node);
+  });
   const all = tiers.flat();
   return { nodes: all.slice(0, Math.max(0, limit)), total: all.length };
 }

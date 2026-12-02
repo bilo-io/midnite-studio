@@ -1,4 +1,5 @@
 export * from './commit-stats';
+export * from './changed-paths';
 export * from './blame';
 export * from './blob';
 export * from './change-review';

@@ -46,6 +46,7 @@ describe('useKnowledgeFiltersStore', () => {
     expect(state.scopeKey).toBe('repo:2');
     expect(state.filters.query).toBe('');
     expect(state.selectedNodeId).toBeNull();
+    expect(state.filters.query).toBe('');
   });
 
   it('is a no-op for the same scope — does not clobber in-progress filtering', () => {
@@ -189,6 +190,8 @@ describe('useKnowledgeFiltersStore — run footprint (Phase 94 Theme G)', () => 
   it('scopes to the run\'s repo, sets the footprint and survives the view\'s own ensureScope', () => {
     useKnowledgeFiltersStore.getState().ensureScope('other-repo');
     useKnowledgeFiltersStore.getState().selectNode('x');
+    useKnowledgeFiltersStore.getState().ensureScope('repo-1');
+    useKnowledgeFiltersStore.getState().setQuery('stale search');
     useKnowledgeFiltersStore.getState().showFootprint('repo-1', footprint);
     let state = useKnowledgeFiltersStore.getState();
     expect(state.scopeKey).toBe('repo-1');

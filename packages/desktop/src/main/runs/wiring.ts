@@ -1,6 +1,6 @@
 import { createCouncilsRunsStore } from '@midnite/studio-feature-councils/main';
 import { createWorkflowRunsStore } from '@midnite/studio-feature-workflows/main';
-import { readCommitDetail, readLog } from '@midnite/studio-git-engine';
+import { readChangedPaths, readLog } from '@midnite/studio-git-engine';
 import { EVENT_CHANNELS, KNOWLEDGE_GRAPH_MISSING_MESSAGE } from '@midnite/studio-shared';
 
 import { registerRunsHandlers } from '../ipc/runs-handlers';
@@ -38,8 +38,10 @@ export function wireRuns(deps: {
   });
   registerRunsHandlers(service, {
     repos: async () => repoEntries(),
-    // The numstat file list the commit inspector shows; a merge counts against its first parent.
-    changedPaths: async (repoPath, sha) => (await readCommitDetail(repoPath, sha))?.files.map((f) => f.path) ?? [],
+    // One batched `git log --name-only`; a merge counts against its first parent, as in the inspector.
+    changedPaths: readChangedPaths,
+    // `repoPath` is the registered (main) checkout, which is where the Knowledge view reads its graph too
+    // — so the footprint and the canvas it lights are always the same graph. No worktree fallback here.
     graph: async (repoPath) => {
       const loaded = await loadAgentGraph(repoPath);
       if (loaded.ok) return { ok: true, index: loaded.index };

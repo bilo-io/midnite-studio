@@ -1,4 +1,4 @@
-import { stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { execGit } from '@midnite/studio-git-engine';
@@ -25,10 +25,13 @@ type CacheEntry = { mtimeMs: number; size: number; index: QueryIndex };
 /** Two repos is enough for an agent hopping between a worktree and its main checkout. */
 const MAX_CACHED = 2;
 const cache = new Map<string, CacheEntry>();
+/** Concurrent misses on one directory share one parse (an agent firing `find` and `neighbours` together). */
+const inFlight = new Map<string, Promise<AgentGraphResult>>();
 
 /** Test seam. */
 export function resetAgentGraphCache(): void {
   cache.clear();
+  inFlight.clear();
 }
 
 async function loadOne(dir: string): Promise<AgentGraphResult> {
@@ -47,6 +50,15 @@ async function loadOne(dir: string): Promise<AgentGraphResult> {
     return { ok: true, index: hit.index, dir };
   }
 
+  const key = `${dir}\0${info.mtimeMs}\0${info.size}`;
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+  const promise = parse(dir, info).finally(() => inFlight.delete(key));
+  inFlight.set(key, promise);
+  return promise;
+}
+
+async function parse(dir: string, info: { mtimeMs: number; size: number }): Promise<AgentGraphResult> {
   const read = await readGraph(dir);
   if (!read.ok) {
     if (read.kind === 'absent') return { ok: false, kind: 'absent' };
@@ -56,7 +68,9 @@ async function loadOne(dir: string): Promise<AgentGraphResult> {
       : { ok: false, kind: 'malformed', message: `${GRAPHIFY_OUTPUT_RELATIVE_PATH} is not a graphify graph.` };
   }
 
-  const index = buildQueryIndex(read.graph, dir);
+  // The repo root as both spellings: an absolute `source_file` may carry either the path the app
+  // registered or its realpath (`/var` vs `/private/var`).
+  const index = buildQueryIndex(read.graph, [dir, await realpath(dir).catch(() => dir)]);
   cache.delete(dir);
   cache.set(dir, { mtimeMs: info.mtimeMs, size: info.size, index });
   while (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value as string);

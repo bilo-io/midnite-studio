@@ -43,6 +43,12 @@ describe('repoRelativeSourceFile', () => {
     expect(repoRelativeSourceFile('../secrets.txt', '/repo')).toBeNull();
     expect(repoRelativeSourceFile('src/../../x', '/repo')).toBeNull();
     expect(repoRelativeSourceFile(undefined, '/repo')).toBeNull();
+    expect(repoRelativeSourceFile('/repo', '/repo')).toBeNull();
+    expect(repoRelativeSourceFile('C:\\Users\\x\\a.ts', '/repo')).toBeNull();
+    expect(repoRelativeSourceFile('C:/Users/x/a.ts', '/repo')).toBeNull();
+    // Either spelling of the root (as registered, or its realpath) relativises.
+    expect(repoRelativeSourceFile('/private/var/repo/src/a.ts', ['/var/repo', '/private/var/repo'])).toBe('src/a.ts');
+    expect(repoRelativeSourceFile('/repo/..hidden.ts', '/repo')).toBe('..hidden.ts');
   });
 });
 
@@ -60,6 +66,14 @@ describe('findNodes', () => {
       community_name: 'core',
     });
     expect(findNodes(index, 'auth.ts', 10).nodes.map((n) => n.id)).toEqual(['auth_login', 'auth_logout']);
+  });
+
+  it('passes only an L<n> source_location through', () => {
+    const odd = buildQueryIndex(
+      { built_at_commit: 'x', links: [], nodes: [node('a', 'a', 'a.ts', 'L3-L9'), node('b', 'b', 'b.ts', '/etc/passwd:1')] },
+      '/repo',
+    );
+    expect(odd.nodes.map((n) => n.source_location)).toEqual(['L3-L9', null]);
   });
 
   it('never returns an absolute source_file', () => {

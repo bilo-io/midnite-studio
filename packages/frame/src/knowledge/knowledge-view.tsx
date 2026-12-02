@@ -173,9 +173,9 @@ export function KnowledgeView() {
   const searchFocusNodeId = useMemo(() => {
     if (!payload || (!filters.query && !filters.footprint)) return null;
     // A run's footprint (Theme G) flies to its first node, as a search flies to its first match.
-    const matches = highlightMatches(payload.nodes, filters);
+    const matches = highlightMatches(payload.nodes, { query: filters.query, footprint: filters.footprint });
     return pickFocusNode(payload.nodes, matches);
-  }, [payload, filters]);
+  }, [payload, filters.query, filters.footprint]);
   // A tree-list pick wins over search's first match until the next keystroke (`setQuery` clears it).
   const focusNodeId = flyToNodeId ?? searchFocusNodeId;
   const nodesByCommunity = useMemo(

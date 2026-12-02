@@ -76,6 +76,8 @@ export type RunDetail = z.infer<typeof RunDetailSchema>;
 /** At most this many of a run's commits are read for its footprint, and this many unmatched paths listed. */
 export const RUN_FOOTPRINT_MAX_COMMITS = 100;
 export const RUN_FOOTPRINT_MAX_LISTED_PATHS = 50;
+/** A run that touched a vendored tree could name tens of thousands of nodes; the IPC reply stops here. */
+export const RUN_FOOTPRINT_MAX_NODES = 10_000;
 
 /**
  * A run's footprint on the knowledge graph (Phase 94 Theme G): its commits → their changed paths → the
@@ -89,6 +91,8 @@ export const RunFootprintSchema = z.object({
   commitCount: z.number().int().nonnegative(),
   commitsSkipped: z.number().int().nonnegative(),
   nodeIds: z.array(z.string()),
+  /** True when `nodeIds` was cut at {@link RUN_FOOTPRINT_MAX_NODES}. */
+  nodeIdsTruncated: z.boolean().default(false),
   matchedPathCount: z.number().int().nonnegative(),
   unmatchedPathCount: z.number().int().nonnegative(),
   /** The first {@link RUN_FOOTPRINT_MAX_LISTED_PATHS} unmatched paths, repo-relative. */

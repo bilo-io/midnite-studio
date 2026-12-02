@@ -33,7 +33,9 @@ async function graphFor(repoPath: string) {
     if (loaded.kind === 'absent') throw new McpToolError('not-found', KNOWLEDGE_GRAPH_MISSING_MESSAGE);
     throw new McpToolError('error', loaded.message);
   }
-  const commitsBehind = await countCommitsBehindHead(loaded.dir, loaded.index.builtAtCommit);
+  // Against the checkout the agent named, even when the graph came from its main worktree: worktrees share
+  // one object store, so `builtAtCommit` resolves there, and it is that HEAD the answer is stale against.
+  const commitsBehind = await countCommitsBehindHead(repoRoot, loaded.index.builtAtCommit);
   return { index: loaded.index, staleness: { builtAtCommit: loaded.index.builtAtCommit, commitsBehind } };
 }
 

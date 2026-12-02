@@ -82,8 +82,8 @@ type KnowledgeFiltersState = {
   setDetailId: (detailId: string) => void;
   /**
    * Show a run's footprint on `scopeKey`'s graph (Phase 94 Theme G): scopes the store to that repo
-   * first (so the view's own `ensureScope` keeps it), then sets the highlight set. Selection and the
-   * fly-to are cleared so the footprint's own first node is what the camera goes to.
+   * first (so the view's own `ensureScope` keeps it), then sets the highlight set. Search, selection and
+   * the fly-to are cleared so the footprint's own first node is what the camera goes to.
    */
   showFootprint: (scopeKey: string, footprint: KnowledgeFootprint) => void;
   clearFootprint: () => void;
@@ -217,7 +217,8 @@ export const useKnowledgeFiltersStore = create<KnowledgeFiltersState>()((set, ge
 
   showFootprint: (scopeKey, footprint) => {
     get().ensureScope(scopeKey);
-    set((state) => ({ filters: { ...state.filters, footprint }, selectedNodeId: null, flyToNodeId: null }));
+    // The search is cleared too, so the camera flies to the footprint's own first node, not a stale match.
+    set((state) => ({ filters: { ...state.filters, query: '', footprint }, selectedNodeId: null, flyToNodeId: null }));
   },
 
   clearFootprint: () => set((state) => ({ filters: { ...state.filters, footprint: null } })),
