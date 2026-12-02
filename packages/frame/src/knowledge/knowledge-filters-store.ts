@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { KnowledgeHost } from './knowledge-host';
-import { defaultFilterState, type KnowledgeFilterState } from './knowledge-filters';
+import { defaultFilterState, type KnowledgeFilterState, type KnowledgeFootprint } from './knowledge-filters';
 
 /**
  * Theme E's filter/search/selection state — per-repo, in-memory only,
@@ -80,6 +80,13 @@ type KnowledgeFiltersState = {
   setRendererVariant: (variant: string) => void;
   setLayoutId: (layoutId: string) => void;
   setDetailId: (detailId: string) => void;
+  /**
+   * Show a run's footprint on `scopeKey`'s graph (Phase 94 Theme G): scopes the store to that repo
+   * first (so the view's own `ensureScope` keeps it), then sets the highlight set. Selection and the
+   * fly-to are cleared so the footprint's own first node is what the camera goes to.
+   */
+  showFootprint: (scopeKey: string, footprint: KnowledgeFootprint) => void;
+  clearFootprint: () => void;
 };
 
 export const DEFAULT_KNOWLEDGE_VARIANT = 'atlas';
@@ -207,4 +214,11 @@ export const useKnowledgeFiltersStore = create<KnowledgeFiltersState>()((set, ge
     set({ detailId });
     writeSetting({ detailId });
   },
+
+  showFootprint: (scopeKey, footprint) => {
+    get().ensureScope(scopeKey);
+    set((state) => ({ filters: { ...state.filters, footprint }, selectedNodeId: null, flyToNodeId: null }));
+  },
+
+  clearFootprint: () => set((state) => ({ filters: { ...state.filters, footprint: null } })),
 }));

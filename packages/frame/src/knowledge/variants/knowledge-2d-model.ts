@@ -10,7 +10,7 @@ import {
 } from '../knowledge-community-collapse';
 import { computeDegrees, sizeForDegree } from '../knowledge-degree';
 import { selectCoreNodeIds } from '../knowledge-detail';
-import { isCommunityVisible, isLinkRelationVisible, searchMatches, type KnowledgeFilterState } from '../knowledge-filters';
+import { highlightMatches, isCommunityVisible, isLinkRelationVisible, type KnowledgeFilterState } from '../knowledge-filters';
 import { computeHighlightSets } from '../knowledge-highlight';
 import { alphaForWeight, targetAlphaForState } from '../knowledge-canvas-colors';
 
@@ -220,7 +220,7 @@ export function computePaint2D(
   filters: KnowledgeFilterState,
   selectedNodeId: string | null,
 ): Paint2D {
-  const matches = searchMatches(model.nodes, filters.query);
+  const matches = highlightMatches(model.nodes, filters);
   const sets = computeHighlightSets({
     searchMatchIds: matches,
     selectedNodeId,

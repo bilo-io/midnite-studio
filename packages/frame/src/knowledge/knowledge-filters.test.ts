@@ -7,6 +7,7 @@ import {
   defaultFilterState,
   distinctCommunityNames,
   distinctRelations,
+  highlightMatches,
   isCommunityVisible,
   isLinkRelationVisible,
   isLinkVisible,
@@ -135,5 +136,23 @@ describe('countVisibleLinks', () => {
     const state = { ...defaultFilterState(), relations: new Set(['calls', 'imports']) };
     const links = [...LINKS, { source: 'a', target: 'ghost', relation: 'calls', weight: 1, confidence: 1 }];
     expect(countVisibleLinks(links, communityByNodeId, state)).toBe(3);
+  });
+});
+
+describe('highlightMatches (Phase 94 Theme G)', () => {
+  const nodes = [
+    { id: 'a', label: 'login' },
+    { id: 'b', label: 'logout' },
+    { id: 'c', label: 'session' },
+  ];
+  const footprint = { label: 'Run', nodeIds: new Set(['c', 'gone']), commitCount: 1, matchedPathCount: 1, unmatchedPathCount: 0, unmatchedPaths: [] };
+
+  it('is the search matches alone without a footprint', () => {
+    expect([...highlightMatches(nodes, { query: 'log', footprint: null })]).toEqual(['a', 'b']);
+  });
+
+  it("lights a run's footprint like a search match, and only nodes the payload has", () => {
+    expect([...highlightMatches(nodes, { query: '', footprint })]).toEqual(['c']);
+    expect([...highlightMatches(nodes, { query: 'login', footprint })].sort()).toEqual(['a', 'c']);
   });
 });

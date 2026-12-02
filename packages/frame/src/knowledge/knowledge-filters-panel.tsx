@@ -1,7 +1,7 @@
 import { BrandSlider } from '../kit/brand-slider';
 import { useState } from 'react';
 
-import { LuSearch, LuUsers } from 'react-icons/lu';
+import { LuFootprints, LuSearch, LuUsers, LuX } from 'react-icons/lu';
 
 import type { KnowledgeGraphNode } from '@midnite/studio-shared';
 
@@ -39,6 +39,7 @@ export function KnowledgeFiltersPanel({
   onCollapseAllCommunities,
   onExpandAllCommunities,
   onSelectNode,
+  onClearFootprint,
   width,
   style,
   className = '',
@@ -64,6 +65,8 @@ export function KnowledgeFiltersPanel({
   onExpandAllCommunities: () => void;
   /** A member picked from the tree — select it and fly the camera there. */
   onSelectNode: (nodeId: string) => void;
+  /** Clears a run's footprint (Phase 94 Theme G). Absent: the chip has no clear button. */
+  onClearFootprint?: () => void;
   width?: number;
   style?: React.CSSProperties;
   className?: string;
@@ -97,6 +100,8 @@ export function KnowledgeFiltersPanel({
           className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
         />
       </div>
+
+      {filters.footprint ? <FootprintChip footprint={filters.footprint} onClear={onClearFootprint} /> : null}
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
@@ -180,6 +185,68 @@ export function KnowledgeFiltersPanel({
           </div>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The run-footprint filter's chip (Phase 94 Theme G): which run is lit, how many nodes, and — said
+ * plainly, never dropped — how many of the files it changed the graph does not know (new since the
+ * graph was built, usually). The first few are listed so "unmatched" names something specific.
+ */
+function FootprintChip({
+  footprint,
+  onClear,
+}: {
+  footprint: NonNullable<KnowledgeFilterState['footprint']>;
+  onClear: (() => void) | undefined;
+}) {
+  const nodes = footprint.nodeIds.size;
+  const shown = footprint.unmatchedPaths.slice(0, 5);
+  return (
+    <div
+      data-testid="knowledge-footprint-chip"
+      className="flex flex-col gap-1 rounded border border-primary/40 bg-primary/5 px-2 py-1.5"
+    >
+      <div className="flex items-center gap-1.5">
+        <LuFootprints aria-hidden className="h-3.5 w-3.5 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1 truncate font-medium text-foreground" title={footprint.label}>
+          {footprint.label}
+        </span>
+        {onClear ? (
+          <button
+            type="button"
+            aria-label="Clear run footprint"
+            onClick={onClear}
+            className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <LuX aria-hidden className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+      </div>
+      <span className="text-muted-foreground">
+        {nodes.toLocaleString()} {nodes === 1 ? 'node' : 'nodes'} from {footprint.matchedPathCount.toLocaleString()}{' '}
+        {footprint.matchedPathCount === 1 ? 'file' : 'files'} · {footprint.commitCount}{' '}
+        {footprint.commitCount === 1 ? 'commit' : 'commits'}
+      </span>
+      {footprint.unmatchedPathCount > 0 ? (
+        <div data-testid="knowledge-footprint-unmatched" className="text-muted-foreground">
+          <span>
+            {footprint.unmatchedPathCount.toLocaleString()} unmatched {footprint.unmatchedPathCount === 1 ? 'file' : 'files'} — not in
+            the graph yet
+          </span>
+          <ul className="mt-0.5 space-y-0.5 font-mono text-[10px]">
+            {shown.map((path) => (
+              <li key={path} className="truncate" title={path}>
+                {path}
+              </li>
+            ))}
+            {footprint.unmatchedPathCount > shown.length ? (
+              <li>+{(footprint.unmatchedPathCount - shown.length).toLocaleString()} more</li>
+            ) : null}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }

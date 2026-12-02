@@ -10,7 +10,6 @@ import {
   isCommunityVisible,
   isLinkVisible,
   projectScenePoint,
-  searchMatches,
   SYNAPSE_CLUSTER_PALETTE,
   TELEMETRY_CLUSTER_PALETTE,
   type KnowledgeStyleId,
@@ -18,6 +17,7 @@ import {
   type Scene3D,
 } from './knowledge-3d-scene';
 import { communityNameFromNodeId } from './knowledge-community-collapse';
+import { highlightMatches } from './knowledge-filters';
 import { communityColor } from './knowledge-community-colors';
 import type { KnowledgeFilterState } from './knowledge-filters';
 import { useKnowledgeFiltersStore } from './knowledge-filters-store';
@@ -521,6 +521,7 @@ export class ThreeDKnowledgeRenderer implements KnowledgeRenderer {
 
   private filters: KnowledgeFilterState = {
     query: '',
+    footprint: null,
     relations: new Set(),
     minWeight: 0,
     minConfidence: 0,
@@ -835,7 +836,8 @@ export class ThreeDKnowledgeRenderer implements KnowledgeRenderer {
       neighbors.get(e.targetId)!.add(e.sourceId);
     }
 
-    const matches = this.filters.query ? searchMatches(payload.nodes, this.filters.query) : new Set<string>();
+    const matches =
+      this.filters.query || this.filters.footprint ? highlightMatches(payload.nodes, this.filters) : new Set<string>();
     const highlight = computeHighlightSets({
       searchMatchIds: matches,
       selectedNodeId: this.selectedNodeId,

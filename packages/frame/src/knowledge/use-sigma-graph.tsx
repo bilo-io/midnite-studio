@@ -40,7 +40,7 @@ import {
 import {
   isLinkVisible,
   isCommunityVisible,
-  searchMatches,
+  highlightMatches,
   type KnowledgeFilterState,
 } from './knowledge-filters';
 import { useKnowledgeFiltersStore } from './knowledge-filters-store';
@@ -294,6 +294,7 @@ function initialLiveState(): LiveState {
   return {
     filters: {
       query: '',
+      footprint: null,
       relations: new Set(),
       minWeight: 0,
       minConfidence: 0,
@@ -793,7 +794,7 @@ export class SigmaKnowledgeRenderer implements KnowledgeRenderer {
   applyFilters(filters: KnowledgeFilterState): void {
     this.live.filters = filters;
     this.live.searchMatchIds =
-      this.payload && filters.query ? searchMatches(this.payload.nodes, filters.query) : new Set();
+      this.payload && (filters.query || filters.footprint) ? highlightMatches(this.payload.nodes, filters) : new Set();
     // A search is a reason to see what it found: matches outside the budget
     // come onto the canvas, the highest-degree first, capped so a one-letter
     // query cannot pull the whole graph in. Only when something is actually

@@ -417,6 +417,7 @@ export {
 } from './knowledge/knowledge-host';
 export { knowledgeKeys } from './knowledge/knowledge-query-keys';
 export { useKnowledgeGraphExists } from './knowledge/use-knowledge-graph';
+export type { KnowledgeFootprint } from './knowledge/knowledge-filters';
 export {
   DEFAULT_KNOWLEDGE_DETAIL,
   DEFAULT_KNOWLEDGE_LAYOUT,

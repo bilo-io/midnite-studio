@@ -18,6 +18,22 @@ export type KnowledgeFilterState = {
   minConfidence: number;
   /** `communityName`s toggled OFF — a block-list, not an allow-list (600 communities start shown). */
   hiddenCommunities: ReadonlySet<string>;
+  /**
+   * "Show what run X touched" (Phase 94 Theme G): a highlight set, lit exactly like search matches,
+   * set from a run's detail and cleared from its chip. `null` when no run is shown.
+   */
+  footprint: KnowledgeFootprint | null;
+};
+
+/** A run's footprint as the canvas holds it — main's `RunFootprint`, plus the label its chip reads. */
+export type KnowledgeFootprint = {
+  label: string;
+  nodeIds: ReadonlySet<string>;
+  commitCount: number;
+  matchedPathCount: number;
+  /** Files the run changed that the graph has no node for — new since it was built, usually. */
+  unmatchedPathCount: number;
+  unmatchedPaths: readonly string[];
 };
 
 /**
@@ -43,6 +59,7 @@ export function defaultFilterState(): KnowledgeFilterState {
     minWeight: 0,
     minConfidence: 0,
     hiddenCommunities: new Set(),
+    footprint: null,
   };
 }
 
@@ -93,6 +110,21 @@ export function searchMatches(
   for (const node of nodes) {
     if (node.label.toLowerCase().includes(needle)) matches.add(node.id);
   }
+  return matches;
+}
+
+/**
+ * Everything the filter state lights up: the search matches plus a run's footprint (Theme G), so every
+ * renderer's existing highlight path draws a footprint with no renderer of its own.
+ */
+export function highlightMatches(
+  nodes: readonly Pick<KnowledgeGraphNode, 'id' | 'label'>[],
+  state: Pick<KnowledgeFilterState, 'query' | 'footprint'>,
+): Set<string> {
+  const matches = searchMatches(nodes, state.query);
+  const footprint = state.footprint?.nodeIds;
+  if (!footprint || footprint.size === 0) return matches;
+  for (const node of nodes) if (footprint.has(node.id)) matches.add(node.id);
   return matches;
 }
 
