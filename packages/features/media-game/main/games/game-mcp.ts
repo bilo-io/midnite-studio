@@ -4,6 +4,9 @@ import {
   levelEntityTypes,
   levelValidateContext,
   queryLevel,
+  levelEnvironment,
+  levelEnvironmentIssues,
+  parseGameLevel,
   GAME_PLACEABLE_ASSET_KINDS,
   prefabFromObjects,
   scatterOps,
@@ -137,7 +140,8 @@ export type GameMcpTools = {
     | 'game_level_pins'
     | 'game_tiles_paint'
     | 'game_tiles_fill'
-    | 'game_tiles_autotile']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
+    | 'game_tiles_autotile'
+    | 'game_level_environment']: (input: McpToolInput<K>) => Promise<McpToolOutput<K>>;
 };
 
 export { GAME_STATE_TIMEOUT_MS } from './game-state';
@@ -688,6 +692,32 @@ export function createGameMcpTools(deps: GameMcpDeps): GameMcpTools {
         { op: 'tile-autotile', layer, wangset, color, ...(tileset === undefined ? {} : { tileset }), ...(cells === undefined ? {} : { cells }), ...(rect === undefined ? {} : { rect }) },
         'Paint terrain',
       );
+    },
+
+    async game_level_environment({ game, scene, set, label, save }) {
+      const found = await need(game);
+      let written: Awaited<ReturnType<typeof writeEntityOps>> | null = null;
+      if (set && Object.values(set).some((v) => v !== undefined)) {
+        // The op carries the patch and is applied where it lands (the editor's live state, or the file inside the write queue).
+        const patch: Record<string, string | number | boolean> = {};
+        const unset: string[] = [];
+        for (const [key, value] of Object.entries(set)) {
+          if (value === undefined) continue;
+          if (value === null) unset.push(`midnite.${key}`);
+          else patch[`midnite.${key}`] = value;
+        }
+        written = await writeEntityOps({ game, scene, unit: 'px', label: label ?? 'Set environment', save, select: false }, [{ op: 'map', set: patch, unset }]);
+      }
+      const read = unwrapLevel(await readLevelForTool(deps.service, found.gameId, scene));
+      const parsed = parseGameLevel(read.level);
+      const level = parsed.ok ? parsed.level : {};
+      return {
+        environment: levelEnvironment(level),
+        issues: levelEnvironmentIssues(level).slice(0, 50),
+        source: read.source,
+        dirty: read.dirty,
+        ...(written ? { applied: written.applied, changeSetId: written.changeSetId, saved: written.saved, sha: written.sha } : {}),
+      };
     },
 
     async game_terrain_height({ game, scene, points, normals }) {

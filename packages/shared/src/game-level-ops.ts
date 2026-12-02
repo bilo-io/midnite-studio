@@ -13,6 +13,7 @@ import {
 } from './game-level';
 import { LevelEntityFieldsSchema, type LevelEntityFields, type LevelPropertyValue } from './game-level-entity';
 import { LEVEL_TILE_CELLS_MAX, TileAutotileOpSchema, TileFillOpSchema, TilePaintOpSchema, TileRawOpSchema, compileTileOp, isTileOp, writeTileCells, type TileLevel } from './game-level-tiles';
+import { MapOpSchema, applyMapOp, isMapOp } from './game-level-map';
 import { instantiatePrefab, type GamePrefab } from './game-level-prefab';
 
 /**
@@ -82,6 +83,8 @@ export const LevelOpSchema = z.discriminatedUnion('op', [
   TilePaintOpSchema,
   TileFillOpSchema,
   TileAutotileOpSchema,
+  /** Phase 144 Theme J: set and unset map properties (the environment, floor height, streaming), validated. */
+  MapOpSchema,
 ]);
 export type LevelOp = z.infer<typeof LevelOpSchema>;
 
@@ -250,6 +253,13 @@ export function applyLevelOps(level: unknown, ops: readonly LevelOp[], ctx: Leve
   let tileCells = 0;
   ops.forEach((op, index) => {
     if (errors.length >= LEVEL_OP_ERRORS_MAX) return;
+    if (isMapOp(op)) {
+      const next = applyMapOp(map.properties as TiledProperty[] | undefined, op);
+      if ('error' in next) return fail(index, 'map', next.error);
+      if (next.properties) map.properties = next.properties;
+      else delete map.properties;
+      return;
+    }
     if (isTileOp(op)) {
       const cells = compileTileOp(map as unknown as TileLevel, op);
       if (typeof cells === 'string') return fail(index, op.op, cells);
