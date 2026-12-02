@@ -25,6 +25,21 @@ describe('editSecretLine', () => {
     expect(edit.variable).toBe('GITHUB_TOKEN');
   });
 
+  it('keeps the key in the file and out of the vault, and merges a token wrapped by a key=value match', () => {
+    const edit = editSecretLine(Buffer.from(`PASSWORD=hunter2hunter2xyz\n`), 1, 'X')!;
+    expect(edit.next.toString()).toBe('PASSWORD=X\n');
+    expect(edit.secret).toBe('hunter2hunter2xyz');
+    const wrapped = editSecretLine(Buffer.from(`url?token=${TOKEN}-x more\n`), 1, 'X')!;
+    // The token= match wraps the ghp_ one and is the same secret: one replacement, nothing past it eaten.
+    expect(wrapped.next.toString()).toBe('url?token=X-x more\n');
+    expect(wrapped.patterns).toHaveLength(1);
+  });
+
+  it('drops a variable name that is itself part of a secret', () => {
+    const edit = editSecretLine(Buffer.from(`${TOKEN}:x\n`), 1, 'X')!;
+    expect(edit.variable).toBeNull();
+  });
+
   it('is null for a line out of range, a clean line, or bytes that are not UTF-8', () => {
     const before = Buffer.from(`a=1\nexport GITHUB_TOKEN=${TOKEN}\n`);
     expect(editSecretLine(before, 0, 'X')).toBeNull();

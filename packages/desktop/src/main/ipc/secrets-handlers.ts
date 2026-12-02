@@ -90,6 +90,9 @@ export const guardSecretStore = {
       return { ok: false, error: 'the vault write failed' };
     }
   },
+  delete: async (name: string): Promise<void> => {
+    if (vault && name.startsWith('guard.')) await vault.deleteEntry(name);
+  },
 };
 
 /**

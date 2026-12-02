@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { secretsInHistoryCheck } from './checks/secrets-in-history';
 import { createGuardResolvers } from './resolvers';
-import { historyLogArgs, resolveHistorySecrets, scanHistoryLog, spawnCapped, type ExecCapped } from './history-secrets';
+import { historyLogArgs, isPartialClone, resolveHistorySecrets, scanHistoryLog, spawnCapped, type ExecCapped } from './history-secrets';
 
 const TOKEN = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
 let repo: string;
@@ -38,7 +38,7 @@ describe('history secrets pass', () => {
     expect(hits).toHaveLength(1);
     expect(hits[0]).toMatchObject({ repo, file: 'config.sh', line: 1, commit: git('rev-parse', 'HEAD~1').trim() });
     expect(JSON.stringify(hits)).not.toContain(TOKEN.slice(4, 30));
-    expect(hits[0]!.masked).toBe(`${TOKEN.slice(0, 4)}...${TOKEN.slice(-4)}`);
+    expect(hits[0]!.masked).toBe(`…${TOKEN.slice(-4)}`);
     expect([git('rev-parse', 'HEAD'), git('status', '--porcelain'), (await readdir(join(repo, '.git'))).sort().join(',')]).toEqual(before);
 
     const findings = secretsInHistoryCheck.run({ historySecrets: hits }) as { severity: string; detail: string; fingerprint: string }[];
@@ -50,17 +50,24 @@ describe('history secrets pass', () => {
 
   it('is bounded: the commit cap is in the argv, and a byte cap stops the read', async () => {
     expect(historyLogArgs(repo, 200)).toContain('-n200');
-    expect(historyLogArgs(repo)).toEqual(expect.arrayContaining(['--no-ext-diff', '--no-textconv', '--no-color']));
+    expect(historyLogArgs(repo)).toEqual(expect.arrayContaining(['--no-ext-diff', '--no-textconv', '--no-color', '--no-show-signature', 'protocol.allow=never', 'core.fsmonitor=false']));
     const capped = await spawnCapped('git', historyLogArgs(repo), { maxBytes: 64, timeoutMs: 10_000 });
     expect(capped.truncated).toBe(true);
     expect(Buffer.byteLength(capped.stdout)).toBeLessThanOrEqual(64);
     const seen: number[] = [];
     const exec: ExecCapped = async (file, args, limits) => {
-      seen.push(limits.maxBytes);
+      if (args.includes('log')) seen.push(limits.maxBytes);
       return spawnCapped(file, args, limits);
     };
     await resolveHistorySecrets([repo], exec, { maxBytes: 1234 });
     expect(seen).toEqual([1234]);
+  });
+
+  it('skips a partial clone, whose git log would fetch from its remote', async () => {
+    expect(await isPartialClone(repo, spawnCapped)).toBe(false);
+    git('config', 'remote.origin.promisor', 'true');
+    expect(await isPartialClone(repo, spawnCapped)).toBe(true);
+    await expect(resolveHistorySecrets([repo])).rejects.toThrow(/history could be read/);
   });
 
   it('throws when nothing could be read, and skips a malformed chunk', async () => {

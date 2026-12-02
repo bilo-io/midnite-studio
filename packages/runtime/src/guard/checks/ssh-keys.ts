@@ -4,6 +4,8 @@ import { createGuardFinding, type GuardCheck } from '../check';
 
 /** A path as one shell word: bare when it is plainly safe, else single-quoted. */
 export function shellQuote(word: string): string {
+  // The ledger folds the home folder to `~`, which a quoted word would not expand: keep the `~/` outside the quotes.
+  if (word.startsWith('~/')) return `~/${shellQuote(word.slice(2))}`;
   return /^[A-Za-z0-9_./~-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`;
 }
 

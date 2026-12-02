@@ -827,6 +827,7 @@ describe('redact-line and move-to-vault (Phase 122 Theme D)', () => {
     return {
       entries,
       store: {
+        delete: vi.fn(async (name: string) => void entries.delete(name)),
         available: () => over.available ?? true,
         has: async (name: string) => entries.has(name),
         put: vi.fn(async (name: string, value: string) => {
@@ -934,6 +935,30 @@ describe('redact-line and move-to-vault (Phase 122 Theme D)', () => {
     expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/file was not changed/) });
     expect(await readFile(path, 'utf8')).toBe(CONTENT);
     expect((await ledger.get(finding.id))?.status).toBe('open');
+  });
+
+  it('move-to-vault takes the vault entry back out when the file edit fails', async () => {
+    const { path, finding } = await secretFinding();
+    const { store, entries } = memoryStore();
+    const actions = createResponseActions(deps({ secretStore: store }));
+    const preview = await previewAction(ledger, actions, finding.id, { id: 'move-to-vault', path, line: 3 });
+    // The directory goes read-only once the vault has the value: the temp file cannot be made, so the rewrite fails.
+    const put = store.put.getMockImplementation()!;
+    store.put.mockImplementation(async (name: string, value: string) => {
+      const done = await put(name, value);
+      await chmod(home, 0o500);
+      return done;
+    });
+    try {
+      const result = await runAction(ledger, actions, finding.id, { id: 'move-to-vault', path, line: 3 }, digestOf(preview));
+      expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/entry was removed/) });
+    } finally {
+      await chmod(home, 0o700);
+    }
+    expect(store.put).toHaveBeenCalledTimes(1);
+    expect(store.delete).toHaveBeenCalledWith('guard.GITHUB_TOKEN.L3');
+    expect(entries.size).toBe(0);
+    expect(await readFile(path, 'utf8')).toBe(CONTENT);
   });
 
   it('move-to-vault refuses a line with two secrets on it', async () => {

@@ -144,6 +144,8 @@ export interface GuardSecretStore {
   has(name: string): Promise<boolean>;
   /** Stores the value; resolves ok only once it is persisted and reads back equal. Never logs the value. */
   put(name: string, value: string): Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Removes an entry this action just wrote, when the file edit after it failed (the file still holds the value). */
+  delete(name: string): Promise<void>;
 }
 
 type Run = () => Promise<
@@ -673,7 +675,9 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
             confirmLabel: 'Move to vault',
             summary: `Stores the ${kinds} from line ${action.line} in the vault as “${name}”, then replaces it in the file with ${mark}. The file changes only after the vault holds the value; nothing else in the file changes.`,
             moves: [`the ${kinds} on line ${action.line} of ${target.path} into the vault as “${name}”`, `${target.path} line ${action.line}: the value becomes ${mark}`],
-            warnings: ['Whatever reads the value from this file stops finding it there. Point it at the vault, or rotate the credential and store the new one.'],
+            warnings: [
+              'Whatever reads the value from this file stops finding it there, and Midnite has no way to hand it back other than a vault export. Rotate the credential if something still needs it.',
+            ],
           }
         : {
             title: `Redact line ${action.line}?`,
@@ -695,7 +699,13 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         }
         const replaced = await replaceIfUnchanged(target.path, snap, edit.next);
         if (!replaced.ok) {
-          return { ok: false, error: moving ? `${replaced.error} The value is in the vault as “${name}”, and the file still holds it.` : replaced.error };
+          if (!moving) return { ok: false, error: replaced.error };
+          // The file still holds the value, so the entry just written is a copy: take it back out rather than leave one per retry.
+          const removed = await store!.delete(name!).then(() => true, () => false);
+          return {
+            ok: false,
+            error: removed ? `${replaced.error} The vault entry was removed again.` : `${replaced.error} The value is in the vault as “${name}”, and the file still holds it.`,
+          };
         }
         const left = scanText(edit.next.toString('utf8')).filter((f) => edit.patterns.includes(f.pattern)).length;
         const detail = moving ? `Moved the ${kinds} on line ${action.line} into the vault as “${name}”.` : `Redacted line ${action.line} of ${target.path}.`;

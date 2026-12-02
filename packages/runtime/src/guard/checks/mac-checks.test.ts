@@ -83,6 +83,7 @@ describe('keys', () => {
   it('quotes a path that is not one plain shell word', () => {
     expect(shellQuote('/h/.ssh/id_b')).toBe('/h/.ssh/id_b');
     expect(shellQuote("/h/my keys/it's")).toBe(`'/h/my keys/it'\\''s'`);
+    expect(shellQuote('~/.ssh/my key')).toBe(`~/'.ssh/my key'`);
   });
 
   it('lists authorized_keys options without the key material', () => {

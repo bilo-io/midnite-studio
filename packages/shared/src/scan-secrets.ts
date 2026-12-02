@@ -125,8 +125,9 @@ export function scanLineSpans(line: string, options?: Pick<ScanSecretsOptions, '
   const spans: SecretSpan[] = [];
   const add = (pattern: string, start: number, length: number) => {
     const end = start + length;
+    // Any overlap, containment included: a later span that wraps an earlier one is the same secret.
     for (const s of spans) {
-      if ((start >= s.start && start < s.end) || (end > s.start && end <= s.end)) return;
+      if (start < s.end && end > s.start) return;
     }
     spans.push({ start, end, pattern });
   };
