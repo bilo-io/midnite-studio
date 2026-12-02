@@ -47,9 +47,13 @@ export function useLevelNotes(gameId: string, scene: string) {
   return useQuery<LevelNotes>({
     queryKey: NOTES_KEY(gameId, scene),
     queryFn: async () => {
-      const result = await bridge()?.games.levels.notes({ gameId, scene });
-      if (!result?.ok) return EMPTY_LEVEL_NOTES;
-      return result.value.notes;
+      try {
+        const result = await bridge()?.games.levels.notes({ gameId, scene });
+        return result?.ok ? result.value.notes : EMPTY_LEVEL_NOTES;
+      } catch {
+        // A pin file that cannot be read is a level with no pins, never a broken editor.
+        return EMPTY_LEVEL_NOTES;
+      }
     },
   });
 }

@@ -26,7 +26,7 @@ export function copyCandidates(diff: LevelDiff): CopyCandidate[] {
  */
 export function copyFromHistory(state: EditState, old: EditLevel, ids: readonly number[], layerId: number): EditState {
   const refs: ObjectRef[] = [];
-  for (const layer of old.layers) for (const o of layer.objects ?? []) if (ids.includes(o.id)) refs.push({ layerId: layer.id, objectId: o.id });
+  for (const layer of old.layers) for (const o of layer.objects ?? []) if (ids.includes(o.id)) refs.push({ layerId: layer.id ?? 0, objectId: o.id });
   if (refs.length === 0) return state;
   const clip = copySelection({ ...state, level: old, selected: refs } as EditState);
   if (!clip) return state;
