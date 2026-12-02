@@ -1,4 +1,5 @@
 import type { McpToolId } from '../mcp';
+import type { SettingSpec } from '../settings/setting-spec';
 import type { PlacedFeature, PlacementLayer } from './placement';
 import type { SettingsPageId, ViewId } from './view';
 
@@ -31,6 +32,12 @@ export type FeatureManifest = {
   events: readonly string[];
   /** MCP tools it contributes — a tool whose app is not installed is not listed (Theme D). */
   mcpTools: readonly McpToolId[];
+  /**
+   * Specs for the settings on the pages this feature owns (Phase 114 Theme A).
+   * The renderer composes them with `shared`'s `SETTING_SPECS` into the live
+   * registry; a feature never imports another feature's specs.
+   */
+  settingSpecs?: readonly SettingSpec[];
 };
 
 export type FeatureView = {
