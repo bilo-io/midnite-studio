@@ -155,7 +155,11 @@ export function sandboxSquidConfig(options: { allowlist: readonly string[]; forg
     'acl CONNECT method CONNECT',
     ...(options.allowlist.length > 0 ? [`acl sandbox_allowed dstdomain -n ${options.allowlist.join(' ')}`] : []),
     'http_access deny !sandbox_src',
+    // Squid resolves an allowed name and connects to what it gets: a name that resolves to a private, loopback or
+    // link-local address (the Mac, the runtime VM, the LAN) is refused whatever the list holds. The forge is above.
+    'acl sandbox_private dst 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 169.254.0.0/16 100.64.0.0/10 ::1 fc00::/7 fe80::/10',
     'http_access allow sandbox_forge sandbox_forge_port',
+    'http_access deny sandbox_private',
     'http_access deny !sandbox_web_port',
     'http_access deny CONNECT !sandbox_tls_port',
     ...(options.allowlist.length > 0 ? ['http_access allow sandbox_allowed'] : []),

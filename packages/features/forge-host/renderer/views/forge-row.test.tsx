@@ -125,6 +125,7 @@ describe('ForgejoSettingsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Repository 2' }), { target: { value: 'me/site' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Hosts for repository 2' }), { target: { value: 'pkg.go.dev' } });
+    expect(screen.getByTestId('git-settings-runner-egress-effective').textContent).toMatch(/plus \.static\.crates\.io, crates\.io, pkg\.go\.dev\.$/);
     fireEvent.click(screen.getByRole('button', { name: 'Save allowlist' }));
     await waitFor(() =>
       expect(saveSettings).toHaveBeenCalledWith({

@@ -1,6 +1,13 @@
 import { useState } from 'react';
 
-import { FORGE_HOST_EGRESS_DEFAULT_HOSTS, ForgeHostRepoEgressSchema, forgeHostEgressHostValid, type ForgeHostRepoEgress } from '@midnite/studio-shared';
+import {
+  FORGE_HOST_EGRESS_DEFAULT_HOSTS,
+  FORGE_HOST_EGRESS_MAX_HOSTS,
+  FORGE_HOST_EGRESS_MAX_REPOS,
+  ForgeHostRepoEgressSchema,
+  forgeHostEgressHostValid,
+  type ForgeHostRepoEgress,
+} from '@midnite/studio-shared';
 
 type Row = { repo: string; hosts: string };
 
@@ -17,14 +24,23 @@ export function egressRowsParse(rows: readonly Row[]): { ok: true; value: ForgeH
     const repo = row.repo.trim();
     const hosts = splitHosts(row.hosts);
     if (repo === '' && hosts.length === 0) continue;
+    if (repo === '') return { ok: false, message: 'A row has hosts but no repository. Use owner/name.' };
     const bad = hosts.find((h) => !forgeHostEgressHostValid(h));
-    if (bad !== undefined) return { ok: false, message: `“${bad}” is not a host name. Use names like crates.io, or .example.org for a domain and its subdomains. IP addresses and * are not allowed.` };
+    if (bad !== undefined)
+      return {
+        ok: false,
+        message: `“${bad}” cannot be allowed. Use a public host name like crates.io, or .example.org for a domain and its subdomains. IP addresses, *, local or internal names, and a whole shared suffix (.github.io, .co.uk) are refused.`,
+      };
+    if (hosts.length > 100) return { ok: false, message: `${repo} has ${hosts.length} hosts; at most 100 per repository.` };
     const entry = { repo, hosts };
     if (!ForgeHostRepoEgressSchema.safeParse(entry).success) return { ok: false, message: `“${repo}” is not a repository. Use owner/name.` };
     if (seen.has(repo.toLowerCase())) return { ok: false, message: `${repo} is listed twice.` };
     seen.add(repo.toLowerCase());
     value.push(entry);
   }
+  if (value.length > FORGE_HOST_EGRESS_MAX_REPOS) return { ok: false, message: `At most ${FORGE_HOST_EGRESS_MAX_REPOS} repositories.` };
+  const total = value.reduce((n, r) => n + r.hosts.length, 0);
+  if (total > FORGE_HOST_EGRESS_MAX_HOSTS) return { ok: false, message: `${total} hosts in all; at most ${FORGE_HOST_EGRESS_MAX_HOSTS}.` };
   return { ok: true, value };
 }
 
@@ -45,6 +61,8 @@ export function RunnerEgressSection({
   const [rows, setRows] = useState<Row[]>(() => toRows(egress));
   const [problem, setProblem] = useState<string | null>(null);
   const update = (i: number, patch: Partial<Row>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  // What the proxy will actually allow beyond the defaults, across every repo: the list each row adds to.
+  const added = [...new Set(rows.flatMap((r) => splitHosts(r.hosts)))].filter((h) => !FORGE_HOST_EGRESS_DEFAULT_HOSTS.includes(h)).sort();
   const save = () => {
     const parsed = egressRowsParse(rows);
     if (!parsed.ok) return setProblem(parsed.message);
@@ -85,6 +103,11 @@ export function RunnerEgressSection({
           </button>
         </div>
       ))}
+      <p className="text-xs" data-testid="git-settings-runner-egress-effective">
+        {added.length === 0
+          ? `Every sandboxed job: the ${FORGE_HOST_EGRESS_DEFAULT_HOSTS.length} default hosts only.`
+          : `Every sandboxed job, whichever repo: the ${FORGE_HOST_EGRESS_DEFAULT_HOSTS.length} default hosts plus ${added.join(', ')}.`}
+      </p>
       {problem ? (
         <p role="alert" className="text-xs text-destructive">
           {problem}

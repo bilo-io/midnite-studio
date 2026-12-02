@@ -24,8 +24,24 @@ function harness(routes: Record<string, ArtifactHttpResponse>) {
     baseUrl: 'http://127.0.0.1:3939/',
     token: 'admintoken',
     http,
-    mkdir: async () => undefined,
-    writeBytes: async (p: string, b: Uint8Array) => void files.set(p, new TextDecoder().decode(b)),
+    fs: {
+      mkdir: async () => undefined,
+      mkdtemp: async (prefix: string) => `${prefix}tmp`,
+      writeBytes: async (p: string, b: Uint8Array) => {
+        if (files.has(p)) throw new Error('EEXIST');
+        files.set(p, new TextDecoder().decode(b));
+      },
+      rename: async (from: string, to: string) => {
+        for (const [k, v] of [...files]) {
+          if (!k.startsWith(`${from}/`)) continue;
+          files.delete(k);
+          files.set(`${to}${k.slice(from.length)}`, v);
+        }
+      },
+      rmrf: async (p: string) => {
+        for (const k of [...files.keys()]) if (k === p || k.startsWith(`${p}/`)) files.delete(k);
+      },
+    },
     quarantine: {
       platform: 'darwin',
       exec: async (_f: string, args: string[]) => (xattr.push(args[args.length - 1] as string), { code: 0 }),
@@ -61,7 +77,8 @@ describe('downloadRunArtifacts', () => {
     expect(r.value.dir).toBe(dir);
     expect(r.value.skippedExpired).toBe(1);
     expect([...h.files.keys()].sort()).toEqual([`${dir}/3-dist.zip`, `${dir}/5-_.._.ssh_authorized_keys.zip`, `${dir}/manifest.json`]);
-    expect(h.xattr).toEqual([`${dir}/3-dist.zip`, `${dir}/5-_.._.ssh_authorized_keys.zip`]);
+    const tmp = '/Users/me/Midnite/Git/artifacts/.7-tmp';
+    expect(h.xattr).toEqual([`${tmp}/3-dist.zip`, `${tmp}/5-_.._.ssh_authorized_keys.zip`]);
     const manifest = JSON.parse(h.files.get(`${dir}/manifest.json`) ?? '{}') as ArtifactManifest;
     expect(manifest.run).toBe('7');
     expect(manifest.files).toEqual([
@@ -110,6 +127,47 @@ describe('downloadRunArtifacts', () => {
       },
     });
     expect(r).toMatchObject({ ok: false, message: expect.stringMatching(/ECONNREFUSED/) });
+  });
+
+  it('keeps nothing when a file could not be quarantined on a Mac, and replaces an earlier download whole', async () => {
+    const routes = {
+      [`${API}/runs/7/artifacts`]: res(200, { artifacts: [{ id: 3, name: 'dist' }] }),
+      [`${API}/artifacts/3/zip`]: res(200, 'ZIP3'),
+    };
+    const h = harness(routes);
+    h.files.set('/Users/me/Midnite/Git/artifacts/7/1-stale.zip', 'OLD');
+    const refused = await downloadRunArtifacts(input, { ...h.deps, quarantine: { ...h.deps.quarantine, exec: async () => ({ code: 1 }) } });
+    expect(refused).toMatchObject({ ok: false, message: expect.stringMatching(/Could not quarantine 3-dist\.zip/) });
+    expect([...h.files.keys()]).toEqual(['/Users/me/Midnite/Git/artifacts/7/1-stale.zip']);
+    expect((await downloadRunArtifacts(input, h.deps)).ok).toBe(true);
+    expect([...h.files.keys()].sort()).toEqual(['/Users/me/Midnite/Git/artifacts/7/3-dist.zip', '/Users/me/Midnite/Git/artifacts/7/manifest.json']);
+  });
+
+  it('holds a run to its total cap and refuses a second download of the same run at once', async () => {
+    const h = harness({
+      [`${API}/runs/7/artifacts`]: res(200, { artifacts: [{ id: 3, name: 'a' }, { id: 4, name: 'b' }] }),
+      [`${API}/artifacts/3/zip`]: res(200, '123456'),
+      [`${API}/artifacts/4/zip`]: res(200, '123456'),
+    });
+    expect(await downloadRunArtifacts(input, { ...h.deps, maxRunBytes: 10 })).toMatchObject({ ok: false, message: expect.stringMatching(/"b" failed: larger than/) });
+    expect(h.files.size).toBe(0);
+    const [a, b] = await Promise.all([downloadRunArtifacts(input, h.deps), downloadRunArtifacts(input, h.deps)]);
+    expect([a.ok, b.ok].sort()).toEqual([false, true]);
+    expect(a.ok ? b : a).toMatchObject({ message: expect.stringMatching(/already downloading/) });
+  });
+
+  it('passes the cap to the transport', async () => {
+    const caps: (number | undefined)[] = [];
+    const h = harness({});
+    await downloadRunArtifacts(input, {
+      ...h.deps,
+      maxBytes: 1000,
+      http: async (url, init) => {
+        caps.push(init.maxBytes);
+        return url.endsWith('/artifacts') ? res(200, { artifacts: [{ id: 3, name: 'a' }] }) : res(200, 'Z');
+      },
+    });
+    expect(caps).toEqual([4 * 1024 ** 2, 1000]);
   });
 
   it('names files as one safe segment', () => {

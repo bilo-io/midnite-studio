@@ -109,6 +109,11 @@ describe('sandbox: egress policy', () => {
     expect(conf).toContain('acl sandbox_allowed dstdomain -n registry.npmjs.org .pypi.org');
     expect(conf).toContain('acl sandbox_forge dstdomain -n host.docker.internal');
     expect(conf).toContain('acl sandbox_forge_port port 3939');
+    // A listed name that resolves inside the Mac, the VM or the LAN is refused; only the forge rule comes before it.
+    const at = (l: string) => access.indexOf(l);
+    expect(at('http_access deny sandbox_private')).toBe(at('http_access allow sandbox_forge sandbox_forge_port') + 1);
+    expect(at('http_access deny sandbox_private')).toBeLessThan(at('http_access allow sandbox_allowed'));
+    expect(conf).toMatch(/^acl sandbox_private dst 10\.0\.0\.0\/8 .*127\.0\.0\.0\/8 169\.254\.0\.0\/16/m);
   });
   it('refuses a forge host or port that could inject config', () => {
     expect(() => sandboxSquidConfig({ allowlist: [], forgeHost: 'x\nhttp_access allow all', forgePort: 3939 })).toThrow();
@@ -208,7 +213,7 @@ describe('sandbox: per-repo egress allowlist', () => {
     expect(egressPolicyEffective([])).toBe(SANDBOX_DEFAULT_EGRESS_ALLOWLIST);
   });
   it('refuses IP literals and wildcards at normalisation too', () => {
-    for (const bad of ['10.0.0.1', '.1.2.3.4', '*.example.org', 'example.org:443', 'http://example.org', 'exa mple.org', 'localhost'])
+    for (const bad of ['host.docker.internal', '.nip.io', '.github.io', '10.0.0.1', '.1.2.3.4', '*.example.org', 'example.org:443', 'http://example.org', 'exa mple.org', 'localhost'])
       expect(egressPolicyNormalize([bad]).ok).toBe(false);
   });
 });

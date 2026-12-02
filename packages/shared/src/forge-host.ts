@@ -144,16 +144,36 @@ export const FORGE_HOST_EGRESS_DEFAULT_HOSTS: readonly string[] = [
 const EGRESS_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
 const EGRESS_HOST = new RegExp(`^\\.?(?=.{1,253}$)${EGRESS_LABEL}(?:\\.${EGRESS_LABEL})+$`);
 
+const EGRESS_PRIVATE_TLDS = new Set(['local', 'localhost', 'internal', 'lan', 'home', 'arpa', 'test', 'invalid', 'localdomain', 'intranet', 'corp']);
+const EGRESS_IP_DNS = ['nip.io', 'sslip.io', 'xip.io', 'traefik.me', 'localtest.me', 'lvh.me'];
+/** Public suffixes with open sign-up. Not the whole Public Suffix List: the common ones, for the `.domain` form only. */
+const EGRESS_SHARED_SUFFIXES = new Set([
+  'co.uk', 'org.uk', 'ac.uk', 'com.au', 'net.au', 'co.nz', 'co.za', 'co.jp', 'com.br', 'com.cn',
+  'github.io', 'githubusercontent.com', 'gitlab.io', 'amazonaws.com', 's3.amazonaws.com', 'cloudfront.net',
+  'herokuapp.com', 'azurewebsites.net', 'blob.core.windows.net', 'appspot.com', 'googleusercontent.com',
+  'firebaseapp.com', 'web.app', 'vercel.app', 'netlify.app', 'pages.dev', 'workers.dev', 'ngrok.io',
+  'ngrok-free.app', 'glitch.me', 'repl.co', 'onrender.com', 'fly.dev', 'readthedocs.io',
+]);
+
 /**
  * An egress allowlist entry, in its stored form: a lower-case DNS name with at least two labels, or `.domain`
  * for that domain and its subdomains. Not allowed: IP addresses (the last label is all digits), `*` wildcards,
  * ports, schemes, paths, whitespace. Because only `[a-z0-9.-]` passes, an entry cannot change the meaning of
- * the generated `squid.conf` line it goes into.
+ * the generated `squid.conf` line it goes into. Also refused: private names (`.local`, `.internal`, …),
+ * wildcard-IP DNS services (`nip.io`), and the `.domain` form over a shared suffix (`.github.io`, `.co.uk`).
  */
 export function forgeHostEgressHostValid(host: string): boolean {
   if (!EGRESS_HOST.test(host)) return false;
-  const last = host.slice(host.lastIndexOf('.') + 1);
-  return !/^\d+$/.test(last);
+  const bare = host.startsWith('.') ? host.slice(1) : host;
+  const last = bare.slice(bare.lastIndexOf('.') + 1);
+  if (/^\d+$/.test(last)) return false;
+  // Names that resolve inside this Mac, the runtime VM or the LAN: a job must not reach them by name.
+  if (EGRESS_PRIVATE_TLDS.has(last)) return false;
+  // Wildcard-DNS services that map a name to any IP (10.0.0.1.nip.io): an IP literal in disguise.
+  if (EGRESS_IP_DNS.some((d) => bare === d || bare.endsWith(`.${d}`))) return false;
+  // `.domain` over a suffix anyone can register under opens every tenant of it.
+  if (host.startsWith('.') && EGRESS_SHARED_SUFFIXES.has(bare)) return false;
+  return true;
 }
 
 /** A Forgejo repo as `owner/name`. Neither half may be `.` or `..`, and neither may start with a `.` or `-`. */
@@ -164,6 +184,11 @@ const EGRESS_REPO = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9_][A-Za-z0-9_.
  * the proxy allows the default list plus every repo's hosts together. Each entry records which repo needs which
  * host, and removing it removes that host.
  */
+/** Hosts across every repo: one Squid `acl` line, normalised on the main thread at each runner start. */
+export const FORGE_HOST_EGRESS_MAX_HOSTS = 500;
+/** Repos with their own hosts. */
+export const FORGE_HOST_EGRESS_MAX_REPOS = 200;
+
 export const ForgeHostRepoEgressSchema = z.object({
   repo: z.string().regex(EGRESS_REPO, 'expected owner/name'),
   hosts: z.array(z.string().max(254).refine(forgeHostEgressHostValid, 'not a host name')).max(100),
@@ -182,7 +207,11 @@ export const ForgeHostSettingsSchema = z.object({
   /** Sandbox the Actions runner (Theme E, experimental, opt-in). Absent reads as off: the Theme D runner. */
   runnerSandbox: z.boolean().optional(),
   /** Per-repo hosts added to the sandbox's egress allowlist (Theme E). Absent: the default list alone. Unused while the sandbox is off. */
-  runnerEgress: z.array(ForgeHostRepoEgressSchema).max(200).optional(),
+  runnerEgress: z
+    .array(ForgeHostRepoEgressSchema)
+    .max(FORGE_HOST_EGRESS_MAX_REPOS)
+    .refine((list) => list.reduce((n, r) => n + r.hosts.length, 0) <= FORGE_HOST_EGRESS_MAX_HOSTS, `at most ${FORGE_HOST_EGRESS_MAX_HOSTS} hosts in all`)
+    .optional(),
 });
 export type ForgeHostSettings = z.infer<typeof ForgeHostSettingsSchema>;
 
