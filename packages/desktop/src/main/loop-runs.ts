@@ -35,11 +35,20 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+const changeListeners = new Set<() => void>();
+
+/** Hear every ledger change this module announces — Runs (Phase 94 Theme D) folds it into `runs:changed`. */
+export function onLoopRunsChanged(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
 export function emitChanged(): void {
   const win = getWindowThunk();
   if (win && !win.isDestroyed()) {
     win.webContents.send(EVENT_CHANNELS.loopRunsChanged);
   }
+  for (const listener of changeListeners) listener();
 }
 
 export function configureLoopRuns(

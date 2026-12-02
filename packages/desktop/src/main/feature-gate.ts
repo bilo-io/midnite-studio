@@ -53,8 +53,14 @@ export function loadFeatureGate(runtimeDirectory: string, logger: Logger = defau
 /**
  * Which feature owns each channel — every toggle's feature main `channels`, except a toggle whose IPC stays
  * open (`ipcOpen`) and any channel two features share, so an always-on caller is never refused.
+ *
+ * `owned` names channels a toggle owns outright even though its older IPC stays open: Sessions keeps the
+ * terminal list open for the always-on Terminal, but the Runs list (Phase 94 Theme D) is its alone.
  */
-export function configureFeatureChannels(channels: Partial<Record<FeatureToggleId, readonly string[]>>): void {
+export function configureFeatureChannels(
+  channels: Partial<Record<FeatureToggleId, readonly string[]>>,
+  owned: Partial<Record<FeatureToggleId, readonly string[]>> = {},
+): void {
   channelOwner.clear();
   const claims = new Map<string, number>();
   for (const list of Object.values(channels)) for (const c of new Set(list)) claims.set(c, (claims.get(c) ?? 0) + 1);
@@ -62,6 +68,7 @@ export function configureFeatureChannels(channels: Partial<Record<FeatureToggleI
     if (featureToggle(id).ipcOpen) continue;
     for (const channel of channels[id] ?? []) if (claims.get(channel) === 1) channelOwner.set(channel, id);
   }
+  for (const id of FEATURE_TOGGLE_IDS) for (const channel of owned[id] ?? []) channelOwner.set(channel, id);
 }
 
 export function isFeatureEnabled(id: FeatureToggleId): boolean {
