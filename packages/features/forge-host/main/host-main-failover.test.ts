@@ -103,7 +103,8 @@ describe('restoreMirror', () => {
     expect(await mount({ failover: { resolveTarget: async () => ({ forge, adapter: {} as never }) } })({ op: 'restoreMirror', key, target: { kind: 'url', url, create: true } })).toMatchObject({ ok: false, message: expect.stringMatching(/cannot create a repository/) });
     expect(await mount({ failover: { resolveTarget: async () => ({ forge, adapter: { createRepo } as never }) } })({ op: 'restoreMirror', key, target: { kind: 'url', url: join(dir, 'x.git'), create: true } })).toMatchObject({ ok: false, message: expect.stringMatching(/git init --bare/) });
     expect(createRepo).toHaveBeenCalledTimes(1);
-  });
+    // Real git subprocesses (an ls-remote that is refused, a mirror on disk): generous under a loaded machine.
+  }, 30_000);
 
   it('rejects a malformed restore request at the boundary', async () => {
     expect(await mount()({ op: 'restoreMirror', key, target: { kind: 'carrier-pigeon' } })).toMatchObject({ ok: false });
