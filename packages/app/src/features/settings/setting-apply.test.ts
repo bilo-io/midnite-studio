@@ -2,7 +2,10 @@ import { NAV_VISIBILITY_SETTING_VIEWS } from '@midnite/studio-shared';
 import { resetSettingUndoForTest, SETTING_UNDO_WINDOW_MS } from '@midnite/studio-frame';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { undoLastCompanionSetting } from '@midnite/studio-feature-companion/renderer';
+
 import { useUiStore } from '../../store/ui-store';
+import '../../../test-support/install-companion-host';
 import { applySetting, applySettings, lastSettingChange, previewSetting, undoLastSetting } from './setting-apply';
 
 const [view] = NAV_VISIBILITY_SETTING_VIEWS[0]!;
@@ -15,6 +18,8 @@ beforeEach(() => {
     skillExecutionMode: 'interactive',
     allowForceWithLease: false,
     navVisibility: { [otherView]: false },
+    companionMusicOffer: true,
+    companionNames: ['Companion'],
   });
   resetSettingUndoForTest();
 });
@@ -130,5 +135,22 @@ describe('applySetting (Phase 114 Theme B)', () => {
   it('a change that changes nothing leaves the undo slot alone', () => {
     applySetting({ key: 'editorFontSize', value: 13 }, 'voice');
     expect(lastSettingChange()).toBeNull();
+  });
+
+  it('writes a companion-storage key through the companion adapter, guards included', () => {
+    expect(applySetting({ key: 'companionMusicOffer', value: false }, 'voice')).toMatchObject({ ok: true, previous: true });
+    expect(useUiStore.getState().companionMusicOffer).toBe(false);
+    expect(applySetting({ key: 'companionNames', value: [] }, 'page')).toMatchObject({ ok: false, reason: 'guard' });
+    expect(useUiStore.getState().companionNames).toEqual(['Companion']);
+  });
+
+  it('one slot across stores: the companion\'s "undo that" undoes a ui change, and vice versa', () => {
+    applySetting({ key: 'editorFontSize', value: 16 }, 'voice');
+    expect(undoLastCompanionSetting()).toMatchObject({ ok: true, keys: ['editorFontSize'] });
+    expect(useUiStore.getState().editorFontSize).toBe(13);
+
+    applySetting({ key: 'companionMusicOffer', value: false }, 'mcp');
+    expect(undoLastSetting()).toMatchObject({ ok: true, keys: ['companionMusicOffer'], source: 'mcp' });
+    expect(useUiStore.getState().companionMusicOffer).toBe(true);
   });
 });

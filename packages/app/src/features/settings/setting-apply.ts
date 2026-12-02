@@ -1,4 +1,11 @@
-import { checkCompanionGuard, type CompanionSettingSource, type SettingSource, type SettingSpec } from '@midnite/studio-shared';
+import {
+  checkCompanionGuard,
+  type CompanionSettingKey,
+  type CompanionSettingSource,
+  type SettingSource,
+  type SettingSpec,
+} from '@midnite/studio-shared';
+import { companionSettingHandler } from '@midnite/studio-feature-companion/renderer';
 import {
   commitSettingChanges,
   lastSettingChange,
@@ -33,9 +40,9 @@ import { settingSpecFor } from './setting-registry';
  *
  * Storage adapters: a `ui` spec writes `useUiStore` here, a sub-key
  * (`navVisibility.media`) merging its leaf into the map; a `companion` spec is
- * handled by the adapter the companion feature installs with
- * {@link installCompanionSettingAdapter}, so Phase 109's rules (profile-only
- * keys, tuned text, the live volume) stay where they are.
+ * handled by the companion feature's own adapter (`companionSettingHandler`), so
+ * Phase 109's rules (profile-only keys, tuned text, the live volume) and its
+ * `broadcast-sync.ts` mirroring stay exactly as they are.
  */
 
 export type SettingChange = SettingEngineChange;
@@ -49,16 +56,6 @@ const UNKNOWN_MESSAGE = "That isn't a setting I know.";
 const NEVER_MESSAGE = "That one's in Settings — I can't change it myself.";
 const CONFIRM_MESSAGE = 'That one needs a yes first.';
 const INVALID_MESSAGE = "I can't set it to that.";
-
-/** The companion storage's adapter — the companion feature's Phase 109 rules, injected. */
-export type CompanionSettingAdapter = (key: string) => SettingKeyHandler<State> | null;
-
-let companionAdapter: CompanionSettingAdapter | null = null;
-
-/** Wire the `companion` storage (the app's composition does it once; tests may too). */
-export function installCompanionSettingAdapter(adapter: CompanionSettingAdapter | null): void {
-  companionAdapter = adapter;
-}
 
 const refuse = (key: string, reason: SettingRefused['reason'], message: string): SettingRefused => ({
   ok: false,
@@ -150,7 +147,7 @@ const ENV: SettingEngineEnv<State> = {
     const spec = settingSpecFor(change.key);
     if (spec === undefined) return refuse(change.key, 'unknown', UNKNOWN_MESSAGE);
     if (spec.storage === 'companion') {
-      return companionAdapter?.(change.key) ?? refuse(change.key, 'unknown', UNKNOWN_MESSAGE);
+      return companionSettingHandler<State>(change.key as CompanionSettingKey);
     }
     return uiSettingHandler(spec);
   },

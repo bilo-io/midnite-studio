@@ -99,6 +99,8 @@ type Recorded = {
 };
 
 let slot: Recorded | null = null;
+/** The handlers of the change undone last, so its restored values can still be read back. */
+let undone: Map<string, SettingKeyHandler<unknown>> | null = null;
 
 const sameValue = (a: unknown, b: unknown): boolean =>
   Object.is(a, b) || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
@@ -198,9 +200,10 @@ export function lastSettingChange(): Readonly<SettingLastChange> | null {
   return slot?.change ?? null;
 }
 
-/** The read-back for a key of the change in the slot, for saying what an undo restored. */
+/** The read-back for a key of the change in the slot (or the one just undone), for saying what an undo restored. */
 export function lastSettingReadBack(key: string, value: unknown): string | null {
-  return slot?.handlers.get(key)?.readBack?.(value) ?? null;
+  const handler = slot?.handlers.get(key) ?? undone?.get(key);
+  return handler?.readBack?.(value) ?? null;
 }
 
 /**
@@ -224,6 +227,7 @@ export function undoLastSettingChange(): SettingUndoResult {
   }
   store.setState(patch);
   for (const key of change.keys) handlers.get(key)?.afterWrite?.(change.previous[key]);
+  undone = handlers;
   slot = null;
   return { ok: true, keys: change.keys, restored: change.previous, source: change.source };
 }
@@ -231,4 +235,5 @@ export function undoLastSettingChange(): SettingUndoResult {
 /** Empty the undo slot. Tests only. */
 export function resetSettingUndoForTest(): void {
   slot = null;
+  undone = null;
 }

@@ -1,10 +1,13 @@
 import {
+  COMPANION_SETTING_KEYS,
   companionSettingReadBacks,
   companionSettingSpec,
   describeCompanionSettingValue,
   type CompanionSettingKey,
   type CompanionSettingSource,
 } from '@midnite/studio-shared';
+
+import { lastSettingReadBack } from '@midnite/studio-frame';
 
 import { dismissToast, showToast, type ToastRequest } from './ext';
 import { useCompanionStore } from './companion-store';
@@ -136,6 +139,11 @@ const SPOKEN_NOUN: Readonly<Record<CompanionSettingKey, string>> = {
 const lastPicked = new Map<CompanionSettingKey, string>();
 
 function pickReadBack(key: CompanionSettingKey, next: unknown, rng: () => number): string {
+  // The undo slot is the app's one slot (Phase 114 Theme B), so "undo that" can restore a
+  // setting from another page; it reads back with its own registry sentence.
+  if (!(COMPANION_SETTING_KEYS as readonly string[]).includes(key)) {
+    return lastSettingReadBack(key, next) ?? 'That setting is back how it was.';
+  }
   const pool = companionSettingReadBacks(key, next);
   const fresh = pool.length > 1 ? pool.filter((line) => line !== lastPicked.get(key)) : pool;
   const picked = fresh[Math.min(fresh.length - 1, Math.floor(rng() * fresh.length))] ?? pool[0] ?? '';
