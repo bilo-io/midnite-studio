@@ -47,6 +47,21 @@ describe('createForgeMetadataSource', () => {
     expect(adapter.issueComments).not.toHaveBeenCalled();
   });
 
+  it('adds each changed issue body when the adapter reads issue detail', async () => {
+    const issueDetail = vi.fn(async (_f: unknown, n: number) => ({ cli, issue: { issue: issue(n, ''), body: `body ${n}` }, error: null }));
+    const adapter = fake({ issueDetail } as Partial<ForgeReadAdapter>);
+    const source = createForgeMetadataSource({ adapter, forge, account: 'a' });
+    expect((await source.records('issues', '2026-02-01T00:00:00Z')).map((r) => [r.id, r.body])).toEqual([[2, 'body 2']]);
+    expect(issueDetail).toHaveBeenCalledTimes(1);
+    // Without issueDetail (or another provider's adapter) the row is the listing's, with no body key.
+    expect((await createForgeMetadataSource({ adapter: fake(), forge, account: 'a' }).records('issues', null))[0]).not.toHaveProperty('body');
+  });
+
+  it('fails the export when an issue body cannot be read, like a comment listing', async () => {
+    const adapter = fake({ issueDetail: async () => ({ cli, issue: null, error: 'boom' }) } as Partial<ForgeReadAdapter>);
+    await expect(createForgeMetadataSource({ adapter, forge, account: 'a' }).records('issues', null)).rejects.toThrow(/issue #1: boom/);
+  });
+
   it('derives labels and milestones from issues, releases empty', async () => {
     const source = createForgeMetadataSource({ adapter: fake(), forge, account: 'a' });
     expect(await source.snapshot('labels')).toEqual([{ name: 'bug', color: 'f00' }]);

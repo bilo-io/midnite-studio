@@ -64,13 +64,23 @@ type StoredComment = ForgeComment & { scope?: string; number?: number };
 const at = (iso: string | null | undefined): string => (iso ? iso.slice(0, 10) : 'an unknown date');
 const who = (login: string): string => (login ? `@${login}` : 'an unknown author');
 
-export function failoverIssueBody(issue: ForgeIssue): string {
+const MAX_BODY = 65_000;
+const TRUNCATED = '\n\n> (Truncated: the original body did not fit beside this header.)';
+
+/** An exported issue: the listing's row, plus its body when the export read one (older mirrors have none). */
+export type StoredIssue = ForgeIssue & { body?: string };
+
+export function failoverIssueBody(issue: StoredIssue): string {
   const meta = [`Re-created from a Midnite Git mirror. Originally #${issue.number}, opened by ${who(issue.author)} on ${at(issue.createdAt)}.`];
   if (issue.labels.length > 0) meta.push(`Labels: ${issue.labels.map((l) => l.name).join(', ')}.`);
   if (issue.milestone) meta.push(`Milestone: ${issue.milestone.title}.`);
   if (issue.assignees.length > 0) meta.push(`Assignees: ${issue.assignees.map(who).join(', ')}.`);
   meta.push(`Original: ${issue.url}`);
-  return `> ${meta.join(' ')}`;
+  const header = `> ${meta.join(' ')}`;
+  if (!issue.body?.trim()) return header;
+  // GitHub caps a body at 65,536 characters; the header must not push an original at the cap over it.
+  const room = MAX_BODY - header.length - TRUNCATED.length - 2;
+  return `${header}\n\n${issue.body.length > room ? `${issue.body.slice(0, room)}${TRUNCATED}` : issue.body}`;
 }
 
 export function failoverCommentBody(comment: ForgeComment): string {
@@ -111,7 +121,7 @@ export async function failoverReplayMetadata({ key, metaDir, target, signal }: F
     if (present.error) return empty(key, [`Could not read the target’s issues: ${present.error}`]);
     if (present.issues.length > 0) return empty(key, ['The target already has issues. A replay only goes into a repository with none, so it cannot duplicate.']);
 
-    const issues = (await readNdjson<ForgeIssue>(join(metaDir, 'issues.ndjson'))).filter((i) => typeof i.number === 'number').sort((a, b) => a.number - b.number);
+    const issues = (await readNdjson<StoredIssue>(join(metaDir, 'issues.ndjson'))).filter((i) => typeof i.number === 'number').sort((a, b) => a.number - b.number);
     const comments = (await readNdjson<StoredComment>(join(metaDir, 'comments.ndjson'))).filter((c) => c.scope === 'issue');
     const pulls = (await readNdjson<unknown>(join(metaDir, 'pulls.ndjson'))).length;
     if (pulls > 0) report.losses.unshift(`${pulls} pull request${pulls === 1 ? '' : 's'} in this mirror ${pulls === 1 ? 'is' : 'are'} not re-created.`);

@@ -3,6 +3,7 @@ import type {
   ForgeComment,
   ForgeIssue,
   ForgeIssueCommentsResult,
+  ForgeIssueDetailResult,
   ForgeIssuesResult,
   ForgePull,
   ForgePullCommentsResult,
@@ -33,6 +34,8 @@ export type ForgeReadAdapter = {
   listIssues(forge: Forge, options: { limit: number; state: 'open' | 'closed' | 'all' }): Promise<ForgeIssuesResult>;
   listPulls(forge: Forge, options: { limit: number; state: 'open' | 'closed' | 'merged' | 'all' }): Promise<ForgePullsResult>;
   issueComments(forge: Forge, number: number): Promise<ForgeIssueCommentsResult>;
+  /** Optional: a listing carries no issue body, so a provider without it exports issues without theirs. */
+  issueDetail?(forge: Forge, number: number): Promise<ForgeIssueDetailResult>;
   pullComments(forge: Forge, number: number): Promise<ForgePullCommentsResult>;
   pullThreads(forge: Forge, number: number): Promise<ForgePullThreadsResult>;
   /** Optional: a provider without it exports an empty `releases` snapshot. */
@@ -80,7 +83,8 @@ const isAfter = (iso: string | null | undefined, since: string | null): boolean 
  * the issue and pull listings are fetched once and shared by every kind that needs them.
  *
  * What it can and cannot carry is the adapter's, stated rather than hidden:
- * - issues and pulls are keyed by their number; a pull has no `updatedAt`, so an incremental run
+ * - issues and pulls are keyed by their number; an issue carries its `body` when the adapter has
+ *   `issueDetail` (one read per changed issue, the same cost as its comments); a pull has no `updatedAt`, so an incremental run
  *   re-lists every pull (cheap) and re-reads the conversation only of pulls still open or closed
  *   since the last run;
  * - `reviews` holds review verdicts and inline threads; `comments` holds the discussion on both;
@@ -144,8 +148,14 @@ export function createForgeMetadataSource(options: ForgeMetadataSourceOptions): 
     defaultBranch: options.defaultBranch ?? (async () => null),
     async records(kind: NdjsonKind, since: string | null): Promise<MetadataRecord[]> {
       if (kind === 'issues') {
-        const all = await listIssues();
-        return all.filter((i) => isAfter(i.updatedAt, since)).map((i) => ({ ...i, id: i.number }));
+        const changed = (await listIssues()).filter((i) => isAfter(i.updatedAt, since));
+        const out: MetadataRecord[] = [];
+        for (const i of changed) {
+          // A listing has no body; the detail read adds it (Phase 119 Theme G replays it into the new issue).
+          const body = adapter.issueDetail ? (unwrap(await adapter.issueDetail(forge, i.number), `issue #${i.number}`).issue?.body ?? '') : undefined;
+          out.push({ ...i, id: i.number, ...(body === undefined ? {} : { body }) });
+        }
+        return out;
       }
       if (kind === 'pulls') {
         const all = await listPulls();
