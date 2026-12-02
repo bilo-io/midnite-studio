@@ -379,6 +379,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
   // Live ghosts and the View overlays (Phase 140 Themes E to G). Live needs a running game and turns itself off with it.
   const overlays = useLevelViewStore((s) => s.overlays);
   const hillshadeOn = useLevelViewStore((s) => s.hillshade);
+  const linksOn = useLevelViewStore((s) => s.links);
   const runState = useGameRunStore((s) => s.runs[gameId]?.state);
   const gameRunning = isLive(runState) && runState !== 'starting';
   const [liveOn, setLiveOn] = useState(false);
@@ -1246,7 +1247,7 @@ function OpenEditor({ gameId, entry, readsLevels, onPlayStarted }: { gameId: str
         <LevelViewPopover overlays={overlays} onChange={(key, on) => {
           useLevelViewStore.getState().setOverlay(key, on);
           if (gameRunning && key !== 'spawners') pushDebug(gameId, { [key]: on });
-        }} navNeedsGame={!gameRunning} hillshade={is3d && viewTerrain?.heights ? { on: hillshadeOn, set: useLevelViewStore.getState().setHillshade } : null} />
+        }} navNeedsGame={!gameRunning} hillshade={is3d && viewTerrain?.heights ? { on: hillshadeOn, set: useLevelViewStore.getState().setHillshade } : null} links={{ on: linksOn, set: useLevelViewStore.getState().setLinks }} />
         <IconButton
           icon={LuRadio}
           label={liveOn ? 'Hide live entities' : 'Show live entities'}

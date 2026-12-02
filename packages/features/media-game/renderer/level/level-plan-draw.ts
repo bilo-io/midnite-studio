@@ -2,6 +2,7 @@ import type { GameLevelTerrain, GameLevelTerrainDetail } from '@midnite/studio-s
 
 import { objectCentre, type EditLevel, type EditSelection, type LevelObject, type ObjectRef, type PlanPoint, type PlanRect } from './level-edit-model';
 import { footprintCorners, gridLines, metresToPlan, pathPoints, planBounds, terrainRect, yawTipPoint } from './level-plan';
+import { planLinkCurves, type LinkMode } from './level-link-curves';
 import { selectionBounds } from './level-selection';
 import type { View } from './level-view';
 
@@ -238,7 +239,7 @@ const typeOf = (o: { type?: string; class?: string }): string => o.type || o.cla
  */
 export function drawPlan(
   ctx: CanvasRenderingContext2D,
-  input: { level: EditLevel; view: View; selection: EditSelection; selected?: readonly ObjectRef[]; marquee?: PlanRect | null; hidden?: ReadonlySet<string>; overlay: PlanOverlay; outline: string; text: string; highlight?: PlanHighlight | null; now?: number },
+  input: { level: EditLevel; view: View; selection: EditSelection; selected?: readonly ObjectRef[]; marquee?: PlanRect | null; hidden?: ReadonlySet<string>; overlay: PlanOverlay; outline: string; text: string; highlight?: PlanHighlight | null; now?: number; links?: LinkMode | null },
 ): void {
   const { level, view, selection, overlay, outline, text } = input;
   const selected = input.selected ?? (selection ? [selection] : []);
@@ -372,6 +373,7 @@ export function drawPlan(
     }
   }
 
+  if (input.links) drawLinks(ctx, { level, view, mode: input.links, selected, hidden: input.hidden, text });
   drawSelectionExtras(ctx, { level, view, selected, marquee: input.marquee ?? null, outline });
   if (input.highlight) drawHighlight(ctx, { level, view, highlight: input.highlight, now: input.now ?? Date.now(), reduced: prefersReducedMotion() });
   ctx.setLineDash([]);
@@ -390,4 +392,66 @@ export function drawPlan(
     ctx.setLineDash([]);
     for (const p of overlay.draft) ctx.fillRect(p.x - 2.5 * px, p.y - 2.5 * px, 5 * px, 5 * px);
   }
+}
+
+// --- links (Phase 142 Theme D) --------------------------------------------------------
+
+const LINK_COLOUR = '#38bdf8';
+const DANGLING_COLOUR = '#ef4444';
+
+/**
+ * Draw the links as curved arrows: the selection's bold and labelled with the field, the rest faint. A dangling link
+ * is a short stub ending in a cross. `toMap` carries a plan point into the drawn space (isometric maps bend it).
+ */
+export function drawLinks(
+  ctx: CanvasRenderingContext2D,
+  input: { level: EditLevel; view: View; mode: LinkMode; selected: readonly ObjectRef[]; hidden?: ReadonlySet<string>; text: string; toMap?: (p: PlanPoint) => PlanPoint },
+): void {
+  const px = 1 / input.view.zoom;
+  const toMap = input.toMap ?? ((p: PlanPoint) => p);
+  const curves = planLinkCurves(input.level, { mode: input.mode, selected: input.selected, hidden: input.hidden, px });
+  if (curves.length === 0) return;
+  // Faint ones first, so a bold arrow is never hidden under one.
+  const ordered = [...curves].sort((a, b) => Number(a.edge.selected) - Number(b.edge.selected));
+  ctx.lineCap = 'round';
+  for (const c of ordered) {
+    const bold = c.edge.selected;
+    const s = toMap(c.start), e = toMap(c.end), k = toMap(c.control);
+    const colour = c.dangling ? DANGLING_COLOUR : LINK_COLOUR;
+    ctx.strokeStyle = colour;
+    ctx.fillStyle = colour;
+    ctx.globalAlpha = bold ? 1 : 0.35;
+    ctx.lineWidth = (bold ? 2.5 : 1.25) * px;
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    ctx.quadraticCurveTo(k.x, k.y, e.x, e.y);
+    ctx.stroke();
+    if (c.dangling) {
+      const r = 4 * px;
+      ctx.beginPath();
+      ctx.moveTo(e.x - r, e.y - r);
+      ctx.lineTo(e.x + r, e.y + r);
+      ctx.moveTo(e.x + r, e.y - r);
+      ctx.lineTo(e.x - r, e.y + r);
+      ctx.stroke();
+    } else {
+      const a = Math.atan2(e.y - k.y, e.x - k.x), len = (bold ? 9 : 6) * px;
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      ctx.lineTo(e.x - len * Math.cos(a - 0.4), e.y - len * Math.sin(a - 0.4));
+      ctx.lineTo(e.x - len * Math.cos(a + 0.4), e.y - len * Math.sin(a + 0.4));
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (bold) {
+      const m = { x: (s.x + 2 * k.x + e.x) / 4, y: (s.y + 2 * k.y + e.y) / 4 };
+      ctx.globalAlpha = 1;
+      ctx.font = `${11 * px}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = input.text;
+      ctx.fillText(c.dangling ? `${c.edge.field} (missing #${c.edge.targetId})` : c.edge.field, m.x, m.y - 4 * px);
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineCap = 'butt';
 }
