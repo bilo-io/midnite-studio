@@ -28,6 +28,8 @@ export const ForgeHostPickerRowSchema = ForgeHostMirrorRepoSchema.extend({
   private: z.boolean(),
   /** A mirror of it is on disk (it can be deleted). Absent from older hosts. */
   onDisk: z.boolean().optional(),
+  /** How the last refresh of this mirror went (`mirrors.json` `state`); absent: never refreshed. */
+  state: z.object({ at: z.string(), status: z.enum(['ok', 'degraded', 'failed']), reason: z.string().optional() }).optional(),
 });
 export type ForgeHostPickerRow = z.infer<typeof ForgeHostPickerRowSchema>;
 

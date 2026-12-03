@@ -282,7 +282,7 @@ async function picker(services: ForgeHostServices): Promise<ForgeHostPicker> {
   const rows = buildPickerRows({ config, open: candidates.open, reachable: candidates.reachable });
   // Which rows already have a mirror on disk — those can be deleted. Rows are pickable, so the paths are safe.
   const onDisk = await Promise.all(rows.map((row) => exists(mirrorPaths(root, row).bare)));
-  return { rows: rows.map((row, i) => ({ ...row, onDisk: onDisk[i] as boolean })), interval: config.interval, root };
+  return { rows: rows.map((row, i) => ({ ...row, onDisk: onDisk[i] as boolean, ...(config.state[row.key] ? { state: config.state[row.key] } : {}) })), interval: config.interval, root };
 }
 
 const exists = (path: string): Promise<boolean> => lstat(path).then((st) => st.isDirectory(), () => false);

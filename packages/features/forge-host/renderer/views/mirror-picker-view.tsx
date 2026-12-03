@@ -6,6 +6,7 @@ import { FORGE_HOST_MIRROR_INTERVALS, type ForgeHostMirrorInterval, type ForgeHo
 
 import { confirmDeleteMirror } from '../confirms';
 import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-host';
+import { relativeTime } from './relative-time';
 
 const readPicker = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.picker();
 
@@ -157,6 +158,13 @@ export function MirrorPickerView() {
               <span className="font-medium">{row.key}</span>
               {row.private ? <LuLock aria-label="private" className="h-3 w-3 opacity-60" /> : null}
             </label>
+            {row.state ? (
+              <span data-testid={`mirror-state-${row.key}`} title={row.state.reason} className={row.state.status === 'ok' ? 'opacity-70' : row.state.status === 'degraded' ? 'text-amber-600' : 'text-destructive'}>
+                {row.state.status} · {relativeTime(row.state.at)}
+              </span>
+            ) : row.selected ? (
+              <span className="opacity-50">not refreshed yet</span>
+            ) : null}
             <span className="opacity-60">{SOURCE_LABEL[row.source]}</span>
             {row.onDisk ? (
               <button
