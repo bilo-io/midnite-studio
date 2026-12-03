@@ -6,12 +6,9 @@ import { editorScene, needsOffThreadBuild, rememberEditorScene, type EditorScene
 
 const EMPTY_SCENE: EditorScene = { parts: [], issues: [], stats: { triangles: 0, vertices: 0, parts: 0 } };
 
-let shared: Promise<SceneClient> | null = null;
-/** One client (one worker) for the editor; inline-only if the worker cannot be loaded or `Worker` is missing. */
-function sharedClient(): Promise<SceneClient> {
-  shared ??= import('./scene-worker-spawn').then((m) => new SceneClient(m.spawnSceneWorker)).catch(() => new SceneClient(null));
-  return shared;
-}
+/** A client (one worker) per editor, so two editors can never cancel each other's job; inline-only if the worker cannot load. */
+const newClient = (): Promise<SceneClient> =>
+  import('./scene-worker-spawn').then((m) => new SceneClient(m.spawnSceneWorker)).catch(() => new SceneClient(null));
 
 /**
  * The scene the editor draws for `spec`. A design without booleans is built inline, synchronously, exactly
@@ -26,12 +23,23 @@ export function useEditorScene(spec: ModelSpec, epoch: number): { scene: EditorS
   const inline = useMemo(() => (heavy ? null : editorScene(spec)), [spec, heavy, epoch]);
   const [built, setBuilt] = useState<{ spec: ModelSpec; scene: EditorScene } | null>(null);
   const last = useRef<EditorScene | null>(null);
+  const clientRef = useRef<Promise<SceneClient> | null>(null);
+
+  // The worker lives as long as the editor.
+  useEffect(
+    () => () => {
+      void clientRef.current?.then((c) => c.dispose());
+      clientRef.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!heavy) return;
     let current = true;
     let client: SceneClient | null = null;
-    void sharedClient().then((c) => {
+    clientRef.current ??= newClient();
+    void clientRef.current.then((c) => {
       if (!current) return;
       client = c;
       c.build(spec).then(
