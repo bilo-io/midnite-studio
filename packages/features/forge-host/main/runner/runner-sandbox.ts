@@ -1,7 +1,9 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 
 import {
   FORGE_HOST_EGRESS_DEFAULT_HOSTS,
+  FORGE_HOST_EGRESS_RUNNER_LABEL,
   FORGE_HOST_RUNNER_CAP_BOUNDS,
   forgeHostEgressHostValid,
   redactRecord,
@@ -35,8 +37,11 @@ import type { ContainerRuntimeKind } from '../container/runtime-detect';
  *    marked "advisory" until it is tested live (phase decision 7). DNS lookups use Docker's embedded resolver,
  *    which stops forwarding for internal networks from Docker Engine 26: on an older engine a job can still
  *    leak data through DNS queries;
- *  - the disk cap is not enforced: Docker on a macOS VM has no per-container quota, so a job can fill the
- *    executor's volume (the VM's disk), and the cap is reported as such;
+ *  - the disk cap is not enforced: `--storage-opt size=` needs overlay2 on xfs with `pquota` (or btrfs, zfs,
+ *    devicemapper), and Colima's and Docker Desktop's VMs keep `/var/lib/docker` on ext4 (Docker Desktop's
+ *    containerd image store refuses the option outright). Jobs also run inside the executor, whose own
+ *    `/var/lib/docker` sits on that same ext4 disk. So a job can fill the executor's volume (the VM's disk), and
+ *    the cap is reported as such;
  *  - Apple `container` cannot host the runner at all (no Docker API), so none of this applies there.
  */
 
@@ -102,13 +107,65 @@ export function egressPolicyNormalize(hosts: readonly string[]): { ok: true; hos
 }
 
 /**
- * The list the proxy enforces: the default list plus every repo's own hosts (Theme E). The proxy sees every job
- * as the executor's one address, so it cannot apply one repo's list to that repo alone; the union is the honest
- * shape until each repo gets its own proxy. No repo entries: exactly the default list.
+ * Per-repo egress (Theme E). Every job leaves the executor from one address, and the shared runner hands every job
+ * the same environment, so the proxy cannot tell one repo's job from another's by anything it sees. What it can
+ * check is a credential: a repo with its own hosts gets its own runner, registered on that repo alone (Forgejo
+ * gives a repo-scoped runner that repo's jobs and no other), whose jobs carry that repo's proxy user and a secret
+ * minted at each start. The proxy allows a user its own repo's hosts; a request with no credential (the shared
+ * runner) gets the default list. Repo B's job never holds repo A's secret, so it never reaches A's hosts.
  */
-export function egressPolicyEffective(repos: readonly ForgeHostRepoEgress[] | undefined): readonly string[] {
-  const extra = (repos ?? []).flatMap((r) => r.hosts);
-  return extra.length === 0 ? SANDBOX_DEFAULT_EGRESS_ALLOWLIST : [...SANDBOX_DEFAULT_EGRESS_ALLOWLIST, ...extra];
+
+/** The label only a repo's own runner serves: `runs-on: [ubuntu-latest, midnite-egress]` lands on it for sure. */
+export const SANDBOX_EGRESS_LABEL = FORGE_HOST_EGRESS_RUNNER_LABEL;
+/** Prefix of a repo runner's container and its Forgejo registration name. */
+export const SANDBOX_REPO_RUNNER_PREFIX = 'midnite-runner-egress-';
+
+/** A short, stable id for a repo: safe in a container name, a Squid ACL name and a proxy user. */
+export function egressRepoId(repo: string): string {
+  return createHash('sha256').update(repo).digest('hex').slice(0, 12);
+}
+
+/** One repo's grant: its proxy user, this start's secret and its own hosts (normalised). */
+export type EgressRepoGrant = { repo: string; id: string; user: string; secret: string; hosts: string[] };
+
+/**
+ * The grants for every repo that has hosts of its own, each with a fresh secret. An invalid host fails the whole
+ * list, as the shared list does. No repo with hosts: an empty list, and the sandbox is built exactly as before.
+ */
+export function egressRepoGrants(
+  repos: readonly ForgeHostRepoEgress[] | undefined,
+  mintSecret: () => string = () => randomBytes(24).toString('hex'),
+): { ok: true; grants: EgressRepoGrant[] } | { ok: false; invalid: string } {
+  // Two entries for one repo add up: one grant, both entries' hosts.
+  const byRepo = new Map<string, string[]>();
+  for (const entry of repos ?? []) byRepo.set(entry.repo, [...(byRepo.get(entry.repo) ?? []), ...entry.hosts]);
+  const grants: EgressRepoGrant[] = [];
+  for (const [repo, raw] of byRepo) {
+    const hosts = egressPolicyNormalize(raw);
+    if (!hosts.ok) return hosts;
+    if (hosts.hosts.length === 0) continue;
+    const id = egressRepoId(repo);
+    grants.push({ repo, id, user: `egress-${id}`, secret: mintSecret(), hosts: hosts.hosts });
+  }
+  return { ok: true, grants };
+}
+
+/** The container (and registration) name of a repo's own runner. */
+export const sandboxRepoRunnerName = (grant: Pick<EgressRepoGrant, 'id'>): string => `${SANDBOX_REPO_RUNNER_PREFIX}${grant.id}`;
+
+/**
+ * The proxy's decision for a job, the same rule squid.conf encodes: the default list for anyone, plus the hosts of
+ * the repo whose credential the request carries. `user` is the proxy user the job's runner handed it (`null` for
+ * the shared runner, which hands none).
+ */
+export function egressProxyDecision(
+  host: string,
+  user: string | null,
+  policy: { allowlist: readonly string[]; grants: readonly Pick<EgressRepoGrant, 'user' | 'hosts'>[] },
+): boolean {
+  if (egressPolicyAllows(host, policy.allowlist)) return true;
+  const grant = user === null ? undefined : policy.grants.find((g) => g.user === user);
+  return grant !== undefined && egressPolicyAllows(host, grant.hosts);
 }
 
 /**
@@ -141,17 +198,14 @@ function capsFromSettings(caps: ForgeHostRunnerCaps | undefined): Partial<Sandbo
  */
 export function sandboxChoiceFromSettings(settings: Pick<ForgeHostSettings, 'runnerSandbox' | 'runnerEgress' | 'runnerCaps'>): {
   enabled: boolean;
-  allowlist?: readonly string[];
+  repos?: readonly ForgeHostRepoEgress[];
   caps?: Partial<SandboxCaps>;
 } {
   const enabled = settings.runnerSandbox === true;
   if (!enabled) return { enabled };
   const caps = capsFromSettings(settings.runnerCaps);
-  return {
-    enabled,
-    ...((settings.runnerEgress ?? []).some((r) => r.hosts.length > 0) ? { allowlist: egressPolicyEffective(settings.runnerEgress) } : {}),
-    ...(caps ? { caps } : {}),
-  };
+  const repos = (settings.runnerEgress ?? []).filter((r) => r.hosts.length > 0);
+  return { enabled, ...(repos.length > 0 ? { repos } : {}), ...(caps ? { caps } : {}) };
 }
 
 /** Would the proxy let a request to `host` through? (The same rule Squid applies, for the UI and the test.) */
@@ -160,30 +214,111 @@ export function egressPolicyAllows(host: string, allowlist: readonly string[]): 
   return allowlist.some((a) => (a.startsWith('.') ? h === a.slice(1) || h.endsWith(a) : h === a));
 }
 
-const proxyUrl = `http://${SANDBOX_PROXY_NAME}:${SANDBOX_PROXY_PORT}`;
+const proxyUrl = (credential?: { user: string; secret: string }): string =>
+  credential ? `http://${credential.user}:${credential.secret}@${SANDBOX_PROXY_NAME}:${SANDBOX_PROXY_PORT}` : `http://${SANDBOX_PROXY_NAME}:${SANDBOX_PROXY_PORT}`;
 /** Names reached directly on the internal network, never through the proxy. */
-const NO_PROXY = `localhost,127.0.0.1,${SANDBOX_EXECUTOR_NAME},${RUNNER_CONTAINER_NAME_SANDBOX}`;
+const noProxy = (runnerHost: string): string => `localhost,127.0.0.1,${SANDBOX_EXECUTOR_NAME},${runnerHost}`;
 
-/** The proxy variables, both spellings (curl reads only the lower-case `http_proxy`). */
-export function sandboxProxyEnv(): Record<string, string> {
+/**
+ * The proxy variables, both spellings (curl reads only the lower-case `http_proxy`). With a credential (a repo's
+ * own runner), the URL carries that repo's proxy user and secret; without one, exactly the shared URL. `runnerHost`
+ * is the runner whose cache server its jobs reach directly (a repo runner serves its own, never the shared one).
+ */
+export function sandboxProxyEnv(credential?: { user: string; secret: string }, runnerHost: string = RUNNER_CONTAINER_NAME_SANDBOX): Record<string, string> {
+  const url = proxyUrl(credential);
+  const NO_PROXY = noProxy(runnerHost);
   return {
-    HTTP_PROXY: proxyUrl,
-    HTTPS_PROXY: proxyUrl,
+    HTTP_PROXY: url,
+    HTTPS_PROXY: url,
     NO_PROXY,
-    http_proxy: proxyUrl,
-    https_proxy: proxyUrl,
+    http_proxy: url,
+    https_proxy: url,
     no_proxy: NO_PROXY,
   };
 }
 
+/** Where squid.conf finds the repo users' password file inside the proxy container. */
+export const SANDBOX_PROXY_PASSWD = '/etc/squid/egress-passwd';
+
+const MD5_CRYPT_ALPHABET = './0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+/**
+ * md5-crypt (`$1$salt$hash`), the scheme both glibc's `crypt()` and Squid's own `crypt_md5` read, so
+ * `basic_ncsa_auth` accepts it on the pinned Ubuntu image. The secret it hashes is 24 random bytes minted at each
+ * start, so the scheme's age costs nothing here; the file never leaves the runner root.
+ */
+export function md5Crypt(password: string, salt: string): string {
+  const magic = '$1$';
+  const pw = Buffer.from(password, 'utf8');
+  const sl = Buffer.from(salt.slice(0, 8), 'utf8');
+  const md5 = (...parts: Buffer[]): Buffer => {
+    const h = createHash('md5');
+    for (const p of parts) h.update(p);
+    return h.digest();
+  };
+  const alt = md5(pw, sl, pw);
+  const ctx = createHash('md5');
+  ctx.update(pw);
+  ctx.update(magic);
+  ctx.update(sl);
+  for (let left = pw.length; left > 0; left -= 16) ctx.update(alt.subarray(0, Math.min(16, left)));
+  for (let i = pw.length; i > 0; i >>= 1) ctx.update(i & 1 ? Buffer.from([0]) : pw.subarray(0, 1));
+  let final: Buffer = ctx.digest();
+  for (let i = 0; i < 1000; i++) {
+    const parts: Buffer[] = [i & 1 ? pw : final];
+    if (i % 3) parts.push(sl);
+    if (i % 7) parts.push(pw);
+    parts.push(i & 1 ? final : pw);
+    final = md5(...parts);
+  }
+  const to64 = (v: number, n: number): string => {
+    let out = '';
+    for (let k = 0; k < n; k++, v >>= 6) out += MD5_CRYPT_ALPHABET[v & 0x3f];
+    return out;
+  };
+  const b = (i: number): number => final[i] as number;
+  const hash =
+    to64((b(0) << 16) | (b(6) << 8) | b(12), 4) +
+    to64((b(1) << 16) | (b(7) << 8) | b(13), 4) +
+    to64((b(2) << 16) | (b(8) << 8) | b(14), 4) +
+    to64((b(3) << 16) | (b(9) << 8) | b(15), 4) +
+    to64((b(4) << 16) | (b(10) << 8) | b(5), 4) +
+    to64(b(11), 2);
+  return `${magic}${sl.toString('utf8')}$${hash}`;
+}
+
+/** The proxy's password file: one `user:$1$…` line per repo grant. */
+export function sandboxProxyPasswd(
+  grants: readonly Pick<EgressRepoGrant, 'user' | 'secret'>[],
+  mintSalt: () => string = () => Array.from(randomBytes(8), (x) => MD5_CRYPT_ALPHABET[x & 0x3f]).join(''),
+): string {
+  return grants.map((g) => `${g.user}:${md5Crypt(g.secret, mintSalt())}\n`).join('');
+}
+
 /** The Squid config: default deny, the allowlist, the forge on its own port, TLS only on 443, no cache. */
-export function sandboxSquidConfig(options: { allowlist: readonly string[]; forgeHost: string; forgePort: number }): string {
+export function sandboxSquidConfig(options: {
+  allowlist: readonly string[];
+  forgeHost: string;
+  forgePort: number;
+  /** Per-repo hosts, each behind its repo's proxy user. Absent or empty: no auth lines at all, exactly as before. */
+  repos?: readonly Pick<EgressRepoGrant, 'id' | 'user' | 'hosts'>[];
+}): string {
   if (!HOST.test(options.forgeHost) && !/^\d{1,3}(\.\d{1,3}){3}$/.test(options.forgeHost)) throw new Error(`invalid forge host: ${options.forgeHost}`);
   if (!Number.isInteger(options.forgePort) || options.forgePort <= 0 || options.forgePort > 65_535) throw new Error('invalid forge port');
+  const repos = (options.repos ?? []).filter((r) => r.hosts.length > 0);
+  for (const r of repos) if (!/^[a-f0-9]{12}$/.test(r.id) || r.user !== `egress-${r.id}`) throw new Error(`invalid egress grant: ${r.user}`);
   // `-n`: never reverse-resolve an IP-literal request, so a PTR record cannot make an arbitrary IP match the list.
   const lines = [
     '# Generated by Midnite Studio (Phase 119 Theme E) at each runner start; edits here are overwritten.',
     `http_port ${SANDBOX_PROXY_PORT}`,
+    // Per-repo hosts: a repo's own runner hands its jobs that repo's proxy user; the shared runner hands none.
+    ...(repos.length > 0
+      ? [
+          `auth_param basic program /usr/lib/squid/basic_ncsa_auth ${SANDBOX_PROXY_PASSWD}`,
+          'auth_param basic children 4',
+          'auth_param basic realm midnite-runner-egress',
+        ]
+      : []),
     'acl sandbox_src src 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16',
     `acl sandbox_forge dstdomain -n ${options.forgeHost}`,
     `acl sandbox_forge_port port ${options.forgePort}`,
@@ -191,6 +326,7 @@ export function sandboxSquidConfig(options: { allowlist: readonly string[]; forg
     'acl sandbox_tls_port port 443',
     'acl CONNECT method CONNECT',
     ...(options.allowlist.length > 0 ? [`acl sandbox_allowed dstdomain -n ${options.allowlist.join(' ')}`] : []),
+    ...repos.flatMap((r) => [`acl egress_user_${r.id} proxy_auth ${r.user}`, `acl egress_hosts_${r.id} dstdomain -n ${r.hosts.join(' ')}`]),
     'http_access deny !sandbox_src',
     // Squid resolves an allowed name and connects to what it gets: a name that resolves to a private, loopback or
     // link-local address (the Mac, the runtime VM, the LAN) is refused whatever the list holds. The forge is above.
@@ -200,6 +336,9 @@ export function sandboxSquidConfig(options: { allowlist: readonly string[]; forg
     'http_access deny !sandbox_web_port',
     'http_access deny CONNECT !sandbox_tls_port',
     ...(options.allowlist.length > 0 ? ['http_access allow sandbox_allowed'] : []),
+    // Host first, user last: a request for a repo's host with no credential gets a 407 and retries with one; a
+    // credential for another repo fails this line and falls through to `deny all`.
+    ...repos.map((r) => `http_access allow egress_hosts_${r.id} egress_user_${r.id}`),
     'http_access deny all',
     'cache deny all',
     // The access log names every denied host (TCP_DENIED/403 <host>), which is where "fails with the host named" is read.
@@ -233,8 +372,10 @@ const yamlString = (s: string): string => JSON.stringify(s);
  * (`docker_host: "-"`), the caps, and no credential of any kind — the per-job token Forgejo mints is the only
  * one a job sees.
  */
-export function sandboxRunnerConfig(caps: SandboxCaps, labels: readonly string[]): string {
-  const env = sandboxProxyEnv();
+export function sandboxRunnerConfig(caps: SandboxCaps, labels: readonly string[], credential?: Pick<EgressRepoGrant, 'id' | 'user' | 'secret'>): string {
+  // A repo runner's jobs use that runner's own cache server, so one repo's cache is never another's.
+  const runnerHost = credential ? sandboxRepoRunnerName(credential) : RUNNER_CONTAINER_NAME_SANDBOX;
+  const env = sandboxProxyEnv(credential, runnerHost);
   return [
     '# Generated by Midnite Studio (Phase 119 Theme E) at each runner start; edits here are overwritten.',
     'log:',
@@ -262,7 +403,7 @@ export function sandboxRunnerConfig(caps: SandboxCaps, labels: readonly string[]
     // The cache server is reached directly on the internal network (the runner is in NO_PROXY), never through the proxy.
     'cache:',
     '  enabled: true',
-    `  host: ${yamlString(RUNNER_CONTAINER_NAME_SANDBOX)}`,
+    `  host: ${yamlString(runnerHost)}`,
     '',
   ].join('\n');
 }
@@ -270,15 +411,23 @@ export function sandboxRunnerConfig(caps: SandboxCaps, labels: readonly string[]
 export const sandboxCertsDir = (runnerRoot: string): string => join(runnerRoot, 'executor-certs');
 export const sandboxClientCertFile = (runnerRoot: string): string => join(sandboxCertsDir(runnerRoot), 'client', 'cert.pem');
 export const sandboxSquidConfigFile = (runnerRoot: string): string => join(runnerRoot, 'egress', 'squid.conf');
+export const sandboxProxyPasswdFile = (runnerRoot: string): string => join(runnerRoot, 'egress', 'passwd');
+/** The repo runners the last start ran, so a stop (or a later start) finds one whose repo has since been removed. */
+export const sandboxRepoRunnersFile = (runnerRoot: string): string => join(runnerRoot, 'egress', 'repo-runners.json');
+/** A repo runner's own data folder: its `.runner` registration and its `config.yaml`. */
+export const sandboxRepoRunnerRoot = (runnerRoot: string, grant: Pick<EgressRepoGrant, 'id'>): string => join(runnerRoot, 'repos', grant.id);
 export const sandboxRunnerConfigFile = (runnerRoot: string): string => join(runnerRoot, SANDBOX_RUNNER_CONFIG);
 
 /** The proxy: default bridge at start (its way out), then connected to the internal network by the supervisor. */
-export function sandboxProxySpec(options: { image: string; runnerRoot: string }): ContainerSpec {
+export function sandboxProxySpec(options: { image: string; runnerRoot: string; withPasswd?: boolean }): ContainerSpec {
   return {
     name: SANDBOX_PROXY_NAME,
     image: options.image,
     ports: [],
-    mounts: [{ hostPath: sandboxSquidConfigFile(options.runnerRoot), containerPath: '/etc/squid/squid.conf', readOnly: true }],
+    mounts: [
+      { hostPath: sandboxSquidConfigFile(options.runnerRoot), containerPath: '/etc/squid/squid.conf', readOnly: true },
+      ...(options.withPasswd ? [{ hostPath: sandboxProxyPasswdFile(options.runnerRoot), containerPath: SANDBOX_PROXY_PASSWD, readOnly: true }] : []),
+    ],
     env: {},
     memory: '256m',
     pidsLimit: 256,
@@ -334,7 +483,7 @@ export function sandboxGuarantees(kind: ContainerRuntimeKind): SandboxGuarantee[
       status: 'enforced',
       note: 'the executor caps CPU, memory and processes for everything a job starts; per-job flags and the wall-clock are set too, but a workflow container.options may override the per-job flags (untested)',
     },
-    { id: 'disk', status: 'not-enforceable', note: 'no per-container disk quota on a macOS runtime VM' },
+    { id: 'disk', status: 'not-enforceable', note: 'no per-container disk quota on a macOS runtime VM (ext4; --storage-opt size= needs xfs with pquota)' },
     { id: 'executor', status: 'advisory', note: 'the executor is privileged: a job escape reaches the runtime VM' },
   ];
 }

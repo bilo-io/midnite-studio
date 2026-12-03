@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import {
   FORGE_HOST_EGRESS_DEFAULT_HOSTS,
+  FORGE_HOST_EGRESS_RUNNER_LABEL,
   FORGE_HOST_EGRESS_MAX_HOSTS,
   FORGE_HOST_EGRESS_MAX_REPOS,
   ForgeHostRepoEgressSchema,
@@ -46,8 +47,8 @@ export function egressRowsParse(rows: readonly Row[]): { ok: true; value: ForgeH
 
 /**
  * Settings ▸ Midnite Git ▸ Actions runner ▸ egress allowlist (Phase 119 Theme E): the hosts a sandboxed job may
- * reach beyond the default list, recorded per repo. The proxy enforces the default list plus every repo's hosts
- * together, and the copy says so.
+ * reach beyond the default list, per repo. Each repo with hosts gets its own runner whose jobs carry that repo's
+ * proxy credential, so one repo's hosts are never open to another repo's jobs; the copy says how a job asks for it.
  */
 export function RunnerEgressSection({
   egress,
@@ -61,8 +62,10 @@ export function RunnerEgressSection({
   const [rows, setRows] = useState<Row[]>(() => toRows(egress));
   const [problem, setProblem] = useState<string | null>(null);
   const update = (i: number, patch: Partial<Row>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  // What the proxy will actually allow beyond the defaults, across every repo: the list each row adds to.
-  const added = [...new Set(rows.flatMap((r) => splitHosts(r.hosts)))].filter((h) => !FORGE_HOST_EGRESS_DEFAULT_HOSTS.includes(h)).sort();
+  // What the proxy allows each repo's own jobs beyond the defaults; no other repo's jobs get these.
+  const perRepo = rows
+    .map((r) => ({ repo: r.repo.trim(), added: [...new Set(splitHosts(r.hosts))].filter((h) => !FORGE_HOST_EGRESS_DEFAULT_HOSTS.includes(h)).sort() }))
+    .filter((r) => r.repo !== '' && r.added.length > 0);
   const save = () => {
     const parsed = egressRowsParse(rows);
     if (!parsed.ok) return setProblem(parsed.message);
@@ -74,7 +77,9 @@ export function RunnerEgressSection({
       <span className="text-sm font-medium">Egress allowlist</span>
       <p className="text-xs opacity-70">
         Sandboxed jobs reach the local forge and these hosts only: {FORGE_HOST_EGRESS_DEFAULT_HOSTS.join(', ')}. Add the hosts a
-        repo needs below. The proxy cannot tell repos apart yet, so a host added for one repo is open to every repo&apos;s jobs.
+        repo needs below. Each repo listed gets its own runner, and only that repo&apos;s jobs reach its hosts. A job asks for
+        them with <code>runs-on: [ubuntu-latest, {FORGE_HOST_EGRESS_RUNNER_LABEL}]</code>; on the shared runner it gets the
+        default hosts only.
       </p>
       {rows.map((row, i) => (
         <div key={i} className="flex items-start gap-2">
@@ -104,9 +109,8 @@ export function RunnerEgressSection({
         </div>
       ))}
       <p className="text-xs" data-testid="git-settings-runner-egress-effective">
-        {added.length === 0
-          ? `Every sandboxed job: the ${FORGE_HOST_EGRESS_DEFAULT_HOSTS.length} default hosts only.`
-          : `Every sandboxed job, whichever repo: the ${FORGE_HOST_EGRESS_DEFAULT_HOSTS.length} default hosts plus ${added.join(', ')}.`}
+        {`Every sandboxed job: the ${FORGE_HOST_EGRESS_DEFAULT_HOSTS.length} default hosts.`}
+        {perRepo.map((r) => ` ${r.repo}'s own jobs: plus ${r.added.join(', ')}.`).join('')}
       </p>
       {problem ? (
         <p role="alert" className="text-xs text-destructive">

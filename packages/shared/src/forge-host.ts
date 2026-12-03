@@ -125,6 +125,12 @@ export type ForgeHostExposure = z.infer<typeof ForgeHostExposureSchema>;
  * the egress proxy, plus the local forge on its own port. A leading `.` allows a domain and all its subdomains
  * (Squid's `dstdomain` form).
  */
+/**
+ * The `runs-on` label only a repo's own sandboxed runner serves (Theme E, per-repo egress): a job that needs its
+ * repo's extra hosts asks for `[ubuntu-latest, midnite-egress]` and lands on that runner, never the shared one.
+ */
+export const FORGE_HOST_EGRESS_RUNNER_LABEL = 'midnite-egress';
+
 export const FORGE_HOST_EGRESS_DEFAULT_HOSTS: readonly string[] = [
   'registry.npmjs.org',
   'registry.yarnpkg.com',
@@ -181,16 +187,15 @@ export function forgeHostEgressHostValid(host: string): boolean {
 /** A Forgejo repo as `owner/name`. Neither half may be `.` or `..`, and neither may start with a `.` or `-`. */
 const EGRESS_REPO = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
 
-/**
- * One repo's extra egress hosts (Theme E). The sandbox's proxy cannot yet tell one repo's jobs from another's, so
- * the proxy allows the default list plus every repo's hosts together. Each entry records which repo needs which
- * host, and removing it removes that host.
- */
-/** Hosts across every repo: one Squid `acl` line, normalised on the main thread at each runner start. */
+/** Hosts across every repo, normalised on the main thread at each runner start. */
 export const FORGE_HOST_EGRESS_MAX_HOSTS = 500;
 /** Repos with their own hosts. */
 export const FORGE_HOST_EGRESS_MAX_REPOS = 200;
 
+/**
+ * One repo's extra egress hosts (Theme E). The repo gets its own runner, registered on that repo alone, whose jobs
+ * carry the repo's proxy credential: only that repo's jobs reach these hosts. Removing the entry removes them.
+ */
 export const ForgeHostRepoEgressSchema = z.object({
   repo: z.string().regex(EGRESS_REPO, 'expected owner/name'),
   hosts: z.array(z.string().max(254).refine(forgeHostEgressHostValid, 'not a host name')).max(100),

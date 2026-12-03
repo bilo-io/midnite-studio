@@ -4,6 +4,7 @@ import type { ContainerSpec } from '../container/container-runtime';
 import { RUNNER_CA_FILE } from '../expose/local-trust';
 import { RUNNER_CONTAINER_NAME_SANDBOX } from './runner-names';
 import {
+  SANDBOX_EGRESS_LABEL,
   SANDBOX_EXECUTOR_NAME,
   SANDBOX_EXECUTOR_PORT,
   SANDBOX_NETWORK,
@@ -59,6 +60,16 @@ export const SANDBOX_RUNNER_LABELS = [
   'ubuntu-22.04:docker://catthehacker/ubuntu@sha256:eabae41ffc1a3321ac6a428a00eb03cac6b776065e67806c8d3c630bdca65ebc',
 ] as const;
 
+/**
+ * A repo's own runner (Theme E, per-repo egress): the sandbox images, plus {@link SANDBOX_EGRESS_LABEL} on the
+ * `ubuntu-latest` image so a job that needs its repo's hosts asks for this runner by name. forgejo-runner picks a
+ * job's image from the first `runs-on` label it knows, so `[ubuntu-22.04, midnite-egress]` still runs 22.04.
+ */
+export const sandboxRepoRunnerLabels = (): string[] => [
+  ...SANDBOX_RUNNER_LABELS,
+  `${SANDBOX_EGRESS_LABEL}:${(SANDBOX_RUNNER_LABELS[0] as string).slice('ubuntu-latest:'.length)}`,
+];
+
 export const defaultRunnerRoot = (forgeRoot: string): string => join(forgeRoot, 'runner');
 /** The file `forgejo-runner register` writes: its presence means this runner is registered with the forge. */
 export const runnerRegistrationFile = (runnerRoot: string): string => join(runnerRoot, '.runner');
@@ -94,6 +105,12 @@ export function runnerRunSpec(options: {
   trust?: { caCertPath: string };
   /** Theme E, opt-in: absent or false builds exactly the Theme D spec. */
   sandboxed?: boolean;
+  /**
+   * Theme E, sandboxed only: a repo's own runner (per-repo egress). `root` is then that repo's data folder, the
+   * executor's client certificate still comes from the main runner root, and the runner registers under its own
+   * name with its own labels. Absent: the shared runner, exactly as before.
+   */
+  repoRunner?: { containerName: string; runnerName: string; labels: readonly string[]; certsRoot: string };
 }): ContainerSpec {
   if (!options.sandboxed) {
     return {
@@ -116,23 +133,25 @@ export function runnerRunSpec(options: {
       command: ['sh', '-c', runnerScript(false)],
     };
   }
+  const repo = options.repoRunner;
   return {
-    name: RUNNER_CONTAINER_NAME,
+    name: repo?.containerName ?? RUNNER_CONTAINER_NAME,
     image: options.image,
     ports: [],
     mounts: [
       { hostPath: options.root, containerPath: RUNNER_DATA_DIR },
-      { hostPath: join(sandboxCertsDir(options.root), 'client'), containerPath: RUNNER_EXECUTOR_CERTS, readOnly: true },
+      { hostPath: join(sandboxCertsDir(repo?.certsRoot ?? options.root), 'client'), containerPath: RUNNER_EXECUTOR_CERTS, readOnly: true },
       ...(options.trust ? [{ hostPath: options.trust.caCertPath, containerPath: RUNNER_CA_FILE, readOnly: true }] : []),
     ],
     env: {
       FORGE_INSTANCE: options.forgeUrl,
-      RUNNER_NAME,
-      RUNNER_LABELS: SANDBOX_RUNNER_LABELS.join(','),
+      RUNNER_NAME: repo?.runnerName ?? RUNNER_NAME,
+      RUNNER_LABELS: (repo?.labels ?? SANDBOX_RUNNER_LABELS).join(','),
       DOCKER_HOST: `tcp://${SANDBOX_EXECUTOR_NAME}:${SANDBOX_EXECUTOR_PORT}`,
       DOCKER_TLS_VERIFY: '1',
       DOCKER_CERT_PATH: RUNNER_EXECUTOR_CERTS,
-      ...sandboxProxyEnv(),
+      // The runner's own traffic (registration, polling, action clones) goes out uncredentialed: the default list.
+      ...sandboxProxyEnv(undefined, repo?.containerName),
       ...(options.trust ? { SSL_CERT_FILE: RUNNER_CA_FILE } : {}),
       ...(options.registrationToken ? { RUNNER_REGISTRATION_TOKEN: options.registrationToken } : {}),
     },

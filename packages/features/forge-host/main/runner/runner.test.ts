@@ -12,7 +12,7 @@ import { fakeVault } from '../container/fake-vault.test-helper';
 import type { ForgejoStatus } from '../container/forgejo-supervisor';
 import { createForgejoAdminApi, type AdminFetch } from './forgejo-admin-api';
 import { runnerRunSpec, RUNNER_CONTAINER_NAME, RUNNER_LABELS } from './runner-config';
-import { sandboxClientCertFile } from './runner-sandbox';
+import { egressRepoId, sandboxClientCertFile } from './runner-sandbox';
 import { createRunnerSupervisor } from './runner-supervisor';
 
 const image = imageReference(FORGE_IMAGES.runner);
@@ -209,7 +209,7 @@ function fakeRuntime(initial: 'running' | 'absent' = 'absent') {
   return { rt, calls, specs, states };
 }
 
-function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean; allowlist?: string[]; sandbox?: boolean; caps?: Record<string, number> } = {}) {
+function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean; allowlist?: string[]; sandbox?: boolean; caps?: Record<string, number>; repos?: { repo: string; hosts: string[] }[] } = {}) {
   let sandboxOn = over.sandbox === true;
   const vault = fakeVault();
   if (over.token !== false) vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, 'ADMIN');
@@ -242,8 +242,14 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     fileExists: async (p) => files.has(p),
     removeFile: async (p) => void files.delete(p),
     writeFile: async (p, c) => void written.set(p, c),
+    readFile: async (p) => written.get(p) ?? null,
     sleep: async () => undefined,
-    sandbox: async () => ({ enabled: sandboxOn, ...(over.allowlist ? { allowlist: over.allowlist } : {}), ...(over.caps ? { caps: over.caps } : {}) }),
+    sandbox: async () => ({
+      enabled: sandboxOn,
+      ...(over.allowlist ? { allowlist: over.allowlist } : {}),
+      ...(over.caps ? { caps: over.caps } : {}),
+      ...(over.repos ? { repos: over.repos } : {}),
+    }),
     root: '/runner',
     image,
   });
@@ -302,6 +308,79 @@ describe('runner supervisor', () => {
     ]);
     expect(written.get('/runner/egress/squid.conf')).toContain('acl sandbox_forge dstdomain -n host.docker.internal');
     expect(written.get('/runner/config.yaml')).toContain('docker_host: "-"');
+  });
+  it('per-repo egress: no repo hosts starts no repo runner and writes no passwd file', async () => {
+    const { sup, rt, written } = setup({ sandbox: true, repos: [{ repo: 'me/app', hosts: [] }] });
+    expect((await sup.start()).ok).toBe(true);
+    expect(rt.calls.filter((c) => c.startsWith('run '))).toEqual(['run midnite-runner-egress', 'run midnite-runner-executor', `run ${RUNNER_CONTAINER_NAME}`]);
+    expect(written.has('/runner/egress/passwd')).toBe(false);
+    expect(written.get('/runner/egress/squid.conf')).not.toContain('auth_param');
+  });
+  it('per-repo egress: each repo with hosts gets its own repo-scoped runner, credential and squid user', async () => {
+    const { sup, rt, api, written } = setup({ sandbox: true, repos: [{ repo: 'me/app', hosts: ['crates.io'] }, { repo: 'me/site', hosts: ['cdn.example.net'] }] });
+    expect((await sup.start()).ok).toBe(true);
+    const idA = egressRepoId('me/app');
+    const idB = egressRepoId('me/site');
+    expect(rt.calls.filter((c) => c.startsWith('run '))).toEqual([
+      'run midnite-runner-egress',
+      'run midnite-runner-executor',
+      `run ${RUNNER_CONTAINER_NAME}`,
+      `run midnite-runner-egress-${idA}`,
+      `run midnite-runner-egress-${idB}`,
+    ]);
+    expect(api.repoRegistrationToken.mock.calls).toEqual([['me', 'app'], ['me', 'site']]);
+    expect(rt.specs.find((s) => s.name === 'midnite-runner-egress')?.mounts.map((m) => m.containerPath)).toContain('/etc/squid/egress-passwd');
+    const squid = written.get('/runner/egress/squid.conf') ?? '';
+    expect(squid).toContain(`acl egress_hosts_${idA} dstdomain -n crates.io`);
+    expect(squid).toContain(`acl egress_hosts_${idB} dstdomain -n cdn.example.net`);
+    const yamlA = written.get(`/runner/repos/${idA}/config.yaml`) ?? '';
+    const yamlB = written.get(`/runner/repos/${idB}/config.yaml`) ?? '';
+    const credA = /HTTPS_PROXY: "http:\/\/(egress-[a-f0-9]{12}):([a-f0-9]{48})@/.exec(yamlA);
+    const credB = /HTTPS_PROXY: "http:\/\/(egress-[a-f0-9]{12}):([a-f0-9]{48})@/.exec(yamlB);
+    expect(credA?.[1]).toBe(`egress-${idA}`);
+    expect(credB?.[1]).toBe(`egress-${idB}`);
+    expect(yamlA).not.toContain(credB?.[2] ?? 'x');
+    expect(yamlB).not.toContain(credA?.[2] ?? 'x');
+    expect(written.get('/runner/config.yaml')).not.toContain('egress-');
+    expect(JSON.parse(written.get('/runner/egress/repo-runners.json') ?? '[]')).toEqual([`midnite-runner-egress-${idA}`, `midnite-runner-egress-${idB}`]);
+    // Stopping stops the repo runners first, then the shared runner and the sandbox.
+    expect((await sup.stop()).ok).toBe(true);
+    expect(rt.calls.filter((c) => c.startsWith('stop '))).toEqual([
+      `stop midnite-runner-egress-${idA}`,
+      `stop midnite-runner-egress-${idB}`,
+      `stop ${RUNNER_CONTAINER_NAME}`,
+      'stop midnite-runner-executor',
+      'stop midnite-runner-egress',
+    ]);
+  });
+  it('per-repo egress: a repo the forge will not register is skipped, and the rest still serve', async () => {
+    const { sup, rt, api } = setup({ sandbox: true, repos: [{ repo: 'me/gone', hosts: ['crates.io'] }, { repo: 'me/app', hosts: ['cdn.example.net'] }] });
+    api.repoRegistrationToken.mockResolvedValueOnce({ ok: false, kind: 'error', message: 'no such repo' } as never);
+    expect((await sup.start()).ok).toBe(true);
+    expect(sup.status().state).toBe('running');
+    expect(rt.calls).not.toContain(`run midnite-runner-egress-${egressRepoId('me/gone')}`);
+    expect(rt.calls).toContain(`run midnite-runner-egress-${egressRepoId('me/app')}`);
+  });
+  it('per-repo egress: a repo runner whose repo was removed is stopped on the next start', async () => {
+    const { sup, rt, written } = setup({ sandbox: true });
+    const stray = `midnite-runner-egress-${egressRepoId('me/old')}`;
+    expect((await sup.start()).ok).toBe(true);
+    written.set('/runner/egress/repo-runners.json', JSON.stringify([stray]));
+    rt.states.set(stray, 'running');
+    rt.calls.length = 0;
+    expect((await sup.start()).ok).toBe(true);
+    expect(rt.calls).toContain(`stop ${stray}`);
+    expect(rt.calls).toContain('run midnite-runner-egress');
+    expect(JSON.parse(written.get('/runner/egress/repo-runners.json') ?? 'null')).toEqual([]);
+  });
+  it('per-repo egress: a repo runner that is down rebuilds the sandbox on the next start', async () => {
+    const { sup, rt } = setup({ sandbox: true, repos: [{ repo: 'me/app', hosts: ['crates.io'] }] });
+    expect((await sup.start()).ok).toBe(true);
+    rt.states.set(`midnite-runner-egress-${egressRepoId('me/app')}`, 'absent');
+    rt.calls.length = 0;
+    expect((await sup.start()).ok).toBe(true);
+    expect(rt.calls).toContain('run midnite-runner-egress');
+    expect(rt.calls).toContain(`run midnite-runner-egress-${egressRepoId('me/app')}`);
   });
   it('writes the caps the setting chose into config.yaml and the executor, and logs them', async () => {
     const { sup, rt, written } = setup({ sandbox: true, caps: { timeoutMinutes: 1, memoryMb: 2048, cpus: 0 } });
