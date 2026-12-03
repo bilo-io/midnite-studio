@@ -29,10 +29,12 @@ const REASON_LABEL: Record<string, string> = {
   'untrusted-repo': 'untrusted repository',
   unverifiable: 'could not verify',
   'not-a-host-job': 'not a host job',
+  'forge-too-old': 'this Forgejo cannot say which run (needs 16+)',
 };
 
 export function HostRunnerSummary({ host }: { host: ForgeHostHostRunnerStatus }) {
   const problems = host.findings.filter((f) => !f.ok);
+  const tools = host.toolchain ?? [];
   return (
     <div className="flex flex-col gap-2" data-testid="host-runner">
       <p role="note" className="font-medium" data-testid="host-runner-warning">
@@ -42,6 +44,11 @@ export function HostRunnerSummary({ host }: { host: ForgeHostHostRunnerStatus })
         {host.installed ? 'Supervisor installed.' : 'Not set up yet: generate the steps below and run them as an administrator.'}{' '}
         {host.trustedRepos.length === 0 ? 'No repository is trusted, so no host job runs.' : `Trusted: ${host.trustedRepos.join(', ')}.`}
       </span>
+      {host.target?.kind === 'remote' ? (
+        <span className="block" data-testid="host-runner-target">
+          Jobs go to {host.target.remoteMac} over SSH.{host.target.note ? <span className="text-destructive"> {host.target.note}</span> : null}
+        </span>
+      ) : null}
       <details data-testid="host-runner-guarantees">
         <summary className="cursor-pointer">What holds and what does not</summary>
         <ul className="ml-4 list-disc">
@@ -66,6 +73,19 @@ export function HostRunnerSummary({ host }: { host: ForgeHostHostRunnerStatus })
             {host.refusals.map((r) => (
               <li key={`${r.repo}-${r.runId}-${r.job}`}>
                 {r.repo} run {r.runId} · {r.job}: {REASON_LABEL[r.reason] ?? r.reason} ({relativeTime(r.at)})
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {tools.length > 0 ? (
+        <details data-testid="host-runner-toolchain">
+          <summary className="cursor-pointer">Missing tools ({tools.length})</summary>
+          <ul className="ml-4 list-disc">
+            {tools.map((f) => (
+              <li key={`${f.repo}-${f.runId}-${f.job}-${f.action}`}>
+                {f.repo} run {f.runId} · {f.job}: {f.message} ({relativeTime(f.at)})
+                {f.fix ? <pre className="mt-1 overflow-x-auto whitespace-pre rounded bg-muted p-2 text-[11px]">{f.fix}</pre> : null}
               </li>
             ))}
           </ul>
@@ -129,13 +149,20 @@ function HostRunnerSetup() {
 }
 
 /** The textarea's lines as settings, or the first problem in words. */
-export function hostRunnerTrustParse(text: string, timeout: string): { ok: true; value: ForgeHostHostRunnerSettings } | { ok: false; message: string } {
+export function hostRunnerTrustParse(
+  text: string,
+  timeout: string,
+  remoteMac = '',
+): { ok: true; value: ForgeHostHostRunnerSettings } | { ok: false; message: string } {
   const repos = [...new Set(text.split(/[\s,]+/).map((r) => r.trim()).filter(Boolean))];
   if (repos.length > FORGE_HOST_RUNNER_MAX_TRUSTED) return { ok: false, message: `At most ${FORGE_HOST_RUNNER_MAX_TRUSTED} repositories.` };
   const minutes = timeout.trim() === '' ? undefined : Number(timeout);
-  const value = { trustedRepos: repos, ...(minutes === undefined ? {} : { timeoutMinutes: minutes }) };
+  const remote = remoteMac.trim();
+  const value = { trustedRepos: repos, ...(minutes === undefined ? {} : { timeoutMinutes: minutes }), ...(remote === '' ? {} : { remoteMac: remote }) };
   const parsed = ForgeHostHostRunnerSettingsSchema.safeParse(value);
   if (parsed.success) return { ok: true, value: parsed.data };
+  if (remote !== '' && !ForgeHostHostRunnerSettingsSchema.shape.remoteMac.safeParse(remote).success)
+    return { ok: false, message: `“${remote}” is not a Mac to reach. Use user@host, or leave it empty for this Mac.` };
   const bad = repos.find((r) => !ForgeHostHostRunnerSettingsSchema.shape.trustedRepos.element.safeParse(r).success);
   return { ok: false, message: bad ? `“${bad}” is not a repository. Use owner/name.` : 'The time limit is whole minutes, 1 to 360.' };
 }
@@ -152,9 +179,10 @@ export function HostRunnerTrustSection({
 }) {
   const [repos, setRepos] = useState(() => (hostRunner?.trustedRepos ?? []).join('\n'));
   const [timeout, setTimeoutText] = useState(() => (hostRunner?.timeoutMinutes ? String(hostRunner.timeoutMinutes) : ''));
+  const [remoteMac, setRemoteMac] = useState(() => hostRunner?.remoteMac ?? '');
   const [problem, setProblem] = useState<string | null>(null);
   const save = () => {
-    const parsed = hostRunnerTrustParse(repos, timeout);
+    const parsed = hostRunnerTrustParse(repos, timeout, remoteMac);
     if (!parsed.ok) return setProblem(parsed.message);
     setProblem(null);
     onSave(parsed.value);
@@ -177,6 +205,20 @@ export function HostRunnerTrustSection({
       <label className="flex items-center gap-2 text-xs">
         Time limit per job (minutes)
         <input aria-label="Host job time limit" className="w-20 rounded-md border px-2 py-1" inputMode="numeric" value={timeout} onChange={(e) => setTimeoutText(e.target.value)} placeholder="60" />
+      </label>
+      <label className="flex flex-col gap-1 text-xs">
+        Run jobs on another Mac (optional)
+        <input
+          aria-label="Remote Mac"
+          className="rounded-md border px-2 py-1 font-mono"
+          value={remoteMac}
+          onChange={(e) => setRemoteMac(e.target.value)}
+          placeholder="Empty: this Mac. Or user@mac-mini.local"
+        />
+        <span className="opacity-70">
+          The other Mac runs the same setup steps and takes jobs over SSH (key-based login). It reaches the forge through Tailscale or LAN
+          reachability, so turn that on first.
+        </span>
       </label>
       <button type="button" className="self-start rounded px-2 py-1 text-xs hover:bg-accent" onClick={save}>
         Save trusted repositories
