@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { moduleOfView, navConfigProblems, suiteShellTestBridge } from '@midnite/studio-frame';
 
 import { GitHostApp, GIT_PANES } from './host-app';
+import { forgeKindOfKey } from './git-forge';
 import { GIT_HOST_NAV } from './host-nav';
 
 const STATUS = {
@@ -36,9 +37,9 @@ afterEach(() => {
 });
 
 describe('Midnite Git nav', () => {
-  it('has a sound config, one group, and a pane for every group', () => {
+  it('has a sound config, the host and forge groups, and a pane for every group', () => {
     expect(navConfigProblems(GIT_HOST_NAV)).toEqual([]);
-    expect(GIT_HOST_NAV.groups?.map((g) => g.id)).toEqual(['git']);
+    expect(GIT_HOST_NAV.groups?.map((g) => g.id)).toEqual(['git', 'forge']);
     for (const group of GIT_HOST_NAV.groups ?? []) {
       expect(GIT_PANES[group.id]).toBeTypeOf('function');
       for (const view of group.views) expect(moduleOfView(GIT_HOST_NAV, view.id)).toBe(group.id);
@@ -50,9 +51,38 @@ describe('Midnite Git host', () => {
   it('opens on the dashboard and reaches the mirror picker from the rail and the mirrors tile', async () => {
     render(<GitHostApp />);
     const rail = screen.getByRole('navigation', { name: 'Views' });
-    for (const label of ['Host', 'Mirrors']) expect(within(rail).getByRole('link', { name: label })).toBeDefined();
+    for (const label of ['Host', 'Mirrors', 'Runs', 'Pull requests', 'Checks']) expect(within(rail).getByRole('link', { name: label })).toBeDefined();
     expect(await screen.findByTestId('git-host-dashboard')).toBeDefined();
     fireEvent.click(await screen.findByTestId('tile-mirrors'));
     expect(await screen.findByTestId('git-mirror-picker')).toBeDefined();
+  });
+
+  it('shows the forge feature’s view once a mirror is chosen, and a prompt until then', async () => {
+    window.midniteStudio = suiteShellTestBridge({
+      report: { logPath: vi.fn(), bundle: vi.fn(), ghStatus: vi.fn(), onOpen: () => () => undefined },
+      forge: { runs: vi.fn().mockResolvedValue({ runs: [], source: 'none' }), workflows: vi.fn().mockResolvedValue([]), pulls: vi.fn().mockResolvedValue({ pulls: [], source: 'none' }) },
+      forgeHost: {
+        status: vi.fn().mockResolvedValue({ ok: true, value: STATUS }),
+        picker: vi.fn().mockResolvedValue({
+          ok: true,
+          value: { rows: [{ key: 'github.com/me/app', host: 'github.com', owner: 'me', repo: 'app', url: 'https://github.com/me/app.git', source: 'added', selected: true, private: false }], interval: 'daily', root: '/m' },
+        }),
+      },
+    }) as unknown as typeof window.midniteStudio;
+    render(<GitHostApp />);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Views' })).getByRole('link', { name: 'Pull requests' }));
+    expect(await screen.findByTestId('forge-no-repo')).toBeDefined();
+    const select = (await screen.findByRole('option', { name: 'github.com/me/app' })).closest('select') as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'github.com/me/app' } });
+    expect(screen.queryByTestId('forge-no-repo')).toBeNull();
+  });
+});
+
+describe('forgeKindOfKey', () => {
+  it('reads the forge kind off the mirror key’s host', () => {
+    expect(forgeKindOfKey('github.com/a/b')).toBe('github');
+    expect(forgeKindOfKey('127.0.0.1:3000/a/b')).toBe('forgejo');
+    expect(forgeKindOfKey('example.com/a/b')).toBeNull();
+    expect(forgeKindOfKey(null)).toBeNull();
   });
 });
