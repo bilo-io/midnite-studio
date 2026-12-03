@@ -10,3 +10,4 @@ export * from './secrets-in-history';
 export * from './sites';
 export * from './behaviour';
 export * from './lockfile-changes';
+export * from './skills-audit';
