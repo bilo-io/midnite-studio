@@ -125,10 +125,18 @@ export function lazyStudioForgePorts(get: () => ForgejoHost | null = mountStudio
       // Theme L: the host runner's section and setup. Absent until the forge is composed.
       hostRunner: async () => get()?.port.hostRunner?.(),
       hostRunnerSetup: async () => get()?.port.hostRunnerSetup?.() ?? notReady(),
+      // Theme K: the reachability rows, accounts for other people and a remote runner's setup — passed through as
+      // Midnite Git does (it hands over the host's ports as they are), so they never answer "no forge" here.
+      exposure: async () => get()?.port.exposure?.(),
+      createUser: async (username, email) => get()?.port.createUser?.(username, email) ?? notReady(),
+      remoteRunnerSetup: async (owner, repo) => get()?.port.remoteRunnerSetup?.(owner, repo) ?? notReady(),
     },
     runners: {
       row: async () => get()?.runners.row() ?? { state: 'not-set-up', theme: 'D' },
       remove: async (id) => get()?.runners.remove(id) ?? notReady(),
+      // Theme E: a repo's runs and a run's artefacts.
+      runs: async (owner, repo) => get()?.runners.runs(owner, repo) ?? notReady(),
+      downloadArtifacts: async (owner, repo, runId) => get()?.runners.downloadArtifacts(owner, repo, runId) ?? notReady(),
     },
   };
 }

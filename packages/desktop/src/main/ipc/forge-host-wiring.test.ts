@@ -82,4 +82,32 @@ describe('lazyStudioForgePorts', () => {
     expect(await forge.settings()).toEqual({ startMode: 'while-open' });
     expect(await runners.remove(3)).toEqual({ ok: true });
   });
+
+  // Studio's ports used to list Themes B–D and L only, so exposure, accounts, the remote runner and runs answered
+  // "no forge" in Studio while Midnite Git (which hands over the host's ports as they are) served them.
+  it('passes Theme K exposure, accounts and remote-runner ops, and Theme E runs, through to the composed forge', async () => {
+    let host: ForgejoHost | null = null;
+    const { forge, runners } = lazyStudioForgePorts(() => host);
+    expect(await forge.exposure?.()).toBeUndefined();
+    expect(await forge.createUser?.('ana', 'ana@example.com')).toMatchObject({ ok: false, message: /not ready/ });
+    expect(await forge.remoteRunnerSetup?.('me', 'repo')).toMatchObject({ ok: false, message: /not ready/ });
+    expect(await runners.runs?.('me', 'repo')).toMatchObject({ ok: false, message: /not ready/ });
+    expect(await runners.downloadArtifacts?.('me', 'repo', 1)).toMatchObject({ ok: false, message: /not ready/ });
+
+    const exposure = { mode: 'lan' };
+    const createUser = vi.fn(async () => ({ ok: true as const, value: { username: 'ana' } }));
+    const remoteRunnerSetup = vi.fn(async () => ({ ok: true as const, value: { steps: [] } }));
+    const runs = vi.fn(async () => ({ ok: true as const, value: [] }));
+    const downloadArtifacts = vi.fn(async () => ({ ok: true as const, value: { dir: '/q', manifest: { files: [] }, skippedExpired: 0 } }));
+    host = { port: { exposure: async () => exposure, createUser, remoteRunnerSetup }, runners: { runs, downloadArtifacts } } as unknown as ForgejoHost;
+
+    expect(await forge.exposure?.()).toBe(exposure);
+    expect(await forge.createUser?.('ana', 'ana@example.com')).toMatchObject({ ok: true });
+    expect(createUser).toHaveBeenCalledWith('ana', 'ana@example.com');
+    expect(await forge.remoteRunnerSetup?.('me', 'repo')).toMatchObject({ ok: true });
+    expect(remoteRunnerSetup).toHaveBeenCalledWith('me', 'repo');
+    expect(await runners.runs?.('me', 'repo')).toMatchObject({ ok: true });
+    expect(await runners.downloadArtifacts?.('me', 'repo', 7)).toMatchObject({ ok: true });
+    expect(downloadArtifacts).toHaveBeenCalledWith('me', 'repo', 7);
+  });
 });
