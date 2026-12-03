@@ -12,7 +12,10 @@ import { useKnowledgeFiltersStore } from './knowledge-filters-store';
 import { KNOWLEDGE_SLOW_LOAD_MS, KnowledgeView } from './knowledge-view';
 
 vi.mock('./knowledge-canvas', () => ({
-  KnowledgeCanvas: () => <div data-testid="knowledge-canvas-stub" />,
+  // Echoes the variant the view hands down, so the seam (view -> canvas) is assertable without WebGL.
+  KnowledgeCanvas: ({ rendererVariant }: { rendererVariant: string }) => (
+    <div data-testid="knowledge-canvas-stub" data-variant={rendererVariant} />
+  ),
 }));
 
 vi.mock('./knowledge-node-panel', () => ({
@@ -311,5 +314,39 @@ describe('KnowledgeView (Phase 87 Themes D, E, F)', () => {
     await waitFor(() =>
       expect(screen.queryByLabelText('Resize knowledge graph detail')).toBeNull(),
     );
+  });
+
+  describe('renderer variant seam (Phase 89 Theme K)', () => {
+    async function mountReady(variant: string) {
+      testCorpus.repoId = 'repo:1';
+      useKnowledgeFiltersStore.setState({ rendererVariant: variant });
+      installBridge({ getGraph: vi.fn().mockResolvedValue({ ok: true, value: READY_PAYLOAD }) });
+      renderView();
+      return waitFor(() => screen.getByTestId('knowledge-canvas-stub'));
+    }
+
+    it('hands the stored variant to the canvas, and offers the worker-layout row for it', async () => {
+      const stub = await mountReady('constellation');
+      expect(stub.getAttribute('data-variant')).toBe('constellation');
+      expect(screen.getByRole('group', { name: 'Knowledge canvas layout' })).toBeDefined();
+    });
+
+    it('hides the layout row for a variant that computes its own layout (Decision 9)', async () => {
+      const stub = await mountReady('d3-force');
+      expect(stub.getAttribute('data-variant')).toBe('d3-force');
+      expect(screen.queryByRole('group', { name: 'Knowledge canvas layout' })).toBeNull();
+    });
+
+    it('keeps a stale stored id as the preference and still shows the layout row (registry fallback is Atlas)', async () => {
+      await mountReady('some-retired-library');
+      expect(useKnowledgeFiltersStore.getState().rendererVariant).toBe('some-retired-library');
+      expect(screen.getByRole('group', { name: 'Knowledge canvas layout' })).toBeDefined();
+    });
+
+    it('re-renders the canvas with a new variant when the preference changes', async () => {
+      const stub = await mountReady('atlas');
+      act(() => useKnowledgeFiltersStore.getState().setRendererVariant('orbit'));
+      await waitFor(() => expect(stub.getAttribute('data-variant')).toBe('orbit'));
+    });
   });
 });
