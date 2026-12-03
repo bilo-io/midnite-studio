@@ -240,6 +240,7 @@ describe('sandbox: caps from settings', () => {
     const exec = sandboxExecutorSpec({ image: imageReference(FORGE_IMAGES.executor), runnerRoot: root, caps });
     expect(exec.cpus).toBe(4);
     expect(exec.memory).toBe('8704m');
+    expect(exec.noSwap).toBe(true);
   });
   it('keeps caps and per-repo hosts together', () => {
     const choice = sandboxChoiceFromSettings({ runnerSandbox: true, runnerEgress: [{ repo: 'me/app', hosts: ['crates.io'] }], runnerCaps: { diskMb: 4096 } });

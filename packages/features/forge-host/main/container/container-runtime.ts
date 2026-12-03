@@ -53,6 +53,8 @@ export type ContainerSpec = {
   cpus?: number;
   /** Memory cap as `<n>[m|g]`, e.g. `4g`. */
   memory?: string;
+  /** With `memory`: no swap on top of it (`--memory-swap` = `--memory`). Docker-only; only the sandbox executor sets it. */
+  noSwap?: boolean;
   pidsLimit?: number;
   capDrop?: readonly string[];
   noNewPrivileges?: boolean;
@@ -151,6 +153,7 @@ function runArgs(spec: ContainerSpec): string[] {
   if (spec.network) args.push('--network', spec.network);
   if (spec.cpus !== undefined) args.push('--cpus', String(spec.cpus));
   if (spec.memory) args.push('--memory', spec.memory);
+  if (spec.memory && spec.noSwap) args.push('--memory-swap', spec.memory);
   if (spec.pidsLimit !== undefined) args.push('--pids-limit', String(spec.pidsLimit));
   for (const c of spec.capDrop ?? []) args.push('--cap-drop', c);
   if (spec.noNewPrivileges) args.push('--security-opt', 'no-new-privileges');

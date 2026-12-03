@@ -186,6 +186,7 @@ describe('sandbox fields (Phase 119 Theme E)', () => {
       network: 'net',
       cpus: 2,
       memory: '4096m',
+      noSwap: true,
       pidsLimit: 64,
       capDrop: ['ALL'],
       noNewPrivileges: true,
@@ -194,7 +195,7 @@ describe('sandbox fields (Phase 119 Theme E)', () => {
       privileged: true,
     });
     expect(calls[0]!.args.join(' ')).toBe(
-      `run --detach --rm --name x --volume /h:/c:ro --network net --cpus 2 --memory 4096m --pids-limit 64 --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,size=64m --privileged ${base.image}`,
+      `run --detach --rm --name x --volume /h:/c:ro --network net --cpus 2 --memory 4096m --memory-swap 4096m --pids-limit 64 --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,size=64m --privileged ${base.image}`,
     );
   });
   it('refuses malformed sandbox fields', () => {

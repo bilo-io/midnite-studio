@@ -128,7 +128,7 @@ export function sandboxCapsResolve(chosen: Partial<SandboxCaps> | undefined): Sa
   return caps;
 }
 
-/** The settable caps the user chose, as stored; `undefined` when none differs from absent. */
+/** The caps the user set, as stored; `undefined` when none is set. */
 function capsFromSettings(caps: ForgeHostRunnerCaps | undefined): Partial<SandboxCaps> | undefined {
   if (!caps) return undefined;
   const set = Object.fromEntries(Object.entries(caps).filter(([, v]) => typeof v === 'number')) as Partial<SandboxCaps>;
@@ -306,6 +306,8 @@ export function sandboxExecutorSpec(options: { image: string; runnerRoot: string
     network: SANDBOX_NETWORK,
     cpus: options.caps.cpus,
     memory: `${options.caps.memoryMb + 512}m`,
+    // The executor is the hard ceiling even if a workflow's container.options widens a job's own flags: no swap here either.
+    noSwap: true,
     pidsLimit: options.caps.pids * 2,
     // A nested daemon cannot run unprivileged; this is the one privileged container, and it runs no job directly.
     privileged: true,
