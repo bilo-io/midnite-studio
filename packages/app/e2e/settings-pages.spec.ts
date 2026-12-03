@@ -215,26 +215,4 @@ test('the rail pin locks and unlocks, and only the lock shifts the page', async 
   expect(await navOffset()).toBe('4rem');
 });
 
-/**
- * The Agent page's own functional assertions (version card, Update/Uninstall
- * buttons, browsing `~/.claude`) moved to `settings-view.bridge.test.tsx`
- * under jsdom. What is left here is the one thing that migration cannot
- * carry: this spec's own screenshot capture — Theme D's territory to build a
- * real pixel-diff layer around, not Theme C's, per the same reasoning
- * `diagnostics.spec.ts`'s "phase 18 screenshots" block was left in Playwright
- * (i.e. not migrated to jsdom). The capture itself is gated behind
- * `MSTUDIO_SHOTS` (Phase 82 Theme A's follow-up item) — same as that
- * `diagnostics.spec.ts` block's own two calls — so a routine run keeps its
- * assertions but takes no picture.
- */
-test('the Agent page expands skills', async ({ page }) => {
-  await openSettings(page);
-
-  await page
-    .getByRole('navigation', { name: 'Settings pages' })
-    .getByRole('button', { name: 'Agent' })
-    .click();
-  await expect(page.getByRole('treeitem', { name: /brainstorm/ })).toHaveCount(0);
-  await page.getByRole('treeitem', { name: /^skills$/ }).click();
-  await expect(page.getByRole('treeitem', { name: /brainstorm/ })).toBeVisible();
-});
+// The Agent page's skills test moved to `settings-view.bridge.test.tsx` (it already browsed ~/.claude/skills there).

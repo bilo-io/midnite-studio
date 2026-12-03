@@ -1,4 +1,5 @@
 // e2e-capability: computed CSS
+// vitest-moved (Phase 116 C): the three tests that read no browser capability live in src/features/monitor/monitor-cluster.bridge.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
@@ -40,67 +41,6 @@ async function open(page: Page, over: Partial<MockFixtures> = {}): Promise<void>
 }
 
 test.describe('footer monitor', () => {
-  test('disk is drawn as a ring, because capacity does not move', async ({ page }) => {
-    await open(page);
-
-    /*
-      The two forms, asserted against each other rather than in isolation.
-
-      A rate gets a sparkline — an area and a line — and a level gets a ring:
-      a muted track and the used arc over it. Checking only that disk has
-      circles would still pass if it had ALSO kept the flat line it is meant to
-      replace, which is exactly the regression worth catching.
-
-      Scoped to the chart's own svg, excluding the metric's icon — `BsCpuFill`
-      and `BsHddFill` are themselves multi-`<path>` glyphs (react-icons draws a
-      filled icon as one or more `<path>` elements), so an unscoped `svg path`
-      count was really "chart paths + icon paths" and never stayed 2/0 as icon
-      sets changed. The icon carries its own `metric-icon-<id>` testid
-      (`monitor-cluster.tsx`) precisely so a query like this can exclude it.
-    */
-    const cpu = page.getByTestId('metric-cpu');
-    const cpuChart = cpu.locator('svg:not([data-testid="metric-icon-cpu"])');
-    await expect(cpuChart.locator('path')).toHaveCount(2);
-    await expect(cpuChart.locator('circle')).toHaveCount(0);
-
-    const disk = page.getByTestId('metric-disk');
-    const diskChart = disk.locator('svg:not([data-testid="metric-icon-disk"])');
-    await expect(diskChart.locator('circle')).toHaveCount(2);
-    await expect(diskChart.locator('path')).toHaveCount(0);
-
-    // The percentage is still the accessible reading, ring or no ring.
-    await expect(disk).toHaveText(/72%/);
-    await expect(disk).toHaveAttribute('aria-label', /(?:Disk|HDD) 72 percent/);
-  });
-
-  test('opening the flyout escalates the sampling cadence, closing drops it back', async ({
-    page,
-  }) => {
-    await open(page);
-    const cadences = async () =>
-      page.evaluate(
-        () =>
-          (
-            window as unknown as {
-              __mstudioMetrics: { intervalMs: number; freshDisk?: boolean; stopped?: boolean }[];
-            }
-          ).__mstudioMetrics,
-      );
-
-    expect((await cadences()).at(-1)?.intervalMs).toBe(5_000);
-
-    await page.getByTestId('monitor-cluster').click();
-    await expect(page.getByTestId('monitor-cluster-panel')).toBeVisible();
-    // 2s, and a forced disk read — the gauge is the one surface precise enough
-    // for a stale capacity figure to be visible.
-    const opened = (await cadences()).at(-1);
-    expect(opened?.intervalMs).toBe(2_000);
-    expect(opened?.freshDisk).toBe(true);
-
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('monitor-cluster-panel')).toHaveCount(0);
-    expect((await cadences()).at(-1)?.intervalMs).toBe(5_000);
-  });
 
   /**
    * Every readout already tints its icon and its percentage by metric; the
@@ -137,18 +77,5 @@ test.describe('footer monitor', () => {
       .evaluate((el) => getComputedStyle(el).color);
     const diskLabelColor = await diskLabel.evaluate((el) => getComputedStyle(el).color);
     expect(diskLabelColor).toBe(diskIconColor);
-  });
-
-  test('the terminal toggle and repos toggle are untouched on the left', async ({ page }) => {
-    // The cluster is an `ml-auto` sibling; filling the empty right half was
-    // meant to cost no repositioning of what was already in the footer.
-    await open(page);
-    // The toggle's accessible name is an explicit `aria-label` (Phase 27
-    // Theme G) rather than its visible text, which also carries the chord
-    // hint — a screen reader announcing "Terminal Ctrl+`" reads oddly.
-    const footer = page.getByTestId('status-bar');
-    await expect(footer.getByRole('button', { name: 'Toggle Terminal' })).toBeVisible();
-    // And the cluster really is at the far right of the same bar.
-    await expect(footer.getByTestId('monitor-cluster')).toBeVisible();
   });
 });
