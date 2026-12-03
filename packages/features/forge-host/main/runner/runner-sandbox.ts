@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import {
   FORGE_HOST_EGRESS_DEFAULT_HOSTS,
+  FORGE_HOST_EGRESS_RUNNER_LABEL,
   FORGE_HOST_RUNNER_CAP_BOUNDS,
   forgeHostEgressHostValid,
   redactRecord,
@@ -115,7 +116,7 @@ export function egressPolicyNormalize(hosts: readonly string[]): { ok: true; hos
  */
 
 /** The label only a repo's own runner serves: `runs-on: [ubuntu-latest, midnite-egress]` lands on it for sure. */
-export const SANDBOX_EGRESS_LABEL = 'midnite-egress';
+export const SANDBOX_EGRESS_LABEL = FORGE_HOST_EGRESS_RUNNER_LABEL;
 /** Prefix of a repo runner's container and its Forgejo registration name. */
 export const SANDBOX_REPO_RUNNER_PREFIX = 'midnite-runner-egress-';
 
