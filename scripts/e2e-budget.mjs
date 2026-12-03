@@ -322,7 +322,12 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // kanban (3: card-detail Back, two Play skill-picker tests -> kanban-board.bridge.test.tsx) and
 // terminal's sidebar-gap row count (1). nav-shell, shortcut-rail, repos-workbench, ref-drag,
 // knowledge-canvas and the other terminal specs were audited and stay.
-export const MAX_DECLARED_E2E = 370;
+//
+// Lowered 370 -> 362 for Phase 116 Theme C wave 3 (the 1-5 test specs): footer-monitor (3: disk ring,
+// cadence escalation, terminal toggle -> monitor-cluster.bridge.test.tsx), landing (3, twinned in
+// landing-view/landing-carousel tests), overlay-stacking (1: Escape ordering -> graph-selection.bridge.test.tsx)
+// and settings-pages (1, twinned in settings-view.bridge.test.tsx). The other 1-5 test specs were audited and stay.
+export const MAX_DECLARED_E2E = 362;
 
 // Visual baselines are capped by `visual-budget.mjs` (100 PNGs / 3 MB), not
 // here. Phase 90 Theme L's `e2e/visual/account-switcher.spec.ts` adds four
