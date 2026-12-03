@@ -263,6 +263,35 @@ describe('MirrorPickerView', () => {
   });
 });
 
+describe('MirrorPickerView per-mirror state', () => {
+  it('shows each mirror\'s last refresh and status, and "not refreshed yet" for a chosen one with none', async () => {
+    const ago = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    renderWith(
+      {
+        picker: async () => ({
+          ok: true,
+          value: {
+            rows: [
+              row('good', { selected: true, state: { at: ago, status: 'ok' } }),
+              row('bad', { selected: true, state: { at: ago, status: 'degraded', reason: 'fsck: corrupt object' } }),
+              row('new', { selected: true }),
+              row('off', { selected: false }),
+            ],
+            interval: 'daily',
+            root: '/m',
+          },
+        }),
+      },
+      <MirrorPickerView />,
+    );
+    expect((await screen.findByTestId('mirror-state-github.com/bilo-io/good')).textContent).toBe('ok · 2 hours ago');
+    const bad = screen.getByTestId('mirror-state-github.com/bilo-io/bad');
+    expect(bad.textContent).toBe('degraded · 2 hours ago');
+    expect(bad.getAttribute('title')).toBe('fsck: corrupt object');
+    expect(screen.getAllByText('not refreshed yet')).toHaveLength(1);
+  });
+});
+
 describe('relativeTime', () => {
   it('reads minutes, hours and days, and passes an unparseable time through', () => {
     const now = Date.parse('2026-12-01T12:00:00Z');

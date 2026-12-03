@@ -278,6 +278,18 @@ describe('forgeHostMain — deleting a mirror', () => {
     expect(Object.fromEntries(rows.map((r) => [r.key, r.onDisk]))).toEqual({ 'github.com/bilo-io/a': true, 'github.com/bilo-io/b': false });
   });
 
+  it('carries each repo\'s last run state into its picker row', async () => {
+    await saveMirrorConfig(
+      configFile,
+      MirrorConfigSchema.parse({ repos: [repo('a'), repo('b')], picked: true, state: { 'github.com/bilo-io/a': { at: '2026-12-01T00:00:00Z', status: 'degraded', reason: 'fsck failed' } } }),
+    );
+    const rows = (await mountWith().call({ op: 'picker' })).value.rows as { key: string; state?: unknown }[];
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.state]))).toEqual({
+      'github.com/bilo-io/a': { at: '2026-12-01T00:00:00Z', status: 'degraded', reason: 'fsck failed' },
+      'github.com/bilo-io/b': undefined,
+    });
+  });
+
   it('de-selects the repo, moves its bare repo and metadata to the Trash, and tells the host', async () => {
     const root = join(dir, 'Midnite', 'Git', 'mirrors');
     const parent = await realMirror(root, 'a');
