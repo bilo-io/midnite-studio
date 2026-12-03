@@ -187,7 +187,7 @@ function fakeRuntime(initial: 'running' | 'absent' = 'absent') {
   return { rt, calls, specs, states };
 }
 
-function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean; allowlist?: string[]; sandbox?: boolean } = {}) {
+function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean; allowlist?: string[]; sandbox?: boolean; caps?: Record<string, number> } = {}) {
   let sandboxOn = over.sandbox === true;
   const vault = fakeVault();
   if (over.token !== false) vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, 'ADMIN');
@@ -221,7 +221,7 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     removeFile: async (p) => void files.delete(p),
     writeFile: async (p, c) => void written.set(p, c),
     sleep: async () => undefined,
-    sandbox: async () => ({ enabled: sandboxOn, ...(over.allowlist ? { allowlist: over.allowlist } : {}) }),
+    sandbox: async () => ({ enabled: sandboxOn, ...(over.allowlist ? { allowlist: over.allowlist } : {}), ...(over.caps ? { caps: over.caps } : {}) }),
     root: '/runner',
     image,
   });
@@ -280,6 +280,29 @@ describe('runner supervisor', () => {
     ]);
     expect(written.get('/runner/egress/squid.conf')).toContain('acl sandbox_forge dstdomain -n host.docker.internal');
     expect(written.get('/runner/config.yaml')).toContain('docker_host: "-"');
+  });
+  it('writes the caps the setting chose into config.yaml and the executor, and logs them', async () => {
+    const { sup, rt, written } = setup({ sandbox: true, caps: { timeoutMinutes: 1, memoryMb: 2048, cpus: 0 } });
+    expect((await sup.start()).ok).toBe(true);
+    const yaml = written.get('/runner/config.yaml') ?? '';
+    expect(yaml).toContain('  timeout: 1m');
+    // An out-of-range cap (0 cores) falls back to the default rather than reaching docker.
+    expect(yaml).toContain('--cpus=2 --memory=2048m --memory-swap=2048m ');
+    expect(rt.specs.find((s) => s.name === 'midnite-runner-executor')?.memory).toBe('2560m');
+  });
+  it('passes run listings through redactRecord before they reach Studio', async () => {
+    const { sup, api } = setup();
+    const sha = 'a'.repeat(40);
+    api.recentRuns.mockResolvedValueOnce({
+      ok: true as const,
+      value: [{ id: 3, name: 'fix: leaked ghp_abcdefghijklmnopqrstuvwxyz0123', status: 'success', sha, branch: 'main', url: null }] as never[],
+    });
+    const r = await sup.runs('me', 'app');
+    expect(r.ok).toBe(true);
+    const run = r.ok ? (r.value[0] as unknown as { name: string; sha: string; id: number }) : null;
+    expect(run?.name).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123');
+    expect(run?.sha).toBe(sha);
+    expect(run?.id).toBe(3);
   });
   it('rebuilds a runner left running outside the sandbox, and leaves a whole sandbox alone', async () => {
     const old = setup({ sandbox: true });

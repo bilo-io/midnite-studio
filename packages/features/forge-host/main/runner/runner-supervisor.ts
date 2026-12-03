@@ -1,7 +1,7 @@
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { failure, ok, type ForgeHostRunnersStatus, type GitOpResult } from '@midnite/studio-shared';
+import { failure, ok, redactRecord, type ForgeHostRunnersStatus, type GitOpResult } from '@midnite/studio-shared';
 
 import { containerRuntimeFor, type ContainerRuntime } from '../container/container-runtime';
 import type { ContainerExec } from '../container/exec-port';
@@ -26,11 +26,11 @@ import {
 } from './runner-config';
 import {
   egressPolicyNormalize,
-  SANDBOX_DEFAULT_CAPS,
   SANDBOX_DEFAULT_EGRESS_ALLOWLIST,
   SANDBOX_EXECUTOR_NAME,
   SANDBOX_NETWORK,
   SANDBOX_PROXY_NAME,
+  sandboxCapsResolve,
   sandboxCertsDir,
   sandboxClientCertFile,
   sandboxExecutorSpec,
@@ -273,7 +273,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     chosen: { allowlist?: readonly string[]; caps?: Partial<SandboxCaps> },
   ): Promise<GitOpResult> {
     if (!rt.ensureNetwork || !rt.connectNetwork) return fail(`${rt.kind} cannot host the runner sandbox.`, 'unsupported');
-    const caps: SandboxCaps = { ...SANDBOX_DEFAULT_CAPS, ...chosen.caps };
+    const caps: SandboxCaps = sandboxCapsResolve(chosen.caps);
     const allowlist = egressPolicyNormalize(chosen.allowlist ?? SANDBOX_DEFAULT_EGRESS_ALLOWLIST);
     if (!allowlist.ok) return fail(`The egress allowlist has an invalid host: ${allowlist.invalid}`);
     const forge = new URL(forgeUrl);
@@ -281,6 +281,9 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     if (!/^[a-z0-9.-]+$/i.test(forge.hostname)) return fail(`The forge host cannot be allowlisted: ${forge.hostname}`);
     const forgePort = Number(forge.port || (forge.protocol === 'https:' ? 443 : 80));
     for (const g of sandboxGuarantees(rt.kind)) log(`forge-host: sandbox ${g.id}: ${g.status} (${g.note})`);
+    log(
+      `forge-host: sandbox caps: ${caps.cpus} cores, ${caps.memoryMb} MB (no swap), ${caps.timeoutMinutes} min, ${caps.pids} processes, ${caps.capacity} job(s) at once, disk ${caps.diskMb} MB (not enforced)`,
+    );
 
     await writeText(sandboxSquidConfigFile(root), sandboxSquidConfig({ allowlist: allowlist.hosts, forgeHost: forge.hostname, forgePort }));
     await writeText(sandboxRunnerConfigFile(root), sandboxRunnerConfig(caps, SANDBOX_RUNNER_LABELS));
@@ -404,7 +407,11 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
 
     runs: async (owner, repo) => {
       const a = await admin();
-      return a.ok ? a.api.recentRuns(owner, repo) : failure(a.message);
+      if (!a.ok) return failure(a.message);
+      const listed = await a.api.recentRuns(owner, repo);
+      // Theme E: what a run carries (its name is a commit subject or a workflow's own text) passes redactRecord
+      // before it reaches Studio, the same as every log line here.
+      return listed.ok ? { ok: true, value: listed.value.map((run) => redactRecord(run)) } : listed;
     },
 
     downloadArtifacts: async (owner, repo, runId) => {

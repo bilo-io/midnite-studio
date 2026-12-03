@@ -208,6 +208,27 @@ export const ForgeHostHostRunnerSettingsSchema = z.object({
 });
 export type ForgeHostHostRunnerSettings = z.infer<typeof ForgeHostHostRunnerSettingsSchema>;
 
+/**
+ * The sandboxed runner's per-job caps (Theme E), each optional: an absent field takes the default (2 cores, 4 GB,
+ * 60 minutes, 20 GB workspace, one job at a time). The bounds keep a typo from starving or flooding the runtime VM.
+ */
+export const FORGE_HOST_RUNNER_CAP_BOUNDS = {
+  cpus: { min: 1, max: 16 },
+  memoryMb: { min: 512, max: 65_536 },
+  timeoutMinutes: { min: 1, max: 360 },
+  diskMb: { min: 1024, max: 1_048_576 },
+  capacity: { min: 1, max: 8 },
+} as const;
+const capField = (b: { min: number; max: number }) => z.number().int().min(b.min).max(b.max).optional();
+export const ForgeHostRunnerCapsSchema = z.object({
+  cpus: capField(FORGE_HOST_RUNNER_CAP_BOUNDS.cpus),
+  memoryMb: capField(FORGE_HOST_RUNNER_CAP_BOUNDS.memoryMb),
+  timeoutMinutes: capField(FORGE_HOST_RUNNER_CAP_BOUNDS.timeoutMinutes),
+  diskMb: capField(FORGE_HOST_RUNNER_CAP_BOUNDS.diskMb),
+  capacity: capField(FORGE_HOST_RUNNER_CAP_BOUNDS.capacity),
+});
+export type ForgeHostRunnerCaps = z.infer<typeof ForgeHostRunnerCapsSchema>;
+
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
   /** Reachability from other machines (Theme K). Absent reads as off: 127.0.0.1 only. */
@@ -225,6 +246,8 @@ export const ForgeHostSettingsSchema = z.object({
     .max(FORGE_HOST_EGRESS_MAX_REPOS)
     .refine((list) => list.reduce((n, r) => n + r.hosts.length, 0) <= FORGE_HOST_EGRESS_MAX_HOSTS, `at most ${FORGE_HOST_EGRESS_MAX_HOSTS} hosts in all`)
     .optional(),
+  /** The sandbox's per-job caps (Theme E). Absent, or any field absent: the default. Unused while the sandbox is off. */
+  runnerCaps: ForgeHostRunnerCapsSchema.optional(),
   /** Theme L: the host-mode macOS runner's trusted repositories and wall clock. Absent: no host jobs. */
   hostRunner: ForgeHostHostRunnerSettingsSchema.optional(),
 });
