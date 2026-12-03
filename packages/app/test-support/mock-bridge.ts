@@ -5213,6 +5213,8 @@ export function buildMockBridge(data: MockFixtures) {
       deleteMirror: async ({ key }: { key: string }) => ({ ok: true as const, value: { key, trashed: 0, selected: 0 } }),
       removeRunner: async () => ({ ok: true as const }),
       createForgeUser: async ({ username }: { username: string }) => ({ ok: true as const, value: { username, password: 'mock-password', signInUrl: '' } }),
+      runs: async () => ({ ok: true as const, value: [] }),
+      downloadArtifacts: async () => ({ ok: true as const, value: { dir: '', files: 0, skippedExpired: 0 } }),
       remoteRunnerSetup: async () => ({ ok: true as const, value: { instance: '', steps: [] } }),
       drillRun: async () => ({ ok: true as const, value: { results: [] } }),
       storageMovePlan: async ({ root }: { root: string }) => ({

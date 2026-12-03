@@ -10,6 +10,7 @@ import type { ForgeHostBridge, ForgeHostPickerRow, ForgeHostStatus } from '@midn
 import { ForgeHostDashboard } from './dashboard-view';
 import { ForgejoSettingsView } from './forgejo-settings-view';
 import { MirrorPickerView } from './mirror-picker-view';
+import { RunsView } from './runs-view';
 import { relativeTime } from './relative-time';
 
 const kit = createFrameChrome();
@@ -364,5 +365,40 @@ describe('Reachability (Phase 119 Theme K.4-K.6)', () => {
     const box = await screen.findByLabelText('Git over SSH');
     await act(async () => fireEvent.click(box));
     await waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settings: { startMode: 'manual', exposure: { mode: 'tailscale', ssh: false } } }));
+  });
+});
+
+describe('RunsView', () => {
+  it('lists a repo’s runs and downloads one run’s artefacts, naming the quarantined folder', async () => {
+    const runs = vi.fn(async () => ({
+      ok: true as const,
+      value: [{ id: 9, name: 'ci', status: 'success', sha: 'abcdef1234', branch: 'main', url: null }],
+    }));
+    const downloadArtifacts = vi.fn(async () => ({ ok: true as const, value: { dir: '/home/me/Midnite/Git/artifacts/9', files: 2, skippedExpired: 0 } }));
+    renderWith({ runs, downloadArtifacts }, <RunsView />);
+    fireEvent.change(screen.getByLabelText('Owner'), { target: { value: 'me' } });
+    fireEvent.change(screen.getByLabelText('Repository'), { target: { value: 'app' } });
+    fireEvent.click(screen.getByTestId('runs-load'));
+    await screen.findByTestId('run-9');
+    expect(runs).toHaveBeenCalledWith({ owner: 'me', repo: 'app' });
+    fireEvent.click(screen.getByTestId('run-download-9'));
+    await waitFor(() => expect(screen.getByTestId('run-download-done-9').textContent).toMatch(/2 files quarantined in \/home\/me\/Midnite\/Git\/artifacts\/9/));
+    expect(downloadArtifacts).toHaveBeenCalledWith({ owner: 'me', repo: 'app', runId: 9 });
+  });
+
+  it('shows a failed download beside its run and an error when the list fails', async () => {
+    const runs = vi.fn()
+      .mockResolvedValueOnce({ ok: true as const, value: [{ id: 3, name: '', status: 'failure', sha: '', branch: null, url: null }] })
+      .mockResolvedValueOnce({ ok: false as const, kind: 'error' as const, message: 'The forge has no admin token yet.' });
+    const downloadArtifacts = async () => ({ ok: false as const, kind: 'error' as const, message: 'too large' });
+    renderWith({ runs, downloadArtifacts }, <RunsView />);
+    fireEvent.change(screen.getByLabelText('Owner'), { target: { value: 'me' } });
+    fireEvent.change(screen.getByLabelText('Repository'), { target: { value: 'app' } });
+    fireEvent.click(screen.getByTestId('runs-load'));
+    await screen.findByTestId('run-3');
+    fireEvent.click(screen.getByTestId('run-download-3'));
+    await waitFor(() => expect(screen.getByTestId('run-download-error-3').textContent).toBe('too large'));
+    fireEvent.click(screen.getByTestId('runs-load'));
+    await waitFor(() => expect(screen.getByTestId('runs-error').textContent).toMatch(/no admin token/));
   });
 });
