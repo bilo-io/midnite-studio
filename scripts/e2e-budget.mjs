@@ -315,7 +315,14 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // Lowered 414 -> 387 for Phase 116 Theme C wave 2: councils navigation (5), notes lifecycle/handoff/scoping (6),
 // reviews PR-detail tabs (9) and files-view (8) moved to Vitest twins (councils-navigation.test.tsx, note-row and
 // notes-modal tests, pr-detail-tabs.bridge.test.tsx, files-view-browse.bridge.test.tsx). ref-sync was audited and stays.
-export const MAX_DECLARED_E2E = 387;
+//
+// Lowered 387 -> 370 for Phase 116 Theme C wave 2b: graph-selection (4: halo, close, Escape x2),
+// lock-screen-widgets (3, already twinned in lock-screen-widgets.test.tsx), project-graph (6, the whole
+// spec: twinned in project-graph-view/node tests, play text pinned in project-graph-node.test.tsx),
+// kanban (3: card-detail Back, two Play skill-picker tests -> kanban-board.bridge.test.tsx) and
+// terminal's sidebar-gap row count (1). nav-shell, shortcut-rail, repos-workbench, ref-drag,
+// knowledge-canvas and the other terminal specs were audited and stay.
+export const MAX_DECLARED_E2E = 370;
 
 // Visual baselines are capped by `visual-budget.mjs` (100 PNGs / 3 MB), not
 // here. Phase 90 Theme L's `e2e/visual/account-switcher.spec.ts` adds four

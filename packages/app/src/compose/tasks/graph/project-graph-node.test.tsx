@@ -284,6 +284,36 @@ describe('ProjectGraphNode', () => {
     expect(useTerminalStore.getState().sessions).toHaveLength(1);
   });
 
+  it('Play types the picker default with the issue URL, not the title, and leaves the node unselected', () => {
+    // vitest-twin (project-graph.spec.ts): what `useCardPlay` types into the fresh session.
+    useTerminalStore.setState({ sessions: [], activeId: null, states: {}, activity: {}, pendingInput: {} });
+    const url = 'https://github.com/bilo-io/midnite-studio/issues/40';
+    const item = issueItem({
+      content: { type: 'issue', number: 40, title: 'Land the write path', url, body: '', assignees: [] } as never,
+    });
+    const { container } = renderNode(
+      <ProjectGraphNode
+        node={baseNode()}
+        item={item}
+        fields={[]}
+        glow="idle"
+        selected={false}
+        projectId="proj-1"
+        onSelect={vi.fn()}
+      />,
+    );
+    fireEvent.click(container.querySelector('[data-testid="graph-node-play-agent"]')!);
+
+    const sessions = useTerminalStore.getState().sessions;
+    expect(sessions).toHaveLength(1);
+    const typed = useTerminalStore.getState().pendingInput[sessions[0]!.id];
+    expect(typed).toContain(`/midnite-build-adhoc ${url}`);
+    expect(typed).not.toContain('Land the write path');
+    const node = container.querySelector('[data-graph-node]');
+    expect(node).not.toBeNull();
+    expect(node!.getAttribute('aria-pressed')).not.toBe('true');
+  });
+
   it('starts an agent directly, no menu, once a skill is set for this card (Theme D)', () => {
     const item = issueItem({
       content: {
@@ -316,6 +346,8 @@ describe('ProjectGraphNode', () => {
     expect(onSelect).not.toHaveBeenCalled();
     expect(screen.queryByRole('menu')).toBeNull();
     expect(useTerminalStore.getState().sessions).toHaveLength(1);
+    const sid = useTerminalStore.getState().sessions[0]!.id;
+    expect(useTerminalStore.getState().pendingInput[sid]).toContain('/midnite-build-adhoc');
   });
 
   it('clicking the `>_` toggle reveals terminal when a session is already active (Theme G)', () => {
