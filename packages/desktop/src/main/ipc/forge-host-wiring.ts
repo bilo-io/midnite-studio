@@ -122,6 +122,9 @@ export function lazyStudioForgePorts(get: () => ForgejoHost | null = mountStudio
         if (host === null) throw new Error(NOT_YET);
         return host.port.importMirrors(keys);
       },
+      // Theme L: the host runner's section and setup. Absent until the forge is composed.
+      hostRunner: async () => get()?.port.hostRunner?.(),
+      hostRunnerSetup: async () => get()?.port.hostRunnerSetup?.() ?? notReady(),
     },
     runners: {
       row: async () => get()?.runners.row() ?? { state: 'not-set-up', theme: 'D' },

@@ -195,6 +195,17 @@ export const ForgeHostRepoEgressSchema = z.object({
 });
 export type ForgeHostRepoEgress = z.infer<typeof ForgeHostRepoEgressSchema>;
 
+/**
+ * The host runner (Phase 119 Theme L): the repositories whose macOS jobs may run directly on this Mac, as the
+ * dedicated non-admin account, and the per-job wall clock. Absent or an empty list: no host jobs at all.
+ */
+export const FORGE_HOST_RUNNER_MAX_TRUSTED = 50;
+export const ForgeHostHostRunnerSettingsSchema = z.object({
+  trustedRepos: z.array(z.string().regex(EGRESS_REPO, 'expected owner/name')).max(FORGE_HOST_RUNNER_MAX_TRUSTED),
+  timeoutMinutes: z.number().int().min(1).max(360).optional(),
+});
+export type ForgeHostHostRunnerSettings = z.infer<typeof ForgeHostHostRunnerSettingsSchema>;
+
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
   /** Reachability from other machines (Theme K). Absent reads as off: 127.0.0.1 only. */
@@ -212,6 +223,8 @@ export const ForgeHostSettingsSchema = z.object({
     .max(FORGE_HOST_EGRESS_MAX_REPOS)
     .refine((list) => list.reduce((n, r) => n + r.hosts.length, 0) <= FORGE_HOST_EGRESS_MAX_HOSTS, `at most ${FORGE_HOST_EGRESS_MAX_HOSTS} hosts in all`)
     .optional(),
+  /** Theme L: the host-mode macOS runner's trusted repositories and wall clock. Absent: no host jobs. */
+  hostRunner: ForgeHostHostRunnerSettingsSchema.optional(),
 });
 export type ForgeHostSettings = z.infer<typeof ForgeHostSettingsSchema>;
 
@@ -450,6 +463,26 @@ export const ForgeHostExposureStatusSchema = z.object({
 });
 export type ForgeHostExposureStatus = z.infer<typeof ForgeHostExposureStatusSchema>;
 
+/**
+ * The host runner's dashboard section (Theme L). `guarantees` restates Theme E's container guarantees for a host job,
+ * most of which do not hold; `findings` are this Mac's isolation premises; `refusals` are macOS jobs the trust gate
+ * turned away; `recent` are the supervisor's last finished jobs.
+ */
+export const ForgeHostHostRunnerStatusSchema = z.object({
+  /** The supervisor is installed (its root-owned script exists). */
+  installed: z.boolean(),
+  trustedRepos: z.array(z.string()),
+  guarantees: z.array(z.object({ id: z.string(), status: z.enum(['enforced', 'partial', 'does-not-hold']), note: z.string() })),
+  findings: z.array(z.object({ id: z.string(), ok: z.boolean(), message: z.string() })),
+  refusals: z.array(
+    z.object({ repo: z.string(), runId: z.number().int().nonnegative(), job: z.string(), reason: z.string(), message: z.string(), at: z.string() }),
+  ),
+  recent: z.array(
+    z.object({ ticket: z.string(), result: z.string(), exitCode: z.number().int().nullable(), seconds: z.number().nonnegative(), finishedAt: z.string() }),
+  ),
+});
+export type ForgeHostHostRunnerStatus = z.infer<typeof ForgeHostHostRunnerStatusSchema>;
+
 export const ForgeHostStatusSchema = z.object({
   runtime: ForgeHostRuntimeStatusSchema,
   forge: ForgeHostForgeStatusSchema,
@@ -467,6 +500,8 @@ export const ForgeHostStatusSchema = z.object({
   exposure: ForgeHostExposureStatusSchema.optional(),
   /** The restore drill (Theme G). Absent from a host that runs none. */
   drill: ForgeHostDrillStatusSchema.optional(),
+  /** The host-mode macOS runner (Theme L). Absent from a host that composes none. */
+  hostRunner: ForgeHostHostRunnerStatusSchema.optional(),
 });
 export type ForgeHostStatus = z.infer<typeof ForgeHostStatusSchema>;
 
@@ -528,6 +563,11 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('createForgeUser'), username: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,38}$/), email: z.string().email().max(254) }),
   /** A one-repo runner registration token and the commands to register a runner on another machine (Theme K.6). */
   z.object({ op: z.literal('remoteRunnerSetup'), owner: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/), repo: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/) }),
+  /**
+   * Theme L: writes the host runner's generated supervisor and LaunchDaemon to the staging folder and returns the
+   * steps an administrator runs. Runs nothing privileged itself.
+   */
+  z.object({ op: z.literal('hostRunnerSetup') }),
   /** A repo's recent runs on the local forge (Theme E's runs view). */
   z.object({ op: z.literal('runs'), owner: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/), repo: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/) }),
   /** Download a run's artefacts, quarantined, into `~/Midnite/Git/artifacts/<run>/` (Theme E). */
@@ -546,6 +586,9 @@ export type ForgeHostRequest = z.infer<typeof ForgeHostRequestSchema>;
 export type ForgeHostCreatedUser = { username: string; password: string; signInUrl: string };
 /** `remoteRunnerSetup`'s answer: lines to run on the other machine. The token is single-repo and shown once. */
 export type ForgeHostRemoteRunnerSetup = { instance: string; steps: string[] };
+
+/** `hostRunnerSetup`'s answer: the staged files and the steps to install them, in order. `admin`: the step needs sudo. */
+export type ForgeHostHostRunnerSetup = { staged: string[]; steps: { title: string; admin: boolean; commands: string[] }[] };
 
 /** One run on the local forge, as the runs view lists it. */
 export type ForgeHostRun = { id: number; name: string; status: string; sha: string; branch: string | null; url: string | null };

@@ -70,6 +70,7 @@ import type {
   ForgeHostDrillResult,
   ForgeHostCreatedUser,
   ForgeHostRemoteRunnerSetup,
+  ForgeHostHostRunnerSetup,
   ForgeHostRun,
   ForgeHostArtifactsResult,
   StorageCategory,
@@ -199,6 +200,8 @@ export type ForgeHostBridge = {
   createForgeUser: (req: { username: string; email: string }) => Promise<GitOpResult<ForgeHostCreatedUser>>;
   /** Theme K.6: a one-repo runner token and the steps to register a runner on another machine. */
   remoteRunnerSetup: (req: { owner: string; repo: string }) => Promise<GitOpResult<ForgeHostRemoteRunnerSetup>>;
+  /** Theme L: stages the host runner's generated files and returns the admin steps; runs nothing privileged. */
+  hostRunnerSetup: () => Promise<GitOpResult<ForgeHostHostRunnerSetup>>;
   runs: (req: { owner: string; repo: string }) => Promise<GitOpResult<ForgeHostRun[]>>;
   downloadArtifacts: (req: { owner: string; repo: string; runId: number }) => Promise<GitOpResult<ForgeHostArtifactsResult>>;
 };

@@ -47,8 +47,12 @@ export type HostRunnerLayout = {
 };
 
 /** `gitRoot` is Midnite Git's storage root (`~/Midnite/Git` unless Theme J moved it). */
+/** Root-owned; not under the storage root, which Theme J can move to a volume that comes and goes. */
+export const HOST_RUNNER_INSTALL_ROOT = '/Library/Application Support/Midnite/host-runner';
+export const HOST_RUNNER_DISPATCH_DIR = join(HOST_RUNNER_INSTALL_ROOT, 'dispatch');
+
 export function hostRunnerLayout(gitRoot: string): HostRunnerLayout {
-  const installRoot = '/Library/Application Support/Midnite/host-runner';
+  const installRoot = HOST_RUNNER_INSTALL_ROOT;
   const accountHome = `/private/var/${HOST_RUNNER_ACCOUNT}`;
   return {
     installRoot,
@@ -59,7 +63,7 @@ export function hostRunnerLayout(gitRoot: string): HostRunnerLayout {
     jobsRoot: join(accountHome, 'jobs'),
     logFile: '/Library/Logs/Midnite/host-runner.log',
     plistPath: `/Library/LaunchDaemons/${HOST_RUNNER_DAEMON_LABEL}.plist`,
-    dispatchDir: join(installRoot, 'dispatch'),
+    dispatchDir: HOST_RUNNER_DISPATCH_DIR,
     stagingDir: join(gitRoot, 'host-runner', 'staging'),
   };
 }

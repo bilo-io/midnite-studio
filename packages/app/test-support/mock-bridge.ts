@@ -5216,6 +5216,7 @@ export function buildMockBridge(data: MockFixtures) {
       runs: async () => ({ ok: true as const, value: [] }),
       downloadArtifacts: async () => ({ ok: true as const, value: { dir: '', files: 0, skippedExpired: 0 } }),
       remoteRunnerSetup: async () => ({ ok: true as const, value: { instance: '', steps: [] } }),
+      hostRunnerSetup: async () => ({ ok: true as const, value: { staged: [], steps: [] } }),
       drillRun: async () => ({ ok: true as const, value: { results: [] } }),
       storageMovePlan: async ({ root }: { root: string }) => ({
         ok: false as const,

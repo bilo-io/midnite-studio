@@ -16,6 +16,8 @@ import {
   type ForgeHostExposureStatus,
   type ForgeHostParsedUrl,
   type ForgeHostRemoteRunnerSetup,
+  type ForgeHostHostRunnerSetup,
+  type ForgeHostHostRunnerStatus,
   type ForgeHostRun,
   type ForgeHostPicker,
   type ForgeHostRequest,
@@ -72,6 +74,10 @@ export type ForgeHostForgePort = {
   createUser?(username: string, email: string): Promise<GitOpResult<ForgeHostCreatedUser>>;
   /** A one-repo runner token and the steps for another machine (Theme K.6). */
   remoteRunnerSetup?(owner: string, repo: string): Promise<GitOpResult<ForgeHostRemoteRunnerSetup>>;
+  /** The host-mode macOS runner's dashboard section (Theme L). Optional: a host without Theme L omits it. */
+  hostRunner?(): Promise<ForgeHostHostRunnerStatus | undefined>;
+  /** Stages the host runner's generated files and returns the admin steps (Theme L); runs nothing privileged. */
+  hostRunnerSetup?(): Promise<GitOpResult<ForgeHostHostRunnerSetup>>;
 };
 
 /** The restore drill's slice the host needs (Theme G, `createDrillHost`); structural, so tests pass a fake. */
@@ -216,6 +222,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     mirrors,
     ...(await Promise.resolve().then(() => services.forge?.exposure?.()).then((exposure) => (exposure ? { exposure } : {}), () => ({}))),
     ...(services.drill ? await services.drill.status().then((drill) => ({ drill }), () => ({})) : {}),
+    ...(await Promise.resolve().then(() => services.forge?.hostRunner?.()).then((hostRunner) => (hostRunner ? { hostRunner } : {}), () => ({}))),
     storage: { roots: [{ label: 'Mirrors', path: root, ...((await directoryBytes(root)) ?? { bytes: null, truncated: false }) }], ...(await storageRows(services)) },
     ...(lfs ? { lfs } : {}),
   };
@@ -496,6 +503,8 @@ async function dispatch(services: ForgeHostServices, ctx: FeatureMainContext, re
       return services.runners?.runs ? services.runners.runs(req.owner, req.repo) : fail('Runners are not set up in this build.');
     case 'downloadArtifacts':
       return downloadArtifactsOp(services, req.owner, req.repo, req.runId);
+    case 'hostRunnerSetup':
+      return services.forge?.hostRunnerSetup ? services.forge.hostRunnerSetup() : noForge();
     case 'remoteRunnerSetup':
       return services.forge?.remoteRunnerSetup ? services.forge.remoteRunnerSetup(req.owner, req.repo) : noForge();
   }
