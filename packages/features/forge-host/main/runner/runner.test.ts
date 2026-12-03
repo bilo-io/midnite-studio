@@ -152,6 +152,28 @@ describe('forgejo admin api', () => {
     const r = await api(async () => res(200, { workflow_runs: [{ id: 9, name: 'CI', status: 'success', head_sha: 'abc', head_branch: 'main' }] })).recentRuns('o', 'r');
     expect(r).toEqual({ ok: true, value: [{ id: 9, name: 'CI', status: 'success', sha: 'abc', branch: 'main', url: null }] });
   });
+
+  // Checked against Forgejo v15.0.12's source (modules/structs/action.go): its ActionRunJob has no run_id; 16 added it.
+  it('lists a Forgejo 15 waiting job with no run id as runId null, instead of dropping it', async () => {
+    const body = [{ id: 7, handle: 'h7', name: 'gate-native', runs_on: ['macos-15'], status: 'waiting' }, { id: 8, run_id: 3, handle: 'h8', name: 'e2e', runs_on: [], status: 'waiting' }];
+    const r = await api(async () => res(200, body)).waitingJobs!('bilo', 'repo', []);
+    expect(r).toEqual({ ok: true, value: [expect.objectContaining({ id: 7, runId: null }), expect.objectContaining({ id: 8, runId: 3 })] });
+  });
+  it('reads a workflow file at a commit from the first directory Forgejo reads that has it', async () => {
+    const urls: string[] = [];
+    const fetch: AdminFetch = async (url) => {
+      urls.push(url);
+      return url.includes('/.gitea/') ? { status: 200, json: async () => null, text: async () => 'jobs:\n' } : res(404, null);
+    };
+    expect(await api(fetch).workflowText!('bilo', 'repo', 'ci.yml', 'abc123')).toEqual({ ok: true, value: 'jobs:\n' });
+    expect(urls).toEqual([
+      'http://127.0.0.1:3939/api/v1/repos/bilo/repo/raw/.forgejo/workflows/ci.yml?ref=abc123',
+      'http://127.0.0.1:3939/api/v1/repos/bilo/repo/raw/.gitea/workflows/ci.yml?ref=abc123',
+    ]);
+    expect(await api(async () => res(404, null)).workflowText!('bilo', 'repo', 'ci.yml', 'abc')).toEqual({ ok: true, value: null });
+    expect(await api(fetch).workflowText!('bilo', 'repo', '../x.yml', 'abc')).toMatchObject({ ok: false });
+    expect(await api(fetch).workflowText!('bilo', 'repo', 'ci.yml', 'a..b')).toMatchObject({ ok: false });
+  });
 });
 
 const FORGE_RUNNING: ForgejoStatus = {

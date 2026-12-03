@@ -39,6 +39,8 @@ export type HostRunnerHostOptions = {
   ownerHome: string;
   settings: () => Promise<ForgeHostSettings>;
   dispatcher?: HostDispatcher | null;
+  /** Where jobs go now (Theme L.6); this Mac when absent. */
+  target?: () => NonNullable<ForgeHostHostRunnerStatus['target']>;
   runnerBin?: string;
   fileExists?: (path: string) => Promise<boolean>;
   /** How long gathered isolation facts are reused; 60 s. */
@@ -151,6 +153,8 @@ export function createHostRunnerHost(options: HostRunnerHostOptions): HostRunner
         findings: hostIsolationFindings(f),
         refusals: options.dispatcher?.refusals() ?? [],
         recent: rows,
+        toolchain: options.dispatcher?.toolFindings() ?? [],
+        target: options.target?.() ?? { kind: 'local' },
       };
     },
 

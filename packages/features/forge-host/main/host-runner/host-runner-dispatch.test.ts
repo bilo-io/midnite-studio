@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import type { ContainerExec } from '../container/exec-port';
 import type { ForgejoWaitingJob } from '../runner/forgejo-admin-api';
-import { createHostDispatcher, localTicketSink, sshTicketSink, type HostDispatchApi, type HostTicketSink } from './host-runner-dispatch';
+import { createHostDispatcher, FORGE_TOO_OLD_MESSAGE, hostTargetSink, localTicketSink, sshTicketSink, type HostDispatchApi, type HostTicketSink } from './host-runner-dispatch';
 
 type Run = { event: string; is_fork_pull_request: boolean; need_approval: boolean; approved_by: number; trigger_user: { login: string } };
 
@@ -36,7 +36,7 @@ function memorySink(): HostTicketSink & { tickets: Map<string, string> } {
   return { tickets, busy: async () => tickets.size > 0, write: async (name, text) => void tickets.set(name, text) };
 }
 
-const job = (id: number, runId: number, runsOn: string[], name = `job-${id}`): ForgejoWaitingJob => ({ id, handle: `h-${id}`, runId, name, runsOn });
+const job = (id: number, runId: number | null, runsOn: string[], name = `job-${id}`): ForgejoWaitingJob => ({ id, handle: `h-${id}`, runId, name, runsOn });
 
 function dispatcher(api: HostDispatchApi, sink: HostTicketSink, trusted = ['bilo/midnite-studio']) {
   return createHostDispatcher({ api: async () => api, trustedRepos: async () => trusted, sink, instanceUrl: () => 'http://127.0.0.1:3330/', now: () => 1_700_000_000_000 });
@@ -126,6 +126,109 @@ describe('createHostDispatcher', () => {
     const d = dispatcher(api, memorySink());
     await Promise.all([d.tick(), d.tick()]);
     expect(calls.filter((c) => c.startsWith('jobs'))).toHaveLength(1);
+  });
+});
+
+describe('createHostDispatcher on Forgejo 15 (no run_id on a job)', () => {
+  it('refuses the job visibly instead of skipping it, and never registers a runner', async () => {
+    const { api, calls } = fakeApi([job(4, null, ['macos-15'], 'gate-native')], {});
+    const sink = memorySink();
+    const d = dispatcher(api, sink);
+    const tick = await d.tick();
+    expect(tick.dispatched).toBeNull();
+    expect(tick.refused).toEqual([expect.objectContaining({ runId: 0, job: 'gate-native', reason: 'forge-too-old', message: FORGE_TOO_OLD_MESSAGE })]);
+    expect(calls.some((c) => c.startsWith('register'))).toBe(false);
+    // Final: a second tick does not report it again.
+    expect((await d.tick()).refused).toEqual([]);
+  });
+});
+
+describe('createHostDispatcher toolchain findings (L.5)', () => {
+  const workflow = [
+    'jobs:',
+    '  gate-native:',
+    '    runs-on: macos-15',
+    '    steps:',
+    '      - uses: actions/checkout@v4',
+    '      - uses: actions/setup-node@v4',
+    '        with:',
+    '          node-version: 22',
+    '      - uses: actions/setup-python@v5',
+    '        with:',
+    "          python-version: '3.12'",
+  ].join('\n');
+  const runWithWorkflow = { ...push, workflow_id: 'ci.yml', commit_sha: 'abc123' };
+
+  it('reads the job’s workflow at the run’s commit, reports each missing tool with its fix, and still hands the job over', async () => {
+    const { api } = fakeApi([job(5, 20, ['macos-15'], 'gate-native')], { 20: runWithWorkflow as unknown as Run });
+    const asked: string[] = [];
+    api.workflowText = async (owner, repo, file, ref) => {
+      asked.push(`${owner}/${repo} ${file}@${ref}`);
+      return ok(workflow);
+    };
+    const sink = memorySink();
+    const d = createHostDispatcher({
+      api: async () => api,
+      trustedRepos: async () => ['bilo/midnite-studio'],
+      sink,
+      instanceUrl: () => 'http://127.0.0.1:3330/',
+      now: () => 1_700_000_000_000,
+      toolchain: () => ({ protoHome: '/tc/proto', inventory: async () => ({ proto: { node: ['24.22.2'], python: ['3.12.4'] }, brew: [], xcode: true }) }),
+    });
+    const tick = await d.tick();
+    expect(tick.dispatched).toBe('01700000000000-20-5');
+    expect(asked).toEqual(['bilo/midnite-studio ci.yml@abc123']);
+    expect(d.toolFindings()).toEqual([
+      expect.objectContaining({ repo: 'bilo/midnite-studio', runId: 20, job: 'gate-native', tool: 'node', version: '22', fix: "sudo env PROTO_HOME=/tc/proto /opt/homebrew/bin/proto install node 22" }),
+    ]);
+  });
+
+  it('reports nothing without a toolchain (a remote Mac) or when the workflow cannot be read', async () => {
+    const { api } = fakeApi([job(5, 20, ['macos-15'], 'gate-native')], { 20: runWithWorkflow as unknown as Run });
+    api.workflowText = async () => ok(null);
+    const d = createHostDispatcher({
+      api: async () => api,
+      trustedRepos: async () => ['bilo/midnite-studio'],
+      sink: memorySink(),
+      instanceUrl: () => 'http://127.0.0.1:3330/',
+      toolchain: () => ({ protoHome: '/tc/proto', inventory: async () => ({ proto: {}, brew: [], xcode: false }) }),
+    });
+    expect((await d.tick()).dispatched).not.toBeNull();
+    expect(d.toolFindings()).toEqual([]);
+  });
+});
+
+describe('hostTargetSink (L.6)', () => {
+  const okExec: ContainerExec = async () => ({ ok: true, stdout: '', stderr: '', exitCode: 0 });
+
+  it('uses this Mac’s dispatch folder when no remote Mac is set — the default, unchanged', async () => {
+    const local = memorySink();
+    const { sink } = hostTargetSink({ exec: okExec, dispatchDir: '/x', remoteMac: () => null, local });
+    await sink.write('01-2-3', 'handle=x\n');
+    expect(local.tickets.get('01-2-3')).toBe('handle=x\n');
+  });
+
+  it('hands tickets to the remote Mac over SSH once one is set, and follows a change of setting', async () => {
+    const seen: string[] = [];
+    const exec: ContainerExec = async (_cmd, args) => {
+      seen.push(args.join(' '));
+      return { ok: true, stdout: '', stderr: '', exitCode: 0 };
+    };
+    let target: string | null = 'admin@mac-mini.local';
+    const local = memorySink();
+    const { sink } = hostTargetSink({ exec, dispatchDir: '/x', remoteMac: () => target, local });
+    await sink.write('01-2-3', 'handle=x\n');
+    expect(local.tickets.size).toBe(0);
+    expect(seen.some((a) => a.includes('admin@mac-mini.local'))).toBe(true);
+    target = null;
+    await sink.write('01-2-4', 'handle=y\n');
+    expect(local.tickets.has('01-2-4')).toBe(true);
+  });
+
+  it('reads an invalid remote target as busy and refuses to write, so nothing is registered for it', async () => {
+    const { sink } = hostTargetSink({ exec: okExec, dispatchDir: '/x', remoteMac: () => '-oProxyCommand=evil', local: memorySink() });
+    expect(await sink.busy()).toBe(true);
+    await expect(sink.write('01-2-3', 'x')).rejects.toThrow(/user@host/);
   });
 });
 

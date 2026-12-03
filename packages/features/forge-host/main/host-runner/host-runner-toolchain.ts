@@ -54,25 +54,31 @@ const stripComment = (line: string): string => line.replace(/\s+#.*$/, '').repla
 /**
  * The `uses:` steps of one job with their `with:` scalars. Like Theme D's reader, not a YAML parser: it walks
  * indentation and skips what it does not recognise. A local action (`./…`) or a Docker one (`docker://…`) is left out.
+ *
+ * `job` is the job's key, or its display `name:`: Forgejo's job listing gives the name (which is the key when the
+ * workflow sets none), so the key is tried first and then a job whose own `name:` matches.
  */
-export function jobSetupUses(text: string, jobId: string): SetupUse[] {
+export function jobSetupUses(text: string, job: string): SetupUse[] {
   const lines = text.split(/\r?\n/).map(stripComment).filter((l) => l.trim() !== '');
   const jobsAt = lines.findIndex((l) => /^jobs:\s*$/.test(l));
   if (jobsAt < 0) return [];
   let jobIndent = -1;
-  let start = -1;
+  const jobs: { key: string; body: string[] }[] = [];
   for (let i = jobsAt + 1; i < lines.length; i++) {
     const ind = indentOf(lines[i]!);
     if (ind === 0) break;
     if (jobIndent < 0) jobIndent = ind;
-    if (ind === jobIndent && unquote(lines[i]!.trim().replace(/:\s*$/, '')) === jobId) {
-      start = i + 1;
-      break;
-    }
+    if (ind === jobIndent) jobs.push({ key: unquote(lines[i]!.trim().replace(/:\s*$/, '')), body: [] });
+    else jobs[jobs.length - 1]?.body.push(lines[i]!);
   }
-  if (start < 0) return [];
-  const body: string[] = [];
-  for (let i = start; i < lines.length && indentOf(lines[i]!) > jobIndent; i++) body.push(lines[i]!);
+  const nameOf = (body: readonly string[]): string | null => {
+    const childIndent = body.length > 0 ? indentOf(body[0]!) : -1;
+    const line = body.find((l) => indentOf(l) === childIndent && /^name:\s*\S/.test(l.trim()));
+    return line ? unquote(line.trim().replace(/^name:\s*/, '')) : null;
+  };
+  const found = jobs.find((j) => j.key === job) ?? jobs.find((j) => nameOf(j.body) === job);
+  if (!found) return [];
+  const body = found.body;
 
   const uses: SetupUse[] = [];
   let cur: SetupUse | null = null;

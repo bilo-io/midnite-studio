@@ -12,12 +12,15 @@ import { parseCollaboratorPermission, type CollaboratorPermission } from '../hos
 export type AdminFetch = (
   url: string,
   init: { method: string; headers: Record<string, string>; signal: AbortSignal; body?: string },
-) => Promise<{ status: number; json(): Promise<unknown> }>;
+) => Promise<{ status: number; json(): Promise<unknown>; text?(): Promise<string> }>;
 
 /** `busy`: running a job now (Forgejo's `status: active`, or Gitea's `busy`); absent when the forge said neither. */
 export type ForgejoRunnerInfo = { id: number; name: string; online: boolean; busy?: boolean };
-/** A job waiting for a runner on one repository (Theme L's dispatcher); `handle` is what `one-job --handle` takes. */
-export type ForgejoWaitingJob = { id: number; handle: string; runId: number; name: string; runsOn: string[] };
+/**
+ * A job waiting for a runner on one repository (Theme L's dispatcher); `handle` is what `one-job --handle` takes.
+ * `runId` is null on Forgejo 15, whose job listing does not name the run (`run_id` arrived in 16).
+ */
+export type ForgejoWaitingJob = { id: number; handle: string; runId: number | null; name: string; runsOn: string[] };
 /** An ephemeral, repo-scoped runner registration (Theme L): the forge deletes it after its one job. */
 export type ForgejoEphemeralRunner = { id: number; uuid: string; token: string };
 export type ForgejoActionRun = { id: number; name: string; status: string; sha: string; branch: string | null; url: string | null };
@@ -46,7 +49,21 @@ export type ForgejoAdminApi = {
   collaboratorPermission?(owner: string, repo: string, user: string): Promise<GitOpResult<CollaboratorPermission | null>>;
   /** Theme L: registers an ephemeral runner on one repository (Forgejo's `POST /repos/{owner}/{repo}/actions/runners`). */
   registerEphemeralRunner?(owner: string, repo: string, name: string): Promise<GitOpResult<ForgejoEphemeralRunner>>;
+  /**
+   * Theme L.5: a workflow file's text at a commit (`GET /repos/{owner}/{repo}/raw/{path}?ref=`), looked for in the
+   * directories Forgejo reads, in its order: the first that has the file is the one Forgejo ran. `null`: none has it.
+   */
+  workflowText?(owner: string, repo: string, workflowFile: string, ref: string): Promise<GitOpResult<string | null>>;
 };
+
+/** Where Forgejo looks for workflows, in its own order (`modules/actions/workflows.go`, `ListWorkflows`). */
+export const FORGEJO_WORKFLOW_DIRS = ['.forgejo/workflows', '.gitea/workflows', '.github/workflows'] as const;
+/** A workflow file name (Forgejo's `workflow_id`): one path segment ending .yml/.yaml. */
+const WORKFLOW_FILE = /^(?!\.{1,2}$)[A-Za-z0-9_.-]{1,200}\.ya?ml$/;
+/** A commit sha or a plain ref name, as `?ref=` takes it. */
+const REF = /^[A-Za-z0-9_./-]{1,200}$/;
+/** A workflow file over this is not read (the parser walks it line by line). */
+const MAX_WORKFLOW_BYTES = 512 * 1024;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 /** One owner or repo path segment: never `.` or `..`, which would walk the API path. */
@@ -66,6 +83,16 @@ export function createForgejoAdminApi(options: { baseUrl: string; token: string;
       });
       const parsed = await r.json().catch(() => null);
       return { status: r.status, body: parsed };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  /** A GET whose body is text (a raw file), not JSON. */
+  async function raw(path: string): Promise<{ status: number; text: string | null } | { error: string }> {
+    try {
+      const r = await doFetch(`${base}api/v1/${path}`, { method: 'GET', headers: { Authorization: `token ${options.token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      return { status: r.status, text: r.status === 200 && r.text ? await r.text() : null };
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) };
     }
@@ -157,9 +184,11 @@ export function createForgejoAdminApi(options: { baseUrl: string; token: string;
       const jobs: ForgejoWaitingJob[] = [];
       for (const j of list as unknown[]) {
         if (!isRecord(j) || j['status'] !== 'waiting') continue;
-        if (typeof j['id'] !== 'number' || typeof j['run_id'] !== 'number' || typeof j['handle'] !== 'string' || j['handle'] === '') continue;
+        if (typeof j['id'] !== 'number' || typeof j['handle'] !== 'string' || j['handle'] === '') continue;
         const runsOn = Array.isArray(j['runs_on']) ? (j['runs_on'] as unknown[]).filter((l): l is string => typeof l === 'string') : [];
-        jobs.push({ id: j['id'], handle: j['handle'], runId: j['run_id'], name: typeof j['name'] === 'string' ? j['name'] : String(j['id']), runsOn });
+        // Forgejo 15 leaves `run_id` out: the job is still listed, so the dispatcher can say why it will not take it.
+        const runId = typeof j['run_id'] === 'number' && Number.isInteger(j['run_id']) && j['run_id'] >= 0 ? j['run_id'] : null;
+        jobs.push({ id: j['id'], handle: j['handle'], runId, name: typeof j['name'] === 'string' ? j['name'] : String(j['id']), runsOn });
       }
       return ok(jobs);
     },
@@ -207,6 +236,20 @@ export function createForgejoAdminApi(options: { baseUrl: string; token: string;
         });
       }
       return ok(runs);
+    },
+
+    async workflowText(owner, repo, workflowFile, ref) {
+      if (!SEGMENT.test(owner) || !SEGMENT.test(repo) || !WORKFLOW_FILE.test(workflowFile) || !REF.test(ref) || ref.includes('..'))
+        return failure('Invalid workflow.');
+      for (const dir of FORGEJO_WORKFLOW_DIRS) {
+        const r = await raw(`repos/${owner}/${repo}/raw/${dir}/${workflowFile}?ref=${encodeURIComponent(ref)}`);
+        if ('error' in r) return failure(`The forge did not answer: ${r.error}`);
+        if (r.status === 404) continue;
+        if (r.status !== 200 || r.text === null) return failure(`Reading ${dir}/${workflowFile} failed (HTTP ${r.status}).`);
+        if (r.text.length > MAX_WORKFLOW_BYTES) return failure(`${dir}/${workflowFile} is too large to read.`);
+        return ok(r.text);
+      }
+      return ok(null);
     },
   };
 }

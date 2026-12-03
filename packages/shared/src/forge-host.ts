@@ -202,9 +202,16 @@ export type ForgeHostRepoEgress = z.infer<typeof ForgeHostRepoEgressSchema>;
  * dedicated non-admin account, and the per-job wall clock. Absent or an empty list: no host jobs at all.
  */
 export const FORGE_HOST_RUNNER_MAX_TRUSTED = 50;
+/** `user@host` for the remote Mac (Theme L.6): a login name and a host name or address, nothing a shell would read. */
+export const FORGE_HOST_REMOTE_MAC = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}@[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/;
 export const ForgeHostHostRunnerSettingsSchema = z.object({
   trustedRepos: z.array(z.string().regex(EGRESS_REPO, 'expected owner/name')).max(FORGE_HOST_RUNNER_MAX_TRUSTED),
   timeoutMinutes: z.number().int().min(1).max(360).optional(),
+  /**
+   * Theme L.6: the Mac the host runner lives on, as `user@host` over SSH (key-based, set up by the administrator),
+   * reached through Theme K's exposure. Absent: this Mac, as before.
+   */
+  remoteMac: z.string().regex(FORGE_HOST_REMOTE_MAC, 'expected user@host').optional(),
 });
 export type ForgeHostHostRunnerSettings = z.infer<typeof ForgeHostHostRunnerSettingsSchema>;
 
@@ -482,6 +489,24 @@ export const ForgeHostHostRunnerStatusSchema = z.object({
   recent: z.array(
     z.object({ ticket: z.string(), result: z.string(), exitCode: z.number().int().nullable(), seconds: z.number().nonnegative(), finishedAt: z.string() }),
   ),
+  /** Theme L.5: tools dispatched jobs asked for that the host toolchain lacks, newest first, with the admin fix. */
+  toolchain: z
+    .array(
+      z.object({
+        repo: z.string(),
+        runId: z.number().int().nonnegative(),
+        job: z.string(),
+        action: z.string(),
+        tool: z.string(),
+        version: z.string().nullable(),
+        message: z.string(),
+        fix: z.string().nullable(),
+        at: z.string(),
+      }),
+    )
+    .optional(),
+  /** Theme L.6: where jobs go — this Mac, or the remote Mac's `user@host` — and why a remote one cannot be reached yet. */
+  target: z.object({ kind: z.enum(['local', 'remote']), remoteMac: z.string().optional(), note: z.string().optional() }).optional(),
 });
 export type ForgeHostHostRunnerStatus = z.infer<typeof ForgeHostHostRunnerStatusSchema>;
 
