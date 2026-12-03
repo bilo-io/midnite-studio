@@ -14,7 +14,7 @@ vi.mock('../../components/dialog-host', () => ({
 const mockHandoff = vi.fn();
 vi.mock('./use-skill-handoff', () => ({ useSkillHandoff: () => mockHandoff }));
 
-type Item = { label: string; description?: string; disabled?: boolean; onSelect?: () => void; submenu?: Item[] };
+type Item = { label: string; icon?: unknown; description?: string; disabled?: boolean; onSelect?: () => void; submenu?: Item[] };
 
 function openItems(): Item[] {
   render(<MidniteMenu repoId="r1" repoName="midnite-studio" cwd="/p" />);
@@ -59,6 +59,18 @@ describe('MidniteMenu', () => {
     expect(byGroup['Git']).toEqual(['Git Report', 'Git Cleanup']);
     expect(byGroup['Loops']).toHaveLength(9);
     expect(byGroup['Loops']?.[0]).toBe('Loop: Guard');
+  });
+
+  it('is iconed throughout, with groups only at the top level', () => {
+    const items = openItems();
+    for (const item of items) {
+      expect(item.icon).toBeTruthy();
+      expect(item.submenu?.length).toBeGreaterThan(0);
+      expect(item.onSelect).toBeUndefined();
+      for (const sub of item.submenu ?? []) expect(sub.icon).toBeTruthy();
+    }
+    const loops = items.find((i) => i.label === 'Loops');
+    expect(loops?.submenu).toHaveLength(9);
   });
 
   it('every row carries a sub-text description', () => {

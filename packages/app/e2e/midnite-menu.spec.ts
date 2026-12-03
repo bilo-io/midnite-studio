@@ -134,87 +134,6 @@ const rowNames = (menu: Locator): Promise<(string | null)[]> =>
     .getByRole('menuitem')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
 
-/**
- * The top level is five groups and nothing else, and each opens onto its own
- * verbs. Asserted as the exact ordered list rather than five presence checks:
- * the previous shape had all eleven verbs on this plane, so a test that only
- * looked for "Tasks" would have passed against a menu that still showed them.
- */
-// vitest-twin: packages/app/src/features/agent/midnite-menu.test.tsx
-test('the top level is the five groups, each opening its own verbs', async ({ page }) => {
-  await open(page);
-  await page.getByRole('button', { name: `Run a midnite skill on ${REPO}` }).click();
-
-  const topMenu = page.getByRole('menu').first();
-  await expect.poll(() => rowNames(topMenu)).toEqual([
-    'Tasks',
-    'Reviews',
-    'Releases',
-    'Git',
-    'Loops',
-  ]);
-  // Groups only: no verb escaped onto the top level, and no divider is left
-  // over from the flat list the groups replaced.
-  await expect(topMenu.locator('hr')).toHaveCount(0);
-
-  const submenu = page.getByRole('menu').nth(1);
-
-  await topMenu.getByRole('menuitem', { name: 'Tasks', exact: true }).hover();
-  await expect.poll(() => rowNames(submenu)).toEqual([
-    'Build Task',
-    'Adhoc Task',
-    'Address Issue',
-    'Plan',
-    'Design & Refine',
-    'Verify Phase',
-    'Swarm',
-    'Create PR',
-  ]);
-
-  await topMenu.getByRole('menuitem', { name: 'Reviews', exact: true }).hover();
-  await expect.poll(() => rowNames(submenu)).toEqual([
-    'PR Review',
-    'PR Feedback',
-    'PR Audit',
-    'Check Yourself',
-    'PR Description',
-    'Triage',
-  ]);
-
-  await topMenu.getByRole('menuitem', { name: 'Releases', exact: true }).hover();
-  await expect.poll(() => rowNames(submenu)).toEqual(['Release Prep', 'Release Complete']);
-
-  await topMenu.getByRole('menuitem', { name: 'Git', exact: true }).hover();
-  await expect.poll(() => rowNames(submenu)).toEqual(['Git Report', 'Git Cleanup']);
-
-  await topMenu.getByRole('menuitem', { name: 'Loops', exact: true }).hover();
-  await expect.poll(() => rowNames(submenu)).toEqual([
-    'Loop: Guard',
-    'Loop: Patrol',
-    'Loop: PR Review',
-    'Loop: PR Feedback',
-    'Loop: Build',
-    'Loop: Adhoc Task',
-    'Loop: Address Issue',
-    'Loop: Plan',
-    'Loop: Maintain',
-  ]);
-
-  /*
-    Iconed throughout: every group row carries its own glyph *and* a chevron,
-    and every submenu row one glyph.
-
-    Counted per row rather than over `topMenu`, which contains the open submenu
-    as a descendant — the submenu is positioned against its parent row, so it
-    is nested in the DOM even though it reads as a separate surface.
-  */
-  for (const group of ['Tasks', 'Reviews', 'Releases', 'Git', 'Loops']) {
-    const row = topMenu.getByRole('menuitem', { name: group, exact: true });
-    await expect(row.locator('svg')).toHaveCount(2);
-  }
-  // Loops is the submenu left open above: one glyph per row, nine of them.
-  await expect(submenu.getByRole('menuitem').locator('svg')).toHaveCount(9);
-});
 
 /**
  * Every row explains itself in one line of smaller, lighter sub-text — the
@@ -226,7 +145,6 @@ test('the top level is the five groups, each opening its own verbs', async ({ pa
  * and so does a screen reader that would otherwise announce a sentence where a
  * label belongs.
  */
-// vitest-twin: packages/app/src/features/agent/midnite-menu.test.tsx
 test('every row carries a sub-text description, without it becoming the row name', async ({
   page,
 }) => {
@@ -239,13 +157,13 @@ test('every row carries a sub-text description, without it becoming the row name
 
   const backlog = page.getByRole('menuitem', { name: 'Build Task', exact: true });
   await expect(backlog).toHaveAccessibleDescription(
-    'Pick up the next unblocked backlog task and build it.',
+    'Pick up unblocked tasks across category indexes and build them.',
   );
 
   // Smaller and lighter than the label above it, which inherits the menu's own
   // 14px foreground.
   const description = backlog.locator('span', {
-    hasText: 'Pick up the next unblocked backlog task and build it.',
+    hasText: 'Pick up unblocked tasks across category indexes and build them.',
   });
   const [size, color] = await description
     .last()
