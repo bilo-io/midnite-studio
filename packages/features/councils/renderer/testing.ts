@@ -12,3 +12,4 @@ export { CouncilRunList } from './council-run-list';
 export { CouncilRunView, turnsOf } from './council-thread';
 export { CouncilsView } from './councils-view';
 export { CouncilConfigPanel } from './council-config-panel';
+export { useCouncilsHistoryStore } from './councils-history-store';

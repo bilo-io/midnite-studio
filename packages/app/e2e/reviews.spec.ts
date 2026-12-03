@@ -12,6 +12,10 @@ import { installMockBridge, type MockFixtures } from '../test-support/mock-bridg
  * that opening a pull request in the app puts its diff, its discussion and its
  * CI verdict one click apart, and that each tab pays for its own fetch rather
  * than all three loading on arrival.
+ *
+ * Phase 116 C2: the tab-content tests moved to
+ * `src/compose/forge/reviews/pr-detail-tabs.bridge.test.tsx`; the terminal-header
+ * hit-test below needs real layout and paint order.
  */
 
 const MAIN = '/tmp/midnite-studio';
@@ -48,42 +52,6 @@ const pullDetail = {
   changedFiles: 2,
   mergeable: 'MERGEABLE',
 };
-
-/** A `FileDiff` as main would have parsed it — the shape the renderer receives. */
-const fileDiff = (
-  path: string,
-  lines: { kind: 'add' | 'del' | 'ctx'; text: string }[],
-): Record<string, unknown> => ({
-  path,
-  oldPath: null,
-  change: 'modified',
-  binary: false,
-  oldMode: null,
-  newMode: null,
-  hunks: [
-    {
-      oldStart: 1,
-      oldLines: lines.length,
-      newStart: 1,
-      newLines: lines.length,
-      heading: '',
-      lines: lines.map((line, index) => ({
-        kind: line.kind,
-        oldNo: line.kind === 'add' ? null : index + 1,
-        newNo: line.kind === 'del' ? null : index + 1,
-        text: line.text,
-        ranges: [],
-        noNewline: false,
-      })),
-    },
-  ],
-  insertions: lines.filter((line) => line.kind === 'add').length,
-  deletions: lines.filter((line) => line.kind === 'del').length,
-  contextLines: 3,
-  combined: false,
-  truncated: false,
-  droppedLines: 0,
-});
 
 const run = {
   id: '1',
@@ -129,10 +97,6 @@ const withPull = (over: Partial<NonNullable<MockFixtures['forge']>> = {}): MockF
  * is intolerable now that CI blocks on it. Centring the row first puts it well
  * clear of the header.
  */
-/** Browser tabs opened in-app (Phase 71 Theme B's default routing for the escape links here). */
-const browserTabs = (page: Page) =>
-  page.getByRole('tablist', { name: 'Browser tabs' }).getByRole('tab');
-
 async function openPullRow(page: Page): Promise<void> {
   const row = page.getByText('Reviews page', { exact: true });
   await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -163,226 +127,6 @@ async function openPull(page: Page, data: MockFixtures): Promise<void> {
   await page.getByRole('tab', { name: 'Files' }).click();
   await expect(page.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true');
 }
-
-test('a pull request opens on Overview, showing what it is before what changed', async ({
-  page,
-}) => {
-  await installMockBridge(page, withPull());
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Reviews', exact: true }).click();
-  await page.getByRole('button', { name: 'All Pull Requests', exact: true }).click();
-  await openPullRow(page);
-
-  await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  // The description the header used to carry is this tab's whole content.
-  await expect(
-    page
-      .getByRole('tabpanel', { name: 'Overview' })
-      .getByText(/reading a PR should not need a browser/),
-  ).toBeVisible();
-});
-
-test('the PR header reads from the listing, then fills in from the detail fetch', async ({
-  page,
-}) => {
-  await openPull(page, withPull());
-
-  const header = page.getByRole('region', { name: 'Pull request #42' });
-  await expect(header.getByRole('heading', { name: /#42 Reviews page/ })).toBeVisible();
-  /*
-    The header's state pill keeps GitHub's word on screen and the review verdict
-    in its accessible name (the same sentence its hover shows).
-  */
-  await expect(header.getByLabel('Open. This pull request is open and approved.', { exact: true })).toHaveText('Open');
-
-  /*
-    The second fetch's half: base branch and line counts. The description is
-    the third thing that fetch brings back, but it is no longer part of the
-    header — it is the Overview tab's whole content — so it is asserted by the
-    landing-tab test above rather than here.
-  */
-  await expect(header.getByText(/wants to merge feature\/reviews into main/)).toBeVisible();
-  await expect(header.getByText('2 files +120 −8')).toBeVisible();
-});
-
-test('the Files tab renders each changed file through the shared DiffView', async ({ page }) => {
-  await openPull(
-    page,
-    withPull({
-      pullFiles: {
-        '42': {
-          files: [
-            fileDiff('src/app.tsx', [
-              { kind: 'ctx', text: 'const a = 1;' },
-              { kind: 'add', text: 'const b = 2;' },
-            ]),
-            fileDiff('docs/readme.md', [{ kind: 'del', text: 'stale line' }]),
-          ],
-        },
-      },
-    }),
-  );
-
-  await expect(page.getByText('src/app.tsx')).toBeVisible();
-  await expect(page.getByText('docs/readme.md')).toBeVisible();
-  // Both files are open on arrival: under the three-file default, a small PR
-  // must not open showing nothing but filenames.
-  await expect(page.getByText('const b = 2;')).toBeVisible();
-  await expect(page.getByText('stale line')).toBeVisible();
-
-  // Collapsing unmounts the diff rather than hiding it.
-  await page.getByRole('button', { name: /docs\/readme\.md/ }).click();
-  await expect(page.getByText('stale line')).toHaveCount(0);
-});
-
-test('a capped diff says how much it dropped and offers the forge', async ({ page }) => {
-  await openPull(
-    page,
-    withPull({
-      pullFiles: {
-        '42': {
-          files: [fileDiff('src/app.tsx', [{ kind: 'add', text: 'one' }])],
-          truncated: true,
-          omittedFiles: 37,
-          totalBytes: 4 * 1024 * 1024,
-        },
-      },
-    }),
-  );
-
-  // The whole point of the truncation contract: a short answer that says so.
-  await expect(page.getByText(/37 more files are not shown/)).toBeVisible();
-  await page.getByRole('button', { name: 'Open the whole diff on GitHub' }).click();
-  // Phase 71 Theme B: the escape routes through `openInMidnite`, which opens a
-  // browser tab under the default in-app preference rather than reaching
-  // `shell.openExternal` directly.
-  await expect(browserTabs(page)).toHaveCount(1);
-  await expect(browserTabs(page)).toHaveAccessibleName(/github\.com/);
-});
-
-test('Conversation interleaves discussion and review verdicts', async ({ page }) => {
-  await openPull(
-    page,
-    withPull({
-      pullComments: {
-        '42': [
-          {
-            id: '1',
-            kind: 'comment',
-            author: 'reviewer',
-            body: 'Should this cache?',
-            createdAt: '2026-08-20T10:00:00Z',
-            url: '',
-            reviewState: null,
-          },
-          {
-            id: '2',
-            kind: 'review',
-            author: 'maintainer',
-            body: 'Reads well now.',
-            createdAt: '2026-08-21T10:00:00Z',
-            url: '',
-            reviewState: 'APPROVED',
-          },
-        ],
-      },
-    }),
-  );
-
-  await page.getByRole('tab', { name: 'Conversation', exact: true }).click();
-
-  const thread = page.getByRole('list', { name: 'Conversation' });
-  await expect(thread.getByText('Should this cache?')).toBeVisible();
-  await expect(thread.getByText('Reads well now.')).toBeVisible();
-  // A verdict rides the same pill the sidebar row uses.
-  await expect(thread.getByRole('img', { name: 'Approved', exact: true })).toBeVisible();
-});
-
-test('an empty conversation is a sentence, not a blank pane', async ({ page }) => {
-  await openPull(page, withPull());
-  await page.getByRole('tab', { name: 'Conversation', exact: true }).click();
-  await expect(page.getByText('Nobody has commented on this pull request.')).toBeVisible();
-});
-
-test('Checks resolves the head sha to a run and shows its job tree', async ({ page }) => {
-  await openPull(
-    page,
-    withPull({
-      runs: [run],
-      runDetail: {
-        '1': {
-          jobs: [
-            {
-              id: '10',
-              name: 'typecheck',
-              status: 'completed',
-              conclusion: 'failure',
-              startedAt: '2026-08-26T10:00:10Z',
-              completedAt: '2026-08-26T10:01:00Z',
-              url: 'https://github.com/bilo-io/midnite-studio/actions/runs/1/job/10',
-              steps: [],
-            },
-          ],
-        },
-      },
-      runLogs: { '1': { lines: ['typecheck\tRun tsc\t2026-08-26T10:00:11Z error TS2304'] } },
-    }),
-  );
-
-  await page.getByRole('tab', { name: /Checks/ }).click();
-
-  // The Actions view's own detail, re-pointed — not a second job renderer.
-  await expect(page.getByRole('list', { name: 'Jobs' }).getByText('typecheck')).toBeVisible();
-});
-
-test('Checks says so when no cached run matches the head commit', async ({ page }) => {
-  // A run on a DIFFERENT sha must not be claimed as this PR's: after a force
-  // push the branch's newest run describes a commit the PR no longer points at.
-  await openPull(page, withPull({ runs: [{ ...run, headSha: 'b'.repeat(40) }] }));
-
-  await page.getByRole('tab', { name: /Checks/ }).click();
-  await expect(
-    page.getByText(/No workflow run on feature\/reviews was triggered on aaaaaaa/),
-  ).toBeVisible();
-});
-
-test('a signed-out gh gets the fix-it hint, not a claim about the pull request', async ({
-  page,
-}) => {
-  /*
-    The regression this guards: every tab's empty state is a STATEMENT — "this
-    pull request changes no files", "nobody has commented". On a machine with no
-    usable `gh` those are confident answers to a question that was never asked.
-  */
-  await openPull(page, {
-    ...base,
-    forge: {
-      cli: { reason: 'not-authenticated', hint: 'Run `gh auth login` in a terminal.' },
-      pulls: [pull],
-      pullDetail: { '42': pullDetail },
-    },
-  });
-
-  /*
-    Scoped to the PR detail region: the sidebar's own Reviews section and the
-    Reviews view's list pane (Phase 20 A/B) carry the identical CLI hint text,
-    each independently reporting the same "gh is signed out" — this test is
-    about the DETAIL's own per-tab reporting specifically.
-  */
-  const detail = page.getByRole('region', { name: /^Pull request #42/ });
-
-  await expect(detail.getByText('Run `gh auth login` in a terminal.')).toBeVisible();
-  await expect(detail.getByText('This pull request changes no files.')).toHaveCount(0);
-
-  await page.getByRole('tab', { name: 'Conversation', exact: true }).click();
-  await expect(detail.getByText('Run `gh auth login` in a terminal.')).toBeVisible();
-  await expect(detail.getByText('Nobody has commented on this pull request.')).toHaveCount(0);
-});
 
 /**
  * A tall detail pane must never be drawn over the terminal.

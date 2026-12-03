@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { RepoDescriptor } from '@midnite/studio-shared';
 import { ReactNode } from 'react';
@@ -172,6 +172,30 @@ describe('NoteRow', () => {
     expect(useNotesStore.getState().notes[baseNote.id]?.status).toBe('planned');
     const sessions = useTerminalStore.getState().sessions;
     expect(sessions).toHaveLength(1);
+    // vitest-twin (notes.spec.ts): the command is typed at the prompt and never sent.
+    const command = useTerminalStore.getState().pendingInput[sessions[0]!.id];
+    expect(command).toBe("claude '/midnite-plan Initial note content'");
+    expect(command).not.toMatch(/[\r\n]/);
+    expect(useNotesStore.getState().notes[baseNote.id]?.body).toBe('Initial note content');
+    expect(useNotesStore.getState().notes[baseNote.id]?.done).toBe(false);
+  });
+
+  it('hands off to an adhoc task through the other skill', () => {
+    useNotesStore.setState({ notes: { [baseNote.id]: baseNote } });
+    const { getByRole } = render(withProviders(<NoteRow note={baseNote} repo={MOCK_REPO} />));
+    fireEvent.click(getByRole('button', { name: /adhoc task/i }));
+    const id = useTerminalStore.getState().sessions[0]!.id;
+    expect(useTerminalStore.getState().pendingInput[id]).toBe("claude '/midnite-build-adhoc Initial note content'");
+  });
+
+  it('deletes only after the confirm dialog', async () => {
+    useNotesStore.setState({ notes: { [baseNote.id]: baseNote } });
+    const { getByRole, findByRole } = render(withProviders(<NoteRow note={baseNote} repo={MOCK_REPO} />));
+    fireEvent.click(getByRole('button', { name: 'Delete note' }));
+    expect(useNotesStore.getState().notes[baseNote.id]).toBeDefined();
+    const dialog = await findByRole('dialog', { name: 'Delete note' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(useNotesStore.getState().notes[baseNote.id]).toBeUndefined());
   });
 
   it('disables handoff buttons when repo is missing', () => {
