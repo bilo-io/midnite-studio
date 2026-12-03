@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { ContainerExec } from '../container/exec-port';
 import type { ForgejoAdminApi } from '../runner/forgejo-admin-api';
 import { shq } from './host-runner-account';
-import { HOST_RUNNER_LABEL_NAMES, routeRunsOn } from './host-runner-labels';
+import { routeRunsOn } from './host-runner-labels';
 import { hostTicketName, hostTicketText, HOST_TICKET_PATTERNS } from './host-runner-supervisor';
 import { hostJobDecision, parseHostRunFacts, type HostJobRefusal } from './host-runner-trust';
 
@@ -85,7 +85,9 @@ export function createHostDispatcher(options: HostDispatcherOptions): HostDispat
 
     for (const full of trusted) {
       const [owner, repo] = full.split('/') as [string, string];
-      const waiting = await api.waitingJobs(owner, repo, HOST_RUNNER_LABEL_NAMES);
+      // No label filter: whether the forge ANDs or ORs `labels` is not pinned down, so every waiting job is listed
+      // and routed here by the same rule the decision uses.
+      const waiting = await api.waitingJobs(owner, repo, []);
       if (!waiting.ok) {
         log(`forge-host: host runner: ${full}: ${waiting.kind === 'error' ? waiting.message : 'listing failed'}`);
         continue;

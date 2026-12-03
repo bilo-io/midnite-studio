@@ -116,6 +116,8 @@ account_var_folder() {
 # Kill every process the account owns, children and escapees alike, then everything that would bring one back.
 reap() {
   local i=0
+  # Looked up again until found: the account may not have existed yet when the supervisor started.
+  [ -n "$VAR_FOLDER" ] || VAR_FOLDER=$(account_var_folder)
   pkill -TERM -U "$ACCOUNT_ID" 2>/dev/null
   while [ "$i" -lt "$GRACE_S" ] && pgrep -U "$ACCOUNT_ID" >/dev/null 2>&1; do sleep 1; i=$((i + 1)); done
   pkill -KILL -U "$ACCOUNT_ID" 2>/dev/null

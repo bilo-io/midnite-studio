@@ -28,3 +28,18 @@ describe('forgejo settings: a bad egress entry (Phase 119 Theme E)', () => {
     expect((await forgejoSettingsStore(file).load()).runnerEgress).toEqual([{ repo: 'me/app', hosts: ['crates.io'] }]);
   });
 });
+
+describe('forgejo settings: a bad host-runner entry (Phase 119 Theme L)', () => {
+  it('drops the trusted list (no host jobs) and keeps every other setting', async () => {
+    const file = await fileWith({ startMode: 'always', runnerSandbox: true, hostRunner: { trustedRepos: ['not a repo'] } });
+    expect(await forgejoSettingsStore(file).load()).toEqual({ startMode: 'always', runnerSandbox: true });
+  });
+  it('drops both when both are bad', async () => {
+    const file = await fileWith({ startMode: 'always', runnerEgress: [{ repo: 'me/app', hosts: ['10.0.0.1'] }], hostRunner: { trustedRepos: ['x'] } });
+    expect(await forgejoSettingsStore(file).load()).toEqual({ startMode: 'always' });
+  });
+  it('keeps a valid list', async () => {
+    const file = await fileWith({ startMode: 'manual', hostRunner: { trustedRepos: ['me/app'], timeoutMinutes: 30 } });
+    expect((await forgejoSettingsStore(file).load()).hostRunner).toEqual({ trustedRepos: ['me/app'], timeoutMinutes: 30 });
+  });
+});
