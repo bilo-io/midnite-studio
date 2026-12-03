@@ -15,6 +15,7 @@ export * from './container';
 export * from './expose';
 export * from './host-main';
 export * from './runner';
+export * from './host-runner';
 export * from './forgejo-import';
 export * from './forgejo-host';
 export * from './mirror-lease';
