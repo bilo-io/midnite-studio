@@ -1,4 +1,4 @@
-// e2e-capability: computed CSS, focus order
+// e2e-capability: computed CSS
 import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
@@ -40,17 +40,6 @@ async function open(page: Page, over: Partial<MockFixtures> = {}): Promise<void>
 }
 
 test.describe('footer monitor', () => {
-  // vitest-twin: packages/app/src/features/monitor/monitor-cluster.test.tsx
-  test('renders a readout per metric the machine can report', async ({ page }) => {
-    await open(page);
-
-    for (const id of ['cpu', 'memory', 'gpu', 'disk']) {
-      await expect(page.getByTestId(`metric-${id}`)).toBeVisible();
-    }
-    // The last sample's CPU is 20 + 5*5 = 45.
-    await expect(page.getByTestId('metric-cpu')).toHaveText(/45%/);
-  });
-
   test('disk is drawn as a ring, because capacity does not move', async ({ page }) => {
     await open(page);
 
@@ -82,69 +71,6 @@ test.describe('footer monitor', () => {
     // The percentage is still the accessible reading, ring or no ring.
     await expect(disk).toHaveText(/72%/);
     await expect(disk).toHaveAttribute('aria-label', /(?:Disk|HDD) 72 percent/);
-  });
-
-  // vitest-twin: packages/app/src/features/monitor/monitor-cluster.test.tsx
-  test('an unreadable GPU renders three readouts, not a zero', async ({ page }) => {
-    // This is the state the whole optional-fields design exists for: a machine
-    // whose GPU counter cannot be read must look different from one whose GPU
-    // is idle, all the way to the footer.
-    const samples = EVEN.map(({ gpu: _gpu, ...rest }) => rest);
-    await open(page, { metricsSamples: samples });
-
-    await expect(page.getByTestId('metric-cpu')).toBeVisible();
-    await expect(page.getByTestId('metric-gpu')).toHaveCount(0);
-    // Not "GPU 0%", not "GPU —": nothing at all.
-    await expect(page.getByTestId('monitor-cluster')).not.toContainText('GPU');
-  });
-
-  // vitest-twin: packages/app/src/features/monitor/monitor-cluster.test.tsx
-  test('a genuinely idle GPU still renders, because 0 is a reading', async ({ page }) => {
-    await open(page, { metricsSamples: EVEN.map((s, i) => full(i, { gpu: 0 })) });
-    await expect(page.getByTestId('metric-gpu')).toBeVisible();
-    await expect(page.getByTestId('metric-gpu')).toHaveText(/0%/);
-  });
-
-  // vitest-twin: packages/app/src/features/monitor/monitor-cluster.test.tsx
-  test('nothing is drawn before the first sample arrives', async ({ page }) => {
-    // Four zeroes that then jump to real values would be worse than a beat of
-    // empty footer.
-    await installMockBridge(page, { ...fixtures, metricsSamples: [] });
-    await page.goto('/');
-    await expect(page.getByTestId('monitor-cluster')).toHaveCount(0);
-  });
-
-  test('the flyout opens on click and closes on Escape with focus returned', async ({ page }) => {
-    await open(page);
-    const trigger = page.getByTestId('monitor-cluster');
-
-    await trigger.click();
-    const panel = page.getByTestId('monitor-cluster-panel');
-    await expect(panel).toBeVisible();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await expect(panel.getByRole('img', { name: /CPU over the last/ })).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(panel).toHaveCount(0);
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    // Focus back on the trigger, not adrift at the top of the document.
-    await expect(trigger).toBeFocused();
-  });
-
-  test('a click outside dismisses it, and the trigger toggles it shut', async ({ page }) => {
-    await open(page);
-    const trigger = page.getByTestId('monitor-cluster');
-    const panel = page.getByTestId('monitor-cluster-panel');
-
-    await trigger.click();
-    await expect(panel).toBeVisible();
-    await page.mouse.click(20, 20);
-    await expect(panel).toHaveCount(0);
-
-    await trigger.click();
-    await expect(panel).toBeVisible();
-    await trigger.click();
-    await expect(panel).toHaveCount(0);
   });
 
   test('opening the flyout escalates the sampling cadence, closing drops it back', async ({
@@ -211,60 +137,6 @@ test.describe('footer monitor', () => {
       .evaluate((el) => getComputedStyle(el).color);
     const diskLabelColor = await diskLabel.evaluate((el) => getComputedStyle(el).color);
     expect(diskLabelColor).toBe(diskIconColor);
-  });
-
-  test('the flyout shows disk as a gauge rather than a fourth timeline', async ({ page }) => {
-    await open(page);
-    await page.getByTestId('monitor-cluster').click();
-    const panel = page.getByTestId('monitor-cluster-panel');
-
-    // Three charts: CPU, RAM, GPU. Disk is a meter.
-    await expect(panel.getByRole('img')).toHaveCount(3);
-    const gauge = panel.getByRole('meter', { name: 'Disk capacity used' });
-    await expect(gauge).toBeVisible();
-    await expect(gauge).toHaveAttribute('aria-valuenow', '72');
-    await expect(panel).toContainText('720 GB / 1.0 TB');
-  });
-
-  test('the flyout names the metrics this machine cannot report', async ({ page }) => {
-    await open(page, { metricsSamples: EVEN.map(({ gpu: _gpu, ...rest }) => rest) });
-    await page.getByTestId('monitor-cluster').click();
-    const panel = page.getByTestId('monitor-cluster-panel');
-
-    // Two charts, and a line saying why there is no third — a feature that
-    // renders nothing is indistinguishable from a broken one.
-    await expect(panel.getByRole('img')).toHaveCount(2);
-    await expect(panel).toContainText('Not readable on this machine: GPU');
-  });
-
-  test('a cadence change is marked on the chart rather than silently compressed', async ({
-    page,
-  }) => {
-    await open(page);
-    await page.getByTestId('monitor-cluster').click();
-    const panel = page.getByTestId('monitor-cluster-panel');
-    const cpuChart = panel.getByRole('img', { name: /CPU over the last/ });
-
-    // Evenly sampled so far: no rule to draw.
-    await expect(cpuChart.locator('line')).toHaveCount(0);
-
-    /*
-      Now script the change the fixture alone cannot produce: five more samples
-      at the 5s spacing the closed-flyout cadence would have used. The store
-      needs points from BEFORE and AFTER the change for the gridline to mean
-      anything, so it has to be pushed live through the same handler array the
-      real stream uses.
-    */
-    await page.evaluate((start: number) => {
-      const push = (window as unknown as { __mstudioPushMetric: (s: unknown) => void })
-        .__mstudioPushMetric;
-      for (let index = 1; index <= 5; index += 1) {
-        push({ at: start + 10_000 + index * 5_000, cpu: 60, memory: 55, gpu: 30, disk: 72 });
-      }
-    }, START);
-
-    await expect(cpuChart.locator('line')).toHaveCount(1);
-    await expect(cpuChart.locator('line title')).toHaveText('Sampling cadence changed here');
   });
 
   test('the terminal toggle and repos toggle are untouched on the left', async ({ page }) => {

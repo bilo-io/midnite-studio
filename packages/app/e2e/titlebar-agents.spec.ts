@@ -106,7 +106,6 @@ test('the agent cluster lives inside the title bar, not the status bar', async (
 });
 
 /** "Before the other right-hand elements" — the date/weather pill leads the rest. */
-// vitest-twin: packages/app/src/components/title-bar-agents.test.tsx (pre-existing)
 test('the cluster precedes the status pill, and its hairline sits between them', async ({
   page,
 }) => {
@@ -363,23 +362,6 @@ test('the theme toggle stays in the window once full no longer fits', async ({ p
   }
 });
 
-/**
- * At rest the strip is one glyph. The launchers are how a loop is *started*, so
- * hiding them until one runs would be circular — but four coloured glyphs in a
- * permanently-visible bar is noise, so it collapses instead. Kept on the move
- * into the title bar, where the corner is the window's highest-attention one.
- */
-// vitest-twin: packages/features/loops/renderer/fab-launchers.test.tsx (pre-existing)
-test('a launcher opens the FAB console on its own tab', async ({ page }) => {
-  await open(page);
-  await page.getByTestId('fab-launchers').hover();
-  await page.getByTestId('loop-launcher-watchdog').click();
-  await expect(page.getByRole('button', { name: 'Patrol', exact: true })).toBeVisible();
-  await expect(page.getByTestId('loop-launcher-watchdog')).toHaveAttribute(
-    'data-loop-open',
-    'true',
-  );
-});
 
 /**
  * Finding from the self-review of the phase that added the rule: the first

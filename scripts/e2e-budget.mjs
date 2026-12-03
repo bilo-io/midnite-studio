@@ -305,7 +305,13 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // reviews-loading), 21 tests in all. database-query-flow is re-headed `e2e-capability` (real Monaco typing). New
 // twins: busy re-run ring (pr-detail.bridge), files-search.bridge, slides-surfaces.bridge, the section-fold reload
 // (persist.rehydrate) and a per-agent session-row test.
-export const MAX_DECLARED_E2E = 425;
+//
+// Lowered 425 -> 414 for Phase 116 Theme C wave 1: footer-monitor's flyout tests (open/Escape/focus, outside click,
+// disk gauge, unreadable-metric note, cadence marker) and four readout tests moved to `monitor-cluster.test.tsx`
+// (9 e2e tests), the midnite-menu structure test to `midnite-menu.test.tsx` (1) and titlebar-agents' launcher-tab
+// test to the existing `fab-launchers.test.tsx` (1). fab-loops, browser-pane, graph-themes, workflows and
+// companion-panel were audited and stay: every remaining test needs xterm, real layout, computed CSS or the app shell.
+export const MAX_DECLARED_E2E = 414;
 
 // Visual baselines are capped by `visual-budget.mjs` (100 PNGs / 3 MB), not
 // here. Phase 90 Theme L's `e2e/visual/account-switcher.spec.ts` adds four
