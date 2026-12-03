@@ -41,39 +41,40 @@ export function splitSkill(text) {
  * on collapsed whitespace and the mirrors then compare equal. A difference that is NOT a row here is real drift.
  * Rows run in order, so a specific phrase goes above the bare word it contains. The first row is a pattern for
  * the mirror directory in a path (`.claude/skills/x` and `.agents/skills/x` name the same skill).
+ * Every row carries a trailing `//` comment saying why that difference is intentional; a new row needs one.
  */
 export const SUBSTITUTIONS = [
-  [/\.(?:agents|claude)\/skills\//g, '<mirror>/skills/'],
-  ['Use **AskUserQuestion** to present the 5 as options', 'Present the 5 as options'],
-  ['rounds of questions via AskUserQuestion to nail', 'rounds of questions to nail'],
-  ['Confirm with user via AskUserQuestion.', 'Confirm with user via interactive questions.'],
-  ['One `AskUserQuestion` call, up to four questions', 'One question page, up to four questions'],
-  ['One `AskUserQuestion` page, two `multiSelect` questions', 'One question page, two multi-select questions'],
-  ['One `AskUserQuestion`:', 'One question:'],
-  ['one `AskUserQuestion` call.', 'one question call.'],
-  ['`AskUserQuestion` checkboxes (`multiSelect: true`):', 'multi-select checkboxes:'],
-  ['one AskUserQuestion call, four questions', 'one round of four questions to the user'],
-  ['Ask one question with `AskUserQuestion`, header', 'Ask one question, header'],
-  [/ via AskUserQuestion\b/g, ''],
-  ['AskUserQuestion', 'a direct question to the user'],
-  ['with TodoWrite.', 'with a running task list.'],
-  ['mirroring its TodoWrite list', 'mirroring its own task list'],
-  ['`$ARGUMENTS`', 'the invocation'],
-  ['an `Explore` agent', 'a dedicated read-only sub-task, if your CLI supports spawning one,'],
-  ['Invokes `Skill({skill: "midnite-build", args: "<phase>"})`', 'Invokes the `midnite-build` skill'],
-  ['offer an **Artifact**: a small', 'offer to build a small'],
-  ['Surface it with **SendUserFile** (the PDF path)', 'Share the PDF file (the path)'],
-  ['Under Codex or Antigravity, offer the models that CLI exposes instead.', 'Offer the models your own CLI exposes.'],
-  ['Spawn one background `Agent` per unit, `model:` from §1, every call for the wave **in one message**.', "Spawn one background subagent per unit using your CLI's own parallel-subagent mechanism, passing the §1 model where the CLI supports a choice, every launch for the wave together."],
-  ['Schedule with `CronCreate` (`recurring: true`) at the §1 interval, or the `loop` skill if that is already wired up — never both. The cron prompt', "Schedule with your CLI's own recurring facility at the §1 interval (or self-pace by checking back after it) — never two mechanisms. The prompt"],
-  ['`CronDelete` the sitrep job (or stop the loop),', 'cancel the recurring sitrep,'],
-  ['`SendMessage` it', 'message it'],
-  ['(`SendMessage`)', '(a message)'],
-  ['`TaskStop` it once', 'Close it once'],
-  ["this session's transcript (`~/.claude/projects/<cwd-slug>/<session>.jsonl`, the `type==\"user\"` entries)", "this session's own conversation history (the user's messages)"],
-  ['the scratchpad (load the `artifact-design` skill first) and publish it with **Artifact**; otherwise write nothing.', 'the scratchpad and share its path; otherwise write nothing.'],
+  [/\.(?:agents|claude)\/skills\//g, '<mirror>/skills/'], // the mirror dir is just where the copy lives; both name the same skill
+  ['Use **AskUserQuestion** to present the 5 as options', 'Present the 5 as options'], // AskUserQuestion is a Claude Code tool; other CLIs ask in plain words
+  ['rounds of questions via AskUserQuestion to nail', 'rounds of questions to nail'], // AskUserQuestion is Claude-only; neutral copy drops the tool name
+  ['Confirm with user via AskUserQuestion.', 'Confirm with user via interactive questions.'], // Claude names its question tool; neutral says interactive questions
+  ['One `AskUserQuestion` call, up to four questions', 'One question page, up to four questions'], // Claude-only tool name; neutral says question page
+  ['One `AskUserQuestion` page, two `multiSelect` questions', 'One question page, two multi-select questions'], // Claude-only tool name and its multiSelect flag
+  ['One `AskUserQuestion`:', 'One question:'], // Claude-only tool name
+  ['one `AskUserQuestion` call.', 'one question call.'], // Claude-only tool name
+  ['`AskUserQuestion` checkboxes (`multiSelect: true`):', 'multi-select checkboxes:'], // Claude-only tool name and its multiSelect flag
+  ['one AskUserQuestion call, four questions', 'one round of four questions to the user'], // Claude-only tool name
+  ['Ask one question with `AskUserQuestion`, header', 'Ask one question, header'], // Claude-only tool name
+  [/ via AskUserQuestion\b/g, ''], // trailing 'via <tool>' adds nothing in the neutral copy
+  ['AskUserQuestion', 'a direct question to the user'], // catch-all for any remaining bare mention of the Claude-only tool
+  ['with TodoWrite.', 'with a running task list.'], // TodoWrite is a Claude Code tool; neutral says task list
+  ['mirroring its TodoWrite list', 'mirroring its own task list'], // TodoWrite is a Claude Code tool
+  ['`$ARGUMENTS`', 'the invocation'], // $ARGUMENTS is Claude's slash-command placeholder; other CLIs have none
+  ['an `Explore` agent', 'a dedicated read-only sub-task, if your CLI supports spawning one,'], // Explore is a Claude Code subagent type; other CLIs may lack one
+  ['Invokes `Skill({skill: "midnite-build", args: "<phase>"})`', 'Invokes the `midnite-build` skill'], // Skill() is Claude's invocation call; neutral names the skill
+  ['offer an **Artifact**: a small', 'offer to build a small'], // Artifact is a Claude-only publish tool
+  ['Surface it with **SendUserFile** (the PDF path)', 'Share the PDF file (the path)'], // SendUserFile is Claude-only; neutral shares the path
+  ['Under Codex or Antigravity, offer the models that CLI exposes instead.', 'Offer the models your own CLI exposes.'], // the Claude copy lists the other CLIs; neutral is already one of them
+  ['Spawn one background `Agent` per unit, `model:` from §1, every call for the wave **in one message**.', "Spawn one background subagent per unit using your CLI's own parallel-subagent mechanism, passing the §1 model where the CLI supports a choice, every launch for the wave together."], // Agent/model: is Claude's spawn call; other CLIs spawn their own way
+  ['Schedule with `CronCreate` (`recurring: true`) at the §1 interval, or the `loop` skill if that is already wired up — never both. The cron prompt', "Schedule with your CLI's own recurring facility at the §1 interval (or self-pace by checking back after it) — never two mechanisms. The prompt"], // CronCreate/loop are Claude scheduling tools
+  ['`CronDelete` the sitrep job (or stop the loop),', 'cancel the recurring sitrep,'], // CronDelete is a Claude scheduling tool
+  ['`SendMessage` it', 'message it'], // SendMessage is Claude's agent-messaging tool
+  ['(`SendMessage`)', '(a message)'], // SendMessage is Claude's agent-messaging tool
+  ['`TaskStop` it once', 'Close it once'], // TaskStop is a Claude Code tool
+  ["this session's transcript (`~/.claude/projects/<cwd-slug>/<session>.jsonl`, the `type==\"user\"` entries)", "this session's own conversation history (the user's messages)"], // the jsonl transcript path is Claude's storage layout
+  ['the scratchpad (load the `artifact-design` skill first) and publish it with **Artifact**; otherwise write nothing.', 'the scratchpad and share its path; otherwise write nothing.'], // Artifact publishing is Claude-only
   // A Claude-only paragraph about the Claude-only `allowed-tools` key.
-  ['`allowed-tools` drops `Write` and `Edit` to make that cheaper to honour, but it is not a guarantee: `Bash` is here for `gh pr list`, and `gh` can merge as easily as it can list. The constraint above is the real one, and it is on you.', ''],
+  ['`allowed-tools` drops `Write` and `Edit` to make that cheaper to honour, but it is not a guarantee: `Bash` is here for `gh pr list`, and `gh` can merge as easily as it can list. The constraint above is the real one, and it is on you.', ''], // allowed-tools is a Claude-only frontmatter key, so its explanation is Claude-only too
 ];
 
 /** Normalise away the intentional per-runtime differences so mirrors can be compared. */
