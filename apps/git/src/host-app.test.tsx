@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { moduleOfView, navConfigProblems, suiteShellTestBridge } from '@midnite/studio-frame';
+import { capabilitiesFor } from '@midnite/studio-shared';
 
 import { GitHostApp, GIT_PANES } from './host-app';
 import { forgeKindOfKey } from './git-forge';
@@ -51,7 +52,7 @@ describe('Midnite Git host', () => {
   it('opens on the dashboard and reaches the mirror picker from the rail and the mirrors tile', async () => {
     render(<GitHostApp />);
     const rail = screen.getByRole('navigation', { name: 'Views' });
-    for (const label of ['Host', 'Mirrors', 'Runs', 'Pull requests', 'Checks']) expect(within(rail).getByRole('link', { name: label })).toBeDefined();
+    for (const label of ['Host', 'Mirrors', 'Runs', 'Pull requests', 'Checks', 'Issues']) expect(within(rail).getByRole('link', { name: label })).toBeDefined();
     expect(await screen.findByTestId('git-host-dashboard')).toBeDefined();
     fireEvent.click(await screen.findByTestId('tile-mirrors'));
     expect(await screen.findByTestId('git-mirror-picker')).toBeDefined();
@@ -75,6 +76,41 @@ describe('Midnite Git host', () => {
     const select = (await screen.findByRole('option', { name: 'github.com/me/app' })).closest('select') as HTMLSelectElement;
     fireEvent.change(select, { target: { value: 'github.com/me/app' } });
     expect(screen.queryByTestId('forge-no-repo')).toBeNull();
+  });
+});
+
+describe('Midnite Git Issues', () => {
+  it('shows the tasks feature’s issue list for the chosen mirror, reading its remotes from main', async () => {
+    const cli = { reason: 'ready', binPath: null, hint: '' };
+    const remotes = vi.fn().mockResolvedValue([
+      { name: 'origin', fetchUrl: 'https://github.com/me/app.git', pushUrl: 'https://github.com/me/app.git', forge: { kind: 'github', host: 'github.com', owner: 'me', repo: 'app' } },
+    ]);
+    const issue = { id: 'I1', number: 7, title: 'Mirror the wiki too', state: 'open', author: 'me', labels: [], assignees: [], updatedAt: '2026-12-01T00:00:00Z', createdAt: null, url: 'https://github.com/me/app/issues/7', milestone: null };
+    window.midniteStudio = suiteShellTestBridge({
+      report: { logPath: vi.fn(), bundle: vi.fn(), ghStatus: vi.fn(), onOpen: () => () => undefined },
+      remotes: { list: remotes },
+      forge: {
+        issues: vi.fn().mockResolvedValue({ cli, issues: [issue], disabled: false, error: null }),
+        subscribe: vi.fn(),
+        unsubscribe: vi.fn(),
+        onChanged: () => () => undefined,
+      },
+      forgeAccounts: { capabilities: vi.fn().mockResolvedValue(capabilitiesFor('github')) },
+      forgeProject: { list: vi.fn().mockResolvedValue({ cli, projects: [], error: null, kind: 'ok' }) },
+      forgeHost: {
+        status: vi.fn().mockResolvedValue({ ok: true, value: STATUS }),
+        picker: vi.fn().mockResolvedValue({
+          ok: true,
+          value: { rows: [{ key: 'github.com/me/app', host: 'github.com', owner: 'me', repo: 'app', url: 'https://github.com/me/app.git', source: 'added', selected: true, private: false }], interval: 'daily', root: '/m' },
+        }),
+      },
+    }) as unknown as typeof window.midniteStudio;
+    render(<GitHostApp />);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Views' })).getByRole('link', { name: 'Issues' }));
+    const select = (await screen.findByRole('option', { name: 'github.com/me/app' })).closest('select') as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'github.com/me/app' } });
+    expect(await screen.findByText('Mirror the wiki too', {}, { timeout: 4000 })).toBeDefined();
+    expect(remotes).toHaveBeenCalledWith({ repoId: 'github.com/me/app' });
   });
 });
 

@@ -13,6 +13,8 @@ export default defineConfig({
       '@midnite/studio-feature-forge/bridge': at('../../packages/features/forge/bridge.ts'),
       '@midnite/studio-feature-forge/main': at('../../packages/features/forge/main/index.ts'),
       '@midnite/studio-feature-forge/renderer': at('../../packages/features/forge/renderer/index.ts'),
+      '@midnite/studio-feature-tasks/renderer/state': at('../../packages/features/tasks/renderer/state.ts'),
+      '@midnite/studio-feature-tasks/renderer': at('../../packages/features/tasks/renderer/index.ts'),
       '@midnite/studio-feature-forge-host/bridge': at('../../packages/features/forge-host/bridge.ts'),
       '@midnite/studio-feature-forge-host/main': at('../../packages/features/forge-host/main/index.ts'),
       '@midnite/studio-feature-forge-host/renderer': at('../../packages/features/forge-host/renderer/index.ts'),
