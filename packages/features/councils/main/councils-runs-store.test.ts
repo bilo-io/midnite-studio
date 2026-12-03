@@ -43,10 +43,12 @@ describe('createCouncilsRunsStore', () => {
     const secret = 'q3b7m2x9k4v8n1c5z6a0w7e2r4t9y1u3i5o8p0l2k4j6h8g1f3d5';
     setDiskRedactionSecrets([{ name: 'secrets:k', value: secret, kind: 'vault' }]);
     const dir = await tempDir();
-    await createCouncilsRunsStore(dir).save([{ ...makeRun('r1'), prompt: `use ${secret}` }]);
+    const store = createCouncilsRunsStore(dir);
+    await store.save([{ ...makeRun('r1'), prompt: `use ${secret}` }]);
     const onDisk = await readFile(join(dir, 'council-runs.json'), 'utf8');
     expect(onDisk).not.toContain(secret);
     expect(onDisk).toContain('use ');
+    expect((await store.load()).map((r) => r.id)).toEqual(['r1']);
   });
 
   it('round-trips runs through save/load', async () => {

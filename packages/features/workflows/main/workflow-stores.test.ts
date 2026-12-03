@@ -85,10 +85,12 @@ describe('createWorkflowRunsStore', () => {
     setDiskRedactionSecrets([{ name: 'secrets:k', value: secret, kind: 'vault' }]);
     const dir = await mkdtemp(join(tmpdir(), 'mstudio-workflow-runs-'));
     try {
-      await createWorkflowRunsStore(dir).save([{ ...run('r1', 'w1'), workflowName: `deploy ${secret}` }]);
+      const store = createWorkflowRunsStore(dir);
+      await store.save([{ ...run('r1', 'w1'), workflowName: `deploy ${secret}` }]);
       const onDisk = await readFile(join(dir, 'workflow-runs.json'), 'utf8');
       expect(onDisk).not.toContain(secret);
       expect(onDisk).toContain('deploy ');
+      expect((await store.load()).map((r) => r.id)).toEqual(['r1']);
     } finally {
       setDiskRedactionSecrets([]);
       await rm(dir, { recursive: true, force: true });

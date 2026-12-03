@@ -181,9 +181,9 @@ explanatory messages. If a boundary rule fires, the fix is an IPC channel, not a
   (`desktop/src/main/loop-driver.ts`, deciding through the pure `nextAction` in `shared/loop-driver.ts`)
   owns the interval, the stop conditions and the failure re-prompt; a prompt may describe the loop but
   never schedules it, because a renderer timer stops when the window hides. A Check runs the suite the
-  user trusted, through the tests feature's `verify.ts` and `runTestSuite`; a timeout or a missing suite
-  is `unavailable`, never `fail`, and never `pass`. Run ledgers are scrubbed by `redactJsonForDisk` on
-  write and stay out of every `persist()` slice.
+  user trusted, through the tests feature's `verify.ts` and `runTestSuite`; a timeout, a missing suite or an
+  untrusted one is `unavailable`, never `fail`, and never `pass`. Run ledgers live in main-owned files,
+  never in the renderer's persisted store, and are scrubbed by `redactJsonForDisk` on write.
 - **Lane layout runs in main**, inside git-engine. The renderer receives fully laid-out
   `GraphRow` batches — parsing and layout stay off the render thread.
 - **Destructive ops need a confirm dialog showing blast radius** (`rev-list --count` of commits

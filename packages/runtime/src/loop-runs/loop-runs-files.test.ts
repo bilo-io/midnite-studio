@@ -68,6 +68,9 @@ describe('createLoopRunsFiles', () => {
     const onDisk = await readFile(join(dir, 'studio.json'), 'utf8');
     expect(onDisk).not.toContain(secret);
     expect(onDisk).toContain('/loop deploy with');
+    const [loaded] = await files.load();
+    expect(loaded?.id).toBe('r1');
+    expect(loaded?.verdict?.failures[0]?.message).not.toContain(secret);
   });
 
   it('returns an empty list when the app has no file yet', async () => {
