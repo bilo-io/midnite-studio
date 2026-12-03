@@ -158,7 +158,7 @@ export async function auditSkillDirectory(
           await fh.close();
         }
         // Only inspect non-media files for binaries
-        const isMedia = /\.(png|jpe?g|gif|webp|svg|ico|ogg|mp3|wav|mp4|webm|woff2?|ttf|eot|pdf|zip|wasm)$/i.test(fileName);
+        const isMedia = /\.(png|jpe?g|gif|webp|svg|ico|ogg|mp3|wav|mp4|webm|woff2?|ttf|eot)$/i.test(fileName);
         if (!isMedia && isBinaryExecutable(handle)) {
           findings.push({
             kind: 'binary-file',
