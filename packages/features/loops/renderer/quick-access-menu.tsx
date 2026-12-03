@@ -68,7 +68,7 @@ function buildRows(
     {
       mnemonic: 'L',
       label: 'Loops',
-      description: 'The four agent loops and their consoles',
+      description: 'The agent loops and their consoles',
       icon: LuInfinity,
       onSelect: () => host.loopsState().setFabPanelOpen(true),
     },
