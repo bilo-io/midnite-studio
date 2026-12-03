@@ -92,14 +92,27 @@ async function chooseVariant(page, variant) {
   }
 }
 
-/** A launch with a DevTools endpoint, handed to `fn(page)`; always stopped afterwards. */
+/**
+ * A launch with a DevTools endpoint, handed to `fn(page, marks)`; always stopped afterwards.
+ *
+ * The Knowledge link is re-sent every few seconds from the first rendered view until `fn` returns,
+ * not sent once: a link that lands before the renderer has subscribed is dropped without an ack
+ * (`electron-run.mjs`'s seed does the same), and the marks `until` waits for only exist once the
+ * view is open, so the link has to go out DURING the launch.
+ */
 async function withApp({ profile, repo, until }, fn) {
   let devtoolsUrl = null;
+  let nudger = null;
   const run = await launch({
     profile,
     repo,
     extraArgs: ['--remote-debugging-port=0'],
     until: (marks) => devtoolsUrl !== null && until(marks),
+    onMark: (name) => {
+      if (name !== 'first-view-rendered' || nudger) return;
+      sendLink(profile, repo, KNOWLEDGE_LINK);
+      nudger = setInterval(() => sendLink(profile, repo, KNOWLEDGE_LINK), 3_000);
+    },
     onLine: (line) => {
       const m = DEVTOOLS_LINE.exec(line.trim());
       if (m) devtoolsUrl = m[1];
@@ -116,6 +129,7 @@ async function withApp({ profile, repo, until }, fn) {
       await browser.close().catch(() => {});
     }
   } finally {
+    if (nudger) clearInterval(nudger);
     await stop(run.child, profile);
   }
 }
@@ -168,7 +182,6 @@ async function main() {
     for (const variant of variants) {
       process.stderr.write(`\n${variant.id}: storing the preference…\n`);
       await withApp({ profile, repo, until: (m) => m.has('first-view-rendered') }, async (page) => {
-        sendLink(profile, repo, KNOWLEDGE_LINK);
         await chooseVariant(page, variant);
         await sleep(2_000); // let the preference reach the host's settings file
       });
@@ -184,7 +197,6 @@ async function main() {
         let sample = null;
         try {
           await withApp({ profile, repo, until: (m) => wantNames.every((n) => m.has(n)) }, async (_page, marks) => {
-            sendLink(profile, repo, KNOWLEDGE_LINK);
             // The fps window is seconds long; wait for the last mark, not for a guess.
             const deadline = Date.now() + 45_000;
             while (!wantNames.every((n) => marks.has(n)) && Date.now() < deadline) await sleep(500);
