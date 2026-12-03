@@ -55,7 +55,8 @@ product name, `moon run`, `pnpm`, a board number, …) and on a reference to a s
 ship. It runs inside `node scripts/skills/sync-skills.mjs --lint` and the node gate's
 `scripts/skills/sync-template.test.mjs`, so a skill change that forgets the kit fails the gate. The fix is always the same: `--write`, read the
 diff, and add an override for anything that names this repo. Bump `.template-version` when the kit
-changes materially.
+changes materially, by hand: it is only the "kit v1 -> v2" label in the Setup dialog, and the per-file hashes in
+`.midnite/settings.json` decide what an upgrade rewrites, so no lint enforces it.
 
 ## Why these skills, and not the others
 

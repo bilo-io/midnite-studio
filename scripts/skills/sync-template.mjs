@@ -8,6 +8,8 @@
 //   - docs/TRACKER.md likewise, from templates/midnite-overrides/doc-TRACKER.md;
 //   - scripts/skills/** = byte-identical copies of every script the kit's files call, plus everything those
 //     import (tests excluded). The scripts themselves name no repo: see lib/skills-config.mjs.
+// `.template-version` is deliberately NOT checked: the Setup dialog only shows it as a "kit v1 -> v2" label, while the
+// per-file hashes in .midnite/settings.json are what decide upgrade vs. skip. A check would fire on every skill edit.
 // --check also fails on an override that no longer matches (the repo text moved under it), on a kit file
 // nothing generates, on a repo-specific token left in a generic skill, and on a reference to a skill the
 // kit does not ship.
