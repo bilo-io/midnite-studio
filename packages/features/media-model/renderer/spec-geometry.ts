@@ -1,4 +1,4 @@
-import { buildSceneChecked, modelAssetEpoch, sceneStats, semanticIssues, validateRig, type BuildIssue, type MeshPart, type ModelSpec } from '@midnite/studio-shared';
+import { buildSceneChecked, isMeshFilePart, modelAssetEpoch, sceneStats, semanticIssues, validateRig, type BuildIssue, type MeshPart, type ModelSpec } from '@midnite/studio-shared';
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 
 /**
@@ -17,6 +17,28 @@ export type EditorScene = {
 const cache = new WeakMap<ModelSpec, { epoch: number; scene: EditorScene }>();
 
 /**
+ * The pure build, no memo: what the editor draws for a spec. It is the one function both the inline path
+ * (`editorScene`) and the CSG worker (`scene-host.ts`) run, so the two return the same data.
+ */
+export function computeEditorScene(spec: ModelSpec): EditorScene {
+  const built = buildSceneChecked(spec, { operands: true });
+  return {
+    parts: built.parts,
+    issues: [...semanticIssues(spec), ...validateRig(spec), ...built.issues],
+    stats: sceneStats(built.parts.filter((p) => p.role === 'solid')),
+  };
+}
+
+/**
+ * Whether a design is worth a worker round trip: it holds a boolean (the BSP-tree CSG is the one stage
+ * that can hold a thread for seconds). Imported/sculpted mesh parts read the asset registry, which lives
+ * on the main thread only, so a design with one is always built inline.
+ */
+export function needsOffThreadBuild(spec: ModelSpec): boolean {
+  return spec.parts.some((p) => !!p.op) && !spec.parts.some((p) => isMeshFilePart(p));
+}
+
+/**
  * Builds (and memoises per spec object) every mesh of a design, boolean operands included. The memo
  * also keys on the asset registry's epoch, so an imported mesh that finishes loading is drawn.
  */
@@ -24,14 +46,14 @@ export function editorScene(spec: ModelSpec): EditorScene {
   const epoch = modelAssetEpoch();
   const hit = cache.get(spec);
   if (hit && hit.epoch === epoch) return hit.scene;
-  const built = buildSceneChecked(spec, { operands: true });
-  const scene: EditorScene = {
-    parts: built.parts,
-    issues: [...semanticIssues(spec), ...validateRig(spec), ...built.issues],
-    stats: sceneStats(built.parts.filter((p) => p.role === 'solid')),
-  };
+  const scene = computeEditorScene(spec);
   cache.set(spec, { epoch, scene });
   return scene;
+}
+
+/** Seeds the memo, so a scene the worker built is not rebuilt inline by `editorScene` (render jobs, inspector). */
+export function rememberEditorScene(spec: ModelSpec, scene: EditorScene): void {
+  cache.set(spec, { epoch: modelAssetEpoch(), scene });
 }
 
 /** A world-space mesh as a three.js geometry (rendered at identity). */

@@ -41,7 +41,7 @@ import { boundsOf, distanceBetween, formatSize, sizeOf, type CameraView } from '
 import { ShortcutHelp } from './shortcut-help';
 import { DEFAULT_SNAP, GRID_STEPS, stepAlong, type SnapSettings } from '@midnite/studio-frame/viewport3d';
 import { useModelAssetEpoch } from './model-assets';
-import { editorScene } from './spec-geometry';
+import { useEditorScene } from './use-editor-scene';
 import { withDescendants } from './spec-edit';
 import { ViewportWidgets } from './viewport-widgets';
 
@@ -123,8 +123,8 @@ export default function ModelEditor({
   const [sdfPreview, setSdfPreview] = useState<ModelSpec | null>(null);
   useEffect(() => setSdfPreview(null), [spec]);
   const shown = sdfPreview ?? spec;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the epoch is the registry's version, read inside editorScene
-  const scene = useMemo(() => editorScene(shown), [shown, assetEpoch]);
+  // Booleans build in a worker (Phase 99 Theme I); every other design builds inline as before.
+  const { scene } = useEditorScene(shown, assetEpoch);
   const lighting = lightingById(lightingId);
 
   // Sculpt mode (Theme D): the worker's mesh replaces the part in the viewport while it is open.
