@@ -311,7 +311,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // (9 e2e tests), the midnite-menu structure test to `midnite-menu.test.tsx` (1) and titlebar-agents' launcher-tab
 // test to the existing `fab-launchers.test.tsx` (1). fab-loops, browser-pane, graph-themes, workflows and
 // companion-panel were audited and stay: every remaining test needs xterm, real layout, computed CSS or the app shell.
-export const MAX_DECLARED_E2E = 414;
+//
+// Lowered 414 -> 387 for Phase 116 Theme C wave 2: councils navigation (5), notes lifecycle/handoff/scoping (6),
+// reviews PR-detail tabs (9) and files-view (8) moved to Vitest twins (councils-navigation.test.tsx, note-row and
+// notes-modal tests, pr-detail-tabs.bridge.test.tsx, files-view-browse.bridge.test.tsx). ref-sync was audited and stays.
+export const MAX_DECLARED_E2E = 387;
 
 // Visual baselines are capped by `visual-budget.mjs` (100 PNGs / 3 MB), not
 // here. Phase 90 Theme L's `e2e/visual/account-switcher.spec.ts` adds four
