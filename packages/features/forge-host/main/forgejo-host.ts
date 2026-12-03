@@ -176,10 +176,8 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
       if (!api?.waitingJobs || !api.runDetail || !api.collaboratorPermission || !api.registerEphemeralRunner) return null;
       return api as HostDispatchApi;
     },
-    trustedRepos: async () => {
-      await refreshTarget();
-      return (await settingsStore.load()).hostRunner?.trustedRepos ?? [];
-    },
+    prepare: refreshTarget,
+    trustedRepos: async () => (await settingsStore.load()).hostRunner?.trustedRepos ?? [],
     sink: target.sink,
     instanceUrl: () => {
       if (supervisor.status().state !== 'running') return null;

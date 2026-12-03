@@ -143,6 +143,29 @@ describe('createHostDispatcher on Forgejo 15 (no run_id on a job)', () => {
   });
 });
 
+describe('createHostDispatcher prepare (L.6)', () => {
+  it('settles the target before reading the URL, so a ticket never pairs one Mac’s URL with another Mac’s folder', async () => {
+    const order: string[] = [];
+    const { api } = fakeApi([job(2, 11, ['macos-14'])], { 11: push });
+    let remote = false;
+    const d = createHostDispatcher({
+      api: async () => api,
+      trustedRepos: async () => ['bilo/midnite-studio'],
+      sink: memorySink(),
+      prepare: async () => {
+        order.push('prepare');
+        remote = true;
+      },
+      instanceUrl: () => {
+        order.push('url');
+        return remote ? 'https://forge.tailnet.ts.net/' : 'http://127.0.0.1:3330/';
+      },
+    });
+    await d.tick();
+    expect(order).toEqual(['prepare', 'url']);
+  });
+});
+
 describe('createHostDispatcher toolchain findings (L.5)', () => {
   const workflow = [
     'jobs:',

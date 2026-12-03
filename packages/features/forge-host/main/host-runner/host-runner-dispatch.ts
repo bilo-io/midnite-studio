@@ -45,6 +45,8 @@ export type HostDispatcherOptions = {
   sink: HostTicketSink;
   /** The forge URL the host runner dials, or null when there is none to dial. */
   instanceUrl: () => string | null;
+  /** Runs first on each tick, before `instanceUrl` and the sink are read: where the host composes a target from settings (L.6). */
+  prepare?: () => Promise<void>;
   /**
    * The host toolchain (Theme L.5): what it holds now and its PROTO_HOME. Present: each job's `setup-*` steps are
    * read from its workflow at the run's commit and a missing tool becomes a finding. The job is still handed over
@@ -111,6 +113,8 @@ export function createHostDispatcher(options: HostDispatcherOptions): HostDispat
 
   async function once(): Promise<HostDispatchTick> {
     const refused: HostRefusal[] = [];
+    // The URL and the sink must name the same Mac, so the target is settled once, before either is read.
+    await options.prepare?.();
     const url = options.instanceUrl();
     if (url === null || !HOST_TICKET_PATTERNS.url.test(url)) return { dispatched: null, refused };
     const trusted = await options.trustedRepos();

@@ -72,7 +72,7 @@ export function HostRunnerSummary({ host }: { host: ForgeHostHostRunnerStatus })
           <ul className="ml-4 list-disc">
             {host.refusals.map((r) => (
               <li key={`${r.repo}-${r.runId}-${r.job}`}>
-                {r.repo} run {r.runId} · {r.job}: {REASON_LABEL[r.reason] ?? r.reason} ({relativeTime(r.at)})
+                {r.repo} {r.runId > 0 ? `run ${r.runId} · ` : ''}{r.job}: {REASON_LABEL[r.reason] ?? r.reason} ({relativeTime(r.at)})
               </li>
             ))}
           </ul>
