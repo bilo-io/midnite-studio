@@ -33,5 +33,6 @@ export function createForgeHostBridge({ call }: ForgeHostBridgeSlice): ForgeHost
     runs: (req) => call(CHANNELS.forgeHost, { op: 'runs', ...req }),
     downloadArtifacts: (req) => call(CHANNELS.forgeHost, { op: 'downloadArtifacts', ...req }),
     remoteRunnerSetup: (req) => call(CHANNELS.forgeHost, { op: 'remoteRunnerSetup', ...req }),
+    hostRunnerSetup: () => call(CHANNELS.forgeHost, { op: 'hostRunnerSetup' }),
   };
 }

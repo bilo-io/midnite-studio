@@ -195,6 +195,27 @@ describe('forgeHostMain — the local forge (Theme B)', () => {
     expect(remoteRunnerSetup).toHaveBeenCalledWith('me', 'app');
   });
 
+  it('Theme L: the host runner section reaches the status schema-valid, and hostRunnerSetup reaches the port', async () => {
+    const hostRunner = vi.fn(async () => ({
+      installed: false,
+      trustedRepos: ['me/app'],
+      guarantees: [{ id: 'egress', status: 'does-not-hold' as const, note: 'n' }],
+      findings: [],
+      refusals: [{ repo: 'me/app', runId: 1, job: 'gate-native', reason: 'fork-pr', message: 'm', at: '2026-12-03T00:00:00Z' }],
+      recent: [],
+    }));
+    const hostRunnerSetup = vi.fn(async () => ({ ok: true as const, value: { staged: [], steps: [] } }));
+    const call = mount({ forge: forgePort({ hostRunner, hostRunnerSetup }) });
+    const res = await call({ op: 'status' });
+    expect(ForgeHostStatusSchema.parse(res.value).hostRunner?.refusals[0]?.reason).toBe('fork-pr');
+    expect((await call({ op: 'hostRunnerSetup' })).ok).toBe(true);
+    expect(hostRunnerSetup).toHaveBeenCalledTimes(1);
+    // A port without Theme L leaves the section out and answers the op as not available.
+    const bare = mount({ forge: forgePort() });
+    expect(ForgeHostStatusSchema.parse((await bare({ op: 'status' })).value).hostRunner).toBeUndefined();
+    expect((await bare({ op: 'hostRunnerSetup' })).ok).toBe(false);
+  });
+
   it('serves the runtime and forge rows from the port, schema-valid', async () => {
     const call = mount({ forge: forgePort() });
     const res = await call({ op: 'status' });

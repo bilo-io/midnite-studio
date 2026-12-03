@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { homedir, userInfo } from 'node:os';
 
 import { failure, ok, type ForgeHostExposureStatus } from '@midnite/studio-shared';
 import { join } from 'node:path';
@@ -18,6 +19,9 @@ import { createRunnerSupervisor, type RunnerSupervisor } from './runner/runner-s
 import { sandboxChoiceFromSettings } from './runner/runner-sandbox';
 import { createStorageGuard, storageMovingMessage, type StorageGuard } from './storage/storage-guard';
 import { storageOfflineFolders, storageOfflineMessage, storageVolumeOf, storageVolumeOnline } from './storage/storage-volume';
+import { createHostDispatcher, localTicketSink, type HostDispatchApi } from './host-runner/host-runner-dispatch';
+import { HOST_RUNNER_DISPATCH_DIR } from './host-runner/host-runner-account';
+import { createHostRunnerHost } from './host-runner/host-runner-host';
 
 export type ForgejoHostOptions = {
   exec: ContainerExec;
@@ -27,6 +31,8 @@ export type ForgejoHostOptions = {
   home?: string;
   /** Theme J's storage guard; built from `home` when absent (tests pass a fake). */
   storage?: Pick<StorageGuard, 'state' | 'blocked'>;
+  /** How often the host runner's dispatcher looks for waiting macOS jobs while this app's forge runs (Theme L); 15 s. */
+  hostDispatchMs?: number;
   /** How often a running forge on an external volume checks the volume is still there (Theme J.3); 30 s. */
   storageWatchMs?: number;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -89,9 +95,25 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
   let watch: unknown = null;
   /** The forge was stopped because its volume went away: start it again when the volume is back. */
   let stoppedForOffline = false;
+  // Theme L: the host runner's dispatcher runs only while THIS app's forge runs — an adopted forge belongs to the
+  // other app, whose dispatcher it is, and two dispatchers would hand the same job over twice.
+  let dispatchTimer: unknown = null;
+  const scheduleDispatch = (): void => {
+    if (dispatchTimer !== null) return;
+    dispatchTimer = setTimer(() => {
+      dispatchTimer = null;
+      void (async () => {
+        const now = supervisor.status();
+        if (now.state !== 'running' || !now.owned) return;
+        await hostDispatcher.tick();
+        scheduleDispatch();
+      })();
+    }, options.hostDispatchMs ?? 15_000);
+  };
   const onStatus = (status: ForgejoStatus): void => {
     follow(status);
     if (status.state === 'running' && status.owned && watch === null) void armWatch();
+    if (status.state === 'running' && status.owned) scheduleDispatch();
   };
   const settingsStore = forgejoSettingsStore(defaultForgejoSettingsFile(options.home));
   const supervisor = createForgejoSupervisor({
@@ -141,6 +163,26 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     return createForgejoAdminApi(local ? { baseUrl: local.baseUrl, token: token.value, fetch: local.fetch } : { baseUrl: `http://127.0.0.1:${port}/`, token: token.value });
   };
 
+  const hostDispatcher = createHostDispatcher({
+    api: async (): Promise<HostDispatchApi | null> => {
+      const api = await adminApi();
+      if (!api?.waitingJobs || !api.runDetail || !api.collaboratorPermission || !api.registerEphemeralRunner) return null;
+      return api as HostDispatchApi;
+    },
+    trustedRepos: async () => (await settingsStore.load()).hostRunner?.trustedRepos ?? [],
+    sink: localTicketSink(HOST_RUNNER_DISPATCH_DIR),
+    instanceUrl: () => (supervisor.status().state === 'running' ? (supervisor.exposure()?.local?.baseUrl ?? `http://127.0.0.1:${port}/`) : null),
+    ...(options.log ? { log: options.log } : {}),
+  });
+  const hostRunner = createHostRunnerHost({
+    exec: options.exec,
+    gitRoot: async () => (await layout()).root,
+    owner: userInfo().username,
+    ownerHome: options.home ?? homedir(),
+    settings: () => settingsStore.load(),
+    dispatcher: hostDispatcher,
+  });
+
   // Theme J.3: a forge on an external volume is watched while it runs; when the volume goes, the forge is stopped
   // (its data would otherwise be written to a stale mount point), and when it comes back the forge starts again.
   // A forge whose folders are all on the startup disk (every default install) arms no watch.
@@ -179,6 +221,8 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     async quit() {
       if (watch !== null) clearTimer(watch);
       watch = null;
+      if (dispatchTimer !== null) clearTimer(dispatchTimer);
+      dispatchTimer = null;
       stoppedForOffline = false;
       const stopped = await lifecycle.quit().catch(() => false);
       // The forge went down with this app: wait for its runner too (the sync above only queued the stop).
@@ -219,6 +263,8 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
         const created = await api.createUser({ username, email, password });
         return created.ok ? ok({ username, password, signInUrl: supervisor.exposure()?.url ?? '' }) : created;
       },
+      hostRunner: () => hostRunner.status(),
+      hostRunnerSetup: () => hostRunner.setup(),
       async remoteRunnerSetup(owner, repo) {
         const plan = supervisor.exposure();
         if (!plan) return failure('Turn on “Reachable from other machines” first: a runner on another machine needs the exposed URL.');

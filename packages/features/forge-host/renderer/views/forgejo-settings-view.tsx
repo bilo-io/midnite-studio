@@ -7,6 +7,7 @@ import { StorageSettingsSection } from './storage-settings-section';
 import { ExposureSection } from './exposure-views';
 import { LfsLimitsSection } from './lfs-views';
 import { RunnerEgressSection } from './egress-views';
+import { HostRunnerTrustSection } from './host-runner-views';
 
 const readSettings = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.settings();
 
@@ -166,6 +167,12 @@ export function ForgejoSettingsView() {
             />
           ) : null}
         </fieldset>
+        <HostRunnerTrustSection
+          key={JSON.stringify(draft.hostRunner ?? null)}
+          hostRunner={draft.hostRunner}
+          onSave={(hostRunner) => void saveAll({ ...draft, hostRunner })}
+          disabled={saving}
+        />
         </>
       ) : loading && !error ? (
         <p className="text-sm opacity-70">Loading…</p>

@@ -11,7 +11,7 @@ without the one above it. Phase 119, issue #1450.
 |---|---|---|
 | 1. Mirror and backup | A bare `git clone --mirror` of each selected repository, refreshed on a schedule or on push, with the forge metadata (PRs, issues, comments, releases) exported beside it. Readable with any git client. | `git` only |
 | 2. Local forge | A Forgejo forge in a container on `127.0.0.1`, with the mirrors imported into it and the admin account and API token created for you. | A container runtime: Apple `container`, Colima or Docker (the first one found, in that order) |
-| 3. Local CI | `act` runs a repository's GitHub Actions workflows on your machine; a Forgejo Actions runner on the local forge runs them on push. Linux jobs only: a `macos-*` job stays queued. | A container runtime, plus `act` for the first |
+| 3. Local CI | `act` runs a repository's GitHub Actions workflows on your machine; a Forgejo Actions runner on the local forge runs them on push. Linux jobs in containers; `macos-latest`/`macos-14`/`macos-15` jobs from trusted repositories run on the [macOS host runner](#macos-host-runner), which is not a container. | A container runtime, plus `act` for the first |
 
 Colima, Apple `container` and `act` are offered by the setup wizard under **Midnite Git (optional)**
 (Toolchain page). They are flagged `optional` in the setup catalogue, install through the same visible
@@ -106,6 +106,75 @@ What it does **not** give, stated plainly:
   6. `actions/cache` works through the cache server.
   7. A host added for a repo in the allowlist editor is reachable from a job after the runner restarts, and removing it blocks it again.
   8. `downloadArtifacts` fetches a real run's artefacts from Forgejo (the API paths and the redirect).
+
+## macOS host runner
+
+A `runs-on: macos-*` job cannot run in a Linux container, so Theme D left it queued. The host runner
+(Phase 119 Theme L) runs it **directly on this Mac**. That is a different trust model from the
+[runner sandbox](#runner-sandbox), and this section says plainly what holds and what does not. The
+dashboard's **macOS host runner** tile shows the same list.
+
+**What isolates a host job instead of a container:**
+
+- **A separate account.** Jobs run as `midnite-ci`: hidden, not an administrator, in its own group (not
+  `staff`, which can read your home folder), with no password, no login shell and never a GUI session,
+  so it never has a login keychain. It is created with `dscl`, not `sysadminctl`, because `sysadminctl`
+  puts every new account in `staff`. Its home (`/private/var/midnite-ci`) is root-owned and read-only to it.
+- **A fresh home per job.** Each job gets a new `HOME`, `TMPDIR` and workdir under
+  `/private/var/midnite-ci/jobs`, deleted after the job.
+- **A root supervisor that cleans up.** A LaunchDaemon (`io.bilo.midnite-git.host-runner`) runs each job
+  through `forgejo-runner one-job` as the account (`sudo -u`, scrubbed environment). After every job,
+  and on timeout, it kills **every process the account owns**, not just the job's process tree:
+  Playwright starts its browsers detached and Electron's helpers re-parent to launchd, so a tree walk
+  misses exactly the leftovers that matter. It also boots out the account's launchd domain and crontab,
+  deletes the account's files in `/tmp`, `/var/tmp` and `/Users/Shared`, and empties its `/var/folders` cache.
+- **Trusted repositories only.** A job runs only for a repository listed under **Settings ▸ Midnite Git ▸
+  macOS host runner**, and only when the person who triggered it has write access. A pull request from
+  a fork never runs here, **even after a maintainer approves it** on the forge; a run the forge has not
+  approved yet waits. Anything the forge does not say (who triggered it, whether it is a fork) refuses
+  the job. Refused jobs are listed on the dashboard.
+- **No long-lived runner credential on the Mac.** For each approved job the app registers an *ephemeral*
+  runner on that one repository and hands the supervisor a ticket with its credential and the job's
+  handle (`one-job --handle`), so the runner takes that job and no other. The forge deletes an ephemeral
+  runner after its one job. The admin token stays with the app.
+- **Caps.** One job at a time (more would need one account per slot, since the clean-up kills the whole
+  account). A wall-clock limit (60 minutes by default, set under the same settings), a CPU-time limit per
+  process (`ulimit -t`), a process-count limit (`ulimit -u`) and `taskpolicy -c utility`, so a job yields
+  to you. macOS has no cgroups: there is **no per-job memory or core cap**.
+- **A read-only toolchain.** Tools come from a root-owned `proto` home (and Homebrew), with node linked
+  into a GitHub-style tool cache so `actions/setup-node` finds it. A job cannot install into it. A
+  `setup-*` action asking for a version that is not installed is a compatibility finding, with the
+  admin command that installs it.
+
+**What does not hold, unlike the sandbox:**
+
+- **No network isolation.** A host job has this Mac's whole network, LAN included. There is no proxy
+  and no allowlist.
+- **No filesystem isolation beyond file permissions.** A host job reads whatever any account can:
+  `/Applications`, `/opt/homebrew`, world-readable files. Your files are closed to it only while your
+  home folder grants nothing to other accounts (`chmod o-rwx "$HOME"`) and no external volume has
+  **Ignore ownership on this volume** on. The dashboard checks both.
+- **No VM boundary.** A local privilege escalation in macOS reaches the whole Mac.
+
+**Setting it up.** Press **Generate setup steps** on the tile. The app writes the supervisor script and
+the LaunchDaemon to `~/Midnite/Git/host-runner/staging/` for you to read, and lists the steps:
+`brew install forgejo-runner` (the project publishes no macOS binaries; 12.8 or newer is needed for
+`one-job --handle`), the `dscl` commands for the account, the toolchain, then `sudo install` of the
+staged files (root-owned, so later edits to the staging copy change nothing) and `launchctl bootstrap`.
+**The app runs none of these.** Every `sudo` step is yours to run. An uninstall list removes all of it.
+
+**Another Mac** (a Mac mini, through [reachability](#threat-model-as-built)): the supervisor and steps
+are the same; the URL the runner dials rides on each ticket. The app can hand tickets to another
+Mac's dispatch folder over SSH (`sshTicketSink`), but no setting chooses that yet.
+
+- **The live checks are owed by hand:**
+  1. This repo's `gate-native` and one `e2e` shard run green on the host runner from a push to the local forge.
+  2. A fork pull request's macOS job is refused and listed on the dashboard (the decision path is unit-tested).
+  3. Forgejo 15.0.12 answers the endpoints the dispatcher uses (`POST /repos/{owner}/{repo}/actions/runners`
+     with `ephemeral`, the repo jobs listing with `handle`, `actions/runs/{id}`); they were checked against
+     Forgejo 17's API description.
+  4. A timed-out job leaves no `midnite-ci` process, no job folder and nothing in its `/var/folders` cache.
+  5. LAN mode: `forgejo-runner` trusts the local CA when the forge serves HTTPS.
 
 ## The supply-chain floor
 

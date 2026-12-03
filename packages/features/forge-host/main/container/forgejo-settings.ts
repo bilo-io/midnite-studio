@@ -37,8 +37,12 @@ export function forgejoSettingsStore(file: string): ForgejoSettingsStore {
       if (merged.success) return merged.data;
       // A bad egress entry (a hand edit, or a validator tightened since it was saved) drops the per-repo hosts, not
       // the whole file: falling back to the defaults would switch the runner sandbox off without a word.
-      const withoutEgress = ForgeHostSettingsSchema.safeParse({ ...FORGEJO_SETTINGS_DEFAULTS, ...(raw as object), runnerEgress: undefined });
-      return withoutEgress.success ? withoutEgress.data : { ...FORGEJO_SETTINGS_DEFAULTS };
+      // The same for a bad host-runner entry (Theme L): it drops the trusted list (no host jobs), never the rest.
+      for (const drop of [{ runnerEgress: undefined }, { hostRunner: undefined }, { runnerEgress: undefined, hostRunner: undefined }]) {
+        const without = ForgeHostSettingsSchema.safeParse({ ...FORGEJO_SETTINGS_DEFAULTS, ...(raw as object), ...drop });
+        if (without.success) return without.data;
+      }
+      return { ...FORGEJO_SETTINGS_DEFAULTS };
     },
     async save(settings) {
       const valid = ForgeHostSettingsSchema.parse(settings);
