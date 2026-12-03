@@ -12,6 +12,10 @@ import { installMockBridge, type MockFixtures } from '../test-support/mock-bridg
  * classes; only a real browser can say whether the stylesheet then paints them,
  * because every one of these rules resolves `--lane-h/s/l` at computed-style
  * time and jsdom loads no stylesheet at all.
+ *
+ * Phase 116 Theme C, wave 2b: the branch halo and the three deselect tests (close button, Escape,
+ * Escape with nothing selected) moved to `src/features/graph/graph-selection.bridge.test.tsx` —
+ * attributes and roles only. The two tests left read `getComputedStyle`.
  */
 const AUTHORS = [
   { name: 'Ada Lovelace', email: 'ada@example.com' },
@@ -213,69 +217,5 @@ test.describe('commit selection colour', () => {
     );
     expect(new Set(colors).size).toBe(1);
     expect(colors[0]).toBe(tinted);
-  });
-
-  test('haloes every row on the branch, and only that branch', async ({ page }) => {
-    await openGraph(page);
-
-    await expect(page.locator('[data-graph-glow]')).toHaveCount(0);
-
-    // Row 1 sits on lane 1, and so does row 2.
-    await rowFor(page, 'feat(graph): resizable columns').click();
-
-    const onLane = rowFor(page, 'fix(graph): lane recycling off by one');
-    await expect(onLane.locator('[data-graph-glow] circle')).toHaveCount(1);
-    await expect(onLane.locator('[data-graph-rail]')).toHaveClass(/graph-rail-glow/);
-
-    // The initial commit is lane 0 alone: no lane-1 edge passes through it, so
-    // its halo group is empty and its rail stays quiet.
-    const offLane = rowFor(page, 'initial commit');
-    await expect(offLane.locator('[data-graph-glow] circle')).toHaveCount(0);
-    await expect(offLane.locator('[data-graph-glow] line, [data-graph-glow] path')).toHaveCount(0);
-    await expect(offLane.locator('[data-graph-rail]')).not.toHaveClass(/graph-rail-glow/);
-
-    // Selecting across to lane 0 moves the whole halo with it.
-    await rowFor(page, 'initial commit').click();
-    await expect(offLane.locator('[data-graph-glow] circle')).toHaveCount(1);
-    await expect(onLane.locator('[data-graph-glow] circle')).toHaveCount(0);
-  });
-});
-
-test.describe('deselecting a commit', () => {
-  test('the close button clears the selection and hides the detail panel', async ({ page }) => {
-    await openGraph(page);
-
-    const row = rowFor(page, 'feat(graph): resizable columns');
-    await row.click();
-    await expect(row).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Close' }).click();
-
-    await expect(row).toHaveAttribute('aria-selected', 'false');
-    await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0);
-  });
-
-  test('Escape clears the selection the same way', async ({ page }) => {
-    await openGraph(page);
-
-    const row = rowFor(page, 'feat(graph): resizable columns');
-    await row.click();
-    await expect(row).toHaveAttribute('aria-selected', 'true');
-
-    await page.keyboard.press('Escape');
-
-    await expect(row).toHaveAttribute('aria-selected', 'false');
-    await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(0);
-  });
-
-  test('Escape is a no-op with nothing selected', async ({ page }) => {
-    await openGraph(page);
-
-    // Nothing to assert changes — this is a smoke test that the listener
-    // does not throw or otherwise break the graph when there is no
-    // `graphSelection` to clear.
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
   });
 });
