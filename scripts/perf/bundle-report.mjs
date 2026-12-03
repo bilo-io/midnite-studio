@@ -25,6 +25,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { checkKnowledgeChunks, knowledgeChunks } from './knowledge-chunks.mjs';
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
 const DIST = join(REPO_ROOT, 'packages', 'app', 'dist');
@@ -118,6 +120,18 @@ if (typeof budgets.entryKb === 'number' && report.entry.kb > budgets.entryKb) {
 }
 if (typeof budgets.totalJsKb === 'number' && report.totalJsKb > budgets.totalJsKb) {
   breaches.push(`total JS ${report.totalJsKb} KB > ${budgets.totalJsKb} KB`);
+}
+
+if (budgets.knowledgeChunkKb !== undefined) {
+  const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
+  const byFile = new Map(files.map((f) => [f.file, f.bytes]));
+  const measured = knowledgeChunks(manifest).map((c) => ({ name: c.name, kb: kb(byFile.get(c.file) ?? 0) }));
+  const result = checkKnowledgeChunks(measured, budgets.knowledgeChunkKb);
+  breaches.push(...result.breaches);
+  for (const name of result.stale) console.warn(`stale knowledgeChunkKb budget: ${name} has no chunk`);
+  if (!asJson) console.log(`  knowledge chunks  ${measured.map((m) => `${m.name} ${m.kb}`).join(' · ')} KB`);
+} else {
+  breaches.push('budgets.json has no knowledgeChunkKb section');
 }
 
 if (breaches.length > 0) {
