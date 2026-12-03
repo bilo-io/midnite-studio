@@ -14,6 +14,11 @@ import { settle } from './shots-helper';
  * live, which side the list docks to, and what order the rows are in. What a
  * browser genuinely cannot reach is noted at the bottom of the phase doc rather
  * than faked here: a real relaunch, and `ps` proving no shell outlived it.
+ *
+ * Phase 116 Theme C, wave 2b: audited test by test. The one test that moved was the "sidebar gap"
+ * check, whose only assertion (three restored sessions list as three rows) is
+ * `terminal-session-list.test.tsx`'s "renders one row per session". Every other test needs xterm
+ * (the pane mounts, pty traffic, key handling), real layout or animation, or computed CSS.
  */
 
 const session = (id: string, over: Record<string, unknown> = {}) => ({
@@ -1416,24 +1421,5 @@ test.describe('phase 21 screenshots', () => {
     await page.getByRole('dialog', { name: 'End this session?' }).getByRole('button', { name: 'End session' }).click();
     await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(1);
     await expect(alert).not.toBeVisible();
-  });
-});
-
-/**
- * Ad hoc: the session list used to open with `py-1`, stacking a 4px top pad
- * on top of `TerminalHeader`'s own `py-1` + `border-b` and leaving a visible
- * gap between the header's rule and the first row that no other edge of the
- * list had. Fixed to `pb-1` only (`terminal-session-list.tsx`).
- *
- * The bug no longer exists in source, so "before" is reproduced by measuring
- * the list's own (correct) bottom padding and applying that same value as an
- * inline top pad — an exact stand-in for the old `py-1`, without touching
- * source or a second build.
- */
-test.describe('adhoc: terminal sidebar gap', () => {
-  test('the session list sits flush under the header, not gapped', async ({ page }) => {
-    await open(page, { terminalSessions: RESTORED });
-    await toggleTerminal(page);
-    await expect(rows(page)).toHaveCount(3);
   });
 });
