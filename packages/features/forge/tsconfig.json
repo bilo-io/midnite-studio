@@ -15,6 +15,7 @@
     "types": ["vite/client"],
     "paths": {
       // Source, not dist — the resolution the composing app uses.
+      "@midnite/studio-shared/ipc/channels": ["../../shared/src/ipc/channels.ts"],
       "@midnite/studio-shared": ["../../shared/src/index.ts"],
       // The main half's import, for any tool that reads this (nearest)
       // tsconfig's paths — esbuild does, when desktop's bundle inlines
@@ -24,6 +25,6 @@
       "@midnite/forge-github-core": ["../../forge-github-core/src/index.ts"]
     }
   },
-  "include": ["renderer/**/*", "manifest.ts", "manifest.test.ts", "vitest.config.ts"],
+  "include": ["renderer/**/*", "manifest.ts", "manifest.test.ts", "bridge.ts", "bridge.test.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

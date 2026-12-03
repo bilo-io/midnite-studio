@@ -17,6 +17,7 @@ dependsOn:
   - 'feature-report'
   - 'git-engine'
   - 'feature-forge-host'
+  - 'feature-forge'
 
 tasks:
   # Build, then open the app in a stock Electron (no bundle stub, so the Dock reads "Electron").
@@ -52,6 +53,11 @@ tasks:
       - '/packages/features/forge-host/renderer/**/*'
       - '/packages/features/forge-host/manifest.ts'
       - '/packages/features/forge-host/bridge.ts'
+      - '/packages/features/forge/renderer/**/*'
+      - '/packages/features/forge/main/**/*'
+      - '/packages/features/forge/manifest.ts'
+      - '/packages/features/forge/bridge.ts'
+      - '/packages/forge-github-core/src/**/*'
       - '/packages/git-engine/src/**/*'
       - '/packages/modules/coder/main/system-git.ts'
     outputs:
@@ -76,6 +82,11 @@ tasks:
       - '/packages/features/forge-host/renderer/**/*'
       - '/packages/features/forge-host/manifest.ts'
       - '/packages/features/forge-host/bridge.ts'
+      - '/packages/features/forge/renderer/**/*'
+      - '/packages/features/forge/main/**/*'
+      - '/packages/features/forge/manifest.ts'
+      - '/packages/features/forge/bridge.ts'
+      - '/packages/forge-github-core/src/**/*'
       - '/packages/git-engine/src/**/*'
 
   test:
@@ -95,4 +106,9 @@ tasks:
       - '/packages/features/forge-host/renderer/**/*'
       - '/packages/features/forge-host/manifest.ts'
       - '/packages/features/forge-host/bridge.ts'
+      - '/packages/features/forge/renderer/**/*'
+      - '/packages/features/forge/main/**/*'
+      - '/packages/features/forge/manifest.ts'
+      - '/packages/features/forge/bridge.ts'
+      - '/packages/forge-github-core/src/**/*'
       - '/packages/git-engine/src/**/*'

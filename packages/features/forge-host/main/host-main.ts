@@ -16,6 +16,7 @@ import {
   type ForgeHostExposureStatus,
   type ForgeHostParsedUrl,
   type ForgeHostRemoteRunnerSetup,
+  type ForgeHostRun,
   type ForgeHostPicker,
   type ForgeHostRequest,
   type ForgeHostRunnersStatus,
@@ -49,6 +50,9 @@ export type MirrorCandidates = { open?: readonly MirrorConfigRepo[]; reachable?:
 export type ForgeHostRunnersPort = {
   row(): Promise<ForgeHostRunnersStatus>;
   remove(id: number): Promise<GitOpResult>;
+  /** Theme E: a repo's recent runs, and a run's artefacts downloaded into quarantine. Optional so a fake may omit them. */
+  runs?(owner: string, repo: string): Promise<GitOpResult<ForgeHostRun[]>>;
+  downloadArtifacts?(owner: string, repo: string, runId: number): Promise<GitOpResult<{ dir: string; manifest: { files: readonly unknown[] }; skippedExpired: number }>>;
 };
 
 /**
@@ -437,6 +441,13 @@ async function saveSelection(services: ForgeHostServices, req: Extract<ForgeHost
   return { selected: saved.repos.length };
 }
 
+/** The supervisor's result carries the whole manifest; the wire gets the folder and a count. */
+async function downloadArtifactsOp(services: ForgeHostServices, owner: string, repo: string, runId: number): Promise<Result> {
+  if (!services.runners?.downloadArtifacts) return fail('Runners are not set up in this build.');
+  const r = await services.runners.downloadArtifacts(owner, repo, runId);
+  return r.ok ? ok({ dir: r.value.dir, files: r.value.manifest.files.length, skippedExpired: r.value.skippedExpired }) : r;
+}
+
 async function dispatch(services: ForgeHostServices, ctx: FeatureMainContext, req: ForgeHostRequest): Promise<Result> {
   switch (req.op) {
     case 'status':
@@ -481,6 +492,10 @@ async function dispatch(services: ForgeHostServices, ctx: FeatureMainContext, re
       return replayMetadataOp(services, req);
     case 'createForgeUser':
       return services.forge?.createUser ? services.forge.createUser(req.username, req.email) : noForge();
+    case 'runs':
+      return services.runners?.runs ? services.runners.runs(req.owner, req.repo) : fail('Runners are not set up in this build.');
+    case 'downloadArtifacts':
+      return downloadArtifactsOp(services, req.owner, req.repo, req.runId);
     case 'remoteRunnerSetup':
       return services.forge?.remoteRunnerSetup ? services.forge.remoteRunnerSetup(req.owner, req.repo) : noForge();
   }

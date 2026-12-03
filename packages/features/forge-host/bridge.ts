@@ -30,6 +30,8 @@ export function createForgeHostBridge({ call }: ForgeHostBridgeSlice): ForgeHost
     restoreMirror: (req) => call(CHANNELS.forgeHost, { op: 'restoreMirror', ...req }),
     replayMetadata: (req) => call(CHANNELS.forgeHost, { op: 'replayMetadata', ...req }),
     createForgeUser: (req) => call(CHANNELS.forgeHost, { op: 'createForgeUser', ...req }),
+    runs: (req) => call(CHANNELS.forgeHost, { op: 'runs', ...req }),
+    downloadArtifacts: (req) => call(CHANNELS.forgeHost, { op: 'downloadArtifacts', ...req }),
     remoteRunnerSetup: (req) => call(CHANNELS.forgeHost, { op: 'remoteRunnerSetup', ...req }),
   };
 }

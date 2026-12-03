@@ -528,6 +528,15 @@ export const ForgeHostRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('createForgeUser'), username: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,38}$/), email: z.string().email().max(254) }),
   /** A one-repo runner registration token and the commands to register a runner on another machine (Theme K.6). */
   z.object({ op: z.literal('remoteRunnerSetup'), owner: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/), repo: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/) }),
+  /** A repo's recent runs on the local forge (Theme E's runs view). */
+  z.object({ op: z.literal('runs'), owner: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/), repo: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/) }),
+  /** Download a run's artefacts, quarantined, into `~/Midnite/Git/artifacts/<run>/` (Theme E). */
+  z.object({
+    op: z.literal('downloadArtifacts'),
+    owner: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/),
+    repo: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/),
+    runId: z.number().int().nonnegative(),
+  }),
   /** Re-create a mirror's issues and comments on a new remote through its forge adapter (Theme G); the losses come back in the report. */
   z.object({ op: z.literal('replayMetadata'), key: z.string().min(1).max(700), targetUrl: z.string().min(1).max(2048) }),
 ]);
@@ -537,6 +546,11 @@ export type ForgeHostRequest = z.infer<typeof ForgeHostRequestSchema>;
 export type ForgeHostCreatedUser = { username: string; password: string; signInUrl: string };
 /** `remoteRunnerSetup`'s answer: lines to run on the other machine. The token is single-repo and shown once. */
 export type ForgeHostRemoteRunnerSetup = { instance: string; steps: string[] };
+
+/** One run on the local forge, as the runs view lists it. */
+export type ForgeHostRun = { id: number; name: string; status: string; sha: string; branch: string | null; url: string | null };
+/** `downloadArtifacts`' answer: the quarantined folder and how many files landed in it. */
+export type ForgeHostArtifactsResult = { dir: string; files: number; skippedExpired: number };
 
 /** One shape, not a union (`GitOpResult<T>` distributes over a union): a row, or why there is none. */
 export type ForgeHostParsedUrl = { row: ForgeHostPickerRow | null; reason: string | null };

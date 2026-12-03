@@ -9,10 +9,13 @@ import { describe, expect, it } from 'vitest';
 import { forgeHostMain, readMirrorLease, sharedMirrorFiles, type ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 import { CHANNELS } from '@midnite/studio-shared';
 
-import { mirrorsFile, registerGitHost } from './host';
+import { forgeMain } from '@midnite/studio-feature-forge/main';
+import { saveMirrorConfig, MirrorConfigSchema } from '@midnite/studio-feature-forge-host/main';
+
+import { mirrorRemotes, mirrorsFile, registerGitHost } from './host';
 
 describe('registerGitHost', () => {
-  it('mounts forge-host: the registered channels equal the feature channels, each once', () => {
+  it('mounts forge-host and the forge feature: the registered channels equal both features’ channels, each once', () => {
     const handlers = new Map<string, number>();
     registerGitHost({
       ipcMain: { handle: (c) => void handlers.set(c, (handlers.get(c) ?? 0) + 1), on: () => undefined },
@@ -23,7 +26,7 @@ describe('registerGitHost', () => {
       runtimeDirectory: '/tmp/git-host-test/runtime',
       warn: () => undefined,
     });
-    expect([...handlers.keys()].sort()).toEqual([...forgeHostMain.channels].sort());
+    expect([...handlers.keys()].sort()).toEqual([...new Set([...forgeHostMain.channels, ...forgeMain.channels])].sort());
     for (const n of handlers.values()) expect(n).toBe(1);
   });
 
@@ -90,6 +93,21 @@ describe('registerGitHost', () => {
       host.stop();
       await new Promise((r) => setTimeout(r, 20)); // allow-timeout: the release is fire-and-forget on quit
       expect(await readMirrorLease(files.lockFile)).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('mirrorRemotes', () => {
+  it('resolves a mirror key to its origin and anything else to null', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'git-remotes-'));
+    try {
+      const configFile = join(dir, 'mirrors.json');
+      await saveMirrorConfig(configFile, MirrorConfigSchema.parse({ repos: [{ host: 'github.com', owner: 'me', repo: 'app', url: 'https://github.com/me/app.git' }] }));
+      const remotes = await mirrorRemotes(configFile)('github.com/me/app');
+      expect(remotes).toMatchObject([{ name: 'origin', fetchUrl: 'https://github.com/me/app.git', forge: { kind: 'github', owner: 'me', repo: 'app' } }]);
+      expect(await mirrorRemotes(configFile)('github.com/me/other')).toBeNull();
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

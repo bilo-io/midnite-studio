@@ -457,6 +457,9 @@ importers:
       '@bilo-io/ui':
         specifier: 0.2.0
         version: 0.2.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@midnite/studio-feature-forge':
+        specifier: workspace:*
+        version: link:../../packages/features/forge
       '@midnite/studio-feature-forge-host':
         specifier: workspace:*
         version: link:../../packages/features/forge-host

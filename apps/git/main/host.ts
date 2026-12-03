@@ -6,12 +6,16 @@ import {
   createMirrorHost,
   createSharedMirrorHost,
   forgeHostMain,
+  loadMirrorConfig,
+  mirrorKey,
   ghMirrorCandidates,
   nodeExecPort,
   sharedMirrorFiles,
   type ForgejoHost,
   type SharedMirrorHost,
 } from '@midnite/studio-feature-forge-host/main';
+import { forgeMain, type RepoRemotesResolver } from '@midnite/studio-feature-forge/main';
+import { parseRemoteUrl } from '@midnite/studio-git-engine';
 import { createIpcContext, type IpcContextElectron } from '@midnite/studio-runtime';
 
 export type GitHostElectron = IpcContextElectron & {
@@ -46,6 +50,10 @@ export function registerGitHost(el: GitHostElectron, forge?: ForgejoHost): GitMi
   const adopted = adoptLegacyMirrorConfig(configFile, mirrorsFile(el.userData)).catch((e: unknown) =>
     el.warn(`mirrors.json adopt: ${e instanceof Error ? e.message : String(e)}`),
   );
+  // The forge feature's Reviews and Actions (Theme C): a mirror's key (`host/owner/repo`) is its repoId, and its
+  // remotes are the one URL `mirrors.json` holds for it. GitHub reads go through `gh`; accounts for the other forges
+  // stay in Studio's vault, which this app does not read, so those kinds answer as signed out.
+  forgeMain.register(createIpcContext(el), { remotes: mirrorRemotes(configFile), syncGhAuthSwitch: () => false });
   const drill = createDrillHost({ configFile, home: el.home, warn: el.warn });
   const mirrors = createMirrorHost({ configFile, home: el.home, warn: el.warn, drill, resolve: async () => null });
   const shared = createSharedMirrorHost({ host: mirrors, configFile, lockFile, owner: 'git', warn: el.warn });
@@ -70,5 +78,15 @@ export function registerGitHost(el: GitHostElectron, forge?: ForgejoHost): GitMi
     stop: shared.stop,
     holding: shared.holding,
     poll: shared.poll,
+  };
+}
+
+/** The forge feature's remotes port over `mirrors.json`: a mirror's key resolves to its origin, nothing else does. */
+export function mirrorRemotes(configFile: string): RepoRemotesResolver {
+  return async (repoId) => {
+    const config = await loadMirrorConfig(configFile);
+    const repo = config.repos.find((r) => mirrorKey(r) === repoId);
+    if (!repo) return null;
+    return [{ name: 'origin', fetchUrl: repo.url, pushUrl: repo.url, forge: parseRemoteUrl(repo.url) }];
   };
 }

@@ -5,6 +5,7 @@ import { createSuiteMonitorSegment } from '@midnite/studio-feature-monitor/rende
 import { ReportIssueHost } from '@midnite/studio-feature-report/renderer';
 import { createFrameChrome, FrameChromeProvider, ModuleViewRouter, SuiteAppShell, type ModulePane } from '@midnite/studio-frame';
 
+import { GitForgePane } from './git-forge';
 import { GIT_APP } from './git-manifest';
 import { GIT_HOST_NAV } from './host-nav';
 
@@ -16,6 +17,7 @@ const MONITOR_SEGMENT = createSuiteMonitorSegment({ hosted: new Set() });
 /** Each nav group's pane, by group id — the view router's table. */
 export const GIT_PANES: Readonly<Record<string, ModulePane>> = {
   git: ForgeHostPane,
+  forge: GitForgePane,
 };
 
 /**

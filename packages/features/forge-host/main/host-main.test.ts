@@ -69,6 +69,19 @@ describe('forgeHostMain', () => {
     expect(await call({ op: 'removeRunner', id: -1 })).toMatchObject({ ok: false });
   });
 
+  it('lists runs and downloads artefacts through the runner port, putting a count on the wire, not the manifest', async () => {
+    const runs = vi.fn(async () => ({ ok: true as const, value: [{ id: 9, name: 'ci', status: 'success', sha: 'abc', branch: null, url: null }] }));
+    const downloadArtifacts = vi.fn(async () => ({ ok: true as const, value: { dir: '/a/9', manifest: { files: [{}, {}] }, skippedExpired: 1 } }));
+    const call = mount({ runners: { row: async () => ({ state: 'stopped' }), remove: async () => ({ ok: true as const, value: undefined }), runs, downloadArtifacts } });
+    expect(await call({ op: 'runs', owner: 'me', repo: 'app' })).toMatchObject({ ok: true, value: [{ id: 9 }] });
+    expect(runs).toHaveBeenCalledWith('me', 'app');
+    expect(await call({ op: 'downloadArtifacts', owner: 'me', repo: 'app', runId: 9 })).toEqual({ ok: true, value: { dir: '/a/9', files: 2, skippedExpired: 1 } });
+    expect(downloadArtifacts).toHaveBeenCalledWith('me', 'app', 9);
+    // A path-like owner never reaches the port.
+    expect(await call({ op: 'runs', owner: '../x', repo: 'app' })).toMatchObject({ ok: false });
+    expect(await mount()({ op: 'runs', owner: 'me', repo: 'app' })).toMatchObject({ ok: false });
+  });
+
   it('answers removeRunner with an error when no runner port is wired', async () => {
     expect(await mount()({ op: 'removeRunner', id: 1 })).toMatchObject({ ok: false });
   });
