@@ -20,6 +20,10 @@ import { clickRailLink, installMockBridge, type MockFixtures } from '../test-sup
  * app can show is that a real pointer gesture reaches that reducer and the
  * write it fires at all, the way `ref-drag.spec.ts` proves for the graph's
  * own drag.
+ *
+ * Phase 116 Theme C, wave 2b: the card-detail Back history and both Play skill-picker tests moved to
+ * `src/compose/tasks/kanban-board.bridge.test.tsx`. Every test left needs a real pointer drag, the
+ * computed conic-gradient, or xterm (`.xterm-screen`).
  */
 
 const MAIN = '/tmp/midnite-studio';
@@ -542,87 +546,5 @@ test.describe('revealing a card session in the terminal', () => {
     // Scoped to the panel itself — see the sibling test's note above.
     await expect(page.locator('[data-terminal-panel]')).toBeVisible();
     await expect(page.locator('[data-terminal-panel] .xterm-screen')).toHaveCount(1);
-  });
-});
-
-/**
- * The card-detail pane's `panel-stack` instance (Phase 50 Theme D) — opening
- * a second card pushes a history entry rather than just swapping content, so
- * Back returns to the first card without leaving the board.
- */
-test.describe('card-detail panel history (Theme D)', () => {
-  test('opening a second card, then Back, returns to the first', async ({ page }) => {
-    await openBoard(page, base);
-
-    // `.last()` throughout: `panel-stack` briefly mounts both the outgoing
-    // and incoming pane during its slide transition, and both carry this
-    // same `data-testid` — the incoming (current) one is always the later
-    // sibling (`panel-stack.tsx`'s own render order).
-    await page.getByText('Wire the write path').click();
-    await expect(page.getByTestId('card-detail').last()).toBeVisible();
-    await expect(page.getByTestId('card-detail').last()).toContainText('Wire the write path');
-
-    await page.getByText('A card nobody touches').click();
-    await expect(page.getByTestId('card-detail').last()).toContainText('A card nobody touches');
-
-    await page.getByTestId('board-view').getByRole('button', { name: 'Back' }).click();
-    await expect(page.getByTestId('card-detail').last()).toContainText('Wire the write path');
-  });
-});
-
-/**
- * The card's Play button against the real assembled app rather than the
- * isolated `use-card-play.test.tsx` hook: typing into the detail pane's skill
- * combobox and pressing the card's own Play is a multi-view flow (detail
- * pane → board card → terminal panel), and only the assembled app shows the
- * typed text arriving in the pty's initial input intact.
- */
-test.describe('Play button — the card skill picker', () => {
-  test('free text typed into the skill combobox is what Play sends, verbatim, with no menu', async ({
-    page,
-  }) => {
-    await openBoard(page, base);
-
-    await page.getByText('Wire the write path').click();
-    const picker = page.getByTestId('card-detail').last().getByRole('combobox', { name: 'Skill' });
-    // Prepopulated for an ad hoc card nobody has chosen a skill for.
-    await expect(picker).toHaveValue('/midnite-build-adhoc');
-    await picker.fill('/midnite-build 98 D');
-    await picker.press('Enter');
-
-    const card = page
-      .getByText('Wire the write path')
-      .first()
-      .locator('xpath=ancestor::*[@data-card-id]');
-    await card.getByTestId('card-play-agent').click();
-
-    expect(await page.getByRole('menu').count()).toBe(0);
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(1);
-    const create = (await ptyCalls(page)).creates[0]!;
-    expect(create.initialInput).toContain("'/midnite-build 98 D https://github.com/bilo-io/midnite-studio/issues/42'");
-    expect(create.initialInput).not.toContain('Wire the write path');
-
-    // And the terminal panel opened on it — `revealSession`'s own job.
-    await expect(page.locator('[data-terminal-panel]')).toBeVisible();
-  });
-
-  test('a card with a skill already set in the detail pane: Play never shows a menu', async ({ page }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem(
-        'midnite-studio.ui',
-        JSON.stringify({ state: { cardSkillByTask: { 'PVT_1:PVTI_2': 'brainstorm' } }, version: 20 }),
-      );
-    });
-    await openBoard(page, base);
-
-    const otherCard = page
-      .getByText('A card nobody touches')
-      .locator('xpath=ancestor::*[@data-card-id]');
-    await otherCard.getByTestId('card-play-agent').click();
-
-    expect(await page.getByRole('menu').count()).toBe(0);
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(1);
-    const create = (await ptyCalls(page)).creates[0]!;
-    expect(create.initialInput).toContain('/midnite-plan https://github.com/bilo-io/midnite-studio/issues/43');
   });
 });
