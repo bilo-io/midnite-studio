@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { forgeHostMain, readMirrorLease, sharedMirrorFiles, type ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 import { CHANNELS } from '@midnite/studio-shared';
@@ -12,7 +12,7 @@ import { CHANNELS } from '@midnite/studio-shared';
 import { forgeMain } from '@midnite/studio-feature-forge/main';
 import { saveMirrorConfig, MirrorConfigSchema } from '@midnite/studio-feature-forge-host/main';
 
-import { mirrorRemotes, mirrorsFile, preferLocalForgeAccount, registerGitHost } from './host';
+import { mirrorRemotes, mirrorsFile, preferLocalForgeAccount, registerGitHost, reloadAccountsOnForgeStart } from './host';
 
 describe('registerGitHost', () => {
   it('mounts forge-host and the forge feature: the registered channels equal both features’ channels, each once', () => {
@@ -125,6 +125,7 @@ describe('mirrorRemotes with the local forge', () => {
           repos: [
             { host: 'github.com', owner: 'me', repo: 'app', url: 'https://github.com/me/app.git' },
             { host: '127.0.0.1', owner: 'me', repo: 'local', url: 'http://127.0.0.1:3939/me/local.git' },
+            { host: 'codeberg.org', owner: 'me', repo: 'cb', url: 'https://codeberg.org/me/cb.git' },
           ],
         }),
       );
@@ -136,6 +137,8 @@ describe('mirrorRemotes with the local forge', () => {
       ]);
       // A mirror of the local forge itself is not offered a copy of itself.
       expect(await resolve('127.0.0.1/me/local')).toHaveLength(1);
+      // A Codeberg mirror (also Forgejo) still gets its local copy.
+      expect(await resolve('codeberg.org/me/cb')).toMatchObject([{ forge: { kind: 'forgejo', host: 'codeberg.org' } }, { name: 'midnite', forge: { host: '127.0.0.1' } }]);
       url = null;
       expect(await resolve('github.com/me/app')).toHaveLength(1);
     } finally {
@@ -185,8 +188,8 @@ describe('preferLocalForgeAccount', () => {
   const gh = account('github', 'github.com', 'me');
   const local = account('forgejo', '127.0.0.1:3939', 'midnite');
   const other = account('forgejo', 'codeberg.org', 'me');
-  const store = (accounts: unknown[], activeAccountId: string | null) =>
-    preferLocalForgeAccount({ load: async () => ({ accounts, activeAccountId }) as never, save: async () => undefined });
+  const store = (accounts: unknown[], activeAccountId: string | null, saved: unknown[] = []) =>
+    preferLocalForgeAccount({ load: async () => ({ accounts, activeAccountId }) as never, save: async (state) => void saved.push(state) });
 
   it('makes the local forge account active over a GitHub one or none', async () => {
     expect((await store([gh, local], gh.id).load()).activeAccountId).toBe(local.id);
@@ -196,5 +199,38 @@ describe('preferLocalForgeAccount', () => {
   it('keeps another Forgejo account the user chose, and changes nothing with no local forge account', async () => {
     expect((await store([other, local], other.id).load()).activeAccountId).toBe(other.id);
     expect((await store([gh], gh.id).load()).activeAccountId).toBe(gh.id);
+  });
+
+  it('never saves the session override, and saves a real switch as it is', async () => {
+    const saved: { activeAccountId: string | null }[] = [];
+    const s = store([gh, local], gh.id, saved);
+    const loaded = await s.load();
+    await s.save(loaded);
+    expect(saved.at(-1)?.activeAccountId).toBe(gh.id);
+    await s.save({ ...loaded, activeAccountId: other.id });
+    expect(saved.at(-1)?.activeAccountId).toBe(other.id);
+  });
+});
+
+describe('reloadAccountsOnForgeStart', () => {
+  it('reloads once each time the forge comes up, not while it stays up or down', () => {
+    vi.useFakeTimers();
+    try {
+      let url: string | null = null;
+      const reload = vi.fn();
+      const stop = reloadAccountsOnForgeStart(() => url, reload, 1000);
+      vi.advanceTimersByTime(1000);
+      url = 'http://127.0.0.1:3939/';
+      vi.advanceTimersByTime(3000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      url = null;
+      vi.advanceTimersByTime(1000);
+      url = 'http://127.0.0.1:3939/';
+      vi.advanceTimersByTime(1000);
+      expect(reload).toHaveBeenCalledTimes(2);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

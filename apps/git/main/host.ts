@@ -102,8 +102,9 @@ export const LOCAL_FORGE_REMOTE = 'midnite';
 /**
  * The forge feature's remotes port over `mirrors.json`: a mirror's key resolves to its origin, nothing else does.
  * `localForgeUrl` (the running local forge's base URL, or null) adds the mirror's copy on it, where the import puts
- * it (`<forge>/<owner>/<repo>.git`), as a second remote: the forge feature then lists both forges, and a copy not
- * imported yet is one forge failing, which never blanks the other. A mirror of the local forge itself gets none.
+ * it (`<forge>/<owner>/<repo>.git`), as a second remote: the forge feature then lists both forges. A copy not
+ * imported yet shows as that one forge failing, by design: it never blanks the other. A mirror of the local forge
+ * itself gets none.
  */
 export function mirrorRemotes(configFile: string, localForgeUrl?: () => string | null): RepoRemotesResolver {
   return async (repoId) => {
@@ -113,7 +114,8 @@ export function mirrorRemotes(configFile: string, localForgeUrl?: () => string |
     const origin = parseRemoteUrl(repo.url);
     const remotes: Remote[] = [{ name: 'origin', fetchUrl: repo.url, pushUrl: repo.url, forge: origin }];
     const base = localForgeUrl?.() ?? null;
-    if (base !== null && origin?.kind !== 'forgejo') {
+    // A mirror whose origin is the local forge itself gets no copy of itself; a Codeberg or Gitea mirror does.
+    if (base !== null && !(origin !== null && LOOPBACK_HOST.test(origin.host))) {
       const url = `${base.replace(/\/+$/, '')}/${repo.owner}/${repo.repo}.git`;
       const local = parseRemoteUrl(url);
       if (local?.kind === 'forgejo') remotes.push({ name: LOCAL_FORGE_REMOTE, fetchUrl: url, pushUrl: url, forge: local });
@@ -122,25 +124,33 @@ export function mirrorRemotes(configFile: string, localForgeUrl?: () => string |
   };
 }
 
-const isLocalForgeAccount = (a: ForgeAccount): boolean => a.kind === 'forgejo' && /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(a.host);
+const LOOPBACK_HOST = /^(127\.0\.0\.1|localhost)(:\d+)?$/i;
+const isLocalForgeAccount = (a: ForgeAccount): boolean => a.kind === 'forgejo' && LOOPBACK_HOST.test(a.host);
 
 /**
  * Midnite Git's account registry: its own records plus the forge accounts the vault lets it see (Studio's
  * logins, and the local forge's admin token, which this app's forge supervisor stores). The local forge's
- * account is the active one unless another Forgejo account is: the forge feature acts as the active account
- * for a matching host, and GitHub reads go through `gh` whatever is active, so this points the views at the
- * local forge without taking anything from the upstream lists.
+ * account is the active one when nothing is chosen or the choice is not a Forgejo account: the forge feature
+ * acts as the active account for a matching host, and GitHub reads go through `gh` whatever is active, so this
+ * points the views at the local forge without taking anything from the upstream lists.
+ *
+ * The override is for this session only: a save that still carries it writes the stored choice back, so the
+ * file never ends up naming an adopted record, and a real switch (a different id) is saved as it is.
  */
 export function preferLocalForgeAccount(store: ForgeAccountsStore): ForgeAccountsStore {
+  let override: { stored: string | null; active: string } | null = null;
   return {
     load: async () => {
       const state = await store.load();
+      override = null;
       const active = state.accounts.find((a) => a.id === state.activeAccountId);
       const local = state.accounts.find(isLocalForgeAccount);
       if (!local || active?.kind === 'forgejo') return state;
+      override = { stored: state.activeAccountId, active: local.id };
       return { ...state, activeAccountId: local.id };
     },
-    save: (state) => store.save(state),
+    save: (state) =>
+      store.save(override !== null && state.activeAccountId === override.active ? { ...state, activeAccountId: override.stored } : state),
   };
 }
 
@@ -150,4 +160,20 @@ export function configureGitForgeAccounts(vault: VaultClient, userData: string):
     preferLocalForgeAccount(withVaultForgeAccounts(createForgeAccountsStore(userData), () => vault.keys('forge-accounts'))),
     createForgeAccountVault(vault),
   );
+}
+
+/**
+ * Re-reads the accounts each time the local forge comes up: its admin token reaches the vault only after the
+ * forge's first start, and the registry reads the vault's keys once per configure. Polls the lifecycle's URL
+ * (a field read, no I/O) every `everyMs`; returns the stop.
+ */
+export function reloadAccountsOnForgeStart(url: () => string | null, reload: () => void, everyMs = 15_000): () => void {
+  let up = url() !== null;
+  const timer = setInterval(() => {
+    const now = url() !== null;
+    if (now && !up) reload();
+    up = now;
+  }, everyMs);
+  timer.unref?.();
+  return () => clearInterval(timer);
 }

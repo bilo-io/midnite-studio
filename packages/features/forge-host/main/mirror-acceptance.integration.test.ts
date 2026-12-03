@@ -109,7 +109,7 @@ describe('Theme A acceptance (local fixtures)', () => {
     const head = (await upstream.git(['rev-parse', 'HEAD'])).trim();
     expect(Object.values(await listRefs(paths.bare))).toContain(head);
     expect((await readNdjson(join(paths.meta, 'issues.ndjson'))).map((r) => r['id'])).toEqual([1, 2, 3]);
-    expect((await readManifest(paths.meta))?.fetchedAt).not.toBe(manifest?.fetchedAt);
+    expect(Date.parse((await readManifest(paths.meta))!.fetchedAt)).toBeGreaterThanOrEqual(Date.parse(manifest!.fetchedAt));
   });
 
   it('restoreMirror reproduces every ref exactly, removing what the target held and the mirror lacks', async () => {

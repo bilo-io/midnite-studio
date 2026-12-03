@@ -6,7 +6,7 @@ import { guardAppWindow, createFileSink, installCrashLogging, connectRuntimeVaul
 
 import { createContainerExec, createForgejoHost, sharedMirrorFiles, type ForgejoHost } from '@midnite/studio-feature-forge-host/main';
 
-import { configureGitForgeAccounts, registerGitHost, type GitMirrorHost } from './host';
+import { configureGitForgeAccounts, registerGitHost, reloadAccountsOnForgeStart, type GitMirrorHost } from './host';
 import { GIT_NAME, SMOKE_READY_LINE, USER_DATA_ENV, gitUserData, gitVaultDirectory, isSmoke } from './identity';
 import { gitPairing } from './pairing';
 import { registerReport, reportMenuTemplate } from './report';
@@ -136,6 +136,12 @@ if (!smoke && !app.requestSingleInstanceLock()) {
         home: app.getPath('home'),
         log: (line) => crashLog?.write('info', line),
       });
+      const forgeHost = forge;
+      const stopReload = reloadAccountsOnForgeStart(
+        () => forgeHost.lifecycle.url(),
+        () => configureGitForgeAccounts(vault, app.getPath('userData')),
+      );
+      app.on('will-quit', stopReload);
       const forgeLaunch = setTimeout(() => void forge?.lifecycle.launch(), FORGE_LAUNCH_DELAY_MS);
       forgeLaunch.unref();
       app.on('will-quit', () => clearTimeout(forgeLaunch));
