@@ -12,7 +12,7 @@ import { CHANNELS } from '@midnite/studio-shared';
 import { forgeMain } from '@midnite/studio-feature-forge/main';
 import { saveMirrorConfig, MirrorConfigSchema } from '@midnite/studio-feature-forge-host/main';
 
-import { mirrorRemotes, mirrorsFile, registerGitHost } from './host';
+import { mirrorRemotes, mirrorsFile, preferLocalForgeAccount, registerGitHost } from './host';
 
 describe('registerGitHost', () => {
   it('mounts forge-host and the forge feature: the registered channels equal both features’ channels, each once', () => {
@@ -26,7 +26,7 @@ describe('registerGitHost', () => {
       runtimeDirectory: '/tmp/git-host-test/runtime',
       warn: () => undefined,
     });
-    expect([...handlers.keys()].sort()).toEqual([...new Set([...forgeHostMain.channels, ...forgeMain.channels])].sort());
+    expect([...handlers.keys()].sort()).toEqual([...new Set([...forgeHostMain.channels, ...forgeMain.channels, CHANNELS.remotesList])].sort());
     for (const n of handlers.values()) expect(n).toBe(1);
   });
 
@@ -111,5 +111,90 @@ describe('mirrorRemotes', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('mirrorRemotes with the local forge', () => {
+  it('adds the mirror’s copy on a running local forge as a second remote, and nothing while it is down', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'git-remotes-'));
+    try {
+      const configFile = join(dir, 'mirrors.json');
+      await saveMirrorConfig(
+        configFile,
+        MirrorConfigSchema.parse({
+          repos: [
+            { host: 'github.com', owner: 'me', repo: 'app', url: 'https://github.com/me/app.git' },
+            { host: '127.0.0.1', owner: 'me', repo: 'local', url: 'http://127.0.0.1:3939/me/local.git' },
+          ],
+        }),
+      );
+      let url: string | null = 'http://127.0.0.1:3939/';
+      const resolve = mirrorRemotes(configFile, () => url);
+      expect(await resolve('github.com/me/app')).toMatchObject([
+        { name: 'origin', forge: { kind: 'github' } },
+        { name: 'midnite', fetchUrl: 'http://127.0.0.1:3939/me/app.git', forge: { kind: 'forgejo', host: '127.0.0.1', owner: 'me', repo: 'app' } },
+      ]);
+      // A mirror of the local forge itself is not offered a copy of itself.
+      expect(await resolve('127.0.0.1/me/local')).toHaveLength(1);
+      url = null;
+      expect(await resolve('github.com/me/app')).toHaveLength(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('answers the remotes channel from the same resolver', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'git-remotes-ch-'));
+    try {
+      const handlers = new Map<string, (event: unknown, payload: unknown) => Promise<unknown>>();
+      const host = registerGitHost({
+        ipcMain: { handle: (c, h) => void handlers.set(c, h as (event: unknown, payload: unknown) => Promise<unknown>), on: () => undefined },
+        trashItem: async () => undefined,
+        send: () => undefined,
+        userData: dir,
+        home: dir,
+        runtimeDirectory: join(dir, 'runtime'),
+        warn: () => undefined,
+      });
+      await saveMirrorConfig(
+        sharedMirrorFiles(join(dir, 'runtime')).configFile,
+        MirrorConfigSchema.parse({ repos: [{ host: 'github.com', owner: 'me', repo: 'app', url: 'https://github.com/me/app.git' }] }),
+      );
+      const list = handlers.get(CHANNELS.remotesList)!;
+      expect(await list({}, { repoId: 'github.com/me/app' })).toMatchObject([{ name: 'origin' }]);
+      expect(await list({}, { repoId: 'github.com/me/none' })).toEqual([]);
+      host.stop();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('preferLocalForgeAccount', () => {
+  const account = (kind: 'github' | 'forgejo', host: string, login: string) => ({
+    id: `${kind}:${host.replace(':', '~')}:${login}`,
+    kind,
+    host,
+    login,
+    displayName: null,
+    avatarUrl: null,
+    hasToken: true,
+    delegated: null,
+    addedAt: 0,
+  });
+  const gh = account('github', 'github.com', 'me');
+  const local = account('forgejo', '127.0.0.1:3939', 'midnite');
+  const other = account('forgejo', 'codeberg.org', 'me');
+  const store = (accounts: unknown[], activeAccountId: string | null) =>
+    preferLocalForgeAccount({ load: async () => ({ accounts, activeAccountId }) as never, save: async () => undefined });
+
+  it('makes the local forge account active over a GitHub one or none', async () => {
+    expect((await store([gh, local], gh.id).load()).activeAccountId).toBe(local.id);
+    expect((await store([gh, local], null).load()).activeAccountId).toBe(local.id);
+  });
+
+  it('keeps another Forgejo account the user chose, and changes nothing with no local forge account', async () => {
+    expect((await store([other, local], other.id).load()).activeAccountId).toBe(other.id);
+    expect((await store([gh], gh.id).load()).activeAccountId).toBe(gh.id);
   });
 });

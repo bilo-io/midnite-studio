@@ -14,9 +14,18 @@ import {
   type ForgejoHost,
   type SharedMirrorHost,
 } from '@midnite/studio-feature-forge-host/main';
-import { forgeMain, type RepoRemotesResolver } from '@midnite/studio-feature-forge/main';
+import {
+  configureForgeAccounts,
+  createForgeAccountsStore,
+  createForgeAccountVault,
+  forgeMain,
+  withVaultForgeAccounts,
+  type ForgeAccountsStore,
+  type RepoRemotesResolver,
+} from '@midnite/studio-feature-forge/main';
 import { parseRemoteUrl } from '@midnite/studio-git-engine';
-import { createIpcContext, type IpcContextElectron } from '@midnite/studio-runtime';
+import { createIpcContext, type IpcContextElectron, type VaultClient } from '@midnite/studio-runtime';
+import { CHANNELS, schemas, type ForgeAccount, type Remote } from '@midnite/studio-shared';
 
 export type GitHostElectron = IpcContextElectron & {
   userData: string;
@@ -53,7 +62,13 @@ export function registerGitHost(el: GitHostElectron, forge?: ForgejoHost): GitMi
   // The forge feature's Reviews and Actions (Theme C): a mirror's key (`host/owner/repo`) is its repoId, and its
   // remotes are the one URL `mirrors.json` holds for it. GitHub reads go through `gh`; accounts for the other forges
   // stay in Studio's vault, which this app does not read, so those kinds answer as signed out.
-  forgeMain.register(createIpcContext(el), { remotes: mirrorRemotes(configFile), syncGhAuthSwitch: () => false });
+  // With the local forge running, a mirror's remotes also name its copy there (Theme C: the views pointed at the
+  // local forge), so Pull requests, Checks and Issues list both forges, each item tagged with where it lives.
+  const remotes = mirrorRemotes(configFile, forge ? () => forge.lifecycle.url() : undefined);
+  const ctx = createIpcContext(el);
+  forgeMain.register(ctx, { remotes, syncGhAuthSwitch: () => false });
+  // The Issues view (the tasks feature) reads a repository's remotes for its forge and name: the same resolver.
+  ctx.ipc.handle(CHANNELS.remotesList, schemas.RemotesListRequest, async ({ repoId }) => (await remotes(repoId)) ?? [], () => []);
   const drill = createDrillHost({ configFile, home: el.home, warn: el.warn });
   const mirrors = createMirrorHost({ configFile, home: el.home, warn: el.warn, drill, resolve: async () => null });
   const shared = createSharedMirrorHost({ host: mirrors, configFile, lockFile, owner: 'git', warn: el.warn });
@@ -81,12 +96,58 @@ export function registerGitHost(el: GitHostElectron, forge?: ForgejoHost): GitMi
   };
 }
 
-/** The forge feature's remotes port over `mirrors.json`: a mirror's key resolves to its origin, nothing else does. */
-export function mirrorRemotes(configFile: string): RepoRemotesResolver {
+/** The remote name the local forge's copy goes under: the one Studio's mirror on push uses (Theme F). */
+export const LOCAL_FORGE_REMOTE = 'midnite';
+
+/**
+ * The forge feature's remotes port over `mirrors.json`: a mirror's key resolves to its origin, nothing else does.
+ * `localForgeUrl` (the running local forge's base URL, or null) adds the mirror's copy on it, where the import puts
+ * it (`<forge>/<owner>/<repo>.git`), as a second remote: the forge feature then lists both forges, and a copy not
+ * imported yet is one forge failing, which never blanks the other. A mirror of the local forge itself gets none.
+ */
+export function mirrorRemotes(configFile: string, localForgeUrl?: () => string | null): RepoRemotesResolver {
   return async (repoId) => {
     const config = await loadMirrorConfig(configFile);
     const repo = config.repos.find((r) => mirrorKey(r) === repoId);
     if (!repo) return null;
-    return [{ name: 'origin', fetchUrl: repo.url, pushUrl: repo.url, forge: parseRemoteUrl(repo.url) }];
+    const origin = parseRemoteUrl(repo.url);
+    const remotes: Remote[] = [{ name: 'origin', fetchUrl: repo.url, pushUrl: repo.url, forge: origin }];
+    const base = localForgeUrl?.() ?? null;
+    if (base !== null && origin?.kind !== 'forgejo') {
+      const url = `${base.replace(/\/+$/, '')}/${repo.owner}/${repo.repo}.git`;
+      const local = parseRemoteUrl(url);
+      if (local?.kind === 'forgejo') remotes.push({ name: LOCAL_FORGE_REMOTE, fetchUrl: url, pushUrl: url, forge: local });
+    }
+    return remotes;
   };
+}
+
+const isLocalForgeAccount = (a: ForgeAccount): boolean => a.kind === 'forgejo' && /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(a.host);
+
+/**
+ * Midnite Git's account registry: its own records plus the forge accounts the vault lets it see (Studio's
+ * logins, and the local forge's admin token, which this app's forge supervisor stores). The local forge's
+ * account is the active one unless another Forgejo account is: the forge feature acts as the active account
+ * for a matching host, and GitHub reads go through `gh` whatever is active, so this points the views at the
+ * local forge without taking anything from the upstream lists.
+ */
+export function preferLocalForgeAccount(store: ForgeAccountsStore): ForgeAccountsStore {
+  return {
+    load: async () => {
+      const state = await store.load();
+      const active = state.accounts.find((a) => a.id === state.activeAccountId);
+      const local = state.accounts.find(isLocalForgeAccount);
+      if (!local || active?.kind === 'forgejo') return state;
+      return { ...state, activeAccountId: local.id };
+    },
+    save: (state) => store.save(state),
+  };
+}
+
+/** Configures the forge feature's accounts over the runtime vault (Coder's composition, with the local forge preferred). */
+export function configureGitForgeAccounts(vault: VaultClient, userData: string): void {
+  configureForgeAccounts(
+    preferLocalForgeAccount(withVaultForgeAccounts(createForgeAccountsStore(userData), () => vault.keys('forge-accounts'))),
+    createForgeAccountVault(vault),
+  );
 }

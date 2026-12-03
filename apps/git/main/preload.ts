@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
+import { CHANNELS } from '@midnite/studio-shared/ipc/channels';
+
 import { createForgeBridge } from '@midnite/studio-feature-forge/bridge';
 import { createForgeHostBridge } from '@midnite/studio-feature-forge-host/bridge';
 import { createMonitorFeatureBridge } from '@midnite/studio-feature-monitor/bridge';
@@ -14,7 +16,13 @@ try {
   contextBridge.exposeInMainWorld(
     'midniteStudio',
     unionBridgeSlices(
-      { forgeHost: createForgeHostBridge(slice), ...createForgeBridge(slice), report: createReportBridge(slice) },
+      {
+        forgeHost: createForgeHostBridge(slice),
+        ...createForgeBridge(slice),
+        // The Issues view's remotes read, answered from `mirrors.json` (a mirror's origin, plus its local forge copy).
+        remotes: { list: (req: { repoId: string }) => slice.call(CHANNELS.remotesList, req) },
+        report: createReportBridge(slice),
+      },
       createMonitorFeatureBridge(slice),
       createSuiteBridge(ipcRenderer, process.argv, process.platform),
     ),
