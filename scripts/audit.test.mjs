@@ -45,6 +45,12 @@ describe('evaluate', () => {
     expect(r.problems.join('\n')).toContain('expired');
   });
 
+  it('fails a report with no advisories map instead of reading it as clean', () => {
+    const r = evaluate({ error: { code: 'ERR_PNPM_AUDIT_BAD_RESPONSE' } }, [], now);
+    expect(r.ok).toBe(false);
+    expect(r.stale).toEqual([]);
+  });
+
   it('rejects a suppression without a valid date', () => {
     const r = evaluate({ advisories: {} }, [{ advisory: 'x', package: 'p', reason: 'r' }], now);
     expect(r.ok).toBe(false);

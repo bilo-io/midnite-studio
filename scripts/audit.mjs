@@ -37,6 +37,11 @@ export function readAdvisories(report) {
  */
 export function evaluate(report, suppressions, now = new Date()) {
   const problems = [];
+  // A registry error comes back as JSON without an advisories map; passing it would read
+  // as "nothing found" and flag every suppression stale.
+  if (!report || typeof report.advisories !== 'object' || report.advisories === null) {
+    return { ok: false, problems: ['pnpm audit returned no advisories map (registry or auth error?)'], stale: [] };
+  }
   const live = [];
   for (const s of suppressions) {
     const expires = new Date(s.expires);
