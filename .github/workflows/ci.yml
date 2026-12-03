@@ -682,7 +682,7 @@ jobs:
   # tells us nothing about the right count once the suite reaches its
   # post-Theme-C size. So: **8 shards, unchanged**, on the Phase 56 Theme C
   # `workers: 2` precedent that a measured non-adoption is a valid result of
-  # this kind of theme. Re-run this measurement once Theme C's waves land.
+  # this kind of theme. Re-measured post Theme C: see the `e2e` job below.
   #
   # `macos-14` since the macOS-only policy (see the header). Every cost sentence
   # above — "10x", "1x", "affordable precisely because this lane is ubuntu" — is
@@ -704,6 +704,24 @@ jobs:
     # the 5 concurrent macOS slots. e2e was expanded from 3 to 4 shards, matching
     # exactly 5 concurrent macOS jobs (1 gate-native + 4 e2e) with zero queueing.
     # Timeout is set to 25m to provide headroom for the pre-Theme-C suite (~13-17m/shard).
+    #
+    # Phase 82 Theme G — re-measured at the post-Theme-C size (425 declared tests
+    # in 82 files, `playwright test --list`) from the last six green `main` runs
+    # (2026-10-31, 4 macOS shards; 41178039200 .. 41206259406). Per-shard wall
+    # clock in seconds, 24 shard-runs: min 623, median ~920, mean ~940, max 1378
+    # (run 41190047376 shard 2); the E2E step is ~915s of that (run 41206259406 shard 1), fixed
+    # overhead (checkout, setup-node, install, cache) ~110s. Slowest shard per
+    # run: 1084 / 1378 / 927 / 1005 / 1184 / 989. Workflow wall clock was set by
+    # `gate-node` (959-1413s on ubuntu), not by e2e, so shard count is not the
+    # critical path. **Decision: stay at 4 shards.** The macOS cap is 5 and
+    # `gate-native` takes one slot for ~5 minutes; a 5th e2e shard would queue
+    # behind it for that long, buying ~20% off a non-critical lane. The ~4 minute
+    # target from the phase doc is not reachable on macOS at 4 slots and is
+    # dropped: 425 tests at one worker is ~900s of content per shard.
+    # Risk to watch: the worst shard (1378s) is 92% of the 25m timeout below.
+    # Owed: a fresh run on `main` (Actions budget is billing-locked, last run
+    # that executed jobs was 2026-10-31) to confirm the numbers against today's
+    # suite, which has grown since.
     runs-on: macos-14
     timeout-minutes: 25
     strategy:
