@@ -43,6 +43,10 @@ Midnite pulls these images on the user's machine at the user's request; the app 
 | Runtime vault, `forge-host` namespace | Forgejo's `SECRET_KEY`, internal token and JWT secret. Generated once; a locked or unavailable vault stops the start rather than minting replacements. |
 | Runtime vault, `forge-accounts` namespace | The local forge's API token, keyed like every other forge account. |
 
+## Forge views in Midnite Git
+
+The app's **Forge** rail group shows the forge feature's Pull requests and Checks and the tasks feature's Issues for one picked mirror (Theme C). A mirror's key (`host/owner/repo`) is the repository id, and main resolves it from `mirrors.json`: the mirror's origin, and, while the local forge is running, the mirror's copy on it (`<forge>/<owner>/<repo>.git`, where Import mirrors puts it) as a second remote named `midnite`. The forge feature then lists both forges, each item tagged with where it lives; a copy that has not been imported yet is one forge failing, which never blanks the upstream list. Forge accounts are what the vault grants the app, re-read each time the local forge comes up (its admin token reaches the vault only after the first start). The local forge's admin account is active for the session unless another Forgejo account is chosen, and the override is never saved. GitHub reads go through `gh` whatever is active. Forge writes stay off in the app, as review actions do.
+
 ## Git LFS
 
 `git clone --mirror` and `push --mirror` carry refs, never LFS objects, so Midnite Git handles them itself (Phase 119 Theme I).

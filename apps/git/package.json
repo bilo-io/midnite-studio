@@ -18,6 +18,7 @@
     "@midnite/studio-feature-forge-host": "workspace:*",
     "@midnite/studio-feature-monitor": "workspace:*",
     "@midnite/studio-feature-report": "workspace:*",
+    "@midnite/studio-feature-tasks": "workspace:*",
     "@midnite/studio-frame": "workspace:*",
     "@midnite/studio-git-engine": "workspace:*",
     "@midnite/studio-runtime": "workspace:*",

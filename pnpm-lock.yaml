@@ -469,6 +469,9 @@ importers:
       '@midnite/studio-feature-report':
         specifier: workspace:*
         version: link:../../packages/features/report
+      '@midnite/studio-feature-tasks':
+        specifier: workspace:*
+        version: link:../../packages/features/tasks
       '@midnite/studio-frame':
         specifier: workspace:*
         version: link:../../packages/frame
