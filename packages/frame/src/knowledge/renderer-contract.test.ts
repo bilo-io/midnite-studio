@@ -54,4 +54,25 @@ describe('renderer-contract', () => {
   it('sigma consumes worker-computed layout coordinates (Phase 89 Theme E, Decision 9)', () => {
     expect(resolveVariant('sigma').consumesWorkerLayout).toBe(true);
   });
+
+  it('every entry has a unique id, a label, an icon and a loader, and resolves to itself', () => {
+    expect(new Set(VARIANTS.map((v) => v.id)).size).toBe(VARIANTS.length);
+    expect(new Set(VARIANTS.map((v) => v.label)).size).toBe(VARIANTS.length);
+    for (const variant of VARIANTS) {
+      expect(variant.label.trim()).not.toBe('');
+      expect(variant.icon).toBeTruthy();
+      expect(typeof variant.load).toBe('function');
+      expect(resolveVariant(variant.id)).toBe(variant);
+    }
+  });
+
+  it('the default is the first registered variant, and no variant declares a gate limit yet', () => {
+    expect(DEFAULT_VARIANT_ID).toBe(VARIANTS[0]!.id);
+    expect(resolveVariant('unknown')).toBe(VARIANTS[0]);
+    expect(VARIANTS.some((v) => v.maxNodes !== undefined || v.maxEdges !== undefined)).toBe(false);
+  });
+
+  it('only the variants that compute their own layout opt out of the worker layout row', () => {
+    expect(VARIANTS.filter((v) => !v.consumesWorkerLayout).map((v) => v.id)).toEqual(['orbit', 'd3-force']);
+  });
 });

@@ -158,6 +158,15 @@ describe('introEdgeAlphaMultiplier', () => {
     expect(introEdgeAlphaMultiplier(1)).toBeCloseTo(1);
   });
 
+  it('clamps outside [0, 1] rather than overshooting or going negative', () => {
+    expect(introEdgeAlphaMultiplier(-5)).toBe(0);
+    expect(introEdgeAlphaMultiplier(7)).toBe(1);
+  });
+
+  it('eases out: past the linear midpoint at t = 0.5', () => {
+    expect(introEdgeAlphaMultiplier(0.5)).toBeCloseTo(0.875);
+  });
+
   it('is monotonically non-decreasing across the burst', () => {
     let previous = -1;
     for (let i = 0; i <= 20; i++) {
@@ -169,6 +178,10 @@ describe('introEdgeAlphaMultiplier', () => {
 });
 
 describe('INTRO_TIMING', () => {
+  it('fades the edges in over at least as long as one node takes to land, so they trail the nodes', () => {
+    expect(INTRO_TIMING.edgeFadeMs).toBeGreaterThanOrEqual(INTRO_TIMING.nodeDurationMs);
+  });
+
   it('stays fast enough to feel like an intro, not a wait', () => {
     expect(INTRO_TIMING.nodeDurationMs + INTRO_TIMING.staggerMs).toBeLessThanOrEqual(2000);
   });
