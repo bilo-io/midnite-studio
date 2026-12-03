@@ -30,6 +30,9 @@ node scripts/perf/memory-report.mjs --action=terminal --assert # ...and fail on 
 node scripts/perf/memory-report.mjs --idle --assert   # idle floor: sample tree RSS and fail on budget breach
 scripts/perf/make-big-repo.sh                        # ~50k-commit graph fixture
 MSTUDIO_BUNDLE_STATS=1 moon run app:build            # dist/stats.html treemap
+node scripts/perf/knowledge-variants.mjs --runs=5     # Knowledge variants: TTFP / FPS / heap (quiet machine only)
+node scripts/perf/knowledge-variants.mjs --runs=5 --write-budgets # ...and record the medians in budgets.json
+node scripts/perf/knowledge-variants.mjs --derive-limits --max-ttfp-ms=N --min-fps=N --max-heap-kb=N # maxNodes/maxEdges the numbers support
 ```
 
 `electron-run.mjs` is the shared launcher, not a script you run. Read its header

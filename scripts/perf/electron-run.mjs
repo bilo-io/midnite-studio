@@ -179,16 +179,21 @@ export function launch({ profile, repo, until, onMark, onLine, extraArgs = [], e
   });
 }
 
-/** Ask the running instance to select `repo`, the way clicking a link does. */
-function sendDeepLink(profile, repo) {
-  const child = spawn(
-    electronBinary(),
-    ['.', `--user-data-dir=${profile}`, `midnite-studio://open?repo=${encodeURIComponent(repo)}`],
-    { cwd: DESKTOP, env: launchEnv(repo), stdio: 'ignore' },
-  );
+/** Hand any `midnite-studio://` link to the running instance holding `profile`'s single-instance lock. */
+export function sendLink(profile, repo, url) {
+  const child = spawn(electronBinary(), ['.', `--user-data-dir=${profile}`, url], {
+    cwd: DESKTOP,
+    env: launchEnv(repo),
+    stdio: 'ignore',
+  });
   // It hands the link over and quits on its own (the single-instance lock is
   // held by the run being measured); nothing to wait for.
   child.unref();
+}
+
+/** Ask the running instance to select `repo`, the way clicking a link does. */
+function sendDeepLink(profile, repo) {
+  sendLink(profile, repo, `midnite-studio://open?repo=${encodeURIComponent(repo)}`);
 }
 
 /**
