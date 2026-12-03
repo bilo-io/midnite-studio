@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useState, type ComponentType } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { LuGitPullRequest, LuPlay } from 'react-icons/lu';
 import { SiGit } from 'react-icons/si';
 import { create } from 'zustand';
@@ -89,13 +89,15 @@ function RepoBar() {
   );
 }
 
+/** One client for the app's life, so switching between the two views keeps their cache. */
+const FORGE_QUERY_CLIENT = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+
 /** Reviews or Actions under a repository picker; an unknown view id shows Reviews. */
 export const GitForgePane: ModulePane = ({ view }) => {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }));
   const View = VIEWS[view] ?? VIEWS[GIT_FORGE_VIEWS.reviews]!;
   const repoId = useGitForgeStore((s) => s.repoId);
   return (
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={FORGE_QUERY_CLIENT}>
       <ForgeHostProvider host={GIT_FORGE_HOST}>
         <div className="flex h-full min-h-0 flex-col">
           <RepoBar />
