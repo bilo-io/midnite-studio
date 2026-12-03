@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { LoopRunRecordSchema, type LoopRunRecord } from '@midnite/studio-shared';
 
 import { runtimeDataDirectory } from '../data-directory';
+import { redactJsonForDisk } from '../disk-redaction';
 import { writePrivateFile } from '../private-files';
 
 /**
@@ -157,7 +158,8 @@ export function createLoopRunsFiles(options: LoopRunsFilesOptions): LoopRunsFile
 
     save: async (runs) => {
       const trimmed = runs.length > MAX_STORED_LOOP_RUNS ? runs.slice(runs.length - MAX_STORED_LOOP_RUNS) : runs;
-      const state: StoredState = { version: 1, runs: [...trimmed] };
+      // Scrubbed on write (Phase 94 Theme H): a run carries its composed prompt and its Check's failure messages.
+      const state = redactJsonForDisk<StoredState>({ version: 1, runs: [...trimmed] });
       try {
         await writePrivateFile(filePath, `${JSON.stringify(state, null, 2)}\n`);
       } catch (err) {

@@ -1,9 +1,14 @@
 // @vitest-environment node
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { setDiskRedactionSecrets } from '@midnite/studio-runtime';
 import { describe, expect, it } from 'vitest';
 
 import { MAX_STORED_WORKFLOW_RUNS_PER_WORKFLOW, type WorkflowRun } from '@midnite/studio-shared';
 
-import { parseStoredRuns, trimRunsPerWorkflow } from './workflow-runs-store';
+import { createWorkflowRunsStore, parseStoredRuns, trimRunsPerWorkflow } from './workflow-runs-store';
 import { parseStoredWorkflows } from './workflows-store';
 
 function workflowEntry(id: string): unknown {
@@ -71,6 +76,23 @@ describe('parseStoredWorkflows', () => {
     };
     const [loaded] = parseStoredWorkflows({ version: 1, workflows: [legacy] });
     expect(loaded!.edges).toEqual([{ id: 'e1', from: 'c', to: 'b', fromPort: 'true', kind: 'conditional' }]);
+  });
+});
+
+describe('createWorkflowRunsStore', () => {
+  it('scrubs a vault secret out of a run before it reaches disk (Phase 94 H)', async () => {
+    const secret = 'q3b7m2x9k4v8n1c5z6a0w7e2r4t9y1u3i5o8p0l2k4j6h8g1f3d5';
+    setDiskRedactionSecrets([{ name: 'secrets:k', value: secret, kind: 'vault' }]);
+    const dir = await mkdtemp(join(tmpdir(), 'mstudio-workflow-runs-'));
+    try {
+      await createWorkflowRunsStore(dir).save([{ ...run('r1', 'w1'), workflowName: `deploy ${secret}` }]);
+      const onDisk = await readFile(join(dir, 'workflow-runs.json'), 'utf8');
+      expect(onDisk).not.toContain(secret);
+      expect(onDisk).toContain('deploy ');
+    } finally {
+      setDiskRedactionSecrets([]);
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { redactJsonForDisk } from '@midnite/studio-runtime';
 import {
   MAX_STORED_WORKFLOW_RUNS_PER_WORKFLOW,
   WorkflowRunSchema,
@@ -96,7 +97,8 @@ export function createWorkflowRunsStore(
     save: (runs) => {
       // Serialised, and the payload is snapshotted before the wait so a later
       // mutation of the caller's array cannot change what this write emits.
-      const state: StoredState = { version: 1, runs: trimRunsPerWorkflow(runs, getCap()) };
+      // Scrubbed on write (Phase 94 Theme H): a run carries every node's prompt and output.
+      const state = redactJsonForDisk<StoredState>({ version: 1, runs: trimRunsPerWorkflow(runs, getCap()) });
       const next = queue.then(async () => {
         try {
           await writeFile(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
