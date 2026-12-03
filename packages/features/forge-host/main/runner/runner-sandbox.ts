@@ -1,6 +1,14 @@
 import { join } from 'node:path';
 
-import { FORGE_HOST_EGRESS_DEFAULT_HOSTS, forgeHostEgressHostValid, redactRecord, type ForgeHostRepoEgress, type ForgeHostSettings } from '@midnite/studio-shared';
+import {
+  FORGE_HOST_EGRESS_DEFAULT_HOSTS,
+  FORGE_HOST_RUNNER_CAP_BOUNDS,
+  forgeHostEgressHostValid,
+  redactRecord,
+  type ForgeHostRepoEgress,
+  type ForgeHostRunnerCaps,
+  type ForgeHostSettings,
+} from '@midnite/studio-shared';
 
 import type { ContainerSpec } from '../container/container-runtime';
 import { RUNNER_CONTAINER_NAME_SANDBOX } from './runner-names';
@@ -104,17 +112,46 @@ export function egressPolicyEffective(repos: readonly ForgeHostRepoEgress[] | un
 }
 
 /**
- * What the supervisor is told at each start, from the settings file. Off, or on with no per-repo hosts: exactly
- * `{ enabled }`, which is what Theme E part 1 passed, so the runner (and its default list) is unchanged.
+ * The caps a start uses: the defaults, with each settable cap the user chose that is a whole number within its
+ * bounds. Anything else (absent, out of range, not an integer) falls back to the default, so a hand-edited
+ * settings file can never hand the runner `--cpus=0` or `timeout: NaNm`.
  */
-export function sandboxChoiceFromSettings(settings: Pick<ForgeHostSettings, 'runnerSandbox' | 'runnerEgress'>): {
+export function sandboxCapsResolve(chosen: Partial<SandboxCaps> | undefined): SandboxCaps {
+  const caps: SandboxCaps = { ...SANDBOX_DEFAULT_CAPS };
+  // `pids` is not a setting; it is bounded here for callers (and tests) that pass it directly.
+  const bounds: Record<keyof SandboxCaps, { min: number; max: number }> = { ...FORGE_HOST_RUNNER_CAP_BOUNDS, pids: { min: 64, max: 65_536 } };
+  for (const key of Object.keys(bounds) as (keyof SandboxCaps)[]) {
+    const v = chosen?.[key];
+    const b = bounds[key];
+    if (typeof v === 'number' && Number.isInteger(v) && v >= b.min && v <= b.max) caps[key] = v;
+  }
+  return caps;
+}
+
+/** The settable caps the user chose, as stored; `undefined` when none differs from absent. */
+function capsFromSettings(caps: ForgeHostRunnerCaps | undefined): Partial<SandboxCaps> | undefined {
+  if (!caps) return undefined;
+  const set = Object.fromEntries(Object.entries(caps).filter(([, v]) => typeof v === 'number')) as Partial<SandboxCaps>;
+  return Object.keys(set).length > 0 ? set : undefined;
+}
+
+/**
+ * What the supervisor is told at each start, from the settings file. Off, or on with no per-repo hosts and no
+ * caps: exactly `{ enabled }`, which is what Theme E part 1 passed, so the runner (and its defaults) is unchanged.
+ */
+export function sandboxChoiceFromSettings(settings: Pick<ForgeHostSettings, 'runnerSandbox' | 'runnerEgress' | 'runnerCaps'>): {
   enabled: boolean;
   allowlist?: readonly string[];
+  caps?: Partial<SandboxCaps>;
 } {
   const enabled = settings.runnerSandbox === true;
-  return enabled && (settings.runnerEgress ?? []).some((r) => r.hosts.length > 0)
-    ? { enabled, allowlist: egressPolicyEffective(settings.runnerEgress) }
-    : { enabled };
+  if (!enabled) return { enabled };
+  const caps = capsFromSettings(settings.runnerCaps);
+  return {
+    enabled,
+    ...((settings.runnerEgress ?? []).some((r) => r.hosts.length > 0) ? { allowlist: egressPolicyEffective(settings.runnerEgress) } : {}),
+    ...(caps ? { caps } : {}),
+  };
 }
 
 /** Would the proxy let a request to `host` through? (The same rule Squid applies, for the UI and the test.) */
@@ -172,11 +209,16 @@ export function sandboxSquidConfig(options: { allowlist: readonly string[]; forg
   return `${lines.join('\n')}\n`;
 }
 
-/** The options string every job container is created with: the caps, every capability dropped, no escalation. */
+/**
+ * The options string every job container is created with: the caps, every capability dropped, no escalation.
+ * `--memory-swap` equal to `--memory` means no swap on top: Docker's default lets a job use its memory cap again
+ * in swap, so a "4 GB" job could hold 8.
+ */
 export function sandboxJobOptions(caps: SandboxCaps): string {
   return [
     `--cpus=${caps.cpus}`,
     `--memory=${caps.memoryMb}m`,
+    `--memory-swap=${caps.memoryMb}m`,
     `--pids-limit=${caps.pids}`,
     '--cap-drop=ALL',
     '--security-opt=no-new-privileges',

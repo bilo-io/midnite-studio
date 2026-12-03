@@ -11,7 +11,9 @@ import {
   SANDBOX_DEFAULT_CAPS,
   SANDBOX_DEFAULT_EGRESS_ALLOWLIST,
   SANDBOX_NETWORK,
+  sandboxCapsResolve,
   sandboxChoiceFromSettings,
+  sandboxJobOptions,
   sandboxExecutorSpec,
   sandboxGuarantees,
   sandboxProxySpec,
@@ -85,7 +87,7 @@ describe('sandbox: the runner config.yaml', () => {
     expect(config).toContain('  privileged: false');
     expect(config).toContain('  timeout: 60m');
     expect(config).toContain('  capacity: 1');
-    expect(config).toContain('--cpus=2 --memory=4096m --pids-limit=4096 --cap-drop=ALL --security-opt=no-new-privileges');
+    expect(config).toContain('--cpus=2 --memory=4096m --memory-swap=4096m --pids-limit=4096 --cap-drop=ALL --security-opt=no-new-privileges');
   });
   it('sets the pinned labels in the config, so they win over an older registration', () => {
     for (const label of RUNNER_LABELS) expect(config).toContain(`    - "${label}"`);
@@ -215,5 +217,62 @@ describe('sandbox: per-repo egress allowlist', () => {
   it('refuses IP literals and wildcards at normalisation too', () => {
     for (const bad of ['host.docker.internal', '.nip.io', '.github.io', '10.0.0.1', '.1.2.3.4', '*.example.org', 'example.org:443', 'http://example.org', 'exa mple.org', 'localhost'])
       expect(egressPolicyNormalize([bad]).ok).toBe(false);
+  });
+});
+
+describe('sandbox: caps from settings', () => {
+  it('the defaults are 2 cores, 4 GB, 60 minutes, one job at a time', () => {
+    expect(sandboxCapsResolve(undefined)).toEqual(SANDBOX_DEFAULT_CAPS);
+    expect(SANDBOX_DEFAULT_CAPS).toMatchObject({ cpus: 2, memoryMb: 4096, timeoutMinutes: 60, capacity: 1 });
+  });
+  it('off, or on with no caps set, tells the supervisor exactly what it did before', () => {
+    expect(sandboxChoiceFromSettings({ runnerSandbox: false, runnerCaps: { timeoutMinutes: 1 } })).toEqual({ enabled: false });
+    expect(sandboxChoiceFromSettings({ runnerSandbox: true, runnerCaps: {} })).toEqual({ enabled: true });
+  });
+  it('on with caps: they reach the emitted config.yaml and job options (a 1-minute cap for the sleep-120 check)', () => {
+    const choice = sandboxChoiceFromSettings({ runnerSandbox: true, runnerCaps: { timeoutMinutes: 1, cpus: 4, memoryMb: 8192, capacity: 2 } });
+    expect(choice).toEqual({ enabled: true, caps: { timeoutMinutes: 1, cpus: 4, memoryMb: 8192, capacity: 2 } });
+    const caps = sandboxCapsResolve(choice.caps);
+    const yaml = sandboxRunnerConfig(caps, RUNNER_LABELS);
+    expect(yaml).toContain('  timeout: 1m');
+    expect(yaml).toContain('  capacity: 2');
+    expect(yaml).toContain('--cpus=4 --memory=8192m --memory-swap=8192m ');
+    const exec = sandboxExecutorSpec({ image: imageReference(FORGE_IMAGES.executor), runnerRoot: root, caps });
+    expect(exec.cpus).toBe(4);
+    expect(exec.memory).toBe('8704m');
+  });
+  it('keeps caps and per-repo hosts together', () => {
+    const choice = sandboxChoiceFromSettings({ runnerSandbox: true, runnerEgress: [{ repo: 'me/app', hosts: ['crates.io'] }], runnerCaps: { diskMb: 4096 } });
+    expect(choice.caps).toEqual({ diskMb: 4096 });
+    expect(choice.allowlist).toContain('crates.io');
+  });
+  it('falls back to the default for any cap that is not a whole number in bounds', () => {
+    const bad = { cpus: 0, memoryMb: 1.5, timeoutMinutes: Number.NaN, capacity: 99, diskMb: -1, pids: 10 } as Partial<typeof SANDBOX_DEFAULT_CAPS>;
+    expect(sandboxCapsResolve(bad)).toEqual(SANDBOX_DEFAULT_CAPS);
+    expect(sandboxCapsResolve({ pids: 512 }).pids).toBe(512);
+  });
+});
+
+describe('sandbox: the job boundary, as emitted', () => {
+  it('no job option mounts, adds env, joins a network, publishes a port or widens privilege', () => {
+    for (const caps of [SANDBOX_DEFAULT_CAPS, sandboxCapsResolve({ cpus: 16, memoryMb: 65_536, timeoutMinutes: 360, capacity: 8 })]) {
+      const opts = sandboxJobOptions(caps).split(' ');
+      for (const o of opts) expect(o).toMatch(/^--(cpus|memory|memory-swap|pids-limit|cap-drop|security-opt)=/);
+      expect(opts).toContain('--cap-drop=ALL');
+      expect(opts).toContain('--security-opt=no-new-privileges');
+    }
+  });
+  it('the registration token reaches the runner only, never the config jobs read', () => {
+    expect(runner.env['RUNNER_REGISTRATION_TOKEN']).toBe('tok');
+    expect(config).not.toContain('tok"');
+    const envBlock = config.slice(config.indexOf('  envs:'), config.indexOf('container:'));
+    expect(Object.keys(Object.fromEntries(envBlock.split('\n').slice(1).filter(Boolean).map((l) => [l.trim().split(':')[0], 1])))).toEqual([
+      'HTTPS_PROXY',
+      'HTTP_PROXY',
+      'NO_PROXY',
+      'http_proxy',
+      'https_proxy',
+      'no_proxy',
+    ]);
   });
 });
