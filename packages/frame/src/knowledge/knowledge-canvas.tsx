@@ -3,6 +3,7 @@ import { Suspense, lazy, useMemo } from 'react';
 import type { KnowledgeGraphPayload } from '@midnite/studio-shared';
 
 import type { KnowledgeFilterState } from './knowledge-filters';
+import { useKnowledgeVariantPerf } from './knowledge-variant-perf';
 import { resolveVariant, type KnowledgeVariantId } from './renderer-contract';
 
 /**
@@ -49,6 +50,8 @@ export function KnowledgeCanvas({
   maxNodes: number;
 }) {
   const variant = resolveVariant(rendererVariant);
+  // No-op unless MSTUDIO_PERF=1 (Phase 89 Theme J).
+  useKnowledgeVariantPerf(variant.id, payload.nodes.length, payload.links.length);
   // Keyed on `variant.load` — NOT the whole `variant` object, and NOT
   // `variant.id` — so switching between two variants that share the same
   // `load()` (Theme D's four sigma looks all resolve to `loadSigma`,

@@ -40,4 +40,26 @@ export function markOnce(name: RendererMarkName): void {
 /** Test seam — the once-guard is module state, and a test needs a clean one. */
 export function __resetPerfMarks(): void {
   emitted.clear();
+  emittedValues.clear();
+}
+
+/** Names already sent by `markValueOnce`. */
+const emittedValues = new Set<string>();
+
+/** True when `MSTUDIO_PERF=1` reached the preload; every measurement site checks this before doing any work. */
+export function perfActive(): boolean {
+  return bridge()?.perf?.enabled === true;
+}
+
+/**
+ * Send a named number once (Phase 89 Theme J). `tMs` carries whatever unit the mark's name says
+ * (`knowledgeVariantMarkName` in shared) — the channel is unchanged. Once per name per renderer
+ * lifetime, like `markOnce`, so a re-mount never overwrites the cold measurement.
+ */
+export function markValueOnce(name: string, value: number): void {
+  const api = bridge();
+  if (!api?.perf?.enabled) return;
+  if (emittedValues.has(name)) return;
+  emittedValues.add(name);
+  api.perf.mark({ name, tMs: value });
 }
