@@ -21,6 +21,9 @@ const common = {
   // A feature's `./main` export points at tsc output; bundle its source so no prior tsc build is needed.
   alias: {
     '@midnite/studio-feature-report/bridge': at('../../../packages/features/report/bridge.ts'),
+    '@midnite/forge-github-core': at('../../../packages/forge-github-core/src/index.ts'),
+    '@midnite/studio-feature-forge/bridge': at('../../../packages/features/forge/bridge.ts'),
+    '@midnite/studio-feature-forge/main': at('../../../packages/features/forge/main/index.ts'),
     '@midnite/studio-feature-forge-host/bridge': at('../../../packages/features/forge-host/bridge.ts'),
     '@midnite/studio-feature-forge-host/main': at('../../../packages/features/forge-host/main/index.ts'),
     // git-engine from source, with `dugite` swapped for the system git behind dugite's own API, as Agents does

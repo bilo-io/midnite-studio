@@ -13,6 +13,7 @@ export default defineConfig({
   css: { postcss: at('./') },
   resolve: {
     alias: {
+      '@midnite/studio-feature-forge/renderer': at('../../packages/features/forge/renderer/index.ts'),
       '@midnite/studio-feature-forge-host/renderer': at('../../packages/features/forge-host/renderer/index.ts'),
       '@midnite/studio-feature-monitor/renderer': at('../../packages/features/monitor/renderer/index.ts'),
       '@midnite/studio-shared': at('../../packages/shared/src/index.ts'),
