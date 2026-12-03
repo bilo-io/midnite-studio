@@ -1,5 +1,5 @@
 // e2e-capability: getBoundingClientRect, computed CSS, real pointer hover
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
 import { clickRailLink, installMockBridge } from '../test-support/mock-bridge';
@@ -121,19 +121,6 @@ test('the selected repo row keeps a static accent with no shimmer', async ({ pag
   await expect(row).not.toHaveClass(/shimmer/);
   expect(await row.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
 });
-
-/**
- * The rows of one menu surface, by accessible name.
- *
- * Read off `aria-label` rather than through `toHaveText`, because a row's text
- * is now its label *and* its description — and the label alone is what every
- * `getByRole('menuitem', { name })` in this file matches on.
- */
-const rowNames = (menu: Locator): Promise<(string | null)[]> =>
-  menu
-    .getByRole('menuitem')
-    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
-
 
 /**
  * Every row explains itself in one line of smaller, lighter sub-text — the
