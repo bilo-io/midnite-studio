@@ -337,6 +337,8 @@ describe('sandbox: egress per repo (repo A is refused repo B\'s host)', () => {
     expect(egressRepoGrants([{ repo: 'acme/app', hosts: ['evil\nhttp_access allow all'] }]).ok).toBe(false);
     expect(egressRepoGrants([{ repo: 'acme/app', hosts: [] }])).toEqual({ ok: true, grants: [] });
     expect(egressRepoGrants(undefined)).toEqual({ ok: true, grants: [] });
+    const merged = egressRepoGrants([{ repo: 'acme/app', hosts: ['crates.io'] }, { repo: 'acme/app', hosts: ['pkg.go.dev'] }], () => 's');
+    expect(merged.ok && merged.grants.map((g) => g.hosts)).toEqual([['crates.io', 'pkg.go.dev']]);
   });
 
   it('the proxy decision: each repo gets the defaults plus its own hosts, and nothing of the other repo', () => {
@@ -404,6 +406,10 @@ describe('sandbox: egress per repo (repo A is refused repo B\'s host)', () => {
     expect(yamlA).not.toContain(b.secret);
     expect(yamlA).not.toContain(b.user);
     expect(yamlA).toContain(`    - "${SANDBOX_EGRESS_LABEL}:docker://catthehacker/ubuntu@sha256:`);
+    // Its jobs use its own cache server, reached directly, so no repo shares another's cache.
+    expect(yamlA).toContain(`  host: "midnite-runner-egress-${a.id}"`);
+    expect(yamlA).toContain(`    NO_PROXY: "localhost,127.0.0.1,midnite-runner-executor,midnite-runner-egress-${a.id}"`);
+    expect(config).toContain('  host: "midnite-forgejo-runner"');
     // The shared runner's jobs carry no credential at all.
     expect(config).not.toContain('egress-');
     expect(config).not.toContain(SANDBOX_EGRESS_LABEL);
@@ -420,6 +426,7 @@ describe('sandbox: egress per repo (repo A is refused repo B\'s host)', () => {
     expect(validateSpec(spec)).toBeNull();
     expect(spec.name).toBe(`midnite-runner-egress-${a.id}`);
     expect(spec.env['RUNNER_NAME']).toBe(name);
+    expect(spec.env['NO_PROXY']).toBe(`localhost,127.0.0.1,midnite-runner-executor,${name}`);
     expect(spec.env['RUNNER_LABELS']?.split(',')).toContain(sandboxRepoRunnerLabels().at(-1));
     // The runner process itself goes out uncredentialed; only its jobs (config.yaml envs) carry the secret.
     expect(JSON.stringify(spec)).not.toContain(a.secret);

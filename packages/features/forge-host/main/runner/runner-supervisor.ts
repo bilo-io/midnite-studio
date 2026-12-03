@@ -230,13 +230,16 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     // Each repo with hosts of its own needs its own runner up too (Theme E), or the whole sandbox is rebuilt.
     const wantedRepoRunners = choice.enabled ? (choice.repos ?? []).filter((r) => r.hosts.length > 0).map((r) => sandboxRepoRunnerName({ id: egressRepoId(r.repo) })) : [];
     const repoRunnersUp = (await Promise.all(wantedRepoRunners.map(async (n) => (await rt.state(n)) === 'running'))).every(Boolean);
-    if (runnerUp && repoRunnersUp && (choice.enabled ? executorUp && proxyUp : !executorUp && !proxyUp)) {
+    // A repo runner left from a repo since removed must go too, or its credential would keep opening its hosts.
+    const recorded = await recordedRepoRunners();
+    const noStrayRepoRunners = recorded.every((n) => wantedRepoRunners.includes(n));
+    if (runnerUp && repoRunnersUp && noStrayRepoRunners && (choice.enabled ? executorUp && proxyUp : !executorUp && !proxyUp)) {
       set('running');
       return ok();
     }
     // Anything up here does not match the setting. Stop all of it first, so a sandbox start that then fails leaves
     // nothing serving jobs (never the plain runner, with the host socket, while the setting says sandboxed).
-    if (runnerUp || executorUp || proxyUp || (await recordedRepoRunners()).length > 0) {
+    if (runnerUp || executorUp || proxyUp || recorded.length > 0) {
       const stopped = await stopAll(rt);
       if (!stopped.ok) return fail(stopped.kind === 'error' ? stopped.message : 'stop failed');
       // Switched off: the sandbox's network goes with it.

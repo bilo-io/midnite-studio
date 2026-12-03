@@ -361,6 +361,18 @@ describe('runner supervisor', () => {
     expect(rt.calls).not.toContain(`run midnite-runner-egress-${egressRepoId('me/gone')}`);
     expect(rt.calls).toContain(`run midnite-runner-egress-${egressRepoId('me/app')}`);
   });
+  it('per-repo egress: a repo runner whose repo was removed is stopped on the next start', async () => {
+    const { sup, rt, written } = setup({ sandbox: true });
+    const stray = `midnite-runner-egress-${egressRepoId('me/old')}`;
+    expect((await sup.start()).ok).toBe(true);
+    written.set('/runner/egress/repo-runners.json', JSON.stringify([stray]));
+    rt.states.set(stray, 'running');
+    rt.calls.length = 0;
+    expect((await sup.start()).ok).toBe(true);
+    expect(rt.calls).toContain(`stop ${stray}`);
+    expect(rt.calls).toContain('run midnite-runner-egress');
+    expect(JSON.parse(written.get('/runner/egress/repo-runners.json') ?? 'null')).toEqual([]);
+  });
   it('per-repo egress: a repo runner that is down rebuilds the sandbox on the next start', async () => {
     const { sup, rt } = setup({ sandbox: true, repos: [{ repo: 'me/app', hosts: ['crates.io'] }] });
     expect((await sup.start()).ok).toBe(true);

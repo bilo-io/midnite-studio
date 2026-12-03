@@ -151,7 +151,7 @@ export function runnerRunSpec(options: {
       DOCKER_TLS_VERIFY: '1',
       DOCKER_CERT_PATH: RUNNER_EXECUTOR_CERTS,
       // The runner's own traffic (registration, polling, action clones) goes out uncredentialed: the default list.
-      ...sandboxProxyEnv(),
+      ...sandboxProxyEnv(undefined, repo?.containerName),
       ...(options.trust ? { SSL_CERT_FILE: RUNNER_CA_FILE } : {}),
       ...(options.registrationToken ? { RUNNER_REGISTRATION_TOKEN: options.registrationToken } : {}),
     },
