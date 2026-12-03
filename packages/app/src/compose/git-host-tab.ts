@@ -8,7 +8,7 @@ import type { GitLinkView } from '@midnite/studio-shared';
  * forge-host's view ids (`FORGE_HOST_VIEWS`); they are spelled out so the deep-link handler, which is in the entry
  * chunk, does not import the forge-host renderer. `git-host-tab.test.ts` holds the two to the same ids.
  */
-export const GIT_HOST_TABS = { host: 'git-host', mirrors: 'git-mirrors', settings: 'git-settings' } as const;
+export const GIT_HOST_TABS = { host: 'git-host', mirrors: 'git-mirrors', runs: 'git-runs', settings: 'git-settings' } as const;
 
 type GitHostTabState = { tab: string; setTab: (tab: string) => void };
 
