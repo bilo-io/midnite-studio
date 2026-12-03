@@ -30,7 +30,9 @@ export const skillsAuditCheck: GuardCheck = {
     for (const a of asAudits(inputs['skillAudits'])) {
       const file = typeof a.details?.['file'] === 'string' ? a.details['file'] : '';
       const line = typeof a.details?.['line'] === 'number' ? a.details['line'] : '';
-      const subject = `${a.kind}:${a.skillPath}:${file}:${line}`;
+      if (!(a.kind in TITLES)) continue;
+      // Keyed by name, not path: this repo mirrors `.claude/skills` and `.agents/skills`, and one bad skill is one finding.
+      const subject = `${a.kind}:${a.skillName}:${file}:${line}`;
       if (seen.has(subject)) continue;
       seen.add(subject);
       const severity: SecurityFindingSeverity = a.severity;

@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 
 import type { SkillAuditFinding } from '@midnite/studio-shared';
@@ -21,6 +21,9 @@ const DEFAULT_ALLOWED_HOSTS = [
   'static.crates.io',
   'rubygems.org',
 ];
+
+/** Text files larger than this are not read for injection or network scans (the binary probe still runs). */
+const MAX_TEXT_BYTES = 1024 * 1024;
 
 const SCRIPT_EXTENSIONS = new Set(['.sh', '.bash', '.zsh', '.js', '.mjs', '.cjs', '.ts', '.py', '.rb']);
 
@@ -106,6 +109,7 @@ export async function auditSkillDirectory(
     // 1. Theme A Injection detector over every SKILL.md (or markdown document)
     if (fileName.toLowerCase() === 'skill.md' || fileName.toLowerCase().endsWith('.md')) {
       try {
+        if ((await stat(filePath)).size > MAX_TEXT_BYTES) throw new Error('too large');
         const content = await readFile(filePath, 'utf8');
         const scan = scorer(content, { discountContext: false });
         if (exceedsThreshold(scan)) {
@@ -127,9 +131,17 @@ export async function auditSkillDirectory(
     try {
       const fileStat = await stat(filePath);
       if (fileStat.size > 0) {
-        const handle = await readFile(filePath);
+        const fh = await open(filePath, 'r');
+        let handle: Buffer;
+        try {
+          const probe = Buffer.alloc(Math.min(fileStat.size, 512));
+          await fh.read(probe, 0, probe.length, 0);
+          handle = probe;
+        } finally {
+          await fh.close();
+        }
         // Only inspect non-media files for binaries
-        const isMedia = /\.(png|jpe?g|gif|webp|svg|ico|ogg|mp3|wav|mp4|webm|woff2?|ttf|eot)$/i.test(fileName);
+        const isMedia = /\.(png|jpe?g|gif|webp|svg|ico|ogg|mp3|wav|mp4|webm|woff2?|ttf|eot|pdf|zip|wasm)$/i.test(fileName);
         if (!isMedia && isBinaryExecutable(handle)) {
           findings.push({
             kind: 'binary-file',
@@ -150,6 +162,7 @@ export async function auditSkillDirectory(
     const ext = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
     if (SCRIPT_EXTENSIONS.has(ext)) {
       try {
+        if ((await stat(filePath)).size > MAX_TEXT_BYTES) throw new Error('too large');
         const text = await readFile(filePath, 'utf8');
         const lines = text.split('\n');
         for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
@@ -169,7 +182,7 @@ export async function auditSkillDirectory(
                   skillPath: skillDir,
                   skillName,
                   message: `Suspicious network call to untrusted host "${host}" in ${relPath}:${lineIndex + 1}`,
-                  details: { file: relPath, line: lineIndex + 1, host, command: line.trim() },
+                  details: { file: relPath, line: lineIndex + 1, host },
                 });
               }
             } else if (/\bcurl\b|\bwget\b/i.test(raw) && !raw.includes('$') && !raw.includes('#')) {
@@ -179,8 +192,8 @@ export async function auditSkillDirectory(
                 severity: 'medium',
                 skillPath: skillDir,
                 skillName,
-                message: `Outbound network command in ${relPath}:${lineIndex + 1}: ${raw.slice(0, 80).trim()}`,
-                details: { file: relPath, line: lineIndex + 1, command: line.trim() },
+                message: `Outbound curl/wget command in ${relPath}:${lineIndex + 1}`,
+                details: { file: relPath, line: lineIndex + 1 },
               });
             }
           }

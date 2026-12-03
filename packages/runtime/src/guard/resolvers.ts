@@ -1,5 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
 import { THREAT_FEED_PUBLIC_KEY_PEM, type SkillAuditFinding } from '@midnite/studio-shared';
 
@@ -93,7 +93,7 @@ async function skillRoots(home: string, repos: readonly string[]): Promise<strin
       for (const installs of Object.values(plugins)) {
         for (const i of Array.isArray(installs) ? installs : []) {
           const p = (i as { installPath?: unknown } | null)?.installPath;
-          if (typeof p === 'string' && p !== '') roots.push(join(p, 'skills'));
+          if (typeof p === 'string' && isAbsolute(p)) roots.push(join(p, 'skills'));
         }
       }
     } catch {
@@ -114,7 +114,8 @@ async function auditInstalledSkills(home: string, repos: readonly string[]): Pro
       continue;
     }
     for (const e of entries) {
-      if (e.isDirectory() || e.isSymbolicLink()) out.push(...(await auditSkillDirectory(join(root, e.name)).catch(() => [])));
+      // A symlinked entry could point anywhere (a hostile repo's `.claude/skills/x -> ~`), so it is never followed.
+      if (e.isDirectory()) out.push(...(await auditSkillDirectory(join(root, e.name)).catch(() => [])));
     }
   }
   return out;
