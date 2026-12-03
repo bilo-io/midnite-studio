@@ -7,6 +7,7 @@ import { StorageSettingsSection } from './storage-settings-section';
 import { ExposureSection } from './exposure-views';
 import { LfsLimitsSection } from './lfs-views';
 import { RunnerEgressSection } from './egress-views';
+import { RunnerCapsSection } from './runner-caps-views';
 import { HostRunnerTrustSection } from './host-runner-views';
 
 const readSettings = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.settings();
@@ -154,17 +155,27 @@ export function ForgejoSettingsView() {
               <span>Sandbox the Actions runner (experimental)</span>
               <span className="text-xs opacity-70">
                 Jobs run in a separate executor with no Docker socket, a default-deny egress allowlist and CPU, memory and time caps.
-                Off, the runner works as before. A change applies the next time the runner starts.
+                Off, the runner works as before. A change applies the next time the runner starts. Before you turn it on for a repository that
+                holds secrets, read “The supply-chain floor” in Midnite Git’s docs: lockfile-only installs, a minimum release age, actions pinned by
+                SHA, and install scripts as the way in.
               </span>
             </span>
           </label>
           {draft.runnerSandbox === true ? (
-            <RunnerEgressSection
-              key={JSON.stringify(draft.runnerEgress ?? null)}
-              egress={draft.runnerEgress}
-              onSave={(runnerEgress) => void saveAll({ ...draft, runnerEgress })}
-              disabled={saving}
-            />
+            <>
+              <RunnerEgressSection
+                key={JSON.stringify(draft.runnerEgress ?? null)}
+                egress={draft.runnerEgress}
+                onSave={(runnerEgress) => void saveAll({ ...draft, runnerEgress })}
+                disabled={saving}
+              />
+              <RunnerCapsSection
+                key={JSON.stringify(draft.runnerCaps ?? null)}
+                caps={draft.runnerCaps}
+                onSave={(runnerCaps) => void saveAll({ ...draft, runnerCaps })}
+                disabled={saving}
+              />
+            </>
           ) : null}
         </fieldset>
         <HostRunnerTrustSection
