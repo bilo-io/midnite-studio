@@ -6,6 +6,17 @@
   "guardSweep": { "warmMs": 60000, "coldMs": 300000 },
 
   "entryKb": 1520,
+  "_knowledgeChunkKb": "Phase 89 Theme K. One ceiling per Knowledge lazy chunk (the view plus each renderer variant), keyed by the chunk's source basename, asserted by bundle-report.mjs --assert through knowledge-chunks.mjs. Bytes are deterministic, so ~1.15x the 2026-12-03 measurement (build of origin/main d5517e51f): knowledge-view 31.4, use-3d-graph 15.4, use-sigma-graph 177.6, use-cytoscape 444.4, use-d3-force 14.0, use-force-graph 135.0, use-vis-network 642.3 KB. A new variant without an entry here fails --assert on purpose: baseline it per ./README.md.",
+  "knowledgeChunkKb": {
+    "knowledge-view": 36,
+    "use-3d-graph": 18,
+    "use-sigma-graph": 205,
+    "use-cytoscape": 511,
+    "use-d3-force": 17,
+    "use-force-graph": 156,
+    "use-vis-network": 739
+  },
+
   "_totalJs": "Phase 77 Theme D rebaseline, 2026-11-27: STUDIO's renderer (packages/app/dist) is the app whose budget this is. Theme A took the eager Monaco chunk from 13268 to 5860 KB but could not reach the original 15950 KB: total JS counts bytes on disk, and the app has grown to 46164 KB (523 -> 524 chunks), of which Monaco workers are ~15.7 MB (ts.worker is emitted twice, once as the worker bundle `tsMode` references by URL and once inlined as base64 in the lazy chunk), Shiki grammars ~8.5 MB across 302 lazy chunks, and the rest is the suite. 46164.4 x 1.15 = 53100. It is a drift tripwire, not a claim the app is lean.",
   "totalJsKb": 53100,
 
