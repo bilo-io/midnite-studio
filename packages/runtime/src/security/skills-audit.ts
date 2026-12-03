@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 
 import type { SkillAuditFinding } from '@midnite/studio-shared';
@@ -8,6 +8,13 @@ import { exceedsThreshold, scoreInjection } from './injection-detector';
 export type SkillAuditOptions = {
   scoreInjectionFn?: typeof scoreInjection;
   allowedHosts?: readonly string[];
+  /**
+   * Scan only the first this-many bytes of a text file (markdown, scripts). Default: no cap, the whole file, as
+   * every existing caller reads it. A truncated file is still scanned, never skipped.
+   */
+  maxTextBytes?: number;
+  /** Leave the matched command line out of messages and `details` (Guard stores findings; default false keeps the 80-character snippet). */
+  omitCommandText?: boolean;
 };
 
 const DEFAULT_ALLOWED_HOSTS = [
@@ -21,6 +28,19 @@ const DEFAULT_ALLOWED_HOSTS = [
   'static.crates.io',
   'rubygems.org',
 ];
+
+/** Reads a text file, only its first `max` bytes when a cap is given. */
+async function readTextCapped(path: string, max: number | undefined): Promise<string> {
+  if (max === undefined) return readFile(path, 'utf8');
+  const fh = await open(path, 'r');
+  try {
+    const buf = Buffer.alloc(max);
+    const { bytesRead } = await fh.read(buf, 0, max, 0);
+    return buf.subarray(0, bytesRead).toString('utf8');
+  } finally {
+    await fh.close();
+  }
+}
 
 const SCRIPT_EXTENSIONS = new Set(['.sh', '.bash', '.zsh', '.js', '.mjs', '.cjs', '.ts', '.py', '.rb']);
 
@@ -72,6 +92,7 @@ export async function auditSkillDirectory(
 ): Promise<SkillAuditFinding[]> {
   const scorer = options.scoreInjectionFn ?? scoreInjection;
   const allowedHosts = options.allowedHosts ?? DEFAULT_ALLOWED_HOSTS;
+  const omit = options.omitCommandText === true;
   const findings: SkillAuditFinding[] = [];
   const skillName = basename(skillDir);
 
@@ -106,7 +127,7 @@ export async function auditSkillDirectory(
     // 1. Theme A Injection detector over every SKILL.md (or markdown document)
     if (fileName.toLowerCase() === 'skill.md' || fileName.toLowerCase().endsWith('.md')) {
       try {
-        const content = await readFile(filePath, 'utf8');
+        const content = await readTextCapped(filePath, options.maxTextBytes);
         const scan = scorer(content, { discountContext: false });
         if (exceedsThreshold(scan)) {
           findings.push({
@@ -127,7 +148,15 @@ export async function auditSkillDirectory(
     try {
       const fileStat = await stat(filePath);
       if (fileStat.size > 0) {
-        const handle = await readFile(filePath);
+        const fh = await open(filePath, 'r');
+        let handle: Buffer;
+        try {
+          const probe = Buffer.alloc(Math.min(fileStat.size, 512));
+          await fh.read(probe, 0, probe.length, 0);
+          handle = probe;
+        } finally {
+          await fh.close();
+        }
         // Only inspect non-media files for binaries
         const isMedia = /\.(png|jpe?g|gif|webp|svg|ico|ogg|mp3|wav|mp4|webm|woff2?|ttf|eot)$/i.test(fileName);
         if (!isMedia && isBinaryExecutable(handle)) {
@@ -150,7 +179,7 @@ export async function auditSkillDirectory(
     const ext = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
     if (SCRIPT_EXTENSIONS.has(ext)) {
       try {
-        const text = await readFile(filePath, 'utf8');
+        const text = await readTextCapped(filePath, options.maxTextBytes);
         const lines = text.split('\n');
         for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
           const line = lines[lineIndex]!;
@@ -169,7 +198,7 @@ export async function auditSkillDirectory(
                   skillPath: skillDir,
                   skillName,
                   message: `Suspicious network call to untrusted host "${host}" in ${relPath}:${lineIndex + 1}`,
-                  details: { file: relPath, line: lineIndex + 1, host, command: line.trim() },
+                  details: { file: relPath, line: lineIndex + 1, host, ...(omit ? {} : { command: line.trim() }) },
                 });
               }
             } else if (/\bcurl\b|\bwget\b/i.test(raw) && !raw.includes('$') && !raw.includes('#')) {
@@ -179,8 +208,8 @@ export async function auditSkillDirectory(
                 severity: 'medium',
                 skillPath: skillDir,
                 skillName,
-                message: `Outbound network command in ${relPath}:${lineIndex + 1}: ${raw.slice(0, 80).trim()}`,
-                details: { file: relPath, line: lineIndex + 1, command: line.trim() },
+                message: omit ? `Outbound curl/wget command in ${relPath}:${lineIndex + 1}` : `Outbound network command in ${relPath}:${lineIndex + 1}: ${raw.slice(0, 80).trim()}`,
+                details: { file: relPath, line: lineIndex + 1, ...(omit ? {} : { command: line.trim() }) },
               });
             }
           }

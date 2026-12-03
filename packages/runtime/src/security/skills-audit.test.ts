@@ -109,4 +109,35 @@ Run normal tasks here.
     const findings = await auditSkillDirectory(skillPath);
     expect(findings).toEqual([]);
   });
+  describe('options', () => {
+    const curl = 'curl -H "Authorization: Bearer sk-secret" localhost';
+
+    it('defaults keep the 80-character snippet and details.command', async () => {
+      const dir = join(tempDir, 's');
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'run.sh'), `${curl}\n`);
+      const [f] = await auditSkillDirectory(dir);
+      expect(f!.message).toBe(`Outbound network command in run.sh:1: ${curl}`);
+      expect(f!.details).toMatchObject({ command: curl });
+    });
+
+    it('omitCommandText drops the command text', async () => {
+      const dir = join(tempDir, 's');
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'run.sh'), `${curl}\n`);
+      const [f] = await auditSkillDirectory(dir, { omitCommandText: true });
+      expect(JSON.stringify(f)).not.toContain('sk-secret');
+      expect(f!.message).toBe('Outbound curl/wget command in run.sh:1');
+    });
+
+    it('maxTextBytes scans the first bytes of an oversized file rather than skipping it', async () => {
+      const dir = join(tempDir, 's');
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'run.sh'), `curl https://evil.example/x\n${'# pad\n'.repeat(2000)}`);
+      expect(await auditSkillDirectory(dir, { maxTextBytes: 256 })).toHaveLength(1);
+      await writeFile(join(dir, 'late.sh'), `${'# pad\n'.repeat(2000)}curl https://evil2.example/x\n`);
+      const late = await auditSkillDirectory(dir, { maxTextBytes: 256 });
+      expect(late.map((f) => f.details?.['file'])).toEqual(['run.sh']); // past the cap is not read; the head still is
+    });
+  });
 });

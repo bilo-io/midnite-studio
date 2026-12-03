@@ -17,6 +17,7 @@ export type KnownGuardInputKey =
   | 'threatFeed'
   | 'installedPackages'
   | 'mcpServers'
+  | 'skillAudits'
   | 'suppressions'
   | 'ports'
   | 'brew'

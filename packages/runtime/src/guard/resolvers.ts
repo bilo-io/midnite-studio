@@ -1,9 +1,10 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
-import { THREAT_FEED_PUBLIC_KEY_PEM } from '@midnite/studio-shared';
+import { THREAT_FEED_PUBLIC_KEY_PEM, type SkillAuditFinding } from '@midnite/studio-shared';
 
 import { agentAuditDirectory, createAgentAuditReader } from '../security/agent-audit';
+import { auditSkillDirectory } from '../security/skills-audit';
 import { discoverMcpServers } from '../security/mcp-discovery';
 import { canonicalizeMcpConfig } from '../security/mcp-trust';
 import type { VanguardFindingRef } from './checks/behaviour';
@@ -80,6 +81,47 @@ function rawCommand(config: Record<string, unknown>): string {
   if (typeof config['url'] === 'string') return config['url'];
   const args = Array.isArray(config['args']) ? config['args'].map(String) : [];
   return [typeof config['command'] === 'string' ? config['command'] : '', ...args].filter((p) => p !== '').join(' ');
+}
+
+/** The directories whose children are skills or plugins: the three CLIs' user roots, each open repo's, and every installed Claude plugin's `skills`. */
+async function skillRoots(home: string, repos: readonly string[]): Promise<string[]> {
+  const roots = ['.claude', '.codex', '.agents'].flatMap((d) => [join(home, d, 'skills'), ...repos.map((r) => join(r, d, 'skills'))]);
+  const manifest = await readText(join(home, '.claude', 'plugins', 'installed_plugins.json'));
+  if (manifest !== null) {
+    try {
+      const plugins = (JSON.parse(manifest) as { plugins?: Record<string, unknown> }).plugins ?? {};
+      for (const installs of Object.values(plugins)) {
+        for (const i of Array.isArray(installs) ? installs : []) {
+          const p = (i as { installPath?: unknown } | null)?.installPath;
+          if (typeof p === 'string' && isAbsolute(p)) roots.push(join(p, 'skills'));
+        }
+      }
+    } catch {
+      // a malformed manifest lists no plugins
+    }
+  }
+  return [...new Set(roots)];
+}
+
+/** Guard scans the first megabyte of each text file; a larger file is truncated, not skipped. */
+const SKILL_TEXT_CAP = 1024 * 1024;
+
+/** Audits every skill directory under {@link skillRoots}; an unreadable root is simply empty, so a Mac with no skills is a clean `[]`. */
+async function auditInstalledSkills(home: string, repos: readonly string[]): Promise<SkillAuditFinding[]> {
+  const out: SkillAuditFinding[] = [];
+  for (const root of await skillRoots(home, repos)) {
+    let entries;
+    try {
+      entries = await readdir(root, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      // A symlinked entry could point anywhere (a hostile repo's `.claude/skills/x -> ~`), so it is never followed.
+      if (e.isDirectory()) out.push(...(await auditSkillDirectory(join(root, e.name), { maxTextBytes: SKILL_TEXT_CAP, omitCommandText: true }).catch(() => [])));
+    }
+  }
+  return out;
 }
 
 /** Every `electron` pin in an open repo's root, `packages/*` and `apps/*` package.json files (where this suite writes them). */
@@ -190,6 +232,10 @@ export function createGuardResolvers(options: GuardResolverOptions): Record<stri
       });
       if (!result.ok) throw new Error(result.reason);
       return result.feed;
+    },
+    skillAudits: async () => {
+      if (options.allowConfigRead && !options.allowConfigRead()) throw new Error('reading agent config is switched off');
+      return auditInstalledSkills(options.home, await repos());
     },
     mcpServers: async (): Promise<GuardMcpServer[]> => {
       if (options.allowConfigRead && !options.allowConfigRead()) throw new Error('reading agent config is switched off');
