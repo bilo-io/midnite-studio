@@ -103,6 +103,9 @@ async function skillRoots(home: string, repos: readonly string[]): Promise<strin
   return [...new Set(roots)];
 }
 
+/** Guard scans the first megabyte of each text file; a larger file is truncated, not skipped. */
+const SKILL_TEXT_CAP = 1024 * 1024;
+
 /** Audits every skill directory under {@link skillRoots}; an unreadable root is simply empty, so a Mac with no skills is a clean `[]`. */
 async function auditInstalledSkills(home: string, repos: readonly string[]): Promise<SkillAuditFinding[]> {
   const out: SkillAuditFinding[] = [];
@@ -115,7 +118,7 @@ async function auditInstalledSkills(home: string, repos: readonly string[]): Pro
     }
     for (const e of entries) {
       // A symlinked entry could point anywhere (a hostile repo's `.claude/skills/x -> ~`), so it is never followed.
-      if (e.isDirectory()) out.push(...(await auditSkillDirectory(join(root, e.name)).catch(() => [])));
+      if (e.isDirectory()) out.push(...(await auditSkillDirectory(join(root, e.name), { maxTextBytes: SKILL_TEXT_CAP, omitCommandText: true }).catch(() => [])));
     }
   }
   return out;
