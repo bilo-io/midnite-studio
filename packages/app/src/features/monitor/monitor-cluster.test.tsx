@@ -1,5 +1,5 @@
 import { StatusBarChromeProvider } from '@midnite/studio-frame';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { STUDIO_STATUS_BAR_CHROME } from '../../compose/status-bar-chrome';
@@ -87,5 +87,89 @@ describe('MonitorCluster (Studio)', () => {
   it('nothing is drawn before the first sample arrives', () => {
     mount();
     expect(screen.queryByTestId('monitor-cluster')).toBeNull();
+  });
+
+  // Vitest twins of the flyout tests in `e2e/footer-monitor.spec.ts`.
+  const pushFull = (over: Record<string, unknown> = {}) => {
+    for (let i = 0; i < 6; i++) {
+      useMetricsStore.getState().push({
+        ...sample(i),
+        memoryBytes: { used: 17_600_000_000, total: 32_000_000_000 },
+        diskBytes: { used: 720_000_000_000, total: 1_000_000_000_000 },
+        ...over,
+      } as never);
+    }
+  };
+
+  it('the flyout opens on click and closes on Escape with focus returned', async () => {
+    pushFull();
+    mount();
+    const trigger = screen.getByTestId('monitor-cluster');
+    trigger.focus();
+    fireEvent.click(trigger);
+    const panel = await screen.findByTestId('monitor-cluster-panel');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(within(panel).getByRole('img', { name: /CPU over the last/ })).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('monitor-cluster-panel')).toBeNull());
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('a click outside dismisses it, and the trigger toggles it shut', async () => {
+    pushFull();
+    mount();
+    const trigger = screen.getByTestId('monitor-cluster');
+    fireEvent.click(trigger);
+    await screen.findByTestId('monitor-cluster-panel');
+    fireEvent.mouseDown(document.body);
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByTestId('monitor-cluster-panel')).toBeNull());
+
+    fireEvent.click(trigger);
+    await screen.findByTestId('monitor-cluster-panel');
+    fireEvent.click(trigger);
+    await waitFor(() => expect(screen.queryByTestId('monitor-cluster-panel')).toBeNull());
+  });
+
+  it('the flyout shows disk as a gauge rather than a fourth timeline', async () => {
+    pushFull();
+    mount();
+    fireEvent.click(screen.getByTestId('monitor-cluster'));
+    const panel = await screen.findByTestId('monitor-cluster-panel');
+    expect(within(panel).getAllByRole('img')).toHaveLength(3);
+    const gauge = within(panel).getByRole('meter', { name: 'Disk capacity used' });
+    expect(gauge.getAttribute('aria-valuenow')).toBe('72');
+    expect(panel.textContent).toContain('720 GB / 1.0 TB');
+  });
+
+  it('the flyout names the metrics this machine cannot report', async () => {
+    pushFull({ gpu: undefined });
+    mount();
+    fireEvent.click(screen.getByTestId('monitor-cluster'));
+    const panel = await screen.findByTestId('monitor-cluster-panel');
+    expect(within(panel).getAllByRole('img')).toHaveLength(2);
+    expect(panel.textContent).toContain('Not readable on this machine: GPU');
+  });
+
+  it('a cadence change is marked on the chart rather than silently compressed', async () => {
+    pushFull();
+    mount();
+    fireEvent.click(screen.getByTestId('monitor-cluster'));
+    const panel = await screen.findByTestId('monitor-cluster-panel');
+    const chart = () => within(panel).getByRole('img', { name: /CPU over the last/ });
+    expect(chart().querySelectorAll('line')).toHaveLength(0);
+
+    const start = 1_700_000_000_000;
+    act(() => {
+      for (let i = 1; i <= 5; i++) {
+        useMetricsStore
+          .getState()
+          .push({ at: start + 10_000 + i * 5_000, cpu: 60, memory: 55, gpu: 30, disk: 72 } as never);
+      }
+    });
+    await waitFor(() => expect(chart().querySelectorAll('line')).toHaveLength(1));
+    expect(chart().querySelector('line title')?.textContent).toBe('Sampling cadence changed here');
   });
 });
