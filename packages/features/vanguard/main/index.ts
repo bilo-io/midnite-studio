@@ -73,6 +73,7 @@ export {
   INTERRUPT,
   previewAction,
   runAction,
+  type GuardBrowser,
   type GuardSecretStore,
   type ResponseActionDeps,
   type ResponseActions,

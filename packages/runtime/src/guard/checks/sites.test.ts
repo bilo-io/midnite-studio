@@ -24,6 +24,18 @@ describe('sites check', () => {
     expect(f[0]!.detail).toContain('tab-7');
   });
 
+  it('offers open-tab, close-tab (only while the tab is open) and forget-origin, by origin', () => {
+    const f = sitesCheck.run({ history, threatFeed: feed }) as { fingerprint: string; remediation: { id: string }[] }[];
+    const ids = (fp: string) => f.find((x) => x.fingerprint === fp)!.remediation.map((r) => r.id);
+    expect(ids('sites:clickfix:captcha-verify.example')).toEqual(['open-tab', 'close-tab', 'forget-origin']);
+    expect(ids('sites:http-login:old-portal.example')).toEqual(['open-tab', 'forget-origin']);
+    expect(f[0]!.remediation).toEqual([
+      { id: 'open-tab', url: 'https://captcha-verify.example' },
+      { id: 'close-tab', tabId: 'tab-7' },
+      { id: 'forget-origin', origin: 'https://captcha-verify.example' },
+    ]);
+  });
+
   it('still runs the local rules with both feeds off', () => {
     const f = sitesCheck.run({ history }) as { fingerprint: string }[];
     expect(f.map((x) => x.fingerprint)).toContain('sites:http-login:old-portal.example');

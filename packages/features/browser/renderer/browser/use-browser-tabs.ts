@@ -146,6 +146,9 @@ export function useBrowserTabsEffects(open: boolean, settled: boolean, onTabRead
           // into a reload affordance (Theme A).
           update(event.tabId, { loading: false, crashed: true });
           break;
+        case 'close-tab':
+          useBrowserStore.getState().closeTab(event.tabId);
+          break;
         case 'open-tab':
           useBrowserStore.getState().openTabFrom(event.tabId, event.url, event.foreground);
           break;

@@ -1239,6 +1239,31 @@ export async function clearBrowserData(): Promise<void> {
   clearHostsFirstSeen();
 }
 
+/**
+ * Clears cookies, local storage, IndexedDB and the rest for ONE origin (Phase 122 Theme E's `forget-origin`),
+ * through the same session `clearBrowserData` clears whole. Open tabs on the site are left as they are.
+ */
+export async function clearBrowserOrigin(origin: string): Promise<void> {
+  await browserMainDeps().electron.sessionFromPartition(PARTITION).clearStorageData({ origin });
+}
+
+/** Whether main holds a live view for this tab (a restored tab that was never opened has none). */
+export function hasBrowserTab(tabId: string): boolean {
+  return tabs.has(tabId);
+}
+
+/**
+ * Asks the pane to close one tab (Phase 122 Theme E's `close-tab`). The tab strip is the renderer's, so main
+ * does not destroy the view itself: the pane closes the tab and its close-diff effect tears the view down.
+ * False when main has no such tab or its window is gone.
+ */
+export function requestBrowserTabClose(tabId: string): boolean {
+  const tracked = tabs.get(tabId);
+  if (!tracked || tracked.win.isDestroyed()) return false;
+  send(tracked.win, { kind: 'close-tab', tabId });
+  return true;
+}
+
 /** Window close, `before-quit`: destroy every tracked view — nothing survives past the process. */
 export function destroyAllBrowserTabs(): void {
   for (const [tabId] of tabs) closeBrowserTab(tabId);

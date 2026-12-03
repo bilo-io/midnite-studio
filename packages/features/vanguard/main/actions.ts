@@ -125,6 +125,11 @@ export interface ResponseActionDeps {
    * of a file into a store that forgets it.
    */
   secretStore?: GuardSecretStore;
+  /**
+   * The embedded browser, for Guard Theme E's `open-tab`, `close-tab` and `forget-origin`. The composer wires it
+   * (this feature imports no other). Absent, and the three are unavailable.
+   */
+  browser?: GuardBrowser;
   /** The app's userData; Guard's package fixes make their temporary worktrees beneath it. Absent: those two actions are unavailable. */
   userData?: string;
   /** The issue form's App dropdown value. */
@@ -134,6 +139,18 @@ export interface ResponseActionDeps {
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
   killGraceMs?: number;
+}
+
+/** What Guard may ask of the embedded browser (Phase 122 Theme E). Each resolves false when it could not. */
+export interface GuardBrowser {
+  /** Opens `url` in a new browser tab, in the pane the user already has. */
+  openTab(url: string): Promise<boolean>;
+  /** Whether a tab of this id is open right now. */
+  hasTab(tabId: string): boolean;
+  /** Closes one tab. */
+  closeTab(tabId: string): Promise<boolean>;
+  /** Clears the browser's cookies and site storage for one origin, through the browser's own clear-data seam. */
+  forgetOrigin(origin: string): Promise<boolean>;
 }
 
 /** Where `move-to-vault` puts a secret. The value goes in and never comes back out through this seam. */
@@ -284,6 +301,11 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
     }
     if (!deps.copyText) {
       out['copy-fix-command'] = { reason: 'Copy the command from the finding’s evidence and run it yourself.' };
+    }
+    if (!deps.browser) {
+      out['open-tab'] = { reason: 'Open the site from the Browser yourself; this app has no embedded browser Guard can reach.' };
+      out['close-tab'] = { reason: 'Close the tab in the Browser yourself; this app has no embedded browser Guard can reach.' };
+      out['forget-origin'] = { reason: 'Clear the site data in the Browser yourself; this app has no embedded browser Guard can reach.' };
     }
     if (!deps.secretStore?.available()) {
       out['move-to-vault'] = {
@@ -627,6 +649,89 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
     };
   };
 
+  // --- open-tab / close-tab / forget-origin (Guard Theme E) --------------------------------------------
+  /** `http(s)://host[:port]` and nothing more: the shape an origin must already have to be cleared. */
+  const webOrigin = (raw: string): string | null => {
+    try {
+      const url = new URL(raw);
+      return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === raw ? url.origin : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const openTab = (action: Extract<RemediationAction, { id: 'open-tab' }>): Plan => {
+    const browser = deps.browser;
+    if (!browser) return { kind: 'unavailable', unavailable: unavailable()['open-tab']! };
+    let target: URL;
+    try {
+      target = new URL(action.url);
+    } catch {
+      return { kind: 'refused', error: 'That is not a URL the browser can open.' };
+    }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+      return { kind: 'refused', error: `Only http and https sites open in the browser, not ${target.protocol}.` };
+    }
+    return {
+      kind: 'ready',
+      radius: radius('open-tab', {
+        title: 'Open this site in the browser?',
+        confirmLabel: 'Open tab',
+        summary: `Opens ${target.origin} in a new browser tab so you can look at it. The finding says it may be unsafe: do not sign in, paste or run anything it asks for.`,
+        warnings: target.protocol === 'http:' ? ['It is plain HTTP: anything sent to it crosses the network unencrypted.'] : [],
+      }),
+      run: async () =>
+        (await browser.openTab(target.href).catch(() => false))
+          ? { ok: true, detail: `Opened ${target.origin} in a new tab.` }
+          : { ok: false, error: 'The browser could not open the tab.' },
+    };
+  };
+
+  const closeTab = (action: Extract<RemediationAction, { id: 'close-tab' }>): Plan => {
+    const browser = deps.browser;
+    if (!browser) return { kind: 'unavailable', unavailable: unavailable()['close-tab']! };
+    if (!browser.hasTab(action.tabId)) return { kind: 'refused', error: 'That tab is no longer open; there is nothing to close.' };
+    return {
+      kind: 'ready',
+      radius: radius('close-tab', {
+        title: 'Close this browser tab?',
+        confirmLabel: 'Close tab',
+        summary: 'Closes the tab the finding names. Anything unsaved on that page is lost; the site’s cookies and storage stay.',
+        pauses: [`Browser tab ${action.tabId}`],
+      }),
+      identity: action.tabId,
+      run: async () => {
+        // A tab can close between the preview and the confirm.
+        if (!browser.hasTab(action.tabId)) return { ok: false, error: 'That tab closed since the preview; nothing was changed.' };
+        return (await browser.closeTab(action.tabId).catch(() => false))
+          ? { ok: true, detail: 'Closed the tab.' }
+          : { ok: false, error: 'The browser could not close the tab.' };
+      },
+    };
+  };
+
+  const forgetOrigin = (action: Extract<RemediationAction, { id: 'forget-origin' }>): Plan => {
+    const browser = deps.browser;
+    if (!browser) return { kind: 'unavailable', unavailable: unavailable()['forget-origin']! };
+    const origin = webOrigin(action.origin);
+    if (!origin) return { kind: 'refused', error: `“${action.origin}” is not a site origin (an http or https scheme, a host and at most a port).` };
+    return {
+      kind: 'ready',
+      radius: radius('forget-origin', {
+        title: 'Clear this site’s data?',
+        confirmLabel: 'Clear site data',
+        summary: `Clears the browser’s cookies, local storage and other site data for ${origin}. It cannot be undone.`,
+        dies: [`Cookies and site storage for ${origin}`],
+        warnings: ['You are signed out of the site everywhere in the browser. Open tabs on it stay open and are not reloaded.'],
+      }),
+      identity: origin,
+      run: async () =>
+        (await browser.forgetOrigin(origin).catch(() => false))
+          ? { ok: true, detail: `Cleared the browser’s data for ${origin}.`, }
+          : { ok: false, error: 'The browser could not clear that site’s data.' },
+    };
+  };
+
   // --- redact-line / move-to-vault (Guard Theme D) -----------------------------------------------------
   const MAX_NAME_TRIES = 20;
   const secretLine = async (
@@ -821,11 +926,14 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         case 'move-to-vault':
         case 'redact-line':
           return secretLine(finding, action);
+        case 'open-tab':
+          return openTab(action);
+        case 'close-tab':
+          return closeTab(action);
+        case 'forget-origin':
+          return forgetOrigin(action);
         case 'pin-package':
         case 'rotate':
-        case 'open-tab':
-        case 'close-tab':
-        case 'forget-origin':
         case 'open-in-agents':
           // Unreachable while REMEDIATION_PENDING names it; kept so a new id cannot slip past the switch.
           return { kind: 'unavailable', unavailable: { reason: 'This action is not available yet.' } };

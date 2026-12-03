@@ -1,4 +1,4 @@
-import type { SecurityFinding } from '@midnite/studio-shared';
+import type { RemediationAction, SecurityFinding } from '@midnite/studio-shared';
 
 import { createGuardFinding, type GuardCheck } from '../check';
 
@@ -67,13 +67,23 @@ export function parseUrlhausHosts(text: string): string[] {
   return [...hosts];
 }
 
+/** Look at the site, close its tab when it is still open, and clear what the browser kept for it. Origins only. */
+function siteActions(v: VisitedOrigin): RemediationAction[] {
+  const origin = new URL(v.origin).origin;
+  return [
+    { id: 'open-tab', url: origin },
+    ...(v.tabId ? [{ id: 'close-tab' as const, tabId: v.tabId }] : []),
+    { id: 'forget-origin', origin },
+  ];
+}
+
 const when = (t: number): string => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
 
 /**
  * Theme E, sites the browser visited, checked offline: an origin on the threat feed's `clickfixDomains` (`critical`),
  * an `http:` origin that served a login form (`medium`), an origin on a malware feed (`high`) and a response
  * header that announced an end-of-life stack (`low`). The feeds are optional inputs, so with them off the local
- * parts still run. The fix is text ("open it", "forget it"): the tab and forget-origin actions arrive with Theme G.
+ * parts still run. Each finding offers `open-tab`, `close-tab` (while the tab is open) and `forget-origin`.
  */
 export const sitesCheck: GuardCheck = {
   id: SITES_CHECK_ID,
@@ -97,7 +107,11 @@ export const sitesCheck: GuardCheck = {
       const host = originHost(v.origin);
       if (!host) continue;
       const tab = v.tabId ? ` It is still open in tab ${v.tabId}.` : '';
-      const base = { check: sitesCheck, evidence: [{ kind: 'host' as const, host, protocol: new URL(v.origin).protocol.replace(':', '') }] };
+      const base = {
+        check: sitesCheck,
+        evidence: [{ kind: 'host' as const, host, protocol: new URL(v.origin).protocol.replace(':', '') }],
+        remediation: siteActions(v),
+      };
       const hit = clickfix.find((d) => hostMatchesDomain(host, d));
       if (hit) {
         add(`clickfix:${host}`, () =>

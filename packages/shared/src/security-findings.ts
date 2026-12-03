@@ -317,9 +317,6 @@ export const REMEDIATION_PENDING: Readonly<Partial<Record<RemediationActionId, {
     dependsOn: 'Phase 122 Theme G follow-up',
   },
   rotate: { reason: 'Rotate the credential at its provider until Guard can open the page.', dependsOn: 'Phase 122 Theme G follow-up' },
-  'open-tab': { reason: 'Open the site from the Browser until Guard can open the tab.', dependsOn: 'Phase 122 Theme G follow-up' },
-  'close-tab': { reason: 'Close the tab in the Browser until Guard can close it.', dependsOn: 'Phase 122 Theme G follow-up' },
-  'forget-origin': { reason: 'Clear the site data in the Browser until Guard can do it.', dependsOn: 'Phase 122 Theme G follow-up' },
   'open-in-agents': {
     reason:
       'Available once Phase 121 lands: a finding goes into a Chats thread only once it can be tagged untrusted (Phase 121 Theme A).',

@@ -17,7 +17,8 @@ import {
   type FeatureMainContext,
   type FindingsLedger,
 } from '@midnite/studio-runtime';
-import { EVENT_CHANNELS } from '@midnite/studio-shared';
+import { clearBrowserOrigin, hasBrowserTab, requestBrowserTabClose } from '@midnite/studio-feature-browser/main';
+import { EVENT_CHANNELS, studioBrowserLink } from '@midnite/studio-shared';
 import { app, BrowserWindow, clipboard, shell } from 'electron';
 
 import { agentAuditTrail } from '../agent-audit';
@@ -30,6 +31,7 @@ import { killPty, livePtyFor, observePtyOutput, onSessionExit, sessionIdFor, wri
 import { liveAgentSessions, listTerminals } from '../terminal-service';
 import { revokeMcpServer } from '../mcp-trust-wiring';
 import { probeBinary } from '../system-health';
+import { parseDeepLink } from '../protocol-parse';
 import { currentSettings, settingsSynced } from '../settings-mirror';
 import { guardSecretStore } from './secrets-handlers';
 import { agentPtyOutputSource, agentSessionPids } from './vanguard-sensor-wiring';
@@ -207,6 +209,23 @@ export async function startVanguardSensors(userData: string): Promise<void> {
         return true;
       },
       secretStore: guardSecretStore,
+      // Guard Theme E: the embedded browser. Opening goes through the same reveal link a launcher tile uses, so the
+      // tab opens the way any link to a page does; closing asks the pane, which owns the tab strip.
+      browser: {
+        openTab: async (url) => {
+          const win = getWindowThunk();
+          const link = parseDeepLink(studioBrowserLink(url));
+          if (!win || win.isDestroyed() || !link) return false;
+          win.webContents.send(EVENT_CHANNELS.deepLink, { link, known: false });
+          return true;
+        },
+        hasTab: hasBrowserTab,
+        closeTab: async (tabId) => requestBrowserTabClose(tabId),
+        forgetOrigin: async (origin) => {
+          await clearBrowserOrigin(origin);
+          return true;
+        },
+      },
     },
     log: (level, message) =>
       defaultLogger[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'info'](message),
