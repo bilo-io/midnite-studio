@@ -87,3 +87,28 @@ export const RENDERER_MARKS = ['renderer-boot', 'first-view-rendered', 'graph-fi
 
 export type BootMarkName = (typeof BOOT_MARKS)[number];
 export type RendererMarkName = (typeof RENDERER_MARKS)[number];
+
+/**
+ * Per-variant Knowledge marks (Phase 89 Theme J). They ride the same `mstudio:perf:mark` channel and
+ * the same `[perf] renderer <name> <n>` log line, so `PerfMarkSchema` is unchanged: the metric is in
+ * the NAME and the number rides in `tMs`, whose unit depends on the metric:
+ *
+ * - `ttfp`: milliseconds from the variant starting to mount to the second animation frame after it
+ *   (the first frame that can contain the mounted canvas, lazy chunk load included)
+ * - `fps`: frames per second over a fixed window after that first frame
+ * - `heap`: `performance.memory.usedJSHeapSize` in KB once the window ends (JS heap only; the GPU
+ *   and the native side of the process tree are `memory-report.mjs`'s job)
+ *
+ * The runner reads these names from here, not from a copy of its own.
+ */
+export const KNOWLEDGE_PERF_METRICS = ['ttfp', 'fps', 'heap'] as const;
+export type KnowledgePerfMetric = (typeof KNOWLEDGE_PERF_METRICS)[number];
+
+export const knowledgeVariantMarkName = (variantId: string, metric: KnowledgePerfMetric): string =>
+  `knowledge-${variantId}-${metric}`;
+
+/** The size of the graph the variant was measured on, so a number is never read without its scale. */
+export const KNOWLEDGE_GRAPH_MARKS = {
+  nodes: 'knowledge-graph-nodes',
+  edges: 'knowledge-graph-edges',
+} as const;
