@@ -6,7 +6,8 @@
 // gate by itself, so a suppression can never quietly become permanent. `advisory`
 // matches either the GHSA id or pnpm's numeric id. Pure logic is exported for the test;
 // the CLI shells out to `pnpm audit --json --audit-level=high` (needs the registry, not
-// an install).
+// an install). A suppression whose advisory no longer appears at all is reported as stale
+// (a warning, not a failure) so the file shrinks as fixes land instead of hiding them.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -32,7 +33,7 @@ export function readAdvisories(report) {
 }
 
 /**
- * @returns {{ ok: boolean, problems: string[] }}
+ * @returns {{ ok: boolean, problems: string[], stale: string[] }}
  */
 export function evaluate(report, suppressions, now = new Date()) {
   const problems = [];
@@ -54,7 +55,9 @@ export function evaluate(report, suppressions, now = new Date()) {
     problems.push(`unsuppressed ${a.severity} advisory ${a.ghsa ?? a.id} in ${a.module}: ${a.title}`);
   }
   const unique = [...new Set(problems)];
-  return { ok: unique.length === 0, problems: unique };
+  const present = new Set(readAdvisories(report).flatMap((a) => (a.ghsa ? [a.id, a.ghsa] : [a.id])));
+  const stale = [...new Set(suppressions.filter((s) => !present.has(String(s.advisory))).map((s) => `${s.advisory} (${s.package})`))];
+  return { ok: unique.length === 0, problems: unique, stale };
 }
 
 function runPnpmAudit() {
@@ -70,7 +73,8 @@ function runPnpmAudit() {
 function main() {
   const suppressions = JSON.parse(readFileSync(path.join(here, 'audit-suppressions.json'), 'utf8'));
   const report = JSON.parse(runPnpmAudit());
-  const { ok, problems } = evaluate(report, suppressions);
+  const { ok, problems, stale } = evaluate(report, suppressions);
+  for (const s of stale) console.warn(`audit: stale suppression ${s} — the advisory no longer appears; delete the entry`);
   if (!ok) {
     for (const p of problems) console.error(`audit: ${p}`);
     process.exit(1);

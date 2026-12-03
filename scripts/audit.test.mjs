@@ -19,7 +19,22 @@ describe('evaluate', () => {
 
   it('passes when the advisory is suppressed and unexpired', () => {
     const s = [{ advisory: 'GHSA-aaaa-bbbb-cccc', package: 'left-pad', reason: 'dev only', expires: '2026-12-01' }];
-    expect(evaluate(report, s, now)).toEqual({ ok: true, problems: [] });
+    expect(evaluate(report, s, now)).toEqual({ ok: true, problems: [], stale: [] });
+  });
+
+  it('reports a suppression whose advisory no longer appears as stale without failing', () => {
+    const s = [
+      { advisory: 'GHSA-aaaa-bbbb-cccc', package: 'left-pad', reason: 'dev only', expires: '2026-12-01' },
+      { advisory: 'GHSA-gone-gone-gone', package: 'old-dep', reason: 'fixed upstream', expires: '2026-12-01' },
+    ];
+    const r = evaluate(report, s, now);
+    expect(r.ok).toBe(true);
+    expect(r.stale).toEqual(['GHSA-gone-gone-gone (old-dep)']);
+  });
+
+  it('matches a suppression keyed by the numeric id as present', () => {
+    const s = [{ advisory: '1', package: 'left-pad', reason: 'dev only', expires: '2026-12-01' }];
+    expect(evaluate(report, s, now).stale).toEqual([]);
   });
 
   it('fails an expired suppression and names the advisory', () => {
