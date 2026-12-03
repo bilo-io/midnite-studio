@@ -13,6 +13,12 @@ Audits of record, unchanged:
 - [`scan_opus_5.md`](scan_opus_5.md) — 21 findings, 2026-09-19.
 - [`scan_kilo.md`](scan_kilo.md) — earlier scan; its quick wins landed in `03536e0e`.
 
+Dependency audits (third-party advisories, not findings in this repo's code; fixed and accepted
+rows only, each acceptance carrying the expiry the `root:audit` gate enforces):
+
+- [`dependency-audit-2026-12.md`](dependency-audit-2026-12.md) — Security phase 1, 2026-12-03:
+  10 advisories fixed, 28 suppressions dropped (21 stale, 7 fixed), 39 accepted until 2027-03-31.
+
 A raw scan goes stale the moment a theme lands, so this table is the live view. A theme's PR flips its
 rows. Owners are Phase 91 themes
 (`91-X`) and Phase 76 themes (`76-X`).
