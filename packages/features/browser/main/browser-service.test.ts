@@ -11,6 +11,9 @@ import { HOSTS_SEEN_FILE } from './host-first-seen';
 import {
   KNOWN_BAD_ERROR_CODE,
   clearBrowserData,
+  clearBrowserOrigin,
+  hasBrowserTab,
+  requestBrowserTabClose,
   originVerdictLevel,
   proceedBrowserSite,
   activateBrowserTab,
@@ -1421,5 +1424,30 @@ describe('Phase 117 Theme F — credential phishing in the service', () => {
     expect(existsSync(join(dir, HOSTS_SEEN_FILE))).toBe(true);
     await clearBrowserData();
     expect(existsSync(join(dir, HOSTS_SEEN_FILE))).toBe(false);
+  });
+});
+
+describe('Guard Theme E seams: one origin, one tab', () => {
+  beforeEach(() => {
+    resetBrowserServiceForTests();
+    fakeSessions.clear();
+  });
+  afterEach(() => resetBrowserServiceForTests());
+
+  it('clearBrowserOrigin clears storage for that origin only, never the cache', async () => {
+    await clearBrowserOrigin('https://captcha-verify.example');
+    const session = fakeSessions.get('persist:browser')!;
+    expect(session.clearStorageData).toHaveBeenCalledWith({ origin: 'https://captcha-verify.example' });
+    expect(session.clearCache).not.toHaveBeenCalled();
+  });
+
+  it('requestBrowserTabClose asks the tab’s window to close it, and is false for a tab main does not hold', () => {
+    const win = fakeWindow();
+    createBrowserTab(win, 'tab-9', 'https://example.com');
+    expect(hasBrowserTab('tab-9')).toBe(true);
+    expect(requestBrowserTabClose('tab-9')).toBe(true);
+    expect(win.webContents.send).toHaveBeenCalledWith(expect.any(String), { kind: 'close-tab', tabId: 'tab-9' });
+    expect(hasBrowserTab('nope')).toBe(false);
+    expect(requestBrowserTabClose('nope')).toBe(false);
   });
 });

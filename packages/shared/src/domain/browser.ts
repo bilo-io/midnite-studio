@@ -231,6 +231,12 @@ export const BrowserEventSchema = z.discriminatedUnion('kind', [
     foreground: z.boolean(),
   }),
   /**
+   * Main asks the pane to close a tab (Phase 122 Theme E: Guard's `close-tab`). The tab strip is the
+   * renderer's, so this goes through the same `closeTab` the tab's own close button calls, and the
+   * view is destroyed by the pane's close-diff effect like any other close.
+   */
+  z.object({ kind: z.literal('close-tab'), tabId: BrowserTabIdSchema }),
+  /**
    * A download was cancelled. Downloads are out of scope this phase, and
    * cancelling loudly (a notice naming the file) beats dropping silently.
    */

@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 
 import type { NewSecurityFinding, SecurityFinding } from '@midnite/studio-shared';
 
-import { createResponseActions, type GuardSecretStore, type ResponseActions, type ResponseSession } from './actions';
+import { createResponseActions, type GuardBrowser, type GuardSecretStore, type ResponseActions, type ResponseSession } from './actions';
 import { createConnectionStore, type ConnectionStore } from './network-sensor';
 import { createMalwareScanner, MALWARE_SENSOR_ID, type MalwareScanner } from './malware/scanner';
 import { createQuarantineStore, type QuarantineStore } from './response/quarantine';
@@ -72,6 +72,8 @@ export interface VanguardResponseOptions {
   copyText?: (text: string) => Promise<boolean>;
   /** The vault's `secrets` namespace for `move-to-vault` (Guard Theme D); absent where the app holds no vault. */
   secretStore?: GuardSecretStore;
+  /** The embedded browser, for `open-tab`, `close-tab` and `forget-origin` (Guard Theme E); absent where the app has none. */
+  browser?: GuardBrowser;
   /** The issue form's App value; Studio's by default. */
   issueApp?: string;
 }
@@ -166,6 +168,7 @@ export async function createVanguardService(
     ...(r.openSystemSettings ? { openSystemSettings: r.openSystemSettings } : {}),
     ...(r.copyText ? { copyText: r.copyText } : {}),
     ...(r.secretStore ? { secretStore: r.secretStore } : {}),
+    ...(r.browser ? { browser: r.browser } : {}),
     ...(r.issueApp ? { issueApp: r.issueApp } : {}),
     userData: options.userData,
     retentionDays,

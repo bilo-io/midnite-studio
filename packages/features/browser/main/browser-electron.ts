@@ -143,7 +143,8 @@ export type BrowserSession = PermissionSession & DeviceSession & {
   };
   getUserAgent?(): string;
   setUserAgent?(ua: string): void;
-  clearStorageData(): Promise<void>;
+  /** `origin` (`scheme://host[:port]`) scopes the clear to one site; absent clears the whole partition. */
+  clearStorageData(options?: { origin?: string }): Promise<void>;
   clearCache(): Promise<void>;
   /** `session.cookies` — `get({})` is every cookie in the partition. */
   cookies: { get(filter: Record<string, never>): Promise<readonly BrowserCookieDomain[]> };
