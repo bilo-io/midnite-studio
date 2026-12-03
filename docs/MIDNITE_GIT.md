@@ -149,7 +149,10 @@ dashboard's **macOS host runner** tile shows the same list.
 - **A read-only toolchain.** Tools come from a root-owned `proto` home (and Homebrew), with node linked
   into a GitHub-style tool cache so `actions/setup-node` finds it. A job cannot install into it. A
   `setup-*` action asking for a version that is not installed is a compatibility finding, with the
-  admin command that installs it.
+  admin command that installs it. Before handing a job over, the dispatcher reads that job's workflow at
+  the run's commit (from `.forgejo/workflows`, `.gitea/workflows` or `.github/workflows`, the first that
+  has it, as Forgejo does) and lists what is missing under **Missing tools** on the tile. A finding
+  reports; it does not hold the job back.
 
 **What does not hold, unlike the sandbox:**
 
@@ -169,15 +172,26 @@ staged files (root-owned, so later edits to the staging copy change nothing) and
 **The app runs none of these.** Every `sudo` step is yours to run. An uninstall list removes all of it.
 
 **Another Mac** (a Mac mini, through [reachability](#threat-model-as-built)): the supervisor and steps
-are the same; the URL the runner dials rides on each ticket. The app can hand tickets to another
-Mac's dispatch folder over SSH (`sshTicketSink`), but no setting chooses that yet.
+are the same; the URL the runner dials rides on each ticket. Set **Run jobs on another Mac** under
+Settings ▸ Midnite Git ▸ macOS host runner to `user@host` (key-based SSH, set up by you) and tickets go
+to that Mac's dispatch folder over SSH, carrying the URL reachability gives other machines. Empty, the
+default, is this Mac. With reachability off there is no URL the other Mac can dial, so nothing is
+handed over and the tile says why. Missing-tool findings are not read for another Mac's toolchain.
+
+**Forgejo 15 cannot dispatch host jobs.** The pinned image is Forgejo 15.0.12, whose job listing
+(`GET /repos/{owner}/{repo}/actions/runners/jobs`) does not say which run a job belongs to; `run_id`
+arrived in Forgejo 16. Without it the trust gate cannot read the run, so each such job is refused as
+**this Forgejo cannot say which run** and listed on the tile. Every other endpoint the host runner uses
+was checked against 15.0.12's source: the ephemeral `POST /repos/{owner}/{repo}/actions/runners` (201,
+`{id, uuid, token}`), `actions/runs/{id}` (`event`, `is_fork_pull_request`, `need_approval`,
+`approved_by`, `trigger_user`, `workflow_id`, `commit_sha`), `collaborators/{user}/permission` and
+`raw/{path}?ref=`.
 
 - **The live checks are owed by hand:**
   1. This repo's `gate-native` and one `e2e` shard run green on the host runner from a push to the local forge.
   2. A fork pull request's macOS job is refused and listed on the dashboard (the decision path is unit-tested).
-  3. Forgejo 15.0.12 answers the endpoints the dispatcher uses (`POST /repos/{owner}/{repo}/actions/runners`
-     with `ephemeral`, the repo jobs listing with `handle`, `actions/runs/{id}`); they were checked against
-     Forgejo 17's API description.
+  3. Host jobs need a Forgejo with `run_id` on its job listing (16 or later): moving the pinned image off
+     15.0.12 is a decision of its own, and the live run waits on it.
   4. A timed-out job leaves no `midnite-ci` process, no job folder and nothing in its `/var/folders` cache.
   5. LAN mode: `forgejo-runner` trusts the local CA when the forge serves HTTPS.
 

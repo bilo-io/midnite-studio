@@ -83,7 +83,7 @@ describe('createHostRunnerHost', () => {
   it('status reports not installed, the plain guarantees, and the missing account', async () => {
     const { exec } = fakeExec({ '/usr/bin/stat': '750\n', '/sbin/mount': '' });
     const status = await createHostRunnerHost({ exec, gitRoot: async () => root, owner: 'me', ownerHome: '/Users/me', settings, fileExists: async () => false }).status();
-    expect(status).toMatchObject({ installed: false, trustedRepos: ['bilo/midnite-studio'], refusals: [], recent: [] });
+    expect(status).toMatchObject({ installed: false, trustedRepos: ['bilo/midnite-studio'], refusals: [], recent: [], toolchain: [], target: { kind: 'local' } });
     expect(status.findings).toEqual([expect.objectContaining({ id: 'account', ok: false })]);
     expect(status.guarantees.some((g) => g.id === 'egress' && g.status === 'does-not-hold')).toBe(true);
   });

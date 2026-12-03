@@ -19,8 +19,8 @@ import { createRunnerSupervisor, type RunnerSupervisor } from './runner/runner-s
 import { sandboxChoiceFromSettings } from './runner/runner-sandbox';
 import { createStorageGuard, storageMovingMessage, type StorageGuard } from './storage/storage-guard';
 import { storageOfflineFolders, storageOfflineMessage, storageVolumeOf, storageVolumeOnline } from './storage/storage-volume';
-import { createHostDispatcher, localTicketSink, type HostDispatchApi } from './host-runner/host-runner-dispatch';
-import { HOST_RUNNER_DISPATCH_DIR } from './host-runner/host-runner-account';
+import { createHostDispatcher, hostTargetSink, type HostDispatchApi } from './host-runner/host-runner-dispatch';
+import { HOST_RUNNER_DISPATCH_DIR, HOST_RUNNER_INSTALL_ROOT } from './host-runner/host-runner-account';
 import { createHostRunnerHost } from './host-runner/host-runner-host';
 
 export type ForgejoHostOptions = {
@@ -163,15 +163,29 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     return createForgejoAdminApi(local ? { baseUrl: local.baseUrl, token: token.value, fetch: local.fetch } : { baseUrl: `http://127.0.0.1:${port}/`, token: token.value });
   };
 
+  // Theme L.6: the Mac jobs go to, read from settings on each tick (absent: this Mac, as before). A remote Mac dials
+  // the forge at the URL Theme K's exposure gives other machines; with no exposure there is nothing it can reach.
+  let remoteMac: string | null = null;
+  const refreshTarget = async (): Promise<void> => {
+    remoteMac = (await settingsStore.load().catch(() => null))?.hostRunner?.remoteMac ?? null;
+  };
+  const target = hostTargetSink({ exec: options.exec, dispatchDir: HOST_RUNNER_DISPATCH_DIR, remoteMac: () => remoteMac });
   const hostDispatcher = createHostDispatcher({
     api: async (): Promise<HostDispatchApi | null> => {
       const api = await adminApi();
       if (!api?.waitingJobs || !api.runDetail || !api.collaboratorPermission || !api.registerEphemeralRunner) return null;
       return api as HostDispatchApi;
     },
+    prepare: refreshTarget,
     trustedRepos: async () => (await settingsStore.load()).hostRunner?.trustedRepos ?? [],
-    sink: localTicketSink(HOST_RUNNER_DISPATCH_DIR),
-    instanceUrl: () => (supervisor.status().state === 'running' ? (supervisor.exposure()?.local?.baseUrl ?? `http://127.0.0.1:${port}/`) : null),
+    sink: target.sink,
+    instanceUrl: () => {
+      if (supervisor.status().state !== 'running') return null;
+      if (remoteMac !== null) return supervisor.exposure()?.url ?? null;
+      return supervisor.exposure()?.local?.baseUrl ?? `http://127.0.0.1:${port}/`;
+    },
+    // Theme L.5: the local toolchain's inventory. A remote Mac's is not read from here, so its jobs get no findings.
+    toolchain: () => (remoteMac === null ? { protoHome: join(HOST_RUNNER_INSTALL_ROOT, 'toolchain', 'proto'), inventory: () => hostRunner.inventory() } : null),
     ...(options.log ? { log: options.log } : {}),
   });
   const hostRunner = createHostRunnerHost({
@@ -181,6 +195,14 @@ export function createForgejoHost(options: ForgejoHostOptions): ForgejoHost {
     ownerHome: options.home ?? homedir(),
     settings: () => settingsStore.load(),
     dispatcher: hostDispatcher,
+    target: () =>
+      remoteMac === null
+        ? { kind: 'local' }
+        : {
+            kind: 'remote',
+            remoteMac,
+            ...(supervisor.exposure() ? {} : { note: 'The forge is reachable from this Mac only: turn on reachability (Tailscale or LAN) so the remote Mac can reach it.' }),
+          },
   });
 
   // Theme J.3: a forge on an external volume is watched while it runs; when the volume goes, the forge is stopped

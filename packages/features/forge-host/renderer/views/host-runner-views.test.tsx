@@ -69,6 +69,36 @@ describe('macOS host runner tile', () => {
     expect(within(tile).getByTestId('host-runner-recent').textContent).toContain('passed · 10 min');
   });
 
+  it('lists missing tools with the admin fix (L.5) and names a remote Mac with its reachability note (L.6)', async () => {
+    const withTools: ForgeHostHostRunnerStatus = {
+      ...host,
+      toolchain: [
+        {
+          repo: 'bilo/midnite-studio',
+          runId: 20,
+          job: 'gate-native',
+          action: 'actions/setup-node',
+          tool: 'node',
+          version: '22',
+          message: 'actions/setup-node asks for node 22; the host toolchain has 24.22.2 and a job cannot install one.',
+          fix: 'sudo env PROTO_HOME=/tc/proto /opt/homebrew/bin/proto install node 22',
+          at: '2026-12-03T10:00:00Z',
+        },
+      ],
+      target: { kind: 'remote', remoteMac: 'admin@mac-mini.local', note: 'turn on reachability' },
+    };
+    renderWith({ status: async () => ({ ok: true, value: status(withTools) }) }, <ForgeHostDashboard />);
+    const tile = await screen.findByTestId('tile-host-runner');
+    expect(within(tile).getByTestId('host-runner-toolchain').textContent).toContain('proto install node 22');
+    expect(within(tile).getByTestId('host-runner-target').textContent).toContain('admin@mac-mini.local over SSH. turn on reachability');
+  });
+
+  it('shows no target line for this Mac, the default', async () => {
+    renderWith({ status: async () => ({ ok: true, value: status({ ...host, target: { kind: 'local' } }) }) }, <ForgeHostDashboard />);
+    await screen.findByTestId('tile-host-runner');
+    expect(screen.queryByTestId('host-runner-target')).toBeNull();
+  });
+
   it('generates the setup steps on request and marks the admin ones', async () => {
     const hostRunnerSetup = vi.fn(async () => ({
       ok: true as const,
@@ -102,6 +132,12 @@ describe('hostRunnerTrustParse', () => {
     expect(hostRunnerTrustParse('bilo/ok\nnot-a-repo', '')).toEqual({ ok: false, message: '“not-a-repo” is not a repository. Use owner/name.' });
     expect(hostRunnerTrustParse('bilo/ok', '9999')).toMatchObject({ ok: false, message: expect.stringContaining('1 to 360') });
   });
+
+  it('keeps an empty remote Mac out of the settings, and takes or refuses a user@host', () => {
+    expect(hostRunnerTrustParse('a/b', '', '  ')).toEqual({ ok: true, value: { trustedRepos: ['a/b'] } });
+    expect(hostRunnerTrustParse('a/b', '', 'admin@mac-mini.local')).toEqual({ ok: true, value: { trustedRepos: ['a/b'], remoteMac: 'admin@mac-mini.local' } });
+    expect(hostRunnerTrustParse('a/b', '', 'mac-mini')).toMatchObject({ ok: false, message: expect.stringContaining('user@host') });
+  });
 });
 
 describe('HostRunnerTrustSection', () => {
@@ -111,5 +147,13 @@ describe('HostRunnerTrustSection', () => {
     fireEvent.change(screen.getByLabelText('Trusted repositories'), { target: { value: 'a/b\nc/d' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save trusted repositories' }));
     expect(onSave).toHaveBeenCalledWith({ trustedRepos: ['a/b', 'c/d'] });
+  });
+
+  it('saves a remote Mac with the list (L.6)', () => {
+    const onSave = vi.fn();
+    render(<HostRunnerTrustSection hostRunner={{ trustedRepos: ['a/b'] }} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText('Remote Mac'), { target: { value: 'admin@mac-mini.local' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save trusted repositories' }));
+    expect(onSave).toHaveBeenCalledWith({ trustedRepos: ['a/b'], remoteMac: 'admin@mac-mini.local' });
   });
 });

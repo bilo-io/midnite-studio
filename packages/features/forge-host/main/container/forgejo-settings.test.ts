@@ -42,4 +42,10 @@ describe('forgejo settings: a bad host-runner entry (Phase 119 Theme L)', () => 
     const file = await fileWith({ startMode: 'manual', hostRunner: { trustedRepos: ['me/app'], timeoutMinutes: 30 } });
     expect((await forgejoSettingsStore(file).load()).hostRunner).toEqual({ trustedRepos: ['me/app'], timeoutMinutes: 30 });
   });
+  it('keeps a remote Mac (L.6), and drops the host-runner entry for one that is not user@host', async () => {
+    const good = await fileWith({ startMode: 'manual', hostRunner: { trustedRepos: ['me/app'], remoteMac: 'admin@mac-mini.local' } });
+    expect((await forgejoSettingsStore(good).load()).hostRunner?.remoteMac).toBe('admin@mac-mini.local');
+    const bad = await fileWith({ startMode: 'manual', hostRunner: { trustedRepos: ['me/app'], remoteMac: '-oProxyCommand=evil@x' } });
+    expect((await forgejoSettingsStore(bad).load()).hostRunner).toBeUndefined();
+  });
 });

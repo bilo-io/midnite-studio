@@ -46,6 +46,13 @@ describe('jobSetupUses', () => {
     expect(jobSetupUses(workflow, 'other').map((u) => u.action)).toEqual(['actions/setup-go']);
     expect(jobSetupUses(workflow, 'nope')).toEqual([]);
   });
+
+  it('finds a job by its display name, which is what Forgejo’s job listing gives', () => {
+    const named = workflow.replace('  other:\n    runs-on', '  other:\n    name: Go tests\n    runs-on');
+    expect(jobSetupUses(named, 'Go tests').map((u) => u.action)).toEqual(['actions/setup-go']);
+    // A step's name never matches a job.
+    expect(jobSetupUses(named, 'node')).toEqual([]);
+  });
 });
 
 describe('versionSatisfied', () => {
