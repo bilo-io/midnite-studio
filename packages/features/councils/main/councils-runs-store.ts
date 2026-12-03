@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { redactJsonForDisk } from '@midnite/studio-runtime';
 import { CouncilRunSchema, type CouncilRun } from '@midnite/studio-shared';
 
 /**
@@ -44,7 +45,8 @@ export function createCouncilsRunsStore(directory: string): CouncilsRunsStore {
 
     save: async (runs) => {
       const trimmed = runs.length > MAX_STORED_RUNS ? runs.slice(runs.length - MAX_STORED_RUNS) : runs;
-      const state: StoredState = { version: 1, runs: [...trimmed] };
+      // Scrubbed on write (Phase 94 Theme H): a run carries its prompt and every member's answer.
+      const state = redactJsonForDisk<StoredState>({ version: 1, runs: [...trimmed] });
       try {
         await writeFile(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
       } catch {

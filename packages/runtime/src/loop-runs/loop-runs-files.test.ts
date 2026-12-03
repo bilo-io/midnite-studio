@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { LoopRunRecord } from '@midnite/studio-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { setDiskRedactionSecrets } from '../disk-redaction';
 import { createLoopRunsFiles, MAX_STORED_LOOP_RUNS, parseStoredLoopRuns } from './loop-runs-files';
 
 let dirs: string[] = [];
@@ -17,6 +18,7 @@ const tempDir = async (): Promise<string> => {
 
 afterEach(async () => {
   vi.useRealTimers();
+  setDiskRedactionSecrets([]);
   await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
   dirs = [];
 });
@@ -40,6 +42,35 @@ describe('createLoopRunsFiles', () => {
     const files = createLoopRunsFiles({ directory: await tempDir(), appId: 'studio', warn: () => {} });
     await files.save([makeRun('r1'), makeRun('r2')]);
     expect(await files.load()).toEqual([makeRun('r1'), makeRun('r2')]);
+  });
+
+  it('scrubs a vault secret out of the prompt and the Check verdict before it reaches disk (Phase 94 H)', async () => {
+    const secret = 'q3b7m2x9k4v8n1c5z6a0w7e2r4t9y1u3i5o8p0l2k4j6h8g1f3d5';
+    setDiskRedactionSecrets([{ name: 'secrets:k', value: secret, kind: 'vault' }]);
+    const dir = await tempDir();
+    const files = createLoopRunsFiles({ directory: dir, appId: 'studio', warn: () => {} });
+    await files.save([
+      {
+        ...makeRun('r1'),
+        composedPrompt: `/loop deploy with ${secret}`,
+        verdict: {
+          checkedAt: 2,
+          suiteId: 'vitest',
+          outcome: 'fail',
+          passed: 0,
+          failed: 1,
+          skipped: 0,
+          durationMs: 5,
+          failures: [{ name: 'auth', file: null, message: `expected ${secret}` }],
+        },
+      },
+    ]);
+    const onDisk = await readFile(join(dir, 'studio.json'), 'utf8');
+    expect(onDisk).not.toContain(secret);
+    expect(onDisk).toContain('/loop deploy with');
+    const [loaded] = await files.load();
+    expect(loaded?.id).toBe('r1');
+    expect(loaded?.verdict?.failures[0]?.message).not.toContain(secret);
   });
 
   it('returns an empty list when the app has no file yet', async () => {

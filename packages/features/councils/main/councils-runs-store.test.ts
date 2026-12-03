@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { setDiskRedactionSecrets } from '@midnite/studio-runtime';
 import type { CouncilRun } from '@midnite/studio-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -17,6 +18,7 @@ const tempDir = async (): Promise<string> => {
 };
 
 afterEach(async () => {
+  setDiskRedactionSecrets([]);
   await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
   dirs = [];
 });
@@ -37,6 +39,18 @@ function makeRun(id: string): CouncilRun {
 }
 
 describe('createCouncilsRunsStore', () => {
+  it('scrubs a vault secret out of a run before it reaches disk (Phase 94 H)', async () => {
+    const secret = 'q3b7m2x9k4v8n1c5z6a0w7e2r4t9y1u3i5o8p0l2k4j6h8g1f3d5';
+    setDiskRedactionSecrets([{ name: 'secrets:k', value: secret, kind: 'vault' }]);
+    const dir = await tempDir();
+    const store = createCouncilsRunsStore(dir);
+    await store.save([{ ...makeRun('r1'), prompt: `use ${secret}` }]);
+    const onDisk = await readFile(join(dir, 'council-runs.json'), 'utf8');
+    expect(onDisk).not.toContain(secret);
+    expect(onDisk).toContain('use ');
+    expect((await store.load()).map((r) => r.id)).toEqual(['r1']);
+  });
+
   it('round-trips runs through save/load', async () => {
     const dir = await tempDir();
     const store = createCouncilsRunsStore(dir);
