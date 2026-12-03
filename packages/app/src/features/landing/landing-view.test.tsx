@@ -88,4 +88,29 @@ describe('LandingView', () => {
     });
     expect(document.documentElement.dataset['windowFocused']).toBe('true');
   });
+
+  // Migrated from `e2e/landing.spec.ts` (Phase 116 C): a dot moves the middle, never the frame.
+  it('a dot moves the middle and leaves the frame alone', () => {
+    render(<LandingView />, { wrapper });
+    act(() => {
+      screen.getByTestId('landing-dot-1').click();
+    });
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(screen.getByTestId('landing-dot-1').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('Getting around')).toBeTruthy();
+    expect(screen.getByTestId('lock-screen-widgets')).toBeTruthy();
+
+    act(() => {
+      screen.getByTestId('landing-dot-3').click();
+    });
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(screen.getByText('The loop console')).toBeTruthy();
+    for (const id of ['guard', 'innovate', 'automate', 'watchdog', 'medic', 'overhaul']) {
+      expect(screen.getByTestId(`landing-loop-${id}`)).toBeTruthy();
+    }
+  });
 });

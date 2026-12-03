@@ -220,4 +220,26 @@ describe('deselecting a commit', () => {
     expect(useUiStore.getState().graphSelection).toBeNull();
     expect(screen.getByRole('columnheader', { name: 'Commit message' })).toBeTruthy();
   });
+
+  // Migrated from `e2e/overlay-stacking.spec.ts` (Phase 116 C): one Escape, one dismissal. The
+  // context menu is a blocking dismiss entry and the selection a passive one, so the menu hears it first.
+  it('Escape closes a context menu without clearing the graph selection', async () => {
+    open();
+    await waitFor(() => rowFor(RESIZABLE));
+
+    fireEvent.click(rowFor(RESIZABLE));
+    await waitFor(() => expect(rowFor(RESIZABLE).getAttribute('aria-selected')).toBe('true'));
+
+    fireEvent.contextMenu(rowFor(RESIZABLE));
+    const menu = await screen.findByRole('menu');
+    expect(menu.textContent).toContain('Create branch here');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(rowFor(RESIZABLE).getAttribute('aria-selected')).toBe('true');
+
+    // A second press is now the selection's: an ordering fix, not a swallowed key.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(rowFor(RESIZABLE).getAttribute('aria-selected')).toBe('false'));
+  });
 });

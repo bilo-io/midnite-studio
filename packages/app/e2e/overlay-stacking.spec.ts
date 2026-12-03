@@ -1,4 +1,5 @@
 // e2e-capability: getBoundingClientRect, paint/z-order
+// vitest-moved (Phase 116 C): the Escape-ordering test lives in src/features/graph/graph-selection.bridge.test.tsx.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
@@ -104,23 +105,3 @@ test('a context menu raised from the title bar paints over it', async ({ page })
  * about — but it is the same question ("which surface is on top?") answered for
  * the keyboard instead of the compositor, which is why it lives here.
  */
-test('Escape closes a context menu without clearing the graph selection', async ({ page }) => {
-  const row = page.locator('[role="row"]').filter({ hasText: 'feat(phase-11)' }).first();
-  await row.click();
-  await expect(row).toHaveAttribute('aria-selected', 'true');
-
-  await row.click({ button: 'right' });
-  const menu = page.getByRole('menu').filter({ has: page.getByText('Create branch here…') });
-  await expect(menu).toBeVisible();
-
-  await page.keyboard.press('Escape');
-
-  await expect(menu).toHaveCount(0);
-  // The whole point: one press, one dismissal. The row is still selected.
-  await expect(row).toHaveAttribute('aria-selected', 'true');
-
-  // And a second press is now the selection's, which is what makes this an
-  // ordering fix rather than a swallowed key.
-  await page.keyboard.press('Escape');
-  await expect(row).toHaveAttribute('aria-selected', 'false');
-});
