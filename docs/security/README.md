@@ -31,7 +31,7 @@ rows. Owners are Phase 91 themes
 | 4 | High | No `will-navigate` handler on windows carrying the full preload bridge | 91-E, 76-B | partial (global nav net landed in #918; `sandbox: true` is 76-B) |
 | 5 | High | Renderer ships with no Content-Security-Policy | 76-C | open |
 | 6 | High | Screen lock is renderer-only state a reload or devtools walks past | 91-D | fixed (#918) |
-| 7 | High | Shipped Electron major is outside the supported window | 76-A, 91-I (freshness gate) | fixed (#1100: Electron `^45.2.1`, shipped in v0.0.6; `electron-freshness --strict` gates both pins) |
+| 7 | High | Shipped Electron major is outside the supported window | 76-A, 91-I (freshness gate) | fixed (#1100: Electron `^45.2.1`, shipped in v0.0.6; the release workflow's `electron-freshness --strict` gates the desktop and launcher pins) |
 | 8 | High | `install.sh` has no integrity check and strips the quarantine bit | 91-H | open |
 | 9 | Medium | Remaining ref and path positionals lack an end-of-options guard | 91-B | fixed (#917) |
 | 10 | Medium | `browser.create` loads any URL scheme | unassigned | open |
