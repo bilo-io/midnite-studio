@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { COMMANDS, DEFAULT_KEYMAP } from '@midnite/studio-shared';
 
+import { commandChord } from '../features/status-bar/chord-hint';
 import { VIEW_COMMAND, navChord } from './nav-chords';
 import { VIEW_ICON } from './nav-icons';
 
@@ -49,3 +50,25 @@ describe('navChord', () => {
     expect(navChord('councils')).toBeUndefined();
   });
 });
+
+/**
+ * Twins of the deleted e2e `nav-chord-tooltips.spec.ts` (Phase 116 Theme C wave C4). The rail's
+ * bubble text is `navChord(view)` and the footer lock button's is `commandChord('app.lock')`, so what
+ * the DOM test read off the bubble is read here off those. Chords are matched as `⌘⇧G|Ctrl+Shift+G`
+ * because `displayChord` renders whichever modifier the running platform has.
+ */
+describe('the chord each rail bubble shows', () => {
+  it('gives Explorer and Search their own chords', () => {
+    expect(navChord('files')).toMatch(/^(⌘⇧E|Ctrl\+Shift\+E)$/);
+    expect(navChord('search')).toMatch(/^(⌘⇧F|Ctrl\+Shift\+F)$/);
+  });
+
+  it('leaves a chord-free row with no bubble at all', () => {
+    expect(navChord('dashboard')).toBeUndefined();
+  });
+
+  it('gives the footer lock button its chord too, as the chord alone', () => {
+    expect(commandChord('app.lock')).toMatch(/^(⌘⇧L|Ctrl\+Shift\+L)$/);
+  });
+});
+

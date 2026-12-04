@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_NAV_ITEMS } from './app';
 import { effectiveNavVisibility, isNavViewVisible } from './components/nav-visibility';
 import { VIEW_COMPONENT } from './components/view-registry';
-import { useUiStore } from './store/ui-store';
+import { pathForView, useUiStore, viewForPath } from './store/ui-store';
 
 describe('rail nav order', () => {
   it('places Chats directly above Sessions, and Knowledge directly under Sessions', () => {
@@ -57,3 +57,91 @@ describe('rail nav order', () => {
     expect(VIEW_COMPONENT[view].Component).toBeTruthy();
   });
 });
+
+// Twins of the deleted e2e `nav-shell.spec.ts` rail tests (Phase 116 Theme C wave C4). The rail's
+// links are `pathForView(item.view)` over `ALL_NAV_ITEMS`, and the shell's own `aria-current` is
+// `activePath === href`, so the table and the path round trip are what the DOM test was reading.
+describe('the rail as the app\'s table of contents', () => {
+  const railVisibility = () => effectiveNavVisibility(useUiStore.getState().navVisibility, []);
+
+  it('carries every view, Dashboard first and ungrouped, in the order the user reads them', () => {
+    // The rows on the rail by default: the store's own visibility filter, as `app.tsx` applies it.
+    const hrefs = ALL_NAV_ITEMS.filter((item) => isNavViewVisible(railVisibility(), item.view)).map((item) =>
+      pathForView(item.view),
+    );
+    expect(hrefs[0]).toBe('/dashboard');
+    // Rows added after the e2e's list was written (and not part of its claim) are set aside; what it
+    // asserted is the relative order of the rest.
+    const ADDED_SINCE = ['/optimizer', '/git-host', '/agents', '/prompts'];
+    expect(hrefs.filter((href) => !ADDED_SINCE.includes(href))).toEqual([
+      '/dashboard',
+      '/books',
+      '/notes',
+      '/chats',
+      '/sessions',
+      '/knowledge',
+      '/files',
+      '/search',
+      '/monitor',
+      '/vault',
+      '/capture',
+      '/vanguard',
+      '/tests',
+      '/database',
+      '/apiClient',
+      '/tasks',
+      '/graph',
+      '/actions',
+      '/reviews',
+      '/history',
+      '/councils',
+      '/workflows',
+      '/media',
+      '/models',
+    ]);
+  });
+
+  it('labels the rows the user looks for, and keeps Settings and Lock screen off the workspace links', () => {
+    const labels = ALL_NAV_ITEMS.map((item) => item.label);
+    for (const label of [
+      'Dashboard',
+      'Books',
+      'Notes',
+      'Chats',
+      'Knowledge',
+      'Explorer',
+      'Search',
+      'Monitor',
+      'Vault',
+      'Capture',
+      'Vanguard',
+      'Tests',
+      'Database',
+      'API Client',
+      'Tasks',
+      'Timeline',
+      'Actions',
+      'Reviews',
+      'History',
+      'Councils',
+      'Graphs',
+      'Sessions',
+    ]) {
+      expect(labels, label).toContain(label);
+    }
+    // Settings and Lock screen are footer buttons, not links in `nav`.
+    expect(labels).not.toContain('Settings');
+    expect(labels).not.toContain('Lock screen');
+  });
+
+  it('gives each view its own path, none of them answering as the graph except Timeline', () => {
+    for (const label of ['Dashboard', 'Explorer', 'Actions', 'Tests', 'Reviews', 'Timeline']) {
+      const item = ALL_NAV_ITEMS.find((i) => i.label === label);
+      expect(item, label).toBeDefined();
+      // The rail marks a row current by `activePath === pathForView(view)`; the round trip is what makes that reachable.
+      expect(viewForPath(pathForView(item!.view)), label).toBe(item!.view);
+      if (label !== 'Timeline') expect(item!.view, label).not.toBe('graph');
+    }
+  });
+});
+
