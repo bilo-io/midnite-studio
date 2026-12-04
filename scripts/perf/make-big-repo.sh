@@ -57,7 +57,7 @@ for b in $(seq 0 $((branches - 1))); do
   git update-ref "refs/heads/lane-$b" "$root"
 done
 
-echo "generating $count commits across $branches branches in $target…" >&2
+echo "generating $count commits across $branches branches in ${target}…" >&2
 for i in $(seq 1 "$count"); do
   b=$(( i % branches ))
   parent="${tips[b]}"
