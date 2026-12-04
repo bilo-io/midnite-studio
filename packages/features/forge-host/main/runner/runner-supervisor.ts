@@ -44,6 +44,7 @@ import {
   sandboxCertsDir,
   sandboxClientCertFile,
   sandboxExecutorSpec,
+  sandboxHardeningResolve,
   sandboxGuarantees,
   sandboxProxySpec,
   sandboxRedactLog,
@@ -52,6 +53,7 @@ import {
   sandboxSquidConfig,
   sandboxSquidConfigFile,
   type SandboxCaps,
+  type SandboxHardening,
 } from './runner-sandbox';
 
 /**
@@ -121,6 +123,8 @@ export type SandboxChoice = {
   allowlist?: readonly string[];
   repos?: readonly ForgeHostRepoEgress[];
   caps?: Partial<SandboxCaps>;
+  /** Opt-in job hardening (Theme E item 1); absent: off. */
+  hardening?: SandboxHardening;
 };
 
 export interface RunnerSupervisor {
@@ -183,6 +187,8 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
   let queue: Promise<unknown> = Promise.resolve();
   /** The caps the last sandbox start chose, for its repo runners' config. */
   let lastCaps: Partial<SandboxCaps> | undefined;
+  /** The hardening the last sandbox start chose, so its repo runners' jobs get the same. */
+  let lastHardening: SandboxHardening | undefined;
 
   const set = (state: RunnerState, message: string | null = null): void => {
     status = { state, message };
@@ -328,7 +334,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       const repoRoot = sandboxRepoRunnerRoot(root, grant);
       try {
         await ensureDir(repoRoot);
-        await writeText(sandboxRunnerConfigFile(repoRoot), sandboxRunnerConfig(sandboxCapsResolve(lastCaps), labels, grant));
+        await writeText(sandboxRunnerConfigFile(repoRoot), sandboxRunnerConfig(sandboxCapsResolve(lastCaps), labels, grant, lastHardening));
         let registrationToken: string | undefined;
         if (!(await fileExists(runnerRegistrationFile(repoRoot)))) {
           const [owner, repo] = grant.repo.split('/') as [string, string];
@@ -375,6 +381,8 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     if (!rt.ensureNetwork || !rt.connectNetwork) return fail(`${rt.kind} cannot host the runner sandbox.`, 'unsupported');
     const caps: SandboxCaps = sandboxCapsResolve(chosen.caps);
     lastCaps = chosen.caps;
+    const hardening = sandboxHardeningResolve(chosen.hardening);
+    lastHardening = hardening;
     const allowlist = egressPolicyNormalize(chosen.allowlist ?? SANDBOX_DEFAULT_EGRESS_ALLOWLIST);
     if (!allowlist.ok) return fail(`The egress allowlist has an invalid host: ${allowlist.invalid}`);
     const repoGrants = egressRepoGrants(chosen.repos);
@@ -384,7 +392,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     // The URL parser keeps IPv6 brackets; Squid's dstdomain wants a name, which the runner URL always is.
     if (!/^[a-z0-9.-]+$/i.test(forge.hostname)) return fail(`The forge host cannot be allowlisted: ${forge.hostname}`);
     const forgePort = Number(forge.port || (forge.protocol === 'https:' ? 443 : 80));
-    for (const g of sandboxGuarantees(rt.kind)) log(`forge-host: sandbox ${g.id}: ${g.status} (${g.note})`);
+    for (const g of sandboxGuarantees(rt.kind, hardening)) log(`forge-host: sandbox ${g.id}: ${g.status} (${g.note})`);
     log(
       `forge-host: sandbox caps: ${caps.cpus} cores, ${caps.memoryMb} MB (no swap), ${caps.timeoutMinutes} min, ${caps.pids} processes, ${caps.capacity} job(s) at once, disk ${caps.diskMb} MB (not enforced)`,
     );
@@ -394,7 +402,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       sandboxSquidConfigFile(root),
       sandboxSquidConfig({ allowlist: allowlist.hosts, forgeHost: forge.hostname, forgePort, ...(grants.length > 0 ? { repos: grants } : {}) }),
     );
-    await writeText(sandboxRunnerConfigFile(root), sandboxRunnerConfig(caps, SANDBOX_RUNNER_LABELS));
+    await writeText(sandboxRunnerConfigFile(root), sandboxRunnerConfig(caps, SANDBOX_RUNNER_LABELS, undefined, hardening));
     await ensureDir(sandboxCertsDir(root));
     // A client cert left by the last start would pass the readiness poll before the new executor is up.
     await removeFile(sandboxClientCertFile(root));
@@ -403,7 +411,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     if (!network.ok) return fail(network.kind === 'error' ? network.message : 'network create failed');
     const steps: { image: string; name: string; spec: Parameters<ContainerRuntime['run']>[0] }[] = [
       { image: proxyImage, name: SANDBOX_PROXY_NAME, spec: sandboxProxySpec({ image: proxyImage, runnerRoot: root, ...(grants.length > 0 ? { withPasswd: true } : {}) }) },
-      { image: executorImage, name: SANDBOX_EXECUTOR_NAME, spec: sandboxExecutorSpec({ image: executorImage, runnerRoot: root, caps }) },
+      { image: executorImage, name: SANDBOX_EXECUTOR_NAME, spec: sandboxExecutorSpec({ image: executorImage, runnerRoot: root, caps, hardening }) },
     ];
     for (const step of steps) {
       log(`forge-host: pulling ${step.image}`);

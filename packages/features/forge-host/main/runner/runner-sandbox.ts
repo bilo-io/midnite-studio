@@ -5,10 +5,12 @@ import {
   FORGE_HOST_EGRESS_DEFAULT_HOSTS,
   FORGE_HOST_EGRESS_RUNNER_LABEL,
   FORGE_HOST_RUNNER_CAP_BOUNDS,
+  FORGE_HOST_RUNNER_HARDENING_BOUNDS,
   forgeHostEgressHostValid,
   redactRecord,
   type ForgeHostRepoEgress,
   type ForgeHostRunnerCaps,
+  type ForgeHostRunnerHardening,
   type ForgeHostSettings,
 } from '@midnite/studio-shared';
 
@@ -43,6 +45,28 @@ import type { ContainerRuntimeKind } from '../container/runtime-detect';
  *    `/var/lib/docker` sits on that same ext4 disk. So a job can fill the executor's volume (the VM's disk), and
  *    the cap is reported as such;
  *  - Apple `container` cannot host the runner at all (no Docker API), so none of this applies there.
+ *
+ * Job hardening beyond that (item 1 of the theme), decided against forgejo-runner 13.2.2's own source, since none
+ * of it can be tried here without a live runtime:
+ *
+ *  - **a read-only root filesystem is not achievable.** act copies every action's code into the job container with
+ *    Docker's archive API, and its `CopyTarStream` / `copyDir` extract at `/` (`act/container/docker/run.go`).
+ *    The daemon refuses an extraction outside a volume on a read-only root filesystem ("container rootfs is
+ *    marked read-only", moby `daemon/archive_unix.go` `checkWritablePath`), so `--read-only` would fail every job
+ *    that `uses:` an action, `actions/checkout` included. A workflow cannot ask for it either: `--read-only` is not
+ *    among the job options forgejo-runner merges;
+ *  - **a non-root job user is opt-in** ({@link SandboxHardening.jobUid}, off by default). act reads the job
+ *    container's `id -u` and, for a non-root one, `chown`s the workspace to it as uid 0. That needs CAP_CHOWN,
+ *    which `--cap-drop=ALL` removes, so the option adds that one capability back: only uid 0 holds it, and the
+ *    job's own processes are not uid 0 and cannot become it (`no-new-privileges`). Off by default because the same
+ *    options reach `services:` containers (postgres, say, starts as root and steps down), images without the uid
+ *    have no home, and a workflow's own `container.options: --user` wins over it;
+ *  - **a tmpfs workspace is opt-in** ({@link SandboxHardening.workspaceTmpfsMb}, off by default). A job's
+ *    workspace is a per-job named volume at `/workspace/<owner>/<repo>` (plus one at `/var/run/act`), so a
+ *    `--tmpfs` in the job options is shadowed by it. The tmpfs goes one level down instead: the executor's
+ *    `/var/lib/docker/volumes`, where every job volume lives. The size is then a hard cap on the workspaces and the
+ *    volumes vanish with the executor at each start. Off by default because the RAM is charged to the executor on
+ *    top of the memory cap, and a checkout that fits on disk today would fail with "no space left" over the size.
  */
 
 export const SANDBOX_NETWORK = 'midnite-runner-sandbox';
@@ -78,6 +102,28 @@ export const SANDBOX_DEFAULT_CAPS: SandboxCaps = {
   capacity: 1,
   diskMb: 20_480,
 };
+
+/** Opt-in job hardening (see the module header): absent fields are off, which is the runner as it was. */
+export type SandboxHardening = {
+  /** Run jobs (and their services) as `uid:uid`. */
+  jobUid?: number;
+  /** Size of the tmpfs holding every job volume in the executor, in MB. */
+  workspaceTmpfsMb?: number;
+};
+
+/** Where the executor's daemon keeps named volumes, and so every job's workspace. */
+export const SANDBOX_EXECUTOR_VOLUMES = '/var/lib/docker/volumes';
+
+/** The hardening a start uses: each field that is a whole number within its bounds; anything else is off. */
+export function sandboxHardeningResolve(chosen: SandboxHardening | undefined): SandboxHardening {
+  const out: SandboxHardening = {};
+  for (const key of Object.keys(FORGE_HOST_RUNNER_HARDENING_BOUNDS) as (keyof SandboxHardening)[]) {
+    const v = chosen?.[key];
+    const b = FORGE_HOST_RUNNER_HARDENING_BOUNDS[key];
+    if (typeof v === 'number' && Number.isInteger(v) && v >= b.min && v <= b.max) out[key] = v;
+  }
+  return out;
+}
 
 /**
  * The default egress allowlist: package registries, GitHub (for `uses:` actions and clones), Forgejo's action
@@ -192,20 +238,30 @@ function capsFromSettings(caps: ForgeHostRunnerCaps | undefined): Partial<Sandbo
   return Object.keys(set).length > 0 ? set : undefined;
 }
 
+/** The hardening the user turned on, as stored; `undefined` when none is. */
+function hardeningFromSettings(hardening: ForgeHostRunnerHardening | undefined): SandboxHardening | undefined {
+  if (!hardening) return undefined;
+  const set = Object.fromEntries(Object.entries(hardening).filter(([, v]) => typeof v === 'number')) as SandboxHardening;
+  return Object.keys(set).length > 0 ? set : undefined;
+}
+
 /**
- * What the supervisor is told at each start, from the settings file. Off, or on with no per-repo hosts and no
- * caps: exactly `{ enabled }`, which is what Theme E part 1 passed, so the runner (and its defaults) is unchanged.
+ * What the supervisor is told at each start, from the settings file. Off, or on with no per-repo hosts, no caps
+ * and no hardening: exactly `{ enabled }`, which is what Theme E part 1 passed, so the runner (and its defaults) is
+ * unchanged.
  */
-export function sandboxChoiceFromSettings(settings: Pick<ForgeHostSettings, 'runnerSandbox' | 'runnerEgress' | 'runnerCaps'>): {
+export function sandboxChoiceFromSettings(settings: Pick<ForgeHostSettings, 'runnerSandbox' | 'runnerEgress' | 'runnerCaps' | 'runnerHardening'>): {
   enabled: boolean;
   repos?: readonly ForgeHostRepoEgress[];
   caps?: Partial<SandboxCaps>;
+  hardening?: SandboxHardening;
 } {
   const enabled = settings.runnerSandbox === true;
   if (!enabled) return { enabled };
   const caps = capsFromSettings(settings.runnerCaps);
+  const hardening = hardeningFromSettings(settings.runnerHardening);
   const repos = (settings.runnerEgress ?? []).filter((r) => r.hosts.length > 0);
-  return { enabled, ...(repos.length > 0 ? { repos } : {}), ...(caps ? { caps } : {}) };
+  return { enabled, ...(repos.length > 0 ? { repos } : {}), ...(caps ? { caps } : {}), ...(hardening ? { hardening } : {}) };
 }
 
 /** Would the proxy let a request to `host` through? (The same rule Squid applies, for the UI and the test.) */
@@ -351,15 +407,18 @@ export function sandboxSquidConfig(options: {
 /**
  * The options string every job container is created with: the caps, every capability dropped, no escalation.
  * `--memory-swap` equal to `--memory` means no swap on top: Docker's default lets a job use its memory cap again
- * in swap, so a "4 GB" job could hold 8.
+ * in swap, so a "4 GB" job could hold 8. With a job user (opt-in), `--user` and CAP_CHOWN back for act's own
+ * uid-0 `chown` of the workspace (see the module header); without one, exactly the flags it always had.
  */
-export function sandboxJobOptions(caps: SandboxCaps): string {
+export function sandboxJobOptions(caps: SandboxCaps, hardening: SandboxHardening = {}): string {
+  const { jobUid } = sandboxHardeningResolve(hardening);
   return [
     `--cpus=${caps.cpus}`,
     `--memory=${caps.memoryMb}m`,
     `--memory-swap=${caps.memoryMb}m`,
     `--pids-limit=${caps.pids}`,
     '--cap-drop=ALL',
+    ...(jobUid === undefined ? [] : ['--cap-add=CHOWN', `--user=${jobUid}:${jobUid}`]),
     '--security-opt=no-new-privileges',
   ].join(' ');
 }
@@ -372,7 +431,12 @@ const yamlString = (s: string): string => JSON.stringify(s);
  * (`docker_host: "-"`), the caps, and no credential of any kind — the per-job token Forgejo mints is the only
  * one a job sees.
  */
-export function sandboxRunnerConfig(caps: SandboxCaps, labels: readonly string[], credential?: Pick<EgressRepoGrant, 'id' | 'user' | 'secret'>): string {
+export function sandboxRunnerConfig(
+  caps: SandboxCaps,
+  labels: readonly string[],
+  credential?: Pick<EgressRepoGrant, 'id' | 'user' | 'secret'>,
+  hardening: SandboxHardening = {},
+): string {
   // A repo runner's jobs use that runner's own cache server, so one repo's cache is never another's.
   const runnerHost = credential ? sandboxRepoRunnerName(credential) : RUNNER_CONTAINER_NAME_SANDBOX;
   const env = sandboxProxyEnv(credential, runnerHost);
@@ -396,7 +460,7 @@ export function sandboxRunnerConfig(caps: SandboxCaps, labels: readonly string[]
     // "host" is the executor's network namespace, not the Mac's: the executor sits on the internal network.
     '  network: host',
     '  privileged: false',
-    `  options: ${yamlString(sandboxJobOptions(caps))}`,
+    `  options: ${yamlString(sandboxJobOptions(caps, hardening))}`,
     '  valid_volumes: []',
     '  docker_host: "-"',
     '  force_pull: false',
@@ -438,9 +502,12 @@ export function sandboxProxySpec(options: { image: string; runnerRoot: string; w
 /**
  * The executor: dind on the internal network only, serving its API on TLS with client certificates written to a
  * folder only the runner mounts. Its own CPU and memory are capped a little above one job's, so the caps hold
- * for everything a job starts inside it, `services:` included.
+ * for everything a job starts inside it, `services:` included. With a tmpfs workspace (opt-in), its volume store
+ * is that tmpfs (`exec`, so a job can run what it builds there), and its memory cap grows by the tmpfs size,
+ * because tmpfs pages are charged to it.
  */
-export function sandboxExecutorSpec(options: { image: string; runnerRoot: string; caps: SandboxCaps }): ContainerSpec {
+export function sandboxExecutorSpec(options: { image: string; runnerRoot: string; caps: SandboxCaps; hardening?: SandboxHardening }): ContainerSpec {
+  const { workspaceTmpfsMb } = sandboxHardeningResolve(options.hardening);
   return {
     name: SANDBOX_EXECUTOR_NAME,
     image: options.image,
@@ -454,7 +521,8 @@ export function sandboxExecutorSpec(options: { image: string; runnerRoot: string
     },
     network: SANDBOX_NETWORK,
     cpus: options.caps.cpus,
-    memory: `${options.caps.memoryMb + 512}m`,
+    memory: `${options.caps.memoryMb + 512 + (workspaceTmpfsMb ?? 0)}m`,
+    ...(workspaceTmpfsMb === undefined ? {} : { tmpfs: [{ path: SANDBOX_EXECUTOR_VOLUMES, sizeMb: workspaceTmpfsMb, exec: true }] }),
     // The executor is the hard ceiling even if a workflow's container.options widens a job's own flags: no swap here either.
     noSwap: true,
     pidsLimit: options.caps.pids * 2,
@@ -463,11 +531,12 @@ export function sandboxExecutorSpec(options: { image: string; runnerRoot: string
   };
 }
 
-export type SandboxGuaranteeStatus = 'enforced' | 'advisory' | 'not-enforceable';
+/** `off`: available as an opt-in setting, not turned on. */
+export type SandboxGuaranteeStatus = 'enforced' | 'advisory' | 'off' | 'not-enforceable';
 export type SandboxGuarantee = { id: string; status: SandboxGuaranteeStatus; note: string };
 
 /** What holds on a given runtime, for the log at each start and the docs. */
-export function sandboxGuarantees(kind: ContainerRuntimeKind): SandboxGuarantee[] {
+export function sandboxGuarantees(kind: ContainerRuntimeKind, chosen: SandboxHardening = {}): SandboxGuarantee[] {
   if (kind === 'apple-container')
     return [{ id: 'runner', status: 'not-enforceable', note: 'Apple container has no Docker API; the runner does not run here.' }];
   const egress: SandboxGuarantee =
@@ -481,10 +550,37 @@ export function sandboxGuarantees(kind: ContainerRuntimeKind): SandboxGuarantee[
     {
       id: 'caps',
       status: 'enforced',
-      note: 'the executor caps CPU, memory and processes for everything a job starts; per-job flags and the wall-clock are set too, but a workflow container.options may override the per-job flags (untested)',
+      note: "the executor caps CPU, memory and processes for everything a job starts; per-job flags and the wall-clock are set too, and a workflow's container.options can lower the memory flag but not raise it or touch the others (forgejo-runner 13.2.2 merges a fixed list of job options)",
     },
     { id: 'disk', status: 'not-enforceable', note: 'no per-container disk quota on a macOS runtime VM (ext4; --storage-opt size= needs xfs with pquota)' },
     { id: 'executor', status: 'advisory', note: 'the executor is privileged: a job escape reaches the runtime VM' },
+    ...sandboxHardeningGuarantees(chosen),
+  ];
+}
+
+/** Item 1's job hardening: the two opt-ins as set, and the read-only root filesystem, which act's copies rule out. */
+function sandboxHardeningGuarantees(chosen: SandboxHardening): SandboxGuarantee[] {
+  const { jobUid, workspaceTmpfsMb } = sandboxHardeningResolve(chosen);
+  return [
+    jobUid === undefined
+      ? { id: 'job-user', status: 'off', note: "jobs run as the image's user (root on the pinned images); opt-in, off by default because services and images that expect root break" }
+      : {
+          id: 'job-user',
+          status: 'advisory',
+          note: `jobs and services run as ${jobUid}:${jobUid} with CAP_CHOWN for act's workspace chown; a workflow's container.options --user overrides it; untested live`,
+        },
+    workspaceTmpfsMb === undefined
+      ? { id: 'workspace-tmpfs', status: 'off', note: 'workspaces are volumes on the executor disk; opt-in, off by default because it costs RAM on top of the memory cap' }
+      : {
+          id: 'workspace-tmpfs',
+          status: 'advisory',
+          note: `every job volume lives in a ${workspaceTmpfsMb} MB tmpfs in the executor, wiped at each start; a workspace over it fails with no space left; untested live`,
+        },
+    {
+      id: 'read-only-rootfs',
+      status: 'not-enforceable',
+      note: "forgejo-runner copies action code into each job by extracting at /, which Docker refuses on a read-only root filesystem",
+    },
   ];
 }
 
