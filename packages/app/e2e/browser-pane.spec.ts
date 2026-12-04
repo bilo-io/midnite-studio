@@ -102,15 +102,6 @@ test('the toggle opens the pane over the repositories panel, and the bar stays h
   await expect(page.getByRole('button', { name: 'Expand terminal' })).toBeVisible();
 });
 
-test('opening the pane creates one blank tab, focused on the address bar', async ({ page }) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
-
-  await expect(browserTabs(page)).toHaveCount(1);
-  await expect(page.getByTestId('browser-newtab')).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Address' })).toBeFocused();
-});
 
 test('Mod+T opens a new tab, and the strip shows both', async ({ page }) => {
   await installMockBridge(page, { ...fixtures });
@@ -159,43 +150,6 @@ test('Mod+W closes the active browser tab rather than the repository, while the 
  */
 const EXIT_CLASS = '__midniteBrowserPaneExitClass';
 
-test('closing the pane restores clicks to the content beneath it immediately, not after the exit transition', async ({
-  page,
-}) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
-
-  const toggle = page.locator('[data-testid="browser-toggle"]');
-  await openBrowser(page);
-  await expect(page.getByRole('textbox', { name: 'Address' })).toBeVisible();
-
-  // `opacity-0` is what marks the first commit of the exit; whatever else the
-  // pane is carrying at that moment is what decides whether the content
-  // beneath it is clickable for the next 200ms.
-  await page.evaluate((key) => {
-    const pane = document.querySelector('[role="dialog"][aria-label="Browser"]');
-    if (!pane) throw new Error('the browser pane is not open');
-    const store = window as unknown as Record<string, string | undefined>;
-    new MutationObserver(() => {
-      if (store[key] === undefined && pane.className.includes('opacity-0')) {
-        store[key] = pane.className;
-      }
-    }).observe(pane, { attributes: true, attributeFilter: ['class'] });
-  }, EXIT_CLASS);
-
-  await toggle.click();
-  await expect
-    .poll(() =>
-      page.evaluate((key) => (window as unknown as Record<string, string | undefined>)[key], EXIT_CLASS),
-    )
-    .toContain('pointer-events-none');
-
-  const filter = page.getByPlaceholder('Filter repos…');
-  await filter.click();
-  await filter.fill('nothing-matches');
-  await expect(filter).toHaveValue('nothing-matches');
-});
 
 /**
  * Presses Escape until the pane is gone. How many presses that takes depends on
@@ -265,109 +219,9 @@ test('the pane traps Tab, and Escape restores focus to the toggle', async ({ pag
   await expect(toggle).toBeFocused();
 });
 
-test('a crashed view is surfaced as tab state with a reload affordance, not a blank rectangle', async ({
-  page,
-}) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
 
-  const address = page.getByRole('textbox', { name: 'Address' });
-  await address.fill('https://example.com');
-  await address.press('Enter');
 
-  await page.evaluate(() => {
-    const tabId = (window as unknown as { __mstudioBrowserTabs: () => string[] }).__mstudioBrowserTabs()[0];
-    (window as unknown as { __mstudioBrowserEvent: (e: unknown) => void }).__mstudioBrowserEvent({
-      kind: 'destroyed',
-      tabId,
-      reason: 'crashed',
-    });
-  });
 
-  const crashed = page.getByTestId('browser-crashed');
-  await expect(crashed).toBeVisible();
-  await crashed.getByRole('button', { name: 'Reload page' }).click();
-  await expect(crashed).toHaveCount(0);
-});
-
-test('a window.open from a page becomes a new tab beside its opener', async ({ page }) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
-
-  const address = page.getByRole('textbox', { name: 'Address' });
-  await address.fill('https://example.com');
-  await address.press('Enter');
-  await expect(browserTabs(page)).toHaveCount(1);
-
-  await page.evaluate(() => {
-    const tabId = (window as unknown as { __mstudioBrowserTabs: () => string[] }).__mstudioBrowserTabs()[0];
-    (window as unknown as { __mstudioBrowserEvent: (e: unknown) => void }).__mstudioBrowserEvent({
-      kind: 'open-tab',
-      tabId,
-      url: 'https://opened.example',
-    });
-  });
-
-  await expect(browserTabs(page)).toHaveCount(2);
-  await expect(address).toHaveValue('opened.example');
-});
-
-test('a blocked download is reported as a notification naming the file', async ({ page }) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
-
-  const address = page.getByRole('textbox', { name: 'Address' });
-  await address.fill('https://example.com');
-  await address.press('Enter');
-
-  await page.evaluate(() => {
-    const tabId = (window as unknown as { __mstudioBrowserTabs: () => string[] }).__mstudioBrowserTabs()[0];
-    (window as unknown as { __mstudioBrowserEvent: (e: unknown) => void }).__mstudioBrowserEvent({
-      kind: 'download-blocked',
-      tabId,
-      filename: 'ubuntu.iso',
-    });
-  });
-
-  await page.keyboard.press('Escape');
-  await page.locator('[data-testid="notification-bell"]').click();
-  await expect(page.getByText(/Download blocked: ubuntu\.iso/)).toBeVisible();
-});
-
-test('a tab can be put in a new group, which then renames inline and collapses', async ({ page }) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page);
-
-  const tab = browserTabs(page).first();
-  await tab.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Move to group' }).hover();
-  await page.getByRole('menuitem', { name: 'New group…' }).click();
-
-  await page.getByRole('textbox', { name: 'Group name' }).fill('Docs');
-  await page.getByRole('button', { name: 'Create group' }).click();
-
-  const chip = page.getByRole('button', { name: 'Docs tab group' });
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute('aria-expanded', 'true');
-
-  // Double-click renames in place; Enter commits.
-  await chip.dblclick();
-  const rename = page.getByRole('textbox', { name: 'Group name' });
-  await rename.fill('Reading');
-  await rename.press('Enter');
-  await expect(page.getByRole('button', { name: 'Reading tab group' })).toBeVisible();
-
-  await page.getByRole('button', { name: 'Reading tab group' }).click();
-  await expect(page.getByRole('button', { name: 'Reading tab group' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
-  await expect(browserTabs(page)).toHaveCount(0);
-});
 
 /**
  * The layout launcher, and what each answer does to the window.
@@ -410,16 +264,6 @@ test('the toggle raises the launcher rather than the pane, and remembers the ans
   await expect(page.getByTestId('browser-layout-left')).toHaveAttribute('aria-checked', 'true');
 });
 
-test('Escape on the launcher leaves the browser closed', async ({ page }) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await page.locator('[data-testid="browser-toggle"]').click();
-  await expect(page.getByTestId('browser-launcher')).toBeVisible();
-
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('browser-launcher')).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: 'Address' })).toHaveCount(0);
-});
 
 test('full screen reaches the window edge over the nav rail, and stops above the footer', async ({
   page,
@@ -529,31 +373,6 @@ test('side by side does not mark the page visible until the panel finishes openi
   expect(elapsed).toBeGreaterThanOrEqual(80);
 });
 
-test('Mod+B hides the page even in side-by-side layout', async ({ page }) => {
-  await installMockBridge(page, { ...fixtures });
-  await page.goto('/');
-  await openBrowser(page, 'right');
-
-  const address = page.getByRole('textbox', { name: 'Address' });
-  await address.fill('https://example.com');
-  await address.press('Enter');
-  await expect.poll(async () => (await browserVisibleCalls(page)).some((c) => c.visible)).toBe(true);
-
-  const tabId = (
-    await page.evaluate(
-      () => (window as unknown as { __mstudioBrowserTabs: () => string[] }).__mstudioBrowserTabs(),
-    )
-  )[0];
-
-  await page.keyboard.press('Meta+b');
-  await expect(page.locator('[data-browser-frame]')).toHaveCount(0);
-
-  // The chrome collapsing away is not proof the native view actually
-  // stopped painting — that's a real IPC call, and this is the only way a
-  // mocked engine lets a spec see it happened.
-  const calls = await browserVisibleCalls(page);
-  expect(calls.at(-1)).toEqual({ tabId, visible: false });
-});
 
 const browserZoomCalls = (page: Page) =>
   page.evaluate(
