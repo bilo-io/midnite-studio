@@ -72,7 +72,7 @@ export const ForgejoStatusSchema = z.object({
   url: z.string().nullable(),
   /** The digest reference this build runs. */
   image: z.string(),
-  /** The Forgejo release the pinned image carries (`16.0.7`), or null when its tag names none. */
+  /** The Forgejo release the pinned image carries (`17.0.2`), or null when its tag names none. */
   version: z.string().nullable(),
   port: z.number().int().positive(),
   /**

@@ -249,7 +249,7 @@ describe('Forgejo supervisor', () => {
   it('a forge it started is owned, and release does not forget it', async () => {
     const { supervisor } = setup();
     await supervisor.start();
-    expect(supervisor.status()).toMatchObject({ owned: true, version: '16.0.7', port: 3939 });
+    expect(supervisor.status()).toMatchObject({ owned: true, version: '17.0.2', port: 3939 });
     await supervisor.release();
     expect(supervisor.status().state).toBe('running');
   });
@@ -321,7 +321,7 @@ describe('Forgejo supervisor', () => {
       expect(images.record?.tag).toBe(FORGE_IMAGES.forgejo.tag);
     });
 
-    it('backs up a Forgejo 15 database before the first start on the 16 pin, and says where', async () => {
+    it('backs up a Forgejo 15 database before the first start on the 17 pin, and says where', async () => {
       const { supervisor, images, calls } = setup();
       images.record = old('15.0.12-rootless', 'sha256:' + 'b'.repeat(64));
       const order: string[] = [];
@@ -334,7 +334,7 @@ describe('Forgejo supervisor', () => {
       // No container ran on the data before it was copied.
       expect(order).toEqual(['backup 0']);
       expect(images.backups).toEqual(['15.0.12-rootless']);
-      expect(supervisor.status()).toMatchObject({ state: 'running', version: '16.0.7' });
+      expect(supervisor.status()).toMatchObject({ state: 'running', version: '17.0.2' });
       expect(supervisor.status().message).toBe(
         `Upgraded Forgejo 15.0.12-rootless → ${FORGE_IMAGES.forgejo.tag}; the previous database is kept at /backups/15.0.12-rootless.`,
       );
@@ -355,10 +355,10 @@ describe('Forgejo supervisor', () => {
 
     it('refuses a downgrade before pulling anything', async () => {
       const { supervisor, images, calls } = setup();
-      images.record = old('17.0.1-rootless');
+      images.record = old('17.1.0-rootless');
       const result = await supervisor.start();
       expect(result.ok).toBe(false);
-      expect(supervisor.status().message).toMatch(/older than the 17\.0\.1-rootless/);
+      expect(supervisor.status().message).toMatch(/older than the 17\.1\.0-rootless/);
       expect(calls.some((c) => ['pull', 'run'].includes(c.args[0] ?? ''))).toBe(false);
       expect(images.backups).toEqual([]);
     });

@@ -180,18 +180,19 @@ to that Mac's dispatch folder over SSH, carrying the URL reachability gives othe
 default, is this Mac. With reachability off there is no URL the other Mac can dial, so nothing is
 handed over and the tile says why. Missing-tool findings are not read for another Mac's toolchain.
 
-**Host jobs need Forgejo 16, and the pinned image is 16.0.7.** The trust gate reads the run a waiting
-job belongs to, and Forgejo's job listing (`GET /repos/{owner}/{repo}/actions/runners/jobs`) only says
-so from 16 on (`run_id`, forgejo#12480; checked in the v16.0.7 source). The pin moved there from the
-15.0.12 LTS for that one field. A forge that answers without `run_id` (an older forge this app adopted
+**Host jobs need Forgejo 16 or later, and the pinned image is 17.0.2.** The trust gate reads the run a
+waiting job belongs to, and Forgejo's job listing (`GET /repos/{owner}/{repo}/actions/runners/jobs`) only
+says so from 16 on (`run_id`, forgejo#12480; checked in the v17.0.2 source). The pin moved off the 15.0.12
+LTS for that one field, straight to 17: 16.0 reached end of life on 2026-10-29, and Forgejo's upgrade
+guide supports any Forgejo from 10.0 upwards moving to any later release directly, with no stop at 16. A forge that answers without `run_id` (an older forge this app adopted
 rather than started, `owned: false`) still has each macOS job refused as **this Forgejo cannot say which
 run** and listed on the tile. Every other endpoint the host runner uses was checked against 15.0.12's
-source (on 16 they are covered by the owed live run below): the ephemeral `POST /repos/{owner}/{repo}/actions/runners` (201,
+source (on 17 they are covered by the owed live run below): the ephemeral `POST /repos/{owner}/{repo}/actions/runners` (201,
 `{id, uuid, token}`), `actions/runs/{id}` (`event`, `is_fork_pull_request`, `need_approval`,
 `approved_by`, `trigger_user`, `workflow_id`, `commit_sha`), `collaborators/{user}/permission` and
 `raw/{path}?ref=`.
 
-**Moving from 15 to 16 is one-way, so the database is copied first.** Forgejo migrates its database
+**Moving from 15 to 17 is one-way, so the database is copied first.** Forgejo migrates its database
 when a newer release starts on it, and an older release cannot run on the result. Before the first start
 on a new pin, while no container is running, the forge copies `db/` to
 `backups/db-<previous tag>-<time>` under the forge root (0700) and keeps it; the app log and the
@@ -206,7 +207,7 @@ double the forge on disk.
 - **The live checks are owed by hand:**
   1. This repo's `gate-native` and one `e2e` shard run green on the host runner from a push to the local forge.
   2. A fork pull request's macOS job is refused and listed on the dashboard (the decision path is unit-tested).
-  3. The 15.0.12 → 16.0.7 upgrade on real data: the forge starts, `backups/db-15.0.12-rootless-<time>`
+  3. The 15.0.12 → 17.0.2 upgrade on real data: the forge starts, `backups/db-15.0.12-rootless-<time>`
      holds the old database, existing repositories, mirrors, LFS objects and the runner registration still
      work, and the app log names the backup.
   4. A timed-out job leaves no `midnite-ci` process, no job folder and nothing in its `/var/folders` cache.

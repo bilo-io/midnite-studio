@@ -285,7 +285,7 @@ export const ForgeHostForgeStatusSchema = z.discriminatedUnion('state', [
     state: z.literal('running'),
     url: z.string(),
     port: z.number().int().positive(),
-    /** The Forgejo release the pinned image carries (`16.0.7`). */
+    /** The Forgejo release the pinned image carries (`17.0.2`). */
     version: z.string(),
     /** This app started the container (and stops it on quit), or adopted one another midnite app started. */
     owned: z.boolean(),

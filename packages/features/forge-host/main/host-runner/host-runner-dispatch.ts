@@ -34,7 +34,7 @@ export type HostTicketSink = {
 
 /**
  * `forge-too-old`: the forge's job listing does not name the run (Forgejo 15 and older), so the trust gate cannot read
- * it. The pinned image (16.0.7) always names it; this stays for an older forge this app adopted rather than started.
+ * it. The pinned image (17.0.2) always names it; this stays for an older forge this app adopted rather than started.
  */
 export type HostRefusal = { repo: string; runId: number; job: string; reason: HostJobRefusal | 'forge-too-old'; message: string; at: string };
 

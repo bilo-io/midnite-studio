@@ -39,13 +39,13 @@ describe('forgejo upgrade planning', () => {
     expect(planForgejoUpgrade(record('15.0.1-rootless'), pin).kind).toBe('upgrade');
     // A rebuilt image of the same release is still a new digest: back up, then run.
     expect(planForgejoUpgrade(record(pin.tag), pin).kind).toBe('upgrade');
-    expect(planForgejoUpgrade(record('17.0.0-rootless'), pin).kind).toBe('downgrade');
+    expect(planForgejoUpgrade(record('17.0.3-rootless'), pin).kind).toBe('downgrade');
     expect(planForgejoUpgrade(record('nightly'), pin).kind).toBe('upgrade');
   });
 
-  it('plans the 15 LTS → 16 move as an upgrade, so the one-way migration is backed up first', () => {
+  it('plans the 15 LTS → 17 move as an upgrade, so the one-way migration is backed up first', () => {
     const pin = FORGE_IMAGES.forgejo;
-    expect(forgejoImageVersion(pin.tag)?.startsWith('16.')).toBe(true);
+    expect(forgejoImageVersion(pin.tag)?.startsWith('17.')).toBe(true);
     expect(planForgejoUpgrade(record('15.0.12-rootless', 'sha256:' + 'b'.repeat(64)), pin)).toMatchObject({
       kind: 'upgrade',
       from: { tag: '15.0.12-rootless' },
