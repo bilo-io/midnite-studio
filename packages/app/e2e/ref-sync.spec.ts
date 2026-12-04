@@ -6,6 +6,11 @@ import { installMockBridge, type MockFixtures } from '../test-support/mock-bridg
 /**
  * Phase 12 Theme C + F: the ref chip as a control, and the row polish around it.
  *
+ * Phase 116 Theme C, wave C4: 10 of this file's 11 tests moved to
+ * `src/features/graph/ref-sync.bridge.test.tsx` (hover strip, push scope, disabled pull,
+ * context menu, row polish: all DOM, roles and recorded ops). **1 stays**: the strip must not
+ * reflow the row, which needs `getBoundingClientRect` after a real layout.
+ *
  * The enablement rules themselves are unit-tested in `ref-sync.test.ts`; what
  * needs a browser is everything those rules are useless without — that the
  * hover strip actually appears, that clicking it reaches the right git op with
@@ -126,23 +131,6 @@ const FIXTURES: MockFixtures = {
   statusEntries: [],
 };
 
-/** One modified file — enough to raise the pseudo-row, singular in its label. */
-const DIRTY_ONE: MockFixtures['statusEntries'] = [
-  {
-    path: 'packages/app/src/features/graph/ref-badge.tsx',
-    origPath: null,
-    staged: 'modified',
-    unstaged: 'unmodified',
-    conflicted: false,
-    similarity: null,
-  },
-];
-
-const withStatus = (entries: MockFixtures['statusEntries']): MockFixtures => ({
-  ...FIXTURES,
-  statusEntries: entries,
-});
-
 /**
  * An element's x once the layout has stopped moving.
  *
@@ -202,75 +190,6 @@ const syncButton = (page: Page, branch: string, name: string | RegExp) =>
   strip(page, branch).getByRole('button', { name });
 
 test.describe('ref badge sync controls', () => {
-  test('a diverged branch expands into both a pull and a push', async ({ page }) => {
-    await openGraph(page);
-
-    // Nothing before the hover — the strip is an affordance, not decoration.
-    await expect(syncButton(page, 'main', /^Push 2 commits/)).toHaveCount(0);
-
-    await chip(page, 'main').hover();
-
-    await expect(syncButton(page, 'main', 'Pull 5 commits from origin/main')).toBeVisible();
-    await expect(syncButton(page, 'main', 'Push 2 commits to origin/main')).toBeVisible();
-  });
-
-  test('an in-sync-in-one-direction branch offers only the verb it needs', async ({ page }) => {
-    await openGraph(page);
-
-    await chip(page, 'feature/ahead').hover();
-    await expect(
-      syncButton(page, 'feature/ahead', 'Push 3 commits to origin/feature/ahead'),
-    ).toBeVisible();
-    // Nothing to pull, so no pull button — an always-present pair would make
-    // the counts on the chip pointless.
-    await expect(syncButton(page, 'feature/ahead', /^Pull/)).toHaveCount(0);
-  });
-
-  test('a branch with no upstream never expands', async ({ page }) => {
-    await openGraph(page);
-    await chip(page, 'feature/solo').hover();
-    // Publishing lives in the context menu: there is no count for the chip to
-    // expand FROM, and a strip that appears on every branch is just clutter.
-    await expect(strip(page, 'feature/solo')).toHaveCount(0);
-  });
-
-  test('pushing from the chip reaches git scoped to that branch', async ({ page }) => {
-    await openGraph(page);
-
-    await chip(page, 'feature/ahead').hover();
-    await syncButton(page, 'feature/ahead', 'Push 3 commits to origin/feature/ahead').click();
-
-    const ops = await page.evaluate(() => (window as never as { __mstudioOps: unknown[] }).__mstudioOps);
-    expect(ops).toContainEqual(
-      expect.objectContaining({
-        op: 'push',
-        // The scope is the whole point: pushing HEAD when the user clicked ↑ on
-        // a branch three rows down is the failure this test exists to catch.
-        args: expect.objectContaining({ branch: 'feature/ahead', remote: 'origin' }),
-      }),
-    );
-  });
-
-  test('a pull you cannot run stays visible and says why', async ({ page }) => {
-    await openGraph(page);
-
-    // `feature/behind` is behind but is not checked out, so the count on the
-    // chip is real and the action is not available. Hiding the button would
-    // leave the ↓4 unexplained.
-    await chip(page, 'feature/behind').hover();
-    const pull = syncButton(page, 'feature/behind', /^Pull 4 commits/);
-    await expect(pull).toBeVisible();
-    await expect(pull).toHaveAttribute('aria-disabled', 'true');
-
-    // `force`, because an aria-disabled button is deliberately still hoverable
-    // and focusable (that is how it carries its reason) and Playwright's
-    // actionability check would otherwise refuse to click it. The point of the
-    // click is that the HANDLER is inert, not that the element is unreachable.
-    await pull.click({ force: true });
-    const ops = await page.evaluate(() => (window as never as { __mstudioOps: unknown[] }).__mstudioOps);
-    expect(ops.filter((op) => (op as { op: string }).op === 'pull')).toHaveLength(0);
-  });
-
   test('expanding the strip does not move anything else in the row', async ({ page }) => {
     await openGraph(page);
 
@@ -288,87 +207,5 @@ test.describe('ref badge sync controls', () => {
       out of sight while it still satisfied `toBeVisible()`.
     */
     expect(await stableX(subject)).toBe(before);
-  });
-
-  test('the context menu carries the same verbs, plus the ones with no count', async ({ page }) => {
-    await openGraph(page);
-
-    await chip(page, 'feature/solo').click({ button: 'right' });
-    // The no-upstream case the chip cannot express.
-    await expect(
-      page.getByRole('menuitem', { name: 'Publish feature/solo to origin (sets upstream)' }),
-    ).toBeVisible();
-  });
-});
-
-test.describe('graph row polish', () => {
-  test('the selected row is marked by more than a tint', async ({ page }) => {
-    await openGraph(page);
-
-    const first = page.getByRole('row').filter({ hasText: 'the tip' }).first();
-    await first.click();
-    await expect(first).toHaveAttribute('aria-selected', 'true');
-
-    // The accent bar: a 3px full-height child at the row's left edge. Asserted
-    // structurally rather than by colour, because the colour is the row's lane
-    // hue and changes with the palette.
-    const bar = first.locator('span[aria-hidden].absolute.inset-y-0.left-0');
-    await expect(bar).toHaveCount(1);
-  });
-
-  test('uncommitted work appears as a row above the first commit', async ({ page }) => {
-    await openGraph(
-      page,
-      withStatus([
-        {
-          path: 'packages/app/src/features/graph/ref-badge.tsx',
-          origPath: null,
-          staged: 'modified',
-          unstaged: 'unmodified',
-          conflicted: false,
-          similarity: null,
-        },
-        {
-          path: 'packages/app/src/features/graph/graph-row.tsx',
-          origPath: null,
-          staged: 'unmodified',
-          unstaged: 'modified',
-          conflicted: false,
-          similarity: null,
-        },
-      ]),
-    );
-
-    // A button, not a row: it sits above the grid and there is nothing on it to
-    // select, only somewhere to go.
-    const working = page.getByRole('button', { name: /^2 uncommitted changes/ });
-    await expect(working).toBeVisible();
-
-    // Above the tip, not merely present somewhere in the list.
-    const workingBox = await working.boundingBox();
-    const tipBox = await page.getByText('the tip', { exact: true }).boundingBox();
-    expect(workingBox!.y).toBeLessThan(tipBox!.y);
-  });
-
-  test('a clean worktree gets no pseudo-row at all', async ({ page }) => {
-    await openGraph(page);
-    await expect(page.getByRole('button', { name: /uncommitted change/ })).toHaveCount(0);
-  });
-
-  test('the working-copy row expands its changes inline and selects nothing', async ({ page }) => {
-    await openGraph(page, withStatus(DIRTY_ONE));
-    // It must not announce a selection it does not have — which it did while
-    // "selected" was tied to `selectedCommitSha === null`, i.e. to the state
-    // every repo switch starts in. It is a disclosure instead.
-    const working = page.getByRole('button', { name: /^1 uncommitted change\b/ });
-    await expect(working).not.toHaveAttribute('aria-selected', /.*/);
-    await expect(working).toHaveAttribute('aria-expanded', 'false');
-
-    // The Changes view's parts open in place, under the row, and the graph
-    // stays — the history is still on screen around the panel.
-    await working.click();
-    await expect(working).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByRole('region', { name: 'Working copy changes' })).toBeVisible();
-    await expect(page.getByRole('grid')).toHaveCount(1);
   });
 });
