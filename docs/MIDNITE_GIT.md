@@ -186,7 +186,7 @@ so from 16 on (`run_id`, forgejo#12480; checked in the v16.0.7 source). The pin 
 15.0.12 LTS for that one field. A forge that answers without `run_id` (an older forge this app adopted
 rather than started, `owned: false`) still has each macOS job refused as **this Forgejo cannot say which
 run** and listed on the tile. Every other endpoint the host runner uses was checked against 15.0.12's
-source and is unchanged in 16: the ephemeral `POST /repos/{owner}/{repo}/actions/runners` (201,
+source (on 16 they are covered by the owed live run below): the ephemeral `POST /repos/{owner}/{repo}/actions/runners` (201,
 `{id, uuid, token}`), `actions/runs/{id}` (`event`, `is_fork_pull_request`, `need_approval`,
 `approved_by`, `trigger_user`, `workflow_id`, `commit_sha`), `collaborators/{user}/permission` and
 `raw/{path}?ref=`.
@@ -200,7 +200,8 @@ That copy is the way back: stop the forge, put it in place of `db/`, and run a b
 release it came from. A forge root with a database but no `image.json` record (one started before
 records existed) is copied too, as `db-unrecorded-<time>`. A failed copy stops the start, and a pin
 older than the release that last ran on the root is refused before anything is pulled. Repositories and
-LFS objects are not copied: Forgejo's migrations rewrite the database, not the git data.
+LFS objects are not copied: the database is what a migration changes, and copying every repository would
+double the forge on disk.
 
 - **The live checks are owed by hand:**
   1. This repo's `gate-native` and one `e2e` shard run green on the host runner from a push to the local forge.
