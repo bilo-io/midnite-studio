@@ -76,6 +76,13 @@ export type StudioMirrorHost = {
   idle: () => Promise<void>;
 };
 
+/** Test seams for the composition; Studio's main passes none, so the real forge feature and the user's home are used. */
+export type StudioMirrorHostOptions = {
+  ports?: MirrorForgePorts;
+  /** The home the default mirror root, storage settings and drill settings resolve under. */
+  home?: string;
+};
+
 /**
  * Studio's composition of the forge-host mirror scheduler (Phase 119 Themes A and C): the machine's one shared
  * `mirrors.json` under the runtime directory (Midnite Git reads the same file), and an adapter per configured
@@ -85,11 +92,12 @@ export type StudioMirrorHost = {
  * so Studio and Midnite Git running side by side never both clone; Studio's old userData `mirrors.json` is
  * adopted into the shared one once.
  */
-export function createStudioMirrorHost(userData: string, runtimeDirectory: string): StudioMirrorHost {
+export function createStudioMirrorHost(userData: string, runtimeDirectory: string, options: StudioMirrorHostOptions = {}): StudioMirrorHost {
   const { configFile, lockFile } = sharedMirrorFiles(runtimeDirectory);
   const warn = (message: string) => defaultLogger.warn(`[mirror] ${message}`);
-  const drill = createDrillHost({ configFile, warn });
-  const host = createMirrorHost({ configFile, warn, drill, resolve: (repo) => resolveMirrorForge(repo) });
+  const { ports = realPorts, home } = options;
+  const drill = createDrillHost({ configFile, warn, home });
+  const host = createMirrorHost({ configFile, warn, drill, home, resolve: (repo) => resolveMirrorForge(repo, ports) });
   const shared = createSharedMirrorHost({ host, configFile, lockFile, owner: 'studio', warn });
   // The old per-app file is copied in at once, so the first picker read already shows it.
   const adopted = adoptLegacyMirrorConfig(configFile, join(userData, 'mirrors.json')).catch((e: unknown) =>
