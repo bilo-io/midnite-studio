@@ -30,6 +30,7 @@ exports[`the live settings registry > pins each page's defaults 1`] = `
     "browserPrivacy.reduceUserAgent": true,
     "browserPrivacy.trimReferrer": true,
     "browserSpellcheck": false,
+    "browserVisitedOrigins": false,
     "linkTarget": "in-app",
   },
   "companion": {

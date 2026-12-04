@@ -48,6 +48,8 @@ export function useSettingsSync(): void {
     (s) =>
       s.loopModifierChecks['guard']?.[GUARD_HISTORY_SCAN_MODIFIER] ?? s.loopModifierDefaults['guard']?.[GUARD_HISTORY_SCAN_MODIFIER] ?? false,
   );
+  // Phase 122 Theme E: main keeps visited origins for Guard's sites check only while this is on.
+  const browserVisitedOrigins = useUiStore((s) => s.browserVisitedOrigins);
 
   // Phase 117 Themes D + E: the browser partition's downloads opt-in and privacy switches live in
   // main, which runs protection-on / downloads-off until the first push.
@@ -93,6 +95,7 @@ export function useSettingsSync(): void {
       },
       ...(guardSchedule ? { guardSchedule } : {}),
       guardHistoryScan,
+      browserVisitedOrigins,
     });
   }, [
     autoFetchEnabled,
@@ -110,5 +113,6 @@ export function useSettingsSync(): void {
     reputationFeeds,
     guardSchedule,
     guardHistoryScan,
+    browserVisitedOrigins,
   ]);
 }

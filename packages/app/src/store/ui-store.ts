@@ -1947,6 +1947,9 @@ export type UiState = {
   /** Phase 117 Theme G — the ClickFix clipboard watch. On by default; main mirrors it. */
   browserClipboardWatch: boolean;
   setBrowserClipboardWatch: (enabled: boolean) => void;
+  /** Phase 122 Theme E — keep visited origins for Guard's sites check. Off by default; main mirrors it via settings sync. */
+  browserVisitedOrigins: boolean;
+  setBrowserVisitedOrigins: (enabled: boolean) => void;
   /** Phase 117 Theme D — opt-in downloads; `folder: ''` is the default quarantine folder. */
   browserDownloads: { enabled: boolean; folder: string };
   setBrowserDownloads: (downloads: { enabled: boolean; folder: string }) => void;
@@ -2466,6 +2469,7 @@ export type PersistedUi = Pick<
   | 'browserDiscardMs'
   | 'browserSpellcheck'
   | 'browserClipboardWatch'
+  | 'browserVisitedOrigins'
   | 'browserAllowSiteProceed'
   | 'browserReputationFeeds'
   | 'browserDownloads'
@@ -2711,6 +2715,8 @@ export const useUiStore = create<UiState>()(
       },
       browserClipboardWatch: true,
       setBrowserClipboardWatch: (browserClipboardWatch) => set({ browserClipboardWatch }),
+      browserVisitedOrigins: false,
+      setBrowserVisitedOrigins: (browserVisitedOrigins) => set({ browserVisitedOrigins }),
       browserAllowSiteProceed: false,
       // Both push to main directly as well as through the browser pane's effect: Settings can be
       // open with no pane mounted, and turning the proceed switch off must revoke bypasses now.
@@ -3727,6 +3733,7 @@ export const useUiStore = create<UiState>()(
         browserDiscardMs: state.browserDiscardMs,
         browserSpellcheck: state.browserSpellcheck,
         browserClipboardWatch: state.browserClipboardWatch,
+        browserVisitedOrigins: state.browserVisitedOrigins,
         browserAllowSiteProceed: state.browserAllowSiteProceed,
         browserReputationFeeds: state.browserReputationFeeds,
         browserDownloads: state.browserDownloads,
