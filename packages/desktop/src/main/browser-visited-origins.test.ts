@@ -17,6 +17,7 @@ import {
 } from './browser-visited-origins';
 import { applySettingsSync, resetSettingsMirrorForTests } from './settings-mirror';
 
+const BASE = { autoFetchEnabled: false, autoFetchIntervalMs: 60_000 };
 let dir: string;
 const file = () => join(dir, VISITED_ORIGINS_FILE);
 
@@ -34,7 +35,7 @@ describe('browser visited origins (Phase 122 Theme E)', () => {
   it('is off, and records nothing, before settings sync and while the switch is off', async () => {
     expect(visitedOriginsEnabled()).toBe(false);
     recordBrowserVisit({ url: 'https://a.example/x', tabId: 'open-tab' });
-    applySettingsSync({ browserVisitedOrigins: false });
+    applySettingsSync({ ...BASE, browserVisitedOrigins: false });
     recordBrowserVisit({ url: 'https://b.example/y', tabId: 'open-tab' });
     await stopVisitedOrigins();
     expect(readVisitedOrigins(0)).toEqual([]);
@@ -42,7 +43,7 @@ describe('browser visited origins (Phase 122 Theme E)', () => {
   });
 
   it('records origins while on, with the tab only while it is open', async () => {
-    applySettingsSync({ browserVisitedOrigins: true });
+    applySettingsSync({ ...BASE, browserVisitedOrigins: true });
     recordBrowserVisit({ url: 'https://a.example/path?q=1', tabId: 'open-tab' });
     recordBrowserVisit({ url: 'https://b.example/', tabId: 'closed-tab' });
     const read = readVisitedOrigins(0);
@@ -55,16 +56,16 @@ describe('browser visited origins (Phase 122 Theme E)', () => {
   });
 
   it('deletes what was kept when the switch goes off, and on Clear', async () => {
-    applySettingsSync({ browserVisitedOrigins: true });
+    applySettingsSync({ ...BASE, browserVisitedOrigins: true });
     recordBrowserVisit({ url: 'https://a.example/' });
     await stopVisitedOrigins();
     startVisitedOrigins({ userData: dir });
-    applySettingsSync({ browserVisitedOrigins: false });
+    applySettingsSync({ ...BASE, browserVisitedOrigins: false });
     await stopVisitedOrigins();
     expect(existsSync(file())).toBe(false);
 
     startVisitedOrigins({ userData: dir });
-    applySettingsSync({ browserVisitedOrigins: true });
+    applySettingsSync({ ...BASE, browserVisitedOrigins: true });
     recordBrowserVisit({ url: 'https://c.example/' });
     await expect(clearVisitedOrigins()).resolves.toEqual({ ok: true });
     expect(readVisitedOrigins(0)).toEqual([]);
