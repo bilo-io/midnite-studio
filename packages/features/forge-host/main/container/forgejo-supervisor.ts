@@ -23,6 +23,7 @@ import {
 } from './forgejo-secrets';
 import {
   backupForgejoDatabase,
+  hasForgejoDatabase,
   forgejoImageVersion,
   planForgejoUpgrade,
   readForgejoImageRecord,
@@ -71,7 +72,7 @@ export const ForgejoStatusSchema = z.object({
   url: z.string().nullable(),
   /** The digest reference this build runs. */
   image: z.string(),
-  /** The Forgejo release the pinned image carries (`15.0.12`), or null when its tag names none. */
+  /** The Forgejo release the pinned image carries (`17.0.2`), or null when its tag names none. */
   version: z.string().nullable(),
   port: z.number().int().positive(),
   /**
@@ -91,12 +92,15 @@ export type ForgejoImageStore = {
   write(root: string, image: PinnedImage): Promise<void>;
   /** Copies the database aside before an upgrade; returns where. */
   backup(root: string, from: ForgejoImageRecord): Promise<string>;
+  /** A database is already on the root (read only when there is no record). */
+  hasDatabase(root: string): Promise<boolean>;
 };
 
 export const forgejoImageStore: ForgejoImageStore = {
   read: readForgejoImageRecord,
   write: (root, image) => writeForgejoImageRecord(root, image),
   backup: (root, from) => backupForgejoDatabase(root, from),
+  hasDatabase: hasForgejoDatabase,
 };
 
 export type HealthFetch = (url: string, init: { signal: AbortSignal }) => Promise<{ status: number }>;
@@ -337,7 +341,7 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     // Upgrades: a pin that moved backwards is refused before anything runs; one that moved forwards backs the
     // database up while the container is down, and Forgejo migrates it on boot.
     const record = await images.read(root);
-    const plan = planForgejoUpgrade(record, pinned);
+    const plan = planForgejoUpgrade(record, pinned, { hasDatabase: record === null && (await images.hasDatabase(root)) });
     if (plan.kind === 'downgrade')
       return fail(
         'failed',
@@ -353,11 +357,13 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
     // A container left by a crash would hold the name (and the port); it is disposable by design.
     const cleared = await rt.remove(FORGE_CONTAINER_NAME);
     if (!cleared.ok) return fail('failed', cleared.kind === 'error' ? cleared.message : 'remove failed');
+    let upgraded: string | null = null;
     if (plan.kind === 'upgrade') {
       set({ state: 'backing-up' });
       try {
         const where = await images.backup(root, plan.from);
         log(`forge-host: upgrading Forgejo ${plan.from.tag} → ${pinned.tag}; database backed up to ${where}`);
+        upgraded = `Upgraded Forgejo ${plan.from.tag} → ${pinned.tag}; the previous database is kept at ${where}.`;
       } catch (error) {
         return fail('failed', `Backing up the forge database before the upgrade failed: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -422,7 +428,9 @@ export function createForgejoSupervisor(options: ForgejoSupervisorOptions): Forg
       }
     }
     log(`forge-host: running at ${url}`);
-    set({ state: 'running', url, owned: true, message: note });
+    // An upgrade says where the pre-migration database went: the migration is one-way, so that copy is the way back.
+    const message = [note, upgraded].filter((part): part is string => part !== null).join(' ') || null;
+    set({ state: 'running', url, owned: true, message });
     return ok();
   }
 
