@@ -1280,6 +1280,33 @@ export async function runHiddenTabsRss({ repo, tabs = 8 }) {
  * Phase 84 G.5 — pure summary of the warm/cold time-to-first-row samples.
  * `speedup` = cold / warm, one decimal. Throws on an empty array.
  */
+/** Longer than the kept-alive Graph's TTL (`VIEW_KEEP_ALIVE_TTL_MS`, 5 min). */
+export const KEEP_ALIVE_SKEW_MS = 6 * 60_000;
+
+/**
+ * Shift `Date.now()` and `new Date()` on `globalThis` forward by `ms` (0 restores the real clock). Playwright
+ * serialises it into the renderer, so it must stay self-contained. Explicit-argument constructors, `Date.UTC`
+ * and `Date.parse` are untouched.
+ */
+export function setClockSkew(ms) {
+  const g = globalThis;
+  const Real = g.__perfRealDate ?? g.Date;
+  g.__perfRealDate = Real;
+  if (ms === 0) {
+    g.Date = Real;
+    return;
+  }
+  function SkewedDate(...args) {
+    if (!new.target) return new Real(Real.now() + ms).toString();
+    return args.length === 0 ? new Real(Real.now() + ms) : new Real(...args);
+  }
+  SkewedDate.prototype = Real.prototype;
+  SkewedDate.now = () => Real.now() + ms;
+  SkewedDate.UTC = Real.UTC;
+  SkewedDate.parse = Real.parse;
+  g.Date = SkewedDate;
+}
+
 export function summarizeGraphReturn({ warmMs, coldMs }) {
   if (!warmMs?.length || !coldMs?.length) throw new Error('summarizeGraphReturn: empty samples');
   const warmMedianMs = median(warmMs);
@@ -1299,8 +1326,8 @@ export function checkGraphReturnBudget(keptHeapKb, limit) {
 
 /**
  * Phase 84 Theme G.5 — Graph -> Files -> Graph time-to-first-row, warm
- * (Graph kept alive) vs cold (Graph -> Changes -> Files -> Graph, so Changes
- * displaced the kept Graph), plus the kept Graph's renderer heap before and
+ * (Graph kept alive) vs cold (Graph -> Files, the renderer clock skewed past
+ * the keep-alive TTL so the kept Graph is evicted, -> Graph), plus the kept Graph's renderer heap before and
  * after TTL eviction. Needs a >=19k-commit repo (`make-big-repo.sh`); against
  * a 25k repo it only proves the G.3 row ceiling (`ceilingEvicted`).
  *
@@ -1353,6 +1380,20 @@ export async function runGraphReturn({ repo, runs = 5 }) {
     const gcHeapKb = async () => {
       await cdp.send('HeapProfiler.collectGarbage');
       return Math.round((await heapUsed()) / 1024);
+    };
+    // Age the kept Graph past its TTL without waiting 5 minutes: skew the renderer's Date forward, which is
+    // all `view-keep-alive.ts` and `useNow` read, so its own 1 s tick evicts it. No product code is involved.
+    const evictKeptGraph = async () => {
+      await page.evaluate(setClockSkew, KEEP_ALIVE_SKEW_MS);
+      try {
+        const deadline = Date.now() + 30_000;
+        while (await present(slot())) {
+          if (Date.now() > deadline) throw new Error('cold run: kept Graph never evicted after the clock skew');
+          await sleep(500);
+        }
+      } finally {
+        await page.evaluate(setClockSkew, 0);
+      }
     };
     // Stream settled: two heap reads 2 s apart within 2 %, 60 s cap.
     const settle = async () => {
@@ -1416,12 +1457,9 @@ export async function runGraphReturn({ repo, runs = 5 }) {
       }
       warmMs.push(await timedReturn());
       await settle();
-      // Cold: Graph -> Changes -> Files, Changes displaces the kept Graph (G.4).
-      await go('changes');
-      await sleep(1_000);
-      await go('files');
-      await sleep(1_000);
-      if (await present(slot())) throw new Error('cold run: Graph was still mounted');
+      // Cold: leave the kept Graph on Files and age it past its TTL. Graph is the only keep-alive view
+      // and Changes is off the rail, so nothing else can displace it (G.4); the page clock jumps instead.
+      await evictKeptGraph();
       coldMs.push(await timedReturn());
       await settle();
       await go('files');
@@ -1435,11 +1473,7 @@ export async function runGraphReturn({ repo, runs = 5 }) {
     await sleep(1_000);
     if (!(await present(slot('[data-kept-alive]')))) throw new Error('heap: Graph not kept');
     const keptHeapKb = await gcHeapKb();
-    const deadline = Date.now() + 6 * 60_000;
-    while (await present(slot())) {
-      if (Date.now() > deadline) throw new Error('kept Graph never evicted within 6 min');
-      await sleep(2_000);
-    }
+    await evictKeptGraph();
     const evictedHeapKb = await gcHeapKb();
     return { warmMs, coldMs, keptHeapKb, evictedHeapKb, ceilingEvicted: null };
   } finally {

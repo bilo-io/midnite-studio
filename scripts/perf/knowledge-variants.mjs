@@ -83,6 +83,12 @@ function numberFlag(args, name) {
 /** Open Knowledge in the running app and press `variant`'s pill, in the bar or in its overflow menu. */
 async function chooseVariant(page, variant) {
   await page.getByRole('group', { name: 'Knowledge canvas renderer' }).waitFor({ timeout: 30_000 });
+  // A first-run profile shows the setup overlay, which intercepts the pill click until it is skipped.
+  const overlay = page.getByTestId('setup-overlay');
+  if (await overlay.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true, () => false)) {
+    await overlay.getByRole('button', { name: 'Skip' }).click();
+    await overlay.waitFor({ state: 'detached' });
+  }
   const pill = page.getByRole('button', { name: variant.label, exact: true });
   if (await pill.count()) {
     await pill.first().click();
@@ -106,7 +112,8 @@ async function withApp({ profile, repo, until }, fn) {
   const run = await launch({
     profile,
     repo,
-    extraArgs: ['--remote-debugging-port=0'],
+    // precise-memory-info: without it performance.memory (heapKb) is bucketed.
+    extraArgs: ['--remote-debugging-port=0', '--enable-precise-memory-info'],
     until: (marks) => devtoolsUrl !== null && until(marks),
     onMark: (name) => {
       if (name !== 'first-view-rendered' || nudger) return;
