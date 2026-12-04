@@ -1,5 +1,5 @@
 // e2e-capability: getBoundingClientRect, computed CSS, xterm, paint/z-order
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
 import { installMockBridge, type MockFixtures } from '../test-support/mock-bridge';
@@ -21,12 +21,16 @@ import { settle } from './shots-helper';
  * "is it running" is read off the tab's own running arc, and "stop" is the
  * session row's Sleep.
  *
+ * Phase 116 Theme C wave C5b: Start's effect on the terminal store (provider/model flags, the Loops
+ * group, composer-after-Start, the exit and sleep UI, the waiting dot and notice, `data-loop-state`,
+ * rehydration of a persisted session) moved to `src/components/fab-panel.dispatch.test.tsx`. What stays
+ * needs computed CSS, geometry, xterm or the mock main's run ledger (the exit and slept-run ledger tests stay). The quick-access menu's own
+ * behaviour is not twinned here: it is under an uncommitted edit and a twin would go stale.
+ *
  * Phase 82 Theme C wave 6: the composer-only assertions (tabs, switches/radios, Start gating,
  * prompt composition, inert tabs) live in `src/components/fab-panel.test.tsx`. What stays here
  * needs the terminal panel + xterm, computed CSS or geometry.
  */
-
-const panel = (page: Page) => page.locator('[data-terminal-panel]');
 
 /** A loop's tab wears this arc while any of its sessions is live — the panel's "running" signal. */
 const running = (page: Page, loopId: string) => page.getByTestId(`loop-active-arc-${loopId}`);
@@ -97,26 +101,6 @@ const loopRuns = (page: Page) =>
  * wait belongs at the call site by convention, not by necessity — this poll
  * is what actually makes a forgotten one fail loud instead of flaky.
  */
-/**
- * Pick a row in one of the composer's `react-select`s.
- *
- * The control is inside the composer; the MENU is not — these selects render
- * theirs into `document.body` (`menuInPortal`), because an inline menu inside
- * a `<Collapse>` body is clipped by its `overflow: hidden`. So the row is
- * addressed off the page, not the composer. `exact` because the day picker
- * keeps selected rows in its menu (`hideSelectedOptions={false}`) — one label
- * must never match two rows.
- */
-async function pickInSelect(
-  page: Page,
-  composer: Locator,
-  name: string,
-  option: string,
-): Promise<void> {
-  await composer.getByRole('combobox', { name }).click();
-  await page.getByRole('option', { name: option, exact: true }).click();
-}
-
 async function emitActivity(
   page: Page,
   activity: 'thinking' | 'waiting' | 'idle' | null,
@@ -140,108 +124,10 @@ async function emitActivity(
 }
 
 test.describe('FAB loop console', () => {
-  test('the X-close button closes the panel, restoring the large FAB', async ({ page }) => {
-    await open(page);
-    await openFab(page, 'Plan');
 
-    await expect(page.locator('[data-fab-panel-frame]')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open quick access panel' })).toHaveCount(0);
 
-    await page.getByLabel('Close the Loops Panel').click();
-    await settle(page);
 
-    await expect(page.locator('[data-fab-panel-frame]')).toHaveCount(0);
-    // The large FAB reclaims the corner exactly as it does for the statusbar
-    // mini-FAB's own close click — same flag, same one-FAB-on-screen invariant.
-    await expect(page.getByRole('button', { name: 'Open quick access panel' })).toBeVisible();
-  });
 
-  test('the provider select decides what the launch actually runs', async ({ page }) => {
-    await open(page);
-    await openFab(page, 'Patrol');
-
-    const composer = page.getByTestId('loop-composer-watchdog');
-    // Claude, with a model: the flag reaches the command line.
-    await pickInSelect(page, composer, 'Model', 'Opus 5');
-    await composer.getByTestId('loop-extras-send').click();
-    await expect(running(page, 'watchdog')).toBeAttached();
-
-    await expect.poll(async () => (await ptyCreates(page)).length).toBe(1);
-    const [claudeRun] = await ptyCreates(page);
-    expect(claudeRun?.agentId).toBe('claude');
-    expect(claudeRun?.initialInput).toContain('--model claude-opus-5');
-
-    // Switch provider, and the next launch is a different CLI with no
-    // `--model` at all — `loopModelArgs` passes it to `claude` alone. No Stop
-    // in between: the first run keeps going, and the second is its own session.
-    await pickInSelect(page, composer, 'Provider', 'Codex');
-    await expect(composer.getByRole('button', { name: /^Model/ })).toContainText('Codex');
-    await composer.getByTestId('loop-extras-send').click();
-
-    await expect.poll(async () => (await ptyCreates(page)).length).toBe(2);
-    const codexRun = (await ptyCreates(page))[1];
-    expect(codexRun?.agentId).toBe('codex');
-    expect(codexRun?.initialInput).not.toContain('--model');
-
-    // And the ledger agrees with the command line rather than with the store:
-    // `model` answers "what did this run cost", so a Codex run that carried no
-    // flag records no model at all.
-    await expect.poll(async () => (await loopRuns(page)).length).toBe(2);
-    expect((await loopRuns(page)).map((run) => run['model'])).toEqual(['opus-5', undefined]);
-  });
-
-  test('a loop session lists under "Loops" in the terminal panel, wearing its loop mark', async ({
-    page,
-  }) => {
-    await open(page);
-    await openFab(page, 'Plan');
-    await page.getByTestId('loop-composer-innovate').getByTestId('loop-extras-send').click();
-    await expect(running(page, 'innovate')).toBeAttached();
-
-    // The dispatch opens the terminal panel on the new session…
-    await expect(panel(page)).toBeVisible();
-    await expect(loopRows(page, 'innovate')).toHaveCount(1);
-    // …and its one xterm is the panel's: the Loops panel draws none of its own.
-    await expect(page.locator('.xterm-screen')).toHaveCount(1);
-    await expect(page.locator('[data-fab-tab] .xterm-screen')).toHaveCount(0);
-  });
-
-  test('the composer stays ready after Start, and a second Start runs the same loop again', async ({
-    page,
-  }) => {
-    await open(page);
-    await openFab(page, 'Medic');
-
-    const composer = page.getByTestId('loop-composer-medic');
-    await composer.getByRole('switch', { name: 'Dependabot PRs' }).check();
-    const start = composer.getByTestId('loop-start');
-    await expect(start).toHaveClass(/brand-gradient-button/);
-    await start.click();
-    await expect(running(page, 'medic')).toBeAttached();
-
-    // No running strip and no Stop: the form is still the form.
-    await expect(composer.getByTestId('loop-stop')).toHaveCount(0);
-    await expect(composer.getByPlaceholder('Extra instructions…')).toBeVisible();
-
-    await start.click();
-    await expect(loopRows(page, 'medic')).toHaveCount(2);
-    await expect.poll(async () => (await ptyCreates(page)).length).toBe(2);
-  });
-
-  test('a waiting loop turns its tab dot and the FAB halo amber', async ({ page }) => {
-    await open(page);
-    await openFab(page, 'Plan');
-    await page.getByTestId('loop-composer-innovate').getByTestId('loop-extras-send').click();
-    await expect(running(page, 'innovate')).toBeAttached();
-    // The pty behind the tab is created once TerminalView's lazy chunk mounts
-    // (Phase 36 Theme C) — a moment after Stop appears, not the same tick.
-    await expect(page.locator('.xterm-screen')).toHaveCount(1);
-
-    await expect(page.getByTestId('loop-dot-innovate')).toHaveClass(/text-cyan-500/);
-    await emitActivity(page, 'waiting', 'pty-1');
-    await expect(page.getByTestId('loop-dot-innovate')).toHaveClass(/bg-amber-500/);
-    await expect(page.getByTestId('fab-loop-halo')).toHaveClass(/is-waiting/);
-  });
 
   /**
    * The halo is the panel's rim seen from outside: ONE span while anything is
@@ -410,24 +296,7 @@ test.describe('FAB loop console — lifecycle (Theme F)', () => {
     await expect.poll(async () => (await loopRuns(page))[0]?.['status']).toBe('exited');
   });
 
-  test('an exited loop drops the glow and the halo', async ({ page }) => {
-    await open(page);
-    await openFab(page, 'Plan');
-    const composer = page.getByTestId('loop-composer-innovate');
-    await composer.getByTestId('loop-extras-send').click();
-    await expect(running(page, 'innovate')).toBeAttached();
-    await expect(page.getByTestId('fab-loop-halo')).toBeAttached();
-    // The pty behind the tab is created once TerminalView's lazy chunk mounts
-    // (Phase 36 Theme C) — a moment after Stop appears, not the same tick.
-    await expect(page.locator('.xterm-screen')).toHaveCount(1);
-
-    await exitPty(page, 'pty-1');
-
-    await expect(running(page, 'innovate')).toHaveCount(0);
-    await expect(page.getByTestId('fab-loop-halo')).toHaveCount(0);
-  });
-
-  test('a slept loop keeps its row, and the next Start is a fresh session', async ({ page }) => {
+    test('a slept loop keeps its row, and the next Start is a fresh session', async ({ page }) => {
     await open(page);
     await openFab(page, 'Plan');
     const composer = page.getByTestId('loop-composer-innovate');
@@ -459,81 +328,6 @@ test.describe('FAB loop console — lifecycle (Theme F)', () => {
     expect(runs[0]?.['status']).toBe('stopped');
     expect(runs[1]?.['status']).toBe('running');
     expect(runs[0]?.['sessionId']).not.toBe(runs[1]?.['sessionId']);
-  });
-});
-
-test.describe('FAB loop console — the waiting notice (Theme G)', () => {
-  /**
-   * There is no floating toast: `useLoopAttention` pushes into `toast-store`
-   * and the status bar's `NotificationBell` is what renders it. That is the
-   * shipped surface, so it is the one asserted — including the click-through,
-   * which is the half a dot on a tab cannot do.
-   */
-  test('a waiting loop raises one notification whose action reveals its session', async ({
-    page,
-  }) => {
-    await open(page);
-    await openFab(page, 'Plan');
-    await page.getByTestId('loop-composer-innovate').getByTestId('loop-extras-send').click();
-    await expect(running(page, 'innovate')).toBeAttached();
-    // The pty behind the tab is created once TerminalView's lazy chunk mounts
-    // (Phase 36 Theme C) — a moment after Stop appears, not the same tick.
-    // The tab-switch and panel-close below happen to buy enough wall-clock
-    // time for this on an idle machine, but that is incidental, not a wait.
-    await expect(page.locator('.xterm-screen')).toHaveCount(1);
-
-    /*
-      Away from the loop's own tab, and then out of the panel entirely — the
-      case the notice exists for is a loop that went quiet while you were
-      looking at something else. The statusbar's mini FAB is the toggle while
-      the panel is open, so pressing IT is what shuts the console; `FabPanel`
-      returns null when closed, which is why the composers vanish rather than
-      merely hiding here.
-    */
-    await page.getByRole('button', { name: 'Build', exact: true }).click();
-    await page.getByRole('button', { name: 'Close quick access panel' }).click();
-    await expect(page.getByTestId('loop-composer-innovate')).toHaveCount(0);
-    // And the terminal panel the dispatch opened is shut too.
-    await page.keyboard.press('Control+`');
-    await expect(panel(page)).toHaveCount(0);
-
-    await emitActivity(page, 'waiting', 'pty-1');
-
-    await page.getByTestId('notification-bell').click();
-    const notice = page.getByText('Plan is waiting for input.');
-    await expect(notice).toBeVisible();
-
-    await page.getByRole('button', { name: 'Open Plan' }).click();
-    // The session that asked lives in the terminal panel now: the action
-    // reopens it there, on that loop's row.
-    await expect(panel(page)).toBeVisible();
-    await expect(loopRows(page, 'innovate').first()).toHaveClass(/bg-accent\/60/);
-  });
-
-  test('the notice is debounced by transition, not by time', async ({ page }) => {
-    await open(page);
-    await openFab(page, 'Plan');
-    await page.getByTestId('loop-composer-innovate').getByTestId('loop-extras-send').click();
-    await expect(running(page, 'innovate')).toBeAttached();
-    // The pty behind the tab is created once TerminalView's lazy chunk mounts
-    // (Phase 36 Theme C) — a moment after Stop appears, not the same tick.
-    await expect(page.locator('.xterm-screen')).toHaveCount(1);
-
-    const notices = () => page.getByText('Plan is waiting for input.');
-
-    // A run that sits at one prompt for ten minutes is one notification, and
-    // repeating the same activity is not a new question.
-    await emitActivity(page, 'waiting', 'pty-1');
-    await emitActivity(page, 'waiting', 'pty-1');
-    await page.getByTestId('notification-bell').click();
-    await expect(notices()).toHaveCount(1);
-    await page.keyboard.press('Escape');
-
-    // Going not-waiting rearms it: a second question is a second notice.
-    await emitActivity(page, 'thinking', 'pty-1');
-    await emitActivity(page, 'waiting', 'pty-1');
-    await page.getByTestId('notification-bell').click();
-    await expect(notices()).toHaveCount(2);
   });
 });
 
@@ -626,24 +420,6 @@ test.describe('FAB panel — the tab glow (Phase 37)', () => {
     await expect.poll(() => arcOf(button)).toEqual(ARCS['Medic']);
   });
 
-  test('data-loop-state tracks the active tab: idle, running, then waiting', async ({ page }) => {
-    await open(page);
-    await openFab(page, 'Patrol');
-    await expect(gradient(page)).toHaveAttribute('data-loop-state', 'idle');
-    await expect(gradient(page)).toHaveAttribute('data-loops-running', 'false');
-
-    await page.getByTestId('loop-composer-watchdog').getByTestId('loop-extras-send').click();
-    await expect(running(page, 'watchdog')).toBeAttached();
-    await expect(gradient(page)).toHaveAttribute('data-loop-state', 'running');
-    await expect(gradient(page)).toHaveAttribute('data-loops-running', 'true');
-    // The pty behind the tab is created once TerminalView's lazy chunk mounts
-    // (Phase 36 Theme C) — a moment after Stop appears, not the same tick.
-    await expect(page.locator('.xterm-screen')).toHaveCount(1);
-
-    await emitActivity(page, 'waiting', 'pty-1');
-    await expect(gradient(page)).toHaveAttribute('data-loop-state', 'waiting');
-    await expect(gradient(page)).toHaveAttribute('data-loops-running', 'true');
-  });
 
   /**
    * When idle (no loops running), the panel shows a full static gradient border
@@ -996,49 +772,7 @@ test.describe('FAB loop console — rehydration (Theme I)', () => {
     await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
   }
 
-  test('a persisted FAB session comes back asleep, listed under Loops with its loop mark', async ({
-    page,
-  }) => {
-    await openRestored(page, { terminalSessions: SLEPT }, { innovate: 'sess-fab-innovate' });
-    await page.keyboard.press('Control+`');
-    await expect(panel(page)).toBeVisible();
 
-    // A row from before `loopId` existed still finds its loop, via `fabSessions`.
-    await expect(loopRows(page, 'innovate')).toHaveCount(1);
-    await expect(loopRows(page, 'innovate')).toHaveAttribute('data-phase', 'asleep');
-
-    // The transcript is mounted, and no process was spawned to show it.
-    await expect(page.locator('.xterm-screen')).toHaveCount(1);
-    expect(await ptyCreates(page)).toEqual([]);
-
-    // Asleep is not running: the tab offers no running arc.
-    await openFab(page, 'Plan');
-    await expect(running(page, 'innovate')).toHaveCount(0);
-  });
-
-  test('a fabSessions entry whose session is gone reads as idle, and Start still works', async ({
-    page,
-  }) => {
-    /*
-      The failure mode the two-halves split invites: `terminals.json` forgot
-      the session (pruned, or the write lost) while localStorage still points
-      at it. `useLoopStatus` returns IDLE for a missing row, so the tab must
-      offer a fresh run rather than a tab wired to nothing.
-    */
-    await openRestored(page, {}, { innovate: 'sess-long-gone' });
-    await openFab(page, 'Plan');
-
-    const composer = page.getByTestId('loop-composer-innovate');
-    await expect(composer.getByTestId('loop-extras-send')).toBeVisible();
-    await expect(running(page, 'innovate')).toHaveCount(0);
-
-    await composer.getByTestId('loop-extras-send').click();
-    await expect(running(page, 'innovate')).toBeAttached();
-    // The pty is created once TerminalView's lazy chunk mounts (Phase 36
-    // Theme C) — a moment after the session appears, not the same tick.
-    await expect(page.locator('.xterm-screen')).toHaveCount(1);
-    expect(await ptyCreates(page)).toHaveLength(1);
-  });
 
   test('a sleeping FAB session ignores a focus report — switching tabs does not revive it', async ({
     page,
