@@ -14,6 +14,12 @@ import { installMockBridge } from '../test-support/mock-bridge';
  * the chrome shell and the pane's container behaviour, which is everything
  * a mocked bridge can prove.
  *
+ * Phase 116 Theme C wave C5b: the engine-event cases (crash, `window.open`, blocked download), tab
+ * groups, the exit's `pointer-events-none`, `setVisible(false)` on close, the blank-tab open and the
+ * launcher's Escape moved to `src/compose/browser/browser-pane.events.test.tsx` and
+ * `browser-launcher.test.tsx`. What stays needs real layout, focus order, chord routing, a real
+ * tween or a reload.
+ *
  * Phase 82 Theme C wave 6: the cases that need no real browser (Enter-to-navigate, closing the last
  * tab, Stop vs Reload, sleeping glyph, Keep awake) moved to `src/compose/browser/browser-pane.test.tsx`
  * and `tab-strip.test.tsx`. What stays needs real focus order, hit-testing, layout or chord routing.
@@ -128,28 +134,6 @@ test('Mod+W closes the active browser tab rather than the repository, while the 
   await expect(browserTabs(page)).toHaveCount(1);
   await expect(page.getByRole('textbox', { name: 'Address' })).toBeVisible();
 });
-
-/**
- * Asserted as a mechanism, not a stopwatch.
- *
- * This started life as `filter.click({ timeout: 150 })` — a wall clock racing
- * the 200ms `REVEAL_MS` exit, on the theory that a click landing inside the
- * budget proves the pane let go early. Fifty milliseconds is not enough
- * headroom for Playwright's own actionability round-trip on a loaded Linux
- * runner, so the spec tipped over whenever shard 1 grew and its position in
- * the shard — not the code under test — decided whether the build was green.
- *
- * The regression it guards is the pane keeping its pointer capture for the
- * whole exit, and that is stateful rather than temporal: `pointer-events-none`
- * has to land on the pane in the same commit that starts the fade. Polling for
- * it from the test races the other way, though — `useReveal` unmounts the pane
- * `REVEAL_MS + SETTLE_SLACK_MS` later, so a stalled runner reaches its first
- * poll to find no element at all. So the page records the class itself, the
- * instant the fade begins, and the assertion reads that recording afterwards
- * at whatever pace it likes.
- */
-const EXIT_CLASS = '__midniteBrowserPaneExitClass';
-
 
 /**
  * Presses Escape until the pane is gone. How many presses that takes depends on
