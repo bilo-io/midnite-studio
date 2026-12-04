@@ -12,3 +12,4 @@ export * from './mac-probes';
 export * from './history-secrets';
 export * from './package-argv';
 export * from './sweep-gate';
+export * from './visited-origins';
