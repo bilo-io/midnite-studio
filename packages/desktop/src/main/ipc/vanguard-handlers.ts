@@ -22,6 +22,7 @@ import { EVENT_CHANNELS, studioBrowserLink } from '@midnite/studio-shared';
 import { app, BrowserWindow, clipboard, shell } from 'electron';
 
 import { agentAuditTrail } from '../agent-audit';
+import { forgetVisitedOrigin } from '../browser-visited-origins';
 import { createFullDiskAccessProbe } from '../full-disk-access';
 import { defaultLogger } from '../log';
 import { listRepos } from '../repo-registry';
@@ -223,6 +224,7 @@ export async function startVanguardSensors(userData: string): Promise<void> {
         closeTab: async (tabId) => requestBrowserTabClose(tabId),
         forgetOrigin: async (origin) => {
           await clearBrowserOrigin(origin);
+          forgetVisitedOrigin(origin);
           return true;
         },
       },

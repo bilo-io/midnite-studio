@@ -81,6 +81,20 @@ export const BROWSER_SETTING_SPECS: readonly SettingSpec[] = [
     directValues: [false],
     example: null,
   }),
+  defineSetting({
+    key: 'browserVisitedOrigins',
+    label: 'Remember visited sites for Guard',
+    aliases: ['visited sites', 'browser history for guard', 'site history'],
+    help: "Keeps the origin (scheme, host and port — never the path, query or title) of each site the browser opens, on this Mac only, for Guard's sites check: the last 30 days, at most 1,000 sites. Off by default; turning it off deletes what was kept.",
+    page: 'browser',
+    section: 'privacy',
+    value: { kind: 'bool' },
+    default: false,
+    // Starting to keep history needs a yes; stopping does not.
+    tier: 'confirm',
+    directValues: [false],
+    example: null,
+  }),
   ...PRIVACY_SWITCHES.map(([leaf, label, help, alias]) =>
     defineSetting({
       key: `browserPrivacy.${leaf}`,

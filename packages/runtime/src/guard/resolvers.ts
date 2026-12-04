@@ -176,7 +176,7 @@ export function createGuardResolvers(options: GuardResolverOptions): Record<stri
         }
       : {}),
     ...(options.readBrowserHistory
-      ? { history: async () => options.readBrowserHistory!(Date.now() - (options.historyWindowMs ?? 7 * 24 * 60 * 60 * 1000)) }
+      ? { history: async () => options.readBrowserHistory!((options.now ?? Date.now)() - (options.historyWindowMs ?? 7 * 24 * 60 * 60 * 1000)) }
       : {}),
     auditTrail: async () => {
       const now = (options.now ?? Date.now)();

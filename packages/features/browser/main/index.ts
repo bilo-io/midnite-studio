@@ -162,6 +162,7 @@ export const browserMain = defineFeatureMain<BrowserMainServices>({
       permissionStore: services.permissionStore,
       ledgerCipher: services.ledgerCipher,
       onPageDeepLink: services.onPageDeepLink,
+      onPageVisited: services.onPageVisited,
     });
     registerBrowserHandlers(ctx.ipc, services.sender);
     registerWebAppsHandlers(ctx.ipc, services.getMainWindow);

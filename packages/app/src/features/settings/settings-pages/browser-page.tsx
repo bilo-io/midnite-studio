@@ -35,6 +35,9 @@ export function BrowserPage() {
   const downloads = useUiStore((s) => s.browserDownloads);
   const setDownloads = useUiStore((s) => s.setBrowserDownloads);
   const privacy = useUiStore((s) => s.browserPrivacy);
+  const visitedOrigins = useUiStore((s) => s.browserVisitedOrigins);
+  const setVisitedOrigins = useUiStore((s) => s.setBrowserVisitedOrigins);
+  const [clearingVisited, setClearingVisited] = useState(false);
   const setPrivacy = useUiStore((s) => s.setBrowserPrivacy);
   const previewDeployHosts = useBrowserStore((s) => s.previewDeployHosts);
   // Local, raw text rather than deriving straight from the store: parsing on
@@ -77,6 +80,11 @@ export function BrowserPage() {
           .then(refreshPermissions);
       },
     });
+  };
+
+  const onClearVisited = () => {
+    setClearingVisited(true);
+    void Promise.resolve(bridge()?.guardClearBrowserHistory?.()).finally(() => setClearingVisited(false));
   };
 
   const onClearData = () => {
@@ -374,10 +382,45 @@ export function BrowserPage() {
             />
           </div>
         ))}
+        <div className="flex items-center justify-between gap-4" data-setting-key="browserVisitedOrigins">
+          <div>
+            <div className="font-medium text-foreground">Remember visited sites for Guard</div>
+            <div className="text-muted-foreground text-[11px]">
+              Keeps the origin (scheme, host and port &mdash; never the path, query or title) of each site the browser
+              opens, on this Mac only, so Guard can flag a ClickFix or malware site you visited. Last 30 days, at most
+              1,000 sites. Off by default; turning it off deletes what was kept.
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={visitedOrigins}
+            onChange={(event) => setVisitedOrigins(event.target.checked)}
+            aria-label="Remember visited sites for Guard"
+            data-testid="browser-settings-visited-origins-toggle"
+            className="rounded border border-border bg-card"
+          />
+        </div>
       </div>
 
       <div className="flex flex-col gap-3 border border-border rounded-lg p-4 bg-card">
         <h3 className="font-semibold text-foreground text-xs" data-settings-section="data">Data</h3>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="font-medium text-foreground">Clear visited-site history</div>
+            <div className="text-muted-foreground text-[11px]">
+              Forgets every site kept for Guard&rsquo;s sites check, on disk too.
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={clearingVisited}
+            onClick={onClearVisited}
+            data-testid="browser-settings-clear-visited"
+            className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {clearingVisited ? 'Clearing…' : 'Clear history'}
+          </button>
+        </div>
         <div className="flex items-center justify-between gap-4">
           <div>
             <div className="font-medium text-foreground">Clear browsing data</div>

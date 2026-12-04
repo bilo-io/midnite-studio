@@ -104,6 +104,7 @@ const windowChrome: WindowChromeBridge = createWindowChromeBridge(
 const bridge: Pick<
   MidniteStudioBridge,
   | 'guardSweepNow'
+  | 'guardClearBrowserHistory'
   | 'homeDir'
   | 'lock'
   | 'hostname'
@@ -379,6 +380,7 @@ const bridge: Pick<
     onChanged: (handler) => subscribe(EVENT_CHANNELS.captureChanged, handler),
   },
   guardSweepNow: () => call(CHANNELS.guardSweepNow),
+  guardClearBrowserHistory: () => call(CHANNELS.guardClearBrowserHistory),
   vanguard: {
     findings: {
       list: (req) => call(CHANNELS.securityFindingsList, req),

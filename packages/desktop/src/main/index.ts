@@ -166,6 +166,7 @@ import {
   setLoopRunVerifier,
 } from './loop-runs';
 import { latestGuardSweepSummary, startGuardSweeps, stopGuardSweeps, sweepGuardNow } from './guard-sweep-wiring';
+import { clearVisitedOrigins, startVisitedOrigins, stopVisitedOrigins } from './browser-visited-origins';
 import { createTerminalStore } from './terminal-store';
 import {
   configureTerminals,
@@ -918,6 +919,10 @@ export const startStudioMain: StartStudioMain = () => {
       setGuardSummaryProvider(latestGuardSweepSummary);
       bindFeatureLifecycle('loops', 'Guard loop sweeps', () => startGuardSweeps({ userData }), stopGuardSweeps);
       handleBare(CHANNELS.guardSweepNow, sweepGuardNow);
+      // Phase 122 Theme E: the opt-in visited-origins record the sites check reads (off until synced on).
+      startVisitedOrigins({ userData });
+      app.on('will-quit', () => void stopVisitedOrigins());
+      handleBare(CHANNELS.guardClearBrowserHistory, clearVisitedOrigins);
       let vanguardStarted = false;
       bindFeatureLifecycle(
         'vanguard',

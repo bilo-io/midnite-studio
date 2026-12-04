@@ -49,6 +49,19 @@ describe('BrowserPage (Phase 117 Theme B)', () => {
     expect(useUiStore.getState().browserClipboardWatch).toBe(false);
   });
 
+  it('Remember visited sites for Guard is off by default, flips the store, and Clear history tells main (Phase 122 Theme E)', async () => {
+    const clearSpy = vi.fn(async () => ({ ok: true }));
+    (window as unknown as { midniteStudio: { guardClearBrowserHistory: typeof clearSpy } }).midniteStudio.guardClearBrowserHistory = clearSpy;
+    useUiStore.setState({ browserVisitedOrigins: false });
+    renderWithChrome(<BrowserPage />);
+    const toggle = screen.getByTestId('browser-settings-visited-origins-toggle') as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    expect(useUiStore.getState().browserVisitedOrigins).toBe(true);
+    fireEvent.click(screen.getByTestId('browser-settings-clear-visited'));
+    await waitFor(() => expect(clearSpy).toHaveBeenCalledTimes(1));
+  });
+
   it('Site safety: the proceed switch is off by default, flips the store and tells main (Phase 117 Theme C)', () => {
     const setSiteSafetySpy = vi.fn();
     (window as unknown as { midniteStudio: { browser: { setSiteSafety: typeof setSiteSafetySpy } } }).midniteStudio.browser.setSiteSafety = setSiteSafetySpy;

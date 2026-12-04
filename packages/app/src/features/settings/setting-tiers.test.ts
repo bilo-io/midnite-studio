@@ -63,6 +63,7 @@ const CONFIRM = [
   'browserPrivacy',
   'browserDownloads',
   'browserClipboardWatch',
+  'browserVisitedOrigins',
   'readAgentHistory',
   'egressAllAutomaticOff',
   'confineNewSessions',

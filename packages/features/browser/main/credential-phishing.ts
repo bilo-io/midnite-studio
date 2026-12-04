@@ -209,6 +209,8 @@ async function judgeOnce(tabId: string, contents: CredentialContents): Promise<v
   const verdict = siteVerdicts().verdict(tabId);
   const url = contents.getURL();
   if (!verdict || !verdict.origin || originOf(url) !== verdict.origin) return;
+  // Phase 122 Theme E: the opt-in visited-origins record notes the login form (Guard's http-login rule).
+  browserMainDeps().onPageVisited?.({ url, tabId, loginForm: true });
 
   const judged = judgeCredentialRisk({
     url,
