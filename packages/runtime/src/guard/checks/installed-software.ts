@@ -42,6 +42,11 @@ export function kevMatches(item: InstalledSoftware, kev: Record<string, KevEntry
  * Theme B, installed software: an outdated item with no known exploited CVE is `low`, one KEV names `high`
  * (`critical` when it is ransomware-linked or past its CISA due date). Nothing here runs a command: the fix is
  * text the user copies (Phase 122 decision 6: no check uses sudo).
+ *
+ * Why this check takes no `osv` input: OSV has no ecosystem for Homebrew formulae or casks, macOS app bundles or
+ * macOS itself (checked against osv.dev's `ecosystems.txt` on 2026-12-04; a `Homebrew` ecosystem or `pkg:brew` purl
+ * query matches nothing). Querying it would send the Mac's inventory to osv.dev for no possible hit, so installed
+ * software is matched by KEV name only. Revisit if OSV gains a Homebrew ecosystem; lockfiles keep their OSV pass.
  */
 export function createInstalledSoftwareCheck(now: () => number = () => Date.now()): GuardCheck {
   const check: GuardCheck = {
