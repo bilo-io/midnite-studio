@@ -15,6 +15,9 @@ import { settle } from './shots-helper';
  * browser genuinely cannot reach is noted at the bottom of the phase doc rather
  * than faked here: a real relaunch, and `ps` proving no shell outlived it.
  *
+ * Phase 116 Theme C, wave C5a: twelve more moved to `src/features/terminal/terminal-session-probe.test.tsx` (the `+` menu roster,
+ * the process probe and activity glyphs reaching the session list, sleep, the header's path text).
+ *
  * Phase 116 Theme C, wave 2b: audited test by test. The one test that moved was the "sidebar gap"
  * check, whose only assertion (three restored sessions list as three rows) is
  * `terminal-session-list.test.tsx`'s "renders one row per session". Every other test needs xterm
@@ -236,203 +239,6 @@ test.describe('terminal panel', () => {
   });
 
   /**
-   * The `+` menu is flat and iconned now: New Terminal, then the four agents by
-   * name. The `New Agent — ` prefix existed to disambiguate one entry from a
-   * heading; with four named agents the label IS the disambiguation.
-   */
-  test('the + menu names every agent in the roster', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-
-    for (const label of ['New Terminal', 'Claude', 'Antigravity', 'Codex', 'OpenClaude', 'OpenCode']) {
-      await expect(page.getByRole('menuitem', { name: label, exact: true })).toBeVisible();
-    }
-    await expect(page.getByRole('menuitem', { name: /New Agent —/ })).toHaveCount(0);
-  });
-
-  /**
-   * The whole point of the install probe: a session that would open and
-   * immediately print `command not found` becomes an explanation instead. The
-   * mock bridge reports OpenClaude missing and the other three present, which
-   * mirrors the machine this phase was written on.
-   */
-  test('an uninstalled agent is disabled and says how to install it', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-
-    const missing = page.getByRole('menuitem', { name: 'OpenClaude', exact: true });
-    await expect(missing).toBeDisabled();
-    await expect(missing).toHaveAttribute('title', 'npm i -g @gitlawb/openclaude');
-
-    // Only that one — a probe result must not cost the agents that ARE there.
-    await expect(page.getByRole('menuitem', { name: 'Codex', exact: true })).toBeEnabled();
-  });
-
-  test('an agent row carries its own mark and its own accent', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-    await page.getByRole('menuitem', { name: 'Claude', exact: true }).click();
-
-    await expect(rows(page)).toHaveCount(2);
-    /*
-      Visible, not merely present. The name span used to be `flex-1` against a
-      `shrink` repo name — basis zero against basis auto — so at the list's
-      default width it collapsed to nothing and the row named its repo twice
-      while saying nothing about which agent was running in it.
-    */
-    await expect(page.locator('[data-session-name]', { hasText: 'Claude' })).toBeVisible();
-
-    // The accent comes from the roster, not from a switch in the component —
-    // #D97757 is Claude's, and a mark painted in the default foreground means
-    // the agent definition never reached the icon. The row's leading glyph is
-    // its first svg; the close button's is the other one.
-    const accent = await page
-      .locator('[data-session-row]')
-      .filter({ hasText: 'Claude' })
-      .locator('svg')
-      .first()
-      .evaluate((node) => getComputedStyle(node).color);
-    expect(accent).toBe('rgb(217, 119, 87)');
-  });
-
-  /**
-   * The registry's reason for existing. Two agent rows, two DIFFERENT marks and
-   * two different accents — the version of `SessionIcon` this phase replaced
-   * would have painted both of them Claude's.
-   */
-  test('two agents from the same roster get different marks', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-
-    for (const label of ['Claude', 'Codex']) {
-      await page.getByRole('button', { name: 'New terminal or agent' }).click();
-      await page.getByRole('menuitem', { name: label, exact: true }).click();
-    }
-
-    const markOf = async (label: string) =>
-      page
-        .locator('[data-session-row]')
-        .filter({ hasText: label })
-        .locator('svg')
-        .first()
-        .evaluate((node) => ({
-          color: getComputedStyle(node).color,
-          shape: node.innerHTML,
-        }));
-
-    const claude = await markOf('Claude');
-    const codex = await markOf('Codex');
-
-    expect(claude.color).toBe('rgb(217, 119, 87)');
-    expect(codex.color).toBe('rgb(16, 163, 127)');
-    expect(claude.shape).not.toBe(codex.shape);
-  });
-
-  /**
-   * Theme E's whole point, from the side the user sees it.
-   *
-   * A plain shell that someone typed `codex` into is indistinguishable from any
-   * other shell until main looks at its process tree — and before this existed
-   * the row went on claiming to be a bare terminal for as long as the session
-   * lived.
-   */
-  test('a shell running an agent takes on that agent\u2019s mark', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-    /*
-      A second terminal, because the session list governs nothing while there is
-      one session — the header already says everything a list of one could, so
-      the toggle is disabled and no row is rendered at all.
-    */
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-    await page.getByRole('menuitem', { name: 'New Terminal', exact: true }).click();
-    await expect(rows(page)).toHaveCount(2);
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(2);
-
-    // The repo's own auto-opened session, which is `pty-1`.
-    const row = rows(page).first();
-    const mark = row.locator('svg').first();
-    const colourOf = () => mark.evaluate((node) => getComputedStyle(node).color);
-
-    // A shell's glyph is painted in the row's own text colour, never an accent.
-    const before = await colourOf();
-    expect(before).not.toBe('rgb(16, 163, 127)');
-
-    await emitAgentChanged(page, 'codex');
-
-    // Codex's roster accent, resolved through the icon registry.
-    await expect.poll(colourOf).toBe('rgb(16, 163, 127)');
-
-    /*
-      Icons only, deliberately. `sessionLabel` already resolves four ways and a
-      fifth input into that ordering wants its own design pass, so the row keeps
-      the name it had — it did not silently become "Codex".
-    */
-    await expect(row.locator('[data-session-name]')).not.toHaveText('Codex');
-  });
-
-  /**
-   * Phase 30 Theme F: the reported bug, checked end to end — the gate used to
-   * read `session.kind`, which a plain shell never satisfies, so a shell
-   * running an agent by hand never got the spinner even though its icon and
-   * accent (above) already came from the same probe.
-   */
-  test('a shell running an agent gets the activity indicator', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-    await page.getByRole('menuitem', { name: 'New Terminal', exact: true }).click();
-    await expect(rows(page)).toHaveCount(2);
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(2);
-
-    const row = rows(page).first();
-    await expect(row.locator('[data-activity]')).toHaveCount(0);
-
-    await emitAgentChanged(page, 'claude');
-    await emitActivity(page, 'thinking');
-
-    await expect(row.locator('[data-activity]')).toHaveAttribute('data-activity', 'thinking');
-    await expect(page.getByTestId('titlebar-agent-count')).toHaveText('1 agent');
-  });
-
-  /**
-   * The regression that moved the subscription to `App`: main emits
-   * `pty:activity` on a CHANGE only, and the old per-TerminalView listener
-   * unmounted with the panel — so a rung change during a collapse was lost,
-   * and the reopened list drew the stale glyph until the agent happened to
-   * change rungs again.
-   */
-  test('a rung change while the panel is collapsed still reaches the list', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-    await page.getByRole('menuitem', { name: 'New Terminal', exact: true }).click();
-    await expect(rows(page)).toHaveCount(2);
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(2);
-
-    await emitAgentChanged(page, 'claude');
-    await emitActivity(page, 'thinking');
-    await expect(rows(page).first().locator('[data-activity]')).toHaveAttribute(
-      'data-activity',
-      'thinking',
-    );
-
-    await toggleTerminal(page);
-    await expect(panel(page)).toHaveCount(0);
-    await emitActivity(page, 'waiting');
-
-    await toggleTerminal(page);
-    await expect(rows(page).first().locator('[data-activity]')).toHaveAttribute(
-      'data-activity',
-      'waiting',
-    );
-  });
-
-  /**
    * The bug, precisely: the shell's reduced-motion reset pins `caret-blink`'s
    * held final frame (`opacity: 0`) and `dot-wave`'s (`opacity: 0.35`) instead
    * of removing the animation, so the idle caret rendered fully invisible and
@@ -517,33 +323,6 @@ test.describe('terminal panel', () => {
     await expect(agentRow.locator('[data-session-name]')).toHaveText('Claude');
   });
 
-  /**
-   * The probe reports one pty at a time, and a change to one session must not
-   * reach another. Two rows, one event.
-   */
-  test('a probe result lands on one session only', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-    await page.getByRole('menuitem', { name: 'New Terminal', exact: true }).click();
-    await expect(rows(page)).toHaveCount(2);
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(2);
-
-    const colourOf = (index: number) =>
-      rows(page)
-        .nth(index)
-        .locator('svg')
-        .first()
-        .evaluate((node) => getComputedStyle(node).color);
-
-    const untouched = await colourOf(0);
-    await emitAgentChanged(page, 'codex', 'pty-2');
-
-    await expect.poll(() => colourOf(1)).toBe('rgb(16, 163, 127)');
-    expect(await colourOf(0)).toBe(untouched);
-  });
-
   test('the session list docks to either side', async ({ page }) => {
     await open(page, { terminalSessions: RESTORED });
     await toggleTerminal(page);
@@ -566,41 +345,6 @@ test.describe('terminal panel', () => {
     await page.reload();
     await expect(page.getByRole('button', { name: 'New terminal or agent' })).toBeVisible();
     expect((await listBox()).x).toBeLessThan((await paneBox()).x);
-  });
-
-  /**
-   * The header, after Phase 21 Theme F.
-   *
-   * It used to open with the literal word "Terminal" — a label for the pane you
-   * are already looking at — followed by an un-collapsed absolute path that
-   * truncated from the right, throwing away the end that says where you are.
-   * What replaces it has to say three things instead: it is a terminal, the
-   * process is alive, and this is the checkout it is standing in.
-   */
-  test('the header names where the terminal is, not that it is a terminal', async ({ page }) => {
-    await open(page, { terminalSessions: RESTORED });
-    await toggleTerminal(page);
-
-    const header = page.locator('[data-terminal-header]');
-    await expect(header).toBeVisible();
-
-    // The word is gone. Asserted on the header's own text rather than the
-    // page's, because "New terminal or agent" is a button label inside it.
-    await expect(header).not.toContainText('Terminal');
-
-    // `~`-collapsed against the mock bridge's homeDir (`/tmp`), and split in
-    // two: dimmed ancestors, then the checkout at full weight.
-    const path = header.locator('[title="/tmp/midnite-studio"]');
-    await expect(path).toHaveText('~/midnite-studio');
-    await expect(path.locator('span').last()).toHaveText('midnite-studio');
-
-    // A glyph and a status circle lead the row. The dot is the session list's
-    // own component: a restored-but-not-revived session has no live process,
-    // so `ConnectionState` reads `exited` — which (Phase 67 Theme C) draws as
-    // its own hollow ring rather than the shared muted fill `idle` and
-    // `unavailable` still share.
-    await expect(header.locator('svg').first()).toBeVisible();
-    await expect(header.locator('span.rounded-full')).toHaveClass(/border-muted-foreground/);
   });
 
   /**
@@ -1256,89 +1000,6 @@ test.describe('terminal panel', () => {
  * which is the entire point, is unreadable.
  */
 test.describe('phase 21 screenshots', () => {
-  /*
-    A session standing deep inside a linked worktree, which is the case the
-    header was rebuilt for: the checkout you are in is `theme-f`, and it is
-    four segments from the end of a path that does not fit.
-  */
-  const DEEP = '/tmp/midnite-studio/.worktrees/theme-f';
-  const DEEP_SESSIONS: MockFixtures['terminalSessions'] = [
-    {
-      session: session('s-deep', { title: 'midnite-studio', cwd: `${DEEP}/packages/app` }),
-      scrollback: '$ pnpm test\r\n',
-    },
-  ];
-
-  test('the rebuilt terminal header, wide and truncating', async ({ page }) => {
-    await open(page, {
-      terminalSessions: DEEP_SESSIONS,
-      worktrees: [{ path: DEEP, branch: 'feature/theme-f' }],
-    });
-    await toggleTerminal(page);
-
-    // Revive it, so the shot shows the live dot rather than the idle one.
-    await page.locator('.xterm-screen').first().click();
-    await page.keyboard.press('Enter');
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(1);
-    await page.waitForTimeout(200); // allow-timeout: main's agent probe is async with no DOM signal
-
-    const header = page.locator('[data-terminal-header]');
-    // Wide: the whole path fits, `~`-collapsed, with the worktree and what is
-    // under it at full weight and its ancestors dimmed.
-    await expect(header.locator('[title]').first()).toHaveText(
-      '~/midnite-studio/.worktrees/theme-f/packages/app',
-    );
-
-    // Narrow enough that the ancestors have to give way — which is the whole
-    // reason the path truncates from the left rather than the right. The tail
-    // is what survives, and the tail is where you are.
-    await page.setViewportSize({ width: 640, height: 800 });
-  });
-
-  /**
-   * Theme E, before and after — the one thing a still image can show about a
-   * live probe.
-   *
-   * Two sessions, so the list is rendered: the first is a plain shell someone
-   * typed `codex` into, the second an agent session whose Claude Code has just
-   * quit. Both rows are lying in the "before" shot and honest in the "after"
-   * one, and the header's glyph moves with the active session.
-   */
-  test('the session list before and after a live agent probe', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-    await page.getByRole('menuitem', { name: 'Claude', exact: true }).click();
-    await expect(rows(page)).toHaveCount(2);
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(2);
-    await page.waitForTimeout(200); // allow-timeout: main's agent probe is async with no DOM signal
-
-    // What main's probe found: Codex running in the plain shell, and nothing at
-    // all in the session that was opened for Claude Code.
-    await emitAgentChanged(page, 'codex', 'pty-1');
-    await emitAgentChanged(page, null, 'pty-2');
-  });
-
-  /**
-   * Phase 30 Theme D: Honest session states.
-   */
-  test('sleeping a session keeps its row and marks it asleep', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-    await page.getByRole('menuitem', { name: 'Claude', exact: true }).click();
-    await expect(rows(page)).toHaveCount(2);
-
-    // Sleep the active Claude session via context menu
-    await rows(page).last().click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Sleep session' }).click();
-
-    await expect.poll(async () => (await ptyCalls(page)).kills.length).toBeGreaterThan(0);
-    await expect(rows(page).last()).toHaveAttribute('data-phase', 'asleep');
-  });
-
   test('an ended pane shows the EndedStrip and button starts a shell', async ({ page }) => {
     await open(page, {
       terminalSessions: [

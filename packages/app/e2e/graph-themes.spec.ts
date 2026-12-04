@@ -1,4 +1,5 @@
 // e2e-capability: getBoundingClientRect, computed CSS, network/CSP interception
+// Phase 116 Theme C, wave C5a: the DOM-only tests moved to `src/features/graph/graph-themes.bridge.test.tsx`.
 import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
@@ -303,57 +304,6 @@ const cascadeLog = (page: Page) =>
 const THEMES = ['Classic', 'Git Graph', 'Git Extensions', 'Sourcetree', 'GitKraken'] as const;
 
 test.describe('graph themes', () => {
-  test('the table has the phase 14 column set', async ({ page }) => {
-    await openGraph(page);
-
-    await expect(page.getByRole('columnheader', { name: 'Branch / Tag' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Graph' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Date' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'SHA' })).toBeVisible();
-
-    // The avatar retired it in the styles that HAVE an avatar — which is every
-    // style but `classic`, and the default is not `classic`.
-    await expect(page.getByRole('columnheader', { name: 'Author' })).toHaveCount(0);
-  });
-
-  /**
-   * The pre-Phase-14 look, back as a style: dots instead of faces, and the
-   * Author column the avatar had replaced.
-   */
-  test('Classic swaps faces for dots and brings the Author column back', async ({ page }) => {
-    await openGraph(page);
-    await chooseTheme(page, 'Classic');
-
-    await expect(page.getByRole('columnheader', { name: 'Author' })).toBeVisible();
-    await expect(page.getByText('Ada Lovelace').first()).toBeVisible();
-
-    // No avatar of either kind: no Gravatar image, and no initials fallback.
-    await expect(page.locator('[role="row"] [data-graph-gutter] image')).toHaveCount(0);
-    await expect(page.locator('[role="row"] [data-graph-gutter] text')).toHaveCount(0);
-    expect(
-      await page.locator('[role="row"] [data-graph-gutter] circle').count(),
-    ).toBeGreaterThan(0);
-
-    // And it goes away again, rather than leaving a column the style has no
-    // node-level answer for.
-    await chooseTheme(page, 'GitKraken');
-    await expect(page.getByRole('columnheader', { name: 'Author' })).toHaveCount(0);
-  });
-
-  test('initial graph rows reveal with cascading fade-in classes', async ({ page }) => {
-    await installCascadeLog(page);
-    await openGraph(page);
-
-    // Read the DOM's own history rather than the class right now — see
-    // `installCascadeLog`'s comment for why the live version of this
-    // assertion was red on CI regardless of how long the `expect` timeout
-    // was raised, on every single run.
-    const log = await cascadeLog(page);
-    expect(log.length).toBeGreaterThan(0);
-    expect(log[0]!.cls).toMatch(/animate-fade-in/);
-    expect(log[0]!.cls).toMatch(/cascade-delay/);
-  });
-
   /**
    * The cascade is a once-per-visit entrance, not a standing behaviour of the
    * list — it has to hand the viewport back to the plain virtualizer once it
@@ -414,12 +364,6 @@ test.describe('graph themes', () => {
     ).toBe(false);
   });
 
-  test('ref chips render in the branch column, not beside the subject', async ({ page }) => {
-    await openGraph(page);
-    const chip = page.getByText('feat/graph-themes', { exact: true }).first();
-    await expect(chip).toBeVisible();
-  });
-
   /**
    * A chip and its node are the same object shown twice, so they share a
    * colour — and the ref you are STANDING on is the one that has to win the
@@ -467,24 +411,6 @@ test.describe('graph themes', () => {
     // other is an alpha wash of the same hue.
     expect(head.background).not.toContain('rgba');
     expect(other.background).toContain('rgba');
-  });
-
-  /**
-   * The leader line joining a chip to its node.
-   *
-   * Drawn in two halves — an HTML rule to the column's edge, an SVG line across
-   * the row's gap — so the assertion that matters is that the SVG half starts
-   * to the LEFT of its own viewBox. A connector that begins at x=0 stops at the
-   * gutter and never reaches the chip.
-   */
-  test('a ref chip is joined to its commit', async ({ page }) => {
-    await openGraph(page);
-    const starts = await page
-      .locator('[role="row"] [data-graph-gutter] line[stroke-opacity]')
-      .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute('x1'))));
-
-    expect(starts.length).toBeGreaterThan(0);
-    for (const x of starts) expect(x).toBeLessThan(0);
   });
 
   /**
@@ -572,49 +498,6 @@ test.describe('graph themes', () => {
     expect((await geometry()).gutter.width).toBeCloseTo(wide.gutter.width, 0);
   });
 
-  /**
-   * GitKraken's rail — the bar between the graph and the subject, in the
-   * branch's colour.
-   */
-  test('avatar styles carry a lane rail; Classic does not', async ({ page }) => {
-    await openGraph(page);
-
-    const rails = page.locator('[role="grid"] [role="row"] > span[aria-hidden]');
-    const rowCount = await page.locator('[role="grid"] [role="row"]').count();
-    await expect(rails).toHaveCount(rowCount);
-
-    // Coloured by the lane, not by one shared accent: row 0 sits on lane 0 and
-    // row 1 on lane 1, so their rails must differ.
-    const colours = await rails.evaluateAll((els) =>
-      els.map((el) => getComputedStyle(el).backgroundColor),
-    );
-    expect(new Set(colours).size).toBeGreaterThan(1);
-
-    // `classic` draws its whole lane in that colour a few pixels away, so a
-    // rail would be saying it twice.
-    await chooseTheme(page, 'Classic');
-    await expect(page.locator('[role="grid"] [role="row"] > span[aria-hidden]')).toHaveCount(0);
-  });
-
-  test('each style redraws the graph and persists', async ({ page }) => {
-    await openGraph(page);
-
-    for (const label of THEMES) {
-      await chooseTheme(page, label);
-      await expect(page.locator('[role="row"] svg').first()).toBeVisible();
-    }
-
-    // A style is a preference, so it has to survive a reload.
-    await page.reload();
-    const repoButton = page.locator('aside[aria-label="Repositories"]').getByRole('button', { name: 'midnite-studio', exact: true });
-    if (await repoButton.isVisible()) {
-      await repoButton.click();
-    }
-    await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
-    // The header no longer names the style; GitKraken (the last one chosen) is the one with a rail.
-    await expect(page.locator('[data-graph-rail]').first()).toBeVisible();
-  });
-
   test('a Gravatar hit paints an image, actually clipped to the node', async ({ page }) => {
     await openGraph(page, 'hit');
     const image = page.locator('svg image').first();
@@ -628,22 +511,6 @@ test.describe('graph themes', () => {
       return ref ? document.getElementById(ref) !== null : false;
     });
     expect(clipped).toBe(true);
-  });
-
-  test('Git Graph draws arrowheads; the other styles do not', async ({ page }) => {
-    await openGraph(page);
-    await chooseTheme(page, 'Git Graph');
-
-    /*
-      Counted, not `toBeVisible`. An arriving lane is a zero-width vertical
-      line, so it has no bounding box for Playwright to call visible — the
-      question that matters is whether anything REFERENCES a marker at all,
-      which is what was broken.
-    */
-    expect(await page.locator('[marker-end]').count()).toBeGreaterThan(0);
-
-    await chooseTheme(page, 'Sourcetree');
-    expect(await page.locator('[marker-end]').count()).toBe(0);
   });
 
   test('adjacent lanes do not overlap their avatars', async ({ page }) => {
@@ -671,21 +538,6 @@ test.describe('graph themes', () => {
     // Every author's node still carries a mark — initials, from the local hash.
     await expect(page.locator('svg text').first()).toBeVisible();
     await expect(page.locator('svg image')).toHaveCount(0);
-  });
-
-  test('the author filter dims rather than removing', async ({ page }) => {
-    await openGraph(page);
-
-    const before = await page.locator('[role="row"]').count();
-    await page.getByRole('button', { name: /All authors/ }).click();
-    await page.getByRole('option', { name: /Ada Lovelace/ }).click();
-    await page.keyboard.press('Escape');
-
-    // The row count is unchanged: filtering removes commits from the log, which
-    // would leave the lane engine holding lanes open for parents that never
-    // arrive. Dimming keeps the topology honest.
-    await expect(page.locator('[role="row"]')).toHaveCount(before);
-    await expect(page.locator('.opacity-40').first()).toBeVisible();
   });
 
   /**

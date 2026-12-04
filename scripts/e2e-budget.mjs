@@ -332,10 +332,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // repos-workbench (2 View-all-changes flows -> repos-workbench.bridge.test.tsx), nav-shell (3 -> app-nav.test.ts
 // and forge-view-availability.test.tsx) and nav-chord-tooltips (3 -> nav-chords.test.ts).
 //
-// Lowered 344 -> 326 for Phase 116 Theme C wave C5b: browser-pane (7 -> browser-pane.events.test.tsx and
-// browser-launcher.test.tsx) and fab-loops (11 -> fab-panel.dispatch.test.tsx and fab-panel.test.tsx).
-// Mod+B's chord, the exit ledger ("history says exited") and the slept run's "stopped" stay e2e.
-export const MAX_DECLARED_E2E = 326;
+// Lowered 344 -> 323 for Phase 116 Theme C wave C5a (terminal and graph-themes), then 323 -> 305 for wave C5b:
+// browser-pane (7 -> browser-pane.events.test.tsx and browser-launcher.test.tsx) and fab-loops
+// (11 -> fab-panel.dispatch.test.tsx and fab-panel.test.tsx). Mod+B's chord, the exit ledger ("history says exited")
+// and the slept run's "stopped" stay e2e.
+export const MAX_DECLARED_E2E = 305;
 
 // Visual baselines are capped by `visual-budget.mjs` (100 PNGs / 3 MB), not
 // here. Phase 90 Theme L's `e2e/visual/account-switcher.spec.ts` adds four
