@@ -59,8 +59,11 @@ export type ContainerSpec = {
   capDrop?: readonly string[];
   noNewPrivileges?: boolean;
   readOnlyRootfs?: boolean;
-  /** `{ path, sizeMb }` tmpfs mounts: a size-capped scratch area, discarded with the container. */
-  tmpfs?: readonly { path: string; sizeMb: number }[];
+  /**
+   * `{ path, sizeMb }` tmpfs mounts: a size-capped scratch area, discarded with the container. Docker mounts a tmpfs
+   * `noexec` unless told otherwise; `exec` lifts that, for a tmpfs that holds programs a job runs.
+   */
+  tmpfs?: readonly { path: string; sizeMb: number; exec?: boolean }[];
   /** Only the dedicated job executor sets this (it is a nested daemon); never the runner. */
   privileged?: boolean;
 };
@@ -158,7 +161,7 @@ function runArgs(spec: ContainerSpec): string[] {
   for (const c of spec.capDrop ?? []) args.push('--cap-drop', c);
   if (spec.noNewPrivileges) args.push('--security-opt', 'no-new-privileges');
   if (spec.readOnlyRootfs) args.push('--read-only');
-  for (const t of spec.tmpfs ?? []) args.push('--tmpfs', `${t.path}:rw,size=${t.sizeMb}m`);
+  for (const t of spec.tmpfs ?? []) args.push('--tmpfs', `${t.path}:rw,${t.exec ? 'exec,' : ''}size=${t.sizeMb}m`);
   if (spec.privileged) args.push('--privileged');
   args.push(spec.image, ...(spec.command ?? []));
   return args;

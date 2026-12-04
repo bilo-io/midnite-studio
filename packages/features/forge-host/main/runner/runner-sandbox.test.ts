@@ -26,6 +26,8 @@ import {
   sandboxJobOptions,
   sandboxExecutorSpec,
   sandboxGuarantees,
+  sandboxHardeningResolve,
+  SANDBOX_EXECUTOR_VOLUMES,
   sandboxProxySpec,
   sandboxRedactLog,
   sandboxRunnerConfig,
@@ -435,5 +437,61 @@ describe('sandbox: egress per repo (repo A is refused repo B\'s host)', () => {
       { hostPath: `${root}/executor-certs/client`, containerPath: '/certs/client', readOnly: true },
     ]);
     expect(spec.network).toBe(SANDBOX_NETWORK);
+  });
+});
+
+describe('sandbox: job hardening (item 1: non-root user, tmpfs workspace, read-only root filesystem)', () => {
+  const executorImage = imageReference(FORGE_IMAGES.executor);
+  it('off by default: the job options, config.yaml and executor are byte-for-byte what they were', () => {
+    expect(sandboxChoiceFromSettings({ runnerSandbox: true, runnerHardening: {} })).toEqual({ enabled: true });
+    expect(sandboxChoiceFromSettings({ runnerSandbox: false, runnerHardening: { jobUid: 1001 } })).toEqual({ enabled: false });
+    expect(sandboxJobOptions(SANDBOX_DEFAULT_CAPS, {})).toBe(sandboxJobOptions(SANDBOX_DEFAULT_CAPS));
+    expect(sandboxJobOptions(SANDBOX_DEFAULT_CAPS)).not.toMatch(/--user|--cap-add|--read-only|--tmpfs/);
+    expect(sandboxRunnerConfig(SANDBOX_DEFAULT_CAPS, RUNNER_LABELS, undefined, {})).toBe(config);
+    expect(sandboxExecutorSpec({ image: executorImage, runnerRoot: root, caps: SANDBOX_DEFAULT_CAPS, hardening: {} })).toEqual(executor);
+    expect(executor.tmpfs).toBeUndefined();
+  });
+  it('a job user: --user uid:uid and CHOWN back for act, every other capability still dropped, no escalation', () => {
+    const choice = sandboxChoiceFromSettings({ runnerSandbox: true, runnerHardening: { jobUid: 1001 } });
+    expect(choice).toEqual({ enabled: true, hardening: { jobUid: 1001 } });
+    const opts = sandboxJobOptions(SANDBOX_DEFAULT_CAPS, choice.hardening).split(' ');
+    expect(opts).toContain('--user=1001:1001');
+    expect(opts).toContain('--cap-drop=ALL');
+    expect(opts).toContain('--security-opt=no-new-privileges');
+    expect(opts.filter((o) => o.startsWith('--cap-add'))).toEqual(['--cap-add=CHOWN']);
+    expect(opts.some((o) => /privileged|--volume|-v=|--network|--publish|--env/.test(o))).toBe(false);
+    expect(sandboxRunnerConfig(SANDBOX_DEFAULT_CAPS, RUNNER_LABELS, undefined, choice.hardening)).toContain('--cap-add=CHOWN --user=1001:1001 --security-opt=no-new-privileges');
+  });
+  it("a repo runner's jobs get the same job user as the shared runner's", () => {
+    const grant = { id: 'abcdefabcdef', user: 'egress-abcdefabcdef', secret: 's3cret' };
+    expect(sandboxRunnerConfig(SANDBOX_DEFAULT_CAPS, RUNNER_LABELS, grant, { jobUid: 2000 })).toContain('--user=2000:2000');
+  });
+  it('a tmpfs workspace: the executor volume store is an exec tmpfs of that size, and its memory grows by it', () => {
+    const choice = sandboxChoiceFromSettings({ runnerSandbox: true, runnerHardening: { workspaceTmpfsMb: 8192 } });
+    const spec = sandboxExecutorSpec({ image: executorImage, runnerRoot: root, caps: SANDBOX_DEFAULT_CAPS, ...(choice.hardening ? { hardening: choice.hardening } : {}) });
+    expect(spec.tmpfs).toEqual([{ path: SANDBOX_EXECUTOR_VOLUMES, sizeMb: 8192, exec: true }]);
+    expect(SANDBOX_EXECUTOR_VOLUMES).toBe('/var/lib/docker/volumes');
+    expect(spec.memory).toBe(`${4096 + 512 + 8192}m`);
+    expect(spec.noSwap).toBe(true);
+    expect(validateSpec(spec)).toBeNull();
+    // The jobs themselves are unchanged: the tmpfs is under their volumes, not a flag on them.
+    expect(sandboxJobOptions(SANDBOX_DEFAULT_CAPS, choice.hardening)).toBe(sandboxJobOptions(SANDBOX_DEFAULT_CAPS));
+  });
+  it('drops any hardening value that is not a whole number in bounds, so it stays off', () => {
+    expect(sandboxHardeningResolve({ jobUid: 0, workspaceTmpfsMb: 100 })).toEqual({});
+    expect(sandboxHardeningResolve({ jobUid: 1.5, workspaceTmpfsMb: Number.NaN })).toEqual({});
+    expect(sandboxHardeningResolve({ jobUid: 65_535, workspaceTmpfsMb: 70_000 })).toEqual({});
+    expect(sandboxJobOptions(SANDBOX_DEFAULT_CAPS, { jobUid: 0 })).not.toContain('--user');
+    expect(sandboxHardeningResolve({ jobUid: 1001, workspaceTmpfsMb: 512 })).toEqual({ jobUid: 1001, workspaceTmpfsMb: 512 });
+  });
+  it('reports each honestly: off by default, advisory when on, read-only root filesystem not enforceable', () => {
+    const status = (h?: Parameters<typeof sandboxGuarantees>[1]) => Object.fromEntries(sandboxGuarantees('colima', h).map((g) => [g.id, g.status]));
+    expect(status()).toMatchObject({ 'job-user': 'off', 'workspace-tmpfs': 'off', 'read-only-rootfs': 'not-enforceable' });
+    expect(status({ jobUid: 1001, workspaceTmpfsMb: 4096 })).toMatchObject({ 'job-user': 'advisory', 'workspace-tmpfs': 'advisory', 'read-only-rootfs': 'not-enforceable' });
+    for (const kind of ['colima', 'docker'] as const) {
+      const opts = sandboxJobOptions(SANDBOX_DEFAULT_CAPS, { jobUid: 1001, workspaceTmpfsMb: 4096 });
+      expect(opts).not.toContain('--read-only');
+      expect(sandboxGuarantees(kind).find((g) => g.id === 'read-only-rootfs')?.note).toMatch(/extracting at \//);
+    }
   });
 });

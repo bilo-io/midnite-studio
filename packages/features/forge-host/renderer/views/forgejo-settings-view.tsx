@@ -8,6 +8,7 @@ import { ExposureSection } from './exposure-views';
 import { LfsLimitsSection } from './lfs-views';
 import { RunnerEgressSection } from './egress-views';
 import { RunnerCapsSection } from './runner-caps-views';
+import { RunnerHardeningSection } from './runner-hardening-views';
 import { HostRunnerTrustSection } from './host-runner-views';
 
 const readSettings = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.settings();
@@ -173,6 +174,12 @@ export function ForgejoSettingsView() {
                 key={JSON.stringify(draft.runnerCaps ?? null)}
                 caps={draft.runnerCaps}
                 onSave={(runnerCaps) => void saveAll({ ...draft, runnerCaps })}
+                disabled={saving}
+              />
+              <RunnerHardeningSection
+                key={JSON.stringify(draft.runnerHardening ?? null)}
+                hardening={draft.runnerHardening}
+                onSave={(runnerHardening) => void saveAll({ ...draft, runnerHardening })}
                 disabled={saving}
               />
             </>

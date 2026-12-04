@@ -241,6 +241,28 @@ export const ForgeHostRunnerCapsSchema = z.object({
 });
 export type ForgeHostRunnerCaps = z.infer<typeof ForgeHostRunnerCapsSchema>;
 
+/**
+ * The sandboxed runner's opt-in job hardening (Theme E), each field absent by default because each one breaks
+ * workflows that run today (the reasons are in `runner-sandbox.ts` and `docs/MIDNITE_GIT.md`):
+ *
+ *  - `jobUid`: run every job (and its `services:`) as this user and group id instead of the image's own user
+ *    (root on the pinned images);
+ *  - `workspaceTmpfsMb`: hold every job's workspace in a RAM-backed tmpfs of this size, which is then a hard cap
+ *    on it. The RAM comes on top of the memory cap.
+ *
+ * A read-only root filesystem is not offered: forgejo-runner copies action code into each job through `/`, which
+ * Docker refuses on a read-only root filesystem.
+ */
+export const FORGE_HOST_RUNNER_HARDENING_BOUNDS = {
+  jobUid: { min: 1, max: 65_534 },
+  workspaceTmpfsMb: { min: 512, max: 65_536 },
+} as const;
+export const ForgeHostRunnerHardeningSchema = z.object({
+  jobUid: capField(FORGE_HOST_RUNNER_HARDENING_BOUNDS.jobUid),
+  workspaceTmpfsMb: capField(FORGE_HOST_RUNNER_HARDENING_BOUNDS.workspaceTmpfsMb),
+});
+export type ForgeHostRunnerHardening = z.infer<typeof ForgeHostRunnerHardeningSchema>;
+
 export const ForgeHostSettingsSchema = z.object({
   startMode: ForgeHostStartModeSchema,
   /** Reachability from other machines (Theme K). Absent reads as off: 127.0.0.1 only. */
@@ -260,6 +282,8 @@ export const ForgeHostSettingsSchema = z.object({
     .optional(),
   /** The sandbox's per-job caps (Theme E). Absent, or any field absent: the default. Unused while the sandbox is off. */
   runnerCaps: ForgeHostRunnerCapsSchema.optional(),
+  /** The sandbox's opt-in job hardening (Theme E). Absent, or any field absent: off. Unused while the sandbox is off. */
+  runnerHardening: ForgeHostRunnerHardeningSchema.optional(),
   /** Theme L: the host-mode macOS runner's trusted repositories and wall clock. Absent: no host jobs. */
   hostRunner: ForgeHostHostRunnerSettingsSchema.optional(),
 });
