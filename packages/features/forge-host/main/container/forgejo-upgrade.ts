@@ -1,4 +1,4 @@
-import { cp, readFile } from 'node:fs/promises';
+import { cp, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { ensurePrivateDir, writePrivateFile } from '@midnite/studio-runtime';
@@ -13,7 +13,9 @@ import type { PinnedImage } from './forge-images';
  * Forgejo cannot run on a database a newer release has migrated, and the attempt can corrupt it.
  *
  * The record is `<root>/image.json`, written only after a healthy start, so a failed upgrade is retried
- * (and backed up again) on the next start rather than mistaken for done.
+ * (and backed up again) on the next start rather than mistaken for done. Data with no record (a forge first
+ * started before records existed) is backed up too when it holds a database: its release is unknown, and a
+ * major-version migration cannot be undone.
  */
 
 export const FORGEJO_IMAGE_RECORD = 'image.json';
@@ -66,16 +68,30 @@ export async function writeForgejoImageRecord(root: string, image: PinnedImage, 
   await writePrivateFile(join(root, FORGEJO_IMAGE_RECORD), `${JSON.stringify(record, null, 2)}\n`);
 }
 
+/** The tag a backup is named after when the data carries no record of the image that last ran on it. */
+export const UNRECORDED_FORGEJO_TAG = 'unrecorded';
+
 export type ForgejoUpgradePlan =
-  /** No record: a first start, or data from before records existed. Nothing to back up against. */
+  /** No record and no database: a first start. Nothing to back up. */
   | { kind: 'fresh' }
   | { kind: 'same' }
   /** The pin moved forward (or to a new digest of the same release): back up, then start. */
   | { kind: 'upgrade'; from: ForgejoImageRecord }
   | { kind: 'downgrade'; from: ForgejoImageRecord };
 
-export function planForgejoUpgrade(record: ForgejoImageRecord | null, image: PinnedImage): ForgejoUpgradePlan {
-  if (record === null) return { kind: 'fresh' };
+/**
+ * `hasDatabase` matters only without a record: a database already there was migrated by some unknown release, so
+ * it is backed up as an upgrade from {@link UNRECORDED_FORGEJO_TAG} rather than started on blind.
+ */
+export function planForgejoUpgrade(
+  record: ForgejoImageRecord | null,
+  image: PinnedImage,
+  { hasDatabase = false }: { hasDatabase?: boolean } = {},
+): ForgejoUpgradePlan {
+  if (record === null)
+    return hasDatabase
+      ? { kind: 'upgrade', from: { repository: image.repository, tag: UNRECORDED_FORGEJO_TAG, digest: '', at: '' } }
+      : { kind: 'fresh' };
   if (record.digest === image.digest) return { kind: 'same' };
   const from = forgejoImageVersion(record.tag);
   const to = forgejoImageVersion(image.tag);
@@ -96,4 +112,13 @@ export async function backupForgejoDatabase(root: string, from: ForgejoImageReco
   const target = join(backups, `db-${from.tag.replace(/[^A-Za-z0-9._-]/g, '_')}-${stamp(now())}`);
   await cp(join(root, 'db'), target, { recursive: true, errorOnExist: true, force: false });
   return target;
+}
+
+/** `<root>/db/forgejo.db` exists: the forge has run on this root before. */
+export async function hasForgejoDatabase(root: string): Promise<boolean> {
+  try {
+    return (await stat(join(root, 'db', 'forgejo.db'))).isFile();
+  } catch {
+    return false;
+  }
 }
