@@ -19,6 +19,7 @@ import {
 } from '@midnite/studio-runtime';
 import { privacySwitchOn, type LoopRunFindingsSummary, type LoopSchedule } from '@midnite/studio-shared';
 
+import { readVisitedOrigins, visitedOriginsEnabled } from './browser-visited-origins';
 import { getFindingsLedger } from './ipc/vanguard-handlers';
 import { defaultLogger } from './log';
 import { listRepos } from './repo-registry';
@@ -66,6 +67,9 @@ export function startGuardSweeps(options: { userData: string }): void {
     onSweep: async () => {
       // Read once per sweep: the composer's opt-in switch for the git-history secrets pass (off unless synced on).
       const scanGitHistory = settingsSynced() && currentSettings().guardHistoryScan === true;
+      // Phase 122 Theme E: the sites check gets a history only while "Remember visited sites" is on; off, it has no
+      // resolver and is skipped exactly as before.
+      const keepVisitedOrigins = visitedOriginsEnabled();
       const result = await runGuardSweep({
         userData,
         checks: defaultGuardChecks(),
@@ -82,6 +86,7 @@ export function startGuardSweeps(options: { userData: string }): void {
             // `softwareupdate -l` is Apple egress the guarded fetch cannot see, so the same switch gates it here (fails closed until settings sync).
             allowUpdateCheck: () => settingsSynced() && privacySwitchOn(currentSettings().egress, 'guard-feeds'),
             scanGitHistory: () => scanGitHistory,
+            ...(keepVisitedOrigins ? { readBrowserHistory: readVisitedOrigins } : {}),
             readVanguardFindings: (since) => getFindingsLedger().list({ source: 'vanguard', since }),
             exec: async (file, args) => (await execFileAsync(file, [...args], { timeout: 60_000, maxBuffer: 16 * 1024 * 1024 })).stdout,
           }),

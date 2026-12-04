@@ -1847,6 +1847,8 @@ export const CHANNELS = {
   vanguardSensorRun: 'mstudio:vanguard:sensor-run',
   /** Run a Guard sweep now (Phase 122 Theme H): the tab's Sweep now button and the `guard.sweep` command. */
   guardSweepNow: 'mstudio:guard:sweep-now',
+  /** Forget every visited origin kept for the Guard sites check (Phase 122 Theme E): Settings ▸ Browser's Clear button. */
+  guardClearBrowserHistory: 'mstudio:guard:clear-browser-history',
   /** Read the persisted Vanguard settings. */
   vanguardSettingsGet: 'mstudio:vanguard:settings-get',
   /** Merge a partial update into the persisted Vanguard settings. */

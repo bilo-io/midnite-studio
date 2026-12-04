@@ -3,6 +3,7 @@ import type { FeatureMainContext } from '@midnite/studio-runtime';
 import { app, safeStorage, type BrowserWindow } from 'electron';
 
 import { asBrowserHostWindow, createStudioBrowserElectron } from '../browser-port';
+import { recordBrowserVisit } from '../browser-visited-origins';
 import { devToolsAllowed } from '../devtools-policy';
 import { defaultLogger } from '../log';
 import { currentSettings } from '../settings-mirror';
@@ -46,5 +47,7 @@ export function registerBrowserFeatureHandlers(
     onPageDeepLink,
     // Phase 120 Theme F: a finished download is queued for Vanguard's malware scan.
     onDownloadDone: ({ path }) => scanDownloadedFile(path),
+    // Phase 122 Theme E: kept (origin only) for Guard's sites check while the opt-in switch is on.
+    onPageVisited: recordBrowserVisit,
   });
 }

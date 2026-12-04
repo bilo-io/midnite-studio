@@ -877,6 +877,8 @@ export type MidniteStudioBridge = {
 
   /** Run a Guard sweep now. Resolves once it has finished; `ok: false` carries why it did not run (Phase 122 Theme H). */
   guardSweepNow: () => Promise<{ ok: boolean; message?: string }>;
+  /** Forget every visited origin kept for Guard's sites check, on disk too (Phase 122 Theme E). */
+  guardClearBrowserHistory: () => Promise<{ ok: boolean }>;
 
   /**
    * Vanguard (Phase 120): the findings ledger (list, set status, act) and the sensor host (state, run now,

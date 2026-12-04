@@ -40,6 +40,8 @@ export interface VisitedOriginsStore {
   record(visit: BrowserVisit): void;
   /** Origins last visited at or after `sinceMs`, newest first; `tabId` only while `isTabOpen` says the tab still is. */
   read(sinceMs: number, isTabOpen?: (tabId: string) => boolean): VisitedOrigin[];
+  /** Forget one origin (Guard's `forget-origin` action), on disk at the next write. */
+  forget(origin: string): void;
   /** Forget every origin, on disk too. */
   clear(): Promise<void>;
   /** Write any pending change now (quit, tests). */
@@ -164,6 +166,12 @@ export function createVisitedOriginsStore(options: {
         });
       }
       return out.reverse();
+    },
+    forget(origin) {
+      const key = visitedOriginOf(origin);
+      if (!key) return;
+      tabs.delete(key);
+      if (load().delete(key)) schedule();
     },
     clear() {
       if (timer) clearTimeout(timer);

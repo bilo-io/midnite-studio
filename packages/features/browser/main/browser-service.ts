@@ -857,6 +857,8 @@ export function createBrowserTab(win: BrowserWindow, tabId: string, url: string)
     // A main-frame commit: a fresh SiteVerdict (Phase 117 Theme C). In-page navigations keep theirs.
     siteVerdicts().commit(tabId, navigatedUrl);
     noteCredentialCommit(tabId, navigatedUrl);
+    // Phase 122 Theme E: the composer's opt-in visited-origins record (it keeps the origin only, or nothing).
+    browserMainDeps().onPageVisited?.({ url: navigatedUrl, tabId });
   });
   // Phase 117 Theme F: the login-form read, once the DOM exists and again once the page settles.
   // An isolated world, a fixed snippet, nothing installed (`login-form-read.ts`).

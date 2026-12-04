@@ -113,6 +113,15 @@ describe('createVisitedOriginsStore', () => {
     expect(make().read(0)).toEqual([]);
   });
 
+  it('forget drops one origin and keeps the rest', async () => {
+    const store = make();
+    store.record({ url: 'https://a.example/' });
+    store.record({ url: 'https://b.example/' });
+    store.forget('https://a.example/anything');
+    await store.flush();
+    expect(make().read(0).map((v) => v.origin)).toEqual(['https://b.example']);
+  });
+
   it('ignores a tampered file entry that is not a bare origin', async () => {
     const { writeFileSync } = await import('node:fs');
     writeFileSync(file(), JSON.stringify({ version: 1, origins: [{ origin: 'https://a.example/path?x=1', visitedAt: clock }, { origin: 'https://ok.example', visitedAt: clock }] }));
@@ -134,7 +143,7 @@ describe('the sites check consumes the store', () => {
       readBrowserHistory: (since) => store.read(since, () => true),
       now: () => clock,
     });
-    const history = await resolvers.history!();
+    const history = await resolvers.history!({} as never);
     const findings = sitesCheck.run({ history, threatFeed: { clickfixDomains: ['captcha-verify.example'] } }) as { fingerprint: string }[];
     expect(findings.map((f) => f.fingerprint)).toEqual(['sites:clickfix:captcha-verify.example']);
   });

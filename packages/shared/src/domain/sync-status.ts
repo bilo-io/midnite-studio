@@ -117,5 +117,11 @@ export const SettingsSyncPayloadSchema = z.object({
    * sweep only when this is `true`; missing means off.
    */
   guardHistoryScan: z.boolean().optional(),
+  /**
+   * Phase 122 Theme E: Settings ▸ Browser ▸ Privacy ▸ "Remember visited sites for Guard". Main keeps the embedded
+   * browser's visited origins (scheme, host and port only) for the Guard sites check only when this is `true`;
+   * missing means off, and turning it off deletes what was kept.
+   */
+  browserVisitedOrigins: z.boolean().optional(),
 });
 export type SettingsSyncPayload = z.infer<typeof SettingsSyncPayloadSchema>;
