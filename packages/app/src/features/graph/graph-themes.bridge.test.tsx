@@ -243,4 +243,23 @@ describe('graph themes (was e2e graph-themes.spec)', () => {
     expect(el.querySelectorAll('[role="row"]')).toHaveLength(before);
     await waitFor(() => expect(el.querySelector('.opacity-40')).not.toBeNull());
   });
+
+  it('a style is a preference: it survives a reload of the persisted store', async () => {
+    localStorage.clear();
+    useUiStore.getState().setGraphTheme('sourcetree');
+    // The write is debounced; the store flushes on pagehide, which is what a reload fires.
+    window.dispatchEvent(new Event('pagehide'));
+    await waitFor(() => {
+      const raw = localStorage.getItem('midnite-studio.ui');
+      expect(raw && JSON.parse(raw).state.graphTheme).toBe('sourcetree');
+    });
+
+    // A fresh boot reads that blob: reset memory, put the saved blob back (nothing pending), rehydrate.
+    const saved = localStorage.getItem('midnite-studio.ui')!;
+    useUiStore.setState({ graphTheme: 'gitkraken' });
+    window.dispatchEvent(new Event('pagehide'));
+    localStorage.setItem('midnite-studio.ui', saved);
+    await useUiStore.persist.rehydrate();
+    expect(useUiStore.getState().graphTheme).toBe('sourcetree');
+  });
 });

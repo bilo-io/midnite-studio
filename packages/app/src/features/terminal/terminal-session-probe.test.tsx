@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixtures } from '../../../test-support/fixtures';
 import { installMockBridgeJsdom } from '../../../test-support/mock-bridge';
 import { DialogHost } from '../../components/dialog-host';
+import { LiveAgentCount } from '../agent/agent-count';
 import { NewSessionPicker } from './new-session-picker';
 import { TerminalHeader } from './terminal-header';
 import { TerminalSessionList } from './terminal-session-list';
@@ -183,8 +184,16 @@ describe('the session list follows the roster and the probe (was e2e terminal.sp
 
   it('a shell running an agent gets the activity indicator', () => {
     seed([shell('s-1'), shell('s-2')]);
-    const { container } = renderList();
+    const { container } = render(
+      <DialogHost>
+        <LiveAgentCount />
+        <div data-terminal-panel>
+          <TerminalSessionList agents={[...BUILTIN_AGENTS]} width={220} />
+        </div>
+      </DialogHost>,
+    );
     expect(rows(container)[0]!.querySelector('[data-activity]')).toBeNull();
+    expect(screen.queryByTestId('titlebar-agent-count')).toBeNull();
 
     act(() => {
       useTerminalStore.getState().setLiveAgentId('s-1', 'claude');
@@ -192,6 +201,7 @@ describe('the session list follows the roster and the probe (was e2e terminal.sp
     });
 
     expect(rows(container)[0]!.querySelector('[data-activity]')?.getAttribute('data-activity')).toBe('thinking');
+    expect(screen.getByTestId('titlebar-agent-count').textContent).toContain('1 agent');
   });
 
   it('a rung change while the panel is collapsed still reaches the list', () => {
