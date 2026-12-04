@@ -147,7 +147,6 @@ const open = (graphTheme: (typeof THEMES)[number] = 'gitkraken', data: MockFixtu
   });
 
 const grid = async () => screen.findByRole('grid');
-const gutters = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('[role="row"] [data-graph-gutter]'));
 
 describe('graph themes (was e2e graph-themes.spec)', () => {
   it('the table has the phase 14 column set', async () => {
