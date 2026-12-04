@@ -15,7 +15,7 @@ import { installMockBridge } from '../test-support/mock-bridge';
  * a mocked bridge can prove.
  *
  * Phase 116 Theme C wave C5b: the engine-event cases (crash, `window.open`, blocked download), tab
- * groups, the exit's `pointer-events-none`, `setVisible(false)` on close, the blank-tab open and the
+ * groups, the exit's `pointer-events-none`, the blank-tab open and the
  * launcher's Escape moved to `src/compose/browser/browser-pane.events.test.tsx` and
  * `browser-launcher.test.tsx`. What stays needs real layout, focus order, chord routing, a real
  * tween or a reload.
@@ -357,6 +357,32 @@ test('side by side does not mark the page visible until the panel finishes openi
   expect(elapsed).toBeGreaterThanOrEqual(80);
 });
 
+
+test('Mod+B hides the page even in side-by-side layout', async ({ page }) => {
+  await installMockBridge(page, { ...fixtures });
+  await page.goto('/');
+  await openBrowser(page, 'right');
+
+  const address = page.getByRole('textbox', { name: 'Address' });
+  await address.fill('https://example.com');
+  await address.press('Enter');
+  await expect.poll(async () => (await browserVisibleCalls(page)).some((c) => c.visible)).toBe(true);
+
+  const tabId = (
+    await page.evaluate(
+      () => (window as unknown as { __mstudioBrowserTabs: () => string[] }).__mstudioBrowserTabs(),
+    )
+  )[0];
+
+  await page.keyboard.press('Meta+b');
+  await expect(page.locator('[data-browser-frame]')).toHaveCount(0);
+
+  // The chrome collapsing away is not proof the native view actually
+  // stopped painting — that's a real IPC call, and this is the only way a
+  // mocked engine lets a spec see it happened.
+  const calls = await browserVisibleCalls(page);
+  expect(calls.at(-1)).toEqual({ tabId, visible: false });
+});
 
 const browserZoomCalls = (page: Page) =>
   page.evaluate(

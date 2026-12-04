@@ -22,9 +22,9 @@ import { settle } from './shots-helper';
  * session row's Sleep.
  *
  * Phase 116 Theme C wave C5b: Start's effect on the terminal store (provider/model flags, the Loops
- * group, composer-after-Start, sleep and exit, the waiting dot and notice, `data-loop-state`,
+ * group, composer-after-Start, the exit and sleep UI, the waiting dot and notice, `data-loop-state`,
  * rehydration of a persisted session) moved to `src/components/fab-panel.dispatch.test.tsx`. What stays
- * needs computed CSS, geometry, xterm or the mock main's run ledger. The quick-access menu's own
+ * needs computed CSS, geometry, xterm or the mock main's run ledger (the exit and slept-run ledger tests stay). The quick-access menu's own
  * behaviour is not twinned here: it is under an uncommitted edit and a twin would go stale.
  *
  * Phase 82 Theme C wave 6: the composer-only assertions (tabs, switches/radios, Start gating,
@@ -231,6 +231,30 @@ test.describe('FAB loop console', () => {
  * disk.
  */
 
+/**
+ * Kill a pty the way the world does — nothing in the app asked for this.
+ *
+ * Polled for the same reason `emitActivity` is: `ptyId` only exists in the
+ * mock's bookkeeping once the lazy TerminalView chunk has mounted.
+ */
+async function exitPty(page: Page, ptyId: string, exitCode = 0): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          ({ id, code }) =>
+            (
+              window as unknown as {
+                __mstudioPtyExit: (p: string, c: number) => boolean;
+              }
+            ).__mstudioPtyExit(id, code),
+          { id: ptyId, code: exitCode },
+        ),
+      `pty:exit was not delivered to ${ptyId}`,
+    )
+    .toBe(true);
+}
+
 /** What the app asked the (fake) main process to spawn. */
 const ptyCreates = (page: Page) =>
   page.evaluate(
@@ -243,6 +267,69 @@ const ptyCreates = (page: Page) =>
         }
       ).__mstudioPty.creates,
   );
+
+test.describe('FAB loop console — lifecycle (Theme F)', () => {
+  test('a loop that exits on its own drops its running arc, and history says exited', async ({
+    page,
+  }) => {
+    await open(page);
+    await openFab(page, 'Plan');
+    const composer = page.getByTestId('loop-composer-innovate');
+    await composer.getByTestId('loop-extras-send').click();
+    await expect(running(page, 'innovate')).toBeAttached();
+    // The pty behind the tab is created once TerminalView's lazy chunk mounts
+    // (Phase 36 Theme C) — a moment after Stop appears, not the same tick.
+    await expect(page.locator('.xterm-screen')).toHaveCount(1);
+
+    /*
+      The distinction this test exists for: sleeping is the app killing the
+      pty, and that path is covered above. Here the loop simply finishes — the
+      renderer is *told* about an exit it did not ask for, and the running
+      state is derived from `sessionPhase` rather than written down by anyone.
+    */
+    await exitPty(page, 'pty-1');
+
+    await expect(running(page, 'innovate')).toHaveCount(0);
+    // And the run ends as `exited`, not `stopped` — main finalises off the
+    // pty's own exit (`loop-runs.ts`'s `noteSessionExit`), so history can tell
+    // "it finished" from "you stopped it".
+    await expect.poll(async () => (await loopRuns(page))[0]?.['status']).toBe('exited');
+  });
+
+    test('a slept loop keeps its row, and the next Start is a fresh session', async ({ page }) => {
+    await open(page);
+    await openFab(page, 'Plan');
+    const composer = page.getByTestId('loop-composer-innovate');
+
+    await composer.getByTestId('loop-extras-send').click();
+    await expect(page.locator('.xterm-screen')).toHaveCount(1);
+    await sleepLoop(page, 'innovate');
+    await expect(running(page, 'innovate')).toHaveCount(0);
+
+    // Sleep, not close: the row and its transcript stay to be read.
+    await expect(loopRows(page, 'innovate')).toHaveCount(1);
+    await expect(loopRows(page, 'innovate').first()).toHaveAttribute('data-phase', 'asleep');
+
+    await composer.getByTestId('loop-extras-send').click();
+    await expect(running(page, 'innovate')).toBeAttached();
+    await expect.poll(async () => (await ptyCreates(page)).length).toBe(2);
+
+    /*
+      Fresh, not revived: two ptys against two different session ids. A Start
+      that resumed the slept session would show one create here, and the run
+      would append to a transcript that already carried the last run's answers.
+    */
+    const creates = await ptyCreates(page);
+    expect(creates).toHaveLength(2);
+    expect(creates[0]?.sessionId).not.toBe(creates[1]?.sessionId);
+
+    await expect.poll(async () => (await loopRuns(page)).length).toBe(2);
+    const runs = await loopRuns(page);
+    expect(runs[0]?.['status']).toBe('stopped');
+    expect(runs[1]?.['status']).toBe('running');
+    expect(runs[0]?.['sessionId']).not.toBe(runs[1]?.['sessionId']);
+  });
+});
 
 test.describe('FAB loop console — reduced motion (Theme H)', () => {
   /**
