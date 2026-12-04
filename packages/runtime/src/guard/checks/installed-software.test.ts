@@ -23,6 +23,10 @@ describe('installed-software check', () => {
     expect(check.optional).toEqual(['kev']);
   });
 
+  it('sends nothing to OSV: no OSV ecosystem covers brew, app bundles or macOS, so KEV is the only match', () => {
+    expect(check.needs).not.toContain('osv');
+  });
+
   it('skips items that are current', async () => {
     expect(await check.run({ installedSoftware: [item({ outdated: false }), { source: 'app', name: 'Foo', version: '1' }], kev: {} })).toEqual([]);
   });
