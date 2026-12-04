@@ -29,6 +29,21 @@ describe('forgejo settings: a bad egress entry (Phase 119 Theme E)', () => {
   });
 });
 
+describe('forgejo settings: bad job hardening (Phase 119 Theme E item 1)', () => {
+  it('drops the hardening (off) and keeps the sandbox and its caps on', async () => {
+    const file = await fileWith({ startMode: 'always', runnerSandbox: true, runnerCaps: { cpus: 4 }, runnerHardening: { jobUid: 0 } });
+    expect(await forgejoSettingsStore(file).load()).toEqual({ startMode: 'always', runnerSandbox: true, runnerCaps: { cpus: 4 } });
+  });
+  it('drops it alongside a bad egress entry', async () => {
+    const file = await fileWith({ startMode: 'always', runnerSandbox: true, runnerEgress: [{ repo: 'me/app', hosts: ['10.0.0.1'] }], runnerHardening: { workspaceTmpfsMb: 1 } });
+    expect(await forgejoSettingsStore(file).load()).toEqual({ startMode: 'always', runnerSandbox: true });
+  });
+  it('keeps valid hardening', async () => {
+    const file = await fileWith({ startMode: 'manual', runnerSandbox: true, runnerHardening: { jobUid: 1001, workspaceTmpfsMb: 4096 } });
+    expect((await forgejoSettingsStore(file).load()).runnerHardening).toEqual({ jobUid: 1001, workspaceTmpfsMb: 4096 });
+  });
+});
+
 describe('forgejo settings: a bad host-runner entry (Phase 119 Theme L)', () => {
   it('drops the trusted list (no host jobs) and keeps every other setting', async () => {
     const file = await fileWith({ startMode: 'always', runnerSandbox: true, hostRunner: { trustedRepos: ['not a repo'] } });
