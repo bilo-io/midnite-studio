@@ -153,18 +153,11 @@ export const browserMain = defineFeatureMain<BrowserMainServices>({
   feature: browserManifest.feature,
   channels: browserManifest.ipc,
   register(ctx, services) {
-    installBrowserMain({
-      electron: services.electron,
-      log: services.log,
-      readDiscardSettings: services.readDiscardSettings,
-      devToolsAllowed: services.devToolsAllowed ?? false,
-      userDataPath: services.userDataPath,
-      permissionStore: services.permissionStore,
-      ledgerCipher: services.ledgerCipher,
-      onPageDeepLink: services.onPageDeepLink,
-      onPageVisited: services.onPageVisited,
-    });
-    registerBrowserHandlers(ctx.ipc, services.sender);
-    registerWebAppsHandlers(ctx.ipc, services.getMainWindow);
+    // Every main dep is forwarded, not listed one by one: a hand-kept list once dropped `onDownloadDone`, so the
+    // Phase 120 F download scan never ran.
+    const { sender, getMainWindow, ...deps } = services;
+    installBrowserMain({ ...deps, devToolsAllowed: deps.devToolsAllowed ?? false });
+    registerBrowserHandlers(ctx.ipc, sender);
+    registerWebAppsHandlers(ctx.ipc, getMainWindow);
   },
 });
