@@ -26,6 +26,10 @@ import { installMockBridge, type MockFixtures } from '../test-support/mock-bridg
  * `ReposPanel` does not render), so its accordion counts and totals test
  * `GraphView` + `ChangesAccordion`, not this file's subject.
  *
+ * Phase 116 Theme C, wave C4: the two "View all changes" flows then moved to
+ * `src/features/repos/repos-workbench.bridge.test.tsx` (`ReposPanel` and `GraphView` mounted side by
+ * side over the one store). **4 stay**: computed colour and `getBoundingClientRect` only.
+ *
  * Two tests went with the standalone Changes view and its workbench tab
  * strip: "the all-changes tab carries its own totals in the tab bar" and "the
  * working-tree tab cannot be closed" — there is no tab to carry or close.
@@ -170,53 +174,6 @@ test('the panel heading is "Git Repos", in the Git mark and its brand orange', a
   const heading = page.getByRole('heading', { name: 'Git Repos' });
   await expect(heading).toBeVisible();
   await expect(heading.locator('svg').first()).toHaveCSS('color', 'rgb(240, 80, 50)');
-});
-
-test('View all changes opens the graph working-copy panel of per-file accordions', async ({ page }) => {
-  await open(page);
-  await viewFeatureChanges(page);
-
-  // It went to the graph, on the checkout the row named.
-  await expect(page.getByRole('button', { name: /^3 uncommitted changes/ })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
-  // The file list's header and the accordion's both total the checkout.
-  await expect(page.getByTestId('change-totals').first()).toContainText('3 files');
-
-  // Closed accordions render no diff — that is the whole performance story of
-  // this view, and a spec that never checks it would not notice it regressing.
-  await expect(page.getByTestId('diff-view')).toHaveCount(0);
-
-  // The accordion's row — the only `a.ts` button that is a disclosure; the
-  // file list beside it has its own row and hover actions for the same path.
-  await page.getByRole('button', { name: /a\.ts/, expanded: false }).click();
-  await expect(page.getByTestId('diff-view')).toHaveCount(1);
-
-  await page.getByRole('button', { name: 'Expand all files' }).click();
-  await expect(page.getByTestId('diff-view')).toHaveCount(3);
-
-  await page.getByRole('button', { name: 'Collapse all files' }).click();
-  await expect(page.getByTestId('diff-view')).toHaveCount(0);
-});
-
-test('the working-copy panel totals the checkout without expanding anything', async ({ page }) => {
-  await open(page);
-  await viewFeatureChanges(page);
-
-  // The point of the header total: it is a real sum over all three files while
-  // every one of them is still closed and no `git diff` has run.
-  // The file list's header and the accordion's both carry one; either will do.
-  const totals = page.getByTestId('change-totals').first();
-  await expect(totals).toContainText('3 files');
-  await expect(totals).toContainText('+321');
-  await expect(totals).toContainText('−3');
-  await expect(page.getByTestId('diff-view')).toHaveCount(0);
-
-  // And each closed row carries its own pair — the whole reason the counts come
-  // from the view's numstat rather than from the diff the body would fetch.
-  // The accordion's row (the one disclosure among the README.md buttons).
-  await expect(page.getByRole('button', { name: /README\.md/, expanded: false })).toContainText('+300');
 });
 
 test('the section headings share one height, whether or not they carry an action', async ({

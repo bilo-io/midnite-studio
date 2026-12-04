@@ -23,6 +23,15 @@ const GITHUB_REMOTES = [
   },
 ];
 
+const GITLAB_REMOTES = [
+  {
+    name: 'origin',
+    fetchUrl: 'git@gitlab.com:bilo-io/midnite-studio.git',
+    pushUrl: 'git@gitlab.com:bilo-io/midnite-studio.git',
+    forge: { host: 'gitlab.com', owner: 'bilo-io', repo: 'midnite-studio', kind: 'gitlab' },
+  },
+];
+
 afterEach(cleanup);
 
 describe('useForgeViewAvailability', () => {
@@ -48,6 +57,21 @@ describe('useForgeViewAvailability', () => {
     await waitFor(() => expect(result.current('reviews')).toBe(true));
     expect(result.current('actions')).toBe(true);
     expect(result.current('tasks')).toBe(true);
+  });
+
+  // Twin of the deleted e2e `nav-shell` "Actions and Reviews are absent for a repository gh could never answer for" (Phase 116 C4).
+  it('hides Actions and Reviews for a repository whose remote gh cannot speak for, and nothing else', async () => {
+    const data: MockFixtures = { ...fixtures, remotes: GITLAB_REMOTES };
+    const { result } = renderHookWithProviders(
+      () => ({ available: useForgeViewAvailability('repo-1'), remotes: useRemotes('repo-1') }),
+      { fixtures: data },
+    );
+    await waitFor(() => expect(result.current.remotes.isSuccess).toBe(true));
+    const available = result.current.available;
+    expect(available('actions')).toBe(false);
+    expect(available('reviews')).toBe(false);
+    expect(available('tests')).toBe(true);
+    expect(available('dashboard')).toBe(true);
   });
 
   it('answers no with no repository selected', () => {

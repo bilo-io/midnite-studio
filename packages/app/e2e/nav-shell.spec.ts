@@ -14,6 +14,12 @@ import { clickRailLink, installMockBridge, type MockFixtures } from '../test-sup
  * takes the right sections away and leaves Worktrees, and that switching views
  * does not quietly drop the checkout you were looking at.
  *
+ * Phase 116 Theme C, wave C4: "the rail carries all twenty-four views", "each view is reachable" and
+ * "Actions and Reviews are absent for a repository gh could never answer for" moved to
+ * `src/app-nav.test.ts` (the rail table and path round trip) and
+ * `src/components/forge-view-availability.test.tsx` (the GitLab gate). **3 stay**: the reload,
+ * the disappearing-Actions redirect inside the assembled shell, and the overflow row height.
+ *
  * Phase 82 Theme C, wave 4: 5 of this file's 9 tests moved to
  * `repos-panel.bridge.test.tsx` (`useUiStore.getState().setActiveView(...)`
  * standing in for a rail click, the same substitution the rest of that file
@@ -118,109 +124,6 @@ const clickRail = clickRailLink;
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Repositories' });
 const heading = (page: Page, name: string) =>
   panel(page).getByRole('heading', { name, exact: true });
-
-test('the rail carries all twenty-four views, Dashboard ungrouped above the rest', async ({ page }) => {
-  await open(page);
-
-  for (const label of [
-    'Dashboard',
-    'Books',
-    'Notes',
-    'Chats',
-    'Knowledge',
-    'Explorer',
-    'Search',
-    'Monitor',
-    'Vault',
-    'Capture',
-    'Vanguard',
-    'Tests',
-    'Database',
-    'API Client',
-    'Tasks',
-    'Timeline',
-    'Actions',
-    'Reviews',
-    'History',
-    'Councils',
-    'Graphs',
-    'Sessions',
-  ]) {
-    await expect(rail(page, label)).toBeVisible();
-  }
-
-  // Settings and Lock screen are footer BUTTONs, not workspace links — they sit at
-  // the bottom of the rail.
-  await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Lock screen' })).toBeVisible();
-  await expect(rail(page, 'Settings')).toHaveCount(0);
-
-  /*
-    Dashboard is rendered through `NavConfig.pinned`, which the shell puts
-    ABOVE the sections with no header of its own — so in document order it
-    precedes every workspace item. Asserting the order is the only way to tell
-    the pinned slot from a fourth entry in the section, which is what this
-    deliberately is not.
-  */
-  const hrefs = await page
-    .getByRole('navigation', { name: 'Views' })
-    .getByRole('link')
-    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-  // Read as hrefs, not text: the rail is collapsed to icons by default, so the
-  // labels are not rendered and every `innerText` would come back empty.
-  expect(hrefs[0]).toBe('/dashboard');
-  expect(hrefs).toEqual([
-    '/dashboard',
-    '/books',
-    '/notes',
-    '/chats',
-    '/sessions',
-    '/knowledge',
-    '/files',
-    '/search',
-    '/monitor',
-    '/vault',
-    '/capture',
-    '/vanguard',
-    '/tests',
-    '/database',
-    '/apiClient',
-    '/tasks',
-    '/graph',
-    '/actions',
-    '/reviews',
-    '/history',
-    '/councils',
-    '/workflows',
-    '/media',
-    '/models',
-  ]);
-});
-
-test('each view is reachable and none of them answers as the graph', async ({ page }) => {
-  await open(page);
-
-  for (const label of ['Dashboard', 'Explorer', 'Actions', 'Tests', 'Reviews', 'Timeline']) {
-    await clickRail(page, label);
-    await expect(rail(page, label)).toHaveAttribute('aria-current', 'page');
-  }
-});
-
-test('Actions and Reviews are absent for a repository gh could never answer for', async ({
-  page,
-}) => {
-  // A rail item that can only ever say "not applicable" is worse than no rail
-  // item — the same rule that already keeps the forge sections out of the
-  // tree, and the same `pickForgeRemote` gate Actions and Reviews both ask.
-  await open(page, { ...base, remotes: [GITLAB_REMOTE], forge: undefined });
-
-  await expect(rail(page, 'Actions')).toHaveCount(0);
-  await expect(rail(page, 'Reviews')).toHaveCount(0);
-
-  // Everything else is untouched: the rule is about GitHub, not about remotes.
-  await expect(rail(page, 'Tests')).toBeVisible();
-  await expect(rail(page, 'Dashboard')).toBeVisible();
-});
 
 test('the shape the user arranged the sidebar into survives a reload', async ({ page }) => {
   // The escape-hatch behaviour itself (revealing every section, and staying
