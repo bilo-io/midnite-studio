@@ -60,3 +60,39 @@ describe('MultiSelectMenu focus trap', () => {
     expect(document.activeElement).toBe(trigger);
   });
 });
+
+describe('MultiSelectMenu alignment', () => {
+  afterEach(cleanup);
+
+  function openAt(left: number, right: number) {
+    render(
+      <MultiSelectMenu
+        options={[{ value: 'a', label: 'a' }]}
+        selected={[]}
+        onChange={() => {}}
+        icon={null}
+        allLabel="All endings"
+        searchPlaceholder="Filter"
+        emptyLabel="None"
+        label="Endings"
+        summarise={(n) => `${n}`}
+      />,
+    );
+    const box = screen.getByRole('button', { name: /All endings/ }).parentElement as HTMLElement;
+    box.getBoundingClientRect = () => ({ left, right, top: 0, bottom: 24, width: right - left, height: 24, x: left, y: 0, toJSON: () => ({}) });
+    fireEvent.click(screen.getByRole('button', { name: /All endings/ }));
+    return screen.getByRole('listbox');
+  }
+
+  it('hangs from the trigger end near the right viewport edge', () => {
+    const list = openAt(window.innerWidth - 100, window.innerWidth - 8);
+    expect(list.dataset.align).toBe('end');
+    expect(list.className).toContain('right-0');
+  });
+
+  it('hangs from the trigger start when there is room', () => {
+    const list = openAt(10, 100);
+    expect(list.dataset.align).toBe('start');
+    expect(list.className).toContain('left-0');
+  });
+});

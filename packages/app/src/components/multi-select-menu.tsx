@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { LuCheck, LuChevronDown } from 'react-icons/lu';
 
 import { cascadeStyle } from '../lib/cascade';
+import { resolveMenuAlign, type MenuAlign } from './menu-align';
 import { useDismiss } from './use-dismiss';
 import { useFocusTrap } from './use-focus-trap';
 
@@ -59,6 +60,7 @@ export function MultiSelectMenu({
   const [query, setQuery] = useState('');
   const boxRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const [align, setAlign] = useState<MenuAlign>('start');
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -92,6 +94,12 @@ export function MultiSelectMenu({
     };
     window.addEventListener('mousedown', onPointerDown, true);
     return () => window.removeEventListener('mousedown', onPointerDown, true);
+  }, [open]);
+
+  // Measured on open: a trigger near the viewport's right edge hangs the panel from its end.
+  useLayoutEffect(() => {
+    if (!open || !boxRef.current) return;
+    setAlign(resolveMenuAlign(boxRef.current.getBoundingClientRect(), window.innerWidth));
   }, [open]);
 
   const toggle = (value: string) =>
@@ -134,7 +142,8 @@ export function MultiSelectMenu({
           role="listbox"
           aria-multiselectable
           aria-label={label}
-          className="absolute left-0 top-full z-menu mt-1 w-72 animate-fade-in overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-lg"
+          className={`absolute ${align === 'end' ? 'right-0' : 'left-0'} top-full z-menu mt-1 w-72 max-w-[calc(100vw-1rem)] animate-fade-in overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-lg`}
+          data-align={align}
         >
           <div className="border-b border-border p-1.5">
             <input
