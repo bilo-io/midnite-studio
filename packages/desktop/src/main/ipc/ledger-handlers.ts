@@ -5,6 +5,7 @@ import { runtimeDataDirectory, type FeatureMainContext } from '@midnite/studio-r
 
 import { app, BrowserWindow, dialog } from 'electron';
 
+import { defaultLogger } from '../log';
 import { handle, handleBare, handleSend } from './handle';
 
 /**
@@ -24,7 +25,7 @@ export function registerLedgerHandlers(): () => Promise<void> {
     send: (channel, payload) => {
       for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send(channel, payload);
     },
-    warn: (message) => console.warn(message),
+    warn: (message) => defaultLogger.warn(message),
   });
   ledgerMain.register(ctx, {
     service,
