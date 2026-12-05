@@ -20,6 +20,9 @@ import { installMockBridge, type MockFixtures } from '../test-support/mock-bridg
  * files' own header comments for the removed-test → replacement-test
  * mapping.
  *
+ * **Phase 116 Theme C, wave C7b: the reload test moved** to
+ * `status/working-tree-reload.bridge.test.tsx` (store rehydrated from `localStorage`); 2 remain.
+ *
  * **3 remain here.** "The tree ⇄ list choice survives a reload" needs real
  * `zustand/persist` rehydration — the same reasoning
  * `commit-detail.bridge.test.tsx`'s header comment gives for its own reload
@@ -101,21 +104,6 @@ const open = async (page: Page, data: MockFixtures = base): Promise<void> => {
   await page.goto('/');
   await openWorkingCopy(page);
 };
-
-test('the tree ⇄ list choice survives a reload', async ({ page }) => {
-  await open(page);
-  await page.getByRole('button', { name: 'Group the changed files by folder' }).click();
-  await expect(
-    page.getByTestId('changes-unstaged').getByRole('button', { name: 'src', exact: true }),
-  ).toBeVisible();
-
-  await page.reload();
-  await openWorkingCopy(page);
-
-  await expect(
-    page.getByTestId('changes-unstaged').getByRole('button', { name: 'src', exact: true }),
-  ).toBeVisible();
-});
 
 test('the toolbar icon buttons stay visible and clickable when the totals text is very wide', async ({
   page,

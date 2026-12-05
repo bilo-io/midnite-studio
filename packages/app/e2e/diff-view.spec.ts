@@ -1,4 +1,4 @@
-// e2e-capability: getBoundingClientRect, real pointer hover
+// e2e-capability: real pointer hover
 import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
@@ -14,7 +14,10 @@ import { installMockBridge } from '../test-support/mock-bridge';
  * `FiringResizeObserver` fix PR #328 landed ahead of this wave. See that
  * file's own header comment for the removed-test → replacement-test mapping.
  *
- * **3 remain here.** "Toggling side-by-side diff switches rendering layout"
+ * **Phase 116 Theme C, wave C7b: 2 more moved** to `diff-layout-reload.bridge.test.tsx` (the side-by-side
+ * toggle with `clientWidth` stubbed, and the line-number toggle with a store rehydrate for the reload
+ * half). **1 remains here**, the highlight test below (real `requestIdleCallback` paint and wheel scroll).
+ * The text that follows is the wave-2 history of the original 3. "Toggling side-by-side diff switches rendering layout"
  * needs `useTooNarrowForSplit`'s real `el.clientWidth` (permanently `0` under
  * jsdom, per that hook's own doc comment — a dedicated `e2e/diff-split.spec.ts`
  * already exists for the width-fallback measurement itself). "The old
@@ -38,19 +41,6 @@ async function openCommit(page: Page): Promise<void> {
   await expect(windowFile(page)).toBeVisible();
 }
 
-/**
- * Open the commit wide enough for SPLIT.
- *
- * `DIFF_SPLIT_MIN_WIDTH` (720px) gates the toggle on the diff pane's real
- * width. The full-width Changes workbench tab this used to open is gone with
- * that view; the graph's inline commit panel gives its right-hand column to
- * the diff, which clears the bar once the window is desktop-wide.
- */
-async function openCommitInTab(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await openCommit(page);
-}
-
 /*
   The file LIST's row, not any button naming the file: the graph's inline
   commit panel (the inspector's split layout) also lists every file in its
@@ -62,45 +52,6 @@ const windowFile = (page: Page) =>
 const diff = (page: Page) => page.getByTestId('diff-view');
 const lines = (page: Page, kind: 'add' | 'del' | 'ctx') =>
   diff(page).locator(`[data-line-kind="${kind}"]`);
-
-test('the old line-number column is off by default and toggles on', async ({ page }) => {
-  await openCommit(page);
-  await windowFile(page).click();
-
-  const firstRow = lines(page, 'ctx').first();
-  // One gutter: the new-file number only.
-  await expect(firstRow.locator('span.tabular-nums')).toHaveCount(1);
-
-  await page.getByRole('button', { name: 'Show original line numbers' }).click();
-  await expect(firstRow.locator('span.tabular-nums')).toHaveCount(2);
-
-  // And the preference is persisted, so it survives a reload.
-  await page.reload();
-  await page.getByText('feat(phase-11): package, install and run from /Applications').click();
-  await windowFile(page).click();
-  await expect(page.getByRole('button', { name: 'Hide original line numbers' })).toBeVisible();
-});
-
-test('toggling side-by-side diff switches rendering layout', async ({ page }) => {
-  await openCommitInTab(page);
-  await windowFile(page).click();
-
-  const toggle = page.getByRole('button', { name: 'Switch to side-by-side diff' });
-  await expect(toggle).toBeVisible();
-  await toggle.click();
-
-  await expect(page.getByRole('button', { name: 'Switch to unified diff' })).toBeVisible();
-
-  // The fixture's one deletion and four additions are an UNEVEN run, so the
-  // aligner (Levenshtein distance, `split-diff-rows.ts`) pairs the deletion
-  // with its closest addition on one row and gives the other three additions
-  // their own rows, each with an empty left cell — never one row holding all
-  // four. Every add still carries its own right-hand cell (4), which is why
-  // this count is unchanged from the unified view's; what split view adds is
-  // the three placeholder left cells the unmatched additions render against.
-  await expect(lines(page, 'add')).toHaveCount(4);
-  await expect(diff(page).getByTestId('diff-cell-left-empty')).toHaveCount(3);
-});
 
 test('syntax highlighting colours a line without disturbing the intraline diff mark', async ({
   page,
