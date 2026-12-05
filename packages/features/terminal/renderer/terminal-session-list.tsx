@@ -464,7 +464,7 @@ function RepoGroupRow({
             session={session}
             active={session.id === activeId}
             agent={resolveSessionAgent(session, agents, profiles)}
-            runningAgent={resolveSessionAgent(session, agents, profiles, resolveSessionAgentId(session, liveAgentId))}
+            runningAgent={resolveSessionAgent(session, agents, profiles, resolveSessionAgentId(session, liveAgentId) ?? null)}
             resolvedAgentId={resolveSessionAgentId(session, liveAgentId)}
             isAgentRow={isAgentRow(session, liveAgentId)}
             legacy={Boolean(legacy[session.id])}
@@ -556,7 +556,7 @@ function LoopsGroupRow({
               session={session}
               active={session.id === activeId}
               agent={resolveSessionAgent(session, agents, profiles)}
-              runningAgent={resolveSessionAgent(session, agents, profiles, resolveSessionAgentId(session, liveAgentId))}
+              runningAgent={resolveSessionAgent(session, agents, profiles, resolveSessionAgentId(session, liveAgentId) ?? null)}
               resolvedAgentId={resolveSessionAgentId(session, liveAgentId)}
               isAgentRow={isAgentRow(session, liveAgentId)}
               legacy={Boolean(legacy[session.id])}

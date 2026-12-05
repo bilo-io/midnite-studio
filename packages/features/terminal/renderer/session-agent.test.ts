@@ -1,3 +1,4 @@
+import { resolveSessionAgentId } from '@midnite/studio-frame';
 import { BUILTIN_AGENTS, createBlankAgentProfile, type AgentProfile } from '@midnite/studio-shared';
 import { describe, expect, it } from 'vitest';
 
@@ -21,5 +22,15 @@ describe('resolveSessionAgent', () => {
     expect(resolveSessionAgent({ agentId: 'claude' }, agents, [reviewer])?.label).toBe('Claude');
     expect(resolveSessionAgent({ agentId: 'claude', profileId: 'ap-1' }, agents, [reviewer], 'codex')?.label).toBe('Codex');
     expect(resolveSessionAgent({ agentId: 'claude', profileId: 'ap-1' }, agents, [reviewer], null)).toBeUndefined();
+  });
+
+  it('drops the mark once the probe says the agent has exited', () => {
+    // How the panel and session list call it: the probe's tri-state, with "probed, no agent" as null.
+    const session = { id: 's1', agentId: 'claude' };
+    const running = (live: Record<string, string | null>) =>
+      resolveSessionAgent(session, agents, [reviewer], resolveSessionAgentId(session, live) ?? null);
+    expect(running({})?.id).toBe('claude');
+    expect(running({ s1: 'codex' })?.id).toBe('codex');
+    expect(running({ s1: null })).toBeUndefined();
   });
 });
