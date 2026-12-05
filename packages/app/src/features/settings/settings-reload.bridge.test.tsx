@@ -40,7 +40,7 @@ describe('Settings pages, across a reload', () => {
     useUiStore.setState({ collapsedSettingsGroups: [], activeView: 'graph' });
     // Wiping memory is not a user write: drop the debounced copy of it, keep what unload flushed.
     discardPendingWrites();
-    // Nor is it the user leaving Settings the user leaving Settings: put back what a reload would keep.
+    // Nor is it the user leaving Settings: put back what a reload would keep.
     if (sessionView) sessionStorage.setItem(SESSION_ACTIVE_VIEW_KEY, sessionView);
     await useUiStore.persist.rehydrate();
 

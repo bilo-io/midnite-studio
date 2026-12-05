@@ -20,6 +20,11 @@ import { installMockBridge, type MockFixtures } from '../test-support/mock-bridg
  * re-importing the store module fresh; the nav lock/pin pair both read
  * `getComputedStyle(...).getPropertyValue('--nav-offset')` and real pointer
  * hover — neither reproducible under jsdom.
+ *
+ * **Phase 116 Theme C, wave C7a:** the reload test moved too, to `settings-reload.bridge.test.tsx`
+ * (persist flushed on `pagehide`, the store rehydrated from the same storage, `activeView` read back
+ * from `sessionStorage`). Three remain: the outer rail's bottom-only entry, and the two nav lock/pin
+ * tests (`--nav-offset` computed style, real pointer hover).
  */
 
 const settingsFixtures: MockFixtures = {
@@ -67,31 +72,6 @@ test('settings is one bottom entry, not a workspace nav item', async ({ page }) 
   await expect(page.getByRole('link', { name: 'Explorer' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
-});
-
-test('a folded category stays folded across a reload', async ({ page }) => {
-  await openSettings(page);
-  const nav = page.getByRole('navigation', { name: 'Settings pages' });
-
-  await nav.getByRole('button', { name: 'System & Maintenance' }).click();
-  await expect(page.locator('#settings-group-system > div')).toHaveAttribute('inert', '');
-
-  await page.reload();
-  // No re-opening step: a reload now restores the view you were on, so
-  // Settings is still the active page. Clicking "Settings" again would also
-  // be ambiguous — with the page open, that name matches both the rail item
-  // and the Location breadcrumb, which is a strict-mode violation.
-  const afterReload = page.getByRole('navigation', { name: 'Settings pages' });
-  await expect(afterReload.getByRole('button', { name: 'System & Maintenance' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
-  await expect(page.locator('#settings-group-system > div')).toHaveAttribute('inert', '');
-  // Only that one — the rest come back open, not all-collapsed.
-  await expect(afterReload.getByRole('button', { name: 'General & UI' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
 });
 
 test('the side-navigation lock lives on the Sidebar page, and locked closed means closed', async ({
