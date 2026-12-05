@@ -336,7 +336,12 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // browser-pane (7 -> browser-pane.events.test.tsx and browser-launcher.test.tsx) and fab-loops
 // (11 -> fab-panel.dispatch.test.tsx and fab-panel.test.tsx). Mod+B's chord, the exit ledger ("history says exited")
 // and the slept run's "stopped" stay e2e.
-export const MAX_DECLARED_E2E = 290;
+//
+// Lowered 290 -> 278 for Phase 116 Theme C wave C7a: companion-panel (8 command-routing and navigation tests ->
+// companion-commands.assembled.test.tsx), settings-pages and nav-shell (one reload test each ->
+// settings-reload and repos-panel-reload bridge tests) and terminal (header glyph, activity across a collapse ->
+// terminal-panel-live.test.tsx). shortcut-rail stays whole: every test reads the stylesheet or the real layout.
+export const MAX_DECLARED_E2E = 278;
 
 // Visual baselines are capped by `visual-budget.mjs` (100 PNGs / 3 MB), not
 // here. Phase 90 Theme L's `e2e/visual/account-switcher.spec.ts` adds four

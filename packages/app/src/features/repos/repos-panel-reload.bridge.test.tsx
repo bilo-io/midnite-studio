@@ -59,7 +59,7 @@ const base: MockFixtures = {
   forge: { cli: { reason: 'ready' }, runs: [], pulls: [] },
 } as MockFixtures;
 
-const heading = (name: string) => screen.queryByRole('heading', { name, exact: true });
+const heading = (name: string) => screen.queryByRole('heading', { name });
 
 afterEach(cleanup);
 
