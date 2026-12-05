@@ -158,7 +158,7 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal }: TerminalPane
   */
   const liveAgentId = useTerminalStore((s) => s.liveAgentId);
   const activeAgent = active
-    ? resolveSessionAgent(active, agents, profiles, resolveSessionAgentId(active, liveAgentId))
+    ? resolveSessionAgent(active, agents, profiles, resolveSessionAgentId(active, liveAgentId) ?? null)
     : undefined;
   /*
     A list of one session names nothing the header does not already say, so
