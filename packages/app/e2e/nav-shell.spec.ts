@@ -14,6 +14,11 @@ import { clickRailLink, installMockBridge, type MockFixtures } from '../test-sup
  * takes the right sections away and leaves Worktrees, and that switching views
  * does not quietly drop the checkout you were looking at.
  *
+ * Phase 116 Theme C, wave C7a: the reload test moved to `src/features/repos/repos-panel-reload.bridge.test.tsx`
+ * (flush on `pagehide`, rehydrate from the same storage, `activeView` back from `sessionStorage`). **2 stay**:
+ * the redirect out of a vanished Actions view (app.tsx's effect over the assembled shell) and the overflow
+ * row height (`getBoundingClientRect`).
+ *
  * Phase 116 Theme C, wave C4: "the rail carries all twenty-four views", "each view is reachable" and
  * "Actions and Reviews are absent for a repository gh could never answer for" moved to
  * `src/app-nav.test.ts` (the rail table and path round trip) and
@@ -113,35 +118,6 @@ const rail = (page: Page, name: string) => page.getByRole('link', { name, exact:
 
 /** See `clickRailLink` in `mock-bridge.ts` for why a plain `.click()` races the rail's own hover-expand. */
 const clickRail = clickRailLink;
-
-/**
- * Scoped to the repositories sidebar, because the view panes reuse these words.
- *
- * The Actions view's own heading is the literal string "Actions", so an
- * unscoped `heading` locator matches both it and the sidebar section — and the
- * assertion that matters here is always about the sidebar.
- */
-const panel = (page: Page) => page.getByRole('complementary', { name: 'Repositories' });
-const heading = (page: Page, name: string) =>
-  panel(page).getByRole('heading', { name, exact: true });
-
-test('the shape the user arranged the sidebar into survives a reload', async ({ page }) => {
-  // The escape-hatch behaviour itself (revealing every section, and staying
-  // per-view rather than also unfiltering Changes) moved to
-  // `repos-panel.bridge.test.tsx`. What only a real reload can prove is that
-  // the override persists — `useUiStore`'s own `persist` middleware
-  // rehydrating from `localStorage` on a fresh page load.
-  await open(page);
-  await clickRail(page, 'Actions');
-  await expect(heading(page, 'Local')).toHaveCount(0);
-
-  await page.getByRole('button', { name: 'Show all sections' }).click();
-  await expect(heading(page, 'Local')).toBeVisible();
-
-  await page.reload();
-  await expect(heading(page, 'Worktrees')).toBeVisible();
-  await expect(heading(page, 'Local')).toBeVisible();
-});
 
 test('standing in Actions when it disappears lands you on the graph', async ({ page }) => {
   await open(page);

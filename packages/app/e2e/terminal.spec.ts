@@ -15,6 +15,14 @@ import { settle } from './shots-helper';
  * browser genuinely cannot reach is noted at the bottom of the phase doc rather
  * than faked here: a real relaunch, and `ps` proving no shell outlived it.
  *
+ * Phase 116 Theme C, wave C7a: "the header's glyph follows what is running" and "activity survives the panel being collapsed" moved to
+ * `src/features/terminal/terminal-panel-live.test.tsx` (the real panel with the pane stubbed; the probe and detector land as store
+ * writes, and the chord goes through the keybinding dispatcher). Everything else stays: it needs the xterm pane, a pty create or
+ * kill, real layout or computed stylesheet CSS (including the session-list dock side, which is `flex-row-reverse` plus geometry).
+ * "an agent session keeps its mark until the probe contradicts it" stays because it looks like it fails against the app today (worth a separate look):
+ * `resolveSessionAgentId` returns `undefined` for a probed-`null` session and `resolveSessionAgent`'s default parameter then
+ * falls back to `session.agentId`, so the row keeps Claude's mark.
+ *
  * Phase 116 Theme C, wave C5a: twelve more moved to `src/features/terminal/terminal-session-probe.test.tsx` (the `+` menu roster,
  * the process probe and activity glyphs reaching the session list, sleep, the header's path text).
  *
@@ -269,28 +277,6 @@ test.describe('terminal panel', () => {
     await expect
       .poll(() => glyph.evaluate((node) => getComputedStyle(node).opacity))
       .toBe('1');
-  });
-
-  /**
-   * The header's half of the same fact: with Theme D's path beside it, the left
-   * of that strip names the current repository and the current agent rather than
-   * whichever menu item opened the session.
-   */
-  test('the header\u2019s glyph follows what is running, not what was opened', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(1);
-
-    const glyph = page.locator('[data-terminal-header] svg').first();
-    const colourOf = () => glyph.evaluate((node) => getComputedStyle(node).color);
-
-    await emitAgentChanged(page, 'claude');
-    await expect.poll(colourOf).toBe('rgb(217, 119, 87)');
-
-    // Quit it, and the terminal glyph comes back — an explicit `null` is an
-    // answer, and it is allowed to take a mark away.
-    await emitAgentChanged(page, null);
-    await expect.poll(colourOf).not.toBe('rgb(217, 119, 87)');
   });
 
   /**
@@ -819,30 +805,6 @@ test.describe('terminal panel', () => {
    * only thing still looking. This fails today for the mount-boundary
    * reason the theme names, if the guess were still computed in the view.
    */
-  test('activity survives the panel being collapsed', async ({ page }) => {
-    await open(page);
-    await toggleTerminal(page);
-    // The session list — and so the row's `[data-activity]` hook — renders
-    // only past one session.
-    await page.getByRole('button', { name: 'New terminal or agent' }).click();
-    await page.getByRole('menuitem', { name: 'New Terminal', exact: true }).click();
-    await expect(rows(page)).toHaveCount(2);
-    await expect.poll(async () => (await ptyCalls(page)).creates.length).toBe(2);
-    await emitAgentChanged(page, 'claude');
-    await emitActivity(page, 'thinking');
-    await expect(page.getByTestId('titlebar-agent-count')).toHaveText('1 agent');
-
-    await page.getByRole('button', { name: 'Hide terminal' }).click();
-    await expect(page.getByRole('button', { name: 'New terminal or agent' })).toHaveCount(0);
-    await expect(page.getByTestId('titlebar-agent-count')).toHaveText('1 agent');
-
-    await toggleTerminal(page);
-    await expect(rows(page).first().locator('[data-activity]')).toHaveAttribute(
-      'data-activity',
-      'thinking',
-    );
-  });
-
   /**
    * The session list's own width, independent of the terminal pane beside it —
    * previously a fixed `w-44`, now a drag like every other split in the app.

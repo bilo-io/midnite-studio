@@ -53,6 +53,11 @@ async function narrowUntilDensity(
  * `clientWidth` narrowing jsdom cannot produce, and "the palette and
  * Go-to-File live only on the rail" asserts an ABSENCE in the title bar — a
  * different component, so the check is inherently cross-component.
+ *
+ * **Phase 116 Theme C, wave C7a audited the six that remain and moved none.** A name is shown or hidden by the stylesheet's
+ * `[data-density] .status-toggle[data-named='false'] .status-label` rule and by `:hover`, so `toBeVisible`/`toBeHidden` read real CSS;
+ * the density tests measure real widths; and the absence from the title bar needs the whole `App` header, which no jsdom
+ * harness mounts.
  */
 const left = (page: Page) => page.getByTestId('status-bar-left');
 
