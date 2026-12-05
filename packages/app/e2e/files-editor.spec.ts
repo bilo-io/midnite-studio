@@ -114,7 +114,7 @@ test('a Markdown editor requests no TypeScript worker, a TypeScript one does (Ph
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(page.locator('.monaco-editor .view-lines')).toContainText('# Notes');
   // Monaco is up and has had every chance to ask for a worker.
-  await page.waitForTimeout(1500); // allow-timeout: absence assertion, nothing to await
+  await page.waitForTimeout(1500); // allow-timeout: negative assertion — no ts.worker request may appear in the 1.5s after Monaco has rendered a Markdown model; there is no event for 'would have asked')
   expect(requestUrls.filter((url) => /ts\.worker/i.test(url))).toEqual([]);
 
   await page.getByRole('treeitem', { name: /^a\.ts$/ }).click();

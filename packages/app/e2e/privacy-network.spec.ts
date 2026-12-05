@@ -25,7 +25,7 @@ test.describe('privacy network defaults', () => {
     await page.goto('/');
 
     await expect(page.getByTestId('finance-segment')).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(1500); // allow-timeout: proves a negative (nothing may happen in this window)
+    await page.waitForTimeout(1500); // allow-timeout: negative assertion — no outbound request may start in the 1.5s after the app is idle; a request has no event for 'was never made'
 
     expect(external.filter((url) => url.includes('ipwho.is'))).toHaveLength(0);
     expect(external.filter((url) => url.includes('twelvedata.com'))).toHaveLength(0);
@@ -64,7 +64,7 @@ test.describe('privacy network defaults', () => {
     await installMockBridge(page, { ...fixtures });
     await page.goto('/');
     await expect(page.getByTestId('finance-segment')).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(30_000); // allow-timeout: proves a negative (nothing may leave in this window)
+    await page.waitForTimeout(30_000); // allow-timeout: negative assertion — nothing may leave the machine in a 30s window long enough for the app's periodic pollers to fire if the master switch failed to stop them
     expect(external).toEqual([]);
   });
 

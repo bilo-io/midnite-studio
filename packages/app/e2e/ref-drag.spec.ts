@@ -154,7 +154,7 @@ async function dragOnto(page: Page, from: Locator, to: Locator): Promise<void> {
     capture phase before React's delegated listener sees it — the menu item then
     looks completely dead, with no error and nothing in the DOM to explain it.
   */
-  await page.waitForTimeout(80); // allow-timeout: dnd-kit swallows the click trailing a drag for 50ms
+  await page.waitForTimeout(80); // allow-timeout: dnd-kit's PointerSensor removes its click-swallowing capture listener from a 50ms setTimeout in its own teardown; there is no DOM or event signal for it, so this is a fixed margin past that timer
 }
 
 type OpCall = { op: string; args: Record<string, unknown> };

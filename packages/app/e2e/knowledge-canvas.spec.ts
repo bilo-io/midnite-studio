@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
 import { clickRailLink, installMockBridge, type MockFixtures } from '../test-support/mock-bridge';
+import { pixelsSettledAfter } from './conditions';
 
 /**
  * Phase 89 Theme B's expand-from-a-core intro (`knowledge-intro.ts`) moves
@@ -178,8 +179,9 @@ test('typing a symbol into search flies the camera to it, centring it under a fi
   // substring match, vitest-covered on its own; what jsdom cannot cover is
   // whether the resulting camera fly (`use-sigma-graph.ts`'s `camera.animate`,
   // 400ms) actually lands on it well enough for a real click to hit it.
-  await page.getByRole('textbox', { name: 'Search knowledge graph nodes' }).fill('Tick');
-  await page.waitForTimeout(700); // allow-timeout: sigma camera fly (400ms) has no DOM signal
+  await pixelsSettledAfter(page.getByTestId('knowledge-canvas'), () =>
+    page.getByRole('textbox', { name: 'Search knowledge graph nodes' }).fill('Tick'),
+  );
 
   await page.mouse.click(center.x, center.y);
   await expect(nodePanel(page)).toBeVisible();
@@ -225,9 +227,10 @@ test('picking a member in the community tree flies the camera to it, so the cent
   // `east` (`useNowTick`) sits 100 units right of `hub`; the pick selects it
   // (its file opens) AND flies the camera — `use-sigma-graph.ts`'s effect (3),
   // 400ms — which only a real canvas can show landed.
-  await page.getByRole('button', { name: 'useNowTick', exact: true }).click();
+  await pixelsSettledAfter(page.getByTestId('knowledge-canvas'), () =>
+    page.getByRole('button', { name: 'useNowTick', exact: true }).click(),
+  );
   await expect(page.getByText('src/east.ts')).toBeVisible();
-  await page.waitForTimeout(700); // allow-timeout: sigma camera fly (400ms) has no DOM signal
 
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(nodePanel(page)).toBeHidden();

@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixtures } from '../test-support/fixtures';
 import { installMockBridge, type MockFixtures } from '../test-support/mock-bridge';
 import { settle } from './shots-helper';
+import { animationsSettled, nextFrames, resizeViewport } from './conditions';
 
 /**
  * Phase 15's verification pass, as far as a browser can take it.
@@ -358,8 +359,7 @@ test.describe('terminal panel', () => {
     await toggleTerminal(page);
     // Narrow, so the tail alone is wider than the room left by the buttons —
     // at a full-width window it fits and nothing is proven.
-    await page.setViewportSize({ width: 460, height: 800 });
-    await page.waitForTimeout(300); // allow-timeout: reflow after setViewportSize
+    await resizeViewport(page, { width: 460, height: 800 });
 
     const header = page.locator('[data-terminal-header]');
     const box = (await header.boundingBox())!;
@@ -435,7 +435,7 @@ test.describe('terminal panel', () => {
     await emitOsc7(page, 'file://build-server/var/www');
     await emitOsc7(page, 'file:///Users/x/%');
     await emitOsc7(page, 'not-a-uri');
-    await page.waitForTimeout(200); // allow-timeout: proves a negative (nothing may happen in this window): malformed OSC 7 must be ignored
+    await page.waitForTimeout(200); // allow-timeout: negative assertion — the header path must NOT change in the 200ms after three malformed OSC 7 sequences; a valid sentinel would itself move the path, so no event can stand in for 'ignored'
 
     await expect(path).toHaveText('~/midnite-studio');
   });
@@ -521,10 +521,9 @@ test.describe('terminal panel', () => {
       width: viewport?.width ?? 1280,
       height: (viewport?.height ?? 800) + grownBy,
     });
-    // Well inside one `motionMs()` tween (200ms): a genuinely instant apply
-    // reaches (most of) the new height by here; an eased one is still only a
-    // fraction of the way through it.
-    await page.waitForTimeout(60); // allow-timeout: proves the height change is eased, not instant
+    // Two frames after the resize: a genuinely instant apply reaches (most of) the new
+    // height by here; an eased one (a 200ms `motionMs()` tween) is still a fraction of the way.
+    await nextFrames(page, 2);
 
     const after = (await frame.boundingBox())!.height;
     // Some slack for the stack's own layout (title bar, footer) not growing
@@ -859,7 +858,7 @@ test.describe('terminal panel', () => {
     await open(page, { terminalSessions: RESTORED });
     await toggleTerminal(page);
     await expect(rows(page)).toHaveCount(3);
-    await page.waitForTimeout(250); // allow-timeout: rAF/CSS tween with no DOM completion signal
+    await animationsSettled(page);
 
     /*
       One entry per row, not one per span: a row carries two labels since
@@ -888,7 +887,8 @@ test.describe('terminal panel', () => {
     // Past the 6px constraint, then down in steps so dnd-kit sees movement.
     await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2 + 10);
     await page.mouse.move(first.x + first.width / 2, third.y + third.height - 2, { steps: 15 });
-    await page.waitForTimeout(100); // allow-timeout: mid-drag pause so the drag sensor engages
+    // The dragged row carries `opacity-80` only once dnd-kit's sensor has engaged the drag.
+    await expect(page.locator('[data-session-row]').first()).toHaveClass(/opacity-80/);
     await page.mouse.up();
 
     expect(await titles()).toEqual([

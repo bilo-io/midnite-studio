@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixtures } from '../test-support/fixtures';
 import { installMockBridge, type MockFixtures } from '../test-support/mock-bridge';
 import { settle } from './shots-helper';
+import { animationsSettled } from './conditions';
 
 /**
  * The FAB loop console (Phase 35).
@@ -177,7 +178,7 @@ test.describe('FAB loop console', () => {
     // [0, 360] — the arc's start lives in `from`, never in a stop.
     await page.getByRole('button', { name: 'Medic', exact: true }).click();
     await expect(halo).toHaveAttribute('data-fab-tab', 'medic');
-    await page.waitForTimeout(600); // allow-timeout: the 0.5s arc sweep; rAF/CSS tween with no DOM completion signal — the 0.5s arc sweep
+    await animationsSettled(page);
     const masks = await page.evaluate(() => ({
       halo: getComputedStyle(document.querySelector('[data-testid="fab-loop-halo"]')!).maskImage,
       ring: getComputedStyle(document.querySelector('[aria-label="Close quick access panel"]')!)

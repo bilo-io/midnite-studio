@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { MockFixtures } from '../test-support/mock-bridge';
 import { clickRailLink, fixtures, installMockBridge, waitForFonts } from './shots-helper';
+import { animationsSettled } from './conditions';
 
 /**
  * Phase 84 Theme K.8: under reduced motion, a cascading list's first frame
@@ -102,15 +103,14 @@ test('the Actions run list is pixel-identical immediately and after settling, un
 
   const runList = page.getByRole('list', { name: 'Workflow runs' });
   await expect(runList).toBeVisible();
-  // One short settle for the mocked bridge's own async data to land — this
-  // test is about animation, not about the data arriving, and those two are
-  // independent races under a mocked bridge.
-  await page.waitForTimeout(300); // allow-timeout: mocked bridge data lands on an independent race
+  // This test is about animation, not about the data arriving: wait for the mocked
+  // bridge's rows to be in the list before taking the first frame.
+  await expect(runList.getByRole('listitem').first()).toBeVisible();
 
   const immediate = await runList.screenshot();
   // Comfortably past a full cascade's settle window (K.7's ~400ms budget)
   // even before accounting for reduced motion turning it off outright.
-  await page.waitForTimeout(800); // allow-timeout: past a full cascade window; proving reduced motion adds none
+  await page.waitForTimeout(800); // allow-timeout: negative assertion — the frame must NOT change across a full cascade window (~400ms budget plus margin)
   const settled = await runList.screenshot();
 
   expect(immediate.equals(settled)).toBe(true);
@@ -136,7 +136,7 @@ test('the same list visibly settles under full motion — the cascade this prove
   // Captured as early as possible, mid-cascade — the whole set arms on
   // reveal (K.1) and stays mid-flight for `(steps + 1) * stepMs + 250ms`.
   const midCascade = await runList.screenshot();
-  await page.waitForTimeout(800); // allow-timeout: past the cascade settle window — past the settle window for this list's row count.
+  await animationsSettled(page);
   const settled = await runList.screenshot();
 
   expect(midCascade.equals(settled)).toBe(false);
