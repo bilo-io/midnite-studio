@@ -47,11 +47,11 @@ async function openMenu(name: string) {
 
 async function openMidnite(group = 'Tasks') {
   await openMenu(`Run a midnite skill on ${REPO}`);
-  fireEvent.mouseEnter(screen.getByRole('menuitem', { name: group, exact: true }).parentElement!);
+  fireEvent.mouseEnter(screen.getByRole('menuitem', { name: group }).parentElement!);
   await waitFor(() => expect(screen.getAllByRole('menu')).toHaveLength(2));
 }
 
-const buildTask = () => screen.getByRole('menuitem', { name: 'Build Task', exact: true });
+const buildTask = () => screen.getByRole('menuitem', { name: 'Build Task' });
 
 describe('the entries type a skill into a session', () => {
   it('an entry opens a Claude session with its skill typed, not run', async () => {
@@ -86,7 +86,7 @@ describe('the entries type a skill into a session', () => {
 
   it('switching the primary agent in Settings changes which binary and prefix the menu types', async () => {
     renderView(<AgentPage />, { fixtures });
-    fireEvent.click(await screen.findByRole('button', { name: 'Codex', exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Codex' }));
     expect(useUiStore.getState().primaryAgent).toBe('codex');
     cleanup();
 
@@ -154,7 +154,7 @@ describe('Setup and Update', () => {
     };
     renderView(<RepoLifecycleMenu {...PROPS} />, { fixtures: data });
     await openMenu(`Set up, install, build, test or launch ${REPO}`);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Set up this repo', exact: true }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Set up this repo' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Set up this repo' });
     expect(await within(dialog).findByText('.claude/skills/midnite-build/SKILL.md')).toBeTruthy();
@@ -171,7 +171,7 @@ describe('Setup and Update', () => {
     await openMenu(`Set up, install, build, test or launch ${REPO}`);
 
     // The default fixture has no `install-local.mjs`, so the checkout probe reads "not this checkout".
-    const update = screen.getByRole('menuitem', { name: 'Update Midnite Studio', exact: true });
+    const update = screen.getByRole('menuitem', { name: 'Update Midnite Studio' });
     expect((update as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(update);
 
@@ -194,7 +194,7 @@ describe('Setup and Update', () => {
     await flush();
     await openMenu(`Set up, install, build, test or launch ${REPO}`);
 
-    const update = screen.getByRole('menuitem', { name: 'Update Midnite Studio', exact: true });
+    const update = screen.getByRole('menuitem', { name: 'Update Midnite Studio' });
     expect((update as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(update);
 

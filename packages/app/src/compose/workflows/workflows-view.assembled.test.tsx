@@ -87,7 +87,7 @@ describe('Workflows view, assembled', () => {
     await select(container);
     const url = await screen.findByLabelText('URL');
 
-    const run = screen.getByRole('button', { name: 'Run', exact: true });
+    const run = screen.getByRole('button', { name: 'Run' });
     expect((run as HTMLButtonElement).disabled).toBe(true);
     expect(run.getAttribute('title')).toMatch(/has no URL/);
 
@@ -107,7 +107,7 @@ describe('Workflows view, assembled', () => {
       const { workflows } = await bridge.workflow.list();
       expect(workflows[0]?.nodes[0]?.config.url).toBe('https://example.com');
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Run', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Run history' }));
     fireEvent.click(await screen.findByText('Completed'));
