@@ -19,6 +19,10 @@ import { installMockBridge, type MockFixtures } from '../test-support/mock-bridg
  * "focus is somewhere sensible" — `toBeFocused()` on the exact element the user
  * left, because every bug this phase fixed still leaves focus *somewhere*.
  *
+ * **Phase 116 Theme C, wave C7b: stash dialog, context menu and author filter moved** to
+ * `graph/focus-return.bridge.test.tsx`. The browser launcher stays: its toggle is the status bar's and
+ * `App` mounts the launcher, which no jsdom harness does.
+ *
  * `toBeFocused()`, not `toHaveFocus()`: the former is Playwright's and the
  * latter is jest-dom's, and this is a Playwright suite.
  */
@@ -52,90 +56,3 @@ test('the browser launcher hands focus back to the toggle that raised it', async
   await expect(toggle).toBeFocused();
 });
 
-/**
- * A second of the eight, through a different shell: `stash-push-dialog.tsx` is
- * `ConfirmDialog`'s skeleton copied byte for byte, which is exactly why the
- * defect propagated and exactly why one hook fixes all of them.
- */
-test('the stash dialog hands focus back to the heading action', async ({ page }) => {
-  await installMockBridge(page, {
-    ...base,
-    statusEntries: [
-      {
-        path: 'src/a.ts',
-        origPath: null,
-        staged: 'unmodified',
-        unstaged: 'modified',
-        conflicted: false,
-        similarity: null,
-      },
-    ],
-  });
-  await page.goto('/');
-
-  // The stash action lives in the graph's working-copy panel.
-  await page.getByRole('button', { name: /^1 uncommitted change\b/ }).click();
-  await expect(page.getByRole('region', { name: 'Working copy changes' })).toBeVisible();
-
-  const action = page.getByTestId('working-tree-inline-panel').getByRole('button', { name: 'Stash changes' });
-  await action.click();
-  await expect(page.getByRole('dialog', { name: 'Stash changes' })).toBeVisible();
-
-  await page.keyboard.press('Escape');
-
-  await expect(page.getByRole('dialog', { name: 'Stash changes' })).toHaveCount(0);
-  await expect(action).toBeFocused();
-});
-
-/**
- * Theme C: an open context menu is operable from the keyboard, and closing it
- * puts the user back on the row they right-clicked.
- *
- * The menu is portalled to the end of `<body>`, so before this phase reaching
- * its first item by keyboard meant tabbing through the entire rest of the
- * document — and the menu declared `role="menu"` the whole time.
- */
-test('a context menu takes focus on open and returns the row on Escape', async ({ page }) => {
-  await openApp(page);
-
-  const row = page.locator('[role="row"]').filter({ hasText: 'feat(phase-11)' }).first();
-  await row.click();
-  await row.click({ button: 'right' });
-
-  const menu = page.getByRole('menu').filter({ has: page.getByText('Create branch here…') });
-  await expect(menu).toBeVisible();
-
-  // Focus is inside the menu, on a row rather than on the container: the
-  // container only holds it when a menu has no selectable row at all.
-  expect(await menu.evaluate((el) => el.contains(document.activeElement))).toBe(true);
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).toBe('menuitem');
-
-  // Arrow keys move within the menu — the half of the ARIA menu contract that
-  // was advertised and unimplemented.
-  const firstLabel = await page.evaluate(() => document.activeElement?.textContent);
-  await page.keyboard.press('ArrowDown');
-  expect(await page.evaluate(() => document.activeElement?.textContent)).not.toBe(firstLabel);
-
-  await page.keyboard.press('Escape');
-
-  await expect(menu).toHaveCount(0);
-  await expect(row).toBeFocused();
-});
-
-/**
- * Theme D: `multi-select-menu.tsx` autofocused its search box and then had
- * nothing to say about focus ever again — Tab walked out into the toolbar
- * behind it, and dismissing it left focus on the removed input.
- */
-test('the author filter hands focus back to its trigger', async ({ page }) => {
-  await openApp(page);
-
-  const trigger = page.getByRole('button', { name: /All authors/ });
-  await trigger.click();
-  await expect(page.getByRole('listbox')).toBeVisible();
-
-  await page.keyboard.press('Escape');
-
-  await expect(page.getByRole('listbox')).toHaveCount(0);
-  await expect(trigger).toBeFocused();
-});
