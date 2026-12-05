@@ -3,6 +3,7 @@ import { Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, Respon
 import type { FleetProjectionResult } from './fleet-model';
 import { formatCompactMoney, formatMoney } from './format-money';
 import { useMoney } from './money-context';
+import { paybackLabelPosition } from './payback-label';
 
 /** Stacked monthly costs, monthly revenue and cumulative cash. Animation is off: a slider drag must not replay it. */
 export default function FleetChart({ result, horizon }: { result: FleetProjectionResult; horizon: number }) {
@@ -23,7 +24,7 @@ export default function FleetChart({ result, horizon }: { result: FleetProjectio
           <Area isAnimationActive={false} type="monotone" yAxisId="monthly" dataKey="revenue" name="Revenue" stroke="#ec4899" fill="#ec4899" fillOpacity={0.15} />
           <Line isAnimationActive={false} type="monotone" yAxisId="cumulative" dataKey="cumulative" name="Cumulative cash" stroke="hsl(var(--foreground))" strokeWidth={2} dot={false} />
           <ReferenceLine yAxisId="cumulative" y={0} stroke="hsl(var(--muted-foreground))" />
-          {paybackMonths !== null ? <ReferenceLine yAxisId="cumulative" x={paybackMonths - 1} stroke="#ec4899" strokeDasharray="4 2" label={{ value: 'Payback', fontSize: 11, fill: 'hsl(var(--foreground))' }} /> : null}
+          {paybackMonths !== null ? <ReferenceLine yAxisId="cumulative" x={paybackMonths - 1} stroke="#ec4899" strokeDasharray="4 2" label={{ value: 'Payback', position: paybackLabelPosition(paybackMonths - 1, horizon), fontSize: 11, fill: 'hsl(var(--foreground))' }} /> : null}
         </ComposedChart>
       </ResponsiveContainer>
     </div>
