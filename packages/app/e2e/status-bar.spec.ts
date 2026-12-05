@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
 import { installMockBridge } from '../test-support/mock-bridge';
-import { animationsSettled, nextFrames } from './conditions';
+import { animationsSettled, resizeViewport } from './conditions';
 
 /**
  * Narrows the window from `from` down toward `to` in `step`-px strides,
@@ -23,8 +23,7 @@ async function narrowUntilDensity(
   { from, to = 320, step = 20 }: { from: number; to?: number; step?: number },
 ): Promise<number> {
   for (let width = from; width >= to; width -= step) {
-    await page.setViewportSize({ width, height: 800 });
-    await nextFrames(page, 2);
+    await resizeViewport(page, { width, height: 800 });
     if ((await bar.getAttribute('data-density')) === target) return width;
   }
   throw new Error(`bar never reached density="${target}" narrowing ${from}px → ${to}px`);

@@ -41,7 +41,10 @@ const PANELS = [
 test.beforeEach(async ({ page }) => {
   await installMockBridge(page, fixtures);
   await page.goto('/');
-  await page.getByRole('button', { name: 'midnite-studio', exact: true }).click();
+  await page
+    .getByRole('complementary', { name: 'Repositories' })
+    .getByRole('button', { name: 'midnite-studio', exact: true })
+    .click();
   await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
 });
 
