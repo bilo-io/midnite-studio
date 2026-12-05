@@ -95,7 +95,8 @@ test('the repositories toggle is the Git mark in brand orange, named "Git Repos"
   await installMockBridge(page, { ...fixtures });
   await page.goto('/');
   const toggle = page.getByTestId('repos-toggle');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // First paint can outlast the 5 s default under load; the rest keep it.
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
   await expect(toggle.locator('.status-label')).toHaveText('Git Repos');
   await expect(toggle.locator('.status-label')).toBeVisible();
   await expect(toggle.locator('svg').first()).toHaveCSS('color', 'rgb(240, 80, 50)');

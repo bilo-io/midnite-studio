@@ -56,7 +56,8 @@ const RESTORED: MockFixtures['terminalSessions'] = [
 async function open(page: Page, over: Partial<MockFixtures> = {}): Promise<void> {
   await installMockBridge(page, { ...fixtures, ...over } as MockFixtures);
   await page.goto('/');
-  await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
+  // First paint can outlast the 5 s default under load: the graph is still on "Reading history…".
+  await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible({ timeout: 30_000 });
 }
 
 /** `Ctrl+\`` on every platform — macOS reserves Cmd+\` for window cycling. */
@@ -861,41 +862,29 @@ test.describe('terminal panel', () => {
     await animationsSettled(page);
 
     /*
-      One entry per row, not one per span: a row carries two labels since
-      Phase 19 (the repo, then the session), and a flat list of every span
-      reads as six unattributed strings that no reordering assertion can use.
+      Since #1272 the list is grouped by repo: a repo header, then that repo's sessions as indented rows
+      carrying only the session's own name. The fixture therefore reads as the midnite-studio group
+      (Terminal, Claude) followed by the other-repo group (Terminal), and a row drags within its group.
     */
     const titles = () =>
       page.locator('[data-session-row]').evaluateAll((list) =>
-        list.map((row) =>
-          Array.from(row.querySelectorAll('span.truncate'), (span) =>
-            span.textContent?.trim() ?? '',
-          ).join(' · '),
-        ),
+        list.map((row) => row.querySelector('[data-session-name]')?.textContent?.trim() ?? ''),
       );
-    expect(await titles()).toEqual([
-      'midnite-studio · Terminal',
-      'other-repo · Terminal',
-      'midnite-studio · Claude',
-    ]);
+    expect(await titles()).toEqual(['Terminal', 'Claude', 'Terminal']);
 
     const first = (await page.locator('[data-session-row]').first().boundingBox())!;
-    const third = (await page.locator('[data-session-row]').nth(2).boundingBox())!;
+    const second = (await page.locator('[data-session-row]').nth(1).boundingBox())!;
 
     await page.locator('[data-session-row]').first().hover();
     await page.mouse.down();
     // Past the 6px constraint, then down in steps so dnd-kit sees movement.
-    await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2 + 10);
-    await page.mouse.move(first.x + first.width / 2, third.y + third.height - 2, { steps: 15 });
+    await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2 + 4);
+    await page.mouse.move(first.x + first.width / 2, second.y + second.height - 2, { steps: 15 });
     // The dragged row carries `opacity-80` only once dnd-kit's sensor has engaged the drag.
     await expect(page.locator('[data-session-row]').first()).toHaveClass(/opacity-80/);
     await page.mouse.up();
 
-    expect(await titles()).toEqual([
-      'other-repo · Terminal',
-      'midnite-studio · Claude',
-      'midnite-studio · Terminal',
-    ]);
+    await expect.poll(titles).toEqual(['Claude', 'Terminal', 'Terminal']);
   });
 
   /**

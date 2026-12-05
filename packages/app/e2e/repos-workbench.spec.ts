@@ -153,6 +153,11 @@ async function open(page: Page, data: MockFixtures = base): Promise<void> {
 
 /** "View all changes" on the dirty worktree: the graph, on that checkout, with its working-copy panel open. */
 async function viewFeatureChanges(page: Page): Promise<void> {
+  // Worktrees is one of the sections folded by default (DEFAULT_COLLAPSED_REPO_SECTIONS), and a folded
+  // section's rows sit under its siblings; open it first, as a user would.
+  const worktrees = page.getByRole('button', { name: /^Worktrees/ }).first();
+  if ((await worktrees.getAttribute('aria-expanded')) === 'false') await worktrees.click();
+  await expect(worktrees).toHaveAttribute('aria-expanded', 'true');
   await page
     .getByRole('button', { name: 'View all changes in worktree feature/x' })
     .first()

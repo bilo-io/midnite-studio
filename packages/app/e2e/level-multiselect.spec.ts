@@ -36,7 +36,9 @@ const data: MockFixtures = {
 };
 
 test('marquee-select two coins, drag one, and Save writes both moved', async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  // Wide enough that the canvas beside the outliner, inspector and chat panels is not a 150 px sliver with the
+  // minimap overlaid on the map; "Save as prefab…" (two coins selected) also needs the exact name below.
+  await page.setViewportSize({ width: 2400, height: 1000 });
   await installMockBridge(page, data);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible({ timeout: 30_000 });
@@ -68,7 +70,7 @@ test('marquee-select two coins, drag one, and Save writes both moved', async ({ 
 
   await drag(at(8, 8), at(150, 90)); // encloses both coins, not the spawn
   await drag(at(48, 48), at(176, 48)); // a Select-tool drag on a selected coin moves the group
-  const save = page.getByRole('button', { name: 'Save' });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
   await expect(save).toBeEnabled();
   await save.click();
 

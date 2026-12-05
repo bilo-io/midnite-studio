@@ -38,15 +38,17 @@ test('Finance cards resize from a corner, the size persists, and Insights fills 
   const after = (await tile.boundingBox())!;
   expect(after.height).toBeGreaterThan(before.height + 60);
 
-  // The new footprint is what the persisted board holds for that card.
-  const saved = await page.evaluate(() => {
-    const raw = JSON.parse(localStorage.getItem('midnite-studio.dashboard') ?? '{}') as {
-      state?: { boards?: Record<string, { layout: { i: string; w: number; h: number }[] }> };
-    };
-    return raw.state?.boards?.['dash:finance']?.layout.find((item) => item.i === 'fin-assets');
-  });
-  expect(saved).toMatchObject({ i: 'fin-assets' });
-  expect(saved?.w).toBeGreaterThan(4);
+  // The new footprint is what the persisted board holds for that card. The dashboard store writes
+  // through `debouncedStorage` (one trailing write per 250 ms burst, Phase 77 C), so poll for it.
+  const savedItem = () =>
+    page.evaluate(() => {
+      const raw = JSON.parse(localStorage.getItem('midnite-studio.dashboard') ?? '{}') as {
+        state?: { boards?: Record<string, { layout: { i: string; w: number; h: number }[] }> };
+      };
+      return raw.state?.boards?.['dash:finance']?.layout.find((item) => item.i === 'fin-assets');
+    });
+  await expect.poll(async () => (await savedItem())?.w ?? 0).toBeGreaterThan(4);
+  expect(await savedItem()).toMatchObject({ i: 'fin-assets' });
 
   // --- the Insights button ------------------------------------------------------
   const insights = page.getByRole('button', { name: 'Insights' });
