@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { decodePng, pixelAt, type Raster } from './png-pixels';
 import { installShotsBridge } from './shots-helper';
+import { animationsSettled, nextFrames } from './conditions';
 
 /**
  * The docked companion panel's three reads, asserted in PIXELS.
@@ -106,7 +107,7 @@ async function setState(page: Page, state: string | null, level = 0): Promise<vo
     },
     { next: state, lvl: level },
   );
-  await page.waitForTimeout(350); // allow-timeout: rAF/CSS tween with no DOM completion signal
+  await animationsSettled(page);
 }
 
 /**
@@ -137,7 +138,7 @@ async function freezeAtPhase(page: Page): Promise<void> {
     el.style.setProperty('--companion-orbit', '200deg');
     el.style.setProperty('--companion-glow', '24px');
   });
-  await page.waitForTimeout(120); // allow-timeout: rAF/CSS tween with no DOM completion signal
+  await nextFrames(page, 2);
 }
 
 /** Mean luminance of the one-pixel ring `depth` inside the raster's edge. */
@@ -285,7 +286,8 @@ test('the idle arc and its bloom orbit on one timeline', async ({ page }) => {
   expect(first.host, 'the host ring should carry a resolved orbit angle').not.toBe('');
   expect(first.band, 'the bloom should carry the same angle, not its initial 0deg').toBe(first.host);
 
-  await page.waitForTimeout(600); // allow-timeout: lets the orbit angle advance before re-reading it
+  // The orbit is an infinite animation: poll until the angle has moved off its first reading.
+  await expect.poll(async () => (await read()).host).not.toBe(first.host);
   const second = await read();
   expect(second.band).toBe(second.host);
   expect(second.host, 'the orbit should have advanced').not.toBe(first.host);

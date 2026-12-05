@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
 import { installMockBridge, type MockFixtures } from '../test-support/mock-bridge';
+import { animationsSettled } from './conditions';
 
 /**
  * The git graph's expand-in-place panels, where only a real browser can answer.
@@ -168,7 +169,7 @@ test('the panel animates open and shut, the rows below follow it, and the lanes 
 test('a row scrolled far away and back keeps its panel, settled, at the same geometry', async ({ page }) => {
   await openGraph(page);
   await row(page, 3).click();
-  await page.waitForTimeout(400); // allow-timeout: rAF/CSS tween with no DOM completion signal
+  await animationsSettled(page);
   const settled = (await expander(page).boundingBox())!.height;
 
   const grid = page.getByRole('grid');

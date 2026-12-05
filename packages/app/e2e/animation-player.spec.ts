@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixtures } from '../test-support/fixtures';
 import { clickRailLink, type MockFixtures } from '../test-support/mock-bridge';
 import { installMockBridge } from './shots-helper';
+import { pixelsStable } from './conditions';
 
 /**
  * Playwright: the Animations timeline player in Studio's real Media shell (Phase 125 Theme D).
@@ -110,8 +111,7 @@ test('scrubs, steps and drags the range on the real ruler, with a WebGL preview 
 
   // The WebGL pane redraws with the playhead: the stage looks different after a scrub (a blank or frozen canvas would not).
   const stage = page.getByTestId('clip-canvas');
-  await page.waitForTimeout(300); // allow-timeout: WebGL canvas repaints on the next frames; no DOM signal
-  const before = await stage.screenshot();
+  const before = await pixelsStable(stage);
 
   // A click half way along the ruler lands on half the clip (real layout width -> time).
   const ruler = (await page.getByRole('slider', { name: 'Timeline' }).boundingBox())!;
@@ -119,8 +119,7 @@ test('scrubs, steps and drags the range on the real ruler, with a WebGL preview 
   const mid = (await readout(page).textContent())!;
   expect(Number(/^([\d.]+)s/.exec(mid)![1])).toBeGreaterThan(0.4);
   expect(Number(/^([\d.]+)s/.exec(mid)![1])).toBeLessThan(0.6);
-  await page.waitForTimeout(300); // allow-timeout: WebGL canvas repaints on the next frames; no DOM signal
-  expect((await stage.screenshot()).equals(before)).toBe(false);
+  await expect.poll(async () => (await stage.screenshot()).equals(before)).toBe(false);
 
   // Keys act on the focused player: step, then set the range from the playhead.
   await page.getByRole('region', { name: 'Timeline player' }).focus();

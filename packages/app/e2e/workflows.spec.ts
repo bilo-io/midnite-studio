@@ -170,11 +170,28 @@ test('deselecting every node closes the inspector', async ({ page }) => {
  */
 test('the "Run Graph" palette command runs the currently open workflow', async ({ page }) => {
   await open(page);
+  // Record every save the app sends so the spec can wait on the debounced auto-save landing.
+  await page.evaluate(() => {
+    const bridge = (window as unknown as { midniteStudio: { workflow: { save: (r: unknown) => Promise<unknown> } } })
+      .midniteStudio.workflow;
+    const original = bridge.save.bind(bridge);
+    const saved: unknown[] = [];
+    (window as unknown as { __savedWorkflows: unknown[] }).__savedWorkflows = saved;
+    bridge.save = (request) => {
+      saved.push(request);
+      return original(request);
+    };
+  });
   await createWorkflow(page);
   await addNode(page, 'HTTP');
   await page.locator('[data-node-id]').first().click();
   await page.getByLabel('URL').fill('https://example.com');
-  await page.waitForTimeout(600); // allow-timeout: auto-save debounce; the mock reads the last saved workflow
+  // The mock runs the last SAVED workflow, and saving is debounced: wait until a save carrying the URL landed.
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.stringify((window as unknown as { __savedWorkflows?: unknown[] }).__savedWorkflows ?? [])),
+    )
+    .toContain('https://example.com');
 
   await page.keyboard.press('Meta+k');
   await page.getByRole('combobox', { name: 'Command palette search' }).fill('run graph');

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
 import { installMockBridge } from '../test-support/mock-bridge';
+import { nextFrames } from './conditions';
 
 /**
  * The gradient-glow panels: they have to still be there a second after opening.
@@ -40,7 +41,10 @@ const PANELS = [
 test.beforeEach(async ({ page }) => {
   await installMockBridge(page, fixtures);
   await page.goto('/');
-  await page.getByRole('button', { name: 'midnite-studio', exact: true }).click();
+  await page
+    .getByRole('complementary', { name: 'Repositories' })
+    .getByRole('button', { name: 'midnite-studio', exact: true })
+    .click();
   await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
 });
 
@@ -55,7 +59,7 @@ for (const { trigger, panel } of PANELS) {
 
     // The whole bug lived in the gap between "it mounted" and "it is still
     // here": the dismiss came from a scroll event one frame later.
-    await page.waitForTimeout(1000); // allow-timeout: proves a negative (nothing may happen in this window)
+    await page.waitForTimeout(1000); // allow-timeout: negative assertion — the panel must still be open a full second after it opened (the bug dismissed it one frame later); nothing can be awaited for a dismissal that must not happen
     await expect(target).toBeVisible();
   });
 
@@ -122,7 +126,7 @@ test('scrolling inside a panel does not dismiss it', async ({ page }) => {
     el.scrollTop = 1;
     el.dispatchEvent(new Event('scroll', { bubbles: false }));
   });
-  await page.waitForTimeout(100); // allow-timeout: one frame for the dispatched scroll handler to run
+  await nextFrames(page, 2);
   await expect(target).toBeVisible();
 });
 

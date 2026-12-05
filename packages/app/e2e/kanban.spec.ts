@@ -186,7 +186,7 @@ async function dragOnto(page: Page, from: Locator, to: Locator): Promise<void> {
 
   // dnd-kit swallows the click trailing a drag for 50ms — see `ref-drag.spec.ts`'s
   // own note on `AbstractPointerSensor`'s capture-phase `stopPropagation`.
-  await page.waitForTimeout(80); // allow-timeout: dnd-kit swallows the click trailing a drag for 50ms
+  await page.waitForTimeout(80); // allow-timeout: dnd-kit's PointerSensor removes its click-swallowing capture listener from a 50ms setTimeout in its own teardown; there is no DOM or event signal for it, so this is a fixed margin past that timer
 }
 
 test.describe('kanban board drag (Theme C)', () => {
@@ -331,7 +331,7 @@ test.describe('drag-to-skill (Phase 95 Theme G)', () => {
 
     // Long enough to prove the 5s timer really was cancelled, not merely
     // not-yet-fired.
-    await page.waitForTimeout(5500); // allow-timeout: proves a negative (nothing may happen in this window)
+    await page.waitForTimeout(5500); // allow-timeout: negative assertion — no pty may be created; the window must outlast the 5s auto-launch timer, which has no event for 'was cancelled'
     expect((await ptyCalls(page)).creates).toHaveLength(0);
   });
 

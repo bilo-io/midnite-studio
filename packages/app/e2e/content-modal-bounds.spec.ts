@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
 import { installMockBridge } from '../test-support/mock-bridge';
+import { animationsSettled } from './conditions';
 
 /**
  * Content-area modals centre in the main view, clear of the terminal dock.
@@ -21,7 +22,7 @@ async function open(page: Page): Promise<void> {
   await page.keyboard.press('Control+`');
   await expect(page.locator('[data-terminal-frame]')).toBeVisible();
   // Let the reveal tween settle so the measured terminal box is final.
-  await page.waitForTimeout(400); // allow-timeout: rAF/CSS tween with no DOM completion signal
+  await animationsSettled(page);
 }
 
 async function boxOf(page: Page, selector: string): Promise<Box> {
