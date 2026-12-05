@@ -17,6 +17,12 @@ import { clickRailLink, installMockBridge, type MockFixtures } from '../test-sup
  * Phase 82 Theme C wave 6: the list-only cases (empty state, duplicate, delete-with-confirm) moved
  * to `src/compose/workflows/workflow-list.test.tsx`; what stays needs the real canvas.
  *
+ * Phase 116 Theme C, wave 6: create/add/delete/undo, the inspector and its Run gate, run history and the
+ * demo API pill moved to `src/compose/workflows/workflows-view.assembled.test.tsx`. What stays, and why:
+ * the cycle-rejecting connect (pointer drag between handles), the inspector collapse (the off-screen
+ * check), "Run Graph" (the palette chord through the real window), drag-from-palette (native HTML5 drag),
+ * panel-resize (pointer drag) and the palette collapse (bounding boxes).
+ *
  * A wider viewport than the project default (Phase 95 Theme I): the
  * Workflows view now stacks five panels side by side — the repo rail, the
  * workflow list, the new node palette, the canvas and the inspector — and at
@@ -112,24 +118,6 @@ async function connect(page: Page, fromNodeId: string, toNodeId: string): Promis
   await page.mouse.up();
 }
 
-test('creating a workflow selects it and shows the canvas', async ({ page }) => {
-  await open(page);
-  await createWorkflow(page);
-  // `.first()`: the name also appears in the toolbar's "Edit workflow
-  // details" trigger (Phase 95 Theme I) — see the duplicate test's identical
-  // note below.
-  await expect(page.getByText('Untitled graph').first()).toBeVisible();
-  await expect(canvas(page)).toBeVisible();
-});
-
-test('adds a node from the toolbar', async ({ page }) => {
-  await open(page);
-  await createWorkflow(page);
-  await addNode(page, 'HTTP');
-  await expect(page.locator('[data-node-id]')).toHaveCount(1);
-  await expect(canvas(page).getByText('HTTP', { exact: true })).toBeVisible();
-});
-
 test('connects two nodes with an edge, rejecting the cycle it would create back', async ({ page }) => {
   await open(page);
   await createWorkflow(page);
@@ -157,59 +145,6 @@ test('connects two nodes with an edge, rejecting the cycle it would create back'
   await expect(page.locator('.react-flow__edge')).toHaveCount(1);
 });
 
-test('selects a node and removes it on Delete', async ({ page }) => {
-  await open(page);
-  await createWorkflow(page);
-  await addNode(page, 'Note');
-
-  const nodeEl = page.locator('[data-node-id]').first();
-  await nodeEl.click();
-  await canvas(page).press('Delete');
-
-  await expect(page.locator('[data-node-id]')).toHaveCount(0);
-});
-
-test('Undo restores a deleted node and Redo removes it again', async ({ page }) => {
-  await open(page);
-  await createWorkflow(page);
-  await addNode(page, 'Note');
-  await expect(page.locator('[data-node-id]')).toHaveCount(1);
-
-  const nodeEl = page.locator('[data-node-id]').first();
-  await nodeEl.click();
-  await canvas(page).press('Delete');
-  await expect(page.locator('[data-node-id]')).toHaveCount(0);
-
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.locator('[data-node-id]')).toHaveCount(1);
-
-  await page.getByRole('button', { name: 'Redo' }).click();
-  await expect(page.locator('[data-node-id]')).toHaveCount(0);
-});
-
-/**
- * The node inspector (Theme F). `workflow-canvas.test.tsx` and
- * `node-inspector.test.tsx` already exercise the form/validation logic in
- * isolation — this is the one thing only the assembled app can show: that
- * selecting a node on the real canvas actually opens the real inspector
- * wired to the real Run button, not a mock of either.
- */
-test('selecting a node opens its inspector, and an invalid URL disables Run', async ({ page }) => {
-  await open(page);
-  await createWorkflow(page);
-  await addNode(page, 'HTTP');
-
-  await page.locator('[data-node-id]').first().click();
-  await expect(page.getByLabel('URL')).toBeVisible();
-
-  const run = page.getByRole('button', { name: 'Run', exact: true });
-  await expect(run).toBeDisabled();
-  await expect(run).toHaveAttribute('title', /has no URL/);
-
-  await page.getByLabel('URL').fill('https://example.com');
-  await expect(run).toBeEnabled();
-});
-
 test('deselecting every node closes the inspector', async ({ page }) => {
   await open(page);
   await createWorkflow(page);
@@ -225,43 +160,6 @@ test('deselecting every node closes the inspector', async ({ page }) => {
   await canvas(page).press('Escape');
   await expect(page.getByTestId('workflow-inspector-panel')).toHaveAttribute('data-collapsed', 'true');
   await expect(page.getByLabel('URL')).not.toBeInViewport();
-});
-
-/**
- * The run view (Theme G). Only the assembled app can show that a real Run
- * actually lands in the history popover and that picking it really swaps the
- * canvas into read-only mode with the right-hand pane showing the run's own
- * result rather than the editable form.
- */
-test('running a workflow, viewing it in history, and returning to editing', async ({ page }) => {
-  await open(page);
-  await createWorkflow(page);
-  await addNode(page, 'HTTP');
-  await page.locator('[data-node-id]').first().click();
-  await page.getByLabel('URL').fill('https://example.com');
-
-  // The mock's `workflow.run()` reads the last **saved** workflow, exactly
-  // as the real IPC does — wait out the auto-save debounce so Run doesn't
-  // fire against the pre-edit (0-node-config) snapshot.
-  await page.waitForTimeout(600); // allow-timeout: auto-save debounce; the mock reads the last saved workflow
-  await page.getByRole('button', { name: 'Run', exact: true }).click();
-
-  await page.getByRole('button', { name: 'Run history' }).click();
-  await page.getByText('Completed').click();
-
-  await expect(page.getByText('Viewing run')).toBeVisible();
-  await expect(page.getByLabel('URL')).toHaveCount(0);
-
-  // `force`: React Flow's own MiniMap (Phase 95 Theme I) sits bottom-right
-  // over the canvas, and `fitView`'s auto-centring can land this single node
-  // directly under it — a real click would land on the minimap here too, but
-  // that is an artifact of a one-node canvas, not something worth chasing a
-  // different node position for.
-  await page.locator('[data-node-id]').first().click({ force: true });
-  await expect(page.getByText('Succeeded')).toBeVisible();
-
-  await page.getByRole('button', { name: 'Back to editing' }).click();
-  await expect(page.getByText('Viewing run')).toHaveCount(0);
 });
 
 /**
@@ -284,36 +182,6 @@ test('the "Run Graph" palette command runs the currently open workflow', async (
 
   await page.getByRole('button', { name: 'Run history' }).click();
   await expect(page.getByText('Completed')).toBeVisible();
-});
-
-/**
- * The demo API pill (Theme D's carried-over item). `demo-api-pill.test.tsx`
- * covers the component in isolation with a mocked bridge — what only the
- * assembled app can show is that starting it for real then wires an actual
- * `http` node's URL field, through the canvas and the inspector both.
- */
-test('the demo API pill starts the server and inserts its URL into the selected http node', async ({
-  page,
-}) => {
-  await open(page);
-  await createWorkflow(page);
-
-  await expect(page.getByText('Demo API · stopped')).toBeVisible();
-  await expect(page.getByTitle('Insert base URL into the selected node')).toHaveCount(0);
-
-  await page.getByRole('button', { name: 'start' }).click();
-  await expect(page.getByText('Demo API · running on :54321')).toBeVisible();
-
-  await addNode(page, 'HTTP');
-  await page.locator('[data-node-id]').first().click();
-  await expect(page.getByLabel('URL')).toHaveValue('');
-
-  await page.getByTitle('Insert base URL into the selected node').click();
-  await expect(page.getByLabel('URL')).toHaveValue('http://127.0.0.1:54321');
-
-  await page.getByRole('button', { name: 'stop' }).click();
-  await expect(page.getByText('Demo API · stopped')).toBeVisible();
-  await expect(page.getByTitle('Insert base URL into the selected node')).toHaveCount(0);
 });
 
 /**

@@ -2,19 +2,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
-import { clickRailLink, installMockBridge } from '../test-support/mock-bridge';
+import { installMockBridge } from '../test-support/mock-bridge';
 
 /**
  * The repository row's midnite menu.
  *
- * Three things are worth a browser here, and none of them is reachable from a
- * unit test: that the row's three menus stay in the order the design settled on
- * (midnite → git → ellipsis), that an entry actually reaches a pty, and that
- * what it sends is the *configured* skill rather than the compiled-in default.
+ * What stays here needs a real browser: the DOM order of the row's three
+ * controls (midnite → git → ellipsis), their computed colour and opacity, the
+ * selected row's computed animation, the sub-text's computed type size, the
+ * gradient border, and a submenu's position inside the window.
  *
- * The last one is the whole reason the setting exists, and it spans the Agent
- * settings page, the persisted store and the terminal — three files that a
- * store test could only ever check one of.
+ * Phase 116 Theme C, wave 6: the entries' typed-not-run skill, the Settings
+ * overrides (skill string, primary agent) and Setup/Update moved to
+ * `src/features/agent/midnite-menu.dispatch.test.tsx`.
  */
 
 const REPO = 'midnite-studio';
@@ -31,23 +31,6 @@ async function openSidebar(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByRole('button', { name: `Git actions for ${REPO}` })).toBeVisible();
 }
-
-/**
- * The initialInput of every pty the app has asked for.
- *
- * `initialInput` is the assertable half of "typed at the prompt but not run":
- * the queued text crosses the bridge on creation, while what the shell does
- * with it afterwards is canvas pixels no DOM query can read.
- */
-const ptyInputs = (page: Page) =>
-  page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          __mstudioPty: { creates: { sessionId: string; initialInput?: string }[] };
-        }
-      ).__mstudioPty.creates.map((create) => create.initialInput),
-  );
 
 /**
  * Opens the menu and hovers a group open. Every verb now lives one level down,
@@ -207,224 +190,3 @@ for (const width of [1280, 760]) {
     if (width === 1280) expect(box!.x).toBeGreaterThanOrEqual(parent!.x + parent!.width);
   });
 }
-
-test('an entry opens a Claude session with its skill typed, not run', async ({ page }) => {
-  await open(page);
-  await openMidniteMenu(page);
-  await page.getByRole('menuitem', { name: 'Build Task', exact: true }).click();
-
-  await expect(page.locator('[data-terminal-panel]')).toBeVisible();
-  await expect.poll(() => ptyInputs(page)).toEqual(["claude '/midnite-build'"]);
-  // No trailing newline anywhere in this path. Pressing Return is the
-  // confirmation, so a mis-clicked menu cannot set an agent loose on a repo.
-  const inputs = await ptyInputs(page);
-  expect(inputs[0]).not.toContain('\r');
-  expect(inputs[0]).not.toContain('\n');
-});
-
-test('pointing the entry at another skill in Settings changes what it sends', async ({ page }) => {
-  await open(page);
-
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Agent', exact: true }).click();
-
-  const field = page.getByRole('textbox', { name: 'Skill for Build Task' });
-  await expect(field).toHaveValue('/midnite-build');
-  await field.fill('/midnite-address-issue');
-
-  // The reset link is the "this has drifted from the default" signal, so it
-  // must appear exactly when the value has.
-  const reset = page.getByRole('button', { name: 'Reset' });
-  await expect(reset).toHaveCount(1);
-
-  await clickRailLink(page, 'Timeline');
-  await openMidniteMenu(page);
-  await page.getByRole('menuitem', { name: 'Build Task', exact: true }).click();
-
-  await expect.poll(() => ptyInputs(page)).toEqual(["claude '/midnite-address-issue'"]);
-});
-
-test('switching the primary agent in Settings changes which binary and prefix the menu types', async ({
-  page,
-}) => {
-  await open(page);
-
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Agent', exact: true }).click();
-  await page.getByRole('button', { name: 'Codex', exact: true }).click();
-
-  await clickRailLink(page, 'Timeline');
-  await openMidniteMenu(page);
-  await page.getByRole('menuitem', { name: 'Build Task', exact: true }).click();
-
-  // Codex doesn't recognise `/name` for a custom skill, only `$name` — so the
-  // stored `/midnite-build` prompt gets its prefix translated on the way out.
-  // It also only runs a prompt non-interactively behind `exec`.
-  await expect.poll(() => ptyInputs(page)).toEqual(["codex exec '$midnite-build'"]);
-});
-
-/**
- * Setup and Update, which spent one phase as the midnite menu's sixth group
- * and now live with the repository's own tooling: heading the sidebar's
- * lifecycle ellipsis, above Install and behind a divider, and heading the
- * title bar's single consolidated `TitleBarMidniteMenu` the same way, ahead
- * of Install/Build/Test/Launch and the midnite skill groups.
- *
- * Neither is a skill-typing verb — Setup opens a dialog, Update types one
- * fixed shell command — so these specs stay separate from the generic "an
- * entry types its skill" coverage above.
- */
-test.describe('Setup and Update', () => {
-  /** The sidebar row's lifecycle ellipsis, opened. */
-  async function openLifecycleMenu(page: Page): Promise<void> {
-    await page
-      .getByRole('button', { name: `Set up, install, build, test or launch ${REPO}` })
-      .click();
-    await expect(page.getByRole('menu').first()).toBeVisible();
-  }
-
-  test('head the lifecycle menu, above Install and behind a divider', async ({ page }) => {
-    await openSidebar(page);
-    await openLifecycleMenu(page);
-
-    /*
-      By text, not by `rowNames`: `aria-label` is only set on a row that also
-      carries a description, and this menu deliberately describes none of its
-      rows — see `repo-lifecycle-actions.tsx`.
-    */
-    const menu = page.getByRole('menu').first();
-    await expect
-      .poll(() =>
-        menu.getByRole('menuitem').evaluateAll((nodes) => nodes.map((node) => node.textContent)),
-      )
-      .toEqual([
-      'Add to group',
-      'Add to Favourites',
-      'Set up this repo',
-      'Add Skills to user level',
-      'Update Midnite Studio',
-      'Install',
-      'Build',
-      'Test',
-      'Launch',
-    ]);
-    // Two rules: one under the group/favourite section as before, and the new one that
-    // keeps the pair from reading as two more lifecycle verbs.
-    await expect(menu.locator('hr')).toHaveCount(2);
-  });
-
-  test('head the title bar midnite menu, ahead of Install/Build/Test/Launch', async ({ page }) => {
-    await openSidebar(page);
-
-    await page.getByRole('button', { name: `Midnite actions for ${REPO}` }).click();
-    const menu = page.getByRole('menu').first();
-
-    /*
-      Same pair, same order as the sidebar's lifecycle ellipsis — the two
-      surfaces share `useProjectActions`, so a repo cannot disagree with
-      itself about what Setup or Update means. No group/favourite rows here,
-      though: those are specific to the sidebar row's own ellipsis menu.
-    */
-    const labels = await menu
-      .getByRole('menuitem')
-      .evaluateAll((nodes) => nodes.map((node) => node.textContent));
-
-    expect(labels.slice(0, 7)).toEqual([
-      'Set up this repo',
-      'Add Skills to user level',
-      'Update Midnite Studio',
-      'Install',
-      'Build',
-      'Test',
-      'Launch',
-    ]);
-    // One rule ahead of the skill groups, one ahead of the lifecycle verbs.
-    await expect(menu.locator('hr')).toHaveCount(2);
-  });
-
-  test('Setup opens a dialog that renders the plan, grouped by status', async ({ page }) => {
-    await installMockBridge(page, {
-      ...fixtures,
-      scaffoldPlanResult: {
-        ok: true,
-        value: {
-          targetRoot: '/tmp/repo',
-          templateVersion: '1.0.0',
-          entries: [
-            { path: '.claude/skills/midnite-build/SKILL.md', status: 'create', bytes: 10 },
-            { path: 'CLAUDE.md', status: 'locally-edited', bytes: 20 },
-          ],
-        },
-      },
-    });
-    await page.goto('/');
-    await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
-
-    await openLifecycleMenu(page);
-    await page.getByRole('menuitem', { name: 'Set up this repo', exact: true }).click();
-
-    const dialog = page.getByRole('dialog', { name: 'Set up this repo' });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('.claude/skills/midnite-build/SKILL.md')).toBeVisible();
-    await expect(dialog.getByText('CLAUDE.md')).toBeVisible();
-    // No terminal opened — Setup previews, it never blindly writes.
-    await expect(page.locator('[data-terminal-panel]')).toHaveCount(0);
-  });
-
-  test('Update runs the release installer outside the Midnite Studio checkout', async ({
-    page,
-  }) => {
-    await open(page);
-    await openLifecycleMenu(page);
-
-    // The default fixture has no `install-local.mjs` entry, so the capability
-    // check reads "not this checkout" — exactly the case this spec targets.
-    // Once disabled here; now it types the download page's one-liner instead.
-    const update = page.getByRole('menuitem', { name: 'Update Midnite Studio', exact: true });
-    await expect(update).toBeEnabled();
-    await update.click();
-
-    await expect(page.locator('[data-terminal-panel]')).toBeVisible();
-    /*
-      Spelled out rather than imported: under Playwright `@midnite/studio-shared`
-      resolves to shared's compiled `dist` (possibly stale), and its source is
-      loaded as CommonJS, which exposes no named exports. The vitest in
-      `project-actions.test.tsx` is what pins this to `MIDNITE_INSTALL_COMMAND`
-      itself; this spec only proves the row reaches a real pty with it.
-    */
-    await expect
-      .poll(() => ptyInputs(page))
-      .toEqual(['curl -fsSL https://midnite-apps.vercel.app/install-studio.sh | sh\r']);
-  });
-
-  test('Update types and runs the install command on the Midnite Studio checkout', async ({
-    page,
-  }) => {
-    await installMockBridge(page, {
-      ...fixtures,
-      fsFiles: {
-        'repo:packages/desktop/scripts/install-local.mjs': {
-          kind: 'text',
-          content: '// installs the packaged build',
-          size: 10,
-        },
-      },
-    });
-    await page.goto('/');
-    await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
-
-    await openLifecycleMenu(page);
-    const update = page.getByRole('menuitem', { name: 'Update Midnite Studio', exact: true });
-    await expect(update).toBeEnabled();
-    await update.click();
-
-    await expect(page.locator('[data-terminal-panel]')).toBeVisible();
-    // The literal shell command, NOT wrapped as an argument to an agent CLI —
-    // `startAgent` would have produced `claude 'moon run desktop:install-local'`,
-    // which is exactly the bug this action's own onSelect avoids by using a
-    // plain shell session instead. Includes trailing \r to run immediately.
-    await expect.poll(() => ptyInputs(page)).toEqual(['moon run desktop:install-local\r']);
-    const inputs = await ptyInputs(page);
-    expect(inputs[0]).toContain('\r');
-  });
-});
