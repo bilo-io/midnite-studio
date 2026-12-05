@@ -56,8 +56,7 @@ const RESTORED: MockFixtures['terminalSessions'] = [
 async function open(page: Page, over: Partial<MockFixtures> = {}): Promise<void> {
   await installMockBridge(page, { ...fixtures, ...over } as MockFixtures);
   await page.goto('/');
-  // First paint can outlast the 5 s default under load: the graph is still on "Reading history…".
-  await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
 }
 
 /** `Ctrl+\`` on every platform — macOS reserves Cmd+\` for window cycling. */

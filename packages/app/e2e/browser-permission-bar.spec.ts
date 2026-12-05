@@ -134,7 +134,6 @@ test('the bar asks first, Allow lets a real getUserMedia through, Block leaves i
   expect(barBox.width).toBeGreaterThan(body.width - 2);
   await bar.getByRole('button', { name: 'Allow' }).click();
   await expect(bar).toHaveCount(0);
-  // The first granted call spins up Chromium's fake capture device, which can outlast 5 s on a loaded machine.
-  await expect.poll(async () => (await askForMicrophone(probe)).ok, { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => (await askForMicrophone(probe)).ok).toBe(true);
   expect(await askForMicrophone(probe)).toEqual({ ok: true, tracks: 1 });
 });
