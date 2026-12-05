@@ -15,6 +15,9 @@ import { installMockBridge, type MockFixtures } from '../test-support/mock-bridg
  * removed-test → replacement-test mapping and this PR's body for the full
  * diff.
  *
+ * **Phase 116 Theme C, wave C7b: the tree ⇄ list reload test moved** to
+ * `commit/commit-detail-reload.bridge.test.tsx`; 2 remain (the fold's measured height, the pointer-dragged splitter).
+ *
  * **4 remain here, genuine stragglers.** Two need a real page reload to
  * prove `zustand/persist` rehydration — "the metadata collapses to its
  * header, and the choice survives a reload" (which also measures a real
@@ -84,25 +87,6 @@ test('the metadata collapses to its header, and the choice survives a reload', a
   await row.click();
   await expect(page.getByRole('button', { name: 'Show the commit details' })).toBeVisible();
   await expect(identities(page)).toHaveCount(0);
-});
-
-test('the tree ⇄ list choice survives a reload', async ({ page }) => {
-  await openCommit(page);
-  await page.getByRole('button', { name: 'List the files by how much changed' }).click();
-
-  await page.reload();
-  const row = page.getByText('feat(phase-11): package, install and run from /Applications').first();
-  await row.click();
-
-  // Persisted in the ui-store, so the pane comes back in list mode — the phase
-  // doc's requirement that the choice survive a repo switch, tested the harder
-  // way round.
-  await expect(
-    files(page).getByRole('button', { name: 'pnpm-lock.yaml', exact: true }),
-  ).toBeVisible();
-  await expect(
-    files(page).getByRole('button', { name: 'packages/desktop/src/main', exact: true }),
-  ).toHaveCount(0);
 });
 
 test('the file list and the diff can be resized against each other', async ({ page }) => {

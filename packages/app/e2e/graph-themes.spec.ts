@@ -539,36 +539,9 @@ test.describe('graph themes', () => {
     await expect(page.locator('svg text').first()).toBeVisible();
     await expect(page.locator('svg image')).toHaveCount(0);
   });
-
-  /**
-   * Written to `docs/screenshots/phase-14/`, not attached to the report.
-   *
-   * The phase convention is that visual work lands its screenshots in the repo,
-   * where they stay readable long after the test run's artefacts are swept up.
-   */
-  test('the settings picker previews every style', async ({ page }) => {
-    await openGraph(page);
-    await openGraphSettings(page);
-
-    for (const label of THEMES) {
-      await expect(page.getByRole('button', { name: new RegExp(`^${label}`) })).toBeVisible();
-    }
-
-    /*
-      Motion and Density are the APPEARANCE page, not this one — Phase 16 split
-      what used to be one settings screen, and asserting all four in one place
-      is now asserting a screen that does not exist.
-    */
-    await page
-      .getByRole('navigation', { name: 'Settings pages' })
-      .getByRole('button', { name: 'Appearance' })
-      .click();
-    // The appearance runtime the shell has always shipped and the app never called.
-    await expect(page.getByRole('radiogroup', { name: 'Motion' })).toBeVisible();
-    await expect(page.getByRole('radiogroup', { name: 'Density' })).toBeVisible();
-  });
 });
 
+// Wave C7b: "the settings picker previews every style" moved to `settings/graph-style-picker.bridge.test.tsx`.
 /**
  * The theme switch lives in the window's top-right corner, which is the worst
  * place to open a menu and the reason the library's own control could not be
