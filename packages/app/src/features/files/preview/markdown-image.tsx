@@ -24,12 +24,15 @@ export type MarkdownImageProps = {
   src?: string;
   alt?: string;
   title?: string;
+  /** From a raw-HTML `<img width height>` (see `remark-html-images.ts`); `![]()` has none. */
+  width?: string | number;
+  height?: string | number;
   /** Where the markdown file lives; absent outside the Files pane. */
   scope?: FsScopeInput;
   currentRelPath?: string;
 };
 
-export function MarkdownImage({ src, alt, title, scope, currentRelPath }: MarkdownImageProps) {
+export function MarkdownImage({ src, alt, title, width, height, scope, currentRelPath }: MarkdownImageProps) {
   const source = resolveMarkdownImageSrc(src, currentRelPath);
   const label = alt ?? '';
 
@@ -64,7 +67,16 @@ export function MarkdownImage({ src, alt, title, scope, currentRelPath }: Markdo
 
   // Keyed on the URL so a new src gets a fresh load instead of the old failure.
   return (
-    <LoadedImage key={url} url={url} alt={label} title={title} detail={detail} remote={source.kind === 'remote'} />
+    <LoadedImage
+      key={url}
+      url={url}
+      alt={label}
+      title={title}
+      width={width}
+      height={height}
+      detail={detail}
+      remote={source.kind === 'remote'}
+    />
   );
 }
 
@@ -72,12 +84,16 @@ function LoadedImage({
   url,
   alt,
   title,
+  width,
+  height,
   detail,
   remote,
 }: {
   url: string;
   alt: string;
   title?: string;
+  width?: string | number;
+  height?: string | number;
   detail: string;
   remote: boolean;
 }) {
@@ -88,6 +104,8 @@ function LoadedImage({
       src={url}
       alt={alt}
       title={title}
+      width={width}
+      height={height}
       loading="lazy"
       decoding="async"
       // A remote host learns nothing about the app's own URL.
