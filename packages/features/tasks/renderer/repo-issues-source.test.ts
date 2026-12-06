@@ -2,7 +2,13 @@ import { resolveForgeGraph, type ForgeIssue, type ForgeIssueLink } from '@midnit
 import { layoutForgeGraph } from '@midnite/tasks-core';
 import { describe, expect, it } from 'vitest';
 
-import { isRepoIssuesSource, REPO_ISSUES_FIELDS, repoIssuesAsItems, REPO_ISSUES_SOURCE_ID } from './repo-issues-source';
+import {
+  graphBoardRepo,
+  isRepoIssuesSource,
+  REPO_ISSUES_FIELDS,
+  repoIssuesAsItems,
+  REPO_ISSUES_SOURCE_ID,
+} from './repo-issues-source';
 
 const mk = (number: number, state: 'open' | 'closed', updatedAt: string): ForgeIssue => ({
   id: '',
@@ -68,7 +74,13 @@ describe('Repo issues source', () => {
       withBlockers(mk(2, 'open', '2026-01-02T00:00:00Z'), [1]),
       withBlockers(mk(3, 'open', '2026-01-01T00:00:00Z'), [2]),
     ];
-    const graph = resolveForgeGraph(repoIssuesAsItems(issues, 'o/r'), REPO_ISSUES_FIELDS, { boardRepo: 'o/r' });
+    const items = repoIssuesAsItems(issues, 'o/r');
+    // The boardRepo Tasks passes for this source. With `''` every link mints a foreign twin of a
+    // real item (on a full repo the node cap then drops the twins and the graph ranks flat).
+    expect(graphBoardRepo(REPO_ISSUES_SOURCE_ID, 'o/r')).toBe('o/r');
+    expect(graphBoardRepo('PVT_123', 'o/r')).toBe('');
+    expect(resolveForgeGraph(items, REPO_ISSUES_FIELDS, { boardRepo: '' }).nodes.some((node) => node.foreign)).toBe(true);
+    const graph = resolveForgeGraph(items, REPO_ISSUES_FIELDS, { boardRepo: graphBoardRepo(REPO_ISSUES_SOURCE_ID, 'o/r') });
     // No foreign twins: every link resolved to a real item.
     expect(graph.nodes).toHaveLength(3);
     expect(graph.nodes.every((node) => !node.foreign)).toBe(true);

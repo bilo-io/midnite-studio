@@ -95,6 +95,7 @@ import { PlanWithAiBar } from './plan/plan-with-ai-bar';
 import { IssueDialog } from './issue/issue-dialog';
 import { IssuePills, TaskIssueProvider, useOpenIssue } from './issue-pills';
 import {
+  graphBoardRepo,
   isRepoIssuesSource,
   REPO_ISSUES_FIELDS,
   REPO_ISSUES_SOURCE_ID,
@@ -287,17 +288,12 @@ export function TasksView() {
   const graph = useMemo(
     () =>
       resolveForgeGraph(graphItems, graphFields, {
-        // A board has no single owner/repo string to hand this (its items
-        // span repos); the only effect is that an explicit same-repo
-        // self-reference in a field/body value won't collapse with the
-        // local item it actually names. The Repo issues source does have
-        // one, and must pass it: its items carry `repo: owner/name` while
-        // its native links into the same repo carry `repo: ''`, so without
-        // it every blocker would mint a foreign twin of a real item.
-        boardRepo: onRepoIssues ? repoName : '',
+        // See `graphBoardRepo`: the Repo issues source needs its repo's
+        // owner/name for its links to join its items; a board passes ''.
+        boardRepo: graphBoardRepo(selectedProjectId, repoName),
         blockedByFieldName,
       }),
-    [graphItems, graphFields, blockedByFieldName, onRepoIssues, repoName],
+    [graphItems, graphFields, blockedByFieldName, selectedProjectId, repoName],
   );
   const blockedIds = useMemo(() => blockedItemIds(graph), [graph]);
   // Hoisted above every conditional return — a hook cannot be called only on
