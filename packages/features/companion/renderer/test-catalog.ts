@@ -36,6 +36,7 @@ export const TEST_VIEW_LABELS: Record<ViewId, string> = {
   vanguard: 'Vanguard',
   apiClient: 'API Client',
   books: 'Books',
+  startup: 'Startup',
   agents: 'Agents',
   settings: 'Settings',
 };
@@ -76,6 +77,7 @@ export const TEST_VIEW_KEYWORDS: Record<ViewId, string> = {
   vanguard: 'security antivirus malware defense sensors findings threat persistence launchagent integrity',
   apiClient: 'api client http request postman collection rest graphql send response',
   books: 'books accounting accountant ledger journal double-entry accounts bookkeeping tax invoice',
+  startup: 'startup company roadmap milestones runway burn cash projections fleet investor updates invoices vendors erp',
   agents: 'custom agents roster',
   settings: 'preferences configuration options theme',
 };
@@ -110,6 +112,7 @@ export const TEST_SETTINGS_PAGES: Array<{ id: SettingsPageId; label: string; gro
   { id: 'monitor', label: 'Monitor & Diagnostics', group: 'system' },
   { id: 'vanguard', label: 'Vanguard', group: 'system' },
   { id: 'midniteGit', label: 'Midnite Git', group: 'system' },
+  { id: 'startup', label: 'Startup', group: 'tools' },
   { id: 'optimizer', label: 'Workspace Optimizer', group: 'system' },
 ];
 
