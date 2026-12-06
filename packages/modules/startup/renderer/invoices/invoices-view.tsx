@@ -65,7 +65,7 @@ export function InvoicesView({ company, customers, invoices, bookId }: { company
                 ))}
               </select>
             </label>
-            {bookName === null ? <p className="text-xs text-muted-foreground">Link a book in Settings ▸ Company to issue invoices.</p> : null}
+            {bookName === null ? <p className="text-xs text-muted-foreground">Link a book in Startup’s Company settings to issue invoices.</p> : null}
             {invoices.length === 0 ? (
               <div className="flex flex-col items-start gap-2 py-8">
                 <p className="text-sm font-medium">No invoices yet</p>

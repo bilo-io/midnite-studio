@@ -231,7 +231,7 @@ export function InvoiceSheet({ invoice, customers, company, bookName, today, onC
         </p>
       ) : null}
       {note !== null ? <p className="text-xs text-muted-foreground">{note}</p> : null}
-      {status === 'draft' && bookName === null ? <p className="text-xs text-muted-foreground">Link a book in Settings ▸ Company to issue invoices.</p> : null}
+      {status === 'draft' && bookName === null ? <p className="text-xs text-muted-foreground">Link a book in Startup’s Company settings to issue invoices.</p> : null}
 
       <div className="flex flex-wrap gap-2">
         {status === 'draft' ? (
@@ -239,7 +239,7 @@ export function InvoiceSheet({ invoice, customers, company, bookName, today, onC
             <button type="button" className="h-8 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50" disabled={save.isPending} onClick={submit}>
               Save draft
             </button>
-            <button type="button" className={BUTTON} disabled={bookName === null || issue.isPending} title={bookName === null ? 'Link a book in Settings ▸ Company to issue invoices.' : undefined} onClick={confirmIssue}>
+            <button type="button" className={BUTTON} disabled={bookName === null || issue.isPending} title={bookName === null ? 'Link a book in Startup’s Company settings to issue invoices.' : undefined} onClick={confirmIssue}>
               Issue
             </button>
           </>
