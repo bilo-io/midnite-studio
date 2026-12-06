@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { VIEW_IDS } from '@midnite/studio-shared/domain/view';
 import { GIT_LINK_VIEWS } from '@midnite/studio-shared/midnite-link';
 import { MEDIA_TABS } from '@midnite/studio-shared/media';
+import { STARTUP_TABS } from '@midnite/studio-shared/startup-tabs';
 import { VANGUARD_TABS } from '@midnite/studio-shared/vanguard';
 
 import { APPS, APP_IDS } from '../common/catalog';
@@ -34,7 +35,8 @@ describe('catalog → midnite-studio links', () => {
         expect(url.hostname).toBe('view');
         expect(VIEW_IDS).toContain(url.searchParams.get('id'));
         const tab = url.searchParams.get('tab');
-        if (tab !== null) expect(url.searchParams.get('id') === 'vanguard' ? VANGUARD_TABS : MEDIA_TABS).toContain(tab);
+        const id = url.searchParams.get('id');
+        if (tab !== null) expect(id === 'vanguard' ? VANGUARD_TABS : id === 'startup' ? STARTUP_TABS : MEDIA_TABS).toContain(tab);
       }
     }
   });
@@ -43,6 +45,9 @@ describe('catalog → midnite-studio links', () => {
     expect(appLink('agents', 'db')).toBe('midnite-studio://view?id=database');
     expect(appLink('gamer')).toBe('midnite-studio://view?id=media&tab=game');
     expect(appLink('gamer', 'nope')).toBe('midnite-studio://view?id=media&tab=game');
+    expect(appLink('startup')).toBe('midnite-studio://view?id=startup&tab=roadmap');
+    expect(appLink('startup', 'costs')).toBe('midnite-studio://view?id=startup&tab=runway');
+    expect(appLink('startup', 'erp')).toBe('midnite-studio://view?id=startup&tab=invoices');
     expect(appLink('vanguard', 'optimizer')).toBe('midnite-studio://view?id=optimizer');
     expect(appLink('agents', 'tasks')).toBe('midnite-studio://view?id=tasks');
     // Knowledge lives in the frame now (Phase 113 placement map), not in Mind.

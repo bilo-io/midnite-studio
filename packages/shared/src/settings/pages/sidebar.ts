@@ -9,6 +9,7 @@ import { defineSetting, settingEnum, type PageOnlySetting, type SettingSpec } fr
 export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[] = [
   ['dashboard', 'Dashboard'],
   ['books', 'Books'],
+  ['startup', 'Startup'],
   ['notes', 'Notes'],
   ['chats', 'Chats'],
   ['sessions', 'Sessions'],

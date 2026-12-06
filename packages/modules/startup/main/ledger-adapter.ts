@@ -1,9 +1,11 @@
 import type { LedgerService } from '@midnite/studio-feature-ledger/main';
-import type { StartupLedgerPort } from '@midnite/studio-module-startup/main';
+import type { StartupLedgerPort } from './ledger-port';
 
 /**
- * Startup's `StartupLedgerPort` over the books service this host built for the Accountant module — the same
- * books Money opens. `source.app` is stamped here, never by the module or the renderer, so an invoice entry's
+ * Startup's `StartupLedgerPort` over a host's books service — the same books Money and Studio's Books view open.
+ * Every host that mounts Startup (Midnite Startup over its Accountant module's service, Studio over its Books
+ * service) builds the port here, so the adapter is written once. The module's own code still reaches the books
+ * only through the port. `source.app` is stamped here (`startup`), never by the renderer, so an invoice entry's
  * provenance cannot be claimed by anything but this host.
  */
 export function createStartupLedgerPort(service: LedgerService): StartupLedgerPort {

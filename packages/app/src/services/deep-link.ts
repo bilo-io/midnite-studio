@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 
 import { selectCapture } from '@midnite/studio-feature-capture/renderer';
 import { useVanguardUi } from '@midnite/studio-feature-vanguard/renderer';
-import { VIEW_IDS, type MediaTab, type VanguardTab, type ViewId } from '@midnite/studio-shared';
+import { isStartupTab, VIEW_IDS, type MediaTab, type VanguardTab, type ViewId } from '@midnite/studio-shared';
 
 import { useDialogs } from '../components/dialog-host';
 import { gitHostTabFor, useGitHostTab } from '../compose/git-host-tab';
+import { useStartupUi } from '../features/startup/startup-ui-store';
 import { useUiStore } from '../store/ui-store';
 import { useToastStore } from '../store/toast-store';
 import { bridge } from './bridge';
@@ -117,7 +118,9 @@ export function useDeepLinks(): void {
         // The launcher's tiles.
         land(link.view, (view) => {
           if (link.tab !== undefined && view === 'vanguard') useVanguardUi.getState().setTab(link.tab as VanguardTab);
-          else if (link.tab !== undefined) useUiStore.getState().setMediaTab(link.tab as MediaTab);
+          else if (view === 'startup') {
+            if (isStartupTab(link.tab)) useStartupUi.getState().setTab(link.tab);
+          } else if (link.tab !== undefined) useUiStore.getState().setMediaTab(link.tab as MediaTab);
           if (link.page !== undefined && view === 'settings') useUiStore.getState().setSettingsPage(link.page);
         });
         return;

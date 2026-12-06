@@ -19,7 +19,10 @@
       // The main half's import, for any tool that reads this (nearest)
       // tsconfig's paths — esbuild does, when desktop's bundle inlines
       // main/index.ts — so it, too, resolves the runtime from source.
-      "@midnite/studio-runtime": ["../../runtime/src/index.ts"]
+      "@midnite/studio-runtime": ["../../runtime/src/index.ts"],
+      // The bridge's two source-path imports, for Studio's preload bundle (esbuild reads this nearest config).
+      "@midnite/studio-shared/ipc/channels": ["../../shared/src/ipc/channels.ts"],
+      "@midnite/studio-runtime/app-main/bridge-slice": ["../../runtime/src/app-main/bridge-slice.ts"]
     }
   },
   "include": ["renderer/**/*", "manifest.ts", "mcp-manifest.ts", "manifest.test.ts", "vitest.config.ts"],

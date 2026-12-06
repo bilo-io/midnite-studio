@@ -1,5 +1,6 @@
 import { createAccountantServices, accountantModuleMain } from '@midnite/studio-module-accountant/main';
 import {
+  createStartupLedgerPort,
   startupMcpDispatch,
   startupModuleMain,
   type InvestorUpdatePorts,
@@ -9,8 +10,6 @@ import {
 } from '@midnite/studio-module-startup/main';
 import { createIpcContext, mountModuleMains, type ScopedDispatch } from '@midnite/studio-runtime';
 import { DEFAULT_STARTUP_AGENT_CONSENT, startupToolsForConsent, STARTUP_AGENTS_OFF_MESSAGE, type McpToolId } from '@midnite/studio-shared';
-
-import { createStartupLedgerPort } from './ledger-port';
 
 /** What Startup's host needs from Electron: the module's own port, the runtime data base the books live beside, and the native dialogs. */
 export type StartupHostElectron = StartupElectron & {

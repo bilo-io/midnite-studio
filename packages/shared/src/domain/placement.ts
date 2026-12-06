@@ -122,6 +122,8 @@ export const FEATURE_PLACEMENT = {
   tests: 'coder',
   finance: 'money',
   ledger: ['money', 'startup'],
+  // Studio's composition of the Startup module (packages/app/src/features/startup): its one rail row.
+  startup: 'startup',
   slides: 'creator',
   media: ['creator', 'media', 'gamer'],
 } as const satisfies Readonly<Record<string, Placement>>;

@@ -138,6 +138,7 @@ exports[`the live settings registry > pins each page's defaults 1`] = `
     "navVisibility.reviews": true,
     "navVisibility.search": true,
     "navVisibility.sessions": true,
+    "navVisibility.startup": true,
     "navVisibility.tasks": true,
     "navVisibility.tests": true,
     "navVisibility.vanguard": true,

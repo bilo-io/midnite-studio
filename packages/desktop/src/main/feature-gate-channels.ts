@@ -27,6 +27,7 @@ import { reportMain } from '@midnite/studio-feature-report/main';
 import { testsMain } from '@midnite/studio-feature-tests/main';
 import { vanguardMain } from '@midnite/studio-feature-vanguard/main';
 import { workflowsMain } from '@midnite/studio-feature-workflows/main';
+import { startupModuleMain } from '@midnite/studio-module-startup/main';
 import { CHANNELS, MCP_TOOL_IDS, type FeatureToggleId } from '@midnite/studio-shared';
 
 import { MCP_TOOL_MANIFESTS } from './mcp/tool-manifests';
@@ -44,6 +45,7 @@ const open = (channels: readonly string[]) => channels.filter((c) => !FRAME_CHAN
 
 export const FEATURE_GATE_CHANNELS: Partial<Record<FeatureToggleId, readonly string[]>> = {
   books: ledgerMain.channels,
+  startup: startupModuleMain.channels,
   notes: notesMain.channels,
   chats: chatsMain.channels,
   optimizer: optimizerMain.channels,

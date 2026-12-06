@@ -1,6 +1,20 @@
+import { fileURLToPath } from 'node:url';
+
 import { defineConfig } from 'vitest/config';
 
+const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+
 export default defineConfig({
+  resolve: {
+    alias: {
+      // The Startup module's main barrel re-exports its bridge, whose two source-path imports the shared and
+      // runtime packages do not export; the bundle resolves them through tsconfig paths, the tests through these
+      // (from source, so vite transforms them instead of Node requiring the built CommonJS).
+      '@midnite/studio-module-startup/main': at('../modules/startup/main/index.ts'),
+      '@midnite/studio-shared/ipc/channels': at('../shared/src/ipc/channels.ts'),
+      '@midnite/studio-runtime/app-main/bridge-slice': at('../runtime/src/app-main/bridge-slice.ts'),
+    },
+  },
   test: {
     // Only electron-free modules are unit-tested here — anything importing
     // `electron` can't run outside the Electron runtime. `scripts/**` picks up

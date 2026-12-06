@@ -97,6 +97,7 @@ The apps, grouped by owner:
 | `tests` | coder |  |
 | `git-host` | git | Phase 119 Theme C: the `forge-host` package (Midnite Git's dashboard and mirrors), also Studio's `git-host` rail view. Studio and Midnite Git share one `mirrors.json` under the runtime directory (`<runtime>/git/`), and only the app holding the `mirrors.lock` lease (`O_EXCL`, renewed every minute, stale after five minutes or a dead pid) runs the scheduler |
 | `ledger` | money, startup | Phase 129: the books (`packages/features/ledger`), Studio's `books` view |
+| `startup` | startup | Studio's mount of the Startup module (`packages/app/src/features/startup`): the `startup` rail view, whose tabs are the module's views, and Settings ▸ Startup |
 | `slides` | creator |  |
 | `media` | creator, media, gamer | tabs split: doc/image/audio/video to Creator, map/terrain/model/sprite/game to Gamer, library to Media (`media-library`, Theme R) |
 | `notes` | mind |  |
@@ -436,6 +437,12 @@ changes nothing, and the host stays on its default view.
   landing row.
 - **Studio** lists every module in `apps/studio/src/composition.ts` (`STUDIO_MODULES`), and a test fails
   when a module is missing from it.
+- **Studio renders a module directly** when no feature package carries its views (Startup is the first):
+  one rail view registered under the module's id in `FEATURE_VIEWS`, its composition in
+  `packages/app/src/features/<module>/` (the module's pane, with its nav group's views as the row's tabs and a
+  `tab` deep-link parameter), the main half mounted in `packages/desktop/src/main/ipc/<module>-handlers.ts`
+  through Studio's gated `handle`, the bridge slice from the module's `./bridge` in Studio's preload, and a
+  Settings ▸ Features toggle whose `modules` field names the module.
 
 ### Adding a module to a host
 

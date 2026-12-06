@@ -42,6 +42,7 @@ const VIEW_LABELS: Record<ViewId, string> = {
   landing: 'Home',
   dashboard: 'Dashboard',
   books: 'Books',
+  startup: 'Startup',
   notes: 'Notes',
   knowledge: 'Knowledge',
   chats: 'Chats',

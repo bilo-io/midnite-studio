@@ -2,6 +2,7 @@ import {
   CaptureIdSchema,
   decodeAgentRunParam,
   GIT_LINK_VIEWS,
+  isStartupTab,
   type GitLinkView,
   decodeResourceRefParam,
   type AgentRunHandoff,
@@ -12,6 +13,7 @@ import {
   type MediaTab,
   type ResourceRef,
   type SettingsPageId,
+  type StartupTab,
   type VanguardTab,
   type ViewId,
 } from '@midnite/studio-shared';
@@ -21,7 +23,7 @@ export type DeepLink =
   | { kind: 'clone'; url: string }
   | { kind: 'reveal'; ref: ResourceRef | null }
   | { kind: 'run'; run: AgentRunHandoff | null }
-  | { kind: 'view'; view: ViewId; tab?: MediaTab | VanguardTab; page?: SettingsPageId }
+  | { kind: 'view'; view: ViewId; tab?: MediaTab | VanguardTab | StartupTab; page?: SettingsPageId }
   | { kind: 'capture'; id: string | null }
   /** Midnite Git's views (Phase 119 Theme F); an unknown view is `null`, which lands on the front door. */
   | { kind: 'git'; view: GitLinkView | null };
@@ -98,6 +100,7 @@ export function parseDeepLink(raw: string): DeepLink | null {
       if (view === 'vanguard' && tab !== null && (VANGUARD_TABS as readonly string[]).includes(tab)) {
         return { kind: 'view', view, tab: tab as VanguardTab };
       }
+      if (view === 'startup' && isStartupTab(tab)) return { kind: 'view', view, tab };
       const page = parsed.searchParams.get('page');
       if (view === 'settings' && page !== null && (SETTINGS_PAGE_IDS as readonly string[]).includes(page)) {
         return { kind: 'view', view, page: page as SettingsPageId };

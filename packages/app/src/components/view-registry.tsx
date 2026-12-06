@@ -76,6 +76,7 @@ const DatabaseView = lazy(() => loadDatabaseView().then((Component) => ({ defaul
 const GitHostView = lazy(() => import('../compose/midnite-git-view').then((m) => ({ default: m.GitHostView })));
 const loadBooksView = () => import('@midnite/studio-feature-ledger/renderer');
 const BooksView = lazy(() => loadBooksView().then((m) => ({ default: m.LedgerWorkspace })));
+const StartupView = lazy(() => import('../features/startup/startup-view'));
 const loadDashboardView = () => import('../features/dashboard/dashboard-view');
 const DashboardView = lazy(() => loadDashboardView().then((m) => ({ default: m.DashboardView })));
 const loadFilesView = () => import('../features/files/files-view');
@@ -184,6 +185,8 @@ export const VIEW_COMPONENT: Record<ViewId, ViewEntry> = {
   dashboard: { Component: DashboardView, cascade: true },
   // Global (Phase 129): books are app-wide files on this computer, not a checkout's.
   books: { Component: BooksView, global: true },
+  // Global: the company's workspace is one file on this computer, not a checkout's.
+  startup: { Component: StartupView, global: true },
   // Global (Phase 86 Theme E): pinned directly under Dashboard, and notes are
   // per-repo (`notesForRepo`) but a rail row that greys out with no repo open
   // would be a poor first impression right beside Dashboard's own. The

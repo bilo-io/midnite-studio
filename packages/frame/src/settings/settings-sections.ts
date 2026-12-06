@@ -172,6 +172,8 @@ export const SETTINGS_SECTIONS: Record<SettingsPageId, readonly SettingsSection[
   ],
   health: [],
   midniteGit: [],
+  // The Startup module's pages (Company, Catalog, Agents, AI) stamp no section anchors.
+  startup: [],
   vanguard: [
     section('Sensors'),
     section('Scanning'),
