@@ -51,6 +51,11 @@ permissions:
   contents: read
   packages: read
 
+# onnxruntime-node's postinstall fetches optional CUDA binaries on Linux x64 from a URL that now 404s,
+# failing every Install step. Nothing here runs ONNX on a GPU, so skip that download.
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   # Every job needs this one. It is the single place the version, tag and mode are derived — a tag
   # push is always a real release of the tag's version; a dispatch is a dry run unless told
@@ -114,7 +119,7 @@ jobs:
   build:
     name: Build macOS arm64
     needs: meta
-    runs-on: macos-14
+    runs-on: macos-15
     # The only job that signs: the signing and notarisation secrets live in the `release`
     # Environment, so only this job (never meta/plan/assemble/publish) can read them.
     environment: release
