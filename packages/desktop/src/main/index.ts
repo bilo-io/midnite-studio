@@ -713,7 +713,7 @@ export const startStudioMain: StartStudioMain = () => {
       registerFinanceHandlers();
       const books = registerLedgerHandlers();
       releaseLedgerOnQuit(books.dispose);
-      registerStartupHandlers(books.service, getMainWindow);
+      registerStartupHandlers(books.service, getMainWindow, loginShellReady);
       registerApiClientFeatureHandlers(getMainWindow);
       registerMcpHandlers();
       registerCompanionHandlers();

@@ -4,7 +4,6 @@ import type { FeatureMainContext } from '@midnite/studio-runtime';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type OpenDialogOptions, type SaveDialogOptions } from 'electron';
 
 import { defaultLogger } from '../log';
-import { ensureLoginShellPathAsync } from '../shell-path';
 import { broadcastToAllWindows } from '../window-manager';
 import { handle, handleBare, handleSend } from './handle';
 
@@ -17,7 +16,12 @@ import { handle, handleBare, handleSend } from './handle';
  *
  * Registered through Studio's `handle`, so the feature gate refuses the channel while Startup is switched off.
  */
-export function registerStartupHandlers(books: LedgerService, getWindow: () => BrowserWindow | null): void {
+export function registerStartupHandlers(
+  books: LedgerService,
+  getWindow: () => BrowserWindow | null,
+  /** Boot's one login-shell PATH merge: awaited before the investor runner's first agent probe, never started twice. */
+  loginShellReady: Promise<unknown>,
+): void {
   const ctx: FeatureMainContext = {
     ipc: { handle, handleBare, send: handleSend },
     emit: broadcastToAllWindows,
@@ -50,7 +54,7 @@ export function registerStartupHandlers(books: LedgerService, getWindow: () => B
       savePdf: (defaultName) => save({ defaultPath: defaultName, filters: [{ name: 'PDF', extensions: ['pdf'] }] }),
     },
     investor: {
-      ...createInvestorPorts({ ready: ensureLoginShellPathAsync() }),
+      ...createInvestorPorts({ ready: loginShellReady }),
       mail: { openExternal: (url) => shell.openExternal(url), writeClipboard: (text) => clipboard.writeText(text) },
       saveMarkdown: (defaultName) => save({ defaultPath: defaultName, filters: [{ name: 'Markdown', extensions: ['md'] }] }),
     },
