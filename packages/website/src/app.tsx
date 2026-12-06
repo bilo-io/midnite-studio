@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 
+import { SectionGuide, type GuideStop } from './components/section-guide';
 import { SiteNav } from './components/site-nav';
 import { useHashLanding } from './hooks/use-hash-landing';
+import { useSectionDock } from './hooks/use-section-dock';
 import { AppsPage } from './pages/apps/apps-page';
 import { DownloadPage } from './pages/download-page';
 import { PricingPage } from './pages/pricing-page';
@@ -9,12 +11,41 @@ import { PrivacyPage } from './pages/privacy-page';
 import { routeFor, type Route } from './routes';
 import { SECTIONS } from './sections/registry';
 
+/** The section guide's stops: every section but the footer, numbered, with the hero as "Top". */
+const GUIDE_STOPS: readonly GuideStop[] = SECTIONS.filter((s) => s.id !== 'footer').map((s, i) => ({
+  id: s.id,
+  label: i === 0 ? 'Top' : `${String(i).padStart(2, '0')} · ${s.label}`,
+}));
+
+/** The sections that dock and fade: all of them bar the footer, which is a resting place of its own. */
+const DOCK_SELECTOR = '.ws-landing > section:not(#footer)';
+
+/**
+ * Marks each landing section `is-visible` while it is on screen, and drops the
+ * mark when it leaves, so its cascade (`styles/landing.css`) replays every time
+ * the reader comes back to it, as on bilo.dev. One observer for the page.
+ */
+const useSectionVisibility = () => {
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('.ws-landing > section'));
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) entry.target.classList.toggle('is-visible', entry.isIntersecting);
+      },
+      { rootMargin: '0px 0px -12% 0px', threshold: 0 },
+    );
+    sections.forEach((section) => io.observe(section));
+    return () => io.disconnect();
+  }, []);
+};
+
 /**
  * The landing page: the registry, rendered in order.
  *
- * There is nothing else to it, and that is the contract wave 2 builds on — a
- * section is added by appending to `sections/registry.ts`, never by editing
- * this component.
+ * That is the contract wave 2 builds on — a section is added by appending to
+ * `sections/registry.ts`, never by editing this component. The only other thing
+ * here is page-wide scroll behaviour, which every section gets for free.
  */
 const Landing = () => {
   // The sections only exist once this has rendered, which is why the browser's
@@ -23,14 +54,24 @@ const Landing = () => {
   // deep link works whether or not the nav happens to be on screen.
   useHashLanding();
 
+  // The paginated scroll, after bilo.dev: sections a screen tall that dock under the nav when a
+  // scroll the reader made settles, each fading and cascading in as it arrives.
+  useEffect(() => {
+    document.documentElement.classList.add('ws-dock');
+    return () => document.documentElement.classList.remove('ws-dock');
+  }, []);
+  useSectionDock(DOCK_SELECTOR);
+  useSectionVisibility();
+
   return (
     <>
       <SiteNav />
-      <main>
+      <main className="ws-landing">
         {SECTIONS.map(({ id, Component }) => (
           <Component key={id} />
         ))}
       </main>
+      <SectionGuide stops={GUIDE_STOPS} />
     </>
   );
 };

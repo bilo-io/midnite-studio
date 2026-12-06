@@ -1,6 +1,7 @@
 import { Button } from './button';
 import { Container } from './container';
 import { Logo } from './logo';
+import { ScrollProgress } from './scroll-progress';
 import { ThemeToggle } from './theme-toggle';
 import { useActiveSection } from '../hooks/use-active-section';
 import { anchorHref, hrefFor, type Route } from '../routes';
@@ -114,6 +115,7 @@ export const SiteNav = ({ offLanding = false, current }: SiteNavProps) => {
           </Button>
         </div>
       </Container>
+      {offLanding ? null : <ScrollProgress />}
     </header>
   );
 };
