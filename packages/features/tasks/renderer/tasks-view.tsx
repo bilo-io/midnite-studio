@@ -20,6 +20,7 @@ import {
 } from 'react-icons/lu';
 
 import {
+  FORGE_GRAPH_NODE_CAP,
   pickForgeRemote,
   resolveForgeGraph,
   type ForgeIssue,
@@ -94,6 +95,7 @@ import { PlanWithAiBar } from './plan/plan-with-ai-bar';
 import { IssueDialog } from './issue/issue-dialog';
 import { IssuePills, TaskIssueProvider, useOpenIssue } from './issue-pills';
 import {
+  graphBoardRepo,
   isRepoIssuesSource,
   REPO_ISSUES_FIELDS,
   REPO_ISSUES_SOURCE_ID,
@@ -213,9 +215,17 @@ export function TasksView() {
   const { capability } = useActiveForgeCapability(repoId);
 
   // The Repo issues source, and the issue pills on every other source's
-  // items — the Issues view's own read (`state: 'all'`, 50) and its Phase 84
-  // forge subscription, which moved here with it.
-  const repoIssues = useForgeIssues(repoId, repoId !== null && capability?.issues !== 'none', 50, 'all');
+  // items — the Issues view's own read (`state: 'all'`) and its Phase 84
+  // forge subscription, which moved here with it. `links` brings each issue's
+  // body and native blockedBy/parent/subIssues, and the limit is the graph's
+  // own node cap, so Graph mode ranks a connected chain rather than one column.
+  const repoIssues = useForgeIssues(
+    repoId,
+    repoId !== null && capability?.issues !== 'none',
+    FORGE_GRAPH_NODE_CAP,
+    'all',
+    true,
+  );
   useForgeSubscription(repoId, 'issues');
   const repoIssueRows = repoIssues.data?.issues ?? NO_ISSUES;
   const issuesByNumber = useMemo(
@@ -278,15 +288,12 @@ export function TasksView() {
   const graph = useMemo(
     () =>
       resolveForgeGraph(graphItems, graphFields, {
-        // The renderer has no owner/repo string to hand this (adding one
-        // is a new IPC channel, which the phase's own guardrails rule
-        // out); the only effect is that an explicit same-repo
-        // self-reference in a field/body value won't collapse with the
-        // local item it actually names.
-        boardRepo: '',
+        // See `graphBoardRepo`: the Repo issues source needs its repo's
+        // owner/name for its links to join its items; a board passes ''.
+        boardRepo: graphBoardRepo(selectedProjectId, repoName),
         blockedByFieldName,
       }),
-    [graphItems, graphFields, blockedByFieldName],
+    [graphItems, graphFields, blockedByFieldName, selectedProjectId, repoName],
   );
   const blockedIds = useMemo(() => blockedItemIds(graph), [graph]);
   // Hoisted above every conditional return — a hook cannot be called only on

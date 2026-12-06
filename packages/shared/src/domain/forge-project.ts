@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
-import { ForgeCliStatusSchema, ForgeIssueStateSchema, ForgePullStateSchema } from './forge';
+import {
+  ForgeCliStatusSchema,
+  ForgeIssueLinkSetSchema,
+  ForgeIssueStateSchema,
+  ForgePullStateSchema,
+} from './forge';
 
 /**
  * GitHub Projects (ProjectV2), read and lightly written through the same `gh`
@@ -116,52 +121,11 @@ export const ForgeProjectFieldValueSchema = z.discriminatedUnion('dataType', [
 ]);
 export type ForgeProjectFieldValue = z.infer<typeof ForgeProjectFieldValueSchema>;
 
-/**
- * A dependency-graph reference to one issue — either a board item or a
- * `foreign` one the board never fetched directly (Phase 75 Theme B derives
- * `foreign` from whether a node key resolves to a real item).
- *
- * `.default(…)` on every field, matching this file's existing convention, so
- * a board fetched by an older build still parses.
+/*
+ * `ForgeIssueLinkSchema`, `ForgeIssueLinkSetSchema` and `EMPTY_ISSUE_LINK_SET` live in `./forge`
+ * beside `ForgeIssueSchema`, which carries them too (the Repo issues source's graph links); this
+ * file imports `./forge`, so declaring them here would make that import circular.
  */
-export const ForgeIssueLinkSchema = z.object({
-  number: z.number().int().positive(),
-  title: z.string().default(''),
-  state: ForgeIssueStateSchema.nullable().default(null),
-  /** `owner/name`; `''` means "same repo as the board". */
-  repo: z.string().default(''),
-});
-export type ForgeIssueLink = z.infer<typeof ForgeIssueLinkSchema>;
-
-/**
- * The three dependency connections GitHub's `Issue` type carries —
- * `blockedBy`/`parent`/`subIssues` — plus whether either paginated connection
- * was truncated. `blocking` (the inverse of `blockedBy`) is deliberately not
- * here: Phase 75 Theme B never consumes it (see that phase doc's own
- * Decisions).
- */
-export const ForgeIssueLinkSetSchema = z.object({
-  blockedBy: z.array(ForgeIssueLinkSchema).default([]),
-  parent: ForgeIssueLinkSchema.nullable().default(null),
-  subIssues: z.array(ForgeIssueLinkSchema).default([]),
-  blockedByTruncated: z.boolean().default(false),
-  subIssuesTruncated: z.boolean().default(false),
-});
-export type ForgeIssueLinkSet = z.infer<typeof ForgeIssueLinkSetSchema>;
-
-/**
- * An issue with no dependency links at all — the shape `.prefault({})` parses to.
- * Exported because the field is required on the *output* type, so every fixture
- * and every hand-built `issue` content literal needs one; spelling it out five
- * times is how the five drift apart.
- */
-export const EMPTY_ISSUE_LINK_SET: ForgeIssueLinkSet = Object.freeze({
-  blockedBy: [],
-  parent: null,
-  subIssues: [],
-  blockedByTruncated: false,
-  subIssuesTruncated: false,
-});
 
 /** A pull request linked to an issue on the board. */
 export const ForgeLinkedPullRequestSchema = z.object({

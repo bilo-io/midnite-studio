@@ -305,7 +305,7 @@ export function registerForgeHandlers(ipc: RuntimeIpc): void {
     schemas.ForgeIssuesRequest,
     async (req) => {
       const batch = await listAcrossForges(req.repoId, req.forgeHost, (forge, adapter) =>
-        adapter.listIssues(forge, { limit: req.limit, state: req.state }),
+        adapter.listIssues(forge, { limit: req.limit, state: req.state, links: req.links }),
       );
       // No adapter is not "issues are disabled" — the repository has no
       // issue tracker to have an opinion about, which the `cli` reason says.

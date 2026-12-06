@@ -30,6 +30,15 @@ const LABELS_PAGE = 20;
 const DEPS_PAGE = 20;
 
 /**
+ * An `Issue`'s native dependency connections (Phase 75 Theme A) — shared by a board's items and the
+ * Repo issues listing (`issuesWithLinksQuery`), so both read the same fields `parseIssueLinkSet` parses.
+ */
+export const ISSUE_DEPENDENCY_FIELDS =
+  `blockedBy(first:${DEPS_PAGE}){totalCount nodes{number title state repository{nameWithOwner}}} ` +
+  `parent{number title state repository{nameWithOwner}} ` +
+  `subIssues(first:${DEPS_PAGE}){totalCount nodes{number title state repository{nameWithOwner}}}`;
+
+/**
  * The boards visible to `$owner` — a repository's owner may be a `User` or an
  * `Organization`, and ProjectV2's root field differs between the two.
  *
@@ -112,9 +121,7 @@ export const projectItemsQuery = [
   '__typename ',
   `... on Issue{id number title url state body repository{nameWithOwner} assignees(first:${ASSIGNEES_PAGE}){nodes{login}} labels(first:${LABELS_PAGE}){nodes{name}} ` +
     'closedByPullRequestsReferences(first: 10){nodes{number url}} ' +
-    `blockedBy(first:${DEPS_PAGE}){totalCount nodes{number title state repository{nameWithOwner}}} ` +
-    `parent{number title state repository{nameWithOwner}} ` +
-    `subIssues(first:${DEPS_PAGE}){totalCount nodes{number title state repository{nameWithOwner}}}}`,
+    `${ISSUE_DEPENDENCY_FIELDS}}`,
   `... on PullRequest{id number title url state body repository{nameWithOwner} assignees(first:${ASSIGNEES_PAGE}){nodes{login}} labels(first:${LABELS_PAGE}){nodes{name}}}`,
   `... on DraftIssue{id title body assignees(first:${ASSIGNEES_PAGE}){nodes{login}}}`,
   '}',
@@ -329,7 +336,7 @@ function parseIssueLink(
  * never the requested page size, so a connection with an out-of-range
  * `totalCount` still reports honestly.
  */
-function parseIssueLinkSet(row: Record<string, unknown>, boardRepo: string) {
+export function parseIssueLinkSet(row: Record<string, unknown>, boardRepo: string) {
   const blockedByConn = row['blockedBy'];
   const blockedByNodes = asArray(pick(blockedByConn, 'nodes'))
     .map((node) => parseIssueLink(node, boardRepo))

@@ -1,3 +1,4 @@
+import { ISSUES_WITH_LINKS_QUERY, parseIssuesWithLinks } from '@midnite/forge-github-core';
 import { parseMultiFileDiff } from '@midnite/studio-git-engine';
 import {
   DIFF_DEFAULT_CONTEXT,
@@ -449,10 +450,11 @@ export async function pullComments(
  */
 export async function listIssues(
   forge: Forge,
-  options: { limit: number; state: 'open' | 'closed' | 'all' },
+  options: { limit: number; state: 'open' | 'closed' | 'all'; links?: boolean },
 ): Promise<ForgeIssuesResult> {
   const cli = await ghStatus();
   if (cli.reason !== 'ready') return { cli, issues: [], disabled: false, error: null };
+  if (options.links) return listIssuesWithLinks(forge, cli, options);
 
   const command =
     `gh issue list ${repoFlag(forge)}` +
@@ -468,6 +470,47 @@ export async function listIssues(
     return { cli, issues: [], disabled: false, error: describeFailure(result.output) };
   }
   return { cli, issues: parseIssueList(payload), disabled: false, error: null };
+}
+
+/** GraphQL's page ceiling; a links listing walks pages of this size up to its `limit`. */
+const ISSUES_LINKS_PAGE = 100;
+
+/**
+ * `listIssues` with `links` — each issue's `body` and native `blockedBy`/`parent`/`subIssues`, which
+ * `gh issue list --json` cannot give. Tasks' Repo issues source asks for it so its Graph mode has
+ * edges to rank by. One `gh api graphql` call per page of 100, sequential, stopping at `limit`
+ * (at most `FORGE_GRAPH_NODE_CAP`, what the graph can hold).
+ */
+async function listIssuesWithLinks(
+  forge: Forge,
+  cli: ForgeIssuesResult['cli'],
+  options: { limit: number; state: 'open' | 'closed' | 'all' },
+): Promise<ForgeIssuesResult> {
+  const states = options.state === 'all' ? ['OPEN', 'CLOSED'] : [options.state.toUpperCase()];
+  const repoName = `${forge.owner}/${forge.repo}`;
+  const issues: ForgeIssuesResult['issues'] = [];
+  let after: string | null = null;
+  do {
+    const first = Math.min(ISSUES_LINKS_PAGE, options.limit - issues.length);
+    const command =
+      `gh api graphql${apiHostFlag(forge)}` +
+      ` -f query=${shellQuote(ISSUES_WITH_LINKS_QUERY)}` +
+      ` -f owner=${shellQuote(forge.owner)} -f name=${shellQuote(forge.repo)} -F first=${first}` +
+      states.map((s) => ` -f ${shellQuote(`states[]=${s}`)}`).join('') +
+      (after ? ` -f after=${shellQuote(after)}` : '');
+    const result = await runInShell(command, LIST_TIMEOUT_MS);
+    const payload = parseJsonPayload(result.output);
+    const data = typeof payload === 'object' && payload !== null ? (payload as Record<string, unknown>)['data'] : undefined;
+    if (result.exitCode !== 0 || data === undefined || data === null) {
+      invalidateGhProbe();
+      return { cli, issues: [], disabled: false, error: describeFailure(result.output) };
+    }
+    const page = parseIssuesWithLinks(data, repoName);
+    if (page.disabled) return { cli, issues: [], disabled: true, error: null };
+    issues.push(...page.issues);
+    after = page.hasNextPage ? page.endCursor : null;
+  } while (after !== null && issues.length < options.limit);
+  return { cli, issues, disabled: false, error: null };
 }
 
 /**

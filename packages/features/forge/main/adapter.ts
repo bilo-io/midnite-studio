@@ -108,7 +108,8 @@ export interface ForgeAdapter {
 
   listIssues(
     forge: Forge,
-    options: { limit: number; state: 'open' | 'closed' | 'all' },
+    /** `links`: also each issue's `body` and native dependency links — honoured by GitHub only. */
+    options: { limit: number; state: 'open' | 'closed' | 'all'; links?: boolean },
   ): Promise<ForgeIssuesResult>;
   issueDetail(forge: Forge, number: number): Promise<ForgeIssueDetailResult>;
   issueComments(forge: Forge, number: number): Promise<ForgeIssueCommentsResult>;

@@ -33,6 +33,15 @@ export const isRepoIssuesSource = (projectId: string | null | undefined): boolea
 
 const STATE_FIELD_ID = `${REPO_ISSUES_SOURCE_ID}:status`;
 
+/**
+ * The `boardRepo` Tasks hands `resolveForgeGraph` for a source. The Repo issues source must pass its
+ * repo's `owner/name`: its items carry `repo: owner/name` while GitHub's same-repo links carry
+ * `repo: ''`, so with `''` no link would ever join its item and the graph would rank flat. A real
+ * board passes `''` — its items span repos and already carry `''` for the board's own.
+ */
+export const graphBoardRepo = (projectId: string | null | undefined, repoName: string): string =>
+  isRepoIssuesSource(projectId) ? repoName : '';
+
 /** The one field the Repo issues source carries. */
 export const REPO_ISSUES_FIELDS: ForgeProjectField[] = [
   {
@@ -69,9 +78,11 @@ export function repoIssuesAsItems(issues: readonly ForgeIssue[], repoName: strin
       url: issue.url,
       state: issue.state,
       assignees: issue.assignees,
-      body: '',
+      // Present when the listing was asked for `links` (GitHub); absent elsewhere, which
+      // leaves the item edge-less exactly as before.
+      body: issue.body ?? '',
       labels: issue.labels.map((label) => label.name),
-      dependencies: EMPTY_ISSUE_LINK_SET,
+      dependencies: issue.dependencies ?? EMPTY_ISSUE_LINK_SET,
       linkedPrs: [],
     },
     fieldValues: {
