@@ -20,6 +20,7 @@ import {
 } from 'react-icons/lu';
 
 import {
+  FORGE_GRAPH_NODE_CAP,
   pickForgeRemote,
   resolveForgeGraph,
   type ForgeIssue,
@@ -213,9 +214,17 @@ export function TasksView() {
   const { capability } = useActiveForgeCapability(repoId);
 
   // The Repo issues source, and the issue pills on every other source's
-  // items — the Issues view's own read (`state: 'all'`, 50) and its Phase 84
-  // forge subscription, which moved here with it.
-  const repoIssues = useForgeIssues(repoId, repoId !== null && capability?.issues !== 'none', 50, 'all');
+  // items — the Issues view's own read (`state: 'all'`) and its Phase 84
+  // forge subscription, which moved here with it. `links` brings each issue's
+  // body and native blockedBy/parent/subIssues, and the limit is the graph's
+  // own node cap, so Graph mode ranks a connected chain rather than one column.
+  const repoIssues = useForgeIssues(
+    repoId,
+    repoId !== null && capability?.issues !== 'none',
+    FORGE_GRAPH_NODE_CAP,
+    'all',
+    true,
+  );
   useForgeSubscription(repoId, 'issues');
   const repoIssueRows = repoIssues.data?.issues ?? NO_ISSUES;
   const issuesByNumber = useMemo(
@@ -278,15 +287,17 @@ export function TasksView() {
   const graph = useMemo(
     () =>
       resolveForgeGraph(graphItems, graphFields, {
-        // The renderer has no owner/repo string to hand this (adding one
-        // is a new IPC channel, which the phase's own guardrails rule
-        // out); the only effect is that an explicit same-repo
+        // A board has no single owner/repo string to hand this (its items
+        // span repos); the only effect is that an explicit same-repo
         // self-reference in a field/body value won't collapse with the
-        // local item it actually names.
-        boardRepo: '',
+        // local item it actually names. The Repo issues source does have
+        // one, and must pass it: its items carry `repo: owner/name` while
+        // its native links into the same repo carry `repo: ''`, so without
+        // it every blocker would mint a foreign twin of a real item.
+        boardRepo: onRepoIssues ? repoName : '',
         blockedByFieldName,
       }),
-    [graphItems, graphFields, blockedByFieldName],
+    [graphItems, graphFields, blockedByFieldName, onRepoIssues, repoName],
   );
   const blockedIds = useMemo(() => blockedItemIds(graph), [graph]);
   // Hoisted above every conditional return — a hook cannot be called only on

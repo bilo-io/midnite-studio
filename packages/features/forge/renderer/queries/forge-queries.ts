@@ -50,8 +50,11 @@ import { useReviewsStore } from '../stores/reviews-store';
  * them back in, so every key tuple is exactly what it was.
  */
 export const forgeKeys = {
-  forgeIssues: (repoId: string, limit = 20, state = 'open') =>
-    ['repos', repoId, 'forge', 'issues', limit, state] as const,
+  /** `links` appends a segment, so a plain listing's key is exactly what it always was. */
+  forgeIssues: (repoId: string, limit = 20, state = 'open', links = false) =>
+    links
+      ? (['repos', repoId, 'forge', 'issues', limit, state, 'links'] as const)
+      : (['repos', repoId, 'forge', 'issues', limit, state] as const),
   /**
    * One opened issue's two payloads — its metadata+body and its conversation.
    *
@@ -912,13 +915,15 @@ export function useForgeIssues(
   enabled: boolean,
   limit = 20,
   state: 'open' | 'closed' | 'all' = 'open',
+  /** Also each issue's body and native dependency links (GitHub only) — Tasks' Repo issues graph. */
+  links = false,
 ) {
   return useQuery<ForgeIssuesResult>({
-    queryKey: forgeKeys.forgeIssues(repoId ?? '', limit, state),
+    queryKey: forgeKeys.forgeIssues(repoId ?? '', limit, state, links),
     queryFn: async () => {
       const api = bridge();
       if (!api || !repoId) return EMPTY_ISSUES;
-      return api.forge.issues({ repoId, limit, state });
+      return api.forge.issues({ repoId, limit, state, links });
     },
     enabled: enabled && repoId !== null,
     staleTime: FORGE_STALE_MS,

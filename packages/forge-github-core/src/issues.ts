@@ -7,6 +7,7 @@ import {
 
 import type { GraphqlRequest } from './request';
 import { asBool, asString, nodesOf, pick } from './json';
+import { ISSUE_DEPENDENCY_FIELDS, parseIssueLinkSet } from './projects';
 
 const ISSUE_ROW_FIELDS =
   'id number title state url createdAt updatedAt author{login} ' +
@@ -25,12 +26,47 @@ export const ISSUE_DETAIL_QUERY = [
   '}',
 ].join('');
 
+/**
+ * The repo's issues with each one's `body` and native `blockedBy`/`parent`/`subIssues` — Tasks'
+ * Repo issues source, whose Graph mode ranks by them. Same order and row fields as `ISSUES_QUERY`;
+ * `$states` lets it ask for open and closed together, which a graph needs (a closed blocker is
+ * still an edge). One page per request: the caller walks `endCursor` to its own ceiling.
+ */
+export const ISSUES_WITH_LINKS_QUERY = [
+  'query($owner:String!,$name:String!,$first:Int!,$after:String,$states:[IssueState!]){',
+  'repository(owner:$owner,name:$name){hasIssuesEnabled ',
+  `issues(first:$first,after:$after,states:$states,orderBy:{field:UPDATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{${ISSUE_ROW_FIELDS} body ${ISSUE_DEPENDENCY_FIELDS}}}`,
+  '}}',
+].join('');
+
 export function issuesQuery(owner: string, name: string, first: number, after: string | null = null): GraphqlRequest {
   return { query: ISSUES_QUERY, variables: { owner, name, first, after } };
 }
 
 export function issueDetailQuery(owner: string, name: string, number: number): GraphqlRequest {
   return { query: ISSUE_DETAIL_QUERY, variables: { owner, name, number } };
+}
+
+/**
+ * One page of `ISSUES_WITH_LINKS_QUERY`. `repoName` (`owner/name`) collapses a link into this repo to
+ * `repo: ''`, the same rule a board's items follow, so the graph keys both alike.
+ */
+export function parseIssuesWithLinks(data: unknown, repoName: string): IssuesPage & { disabled: boolean } {
+  const connection = pick(pick(data, 'repository'), 'issues');
+  const pageInfo = pick(connection, 'pageInfo');
+  const issues: ForgeIssue[] = [];
+  for (const raw of nodesOf(connection)) {
+    const issue = parseIssueNode(raw);
+    if (!issue || typeof raw !== 'object' || raw === null) continue;
+    const row = raw as Record<string, unknown>;
+    issues.push({ ...issue, body: asString(row['body']) ?? '', dependencies: parseIssueLinkSet(row, repoName) });
+  }
+  return {
+    disabled: pick(pick(data, 'repository'), 'hasIssuesEnabled') === false,
+    issues,
+    endCursor: asString(pick(pageInfo, 'endCursor')),
+    hasNextPage: asBool(pick(pageInfo, 'hasNextPage')),
+  };
 }
 
 function parseIssueNode(raw: unknown): ForgeIssue | null {

@@ -69,9 +69,11 @@ export function repoIssuesAsItems(issues: readonly ForgeIssue[], repoName: strin
       url: issue.url,
       state: issue.state,
       assignees: issue.assignees,
-      body: '',
+      // Present when the listing was asked for `links` (GitHub); absent elsewhere, which
+      // leaves the item edge-less exactly as before.
+      body: issue.body ?? '',
       labels: issue.labels.map((label) => label.name),
-      dependencies: EMPTY_ISSUE_LINK_SET,
+      dependencies: issue.dependencies ?? EMPTY_ISSUE_LINK_SET,
       linkedPrs: [],
     },
     fieldValues: {

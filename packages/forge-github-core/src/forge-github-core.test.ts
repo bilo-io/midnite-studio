@@ -11,7 +11,9 @@ import {
   parseBranches,
   parseHistory,
   parseIssueDetail,
+  ISSUES_WITH_LINKS_QUERY,
   parseIssues,
+  parseIssuesWithLinks,
   parsePullDetail,
   parsePulls,
   parsePullsPage,
@@ -204,6 +206,84 @@ describe('issues', () => {
     expect(parseIssueDetail({ repository: { issue } })?.body).toBe('text');
     expect(parseIssueDetail({ repository: { issue: null } })).toBeNull();
     expect(issueDetailQuery('o', 'n', 4).variables['number']).toBe(4);
+  });
+});
+
+describe('issues with links', () => {
+  const row = (number: number, extra: Record<string, unknown>) => ({
+    id: `I_${number}`,
+    number,
+    title: `t${number}`,
+    state: 'OPEN',
+    url: `https://github.com/o/r/issues/${number}`,
+    updatedAt: '2026-01-01T00:00:00Z',
+    body: `body ${number}`,
+    ...extra,
+  });
+
+  it('asks for body and the three native dependency connections, both states at once', () => {
+    expect(ISSUES_WITH_LINKS_QUERY).toContain('$states:[IssueState!]');
+    expect(ISSUES_WITH_LINKS_QUERY).toContain('hasIssuesEnabled');
+    for (const field of [' body ', 'blockedBy(first:', 'parent{', 'subIssues(first:']) {
+      expect(ISSUES_WITH_LINKS_QUERY).toContain(field);
+    }
+  });
+
+  it('carries body and links, collapsing same-repo links to an empty repo', () => {
+    const page = parseIssuesWithLinks(
+      {
+        repository: {
+          hasIssuesEnabled: true,
+          issues: {
+            pageInfo: { hasNextPage: true, endCursor: 'c1' },
+            nodes: [
+              row(3, {
+                blockedBy: {
+                  totalCount: 2,
+                  nodes: [
+                    { number: 2, title: 't2', state: 'CLOSED', repository: { nameWithOwner: 'o/r' } },
+                    { number: 9, title: 'x', state: 'OPEN', repository: { nameWithOwner: 'other/repo' } },
+                  ],
+                },
+                parent: { number: 1, title: 't1', state: 'OPEN', repository: { nameWithOwner: 'o/r' } },
+                subIssues: { totalCount: 3, nodes: [{ number: 4, title: 't4', state: 'OPEN', repository: { nameWithOwner: 'o/r' } }] },
+              }),
+              row(2, { blockedBy: null, parent: null, subIssues: null }),
+            ],
+          },
+        },
+      },
+      'o/r',
+    );
+    expect(page).toMatchObject({ disabled: false, hasNextPage: true, endCursor: 'c1' });
+    expect(page.issues[0]).toMatchObject({
+      number: 3,
+      body: 'body 3',
+      dependencies: {
+        blockedBy: [
+          { number: 2, state: 'closed', repo: '' },
+          { number: 9, repo: 'other/repo' },
+        ],
+        parent: { number: 1, repo: '' },
+        subIssues: [{ number: 4, repo: '' }],
+        blockedByTruncated: false,
+        subIssuesTruncated: true,
+      },
+    });
+    expect(page.issues[1]!.dependencies).toEqual({
+      blockedBy: [],
+      parent: null,
+      subIssues: [],
+      blockedByTruncated: false,
+      subIssuesTruncated: false,
+    });
+  });
+
+  it('reports a repository with issues switched off as disabled', () => {
+    expect(parseIssuesWithLinks({ repository: { hasIssuesEnabled: false, issues: null } }, 'o/r')).toMatchObject({
+      disabled: true,
+      issues: [],
+    });
   });
 });
 

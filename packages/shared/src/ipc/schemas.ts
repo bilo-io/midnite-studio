@@ -550,6 +550,7 @@ import {
   WorkflowSchema,
 } from '../workflow';
 import { WorkflowTemplateSchema } from '../workflow-templates/types';
+import { FORGE_GRAPH_NODE_CAP } from '../domain/forge-graph';
 import { PLACEMENT_APP_IDS } from '../domain/placement';
 import {
   PromptTemplateEntrySchema,
@@ -1036,6 +1037,14 @@ export const ForgePullsResponse = ForgePullsResultSchema;
  */
 export const ForgeIssuesRequest = ForgeListRequest.extend({
   state: z.enum(['open', 'closed', 'all']).default('open'),
+  /**
+   * Ask for each issue's `body` and native `blockedBy`/`parent`/`subIssues` too — Tasks' Repo issues
+   * source, whose Graph mode ranks by them. Only GitHub answers it (one paginated GraphQL read);
+   * other forges ignore it and list as before.
+   */
+  links: z.boolean().default(false),
+  /** Up to `FORGE_GRAPH_NODE_CAP`, not 100: a links listing feeds a graph that holds that many nodes. */
+  limit: z.number().int().min(1).max(FORGE_GRAPH_NODE_CAP).default(20),
 });
 export const ForgeIssuesResponse = ForgeIssuesResultSchema;
 

@@ -97,6 +97,8 @@ export type TasksData = {
     enabled: boolean,
     limit?: number,
     state?: 'open' | 'closed' | 'all',
+    /** Also each issue's body and native dependency links — the Repo issues graph. */
+    links?: boolean,
   ) => UseQueryResult<ForgeIssuesResult>;
   /** `forgeHost`: the issue's forge when the repository has two (Phase 119 Theme F); absent: the primary one. */
   useForgeIssueDetail: (repoId: string | null, number: number | null, enabled?: boolean, forgeHost?: string | null) => UseQueryResult<ForgeIssueDetailResult>;
