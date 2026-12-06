@@ -37,6 +37,8 @@ export const FEATURE_VIEWS = {
   landing: ['landing'],
   dashboard: ['dashboard'],
   ledger: ['books'],
+  // Studio's Startup view: the Startup module's views as tabs of one rail row.
+  startup: ['startup'],
   notes: ['notes'],
   chats: ['chats'],
   sessions: ['sessions'],
@@ -109,6 +111,7 @@ export const FEATURE_SETTINGS_PAGES = {
   'web-apps': ['web-apps'],
   forge: ['accounts'],
   vanguard: ['vanguard'],
+  startup: ['startup'],
   // Phase 119 Theme C: Settings ▸ Midnite Git (the local forge's start mode), Theme B's settings view.
   'git-host': ['midniteGit'],
 } as const satisfies Partial<Record<PlacedFeature, FeatureIds>>;
@@ -154,6 +157,7 @@ export const STUDIO_VIEW_ORDER = [
   'models',
   'agent-profiles',
   'api-client',
+  'startup',
   'settings',
 ] as const satisfies readonly (keyof typeof FEATURE_VIEWS)[];
 
@@ -198,6 +202,7 @@ export const STUDIO_SETTINGS_PAGE_ORDER = [
   'forge',
   'vanguard',
   'git-host',
+  'startup',
 ] as const satisfies readonly (keyof typeof FEATURE_SETTINGS_PAGES)[];
 
 /**

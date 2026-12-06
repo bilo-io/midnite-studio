@@ -5,7 +5,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell, type MenuI
 import { ensureLoginShellPathAsync, guardAppWindow, createFileSink, fingerprintFile, installCrashLogging, startAppMcpServer, type LogSink } from '@midnite/studio-runtime';
 
 import { registerStartupHost } from './host';
-import { createInvestorPorts } from './investor-runner';
+import { createInvestorPorts } from '@midnite/studio-module-startup/main';
 import { STARTUP_NAME, SMOKE_READY_LINE, USER_DATA_ENV, startupUserData, isSmoke } from './identity';
 import { registerReport, reportMenuTemplate } from './report';
 import { bindMetricsToWindow, registerSuiteMain, suiteRuntimeDirectory, suiteWindowOptions, type SuiteMain } from '@midnite/studio-runtime';

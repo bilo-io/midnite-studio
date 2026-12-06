@@ -14,10 +14,11 @@ describe('rail nav order', () => {
     expect(views.indexOf('knowledge')).toBe(chats + 2);
   });
 
-  it('keeps the six ungrouped rows before the Workspace section: Books, Notes, Chats, Sessions, Knowledge', () => {
-    expect(ALL_NAV_ITEMS.slice(0, 6).map((item) => item.view)).toEqual([
+  it('keeps the seven ungrouped rows before the Workspace section: Books, Startup, Notes, Chats, Sessions, Knowledge', () => {
+    expect(ALL_NAV_ITEMS.slice(0, 7).map((item) => item.view)).toEqual([
       'dashboard',
       'books',
+      'startup',
       'notes',
       'chats',
       'sessions',
@@ -76,6 +77,7 @@ describe('the rail as the app\'s table of contents', () => {
     expect(hrefs.filter((href) => !ADDED_SINCE.includes(href))).toEqual([
       '/dashboard',
       '/books',
+      '/startup',
       '/notes',
       '/chats',
       '/sessions',

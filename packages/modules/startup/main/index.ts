@@ -6,6 +6,8 @@ export type { CsvPort } from './fleet-export-ops';
 export type { InvoicePdfPort } from './invoice-pdf';
 export type { MailPorts, SaveMarkdownPort } from './investor-update-export';
 export type { StartupBookAccount, StartupLedgerPort, StartupPostSource } from './ledger-port';
+export { createStartupLedgerPort } from './ledger-adapter';
+export { createInvestorPorts, INVESTOR_UPDATE_TIMEOUT_MS } from './investor-runner';
 export * from './service';
 export * from './workspace-store';
 export { startupManifest } from '../manifest';

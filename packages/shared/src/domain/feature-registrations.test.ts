@@ -51,6 +51,8 @@ const LEGACY_VIEW_IDS = [
   'models',
   'agents',
   'apiClient',
+  // Studio's Startup view: the Startup module mounted as one rail row (appended, so no persisted id moves).
+  'startup',
   'settings',
 ];
 
@@ -87,6 +89,7 @@ const LEGACY_SETTINGS_PAGE_IDS = [
   'accounts',
   'vanguard',
   'midniteGit',
+  'startup',
 ];
 
 describe('Studio composition', () => {

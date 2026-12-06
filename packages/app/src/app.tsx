@@ -375,6 +375,9 @@ const PINNED_ITEM: NavItem = pinnedItem('dashboard');
  */
 const BOOKS_ITEM: NavItem = pinnedItem('books');
 
+/** Startup, pinned under Books: the Startup module's views as one row's tabs, its workspace a file on this computer. */
+const STARTUP_ITEM: NavItem = pinnedItem('startup');
+
 /**
  * Notes, pinned directly under Dashboard (Phase 86 Theme E).
  *
@@ -442,6 +445,7 @@ const SESSIONS_ITEM: NavItem = pinnedItem('sessions');
 export const ALL_NAV_ITEMS: NavItem[] = [
   PINNED_ITEM,
   BOOKS_ITEM,
+  STARTUP_ITEM,
   NOTES_ITEM,
   CHATS_ITEM,
   SESSIONS_ITEM,
@@ -1182,6 +1186,7 @@ function Shell() {
       pinned: [
         visibleNavItem(PINNED_ITEM),
         visibleNavItem(BOOKS_ITEM),
+        visibleNavItem(STARTUP_ITEM),
         visibleNavItem(NOTES_ITEM),
         visibleNavItem(CHATS_ITEM),
         visibleNavItem(SESSIONS_ITEM),

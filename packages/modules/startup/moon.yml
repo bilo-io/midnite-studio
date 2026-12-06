@@ -16,6 +16,7 @@ dependsOn:
   - 'frame'
   - 'runtime'
   - 'feature-report'
+  - 'feature-ledger'
 
 tasks:
   # Only the main half emits; the renderer half is compiled by the app.
@@ -28,6 +29,7 @@ tasks:
       - 'shared:build'
       - 'runtime:build'
       - 'feature-report:build'
+      - 'feature-ledger:build'
     inputs:
       - 'main/**/*'
       - 'manifest.ts'
@@ -38,6 +40,8 @@ tasks:
       - '/packages/runtime/src/**/*'
       - '/packages/features/report/manifest.ts'
       - '/packages/features/report/main/**/*'
+      - '/packages/features/ledger/manifest.ts'
+      - '/packages/features/ledger/main/**/*'
     outputs:
       - 'dist'
 
@@ -49,6 +53,7 @@ tasks:
       - 'shared:build'
       - 'runtime:build'
       - 'feature-report:build'
+      - 'feature-ledger:build'
     inputs:
       - 'renderer/**/*'
       - 'main/**/*'
@@ -63,6 +68,8 @@ tasks:
       - '/packages/features/report/renderer/**/*'
       - '/packages/features/report/manifest.ts'
       - '/packages/features/report/main/**/*'
+      - '/packages/features/ledger/manifest.ts'
+      - '/packages/features/ledger/main/**/*'
 
   test:
     inputs:
@@ -78,6 +85,8 @@ tasks:
       - '/packages/features/report/renderer/**/*'
       - '/packages/features/report/manifest.ts'
       - '/packages/features/report/main/**/*'
+      - '/packages/features/ledger/manifest.ts'
+      - '/packages/features/ledger/main/**/*'
 
   lint:
     inputs:

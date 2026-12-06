@@ -77,6 +77,7 @@ import { registerCouncilHandlers } from './ipc/council-handlers';
 import { registerApiClientFeatureHandlers, shutdownApiClientFeature } from './ipc/api-client-feature-handlers';
 import { registerFinanceHandlers } from './ipc/finance-handlers';
 import { registerLedgerHandlers, releaseLedgerOnQuit } from './ipc/ledger-handlers';
+import { registerStartupHandlers } from './ipc/startup-handlers';
 import { configureSecrets, configureVaultGrants, registerSecretsHandlers } from './ipc/secrets-handlers';
 import { createSecretsVault } from './secrets-vault';
 import {
@@ -710,7 +711,9 @@ export const startStudioMain: StartStudioMain = () => {
       registerOllamaHandlers(getMainWindow);
       registerSecretsHandlers();
       registerFinanceHandlers();
-      releaseLedgerOnQuit(registerLedgerHandlers());
+      const books = registerLedgerHandlers();
+      releaseLedgerOnQuit(books.dispose);
+      registerStartupHandlers(books.service, getMainWindow, loginShellReady);
       registerApiClientFeatureHandlers(getMainWindow);
       registerMcpHandlers();
       registerCompanionHandlers();

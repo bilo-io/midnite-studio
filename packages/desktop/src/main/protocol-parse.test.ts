@@ -58,6 +58,12 @@ describe('parseDeepLink', () => {
     expect(parseDeepLink(studioViewLink('media', 'game'))).toEqual({ kind: 'view', view: 'media', tab: 'game' });
   });
 
+  it("parses Startup's tabs, and drops one the view does not have", () => {
+    expect(parseDeepLink(studioViewLink('startup', 'invoices'))).toEqual({ kind: 'view', view: 'startup', tab: 'invoices' });
+    expect(parseDeepLink('midnite-studio://view?id=startup&tab=findings')).toEqual({ kind: 'view', view: 'startup' });
+    expect(parseDeepLink('midnite-studio://view?id=vanguard&tab=roadmap')).toEqual({ kind: 'view', view: 'vanguard' });
+  });
+
   it('parses a settings page, dropping an unknown page or one on another view', () => {
     expect(parseDeepLink(studioSettingsLink('mcp'))).toEqual({ kind: 'view', view: 'settings', page: 'mcp' });
     expect(parseDeepLink('midnite-studio://view?id=settings&page=nope')).toEqual({ kind: 'view', view: 'settings' });

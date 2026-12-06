@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webFrame } from 'electron';
 
 import { createForgeHostBridge } from '@midnite/studio-feature-forge-host/bridge';
 import { createReportBridge } from '@midnite/studio-feature-report/bridge';
+import { createStartupBridge } from '@midnite/studio-module-startup/bridge';
 import { createWindowChromeBridge } from '@midnite/studio-runtime/app-main/window-chrome-preload';
 
 import {
@@ -168,6 +169,7 @@ const bridge: Pick<
   | 'perf'
   | 'report'
   | 'forgeHost'
+  | 'startup'
   | 'watch'
   | 'settings'
   | 'sync'
@@ -1216,6 +1218,8 @@ const bridge: Pick<
   report: createReportBridge({ call, send: (channel, req) => ipcRenderer.send(channel, req), subscribe }),
   // Phase 119 Theme C: Midnite Git's host channel, for Studio's `git-host` rail view.
   forgeHost: createForgeHostBridge({ call }),
+  // Studio's Startup view: the Startup module's own bridge half, so Studio and Midnite Startup expose the same ops.
+  startup: createStartupBridge(ipcRenderer).startup,
   systemHealth: () => call(CHANNELS.systemHealth),
   systemHealthStartSshAgent: () => call(CHANNELS.systemHealthStartSshAgent),
   monitorAgentUsage: () => call(CHANNELS.monitorAgentUsage),

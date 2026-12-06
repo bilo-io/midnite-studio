@@ -3,6 +3,7 @@ import type { ViewId } from '@midnite/studio-shared/domain/view';
 import type { MediaTab } from '@midnite/studio-shared/media';
 import type { GitLinkView } from '@midnite/studio-shared/midnite-link';
 import type { ModuleId } from '@midnite/studio-shared/modules';
+import type { StartupTab } from '@midnite/studio-shared/startup-tabs';
 import type { VanguardTab } from '@midnite/studio-shared/vanguard';
 import type { SuiteAppId } from '@midnite/studio-shared/suite-apps';
 
@@ -22,7 +23,7 @@ import type { SuiteAppId } from '@midnite/studio-shared/suite-apps';
 
 /** Where in Studio a feature (or an app's front door) lands. */
 export type StudioTarget =
-  | { kind: 'view'; view: ViewId; tab?: MediaTab | VanguardTab }
+  | { kind: 'view'; view: ViewId; tab?: MediaTab | VanguardTab | StartupTab }
   /** Studio's browser panel, opened on a page. */
   | { kind: 'browser'; url: string }
   /** One of Midnite Git's rail tabs in Studio (Phase 119): `midnite-studio://git?view=…`. */
@@ -163,7 +164,7 @@ export const LEGACY_BUNDLE_NAMES: Record<LegacyBundleAppId, string> = {
   capture: 'Capture',
 };
 
-const view = (v: ViewId, tab?: MediaTab | VanguardTab): StudioTarget =>
+const view = (v: ViewId, tab?: MediaTab | VanguardTab | StartupTab): StudioTarget =>
   tab === undefined ? { kind: 'view', view: v } : { kind: 'view', view: v, tab };
 
 /**
@@ -380,11 +381,11 @@ const MODULES = {
     id: 'startup',
     name: 'Startup',
     tagline: 'Roadmap, costs and lightweight ERP',
-    home: view('landing'),
+    home: view('startup', 'roadmap'),
     features: [
-      { id: 'roadmap', label: 'Roadmap', blurb: 'Milestones, dependencies and product timeline', target: view('landing') },
-      { id: 'costs', label: 'Costs & Runway', blurb: 'Live burn tracking and financial modeling', target: view('landing') },
-      { id: 'erp', label: 'ERP', blurb: 'Invoicing, vendor management and contracts', target: view('landing') },
+      { id: 'roadmap', label: 'Roadmap', blurb: 'Milestones, dependencies and product timeline', target: view('startup', 'roadmap') },
+      { id: 'costs', label: 'Costs & Runway', blurb: 'Live burn tracking and financial modeling', target: view('startup', 'runway') },
+      { id: 'erp', label: 'ERP', blurb: 'Invoicing, vendor management and contracts', target: view('startup', 'invoices') },
     ],
   },
   health: {
@@ -560,7 +561,7 @@ const RAW_APPS: readonly RawApp[] = [
     like: 'Like Linear, Carta and NetSuite',
     vision:
       'All the foundational tooling for early-stage companies: clear milestone roadmaps, live burn rate and runway modeling, and modular lightweight ERP.',
-    home: view('landing'),
+    home: view('startup', 'roadmap'),
     modules: [MODULES.startup, MODULES.accountant],
     runsIn: 'studio',
   },

@@ -188,6 +188,8 @@ export const VIEW_FILTERS: Record<ViewId, ViewFilter> = {
   dashboard: WORK_IN_PROGRESS,
   // A formality the `Record` demands: books are files on this computer, with no sidebar section to narrow.
   books: WORK_IN_PROGRESS,
+  // The same formality: Startup's workspace is one file on this computer.
+  startup: WORK_IN_PROGRESS,
   // A formality the `Record` demands, same reasoning as `landing`: notes are
   // per-repo but the view has no sidebar section of its own to narrow
   // (Phase 86 Theme E).

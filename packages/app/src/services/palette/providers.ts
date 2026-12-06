@@ -50,6 +50,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   landing: 'Home',
   dashboard: 'Dashboard',
   books: 'Books',
+  startup: 'Startup',
   notes: 'Notes',
   chats: 'Agent Chats',
   knowledge: 'Knowledge',
@@ -84,6 +85,7 @@ export const VIEW_KEYWORDS: Record<ViewId, string> = {
   // `home` is the landing page's word now, so the dashboard drops it.
   dashboard: 'overview summary metrics',
   books: 'books accounting accountant ledger journal double-entry accounts bookkeeping tax invoice',
+  startup: 'startup company roadmap milestones runway burn cash projections fleet investor updates invoices vendors erp',
   notes: 'notes todo jot brainstorm quick note scratchpad',
   chats: 'chats chat conversation talk ask assistant prompt thread claude codex gemini ollama',
   // Deliberately NOT the bare word `graph`: the companion's `longestViewMatch`

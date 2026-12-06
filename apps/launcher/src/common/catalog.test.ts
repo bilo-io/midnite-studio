@@ -54,6 +54,17 @@ describe('the 12-app catalog (Phase 124 Theme F, Midnite Git Phase 119 H)', () =
     expect(appById('startup').modules.map((m) => m.id)).toEqual(['startup', 'accountant']);
   });
 
+  it("lands Startup's tile and features on Studio's Startup view, one tab each", () => {
+    const startup = appById('startup').modules.find((m) => m.id === 'startup')!;
+    expect(appById('startup').home).toEqual({ kind: 'view', view: 'startup', tab: 'roadmap' });
+    expect(startup.home).toEqual({ kind: 'view', view: 'startup', tab: 'roadmap' });
+    expect(Object.fromEntries(startup.features.map((f) => [f.id, f.target]))).toEqual({
+      roadmap: { kind: 'view', view: 'startup', tab: 'roadmap' },
+      costs: { kind: 'view', view: 'startup', tab: 'runway' },
+      erp: { kind: 'view', view: 'startup', tab: 'invoices' },
+    });
+  });
+
   it('launches Health, with no coming-soon app left', () => {
     expect(appById('health').comingSoon).toBeUndefined();
     expect(appById('health').modules.some((m) => m.comingSoon)).toBe(false);

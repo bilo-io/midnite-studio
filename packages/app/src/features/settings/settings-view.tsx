@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react';
+
 import { SettingsView as FrameSettingsView, useDisabledFeatures, type SettingsPageDef } from '@midnite/studio-frame';
 import { featureForSettingsPage } from '@midnite/studio-shared';
 import { optimizerSettingsPages } from '@midnite/studio-feature-optimizer/renderer';
@@ -13,6 +15,7 @@ import {
 } from '../../store/ui-store';
 import { ForgejoSettingsView } from '@midnite/studio-feature-forge-host/renderer';
 import { VanguardSettingsPage } from '@midnite/studio-feature-vanguard/renderer';
+
 
 import { AccountsPage } from './settings-pages/accounts-page';
 import { ActivityPage } from './settings-pages/activity-page';
@@ -59,6 +62,9 @@ function StudioMcpPage() {
   return <McpToolsView manifests={STUDIO_MCP_TOOL_MANIFESTS} repoId={repoId} />;
 }
 
+// Lazy: the Startup module's settings carry its query client and catalog editor, which nothing else here needs.
+const StartupSettingsPage = lazy(() => import('../startup/startup-settings-page'));
+
 const PAGE_CONTENT: Record<SettingsPageId, () => React.ReactNode> = {
   appearance: () => <AppearancePage />,
   activity: () => <ActivityPage />,
@@ -89,6 +95,12 @@ const PAGE_CONTENT: Record<SettingsPageId, () => React.ReactNode> = {
   vanguard: () => <VanguardSettingsPage />,
   // Phase 119: the local forge's start mode, shared with Midnite Git's own Settings.
   midniteGit: () => <ForgejoSettingsView />,
+  // The Startup module's four settings pages, stacked (Company, Catalog, Agents, AI).
+  startup: () => (
+    <Suspense fallback={null}>
+      <StartupSettingsPage />
+    </Suspense>
+  ),
   cli: () => <CliPage />,
   updates: () => <UpdatesPage />,
   health: () => <HealthPage />,

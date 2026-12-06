@@ -1,7 +1,7 @@
 import type { IconType } from 'react-icons';
 import { GoBeaker, GoGitPullRequest, GoGlobe, GoPlay } from 'react-icons/go';
 import { IoIosGitNetwork } from 'react-icons/io';
-import { PiTerminalDuotone } from 'react-icons/pi';
+import { PiBuildingsFill, PiTerminalDuotone } from 'react-icons/pi';
 import { DiHtml5Multimedia } from 'react-icons/di';
 import { SiGrapheneos, SiOllama } from 'react-icons/si';
 import {
@@ -69,6 +69,8 @@ export const VIEW_ICON: Record<ViewId, IconType> = {
   dashboard: LuLayoutDashboard,
   // Phase 129 — the books (double-entry ledger), pinned under Dashboard.
   books: LuBookOpen,
+  // The Startup module's own glyph, as its nav group in Midnite Startup wears it.
+  startup: PiBuildingsFill,
   // Phase 86 Theme E — pinned directly under Dashboard, so it wears a glyph
   // that reads as "notes" rather than the file/document mark `files` already
   // owns.
@@ -191,4 +193,5 @@ export const SETTINGS_PAGE_ICON: Record<SettingsPageId, IconType> = {
   health: LuStethoscope,
   vanguard: LuShield,
   midniteGit: LuServer,
+  startup: PiBuildingsFill,
 };

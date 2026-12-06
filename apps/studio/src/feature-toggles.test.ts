@@ -11,7 +11,7 @@ import {
   type FeatureManifest,
 } from '@midnite/studio-shared';
 
-import { STUDIO_FEATURES } from './composition';
+import { STUDIO_FEATURES, STUDIO_MODULES } from './composition';
 
 const manifestModules = import.meta.glob('../../../packages/features/*/manifest.ts', { eager: true }) as Record<
   string,
@@ -51,8 +51,17 @@ describe('feature toggles cover the composition', () => {
         const folders = split ? [split.folder] : ((FEATURE_PACKAGE_FOLDERS as Record<string, readonly string[]>)[pkg] ?? [pkg]);
         for (const folder of folders) for (const view of (FEATURE_VIEWS as Record<string, readonly string[]>)[folder] ?? []) expected.add(view);
       }
+      // A module Studio renders directly (Startup) registers its view under the module's own id.
+      for (const mod of spec.modules ?? []) for (const view of (FEATURE_VIEWS as Record<string, readonly string[]>)[mod] ?? []) expected.add(view);
       expect([...spec.views].sort(), id).toEqual([...expected].sort());
     }
+  });
+
+  it('a toggle that covers a module names a module Studio composes, and only one toggle claims it', () => {
+    const claimed = FEATURE_TOGGLE_IDS.flatMap((id) => featureToggle(id).modules ?? []);
+    expect(claimed).toContain('startup');
+    for (const mod of claimed) expect(STUDIO_MODULES as readonly string[]).toContain(mod);
+    expect(new Set(claimed).size).toBe(claimed.length);
   });
 
   it('an always-on package contributes no view but the ones named here', () => {

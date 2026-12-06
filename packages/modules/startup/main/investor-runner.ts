@@ -1,13 +1,14 @@
 import { createHeadlessTextPorts, runHeadlessText, type HeadlessTextPorts } from '@midnite/studio-runtime';
 import { resolveHeadlessAgent } from '@midnite/studio-shared';
-import type { InvestorUpdatePorts } from '@midnite/studio-module-startup/main';
+import type { InvestorUpdatePorts } from './service';
 
 /** A monthly update is a long prompt over real figures, not a one-line wand click. */
 export const INVESTOR_UPDATE_TIMEOUT_MS = 180_000;
 
 /**
  * Startup's model runner and agent roster (Phase 153 Theme D): the runtime's `runHeadlessText` over ports built
- * from Node alone (`createHeadlessTextPorts`), so Startup imports no `features/models` and spawns nothing itself.
+ * from Node alone (`createHeadlessTextPorts`), so Startup imports no `features/models` and spawns nothing itself. Every
+ * host that mounts Startup (Midnite Startup, Studio) builds its runner here.
  * The CLI's own default model is used: an investor update is worth the stronger one. `ready` is awaited before the
  * first PATH probe (the packaged app's PATH is merged from the login shell in the background).
  */

@@ -72,6 +72,8 @@ describe('VIEW_COMPONENT', () => {
         'chats',
         // Phase 129: books are files on this computer, not one checkout's.
         'books',
+        // The company's Startup workspace is one file on this computer, not one checkout's.
+        'startup',
         // Phase 119 Theme C: mirrors and the local forge are machine-wide.
         'git-host',
         // Phase 110 Theme D: the prompt library is the user's; a repo's templates wait for one.

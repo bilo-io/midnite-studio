@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { SettingsPageId, ViewId } from './domain/view';
 import type { CommandId } from './keybindings';
+import type { ModuleId } from './modules';
 
 /**
  * Feature toggles (Phase 135): which of Studio's features the user has switched off in Settings ▸ Features.
@@ -46,6 +47,11 @@ export type FeatureToggleSpec = {
   requires: readonly string[];
   /** The `STUDIO_FEATURES` packages this toggle covers. */
   packages: readonly string[];
+  /**
+   * The `STUDIO_MODULES` this toggle covers, for a module Studio renders directly (Startup) rather than through
+   * feature packages. Its views are the module's registration in `FEATURE_VIEWS`.
+   */
+  modules?: readonly ModuleId[];
   views: readonly ViewId[];
   settingsPages: readonly SettingsPageId[];
   commands: readonly CommandId[];
@@ -112,6 +118,19 @@ export const FEATURE_TOGGLES = {
     settingsPages: [],
     commands: [],
     data: { files: [], storeKeys: ['midnite-studio.ledger-ui'], vault: [] },
+  },
+  startup: {
+    label: 'Startup',
+    description: 'Roadmap, runway, projections, investor updates, invoices and vendors for your company.',
+    group: 'pinned',
+    requires: [],
+    packages: [],
+    modules: ['startup'],
+    views: ['startup'],
+    settingsPages: ['startup'],
+    commands: [],
+    // The workspace, contracts, agent consent and AI settings all live under `<userData>/startup`.
+    data: { files: ['startup'], storeKeys: [], vault: [] },
   },
   notes: {
     label: 'Notes',

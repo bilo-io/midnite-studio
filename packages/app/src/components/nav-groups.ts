@@ -37,6 +37,12 @@ export const PINNED_NAV_ITEMS: RailNavItem[] = [
     description: 'Double-entry books on this computer: accounts, journal, reports and a tax estimate',
   },
   {
+    view: 'startup',
+    label: 'Startup',
+    icon: VIEW_ICON.startup,
+    description: 'Your company: roadmap, runway, projections, investor updates, invoices and vendors',
+  },
+  {
     view: 'notes',
     label: 'Notes',
     icon: VIEW_ICON.notes,

@@ -19,6 +19,7 @@ export type { NavVisibility };
 export const RAIL_VIEW_IDS: readonly ViewId[] = [
   'dashboard',
   'books',
+  'startup',
   'notes',
   'chats',
   'sessions',

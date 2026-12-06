@@ -12,5 +12,5 @@
   },
   "include": ["main/**/*", "manifest.ts", "mcp-manifest.ts"],
   "exclude": ["dist", "node_modules"],
-  "references": [{ "path": "../../shared" }, { "path": "../../runtime" }, { "path": "../../features/report/tsconfig.main.json" }]
+  "references": [{ "path": "../../shared" }, { "path": "../../runtime" }, { "path": "../../features/report/tsconfig.main.json" }, { "path": "../../features/ledger/tsconfig.main.json" }]
 }
