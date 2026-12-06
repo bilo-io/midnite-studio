@@ -61,7 +61,7 @@ const lastDayOf = (month: string): string => {
 /** The linked book's cash today and its actual burn over the last three full months. */
 export async function ledgerSummary(store: WorkspaceStore, ledger: StartupLedgerPort | null, now: Date): Promise<StartupResult<StartupLedgerSummary>> {
   const ws = store.snapshot().workspace;
-  if (ledger === null || ws.ledger === null) return refuse('no-book', 'Link a book in Settings ▸ Company to use actuals.');
+  if (ledger === null || ws.ledger === null) return refuse('no-book', 'Link a book in Startup’s Company settings to use actuals.');
   const { bookId } = ws.ledger;
   const today = now.toISOString().slice(0, 10);
   const chart = await ledger.accounts(bookId);

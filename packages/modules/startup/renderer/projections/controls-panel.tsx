@@ -144,7 +144,7 @@ export function ControlsPanel({ draft, update, readOnly }: { draft: FleetProject
           </button>
         </div>
       </section>
-      <p className="text-[11px] text-muted-foreground">Illustrative list prices — edit them in Settings ▸ Catalog.</p>
+      <p className="text-[11px] text-muted-foreground">Illustrative list prices — edit them in Startup’s Catalog settings.</p>
     </div>
   );
 }

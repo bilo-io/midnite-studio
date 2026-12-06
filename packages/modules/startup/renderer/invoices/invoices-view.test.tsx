@@ -37,7 +37,7 @@ describe('InvoicesView', () => {
     fireEvent.click(await screen.findByText('Draft'));
     const issue = await screen.findByRole('button', { name: 'Issue' });
     expect((issue as HTMLButtonElement).disabled).toBe(true);
-    expect(issue.getAttribute('title')).toBe('Link a book in Settings ▸ Company to issue invoices.');
+    expect(issue.getAttribute('title')).toBe('Link a book in Startup’s Company settings to issue invoices.');
   });
 
   it('shows live totals and a confirm that names the amount and the book', async () => {

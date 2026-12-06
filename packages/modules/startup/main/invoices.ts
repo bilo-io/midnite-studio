@@ -5,7 +5,7 @@ import type { Mutation, WorkspaceStore } from './workspace-store';
 
 type Failure = Extract<StartupResult<never>, { ok: false }>;
 const refuse = (kind: Failure['kind'], message: string): Failure => ({ ok: false, kind, message });
-const NO_BOOK = 'Link a book in Settings ▸ Company to issue invoices.';
+const NO_BOOK = 'Link a book in Startup’s Company settings to issue invoices.';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A ledger refusal as Startup's own: the invoice stays as it was and the book's message says why. */

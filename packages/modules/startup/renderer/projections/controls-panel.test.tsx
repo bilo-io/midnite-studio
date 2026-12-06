@@ -61,6 +61,6 @@ describe('ControlsPanel', () => {
     const initial = fleetProjection({ template: { hardwareId: 'ghost-9', apiTierId: 'pro', quantity: 1, utilisationPct: 50, pricePerHourMinor: 100 } });
     renderWithChrome(<Host initial={initial} />);
     expect(screen.getByRole('option', { name: 'Missing (ghost-9)' })).toBeTruthy();
-    expect(screen.getByText(/Settings ▸ Catalog/)).toBeTruthy();
+    expect(screen.getByText(/Startup’s Catalog settings/)).toBeTruthy();
   });
 });
