@@ -21,6 +21,14 @@ dependsOn:
   - 'module-startup'
 
 tasks:
+  # Build, then launch the built app in a stock Electron (scripts/start-electron.mjs). Startup is not in the
+  # launcher's feed until a release packs it, so this is the way to run it from source.
+  start:
+    command: 'node scripts/start-electron.mjs'
+    preset: 'server'
+    deps:
+      - '~:build'
+
   build:
     command: 'pnpm run build'
     options:
