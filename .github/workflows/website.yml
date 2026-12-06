@@ -36,6 +36,11 @@ permissions:
   contents: read
   packages: read
 
+# onnxruntime-node's postinstall fetches optional CUDA binaries on Linux x64 from a URL that now 404s,
+# failing every Install step. Nothing here runs ONNX on a GPU, so skip that download.
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   build:
     name: Build

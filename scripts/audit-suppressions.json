@@ -232,5 +232,11 @@
     "package": "tar",
     "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
     "expires": "2027-03-31"
+  },
+  {
+    "advisory": "GHSA-9239-v992-p74f",
+    "package": "tar",
+    "reason": "Accepted 2026-12-06 (user decision): build-time only. tar@6 reaches the lockfile through electron-builder 25 / @electron/rebuild / node-gyp, which unpack our own build inputs during dist and native rebuilds; it is not shipped. tar@7 is already overridden to 8. The fix is the electron-builder 26 move the app-builder-lib entries wait on. high: node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
+    "expires": "2027-03-31"
   }
 ]
