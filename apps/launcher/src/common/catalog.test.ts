@@ -11,6 +11,7 @@ import {
   LEGACY_BUNDLE_NAMES,
   SECTION_ORDER,
   appById,
+  studioHosts,
   tileIdFor,
 } from './catalog';
 
@@ -117,5 +118,17 @@ describe('Midnite Git (Phase 119 Theme H)', () => {
       { kind: 'git', view: 'git-runners' },
     ]);
     expect(BUNDLE_APP_IDS).toContain('git');
+  });
+});
+
+describe('studioHostable', () => {
+  it('marks exactly the apps whose views Studio does not mount', () => {
+    const unhostable = APPS.filter((a) => !studioHosts(a)).map((a) => a.id);
+    expect(unhostable.sort()).toEqual(['health', 'science']);
+  });
+
+  it('defaults to hostable, and Startup stays hostable', () => {
+    expect(studioHosts(appById('startup'))).toBe(true);
+    expect(studioHosts(appById('studio'))).toBe(true);
   });
 });

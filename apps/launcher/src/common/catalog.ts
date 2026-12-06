@@ -97,7 +97,18 @@ export type LauncherApp = {
   runsIn: 'studio';
   /** When true, the app is listed as coming soon and cannot be installed or opened yet. */
   comingSoon?: boolean;
+  /**
+   * Whether Studio mounts this app's views, so Open can fall back to it while the app's own bundle is
+   * absent. Defaults to true; `false` means Studio would only land on its landing page, so with no
+   * bundle the tile reads "Coming soon" and Open never reaches Studio.
+   */
+  studioHostable?: boolean;
 };
+
+/** True unless the app is marked `studioHostable: false`. */
+export function studioHosts(app: Pick<LauncherApp, 'studioHostable'>): boolean {
+  return app.studioHostable !== false;
+}
 
 export const APP_IDS = [
   'studio',
@@ -530,6 +541,7 @@ const RAW_APPS: readonly RawApp[] = [
     id: 'science',
     name: 'Science',
     section: 'suite',
+    studioHostable: false,
     accent: '#06b6d4',
     tagline: 'Maths, physics, chemistry, biology, 3D visualization and simulation',
     like: 'Like Wolfram, Jupyter and ChimeraX',
@@ -569,6 +581,7 @@ const RAW_APPS: readonly RawApp[] = [
     id: 'health',
     name: 'Health',
     section: 'suite',
+    studioHostable: false,
     accent: '#f43f5e',
     tagline: 'Health metrics, nutrition, meal and workout plans',
     like: 'Like Apple Health, MyFitnessPal and Strava',

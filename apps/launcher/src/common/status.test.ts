@@ -113,3 +113,23 @@ describe('deriveAppState', () => {
     });
   });
 });
+
+describe('deriveAppState for an app Studio cannot host', () => {
+  it('reads Coming soon, never Studio fallback, when nothing is installed or published', () => {
+    expect(deriveAppState('health', studio('0.4.1'), apps())).toMatchObject({ state: 'coming-soon', studioFallback: false });
+    expect(deriveAppState('science', studio(null), apps())).toMatchObject({ state: 'coming-soon', studioFallback: false });
+  });
+
+  it('still shows its own bundle once one is recorded', () => {
+    const state = deriveAppState(
+      'health',
+      studio(null),
+      apps({ installed: [{ id: 'health', version: '0.4.1', runtimeVersion: '0.4.1' }] }),
+    );
+    expect(state.state).toBe('installed');
+  });
+
+  it('still falls back to Studio for a hostable app', () => {
+    expect(deriveAppState('startup', studio('0.4.1'), apps())).toMatchObject({ state: 'installed', source: 'studio' });
+  });
+});

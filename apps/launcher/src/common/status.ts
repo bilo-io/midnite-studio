@@ -1,5 +1,5 @@
 import type { AppsStatus, StudioStatus } from './bridge';
-import { appById, type AppId } from './catalog';
+import { appById, studioHosts, type AppId } from './catalog';
 import { checkLockstep, type LockstepReason } from './lockstep';
 import { compareVersions } from './version';
 
@@ -94,6 +94,10 @@ export function deriveAppState(id: AppId, studio: StudioStatus | null, apps: App
   }
   if (entry !== undefined) {
     return { state: 'not-installed', source: 'bundle', version: null, latest: entry.version, releasedAt: null, studioFallback, lockstep: null };
+  }
+  if (!studioHosts(appById(id))) {
+    // Nothing published and Studio mounts none of its views: there is nothing to install or open yet.
+    return { state: 'coming-soon', source: 'bundle', version: null, latest: null, releasedAt: null, studioFallback: false, lockstep: null };
   }
   const hosted = installState(studio);
   return {

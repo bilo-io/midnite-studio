@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { LauncherBridge } from '../common/bridge';
-import { APPS, SECTION_ORDER, appById } from '../common/catalog';
+import { APPS, SECTION_ORDER, appById, studioHosts } from '../common/catalog';
 import { App } from './app';
 import { createMockBridge } from './mock-bridge';
 
@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe('<App>', () => {
-  const installableApps = APPS.filter((a) => !a.comingSoon);
+  const installableApps = APPS.filter((a) => !a.comingSoon && studioHosts(a));
 
   it('lists every app with Install while Studio is missing, and Coming soon for comingSoon apps', async () => {
     mount(null);

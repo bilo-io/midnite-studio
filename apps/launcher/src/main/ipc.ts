@@ -5,7 +5,7 @@ import { changelogPageUrl } from '@midnite/studio-shared/release';
 import { z } from 'zod';
 
 import { EXTERNAL_LINKS, LAUNCHER_CHANNELS, THEME_SOURCES, type LauncherPrivacy, type LauncherResult, type LauncherSelfStatus } from '../common/bridge';
-import { APP_IDS, type AppId } from '../common/catalog';
+import { APP_IDS, appById, studioHosts, type AppId } from '../common/catalog';
 import { parseChangelog, type ChangelogPayload } from '../common/changelog';
 import type { createAppsOps } from './bundles/apps-ops';
 import { ChangelogRequestSchema, answerChangelogLatest } from './changelog';
@@ -132,6 +132,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, apps: AppsIpc
       const stub = await apps.findBundle(parsed.data.id);
       if (stub !== null && (await shell.openPath(stub)) === '') return { ok: true };
     }
+    const app = appById(parsed.data.id);
+    if (!studioHosts(app)) return failure(`Midnyte ${app.name} is not released yet.`);
     if ((await findStudio()) === null) return failure('Install Midnyte Studio first — every app runs in it for now.');
     try {
       await shell.openExternal(appLink(parsed.data.id, parsed.data.featureId));
