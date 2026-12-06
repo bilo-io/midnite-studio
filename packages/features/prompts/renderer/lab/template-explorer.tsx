@@ -45,7 +45,10 @@ export function TemplateExplorer({
 
   return (
     <nav aria-label="Prompt templates" className="flex min-h-0 flex-1 flex-col gap-2 p-2">
-      <ExplorerSearch value={query} onChange={setQuery} placeholder="Filter templates" ariaLabel="Filter templates" clearLabel="Clear filter" />
+      {/* A row, so the search's `flex-1` widens it instead of stretching it down the column. */}
+      <div className="flex shrink-0">
+        <ExplorerSearch value={query} onChange={setQuery} placeholder="Filter templates" ariaLabel="Filter templates" clearLabel="Clear filter" />
+      </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {groups.map((group) => (
           <section key={group.scope} aria-label={group.title} className="mb-3">
