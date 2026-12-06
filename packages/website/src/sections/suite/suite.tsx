@@ -1,26 +1,13 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { LuArrowRight, LuCheck } from 'react-icons/lu';
+import type { CSSProperties } from 'react';
+import { LuArrowRight } from 'react-icons/lu';
 
-import {
-  appLogoHref,
-  SECTION_LABELS,
-  SITE_APPS,
-  spectrumVars,
-  type SiteApp,
-  type SiteAppSection,
-} from '../../apps/catalog';
+import { appLogoHref, SITE_APPS, spectrumVars, type SiteApp } from '../../apps/catalog';
 import { Button, Eyebrow, Heading, Lede, Reveal, Section } from '../../components';
 import { GlassCarousel, type CardSlot } from '../../components/glass-carousel';
 import { appHref, hrefFor } from '../../routes';
 
 /** How long each app stays in the middle before the ring turns on. */
 const INTERVAL = 3200;
-
-const GROUPS: readonly { id: SiteAppSection; label: string }[] = [
-  { id: 'suite', label: 'Apps' },
-  { id: 'utilities', label: `${SECTION_LABELS.utilities} apps` },
-];
-const ALL = GROUPS.map((group) => group.id);
 
 /** One app as a glass card: its colours and mark up top, then the name, the pitch and what it holds. */
 const AppCard = ({ app, slot }: { app: SiteApp; slot: CardSlot }) => (
@@ -39,9 +26,6 @@ const AppCard = ({ app, slot }: { app: SiteApp; slot: CardSlot }) => (
         draggable={false}
         className="relative h-16 w-16 select-none rounded-[1.1rem] shadow-lg transition-transform duration-slow group-hover:scale-105 sm:h-[4.5rem] sm:w-[4.5rem]"
       />
-      <span aria-hidden="true" className="absolute left-3 top-3 rounded-full border border-white/15 bg-black/30 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-white/85 backdrop-blur">
-        {SECTION_LABELS[app.section]}
-      </span>
     </div>
     <div className="flex flex-1 flex-col p-4">
       {/* The arrow stands in for a "See the app" row, which the card has no room for. */}
@@ -62,24 +46,11 @@ const AppCard = ({ app, slot }: { app: SiteApp; slot: CardSlot }) => (
 );
 
 /**
- * The suite: every available app in one turning glass ring, after bilo.dev's
- * projects carousel. The pills choose which of the launcher's two groups it
- * shows (at least one stays on). Each card links to that app's slide on the
- * Apps page.
+ * The suite: every available app in one turning glass ring, in the launcher's
+ * order, after bilo.dev's projects carousel. Each card links to that app's
+ * slide on the Apps page.
  */
 export const Suite = () => {
-  const [on, setOn] = useState<SiteAppSection[]>(ALL);
-  const apps = useMemo(() => SITE_APPS.filter((app) => on.includes(app.section)), [on]);
-
-  const toggle = (group: SiteAppSection) =>
-    setOn((prev) =>
-      prev.includes(group)
-        ? prev.length > 1
-          ? prev.filter((g) => g !== group)
-          : prev
-        : ALL.filter((g) => g === group || prev.includes(g)),
-    );
-
   return (
     <Section id="suite" label="Suite">
       <Reveal>
@@ -95,33 +66,10 @@ export const Suite = () => {
         </div>
       </Reveal>
 
-      <Reveal className="mt-8">
-        <div role="group" aria-label="Show in the carousel" className="flex flex-wrap justify-center gap-2">
-          {GROUPS.map((group) => {
-            const pressed = on.includes(group.id);
-            const last = pressed && on.length === 1;
-            return (
-              <button
-                key={group.id}
-                type="button"
-                aria-pressed={pressed}
-                aria-disabled={last || undefined}
-                title={last ? 'At least one stays on' : undefined}
-                onClick={() => toggle(group.id)}
-                className={`ws-gc-pill${pressed ? ' ws-gc-pill--on' : ''}${last ? ' cursor-not-allowed' : ''}`}
-              >
-                {pressed ? <LuCheck aria-hidden="true" className="h-3.5 w-3.5" /> : <span aria-hidden="true" className="ws-gc-pill-dot" />}
-                {group.label}
-              </button>
-            );
-          })}
-        </div>
-      </Reveal>
 
-      <div className="mt-4">
+      <div className="mt-8">
         <GlassCarousel
-          key={on.join('+')}
-          items={apps}
+          items={SITE_APPS}
           keyOf={(app) => app.id}
           titleOf={(app) => `Midnyte ${app.name}`}
           label="The midnyte apps"

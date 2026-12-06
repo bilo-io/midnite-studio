@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   appIndexFromHash,
   appLogoHref,
-  appsIn,
   FRAME_PARTS,
+  RETIRED_APP_HOSTS,
   SITE_APPS,
   spectrumVars,
 } from './catalog';
@@ -30,7 +30,7 @@ describe('SITE_APPS', () => {
     for (const id of ['launcher', ...SITE_APPS.map((app) => app.id)]) {
       expect(logoFiles, `public/img/apps/${id}.png`).toContain(`${id}.png`);
     }
-    expect(appLogoHref('coder')).toBe('/img/apps/coder.png');
+    expect(appLogoHref('gamer')).toBe('/img/apps/gamer.png');
   });
 
   it('gives every app a four-stop spectrum of hex colours', () => {
@@ -54,9 +54,29 @@ describe('SITE_APPS', () => {
     }
   });
 
-  it('splits into the launcher’s two groups with nothing left over', () => {
-    expect(appsIn('suite').length + appsIn('utilities').length).toBe(SITE_APPS.length);
-    expect(appsIn('utilities').map((app) => app.id)).toEqual(['cleaner', 'vault', 'capture', 'monitor']);
+  it('lists the launcher’s apps in the launcher’s order, Guardian right after Gamer', () => {
+    expect(SITE_APPS.map((app) => app.id)).toEqual([
+      'studio',
+      'agents',
+      'gamer',
+      'guardian',
+      'media',
+      'money',
+      'mind',
+      'browser',
+      'science',
+      'startup',
+      'health',
+      'git',
+    ]);
+  });
+
+  it('points every retired app at an app that exists', () => {
+    const ids = SITE_APPS.map((app) => app.id);
+    for (const [old, host] of Object.entries(RETIRED_APP_HOSTS)) {
+      expect(ids, old).not.toContain(old);
+      expect(ids, old).toContain(host);
+    }
   });
 
   it('lists the eight parts of the frame', () => {
@@ -66,7 +86,10 @@ describe('SITE_APPS', () => {
 
 describe('appIndexFromHash', () => {
   it('finds an app by its fragment, and nothing for anything else', () => {
-    expect(appIndexFromHash('#coder')).toBe(SITE_APPS.findIndex((app) => app.id === 'coder'));
+    expect(appIndexFromHash('#gamer')).toBe(SITE_APPS.findIndex((app) => app.id === 'gamer'));
+    // A retired app's old fragment lands on the app that holds it now.
+    expect(appIndexFromHash('#coder')).toBe(SITE_APPS.findIndex((app) => app.id === 'agents'));
+    expect(appIndexFromHash('#vanguard')).toBe(SITE_APPS.findIndex((app) => app.id === 'guardian'));
     expect(appIndexFromHash('#nope')).toBeNull();
     expect(appIndexFromHash('')).toBeNull();
   });

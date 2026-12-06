@@ -1,24 +1,15 @@
 import type { CSSProperties } from 'react';
 
 import { Aurora } from '../../apps/aurora';
-import {
-  appLogoHref,
-  appsIn,
-  LAUNCHER_SPECTRUM,
-  SECTION_LABELS,
-  spectrumVars,
-  type SiteAppSection,
-} from '../../apps/catalog';
+import { appLogoHref, LAUNCHER_SPECTRUM, SITE_APPS, spectrumVars } from '../../apps/catalog';
 import { useInView } from '../../components';
 import { appHref } from '../../routes';
 
 export type LauncherMockProps = { className?: string };
 
-const GROUPS: readonly SiteAppSection[] = ['suite', 'utilities'];
-
 /**
  * The hero's picture of the product: a launcher window, drawn rather than
- * screenshotted, with every available app as a tile.
+ * screenshotted, with every available app as a tile, in the launcher's order.
  *
  * Drawn, because the tiles are the real catalog (`apps/catalog.ts`) and each
  * one links to its own slide on the Apps page, which a screenshot cannot do.
@@ -30,7 +21,6 @@ const GROUPS: readonly SiteAppSection[] = ['suite', 'utilities'];
  */
 export const LauncherMock = ({ className = '' }: LauncherMockProps) => {
   const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.2 });
-  let i = 0;
 
   return (
     <div
@@ -47,15 +37,10 @@ export const LauncherMock = ({ className = '' }: LauncherMockProps) => {
         <span className="ml-3 text-xs font-medium text-white/70">Midnyte Apps</span>
       </div>
 
-      <div className="relative flex flex-col gap-5 p-5 sm:p-6">
-        {GROUPS.map((group) => (
-          <div key={group} className="flex flex-col gap-3">
-            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-white/60">
-              {group === 'suite' ? 'Apps' : `${SECTION_LABELS[group]} apps`}
-            </p>
-            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5">
-              {appsIn(group).map((app) => {
-                const index = i++;
+      <div className="relative flex flex-col gap-3 p-5 sm:p-6">
+            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-white/60">Apps</p>
+            <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-4">
+              {SITE_APPS.map((app, index) => {
                 return (
                   <li key={app.id} className="ws-cascade" style={{ '--i': index } as CSSProperties}>
                     <a
@@ -87,8 +72,6 @@ export const LauncherMock = ({ className = '' }: LauncherMockProps) => {
                 );
               })}
             </ul>
-          </div>
-        ))}
       </div>
     </div>
   );

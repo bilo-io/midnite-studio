@@ -44,7 +44,7 @@
   **Only `transform` and `opacity` animate.** The blobs are radial gradients that
   already fade to transparent at their edge, so there is no `filter: blur()` to
   re-rasterise every frame; the compositor moves finished layers and nothing
-  else. That is what lets thirteen of these sit on one page.
+  else. That is what lets a dozen of these sit on one page.
 
   The hero card is a dark poster in *both* themes: the copy on it is white, and
   the scrim at the bottom is what keeps it legible over the brightest stop.

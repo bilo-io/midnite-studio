@@ -1,9 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { LuApple, LuBox, LuLayers, LuTag } from 'react-icons/lu';
+import { LuApple, LuBox, LuTag } from 'react-icons/lu';
 
 import type { VersionState } from '../pages/use-latest-version';
 
-import { SECTION_LABELS, type SiteApp } from './catalog';
+import type { SiteApp } from './catalog';
 
 type PillProps = {
   children: ReactNode;
@@ -73,12 +73,9 @@ export const AppPills = ({ app, version, startIndex = 0 }: AppPillsProps) => {
           {versionText}
         </Pill>
       ) : null}
-      <Pill index={i++} icon={<LuLayers />}>
-        {SECTION_LABELS[app.section]}
-      </Pill>
       {app.id === 'studio' ? null : (
         <Pill index={i++} icon={<LuBox />}>
-          Runs in Studio
+          {app.inStudio === false ? 'Its own app' : 'Runs in Studio'}
         </Pill>
       )}
       <Pill index={i++} icon={<LuApple />}>
@@ -90,4 +87,4 @@ export const AppPills = ({ app, version, startIndex = 0 }: AppPillsProps) => {
 
 /** How many cascade steps `AppPills` takes for an app, so the next element can follow it. */
 export const pillCount = (app: SiteApp, version: VersionState): number =>
-  3 + (versionLabel(version) === null ? 0 : 1) + (app.id === 'studio' ? 0 : 1);
+  2 + (versionLabel(version) === null ? 0 : 1) + (app.id === 'studio' ? 0 : 1);
