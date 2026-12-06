@@ -9,8 +9,8 @@ export function StartupSettingsPage() {
   return (
     <div className="flex flex-col gap-8">
       {STARTUP_SETTINGS.map(({ id, label, Page }) => (
-        <section key={id} aria-label={label} className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">{label}</h2>
+        // Each page heads itself, so the section only names it for assistive tech.
+        <section key={id} aria-label={label}>
           <Page />
         </section>
       ))}
