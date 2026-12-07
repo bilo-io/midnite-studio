@@ -318,6 +318,15 @@ export const FRAME_PARTS: readonly SiteAppFeature[] = [
 export const appLogoHref = (id: string): string => assetHref(`img/apps/${id}.png`);
 
 /**
+ * A base-aware URL for an app's screen loop: a 640×480 GIF of three of its
+ * screens, in `public/img/apps/shots/`. They are captured from the apps'
+ * renderers against the e2e mock bridge (no real data), so every value in
+ * them is fixture data. Between 8 and 50 KB each, so the carousel can show all
+ * of them without a loading cost worth a placeholder.
+ */
+export const appShotHref = (id: string): string => assetHref(`img/apps/shots/${id}.gif`);
+
+/**
  * The index of the app a URL fragment names (or, for a retired app's old
  * fragment, the app that holds it now), or `null` for anything else.
  */

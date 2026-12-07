@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { SITE_APPS } from '../../apps/catalog';
-import { LauncherMock } from '../hero/launcher-mock';
 
 import { Suite } from './suite';
 
@@ -21,15 +20,5 @@ describe('Suite', () => {
     const first = SITE_APPS[0]!;
     const exposed = screen.getAllByRole('link').filter((link) => link.getAttribute('href')?.startsWith('/apps/#'));
     expect(exposed.map((link) => link.getAttribute('href'))).toEqual([`/apps/#${first.id}`]);
-  });
-
-});
-
-describe('LauncherMock', () => {
-  it('draws a tile per app, each linking to its slide', () => {
-    render(<LauncherMock />);
-    for (const app of SITE_APPS) {
-      expect(screen.getByRole('link', { name: app.name }).getAttribute('href')).toBe(`/apps/#${app.id}`);
-    }
   });
 });

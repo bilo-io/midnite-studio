@@ -1,12 +1,13 @@
 import type { ComponentType } from 'react';
 
+import type { SiteMode } from '../site-mode';
+
 import { EarlyAccess } from './early-access/early-access';
 import { Faq } from './faq/faq-section';
 import { Footer } from './footer/footer';
 import { Frame } from './frame/frame';
 import { Hero } from './hero/hero';
 import { Launcher } from './launcher/launcher';
-import { Showreel } from './showreel/showreel';
 import { Studio } from './studio/studio';
 import { Suite } from './suite/suite';
 import { Trusted } from './trusted/trusted';
@@ -23,6 +24,11 @@ export type SectionEntry = {
   Component: ComponentType;
   /** `true` puts it in the top nav's anchor list. */
   nav?: boolean;
+  /**
+   * The modes the section shows in (the nav's Apps / Studio pill). Absent means
+   * both: only a section that is about one product names it.
+   */
+  modes?: readonly SiteMode[];
 };
 
 /**
@@ -52,9 +58,9 @@ export type SectionEntry = {
  */
 export const SECTIONS: readonly SectionEntry[] = [
   { id: 'hero', label: 'Midnyte Apps', Component: Hero },
-  { id: 'showreel', label: 'Showreel', Component: Showreel },
+  { id: 'studio', label: 'Studio', Component: Studio, nav: true, modes: ['studio'] },
   { id: 'suite', label: 'Suite', Component: Suite, nav: true },
-  { id: 'launcher', label: 'Launcher', Component: Launcher, nav: true },
+  { id: 'launcher', label: 'Launcher', Component: Launcher, nav: true, modes: ['apps'] },
   { id: 'frame', label: 'The frame', Component: Frame },
   /*
     The label is "Agents", not wave 1's "Built on": the band is the app's agent
@@ -63,7 +69,6 @@ export const SECTIONS: readonly SectionEntry[] = [
     URL fragment.
   */
   { id: 'trusted', label: 'Agents', Component: Trusted, nav: true },
-  { id: 'studio', label: 'Studio', Component: Studio, nav: true },
   { id: 'faq', label: 'FAQ', Component: Faq, nav: true },
   { id: 'early-access', label: 'Early access', Component: EarlyAccess, nav: true },
   { id: 'footer', label: 'Footer', Component: Footer },
@@ -71,6 +76,14 @@ export const SECTIONS: readonly SectionEntry[] = [
 
 /** The nav's anchor list — the registry, filtered, in page order. */
 export const NAV_SECTIONS = SECTIONS.filter((section) => section.nav);
+
+const inMode = (mode: SiteMode) => (section: SectionEntry) => !section.modes || section.modes.includes(mode);
+
+/** The sections the landing page renders in one mode, in page order. */
+export const sectionsFor = (mode: SiteMode): readonly SectionEntry[] => SECTIONS.filter(inMode(mode));
+
+/** The nav's anchors in one mode. */
+export const navSectionsFor = (mode: SiteMode): readonly SectionEntry[] => NAV_SECTIONS.filter(inMode(mode));
 
 /**
  * Just the nav entries' ids, in page order — what the scroll-spy observes.

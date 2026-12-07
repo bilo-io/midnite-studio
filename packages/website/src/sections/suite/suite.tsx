@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LuArrowRight } from 'react-icons/lu';
 
-import { appLogoHref, SITE_APPS, spectrumVars, type SiteApp } from '../../apps/catalog';
+import { appLogoHref, appShotHref, SITE_APPS, spectrumVars, type SiteApp } from '../../apps/catalog';
 import { Button, Eyebrow, Heading, Lede, Reveal, Section } from '../../components';
 import { GlassCarousel, type CardSlot } from '../../components/glass-carousel';
 import { appHref, hrefFor } from '../../routes';
@@ -16,15 +16,30 @@ const AppCard = ({ app, slot }: { app: SiteApp; slot: CardSlot }) => (
     {...slot.cardProps}
     style={spectrumVars(app.spectrum) as CSSProperties}
   >
-    <div className="ws-gc-art relative flex aspect-video items-center justify-center overflow-hidden border-b border-line/60">
+    {/*
+      The app's screen loop (three of its screens, `appShotHref`) fills the art;
+      its icon sits on top in the corner. Both are decorative here: the heading
+      below names the card, and is what its link is announced as.
+    */}
+    <div className="ws-gc-art relative aspect-video overflow-hidden border-b border-line/60">
+      <img
+        src={appShotHref(app.id)}
+        alt=""
+        width={640}
+        height={480}
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className="ws-gc-shot absolute inset-0 h-full w-full select-none object-cover object-top transition-transform duration-slow group-hover:scale-[1.03]"
+      />
       <img
         src={appLogoHref(app.id)}
         alt=""
-        width={72}
-        height={72}
+        width={44}
+        height={44}
         loading="lazy"
         draggable={false}
-        className="relative h-16 w-16 select-none rounded-[1.1rem] shadow-lg transition-transform duration-slow group-hover:scale-105 sm:h-[4.5rem] sm:w-[4.5rem]"
+        className="absolute bottom-2.5 left-2.5 h-10 w-10 select-none rounded-[0.7rem] shadow-lg ring-1 ring-black/20 sm:h-11 sm:w-11"
       />
     </div>
     <div className="flex flex-1 flex-col p-4">

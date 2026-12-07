@@ -2,7 +2,11 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SiteNav } from './site-nav';
-import { NAV_SECTIONS } from '../sections/registry';
+import { navSectionsFor } from '../sections/registry';
+import { resetSiteModeForTests } from '../site-mode';
+
+/** The nav starts in Apps mode, and its anchors are that mode's. */
+const NAV_SECTIONS = navSectionsFor('apps');
 import {
   FakeIntersectionObserver,
   installFakeIntersectionObserver,
@@ -41,6 +45,8 @@ describe('SiteNav', () => {
 
   afterEach(() => {
     restoreRects();
+    window.localStorage.clear();
+    resetSiteModeForTests();
     window.location.hash = '';
   });
 
