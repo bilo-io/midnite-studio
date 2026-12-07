@@ -1,6 +1,6 @@
 // Type-only, by source path: erased at build, so neither bundle pulls `shared`'s zod.
 import type { ViewId } from '@midnite/studio-shared/domain/view';
-import type { MediaTab } from '@midnite/studio-shared/media';
+import type { GameEngineTab, MediaTab } from '@midnite/studio-shared/media';
 import type { GitLinkView } from '@midnite/studio-shared/midnite-link';
 import type { ModuleId } from '@midnite/studio-shared/modules';
 import type { StartupTab } from '@midnite/studio-shared/startup-tabs';
@@ -23,7 +23,7 @@ import type { SuiteAppId } from '@midnite/studio-shared/suite-apps';
 
 /** Where in Studio a feature (or an app's front door) lands. */
 export type StudioTarget =
-  | { kind: 'view'; view: ViewId; tab?: MediaTab | VanguardTab | StartupTab }
+  | { kind: 'view'; view: ViewId; tab?: MediaTab | GameEngineTab | VanguardTab | StartupTab }
   /** Studio's browser panel, opened on a page. */
   | { kind: 'browser'; url: string }
   /** One of Midnite Git's rail tabs in Studio (Phase 119): `midnite-studio://git?view=…`. */
@@ -183,7 +183,7 @@ export const LEGACY_BUNDLE_NAMES: Record<LegacyBundleAppId, string> = {
   capture: 'Capture',
 };
 
-const view = (v: ViewId, tab?: MediaTab | VanguardTab | StartupTab): StudioTarget =>
+const view = (v: ViewId, tab?: MediaTab | GameEngineTab | VanguardTab | StartupTab): StudioTarget =>
   tab === undefined ? { kind: 'view', view: v } : { kind: 'view', view: v, tab };
 
 /**
@@ -266,13 +266,13 @@ const MODULES = {
     id: 'gamedev',
     name: 'GameDev',
     tagline: 'Maps, terrains, models, sprites and games',
-    home: view('media', 'game'),
+    home: view('game-engine', 'editor'),
     features: [
-      { id: 'maps', label: 'Maps', blurb: 'Real places, measured and captured', target: view('media', 'map') },
-      { id: 'terrains', label: 'Terrains', blurb: 'Heightmaps into game-ready landscapes', target: view('media', 'terrain') },
-      { id: 'models', label: '3D Models', blurb: 'Spec, render, look, patch', target: view('media', 'model') },
-      { id: 'sprites', label: 'Sprites', blurb: 'Sheets, tilesets and parallax', target: view('media', 'sprite') },
-      { id: 'games', label: 'Games', blurb: 'Build and play-test', target: view('media', 'game') },
+      { id: 'maps', label: 'Maps', blurb: 'Real places, measured and captured', target: view('assets', 'map') },
+      { id: 'terrains', label: 'Terrains', blurb: 'Heightmaps into game-ready landscapes', target: view('assets', 'terrain') },
+      { id: 'models', label: '3D Models', blurb: 'Spec, render, look, patch', target: view('assets', 'model') },
+      { id: 'sprites', label: 'Sprites', blurb: 'Sheets, tilesets and parallax', target: view('assets', 'sprite') },
+      { id: 'games', label: 'Games', blurb: 'Build and play-test', target: view('game-engine', 'editor') },
     ],
   },
   vanguard: {
