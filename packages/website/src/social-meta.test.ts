@@ -24,14 +24,14 @@ describe('social meta', () => {
   });
 
   it('ships the card it points at', () => {
-    expect(CARDS).toContain('../public/img/og/midnite-apps.png');
+    expect(CARDS).toContain('../public/img/og/midnyte-apps.png');
   });
 
   for (const [path, html] of Object.entries(ENTRIES)) {
     describe(path, () => {
       it('names the card by an absolute URL, at its real size', () => {
-        expect(content(html, 'property', 'og:image')).toBe('%SITE_ORIGIN%/img/og/midnite-apps.png');
-        expect(content(html, 'name', 'twitter:image')).toBe('%SITE_ORIGIN%/img/og/midnite-apps.png');
+        expect(content(html, 'property', 'og:image')).toBe('%SITE_ORIGIN%/img/og/midnyte-apps.png');
+        expect(content(html, 'name', 'twitter:image')).toBe('%SITE_ORIGIN%/img/og/midnyte-apps.png');
         expect(content(html, 'property', 'og:image:width')).toBe('1200');
         expect(content(html, 'property', 'og:image:height')).toBe('630');
         expect(content(html, 'property', 'og:image:alt')).toBeTruthy();

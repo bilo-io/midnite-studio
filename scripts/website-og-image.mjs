@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Renders the website's social preview card: `packages/website/public/img/og/midnite-apps.png`.
+ * Renders the website's social preview card: `packages/website/public/img/og/midnyte-apps.png`.
  *
  *   node scripts/website-og-image.mjs
  *
@@ -34,12 +34,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 const website = join(root, 'packages/website');
-const OUTPUT = join(website, 'public/img/og/midnite-apps.png');
+const OUTPUT = join(website, 'public/img/og/midnyte-apps.png');
 
 /** Every app on the site, in catalog order (`packages/website/src/apps/catalog.ts`). */
 const APPS = [
-  'studio', 'agents', 'coder', 'gamedev', 'creator', 'media', 'money',
-  'mind', 'browser', 'cleaner', 'vault', 'capture', 'monitor',
+  'studio', 'agents', 'gamedev', 'guardian', 'media', 'money',
+  'mind', 'browser', 'science', 'startup', 'health', 'git',
 ];
 
 /** Studio's brand ramp, as `generate-app-logos.cjs` lays it across Studio's moon. */
@@ -140,8 +140,8 @@ const html = `<!doctype html>
     </svg>
     <div class="copy">
       <p class="eyebrow">macOS · Apple silicon</p>
-      <p class="wordmark"><span class="brand">Midnite</span><span class="product">Apps</span></p>
-      <p class="tagline">One launcher for the whole midnite suite:<br>code, agents, media, ideas and more.</p>
+      <p class="wordmark"><span class="brand">Midnyte</span><span class="product">Apps</span></p>
+      <p class="tagline">One launcher for the whole Midnyte suite:<br>code, agents, media, ideas and more.</p>
     </div>
   </div>
   <div class="apps">${APPS.map((id) => `<img src="${file(`public/img/apps/${id}.png`)}" alt="">`).join('')}</div>
