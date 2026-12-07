@@ -145,7 +145,7 @@ export const GIT_NAV_ITEMS: RailNavItem[] = [
   },
   {
     view: 'git-host',
-    label: 'Midnite Git',
+    label: 'Midnyte Git',
     icon: VIEW_ICON['git-host'],
     description: 'Mirrors of your repos, and the local forge, runners and storage behind them',
   },

@@ -159,7 +159,7 @@ describe('useDeepLinks', () => {
     expect(useToastStore.getState().toasts.length).toBeGreaterThan(0);
   });
 
-  it('a git link lands on Midnite Git with the tab it names (runners on Host)', () => {
+  it('a git link lands on Midnyte Git with the tab it names (runners on Host)', () => {
     render(<Harness />, { wrapper });
     useUiStore.setState({ screensaverLocked: false, activeView: 'landing' });
     useGitHostTab.setState({ tab: 'git-host' });

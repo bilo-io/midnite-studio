@@ -1242,7 +1242,7 @@ function Shell() {
         const brandRow = (
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <BrandHomeButton className="px-1">
-              <Brand showWordmark={expanded} />
+              <Brand showWordmark={expanded} animated word="Midnyte" />
             </BrandHomeButton>
             {/*
               The pin only exists while the rail is expanded. Collapsed, the rail

@@ -36,6 +36,16 @@ describe('Brand components', () => {
     });
   });
 
+  describe('Wordmark animated', () => {
+    it('spells the word it is given and wears the flowing brand gradient', () => {
+      render(<Wordmark animated word="Midnyte" />);
+      const el = screen.getByText('Midnyte');
+      expect(el.className).toContain('setup-brand-gradient');
+      expect(el.className).toContain('brand-gradient-flow');
+      expect(screen.queryByText('Midnite')).toBeNull();
+    });
+  });
+
   describe('Brand', () => {
     it('renders both mark and wordmark by default', () => {
       render(<Brand data-testid="brand-root" />);

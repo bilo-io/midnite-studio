@@ -22,7 +22,7 @@ export const TOOLCHAIN_GROUPS: readonly { group: SetupItemGroup; title: string; 
     { group: 'agent-cli', title: 'Agent CLIs' },
     { group: 'js', title: 'JavaScript runtime' },
     { group: 'containers', title: 'Containers', hint: 'Either one is enough.' },
-    { group: 'git-host', title: 'Midnite Git (optional)', hint: 'Only for the local forge and workflow runs.' },
+    { group: 'git-host', title: 'Midnyte Git (optional)', hint: 'Only for the local forge and workflow runs.' },
     { group: 'media', title: 'Media and misc' },
   ];
 

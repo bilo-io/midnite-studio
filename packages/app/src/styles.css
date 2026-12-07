@@ -657,6 +657,38 @@ html[data-motion='reduced'] .agent-count-text {
   -webkit-text-fill-color: transparent;
 }
 
+/* `.brand-gradient-flow` — the side-nav wordmark: the same `--brand-gradient`
+ * as `.setup-brand-gradient`, drifting. The ramp does not close on itself, so
+ * the 200%-wide background ping-pongs (`alternate`) rather than lapping, which
+ * keeps it seamless, and it is paused while the window is unfocused. Under reduced motion it holds the static gradient. */
+@keyframes brand-gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+.brand-gradient-flow {
+  background-size: 200% 100%;
+  animation: brand-gradient-flow 5s ease-in-out infinite alternate paused;
+}
+
+html:not([data-window-focused='false']) .brand-gradient-flow {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) .brand-gradient-flow {
+    animation: none;
+  }
+}
+
+html[data-motion='reduced'] .brand-gradient-flow {
+  animation: none;
+}
+
 @keyframes setup-arrow-nudge {
   0%,
   100% {
