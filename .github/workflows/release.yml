@@ -265,6 +265,11 @@ jobs:
       - name: Check the installers would accept both zips
         run: node scripts/verify-signature.mjs packages/desktop/release/*.zip apps/launcher/release/*.zip
 
+      # CycloneDX SBOM of what was just packaged — written beside the dmg/zip so the upload below
+      # carries it, and published as a release asset by the `release` job's allowlist.
+      - name: Generate SBOM
+        run: node scripts/sbom.mjs
+
       # The explicit allowlist below is what `release` actually publishes;
       # this upload only needs to be a superset of it plus the dmg (a human
       # download target, not an updater input, but worth carrying along).
@@ -277,6 +282,7 @@ jobs:
             packages/desktop/release/*.zip
             packages/desktop/release/*.blockmap
             packages/desktop/release/latest-mac.yml
+            packages/desktop/release/*-sbom.cdx.json
           if-no-files-found: error
 
       # The launcher's installers + feed manifest, as a SEPARATE artifact: both apps emit a file
@@ -692,6 +698,7 @@ jobs:
             artifacts/**/*.zip
             artifacts/**/*.blockmap
             artifacts/**/latest-mac.yml
+            artifacts/**/*-sbom.cdx.json
             assembly/SHA256SUMS
 
   # Phase 53 Theme E. This app's feed is the `generic` provider (see
