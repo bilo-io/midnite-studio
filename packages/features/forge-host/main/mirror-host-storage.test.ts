@@ -20,6 +20,10 @@ describe('mirror host on an unplugged drive', () => {
     let reason: string | null = 'volume offline: /Volumes/Ext (mirrors)';
     const timers: Array<{ fn: () => void; ms: number }> = [];
     const refreshed: string[] = [];
+    // The replugged run reads the config and storage layout from disk first, so it is awaited, not counted in
+    // event-loop turns: real fs I/O on a loaded runner outlasts any fixed number of setImmediate flushes.
+    let ranOnce!: () => void;
+    const ran = new Promise<void>((res) => (ranOnce = res));
     const host = createMirrorHost({
       configFile,
       resolve: async () => null,
@@ -30,6 +34,7 @@ describe('mirror host on an unplugged drive', () => {
       clearTimer: () => undefined,
       refresh: async (o): Promise<MirrorResult> => {
         refreshed.push(o.repo.repo);
+        ranOnce();
         return { key: 'github.com/o/r', status: 'ok', at: new Date().toISOString(), incremental: false, refs: 1 };
       },
     });
@@ -48,7 +53,7 @@ describe('mirror host on an unplugged drive', () => {
     // Replugged: the next look reschedules, and the due repo refreshes.
     reason = null;
     timers.filter((t) => t.ms === 1234)[1]!.fn();
-    for (let i = 0; i < 20 && refreshed.length === 0; i++) await flush();
+    await ran;
     expect(refreshed).toEqual(['r']);
     host.stop();
   });

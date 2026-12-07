@@ -273,9 +273,50 @@ jobs:
       # - root:typecheck-node batches tsc --noEmit across all 36 node-portable packages
       # - root:lint-all runs eslint once with cache across the workspace
       # - root:test-node boots Vitest once across 35 packages + root tests in one worker pool
-      # (app:test runs sharded in gate-node-app-test below).
-      - name: Typecheck, lint, test (node-portable packages, app:test excluded)
-        run: pnpm exec moon run root:typecheck-node root:lint-all root:test-node
+      # (app:test runs sharded in gate-node-app-test below; root:test-node runs sharded in gate-node-test).
+      - name: Typecheck, lint (node-portable packages)
+        run: pnpm exec moon run root:typecheck-node root:lint-all
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # root:test-node sharded out of `gate-node`. One `vitest --config vitest.node-gate.config.ts` process holds a
+  # Vite server and module graph per project for every file it runs, and it outgrew Node's default ~4 GB heap: the
+  # last green run (2026-10-31, 41206259406) ran 1,124 test files in 1,129 s; by 2026-12-07 the gate held 1,682
+  # (+50%), and every run aborted at ~3.9 GB live heap ("Reached heap limit") 24 minutes in, before vitest printed
+  # which tests had failed. Two shards halve what one process holds and the wall-clock; ubuntu, so no macOS slot.
+  gate-node-test:
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: GitHub Packages auth (user-level npmrc)
+        # pnpm 10 ignores env-expanded auth in the project .npmrc; user-level is honoured.
+        run: echo "//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}" >> ~/.npmrc
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 10.34.9
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 'root:test-node (shard ${{ matrix.shard }}/2)'
+        run: pnpm exec moon run root:test-node -- --shard=${{ matrix.shard }}/2
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -1005,7 +1046,7 @@ jobs:
     # every PR. It is here to catch electron-builder breakage early — the pnpm
     # symlink and native-module traps only show up in a real package.
     if: github.ref == 'refs/heads/main'
-    needs: [gate-node, gate-node-app-test, gate-native]
+    needs: [gate-node, gate-node-test, gate-node-app-test, gate-native]
     runs-on: macos-15
     # A job-level `permissions:` block REPLACES the workflow default rather than
     # adding to it, so `packages: read` alone leaves `contents` at none — and

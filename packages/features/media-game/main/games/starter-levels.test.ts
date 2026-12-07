@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { allStarterIds, dimensionOf, parseGameLevel, parseGameManifest, parseStarterId, GAME_MANIFEST_FILE } from '@midnite/studio-shared';
 
@@ -17,6 +17,17 @@ import { listFilesRecursive } from './starter-files.test-helper';
 
 const TEMPLATE_DIR = join(__dirname, '../../../../../templates/media-game');
 const ENGINES_DIR = join(TEMPLATE_DIR, '..', '..', 'packages', 'desktop', 'resources', 'game-engines');
+
+// `createGame` makes the first commit, which needs an identity; the CI runner has none.
+beforeEach(() => {
+  vi.stubEnv('GIT_AUTHOR_NAME', 'Test');
+  vi.stubEnv('GIT_AUTHOR_EMAIL', 'test@example.com');
+  vi.stubEnv('GIT_COMMITTER_NAME', 'Test');
+  vi.stubEnv('GIT_COMMITTER_EMAIL', 'test@example.com');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const made: string[] = [];
 afterAll(async () => {

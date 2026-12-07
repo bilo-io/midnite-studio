@@ -22,6 +22,7 @@ export default defineConfig({
       // As in the bundle (scripts/bundle-main.mjs): git-engine runs the system git through Coder's shim,
       // so main/git.test.ts proves the read channels against the git Coder actually ships with.
       dugite: at('./main/system-git.ts'),
+      '@midnite/forge-github-core': at('../../forge-github-core/src/index.ts'),
       '@midnite/studio-db-engine': at('../../db-engine/src/index.ts'),
       '@midnite/studio-feature-api-client/main': at('../../features/api-client/main/index.ts'),
       '@midnite/studio-feature-api-client/script-runner-worker': at('../../features/api-client/main/script-runner-worker.ts'),
