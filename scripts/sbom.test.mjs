@@ -221,6 +221,14 @@ describe('targets', () => {
     expect(flagValue(['--out', 'x.json'], '--out')).toBe('x.json');
   });
 
+  it('takes --flag=value too, and refuses anything it does not read instead of ignoring it', () => {
+    expect(targetFor(['--app=launcher'])).toBe(SBOM_TARGETS.launcher);
+    expect(flagValue(['--app', 'launcher', '--out=x.json'], '--out')).toBe('x.json');
+    expect(() => flagValue(['--app=launcher', '--outt', 'x.json'], '--out')).toThrow(/unknown argument --outt/);
+    expect(() => targetFor(['launcher'])).toThrow(/unknown argument launcher/);
+    expect(() => targetFor(['--app='])).toThrow(/--app needs a value/);
+  });
+
   it("names each file after its app's electron-builder artifact, in that app's release dir", () => {
     expect(SBOM_TARGETS.studio).toMatchObject({ dir: 'packages/desktop', release: 'packages/desktop/release', file: 'midnite-studio' });
     expect(SBOM_TARGETS.launcher).toMatchObject({ dir: 'apps/launcher', release: 'apps/launcher/release', file: 'midnite-launcher' });

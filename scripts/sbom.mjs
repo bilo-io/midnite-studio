@@ -5,8 +5,9 @@
 // workspace project (`@midnite/app-studio` for Studio, `@midnite/launcher` for the launcher: its
 // workspace packages and every registry package they pull in, read from `pnpm ls --prod`), plus the
 // Electron runtime electron-builder wraps around it, which is a devDependency and so outside
-// `--prod`, and for Studio the game engines it vendors into its resources. Each registry package carries its purl, its declared
-// licence and the lockfile's integrity hash; `dependencies` carries the graph.
+// `--prod`, and for Studio the game engines it vendors into its resources. Each registry package
+// carries its purl, its declared licence and the lockfile's integrity hash; `dependencies` carries
+// the graph.
 //
 //   node scripts/sbom.mjs                 # -> packages/desktop/release/midnite-studio-<v>-sbom.cdx.json
 //   node scripts/sbom.mjs --app launcher  # -> apps/launcher/release/midnite-launcher-<v>-sbom.cdx.json
@@ -241,13 +242,25 @@ function readJson(file) {
   }
 }
 
-/** The value after `flag`, or undefined; a flag with no value is an error, not a silent default. */
+const FLAGS = ['--app', '--out'];
+
+/**
+ * The value of `flag`, as `--flag value` or `--flag=value`, or undefined. Strict, because a flag
+ * this script does not read would otherwise be ignored and the default SBOM written in its place:
+ * an unknown flag, a stray argument or a flag with no value is an error.
+ */
 export function flagValue(argv, flag) {
-  const i = argv.indexOf(flag);
-  if (i < 0) return undefined;
-  const value = argv[i + 1];
-  if (!value || value.startsWith('--')) throw new Error(`${flag} needs a value`);
-  return value;
+  let found;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const eq = arg.indexOf('=');
+    const name = arg.startsWith('--') && eq > 0 ? arg.slice(0, eq) : arg;
+    if (!FLAGS.includes(name)) throw new Error(`unknown argument ${arg} (flags: ${FLAGS.join(', ')})`);
+    const value = eq > 0 && arg.startsWith('--') ? arg.slice(eq + 1) : argv[++i];
+    if (!value || value.startsWith('--')) throw new Error(`${name} needs a value`);
+    if (name === flag) found = value;
+  }
+  return found;
 }
 
 /** `--app` as a target, Studio when absent. */
