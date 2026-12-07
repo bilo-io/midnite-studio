@@ -12,8 +12,12 @@ tasks:
     command: 'pnpm exec expo start'
     preset: 'server'
 
+  # `mergeArgs: replace` on the three inherited tasks: moon otherwise APPENDS the global task's args
+  # (`exec ...`) to the command, which eslint/vitest read as a file pattern.
   typecheck:
     command: 'pnpm exec tsc --noEmit'
+    options:
+      mergeArgs: 'replace'
     inputs:
       - 'app/**/*'
       - 'src/**/*'
@@ -26,6 +30,8 @@ tasks:
 
   lint:
     command: 'pnpm exec eslint app src'
+    options:
+      mergeArgs: 'replace'
     inputs:
       - 'app/**/*'
       - 'src/**/*'
@@ -33,6 +39,8 @@ tasks:
 
   test:
     command: 'pnpm exec vitest run'
+    options:
+      mergeArgs: 'replace'
     inputs:
       - 'app/**/*'
       - 'src/**/*'
