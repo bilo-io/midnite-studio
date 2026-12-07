@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LuArrowLeftRight, LuBookOpen, LuCalculator, LuChartColumn, LuLayoutDashboard, LuListTree } from 'react-icons/lu';
 
 import { Accounts } from './accounts';
 import { useLedgerSync } from './ledger-data';
@@ -10,12 +11,12 @@ import { ReportsView } from './reports-view';
 import { TaxView } from './tax-view';
 
 export const LEDGER_TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'journal', label: 'Journal' },
-  { id: 'accounts', label: 'Accounts' },
-  { id: 'reports', label: 'Reports' },
-  { id: 'tax', label: 'Tax' },
-  { id: 'import', label: 'Import' },
+  { id: 'overview', label: 'Overview', icon: LuLayoutDashboard },
+  { id: 'journal', label: 'Journal', icon: LuBookOpen },
+  { id: 'accounts', label: 'Accounts', icon: LuListTree },
+  { id: 'reports', label: 'Reports', icon: LuChartColumn },
+  { id: 'tax', label: 'Tax', icon: LuCalculator },
+  { id: 'import', label: 'Import', icon: LuArrowLeftRight },
 ] as const;
 
 export type LedgerTab = (typeof LEDGER_TABS)[number]['id'];
@@ -41,17 +42,18 @@ export function LedgerWorkspace({ tab, onTabChange, showTabs = true }: { tab?: L
   return (
     <div className="flex h-full min-h-0 flex-col" aria-label="Books">
       {showTabs ? (
-        <div role="tablist" aria-label="Books sections" className="flex gap-1 border-b border-border px-4 py-2">
-          {LEDGER_TABS.map((t) => (
+        <div role="tablist" aria-label="Books sections" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4">
+          {LEDGER_TABS.map(({ id, label, icon: Icon }) => (
             <button
-              key={t.id}
-              role="tab"
+              key={id}
               type="button"
-              aria-selected={active === t.id}
-              onClick={() => select(t.id)}
-              className={`rounded-md px-3 py-1 text-sm ${active === t.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              role="tab"
+              aria-selected={active === id}
+              onClick={() => select(id)}
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs ${active === id ? 'border-b-2 border-primary font-medium text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              {t.label}
+              <Icon aria-hidden className="h-3.5 w-3.5" />
+              {label}
             </button>
           ))}
         </div>
