@@ -44,6 +44,7 @@ const common = {
     '@midnite/studio-feature-report/bridge': at('../../../packages/features/report/bridge.ts'),
     '@midnite/studio-feature-chats/main': at('../../../packages/features/chats/main/index.ts'),
     '@midnite/studio-feature-councils/main': at('../../../packages/features/councils/main/index.ts'),
+    '@midnite/studio-feature-agent-profiles/main': at('../../../packages/features/agent-profiles/main/index.ts'),
     '@midnite/studio-feature-models/main': at('../../../packages/features/models/main/index.ts'),
     '@midnite/studio-feature-workflows/main': at('../../../packages/features/workflows/main/index.ts'),
     '@midnite/studio-feature-mcp-tools/main': at('../../../packages/features/mcp-tools/main/index.ts'),

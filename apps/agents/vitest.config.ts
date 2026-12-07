@@ -62,6 +62,7 @@ export default defineConfig({
       '@midnite/studio-feature-report/bridge': at('../../packages/features/report/bridge.ts'),
       '@midnite/studio-runtime': at('../../packages/runtime/src/index.ts'),
       '@midnite/studio-git-engine': at('../../packages/git-engine/src/index.ts'),
+      '@midnite/forge-github-core': at('../../packages/forge-github-core/src/index.ts'),
       // As in the bundle: git-engine runs the system git through Coder's shim.
       dugite: at('../../packages/modules/coder/main/system-git.ts'),
       '@midnite/studio-feature-chats/main': at('../../packages/features/chats/main/index.ts'),
@@ -70,6 +71,9 @@ export default defineConfig({
       '@midnite/studio-feature-councils/main': at('../../packages/features/councils/main/index.ts'),
       '@midnite/studio-feature-councils/renderer': at('../../packages/features/councils/renderer/index.ts'),
       '@midnite/studio-feature-councils/renderer/testing': at('../../packages/features/councils/renderer/testing.ts'),
+      '@midnite/studio-feature-agent-profiles/main': at('../../packages/features/agent-profiles/main/index.ts'),
+      '@midnite/studio-feature-agent-profiles/renderer': at('../../packages/features/agent-profiles/renderer/index.ts'),
+      '@midnite/studio-feature-agent-profiles/renderer/testing': at('../../packages/features/agent-profiles/renderer/testing.ts'),
       '@midnite/studio-feature-models/main': at('../../packages/features/models/main/index.ts'),
       '@midnite/studio-feature-models/renderer': at('../../packages/features/models/renderer/index.ts'),
       '@midnite/studio-feature-models/renderer/testing': at('../../packages/features/models/renderer/testing.ts'),
