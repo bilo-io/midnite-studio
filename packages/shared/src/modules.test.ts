@@ -32,7 +32,7 @@ describe('module contract', () => {
     expect(Object.keys(RETIRED_APP_ALIASES).sort()).toEqual([...RETIRED_APP_IDS].sort());
     for (const id of RETIRED_APP_IDS) {
       const { app, module } = RETIRED_APP_ALIASES[id];
-      expect(module).toBe(id);
+      expect(module).toBe(id === 'gamer' ? 'gamedev' : id); // Gamer was renamed, so it lands on GameDev's own module
       expect(APP_MODULES[app]).toContain(module);
     }
   });
