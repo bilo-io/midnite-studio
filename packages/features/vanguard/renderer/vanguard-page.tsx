@@ -11,7 +11,7 @@ import {
   type VanguardTab,
 } from '@midnite/studio-shared';
 import { useEffect, useMemo, useState } from 'react';
-import { LuShield, LuShieldCheck } from 'react-icons/lu';
+import { LuNetwork, LuRadar, LuShield, LuShieldAlert, LuShieldCheck } from 'react-icons/lu';
 
 import { MalwareScanCard } from './malware-scan-card';
 import { ACTION_LABEL, FindingActions, QuarantineCard, UnavailableNotes, useResponseState } from './response';
@@ -24,6 +24,11 @@ const CATEGORIES: readonly SecurityFindingCategory[] = ['persistence', 'process'
 const STATUSES: readonly SecurityFindingStatus[] = ['open', 'acknowledged', 'resolved', 'muted'];
 
 const TAB_LABEL: Record<VanguardTab, string> = { findings: 'Findings', sensors: 'Sensors', network: 'Network' };
+const TAB_ICON: Record<VanguardTab, typeof LuShieldAlert> = {
+  findings: LuShieldAlert,
+  sensors: LuRadar,
+  network: LuNetwork,
+};
 
 const SEVERITY_CLASS: Record<SecurityFindingSeverity, string> = {
   critical: 'bg-red-600 text-white',
@@ -185,19 +190,19 @@ function FindingsPane({ only, emptyText }: { only?: SecurityFindingCategory; emp
   );
   const current = findings.find((f) => f.id === selected) ?? null;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap gap-3">
         <Select label="Source" value={filters.source} options={SOURCES} onChange={(source) => setFilters((f) => ({ ...f, source }))} />
         {only ? null : <Select label="Category" value={filters.category} options={CATEGORIES} onChange={(category) => setFilters((f) => ({ ...f, category }))} />}
         <Select label="Status" value={filters.status} options={STATUSES} onChange={(status) => setFilters((f) => ({ ...f, status }))} />
       </div>
       {loaded && findings.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border p-8 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-8 text-center">
           <LuShieldCheck aria-hidden className="h-6 w-6 text-muted-foreground" />
           <p className="text-xs text-muted-foreground">{emptyText}</p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="grid min-h-0 flex-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <div className="flex flex-col gap-3">
             {grouped.map(({ severity, items }) => (
               <section key={severity} aria-label={`${severity} findings`}>
@@ -291,7 +296,7 @@ function NetworkPane() {
   const { snapshot, loaded } = useConnections();
   const groups = useMemo(() => groupConnections(snapshot.connections), [snapshot.connections]);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <section aria-label="Live connections" className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold">Live connections</h2>
@@ -330,7 +335,7 @@ function NetworkPane() {
           </ul>
         )}
       </section>
-      <section aria-label="Network findings" className="flex flex-col gap-2">
+      <section aria-label="Network findings" className="flex min-h-0 flex-1 flex-col gap-2">
         <h2 className="text-sm font-semibold">Findings</h2>
         <FindingsPane only="network" emptyText="No network findings. This tab is read-only: a finding's remedy is to stop the process." />
       </section>
@@ -372,7 +377,7 @@ function SensorsPane() {
   const registered = new Set(sensors.sensors.map((s) => s.id));
   const planned = PLANNED_SENSORS.filter((p) => !registered.has(p.id));
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {!sensors.active && loaded ? (
         <p role="status" className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
           Sensors are paused. They start once this view has been opened and the sensor is switched on in Settings ▸ Guardian.
@@ -410,37 +415,40 @@ export function VanguardPage() {
     void bridge()?.vanguard.viewOpened();
   }, []);
   return (
-    // The view scrolls itself: hosts give it a bounded box (Studio's overflow-hidden view box), so
-    // without this the tab lists were clipped instead of scrolled.
-    <div className="h-full min-h-0 overflow-y-auto" data-testid="vanguard-scroll">
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-6">
-      <header className="flex items-center gap-2">
-        <LuShield aria-hidden className="h-5 w-5" />
-        <div>
-          <h1 className="text-lg font-semibold">Guardian</h1>
-          <p className="text-xs text-muted-foreground">What the sensors have seen on this machine, and what to do about it.</p>
+    // The view fills its host slot and pins the tab bar above a single scrollable tabpanel, matching Startup.
+    <div className="flex h-full min-h-0 w-full flex-col">
+      <div role="tablist" aria-label="Guardian" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4">
+        {VANGUARD_TABS.map((id) => {
+          const Icon = TAB_ICON[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs ${tab === id ? 'border-b-2 border-primary font-medium text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              <Icon aria-hidden className="h-3.5 w-3.5" />
+              {TAB_LABEL[id]}
+            </button>
+          );
+        })}
+      </div>
+      <div role="tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1 overflow-y-auto" data-testid="vanguard-scroll">
+        <div className="flex min-h-full w-full flex-col gap-4 p-6">
+          <header className="flex items-center gap-2">
+            <LuShield aria-hidden className="h-5 w-5" />
+            <div>
+              <h1 className="text-lg font-semibold">Guardian</h1>
+              <p className="text-xs text-muted-foreground">What the sensors have seen on this machine, and what to do about it.</p>
+            </div>
+          </header>
+          {tab === 'findings' ? <FindingsPane emptyText="No findings match. Nothing the sensors watch has raised a concern." /> : null}
+          {tab === 'sensors' ? <SensorsPane /> : null}
+          {tab === 'network' ? <NetworkPane /> : null}
         </div>
-      </header>
-      <div role="tablist" aria-label="Guardian" className="flex gap-1 border-b border-border">
-        {VANGUARD_TABS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`px-3 py-1.5 text-xs ${tab === id ? 'border-b-2 border-primary font-medium text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-          >
-            {TAB_LABEL[id]}
-          </button>
-        ))}
       </div>
-      <div role="tabpanel">
-        {tab === 'findings' ? <FindingsPane emptyText="No findings match. Nothing the sensors watch has raised a concern." /> : null}
-        {tab === 'sensors' ? <SensorsPane /> : null}
-        {tab === 'network' ? <NetworkPane /> : null}
-      </div>
-    </div>
     </div>
   );
 }

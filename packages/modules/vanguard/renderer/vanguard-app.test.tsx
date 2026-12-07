@@ -57,6 +57,13 @@ describe('Vanguard home view', () => {
     expect(screen.getByRole('img', { name: 'Midnite Guardian' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Guardian' })).toBeDefined());
+    const main = screen.getByRole('main', { name: 'Guardian' });
+    expect(main.className).toContain('flex');
+    expect(main.className).toContain('h-full');
+    expect(main.className).toContain('min-h-0');
+    expect(main.className).toContain('w-full');
+    expect(main.className).toContain('flex-col');
+    expect(main.className).toContain('overflow-hidden');
     expect(window.midniteStudio!.vanguard.viewOpened).toHaveBeenCalled();
   });
 });

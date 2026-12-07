@@ -8,7 +8,7 @@ const VanguardPage = lazy(() => vanguardViews.vanguard().then((component) => ({ 
 /** The view Vanguard shows inside the shell: the feature's page, which owns its tabs and scroll. */
 export function VanguardHome() {
   return (
-    <main className="h-full overflow-auto" aria-label="Guardian">
+    <main className="flex h-full min-h-0 w-full flex-col overflow-hidden" aria-label="Guardian">
       <Suspense fallback={<p className="p-4 text-xs text-muted-foreground">Loading Guardian…</p>}>
         <VanguardPage />
       </Suspense>
