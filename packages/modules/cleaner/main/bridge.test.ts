@@ -22,7 +22,7 @@ describe('createCleanerBridge', () => {
     expect(Object.keys(bridge).sort()).toEqual(['metrics', 'optimizer', 'report', 'repos']);
     expect(Object.keys(bridge.repos)).toEqual(['pickDirectory']);
     expect(Object.keys(bridge.optimizer).sort()).toEqual(
-      ['clean', 'emptyTrash', 'gpu', 'kill', 'onScanProgress', 'onSystemScanProgress', 'processes', 'scan', 'systemCatalogue', 'systemClean', 'systemReclaim', 'systemScan', 'trashSummary'].sort(),
+      ['brokerSweep', 'brokerSweepPlan', 'clean', 'emptyTrash', 'freeRam', 'freeRamPlan', 'gpu', 'kill', 'onScanProgress', 'onSystemScanProgress', 'processes', 'scan', 'systemCatalogue', 'systemClean', 'systemReclaim', 'systemScan', 'trashSummary'].sort(),
     );
   });
 

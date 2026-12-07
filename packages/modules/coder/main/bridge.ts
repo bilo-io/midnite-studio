@@ -27,7 +27,7 @@ export type CoderBridge = {
   apiClient: MidniteStudioBridge['apiClient'];
   /** The Database tool's connections (metadata only — a save carries a password in, nothing returns one), schema and query stream (slice 3). */
   db: MidniteStudioBridge['db'];
-  remotes: MidniteStudioBridge['remotes'];
+  remotes: Pick<MidniteStudioBridge['remotes'], 'list'>;
   repos: Pick<MidniteStudioBridge['repos'], 'list' | 'pickDirectory' | 'open' | 'close' | 'refs'>;
   /** The git graph's log stream — rows laid out in main (`main/git.ts`). */
   log: MidniteStudioBridge['log'];
