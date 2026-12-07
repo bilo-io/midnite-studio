@@ -12,9 +12,18 @@ describe('media manifest', () => {
     expect(APP_MODULES.media).toContain(mediaManifest.module);
   });
 
-  it('composes placed features and contributes exactly their registered views', () => {
+  /**
+   * The media feature also registers GameDev's two rail views (`assets`, `game-engine`): their tabs are
+   * the media feature's game tools, moved out of Media's strip into GameDev's own rail group. The Media
+   * app is the library, so it contributes every registered view of its features except those two.
+   */
+  const GAMEDEV_VIEWS: readonly string[] = ['assets', 'game-engine'];
+
+  it("composes placed features and contributes their registered views, leaving GameDev's to GameDev", () => {
     for (const feature of mediaManifest.features) expect(Object.keys(FEATURE_PLACEMENT)).toContain(feature);
     const registered = mediaManifest.features.flatMap((f) => [...((FEATURE_VIEWS as Record<string, readonly string[]>)[f] ?? [])]);
-    expect(mediaManifest.views.map((v) => v.id).sort()).toEqual(registered.sort());
+    for (const id of GAMEDEV_VIEWS) expect(registered).toContain(id);
+    const ids = mediaManifest.views.map((v) => v.id);
+    expect(ids.sort()).toEqual(registered.filter((id) => !GAMEDEV_VIEWS.includes(id)).sort());
   });
 });
