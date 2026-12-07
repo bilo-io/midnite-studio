@@ -1,17 +1,23 @@
 import { useCallback, useRef, useState } from 'react';
 
+import type { GameEngineTab } from '@midnite/studio-shared';
+
 import { bridge } from '@midnite/studio-frame';
 
 import { useGameRunStore } from './game-run-store';
 
-/** The centre panel's two tabs (Phase 132 Theme B). */
-export type GameMode = 'editor' | 'play';
+/** The centre panel's tabs: the scene list, the level editor (Phase 132 Theme B) and the play-through. */
+export type GameMode = 'levels' | 'editor' | 'play';
+
+/** The Game Engine tab a mode is (`play` is the Preview tab). */
+export const modeToEngineTab = (mode: GameMode): GameEngineTab => (mode === 'play' ? 'preview' : mode);
+export const engineTabToMode = (tab: GameEngineTab): GameMode => (tab === 'preview' ? 'play' : tab);
 
 /**
  * Which centre tab each game shows, and the pause policy that goes with leaving Play (Decision 10).
  *
  * - A game's mode is session state, never persisted; a game nobody has touched is on `editor`.
- * - Leaving Play pauses a run **only** when this window's Play button started it, it is `running`, it is not
+ * - Leaving Play (for Levels or the Editor) pauses a run **only** when this window's Play button started it, it is `running`, it is not
  *   popped out and `pauseWhenEditing` is on. Returning resumes only a run this hook paused itself, so a run the
  *   user paused by hand stays paused, and a run an agent started is never touched.
  */
@@ -34,7 +40,7 @@ export function useGameMode(pauseWhenEditing: boolean) {
       if (prev !== next) {
         const { runs, popped } = useGameRunStore.getState();
         const info = runs[gameId];
-        if (prev === 'play' && next === 'editor') {
+        if (prev === 'play' && next !== 'play') {
           if (
             pauseWhenEditing &&
             info?.state === 'running' &&

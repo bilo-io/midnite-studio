@@ -10,25 +10,19 @@ import { fetchLevel, useGotoScene, useLevels, useSaveOpenLevel } from './use-lev
 const NEW = '__new__';
 
 /**
- * The scene picker (Phase 132 Theme D, Decision 9), in the centre tab strip so it shows on both tabs. Picking a
- * scene opens its level in the editor **and** jumps the running game to it; a dirty level asks first. It shows
- * the level the *editor* has open, and does not follow the game when the game moves by itself.
+ * Opening a scene, shared by the scene picker and the Levels list: opens its level in the editor **and** jumps
+ * the running game to it; a dirty level asks first. `dialog` is the save-changes prompt, which the caller renders.
  */
-export function ScenePicker({ gameId }: { gameId: string | null }) {
+export function useSceneNavigator(gameId: string | null) {
   const client = useQueryClient();
   const notify = useNotify();
-  const levels = useLevels(gameId);
   const goto = useGotoScene();
   const save = useSaveOpenLevel(gameId);
   const open = useLevelStore((s) => (gameId ? s.byGame[gameId] : undefined));
-  const newSceneFor = useLevelStore((s) => s.newSceneFor);
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ scene: string; after?: () => void } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-
-  const scenes = levels.data?.scenes ?? [];
-  const start = levels.data?.start ?? null;
 
   const flash = (text: string) => {
     setNotice(text);
@@ -36,32 +30,62 @@ export function ScenePicker({ gameId }: { gameId: string | null }) {
     timer.current = setTimeout(() => setNotice(null), 4000);
   };
 
-  /** Open the level in the editor; `jump` also moves the running game there. */
-  const openScene = async (scene: string, jump: boolean) => {
-    if (!gameId) return;
+  /** Open the level in the editor; `jump` also moves the running game there. Answers whether it opened. */
+  const openScene = async (scene: string, jump: boolean): Promise<boolean> => {
+    if (!gameId) return false;
     try {
       useLevelStore.getState().open(gameId, scene, await fetchLevel(client, gameId, scene));
     } catch (error) {
       notify(error instanceof Error ? error.message : 'The level could not be opened.', { danger: true });
-      return;
+      return false;
     }
-    if (!jump) return;
+    if (!jump) return true;
     const result = await goto.mutateAsync({ gameId, scene });
     if (result.ok && result.value.via === 'next-run') flash(`The next run starts at ${scene}.`);
+    return true;
   };
 
-  const request = (scene: string) => {
-    if (open?.edit.dirty) setPending(scene);
-    else void openScene(scene, true);
+  /** Pick a scene; `after` runs once it is open (the Levels list uses it to switch to the Editor tab). */
+  const request = (scene: string, after?: () => void) => {
+    if (open?.edit.dirty && open.scene !== scene) setPending({ scene, after });
+    else void openScene(scene, true).then((ok) => ok && after?.());
   };
 
   const resolve = async (choice: 'save' | 'discard' | 'cancel') => {
-    const scene = pending;
+    const picked = pending;
     setPending(null);
-    if (!scene || choice === 'cancel') return;
+    if (!picked || choice === 'cancel') return;
     if (choice === 'save' && !(await save())) return;
-    await openScene(scene, true);
+    if (await openScene(picked.scene, true)) picked.after?.();
   };
+
+  const dialog =
+    pending && open ? (
+      <LevelDialog title={`Save changes to ${open.scene}?`} onClose={() => void resolve('cancel')}>
+        <p className="text-xs text-muted-foreground">Opening {pending.scene} would discard your unsaved edits.</p>
+        <div className="mt-4 flex justify-end gap-2 text-xs">
+          <button type="button" onClick={() => void resolve('cancel')} className="rounded border border-border px-2.5 py-1 hover:bg-accent">Cancel</button>
+          <button type="button" onClick={() => void resolve('discard')} className="rounded border border-border px-2.5 py-1 hover:bg-accent">Discard</button>
+          <button type="button" onClick={() => void resolve('save')} className="rounded bg-primary px-2.5 py-1 font-medium text-primary-foreground">Save</button>
+        </div>
+      </LevelDialog>
+    ) : null;
+
+  return { request, openScene, dialog, notice, open };
+}
+
+/**
+ * The scene picker (Phase 132 Theme D, Decision 9), in the centre tab strip so it shows on every tab. Picking a
+ * scene opens its level in the editor **and** jumps the running game to it; a dirty level asks first. It shows
+ * the level the *editor* has open, and does not follow the game when the game moves by itself.
+ */
+export function ScenePicker({ gameId }: { gameId: string | null }) {
+  const levels = useLevels(gameId);
+  const { request, openScene, dialog, notice, open } = useSceneNavigator(gameId);
+  const newSceneFor = useLevelStore((s) => s.newSceneFor);
+
+  const scenes = levels.data?.scenes ?? [];
+  const start = levels.data?.start ?? null;
 
   return (
     <div className="flex items-center gap-2 text-xs">
@@ -88,16 +112,7 @@ export function ScenePicker({ gameId }: { gameId: string | null }) {
           <option value={NEW}>New scene…</option>
         </select>
       </label>
-      {pending && open ? (
-        <LevelDialog title={`Save changes to ${open.scene}?`} onClose={() => void resolve('cancel')}>
-          <p className="text-xs text-muted-foreground">Opening {pending} would discard your unsaved edits.</p>
-          <div className="mt-4 flex justify-end gap-2 text-xs">
-            <button type="button" onClick={() => void resolve('cancel')} className="rounded border border-border px-2.5 py-1 hover:bg-accent">Cancel</button>
-            <button type="button" onClick={() => void resolve('discard')} className="rounded border border-border px-2.5 py-1 hover:bg-accent">Discard</button>
-            <button type="button" onClick={() => void resolve('save')} className="rounded bg-primary px-2.5 py-1 font-medium text-primary-foreground">Save</button>
-          </div>
-        </LevelDialog>
-      ) : null}
+      {dialog}
       {gameId && newSceneFor === gameId ? (
         <NewSceneDialog gameId={gameId} onClose={() => useLevelStore.getState().closeNewScene()} onCreated={(scene) => { useLevelStore.getState().closeNewScene(); void openScene(scene, false); }} />
       ) : null}
