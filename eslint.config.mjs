@@ -255,6 +255,10 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       '**/.moon/cache/**',
+      // Other sessions' git worktrees (and the scratch checkouts beside them): each is a whole copy
+      // of the repo, linted in its own checkout. Linting them from here fails main's gate on their
+      // half-done work and multiplies the run.
+      '.worktrees/**',
       // Phase 99 Theme D — the Setup Video scaffold, a user's Remotion app, not workspace source.
       'templates/media-video/**',
       // The repo's own video workspace (a copy of midnite-videos) — a Remotion app, not workspace source.
