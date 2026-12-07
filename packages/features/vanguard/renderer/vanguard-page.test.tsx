@@ -287,6 +287,63 @@ describe('Vanguard view', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Network' }));
     expect(await screen.findByText(/Paused: the window is not focused/)).toBeDefined();
   });
+
+  it('uses Startup tab strip styling with icons and fills available width and height without a max-width clamp', () => {
+    renderPage();
+    const tablist = screen.getByRole('tablist', { name: 'Guardian' });
+    const root = tablist.parentElement;
+    if (root === null) throw new Error('expected Guardian tablist to have a container root');
+    expect(root.className).toContain('flex');
+    expect(root.className).toContain('h-full');
+    expect(root.className).toContain('min-h-0');
+    expect(root.className).toContain('w-full');
+    expect(root.className).toContain('flex-col');
+
+    expect(tablist.className).toContain('shrink-0');
+    expect(tablist.className).toContain('overflow-x-auto');
+    expect(tablist.className).toContain('border-b');
+    expect(tablist.className).toContain('border-border');
+    expect(tablist.className).toContain('px-4');
+
+    const findingsTab = screen.getByRole('tab', { name: 'Findings' });
+    const sensorsTab = screen.getByRole('tab', { name: 'Sensors' });
+    const networkTab = screen.getByRole('tab', { name: 'Network' });
+    for (const tab of [findingsTab, sensorsTab, networkTab]) {
+      expect(tab.className).toContain('flex');
+      expect(tab.className).toContain('items-center');
+      expect(tab.className).toContain('gap-1.5');
+      expect(tab.className).toContain('px-3');
+      expect(tab.className).toContain('py-2');
+      expect(tab.className).toContain('text-xs');
+      expect(tab.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+    expect(findingsTab.className).toContain('border-b-2');
+    expect(findingsTab.className).toContain('border-primary');
+    expect(findingsTab.className).toContain('font-medium');
+    expect(findingsTab.className).toContain('text-foreground');
+    expect(sensorsTab.className).toContain('text-muted-foreground');
+    expect(sensorsTab.className).not.toContain('border-b-2');
+
+    const panel = screen.getByRole('tabpanel', { name: 'Findings' });
+    expect(panel.parentElement).toBe(root);
+    expect(panel.getAttribute('data-testid')).toBe('vanguard-scroll');
+    expect(panel.className).toContain('min-h-0');
+    expect(panel.className).toContain('flex-1');
+    expect(panel.className).toContain('overflow-y-auto');
+
+    const body = panel.firstElementChild;
+    if (body === null) throw new Error('expected Vanguard tabpanel to have a body wrapper');
+    expect(body.className).toContain('w-full');
+    expect(body.className).toContain('min-h-full');
+    expect(body.className).not.toContain('max-w-');
+    expect(body.className).not.toContain('mx-auto');
+
+    fireEvent.click(sensorsTab);
+    expect(screen.getByRole('tabpanel', { name: 'Sensors' })).toBe(panel);
+    expect(sensorsTab.className).toContain('border-b-2');
+    expect(sensorsTab.className).toContain('border-primary');
+    expect(findingsTab.className).toContain('text-muted-foreground');
+  });
 });
 
 describe('the malware scan card on the Sensors tab', () => {
