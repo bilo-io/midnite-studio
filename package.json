@@ -3,6 +3,7 @@
   "version": "0.0.6",
   "private": true,
   "description": "A desktop workspace around a repository — git client, terminal, agents, embedded browser and forge. Electron + typed IPC, Vite + React renderer",
+  "//": "devDependencies.next is not used by any code: it pins the patched next that pnpm (resolve-peers-from-workspace-root) hands to next-intl, an auto-installed peer of @bilo-io/shell. An override alone cannot move an auto-installed peer. Remove it only once nothing peers on next.",
   "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": "24.22.3"
