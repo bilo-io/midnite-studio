@@ -35,9 +35,9 @@ export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[
   ['workflows', 'Graphs'],
   ['prompts', 'Prompt Lab'],
   ['media', 'Media'],
+  ['models', 'Models'],
   ['assets', 'Assets'],
   ['game-engine', 'Game Engine'],
-  ['models', 'Models'],
 ];
 
 /**

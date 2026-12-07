@@ -172,15 +172,35 @@ describe('useDeepLinks', () => {
 
   it('a view link (the launcher\'s tiles) lands on the view and media tab; a locked screen is a toast', () => {
     useUiStore.setState({ screensaverLocked: false, activeView: 'landing', mediaTab: 'doc' });
-    emit({ kind: 'view', view: 'media', tab: 'game' }, false);
+    emit({ kind: 'view', view: 'media', tab: 'library' }, false);
     expect(useUiStore.getState().activeView).toBe('media');
-    expect(useUiStore.getState().mediaTab).toBe('game');
+    expect(useUiStore.getState().mediaTab).toBe('library');
 
     useUiStore.setState({ screensaverLocked: true });
     emit({ kind: 'view', view: 'sessions' }, false);
     expect(useUiStore.getState().activeView).toBe('media');
     expect(useToastStore.getState().toasts.at(-1)?.message).toMatch(/locked/);
     useUiStore.setState({ screensaverLocked: false });
+  });
+
+  it('lands the GameDev views on their tab, and sends an old media tab link to its new view', () => {
+    useUiStore.setState({ screensaverLocked: false, activeView: 'landing', mediaTab: 'doc', gameEngineTab: 'editor' });
+    emit({ kind: 'view', view: 'assets', tab: 'terrain' }, false);
+    expect(useUiStore.getState().activeView).toBe('assets');
+    expect(useUiStore.getState().mediaTab).toBe('terrain');
+
+    emit({ kind: 'view', view: 'game-engine', tab: 'preview' }, false);
+    expect(useUiStore.getState().activeView).toBe('game-engine');
+    expect(useUiStore.getState().gameEngineTab).toBe('preview');
+
+    // A link that still names Media with a tab that moved (a stale launcher, a saved link).
+    useUiStore.setState({ activeView: 'landing' });
+    emit({ kind: 'view', view: 'media', tab: 'sprite' }, false);
+    expect(useUiStore.getState().activeView).toBe('assets');
+    expect(useUiStore.getState().mediaTab).toBe('sprite');
+    emit({ kind: 'view', view: 'media', tab: 'game' }, false);
+    expect(useUiStore.getState().activeView).toBe('game-engine');
+    expect(useUiStore.getState().gameEngineTab).toBe('editor');
   });
 
   it('an agent run that failed validation in main is a toast, and nothing is asked or started', async () => {

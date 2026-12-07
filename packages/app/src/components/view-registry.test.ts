@@ -53,6 +53,9 @@ describe('VIEW_COMPONENT', () => {
         'councils',
         'workflows',
         'media',
+        // GameDev's rail group: the tabs that left Media, global like it.
+        'assets',
+        'game-engine',
         'models',
         // Phase 154: custom agents are one user-level file, not a checkout's.
         'agents',

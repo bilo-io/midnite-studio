@@ -5,7 +5,7 @@ import { fixtures } from '../../../test-support/fixtures';
 import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
-import { MediaView } from '../../features/media/media-view';
+import { AssetsView } from '../../features/media/assets-view';
 import { riggedModels } from '@midnite/studio-feature-media-model/kernel';
 
 /**
@@ -73,7 +73,7 @@ describe('riggedModels', () => {
 
 describe('Rendered from 3D form', () => {
   it('picks a rigged model, shows the clip mapping, and creates the sheet with its render settings', async () => {
-    renderView(<MediaView />, { fixtures: seeded, uiState: { selectedRepoId: 'repo-1' } });
+    renderView(<AssetsView />, { fixtures: seeded, uiState: { selectedRepoId: 'repo-1' } });
     const panel = await screen.findByTestId('sprite-create-panel');
     fireEvent.change(within(panel).getByLabelText('Name'), { target: { value: 'Knight' } });
     fireEvent.click(within(panel).getByRole('radio', { name: /Rendered from 3D/ }));

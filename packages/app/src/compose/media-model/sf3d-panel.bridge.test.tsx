@@ -8,7 +8,7 @@ import { fixtures } from '../../../test-support/fixtures';
 import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
-import { MediaView } from '../../features/media/media-view';
+import { AssetsView } from '../../features/media/assets-view';
 
 /**
  * Media ▸ Models ▸ SF3D through the mock bridge (Phase 103 Theme J): picking the tier never
@@ -18,7 +18,7 @@ import { MediaView } from '../../features/media/media-view';
 const SLOW = { timeout: 8000 };
 
 const open = (sf3d?: NonNullable<MockFixtures['media']>['sf3d']) =>
-  renderView(<MediaView />, { fixtures: { ...fixtures, media: { files: { 'model:props': {} }, ...(sf3d ? { sf3d } : {}) } }, uiState: { selectedRepoId: 'repo-1' } });
+  renderView(<AssetsView />, { fixtures: { ...fixtures, media: { files: { 'model:props': {} }, ...(sf3d ? { sf3d } : {}) } }, uiState: { selectedRepoId: 'repo-1' } });
 
 type Sf3dMock = { install: () => Promise<unknown>; consent: () => Promise<unknown>; generate: (req: unknown) => Promise<unknown> };
 const mock = () => (window as unknown as { midniteStudio: { media: { model: { sf3d: Sf3dMock } } } }).midniteStudio.media.model.sf3d;

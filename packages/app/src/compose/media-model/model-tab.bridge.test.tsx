@@ -7,7 +7,7 @@ import { fixtures } from '../../../test-support/fixtures';
 import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
-import { MediaView } from '../../features/media/media-view';
+import { AssetsView } from '../../features/media/assets-view';
 
 /**
  * Media ▸ Models through the mock bridge: the explorer lists only .obj/.fbx,
@@ -53,7 +53,7 @@ const withModels: MockFixtures = {
 const SLOW = { timeout: 8000 };
 
 const open = (data: MockFixtures = withModels) =>
-  renderView(<MediaView />, { fixtures: data, uiState: { selectedRepoId: 'repo-1' } });
+  renderView(<AssetsView />, { fixtures: data, uiState: { selectedRepoId: 'repo-1' } });
 
 beforeEach(() => {
   useUiStore.setState({ mediaTab: 'model', mediaPaneCollapsed: {}, collapsedAccordionSections: [], activeView: 'media' });
@@ -62,10 +62,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Models tab', () => {
-  it('is the fifth tab, labelled Models', () => {
+  it('is the second Assets tab, labelled Modeling', () => {
     open();
-    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toContain('Models');
-    expect(screen.getByTestId('media-tab-label').textContent).toBe('Models');
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toContain('Modeling');
+    expect(screen.getByTestId('media-tab-label').textContent).toBe('Modeling');
   });
 
   it('lists groups and one folder per generation, wearing the provider icon from model.json', async () => {

@@ -8,7 +8,7 @@ import { fixtures } from '../../../test-support/fixtures';
 import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
-import { MediaView } from '../../features/media/media-view';
+import { AssetsView } from '../../features/media/assets-view';
 
 /**
  * Continuing a model with Claude (Media ▸ Models), through the mock bridge: the open model is offered to the
@@ -43,7 +43,7 @@ const withModel = (engine: string, reference?: string, sf3d?: NonNullable<MockFi
   },
 });
 
-const open = (data: MockFixtures) => renderView(<MediaView />, { fixtures: data, uiState: { selectedRepoId: 'repo-1' } });
+const open = (data: MockFixtures) => renderView(<AssetsView />, { fixtures: data, uiState: { selectedRepoId: 'repo-1' } });
 const generateSpy = () => vi.spyOn(window.midniteStudio!.media.model, 'generate');
 
 beforeEach(() => {

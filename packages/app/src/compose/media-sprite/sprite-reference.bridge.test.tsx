@@ -7,7 +7,7 @@ import { fixtures } from '../../../test-support/fixtures';
 import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
-import { MediaView } from '../../features/media/media-view';
+import { AssetsView } from '../../features/media/assets-view';
 
 /**
  * Hand-drawn step 1 (Phase 106 Theme D) through the mock bridge — vitest/jsdom is enough (DOM roles
@@ -21,7 +21,7 @@ const sheet = (extra: Record<string, unknown> = {}) =>
 
 const open = (files: Record<string, string>) => {
   const seeded: MockFixtures = { ...fixtures, media: { files: { 'sprite:characters': files } } };
-  return renderView(<MediaView />, { fixtures: seeded, uiState: { selectedRepoId: 'repo-1' } });
+  return renderView(<AssetsView />, { fixtures: seeded, uiState: { selectedRepoId: 'repo-1' } });
 };
 const explorer = () => document.querySelector<HTMLElement>('[data-media-pane="explorer"]')!;
 const select = async () => {
