@@ -19,13 +19,13 @@ afterEach(() => {
 });
 
 describe('toolchainGroups', () => {
-  it('groups agent CLIs, JS, containers, Midnite Git and media in page order', () => {
+  it('groups agent CLIs, JS, containers, Midnyte Git and media in page order', () => {
     const groups = toolchainGroups();
     expect(groups.map((g) => g.group)).toEqual(['agent-cli', 'js', 'containers', 'git-host', 'media']);
     expect(groups[0]!.items.map((i) => i.id)).toEqual(['claude', 'codex', 'gemini']);
     expect(groups[1]!.items.map((i) => i.id)).toEqual(['node', 'pnpm', 'bun', 'proto']);
     expect(groups[2]!.items.map((i) => i.id)).toEqual(['docker', 'orbstack']);
-    expect(groups[3]!.title).toBe('Midnite Git (optional)');
+    expect(groups[3]!.title).toBe('Midnyte Git (optional)');
     expect(groups[3]!.items.map((i) => i.id)).toEqual(['colima', 'container', 'act', 'git-lfs']);
     expect(groups[3]!.items.every((i) => i.optional === true)).toBe(true);
     expect(groups[4]!.items.map((i) => i.id)).toEqual(['ffmpeg', 'ripgrep', 'jq']);
@@ -38,7 +38,7 @@ describe('toolchainGroups', () => {
   });
 });
 
-describe('Midnite Git rows', () => {
+describe('Midnyte Git rows', () => {
   it('leave the container-runtime rule alone: Colima or Apple container do not satisfy the Docker/OrbStack row', () => {
     const docker = SETUP_CATALOGUE.find((i) => i.id === 'docker')!;
     expect(toolchainSatisfied(docker, { colima: { installed: true }, container: { installed: true } } as never)).toBe(false);

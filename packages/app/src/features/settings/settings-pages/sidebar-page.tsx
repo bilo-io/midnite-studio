@@ -56,7 +56,7 @@ const VIEW_LABELS: Record<ViewId, string> = {
   reviews: 'Reviews',
   tasks: 'Tasks',
   history: 'History',
-  'git-host': 'Midnite Git',
+  'git-host': 'Midnyte Git',
   councils: 'Councils',
   workflows: 'Graphs',
   prompts: 'Prompt Lab',

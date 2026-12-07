@@ -63,7 +63,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   reviews: 'Reviews',
   tasks: 'Tasks',
   history: 'History',
-  'git-host': 'Midnite Git',
+  'git-host': 'Midnyte Git',
   councils: 'Agent Councils',
   workflows: 'Agent Graphs',
   prompts: 'Prompt Lab',

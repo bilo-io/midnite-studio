@@ -4,7 +4,7 @@ import { useGitHostTab } from './git-host-tab';
 import { MirrorOnPushSection } from './mirror-on-push';
 
 /**
- * Studio's `git-host` rail view (Phase 119 Theme C): the same forge-host pane Midnite Git shows, with its
+ * Studio's `git-host` rail view (Phase 119 Theme C): the same forge-host pane Midnyte Git shows, with its
  * views (Host, Mirrors) as tabs inside one rail row rather than rows of their own — Studio's rail already
  * carries a Git section, and the two views are one place. It reads the same shared `mirrors.json` and lease
  * as the git app, through Studio's own `forgeHost` channel. The tab is a small store, so a
@@ -15,7 +15,7 @@ export function GitHostView() {
   const setView = useGitHostTab((s) => s.setTab);
   return (
     <div className="flex h-full flex-col" data-testid="studio-git-host">
-      <div role="tablist" aria-label="Midnite Git" className="flex gap-1 border-b border-border px-4 pt-2">
+      <div role="tablist" aria-label="Midnyte Git" className="flex gap-1 border-b border-border px-4 pt-2">
         {FORGE_HOST_NAV_GROUP.views.map(({ id, label, icon: Icon }) => (
           <button
             key={id}

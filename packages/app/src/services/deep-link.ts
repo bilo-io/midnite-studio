@@ -131,12 +131,12 @@ export function useDeepLinks(): void {
       }
 
       if (link.kind === 'git') {
-        // Phase 119 Theme F — Midnite Git's views. They are tabs of one rail row, registered by the
+        // Phase 119 Theme F — Midnyte Git's views. They are tabs of one rail row, registered by the
         // git-host rail view; a build without that view says so rather than landing somewhere else.
         // The link's view picks the tab (Theme C) before the rail switches.
         const gitHost = 'git-host' as ViewId;
         if (!(VIEW_IDS as readonly string[]).includes(gitHost)) {
-          addToast({ message: 'Midnite Git is not available in this window.', status: 'error' });
+          addToast({ message: 'Midnyte Git is not available in this window.', status: 'error' });
           return;
         }
         land(gitHost, () => useGitHostTab.getState().setTab(gitHostTabFor(link.view)));

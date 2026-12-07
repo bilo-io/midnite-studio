@@ -53,17 +53,23 @@ export function BrandMark({ className = 'h-5 w-5' }: { className?: string }) {
 export function Wordmark({
   className = '',
   gradient = false,
+  animated = false,
+  word = 'Midnite',
 }: {
   className?: string;
-  /** Paints "Midnite" in the brand gradient (the setup finale); "Studio" never wears it. */
+  /** Paints the brand word in the brand gradient (the setup finale); "Studio" never wears it. */
   gradient?: boolean;
+  /** The gradient, drifting (`.brand-gradient-flow`; static under reduced motion). Implies `gradient`. */
+  animated?: boolean;
+  /** The brand word's spelling; the side nav sets "Midnyte". */
+  word?: string;
 }) {
   return (
     <span className={`select-none whitespace-nowrap leading-none ${className}`}>
       <span
-        className={`font-brand text-[1.35em] tracking-wide ${gradient ? 'setup-brand-gradient' : ''}`}
+        className={`font-brand text-[1.35em] tracking-wide ${gradient || animated ? 'setup-brand-gradient' : ''} ${animated ? 'brand-gradient-flow' : ''}`}
       >
-        Midnite
+        {word}
       </span>
       <span className="ml-1.5 font-medium text-muted-foreground">Studio</span>
     </span>
@@ -76,8 +82,14 @@ export function Brand({
   showWordmark = true,
   markClassName,
   wordmarkClassName = 'text-sm',
+  animated = false,
+  word,
   'data-testid': testId,
 }: {
+  /** Forwarded to `<Wordmark>`: the animated brand gradient. */
+  animated?: boolean;
+  /** Forwarded to `<Wordmark>`: the brand word's spelling. */
+  word?: string;
   className?: string;
   showWordmark?: boolean;
   markClassName?: string;
@@ -87,7 +99,7 @@ export function Brand({
   return (
     <span data-testid={testId} className={`flex items-center gap-2 ${className}`}>
       <BrandMark className={markClassName} />
-      {showWordmark ? <Wordmark className={wordmarkClassName} /> : null}
+      {showWordmark ? <Wordmark className={wordmarkClassName} animated={animated} word={word} /> : null}
     </span>
   );
 }
