@@ -25,7 +25,7 @@ export function VanguardSettingsPage() {
         <div className="flex flex-col gap-2 p-3">
           <p className="text-[11px] text-muted-foreground">
             Each sensor watches one thing and writes what it finds to the findings ledger. In Studio none of them
-            starts until you have opened the Vanguard view once.
+            starts until you have opened the Guardian view once.
           </p>
           {sensors.sensors.length === 0 ? <p className="text-xs text-muted-foreground">No sensors are installed yet.</p> : null}
           {sensors.sensors.map((sensor) => (
@@ -43,7 +43,7 @@ export function VanguardSettingsPage() {
       <SettingsAccordion title="Agent auto-pause" icon={<LuOctagonAlert className="h-4 w-4" />}>
         <div className="flex flex-col gap-2 p-3">
           <p className="text-[11px] text-muted-foreground">
-            When a finding at one of these severities comes from an agent session, Vanguard interrupts that session
+            When a finding at one of these severities comes from an agent session, Guardian interrupts that session
             with Ctrl+C and asks you to resume or kill it. Only critical findings pause by default.
           </p>
           {AUTO_PAUSE_SEVERITIES.map((severity) => {
