@@ -5,7 +5,7 @@ import { fixtures } from '../test-support/fixtures';
 import { clickRailLink, installMockBridge, type MockFixtures } from '../test-support/mock-bridge';
 
 /**
- * Playwright/real-browser: Media ▸ Models' 3D editor. jsdom has no WebGL, so
+ * Playwright/real-browser: GameDev ▸ Assets ▸ Modeling' 3D editor. jsdom has no WebGL, so
  * every logic path (reducer, undo/redo, inspector fields, save/export through
  * the bridge) is in vitest (`editor-state.test.ts`, `model-tab.bridge.test.tsx`).
  * What only a real browser can prove, and what these tests do:
@@ -55,9 +55,9 @@ async function openEditor(page: Page): Promise<Locator> {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible({ timeout: 90_000 });
   await expect(async () => {
-    await clickRailLink(page, 'Media');
-    await page.getByRole('tab', { name: 'Models' }).click();
-    await expect(page.getByRole('tab', { name: 'Models', selected: true })).toBeVisible({ timeout: 500 });
+    await clickRailLink(page, 'Assets');
+    await page.getByRole('tab', { name: 'Modeling' }).click();
+    await expect(page.getByRole('tab', { name: 'Modeling', selected: true })).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 5000 });
   const canvas = page.getByTestId('model-canvas');
   await expect(canvas).toBeVisible({ timeout: 30_000 });

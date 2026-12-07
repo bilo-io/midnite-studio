@@ -6,7 +6,7 @@ import { clickRailLink, installMockBridge, type MockFixtures } from '../test-sup
 import { settle } from './shots-helper';
 
 /**
- * Media ▸ Games ▸ Level editor, multi-select (Phase 137 Theme C). A marquee from empty ground selects the two coins it
+ * GameDev ▸ Game Engine ▸ Editor, multi-select (Phase 137 Theme C). A marquee from empty ground selects the two coins it
  * fully encloses (the spawn outside it stays out), and dragging one coin moves both. jsdom has no layout or real
  * pointer input to turn a screen position into a map point. Selection and move rules are vitest
  * (`level-edit-model.test.ts`, `level-editor.test.tsx`); the saved payload is what this asserts. No screenshot is taken.
@@ -41,12 +41,11 @@ test('marquee-select two coins, drag one, and Save writes both moved', async ({ 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible({ timeout: 30_000 });
   await expect(async () => {
-    await clickRailLink(page, 'Media');
-    await page.getByRole('tab', { name: 'Games' }).click();
+    await clickRailLink(page, 'Game Engine');
     await expect(page.getByText('Level Game').first()).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 10_000 });
   await page.getByText('Level Game').first().click();
-  await page.getByRole('tab', { name: 'Level editor' }).click();
+  await page.getByRole('tab', { name: 'Editor' }).click();
 
   const canvas = page.getByTestId('level-canvas');
   await expect(page.getByTestId('level-editor')).toBeVisible();

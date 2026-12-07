@@ -6,7 +6,7 @@ import { clickRailLink, installMockBridge, type MockFixtures } from '../test-sup
 import { settle } from './shots-helper';
 
 /**
- * Media ▸ Games ▸ Level editor, asset browser (Phase 139 Themes C and D). A model tile dragged from the Assets panel onto
+ * GameDev ▸ Game Engine ▸ Editor, asset browser (Phase 139 Themes C and D). A model tile dragged from the Assets panel onto
  * the plan of a 3D level adds one `prop` carrying `model`. jsdom has no DragEvent coordinates or layout, so the tile-to-
  * canvas drag is only provable in a real browser; the drop maths and undo step are vitest (`level-editor.test.tsx`).
  * The saved payload is what this asserts. No screenshot is taken.
@@ -39,12 +39,11 @@ test('dragging a model tile onto the plan adds one prop with its model', async (
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible({ timeout: 30_000 });
   await expect(async () => {
-    await clickRailLink(page, 'Media');
-    await page.getByRole('tab', { name: 'Games' }).click();
+    await clickRailLink(page, 'Game Engine');
     await expect(page.getByText('Level Game').first()).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 10_000 });
   await page.getByText('Level Game').first().click();
-  await page.getByRole('tab', { name: 'Level editor' }).click();
+  await page.getByRole('tab', { name: 'Editor' }).click();
   await expect(page.getByTestId('level-editor')).toBeVisible();
   await settle(page);
 
