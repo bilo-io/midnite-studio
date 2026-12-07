@@ -212,12 +212,12 @@ function IssueModalSlot() {
  * its min-content size, so once the rail's content is taller than the window
  * the browser shrinks each row it can down to one line box — 36px to 20px.
  *
- * Only the ungrouped rows (Dashboard, Notes, Chats, Sessions, Knowledge) actually lost the
- * space, which is why the bug read as "the pinned items have no padding": they
- * are direct children of the scrolling `<nav>`, while every sectioned row sits
- * inside its section's `<Collapse>` grid, which clips rather than compresses.
- * The rail already scrolls, so refusing to shrink costs nothing but the scroll
- * distance the overflow was always going to need.
+ * Only the then-ungrouped rows (Dashboard, Notes, …) actually lost the space,
+ * because they were direct children of the scrolling `<nav>`, while every
+ * sectioned row sits inside its section's `<Collapse>` grid, which clips rather
+ * than compresses. Every row is sectioned now (Core included), but a row must
+ * never depend on that, so the guard stays: the rail already scrolls, and
+ * refusing to shrink costs nothing but the scroll distance.
  *
  * It appears at whatever height the window and the item count happen to cross —
  * which is why it tends to show up after an update that adds a view rather than
