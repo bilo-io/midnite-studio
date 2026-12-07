@@ -286,7 +286,8 @@ explanatory messages. If a boundary rule fires, the fix is an IPC channel, not a
   `.screenshot({ path })` in a functional spec, on a force-added (tracked) image under the git-ignored
   `docs/screenshots/` that `README.md`, `docs/*.md` or `packages/website/` does not reference, and on a `waitForTimeout(`
   that is not routed through `settle()` or marked `// allow-timeout: <reason>`.
-  `moon run root:test-node` (one Vitest `projects` pass over the node-portable packages) and
+  `moon run root:test-node` (Vitest `projects` passes over the node-portable packages, in four
+  sequential groups so no one process runs out of heap — `scripts/node-gate-groups.mjs`) and
   `moon run root:lint-all` (`eslint . --cache`) are what `gate-node` runs; the per-package
   `<pkg>:test` / `<pkg>:lint` tasks stay for focused local runs.
 - **Clean up every spawned agent, terminal, and broker after Playwright runs.** Whenever a

@@ -272,7 +272,8 @@ jobs:
       # Consolidated single-pass tasks (Phase 116 Theme A):
       # - root:typecheck-node batches tsc --noEmit across all 36 node-portable packages
       # - root:lint-all runs eslint once with cache across the workspace
-      # - root:test-node boots Vitest once across 35 packages + root tests in one worker pool
+      # - root:test-node runs Vitest over the node packages + root tests in four sequential groups
+      #   (scripts/test-node.mjs; one process over all of them ran out of heap)
       # (app:test runs sharded in gate-node-app-test below).
       - name: Typecheck, lint, test (node-portable packages, app:test excluded)
         run: pnpm exec moon run root:typecheck-node root:lint-all root:test-node
