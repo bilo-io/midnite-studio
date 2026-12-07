@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 const README = [
-  '# Midnite Slides',
+  '# Midnyte Slides',
   '',
   'A short deck to present.',
   '',
@@ -115,7 +115,7 @@ describe('the deck, assembled from PresentButton + SlidesModal', () => {
 
     // Cover slide (the h1), title fully typed before we assert it (this file
     // forces `prefers-reduced-motion`, so it types out whole on first paint).
-    expect(deck.getByRole('heading', { name: 'Midnite Slides' })).toBeTruthy();
+    expect(deck.getByRole('heading', { name: 'Midnyte Slides' })).toBeTruthy();
     expect(deck.getByText('1 / 3')).toBeTruthy();
 
     // Advance into the cover's one step, then to the next slide.
@@ -143,7 +143,7 @@ describe('the deck, assembled from PresentButton + SlidesModal', () => {
     expect(deck.getByRole('heading', { name: 'Second point' })).toBeTruthy();
     expect(deck.getByText('Some closing text.')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Home' });
-    expect(deck.getByRole('heading', { name: 'Midnite Slides' })).toBeTruthy();
+    expect(deck.getByRole('heading', { name: 'Midnyte Slides' })).toBeTruthy();
 
     // The slide-position rail jumps directly to a slide.
     fireEvent.click(deck.getByRole('button', { name: 'Slide 3 of 3' }));

@@ -25,7 +25,7 @@ export type SkillSuggestion = {
 
 export const SKILL_GROUP_LABEL: Record<SkillSuggestionGroup, string> = {
   recent: 'Recent',
-  midnite: 'Midnite skills',
+  midnite: 'Midnyte skills',
   other: 'Other repo skills',
   builtin: 'Skills',
 };

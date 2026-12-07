@@ -33,7 +33,7 @@ function Pill({ version, expanded }: { version: string; expanded: boolean }) {
     <Popover
       side="top"
       align={expanded ? 'start' : 'center'}
-      label={`Midnite Studio v${version} — release notes`}
+      label={`Midnyte Studio v${version} — release notes`}
       testId="version-pill"
       panelClassName="w-[22rem]"
       /*

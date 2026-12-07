@@ -357,13 +357,13 @@ describe('CapturePage', () => {
   it('without destinations: Send to explains it works in Studio', async () => {
     mount({ captures: [shot] });
     fireEvent.click(await screen.findByRole('button', { name: /Screen · 3024 × 1964/ }));
-    expect(await screen.findByText(/Send to works inside Midnite Studio/)).toBeTruthy();
+    expect(await screen.findByText(/Send to works inside Midnyte Studio/)).toBeTruthy();
     const pr = screen.getByRole('button', { name: 'Pull-request comment' }) as HTMLButtonElement;
     expect(pr.disabled).toBe(true);
-    expect(pr.title).toBe('Pull requests are in Midnite Studio.');
+    expect(pr.title).toBe('Pull requests are in Midnyte Studio.');
   });
 
-  it('standalone: copies, reveals and opens the capture in Midnite Studio only when pressed', async () => {
+  it('standalone: copies, reveals and opens the capture in Midnyte Studio only when pressed', async () => {
     const { capture } = mount({
       captures: [shot],
       destinations: ['clipboard', 'finder', 'studio'],
@@ -380,7 +380,7 @@ describe('CapturePage', () => {
       'Creator project',
       'Copy to clipboard',
       'Show in Finder',
-      'Midnite Studio',
+      'Midnyte Studio',
     ]);
     expect(within(sendTo).getByText(/open the capture there/)).toBeTruthy();
     expect(capture.copy).not.toHaveBeenCalled();
@@ -388,7 +388,7 @@ describe('CapturePage', () => {
     await waitFor(() => expect(capture.copy).toHaveBeenCalledWith({ id: shot.id }));
     fireEvent.click(within(sendTo).getByRole('button', { name: 'Show in Finder' }));
     await waitFor(() => expect(capture.reveal).toHaveBeenCalledWith({ id: shot.id }));
-    fireEvent.click(within(sendTo).getByRole('button', { name: 'Midnite Studio' }));
+    fireEvent.click(within(sendTo).getByRole('button', { name: 'Midnyte Studio' }));
     await waitFor(() => expect(capture.openInStudio).toHaveBeenCalledWith({ id: shot.id }));
     expect(await within(sendTo).findByText(/it asks before it imports/)).toBeTruthy();
   });

@@ -73,7 +73,7 @@ describe('Capture composition', () => {
 describe('Capture home view', () => {
   it('explains the permission before anything is captured, and asks macOS for nothing on open', async () => {
     render(<CaptureApp />);
-    expect(screen.getByText('Midnite Capture')).toBeDefined();
+    expect(screen.getByText('Midnyte Capture')).toBeDefined();
     expect(await screen.findByRole('button', { name: 'Ask macOS' })).toBeDefined();
     expect(screen.getByText(/Nothing is uploaded/)).toBeDefined();
     await waitFor(() => expect(capture.status).toHaveBeenCalled());

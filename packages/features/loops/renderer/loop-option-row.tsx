@@ -130,7 +130,7 @@ export function TooltipSwitchRow({
 }
 
 const SOURCE_LABEL: Record<KnownSkill['source'], string> = {
-  midnite: 'Midnite',
+  midnite: 'Midnyte',
   repo: 'Repo',
   user: 'User',
 };

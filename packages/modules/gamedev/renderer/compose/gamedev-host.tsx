@@ -25,7 +25,7 @@ const base = createStandaloneMediaHost({
   repoId: GAMEDEV_REPO_ID,
   key: 'midnite-gamedev.media',
   initialTab: 'game',
-  noRepoBody: (_tab, label) => `${label} live in Midnite GameDev's media folder.`,
+  noRepoBody: (_tab, label) => `${label} live in Midnyte GameDev's media folder.`,
 });
 
 /** Terrain's "Show on map" needs the app's tab switch, which only the shell's host holds — captured on first render. */

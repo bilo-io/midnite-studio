@@ -76,7 +76,7 @@ export function AdoptGameSheet({
             Add this folder as a game
           </h2>
           <p className="text-xs text-muted-foreground">
-            There is no midnite-game.json in <span className="break-all font-mono">{path}</span>. This is what Midnite found; edit it, then write it as one commit.
+            There is no midnite-game.json in <span className="break-all font-mono">{path}</span>. This is what Midnyte found; edit it, then write it as one commit.
           </p>
           <div className="grid grid-cols-2 gap-3 text-xs">
             <label className="col-span-2 block">

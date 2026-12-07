@@ -218,7 +218,7 @@ export function confirmExposeForge(dialogs: FrameDialogs, mode: 'tailscale' | 'l
 export function confirmStorageMove(dialogs: FrameDialogs, root: string, onDone: (result: StorageMoveResult) => void): void {
   let refused: string | null = null;
   dialogs.confirm({
-    title: `Move Midnite Git's data to ${root}?`,
+    title: `Move Midnyte Git's data to ${root}?`,
     body: 'Mirrors pause and the forge stops while every file is copied and checked. The root then switches to the new place; the old copy stays until you delete it.',
     confirmLabel: 'Move data',
     danger: true,

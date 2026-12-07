@@ -241,7 +241,7 @@ describe('Coder composition', () => {
       const run = { issueUrl: ITEM.content.url, skill: '/midnite-build-adhoc' };
       expect(open).toHaveBeenCalledWith({ link: `midnite://open?app=agents&run=${encodeAgentRunParam(run)}` });
       // The outcome says where it went and that the confirm is Studio's.
-      expect(await screen.findByRole('dialog', { name: 'Sent to Midnite Studio' })).toBeTruthy();
+      expect(await screen.findByRole('dialog', { name: 'Sent to Midnyte Studio' })).toBeTruthy();
       expect(screen.getByText(/Nothing runs until you do/)).toBeTruthy();
       // Coder's bridge has no pty create: nothing here could start a session.
       expect('create' in ((window.midniteStudio as unknown as { pty?: object }).pty ?? {})).toBe(false);
@@ -284,7 +284,7 @@ describe('Coder composition', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Run in an agent' }, { timeout: 5000 }));
       expect(await screen.findByRole('dialog', { name: 'Copy the prompt instead?' })).toBeTruthy();
       expect(open).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('dialog', { name: 'Sent to Midnite Studio' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Sent to Midnyte Studio' })).toBeNull();
     });
   });
 
@@ -301,7 +301,7 @@ describe('Coder composition', () => {
       broker: { mode: 'broker' as const },
       sessions: [
         {
-          session: { id: 'a1', kind: 'shell' as const, title: 'flows', name: 'Started by Midnite Agents', cwd: '/f', repoId: '/f', createdAt: 1 },
+          session: { id: 'a1', kind: 'shell' as const, title: 'flows', name: 'Started by Midnyte Agents', cwd: '/f', repoId: '/f', createdAt: 1 },
           scrollback: new Uint8Array(0),
           live: { ptyId: 'p-a1', pid: 7, cols: 80, rows: 24 },
         },
@@ -314,7 +314,7 @@ describe('Coder composition', () => {
     } as unknown as typeof window.midniteStudio;
     coderStore.setState({ view: 'sessions' });
     render(<CoderApp />);
-    expect(await screen.findByText('Started by Midnite Agents', undefined, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByText('Started by Midnyte Agents', undefined, { timeout: 5000 })).toBeTruthy();
     expect(screen.queryByText('No repository selected.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Kill session' })).toBeNull();
     expect(list).toHaveBeenCalled();

@@ -44,7 +44,7 @@ describe('ProjectionsView', () => {
   it('read-only: shows the banner and disables every control', async () => {
     install([fleetProjection()], true);
     const { container } = renderView();
-    expect(await screen.findByText(/newer Midnite Startup/)).toBeTruthy();
+    expect(await screen.findByText(/newer Midnyte Startup/)).toBeTruthy();
     const controls = [...container.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button, input, select')].filter((el) => el.getAttribute('role') !== 'separator');
     expect(controls.length).toBeGreaterThan(5);
     for (const el of controls) expect(el.disabled || el.getAttribute('aria-disabled') === 'true', el.outerHTML.slice(0, 80)).toBe(true);

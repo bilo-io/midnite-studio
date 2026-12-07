@@ -14,23 +14,23 @@ describe('OpenInMidniteGitButton', () => {
   it('shows for an item on the local forge and calls the host', () => {
     const openInMidniteGit = vi.fn();
     renderWithForgeHost(<OpenInMidniteGitButton repoId="repo-1" origin={LOCAL} />, { openInMidniteGit });
-    fireEvent.click(screen.getByRole('button', { name: 'Open in Midnite Git' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Midnyte Git' }));
     expect(openInMidniteGit).toHaveBeenCalledTimes(1);
   });
 
   it('is absent for an untagged item and for a remote Forgejo (Codeberg)', () => {
     renderWithForgeHost(<OpenInMidniteGitButton repoId="repo-1" />, { openInMidniteGit: vi.fn(), useForgeKind: () => 'forgejo' });
-    expect(screen.queryByRole('button', { name: 'Open in Midnite Git' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open in Midnyte Git' })).toBeNull();
     cleanup();
     renderWithForgeHost(<OpenInMidniteGitButton repoId="repo-1" origin={{ kind: 'forgejo', host: 'codeberg.org' }} />, { openInMidniteGit: vi.fn() });
-    expect(screen.queryByRole('button', { name: 'Open in Midnite Git' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open in Midnyte Git' })).toBeNull();
   });
 
-  it('is absent for a GitHub item, and in a host without Midnite Git', () => {
+  it('is absent for a GitHub item, and in a host without Midnyte Git', () => {
     renderWithForgeHost(<OpenInMidniteGitButton repoId="repo-1" origin={GITHUB} />, { openInMidniteGit: vi.fn(), useForgeKind: () => 'forgejo' });
-    expect(screen.queryByRole('button', { name: 'Open in Midnite Git' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open in Midnyte Git' })).toBeNull();
     cleanup();
     renderWithForgeHost(<OpenInMidniteGitButton repoId="repo-1" origin={LOCAL} />);
-    expect(screen.queryByRole('button', { name: 'Open in Midnite Git' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open in Midnyte Git' })).toBeNull();
   });
 });

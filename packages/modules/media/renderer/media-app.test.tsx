@@ -64,7 +64,7 @@ describe('Media composition', () => {
 describe('Media home view', () => {
   it('opens on the Library with only it in the rail, and offers to add a folder', async () => {
     render(<MediaApp />);
-    expect(screen.getByRole('img', { name: 'Midnite Media' })).toBeDefined();
+    expect(screen.getByRole('img', { name: 'Midnyte Media' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     const rail = within(screen.getByRole('navigation', { name: 'Views' }));
     expect(rail.getAllByRole('link').map((l) => l.getAttribute('aria-label') ?? l.textContent)).toEqual(['Library']);
@@ -79,7 +79,7 @@ describe('Media home view', () => {
     const toggle = (await screen.findByRole('switch')) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     expect(screen.getByText('Off: nothing leaves this computer.')).toBeDefined();
-    expect(screen.getByText('Add a TMDB key in Vault and grant it to Midnite Media.')).toBeDefined();
+    expect(screen.getByText('Add a TMDB key in Vault and grant it to Midnyte Media.')).toBeDefined();
     expect(screen.queryByLabelText(/api key/i)).toBeNull();
   });
 });

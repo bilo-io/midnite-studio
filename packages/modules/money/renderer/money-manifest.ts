@@ -20,7 +20,7 @@ const MONEY_HOST_NAV: NavConfig = navFromModules(APP_MODULES.money, { money: MON
  */
 export const MONEY_APP = {
   id: 'money',
-  name: 'Midnite Money',
+  name: 'Midnyte Money',
   tagline: 'Stocks, crypto and a portfolio in one place',
   accent: '#84cc16',
   home: 'markets',

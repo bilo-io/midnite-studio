@@ -22,7 +22,7 @@ const CAPTURE_NAV: NavConfig = {
  */
 export const CAPTURE_APP = {
   id: 'capture',
-  name: 'Midnite Capture',
+  name: 'Midnyte Capture',
   tagline: 'Screenshots, recordings and clipboard — kept on this machine',
   accent: '#f97316',
   home: 'capture',

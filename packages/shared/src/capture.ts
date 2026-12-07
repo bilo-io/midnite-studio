@@ -267,7 +267,7 @@ export const CAPTURE_DESTINATION_LABELS: Record<CaptureDestination, string> = {
   creator: 'Creator project',
   clipboard: 'Copy to clipboard',
   finder: 'Show in Finder',
-  studio: 'Midnite Studio',
+  studio: 'Midnyte Studio',
 };
 
 /**

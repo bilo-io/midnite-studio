@@ -20,12 +20,12 @@ function AgentsPage() {
     queryKey: CONSENT_KEY,
     queryFn: async () => {
       const bridge = startupBridge();
-      if (bridge === undefined) throw new StartupError('io', 'Midnite Startup is not available here.');
+      if (bridge === undefined) throw new StartupError('io', 'Midnyte Startup is not available here.');
       return unwrap(await bridge.getAgentConsent());
     },
   });
   const save = useMutation({
-    mutationFn: async (next: StartupAgentConsent) => unwrap(await (startupBridge()?.setAgentConsent({ consent: next }) ?? Promise.reject(new StartupError('io', 'Midnite Startup is not available here.')))),
+    mutationFn: async (next: StartupAgentConsent) => unwrap(await (startupBridge()?.setAgentConsent({ consent: next }) ?? Promise.reject(new StartupError('io', 'Midnyte Startup is not available here.')))),
     onSuccess: (value) => client.setQueryData(CONSENT_KEY, value),
   });
 

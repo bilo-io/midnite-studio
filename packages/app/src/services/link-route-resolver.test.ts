@@ -63,7 +63,7 @@ describe('resolveInAppRoute', () => {
     ).toEqual({ view: 'reviews', repoId: 'repo-2', pull: 9 });
   });
 
-  it('returns null for a repo Midnite has no registered forge for', () => {
+  it('returns null for a repo Midnyte has no registered forge for', () => {
     expect(resolveInAppRoute('https://github.com/someone-else/other-repo/pull/1')).toBeNull();
   });
 

@@ -92,7 +92,7 @@ function BrowserMark({ className }: { className?: string }) {
 }
 
 function BrowserWordmark({ className }: { className?: string }) {
-  return <span className={className}>Midnite Browser</span>;
+  return <span className={className}>Midnyte Browser</span>;
 }
 
 const noRepos = () => ({ data: [] });

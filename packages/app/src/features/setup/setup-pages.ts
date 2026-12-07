@@ -55,8 +55,8 @@ export const SETUP_PAGES: readonly SetupPage[] = [
   },
   {
     id: 'cli',
-    title: 'Midnite CLI',
-    titleTyped: 'Install the Midnite CLI',
+    title: 'Midnyte CLI',
+    titleTyped: 'Install the Midnyte CLI',
     Component: MidniteCliPage,
   },
   {

@@ -41,7 +41,7 @@ export function TrashSafetyPage() {
     }
     dialogs.confirm({
       title: 'Allow emptying the Trash?',
-      body: "Emptying the Trash permanently deletes everything in it — including anything another app put there, not just Midnite. Unlike every other delete in this app, this does not go through the Trash first, because this operation is the Trash's own last step. There is no undo. macOS may ask a second time; that dialog is Finder's, not ours.",
+      body: "Emptying the Trash permanently deletes everything in it — including anything another app put there, not just Midnyte. Unlike every other delete in this app, this does not go through the Trash first, because this operation is the Trash's own last step. There is no undo. macOS may ask a second time; that dialog is Finder's, not ours.",
       confirmLabel: 'I understand',
       danger: true,
       onConfirm: () => {
@@ -59,7 +59,7 @@ export function TrashSafetyPage() {
             settingKey="allowTrashEmpty"
             id="allow-trash-empty"
             label="Allow emptying the Trash"
-            description="Adds an Empty Trash card to the Optimizer's Storage tab. Emptying is permanent — it asks Finder to do it, and there is no undo. Nothing else in Midnite Studio ever deletes without moving to the Trash first."
+            description="Adds an Empty Trash card to the Optimizer's Storage tab. Emptying is permanent — it asks Finder to do it, and there is no undo. Nothing else in Midnyte Studio ever deletes without moving to the Trash first."
             on={allowTrashEmpty}
             onToggle={(_id, next) => handleToggle(next)}
           />

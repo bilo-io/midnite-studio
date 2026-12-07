@@ -46,7 +46,7 @@ const BLAST_RADIUS_COPY = {
    *  decision, not only in Settings. */
   systemCache: {
     subject: (n: number) => `${n} cache${n === 1 ? '' : 's'}`,
-    consequence: 'will be moved to the trash. These sit outside any repo Midnite manages.',
+    consequence: 'will be moved to the trash. These sit outside any repo Midnyte manages.',
     noEffect: 'Nothing is left to clean.',
   },
   /**

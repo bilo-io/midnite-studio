@@ -120,28 +120,28 @@ export function BrowserPage() {
           of it: a modifier nobody is told about is a modifier nobody uses.
           Mod/Ctrl and Shift, Mod+Shift, and Alt/Option, are fixed — they are not
           affected by the choice below, which only governs what a plain click
-          falls back to once Midnite has checked whether it has a page of its
+          falls back to once Midnyte has checked whether it has a page of its
           own for the link (a PR opens PrDetail, an issue opens IssueDetail,
           and so on — the link never reaches this choice at all when one of
           those matches).
         */}
         <p className="text-muted-foreground text-[11px] leading-relaxed">
           Mod (Cmd/Ctrl)-click or Shift-click a link to always open it in your system browser —
-          in the terminal too. Mod+Shift-click to open it inside Midnite: on Midnite&apos;s own
-          page for it when there is one, otherwise in the Midnite browser below. Alt
-          (Option)-click to always open it in the Midnite browser, even for a link Midnite has
+          in the terminal too. Mod+Shift-click to open it inside Midnyte: on Midnyte&apos;s own
+          page for it when there is one, otherwise in the Midnyte browser below. Alt
+          (Option)-click to always open it in the Midnyte browser, even for a link Midnyte has
           its own page for (not in the terminal, where Alt-click moves the cursor). Middle-click opens a background tab. A plain click on a
-          link Midnite recognises — a pull request, an issue, a run — opens that page instead of
+          link Midnyte recognises — a pull request, an issue, a run — opens that page instead of
           either browser; everything else falls back to the choice here.
         </p>
         <Choice<'in-app' | 'system'>
           settingKey="linkTarget"
           label="Fall back to"
-          hint="What a plain click on a link Midnite has no page for opens."
+          hint="What a plain click on a link Midnyte has no page for opens."
           value={linkTarget}
           onChange={(next) => useUiStore.getState().setLinkTarget(next)}
           options={[
-            ['in-app', 'Midnite browser', 'The default — links open in a tab in the pane below'],
+            ['in-app', 'Midnyte browser', 'The default — links open in a tab in the pane below'],
             ['system', 'System browser', 'Links leave the app, the way they did before'],
           ]}
         />
@@ -258,7 +258,7 @@ export function BrowserPage() {
           <div>
             <div className="font-medium text-foreground">Warn when a page copies a command</div>
             <div className="text-muted-foreground text-[11px]">
-              While a browser window is focused, Midnite checks the clipboard once a second for a shell command a
+              While a browser window is focused, Midnyte checks the clipboard once a second for a shell command a
               page just put there (a &ldquo;paste this into Terminal&rdquo; lure) and offers to clear it. Only a hash
               is kept. On by default.
             </div>
@@ -356,7 +356,7 @@ export function BrowserPage() {
         <h3 className="font-semibold text-foreground text-xs" data-settings-section="privacy">Privacy</h3>
         <p className="text-muted-foreground text-[11px]">
           Network-level protections for the embedded browser, on by default. Canvas, audio and font
-          fingerprinting are not defended against: that needs a script inside the page, which Midnite never injects.
+          fingerprinting are not defended against: that needs a script inside the page, which Midnyte never injects.
           Tracker list: EasyPrivacy (CC BY-SA 3.0 / GPL 3), bundled with the app.
         </p>
         {(

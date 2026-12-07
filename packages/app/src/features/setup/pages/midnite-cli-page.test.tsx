@@ -59,7 +59,7 @@ describe('MidniteCliPage', () => {
       path: '/usr/local/bin/midnite-studio',
       command: 'midnite-studio',
       aliasInstalled: true,
-      notice: 'A `midnite` command already exists at /usr/local/bin/midnite and is not Midnite Studio\'s, so it was left untouched.',
+      notice: 'A `midnite` command already exists at /usr/local/bin/midnite and is not Midnyte Studio\'s, so it was left untouched.',
     });
     render(<MidniteCliPage />);
     await waitFor(() => expect(rowStatus()).toBe('ready'));

@@ -46,7 +46,7 @@ import { useSetupStore } from './setup-store';
 const PAGE_IDS = SETUP_PAGES.map((page) => page.id);
 
 /** The word the intro types. Only the brand half of the wordmark: "Studio" is the qualifier. */
-const BRAND_WORD = 'Midnite';
+const BRAND_WORD = 'Midnyte';
 
 /** The intro mark's size in px (`h-16 w-16`) — where a resume's glide starts from. */
 const INTRO_MARK_PX = 64;
@@ -349,7 +349,7 @@ function SetupFrame({ startPageId, resume }: { startPageId: string | null; resum
       ? page.title
       : step.kind === 'finale'
         ? 'Setup complete'
-        : 'Set up Midnite Studio';
+        : 'Set up Midnyte Studio';
   const rawDots = dotStates(step, PAGE_IDS, skippedPageIds);
   // Theme J: leaving the last page resolves every dot into one filled state.
   const dots: DotState[] =

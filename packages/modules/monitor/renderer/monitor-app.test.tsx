@@ -60,7 +60,7 @@ describe('Monitor composition', () => {
 describe('Monitor home view', () => {
   it('renders the monitor view framed as Monitor, with every section', async () => {
     render(<MonitorApp />);
-    expect(screen.getByText('Midnite Monitor')).toBeDefined();
+    expect(screen.getByText('Midnyte Monitor')).toBeDefined();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'System health' })).toBeDefined());
     for (const name of ['Usage', 'Disk and battery', 'Crash log']) {
       expect(screen.getByRole('heading', { name })).toBeDefined();

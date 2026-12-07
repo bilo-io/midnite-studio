@@ -75,7 +75,7 @@ describe('ExternalLink', () => {
   });
 
   describe('ad hoc click-modifier theme', () => {
-    it('a plain click on a PR link Midnite already has a native view for navigates in-app', () => {
+    it('a plain click on a PR link Midnyte already has a native view for navigates in-app', () => {
       useRepoForgeRegistry.setState({
         byForgeKey: { [forgeRegistryKey('github.com', 'bilo-io', 'midnite-studio')]: 'repo-1' },
       });

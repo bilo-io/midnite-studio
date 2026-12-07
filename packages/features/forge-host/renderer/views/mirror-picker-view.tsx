@@ -11,7 +11,7 @@ import { relativeTime } from './relative-time';
 const readPicker = (b: Parameters<Parameters<typeof useForgeHostRead>[0]>[0]) => b?.picker();
 
 const SOURCE_LABEL: Record<ForgeHostPickerRow['source'], string> = {
-  open: 'Open in Midnite',
+  open: 'Open in Midnyte',
   added: 'Added by URL',
   reachable: 'From your accounts',
 };

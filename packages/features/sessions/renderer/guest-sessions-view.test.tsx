@@ -35,7 +35,7 @@ vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit() {} } }));
 vi.mock('@xterm/xterm/css/xterm.css', () => ({}));
 
 const studio: TerminalSession = { id: 's1', kind: 'agent', agentId: 'claude', title: 'widgets', cwd: '/w', repoId: 'r1', createdAt: 1000 };
-const agents: TerminalSession = { id: 'a1', kind: 'shell', title: 'flows', name: 'Started by Midnite Agents', cwd: '/f', repoId: '/f', createdAt: 2000 };
+const agents: TerminalSession = { id: 'a1', kind: 'shell', title: 'flows', name: 'Started by Midnyte Agents', cwd: '/f', repoId: '/f', createdAt: 2000 };
 const row = (session: TerminalSession, ptyId: string) => ({ session, scrollback: new Uint8Array(0), live: { ptyId, pid: 7, cols: 80, rows: 24 } });
 
 function installBridge() {
@@ -81,7 +81,7 @@ describe('Sessions, composed by a guest app', () => {
   it('lists the host’s sessions and another app’s, with no kill, resume, purge or history controls', async () => {
     installBridge();
     renderGuest();
-    expect(await screen.findByText('Started by Midnite Agents', {}, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByText('Started by Midnyte Agents', {}, { timeout: 5000 })).toBeTruthy();
     // Studio's own session, titled from its records: the agent's label from the roster.
     expect(screen.getByText('Claude')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Kill session' })).toBeNull();
@@ -95,7 +95,7 @@ describe('Sessions, composed by a guest app', () => {
   it('attaches a selected live session — subscribe, snapshot, then stream — and detaches on leaving it', async () => {
     const { pty } = installBridge();
     const view = renderGuest();
-    fireEvent.click(await screen.findByText('Started by Midnite Agents', {}, { timeout: 5000 }));
+    fireEvent.click(await screen.findByText('Started by Midnyte Agents', {}, { timeout: 5000 }));
     expect(await screen.findByTestId('guest-terminal', {}, { timeout: 5000 })).toBeTruthy();
     expect(pty.subscribe).toHaveBeenCalledWith({ ptyId: 'p-a1' });
     await vi.waitFor(() => expect(written.join('')).toContain('make build'));

@@ -48,7 +48,7 @@ export const ACCOUNTS_SETTING_SPECS: readonly SettingSpec[] = [
     key: 'forgeActiveAccountId',
     label: 'Active account',
     aliases: ['active account', 'forge account'],
-    help: 'The forge account Midnite acts as, chosen from the account switcher or the Accounts list.',
+    help: 'The forge account Midnyte acts as, chosen from the account switcher or the Accounts list.',
     page: 'accounts',
     section: 'accounts',
     value: { kind: 'text', max: 500, nullable: true },

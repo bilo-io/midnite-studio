@@ -96,7 +96,7 @@ export function SendTo({ item, status }: { item: CaptureItem; status: CaptureSta
     {
       destination: 'chat',
       disabledReason:
-        !reachable.has('chat') || !host.sendToChat ? 'Agent chats are in Midnite Studio.' : null,
+        !reachable.has('chat') || !host.sendToChat ? 'Agent chats are in Midnyte Studio.' : null,
       run: async () => {
         const attachment = await api?.attachment({ id: item.id });
         if (!attachment) return { tone: 'error', text: 'Capture is not available here.' };
@@ -109,7 +109,7 @@ export function SendTo({ item, status }: { item: CaptureItem; status: CaptureSta
       destination: 'pr-comment',
       disabledReason:
         !reachable.has('pr-comment') || !host.prComment
-          ? 'Pull requests are in Midnite Studio.'
+          ? 'Pull requests are in Midnyte Studio.'
           : !screenshot
             ? 'Only a screenshot can be pasted into a comment.'
             : null,
@@ -119,7 +119,7 @@ export function SendTo({ item, status }: { item: CaptureItem; status: CaptureSta
       destination: 'creator',
       disabledReason:
         !reachable.has('creator') || !host.creator
-          ? 'Creator projects are in Midnite Studio.'
+          ? 'Creator projects are in Midnyte Studio.'
           : !screenshot
             ? 'Only a screenshot can go to a Creator project.'
             : null,
@@ -173,10 +173,10 @@ export function SendTo({ item, status }: { item: CaptureItem; status: CaptureSta
             run: async (): Promise<Note> => {
               const opened = await api?.openInStudio({ id: item.id });
               if (!opened) return { tone: 'error', text: 'Capture is not available here.' };
-              if (!opened.ok) return failed(opened, 'Midnite Studio did not open.');
+              if (!opened.ok) return failed(opened, 'Midnyte Studio did not open.');
               return {
                 tone: 'ok',
-                text: 'Opening Midnite Studio — it asks before it imports the capture.',
+                text: 'Opening Midnyte Studio — it asks before it imports the capture.',
               };
             },
           },
@@ -230,8 +230,8 @@ export function SendTo({ item, status }: { item: CaptureItem; status: CaptureSta
       {studioOnlyUnreachable ? (
         <p className="text-[11px] text-muted-foreground">
           {reachable.has('studio')
-            ? 'Chats, pull requests and Creator are in Midnite Studio — open the capture there.'
-            : 'Send to works inside Midnite Studio. Here, copy or reveal the file instead.'}
+            ? 'Chats, pull requests and Creator are in Midnyte Studio — open the capture there.'
+            : 'Send to works inside Midnyte Studio. Here, copy or reveal the file instead.'}
         </p>
       ) : null}
       {note ? (

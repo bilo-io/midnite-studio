@@ -65,7 +65,7 @@ function FfmpegRow() {
     <div className="space-y-1.5">
       <p className="text-xs font-medium text-foreground">ffmpeg</p>
       <p className="text-[11px] text-muted-foreground">
-        Every image, video and audio export is transcoded by ffmpeg. It is an external tool — Midnite
+        Every image, video and audio export is transcoded by ffmpeg. It is an external tool — Midnyte
         does not bundle it.
       </p>
       <div className="flex items-center gap-2 text-xs">

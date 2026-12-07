@@ -119,7 +119,7 @@ export function ForgejoSettingsView() {
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-auto p-6" data-testid="git-settings">
-      <h2 className="text-lg font-semibold">Midnite Git</h2>
+      <h2 className="text-lg font-semibold">Midnyte Git</h2>
       {error ?? saveError ? (
         <p role="alert" className="text-sm text-destructive">
           {error ?? saveError}
@@ -138,7 +138,7 @@ export function ForgejoSettingsView() {
               </span>
             </label>
           ))}
-          <p className="text-xs opacity-70">Studio and Midnite Git share this setting.</p>
+          <p className="text-xs opacity-70">Studio and Midnyte Git share this setting.</p>
         </fieldset>
         <ExposureSection key={JSON.stringify(draft.exposure ?? null)} exposure={draft.exposure} onSave={(next) => void saveExposure(next)} disabled={saving} />
         <LfsLimitsSection key={JSON.stringify(draft.lfs ?? null)} limits={draft.lfs} onSave={(lfs) => void saveLfs(lfs)} disabled={saving} />
@@ -157,7 +157,7 @@ export function ForgejoSettingsView() {
               <span className="text-xs opacity-70">
                 Jobs run in a separate executor with no Docker socket, a default-deny egress allowlist and CPU, memory and time caps.
                 Off, the runner works as before. A change applies the next time the runner starts. Before you turn it on for a repository that
-                holds secrets, read “The supply-chain floor” in Midnite Git’s docs: lockfile-only installs, a minimum release age, actions pinned by
+                holds secrets, read “The supply-chain floor” in Midnyte Git’s docs: lockfile-only installs, a minimum release age, actions pinned by
                 SHA, and install scripts as the way in.
               </span>
             </span>

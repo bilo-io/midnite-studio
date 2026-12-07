@@ -18,7 +18,7 @@ const ACCOUNTANT_NAV: NavConfig = { views: ACCOUNTANT_VIEWS };
 /** The module's app manifest — pure data; `accent` matches the launcher's `accountant` tile. */
 export const ACCOUNTANT_APP = {
   id: 'accountant',
-  name: 'Midnite Accountant',
+  name: 'Midnyte Accountant',
   tagline: 'Double-entry books that stay on this computer',
   accent: accountantManifest.accent,
   home: 'accountant.overview',

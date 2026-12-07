@@ -110,7 +110,7 @@ export function PermissionsPage() {
     if (!api || !status) return;
     const label = META[row.id].label;
     dialogs.confirm({
-      title: `Reset ${label} for Midnite Studio?`,
+      title: `Reset ${label} for Midnyte Studio?`,
       body: 'Removes the macOS entry for this app only. The next time Studio needs it, macOS asks again.',
       confirmLabel: 'Reset',
       danger: true,

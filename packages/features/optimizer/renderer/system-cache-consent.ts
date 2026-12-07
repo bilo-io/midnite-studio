@@ -14,8 +14,8 @@ export function requestSystemCacheConsent(
   onGiven?: () => void,
 ): void {
   dialogs.confirm({
-    title: 'Allow Midnite to clean caches outside your repos?',
-    body: 'Midnite can now scan and clean caches outside any repo it manages, in your home directory. Nothing outside the named list below is ever touched, deletes still go to the Trash first, and this never reaches Photos, Documents, Desktop, or any repo’s actual source.',
+    title: 'Allow Midnyte to clean caches outside your repos?',
+    body: 'Midnyte can now scan and clean caches outside any repo it manages, in your home directory. Nothing outside the named list below is ever touched, deletes still go to the Trash first, and this never reaches Photos, Documents, Desktop, or any repo’s actual source.',
     confirmLabel: 'I understand — allow it',
     danger: true,
     // Explicitly null: nothing has been scanned yet, and an absent

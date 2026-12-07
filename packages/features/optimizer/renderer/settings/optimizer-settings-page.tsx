@@ -132,7 +132,7 @@ function SystemCachesSection() {
           settingKey="allowSystemCacheClean"
           id="allow-system-cache-clean"
           label="Allow cleaning system caches"
-          description="Scans and cleans a fixed, hand-reviewed list of dev-tool caches outside any repo Midnite manages — Cargo, Gradle, Homebrew, and others below — never an unscoped sweep of your home directory."
+          description="Scans and cleans a fixed, hand-reviewed list of dev-tool caches outside any repo Midnyte manages — Cargo, Gradle, Homebrew, and others below — never an unscoped sweep of your home directory."
           on={allowSystemCacheClean}
           onToggle={(_id, next) => handleToggle(next)}
         />

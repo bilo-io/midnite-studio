@@ -267,7 +267,7 @@ describe('Vanguard view', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Network' }));
     const processes = await screen.findByRole('list', { name: 'Processes' });
     const headings = [...processes.querySelectorAll(':scope > li > p')].map((p) => p.textContent ?? '');
-    expect(headings[0]).toContain('Midnite (pid 100)');
+    expect(headings[0]).toContain('Midnyte (pid 100)');
     expect(headings[0]).toContain('2 connections');
     expect(headings[1]).toContain('Agent session');
     expect(headings[2]).toContain('ssh');

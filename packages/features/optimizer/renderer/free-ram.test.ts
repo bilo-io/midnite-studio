@@ -89,13 +89,13 @@ describe('result copy', () => {
 
   it('reads the measured freed figure and the before and after', () => {
     expect(resultMessage({ beforeRssBytes: 14.2 * GB, afterRssBytes: 2.4 * GB, freedRssBytes: 11.8 * GB, machineFreeDeltaBytes: null }, 0)).toBe(
-      'Freed 11.8 GB · Midnite processes 14.2 GB → 2.4 GB',
+      'Freed 11.8 GB · Midnyte processes 14.2 GB → 2.4 GB',
     );
   });
 
   it('says zero when nothing was freed, and counts failures', () => {
     const zero = { beforeRssBytes: 3 * GB, afterRssBytes: 3 * GB, freedRssBytes: 0, machineFreeDeltaBytes: 0 };
-    expect(resultMessage(zero, 0)).toBe('Nothing to free · Midnite processes 3.0 GB');
+    expect(resultMessage(zero, 0)).toBe('Nothing to free · Midnyte processes 3.0 GB');
     expect(resultMessage(zero, 2)).toContain('2 could not be ended');
   });
 });
@@ -123,7 +123,7 @@ describe('runFreeRam', () => {
     await vi.waitFor(() => expect(addToast).toHaveBeenCalled());
     expect(fake.freeRam).toHaveBeenCalledWith({ candidateIds: ['session:s1', 'broker:200', 'tab:t1', 'cache:renderer'] });
     expect(addToast.mock.calls[0]?.[0]).toEqual({
-      message: 'Freed 11.8 GB · Midnite processes 14.2 GB → 2.4 GB',
+      message: 'Freed 11.8 GB · Midnyte processes 14.2 GB → 2.4 GB',
       status: 'info',
     });
   });

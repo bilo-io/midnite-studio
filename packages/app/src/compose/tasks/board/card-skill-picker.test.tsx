@@ -41,7 +41,7 @@ describe('CardSkillPicker', () => {
     const headings = screen.getAllByRole('group').map((g) => document.getElementById(g.getAttribute('aria-labelledby')!)?.textContent);
     expect(headings).toEqual([
       'Recent',
-      'Midnite skills',
+      'Midnyte skills',
       'Other repo skills',
     ]);
   });

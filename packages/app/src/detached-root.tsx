@@ -100,8 +100,8 @@ function useWindowWidth(): number {
 const ROLE_TITLE: Record<Exclude<WindowRole, 'main'>, string> = {
   terminal: 'Terminal',
   repos: 'Git Repos',
-  fab: 'Midnite Loops',
-  companion: 'Midnite Companion',
+  fab: 'Midnyte Loops',
+  companion: 'Midnyte Companion',
   browser: 'Browser',
   // Titles for the three apps-rail roles (Phase 83 Theme A); `DetachedContent`
   // below wires their actual rendering (Theme D).

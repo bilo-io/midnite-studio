@@ -251,8 +251,8 @@ function groupConnections(connections: readonly NetworkConnection[]): ProcessGro
       const who =
         conn.role === 'suite'
           ? conn.label === 'broker'
-            ? 'Midnite terminal broker'
-            : 'Midnite'
+            ? 'Midnyte terminal broker'
+            : 'Midnyte'
           : conn.role === 'agent'
             ? `Agent session · ${conn.command}`
             : conn.command;

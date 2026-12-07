@@ -22,7 +22,7 @@ export const TEST_VIEW_LABELS: Record<ViewId, string> = {
   reviews: 'Reviews',
   tasks: 'Tasks',
   history: 'History',
-  'git-host': 'Midnite Git',
+  'git-host': 'Midnyte Git',
   councils: 'Agent Councils',
   workflows: 'Agent Graphs',
   prompts: 'Prompt Lab',
@@ -115,7 +115,7 @@ export const TEST_SETTINGS_PAGES: Array<{ id: SettingsPageId; label: string; gro
   { id: 'health', label: 'System Health', group: 'system' },
   { id: 'monitor', label: 'Monitor & Diagnostics', group: 'system' },
   { id: 'vanguard', label: 'Guardian', group: 'system' },
-  { id: 'midniteGit', label: 'Midnite Git', group: 'system' },
+  { id: 'midniteGit', label: 'Midnyte Git', group: 'system' },
   { id: 'startup', label: 'Startup', group: 'tools' },
   { id: 'optimizer', label: 'Workspace Optimizer', group: 'system' },
 ];

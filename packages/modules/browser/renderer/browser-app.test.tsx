@@ -71,10 +71,10 @@ describe('BrowserApp', () => {
     await waitFor(() => expect(useBrowserStore.getState().tabs).toHaveLength(1));
   });
 
-  it('is framed as Midnite Browser by the suite shell: name, a Browse rail row, Settings with the suite pages', async () => {
+  it('is framed as Midnyte Browser by the suite shell: name, a Browse rail row, Settings with the suite pages', async () => {
     render(<BrowserApp />);
 
-    expect(screen.getAllByText('Midnite Browser').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Midnyte Browser').length).toBeGreaterThan(0);
     expect(within(screen.getByRole('navigation', { name: 'Views' })).getByRole('link', { name: 'Browse' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const settings = await screen.findByTestId('suite-settings');
@@ -99,7 +99,7 @@ describe('BrowserApp', () => {
 
   it('wears the suite status bar with the monitor segment and offers the Monitor settings page', async () => {
     render(<BrowserApp />);
-    expect(screen.getByAltText('Midnite Browser')).toBeTruthy();
+    expect(screen.getByAltText('Midnyte Browser')).toBeTruthy();
     expect(screen.getByTestId('status-bar')).toBeTruthy();
     act(() => seedMonitorSample());
     expect(await screen.findByTestId('monitor-cluster')).toBeTruthy();

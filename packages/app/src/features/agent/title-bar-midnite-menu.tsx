@@ -91,7 +91,7 @@ export function TitleBarMidniteMenu({
     <>
       <IconButton
         icon={MidniteIcon}
-        label={`Midnite actions for ${repoName}`}
+        label={`Midnyte actions for ${repoName}`}
         size="sm"
         data-testid="titlebar-midnite-menu"
         onClick={(event) => {

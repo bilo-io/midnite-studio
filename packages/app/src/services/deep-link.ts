@@ -153,8 +153,8 @@ export function useDeepLinks(): void {
         }
         const id = link.id;
         confirm({
-          title: 'Import this capture from Midnite Capture?',
-          body: `${id}\n\nThe file is copied into Midnite Studio's own captures, where Send to reaches a chat, a pull-request comment or a Creator project. Nothing is sent anywhere.`,
+          title: 'Import this capture from Midnyte Capture?',
+          body: `${id}\n\nThe file is copied into Midnyte Studio's own captures, where Send to reaches a chat, a pull-request comment or a Creator project. Nothing is sent anywhere.`,
           confirmLabel: 'Import',
           onConfirm: () => {
             const api = b.capture;

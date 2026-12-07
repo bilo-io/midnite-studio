@@ -15,7 +15,7 @@ const BROWSER_NAV: NavConfig = {
  */
 export const BROWSER_APP = {
   id: 'browser',
-  name: 'Midnite Browser',
+  name: 'Midnyte Browser',
   accent: '#f59e0b',
   home: 'browse',
   nav: BROWSER_NAV,

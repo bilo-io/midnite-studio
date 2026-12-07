@@ -25,7 +25,7 @@ export const CREATOR_MEDIA_HOST = createStandaloneMediaHost({
   repoId: CREATOR_REPO_ID,
   key: 'midnite-creator.media',
   initialTab: 'doc',
-  noRepoBody: (_tab, label) => `${label} live in Midnite Creator's media folder.`,
+  noRepoBody: (_tab, label) => `${label} live in Midnyte Creator's media folder.`,
 });
 
 type LastDocs = { lastDoc: Record<string, LastDoc> };

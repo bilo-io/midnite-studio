@@ -80,7 +80,7 @@ export function UpdatesPage() {
             label="Status & Installation"
             hint={
               updateState.managedBy === 'midnite-apps'
-                ? 'Updates are managed by Midnite Apps. Check for Updates opens it.'
+                ? 'Updates are managed by Midnyte Apps. Check for Updates opens it.'
                 : updateState.phase === 'checking'
                 ? 'Checking for updates...'
                 : updateState.phase === 'available'
@@ -128,7 +128,7 @@ export function UpdatesPage() {
 
               {updateState.offerLauncher && (
                 <div className="mt-2 rounded bg-muted/40 p-2 text-xs text-muted-foreground">
-                  Midnite Apps keeps every midnite app up to date in one place. Until it is installed, Studio updates itself.
+                  Midnyte Apps keeps every midnite app up to date in one place. Until it is installed, Studio updates itself.
                 </div>
               )}
 

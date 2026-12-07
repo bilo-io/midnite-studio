@@ -171,15 +171,15 @@ describe('DetachedWindowFrame', () => {
 
   it('leaves the FAB popout on the plain generic frame — a dedicated re-dock button, no merged mark', () => {
     render(
-      <DetachedWindowFrame role="fab" title="Midnite Loops">
+      <DetachedWindowFrame role="fab" title="Midnyte Loops">
         <div data-testid="content">Loops Content</div>
       </DetachedWindowFrame>,
     );
 
-    expect(screen.getByText('Midnite Loops')).toBeDefined();
-    expect(screen.queryByLabelText('Dock Midnite Loops')).toBeNull();
+    expect(screen.getByText('Midnyte Loops')).toBeDefined();
+    expect(screen.queryByLabelText('Dock Midnyte Loops')).toBeNull();
 
-    screen.getByLabelText('Re-dock Midnite Loops').click();
+    screen.getByLabelText('Re-dock Midnyte Loops').click();
     expect(mockBridge.window.dock).toHaveBeenCalledWith({ role: 'fab' });
   });
 
@@ -210,7 +210,7 @@ describe('DetachedWindowFrame', () => {
       </DetachedWindowFrame>,
     );
     render(
-      <DetachedWindowFrame role="fab" title="Midnite Loops">
+      <DetachedWindowFrame role="fab" title="Midnyte Loops">
         <ReadSlots
           intoActions={(el) => (actionsSlotForFab = el)}
           intoLeading={(el) => (leadingSlotForFab = el)}

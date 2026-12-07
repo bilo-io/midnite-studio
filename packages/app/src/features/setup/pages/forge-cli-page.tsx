@@ -38,7 +38,7 @@ export function ForgeCliPage() {
   if (forges.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No forge picked yet. Go back to choose one, or skip — Midnite Studio works with plain git
+        No forge picked yet. Go back to choose one, or skip — Midnyte Studio works with plain git
         remotes too.
       </p>
     );
@@ -47,7 +47,7 @@ export function ForgeCliPage() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
-        Each forge&apos;s command-line tool lets Midnite Studio use your existing sign-in.
+        Each forge&apos;s command-line tool lets Midnyte Studio use your existing sign-in.
       </p>
       {forges.map(({ kind, label }) => {
         const itemId = FORGE_CLI_ITEM[kind];

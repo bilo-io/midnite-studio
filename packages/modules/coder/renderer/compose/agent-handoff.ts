@@ -54,7 +54,7 @@ export async function sendAgentRun(run: AgentRunHandoff): Promise<AgentRunSendOu
     receiver = null;
   }
   if (receiver === null || !handoff) {
-    offerCopy(run, 'No app here can start an agent yet — Midnite Studio is not running.');
+    offerCopy(run, 'No app here can start an agent yet — Midnyte Studio is not running.');
     return 'copy';
   }
   let opened = false;
@@ -64,10 +64,10 @@ export async function sendAgentRun(run: AgentRunHandoff): Promise<AgentRunSendOu
     opened = false;
   }
   if (!opened) {
-    offerCopy(run, 'The task could not be sent to Midnite Studio.');
+    offerCopy(run, 'The task could not be sent to Midnyte Studio.');
     return 'copy';
   }
-  notice('Sent to Midnite Studio', `Confirm there to start the agent on ${run.issueUrl}. Nothing runs until you do.`);
+  notice('Sent to Midnyte Studio', `Confirm there to start the agent on ${run.issueUrl}. Nothing runs until you do.`);
   return 'sent';
 }
 

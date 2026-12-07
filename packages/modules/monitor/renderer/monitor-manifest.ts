@@ -25,7 +25,7 @@ const MONITOR_NAV: NavConfig = {
  */
 export const MONITOR_APP = {
   id: 'monitor',
-  name: 'Midnite Monitor',
+  name: 'Midnyte Monitor',
   tagline: 'Live state of your machine',
   accent: '#ef4444',
   home: 'monitor',

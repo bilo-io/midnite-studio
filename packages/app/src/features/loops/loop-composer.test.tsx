@@ -504,7 +504,7 @@ describe('LoopComposer — option rows', () => {
   const review = watchdog.modifiers.find((m) => m.id === 'pr-review')!;
   const skills: KnownSkill[] = [
     { name: 'pr-review', description: 'Review a pull request', source: 'repo' },
-    { name: 'midnite-pr-review', description: 'Midnite house review', source: 'midnite' },
+    { name: 'midnite-pr-review', description: 'Midnyte house review', source: 'midnite' },
     { name: 'my-review', source: 'user' },
   ];
 
@@ -554,7 +554,7 @@ describe('LoopComposer — option rows', () => {
     const options = within(list).getAllByRole('option');
     expect(options).toHaveLength(3);
     const sources = options.map((o) => o.querySelector('[data-skill-source]')?.textContent);
-    expect(sources).toEqual(['Repo', 'Midnite', 'User']);
+    expect(sources).toEqual(['Repo', 'Midnyte', 'User']);
     fireEvent.click(options[1]!);
     expect(props.onSkill).toHaveBeenCalledWith('pr-review', '/midnite-pr-review');
   });

@@ -145,7 +145,7 @@ describe('Creator composition', () => {
 describe('Creator home view', () => {
   it('opens on Docs with only Docs, Images, Video and Audio in the strip, reading its own media root', async () => {
     render(<CreatorApp />);
-    expect(screen.getByText('Midnite Creator')).toBeDefined();
+    expect(screen.getByText('Midnyte Creator')).toBeDefined();
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(['Docs', 'Images', 'Video', 'Audio']);
     await waitFor(() => expect(media.project.list).toHaveBeenCalledWith({ repoId: 'creator', tab: 'doc' }));
     expect(await screen.findByText('No doc open')).toBeDefined();

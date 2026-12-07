@@ -56,7 +56,7 @@ export function PolicyHookCard() {
       </div>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
         Enforce the tool-call policy on CLI sessions outside the MCP server (Claude Code and Codex). Per privacy rules,
-        Midnite Studio does not edit your CLI configuration files automatically.
+        Midnyte Studio does not edit your CLI configuration files automatically.
       </p>
 
       {error ? (

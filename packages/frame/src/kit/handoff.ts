@@ -40,7 +40,7 @@ export async function handOff(request: HandoffRequest, deps: AppHandoffDeps): Pr
   const plan = planHandoff(request, deps.hosted);
   if (plan.kind === 'external') {
     if (await (deps.open ?? viaBridge)(plan.link)) return { ok: true, via: 'external' };
-    return { ok: false, say: 'That opens in another app, and Midnite Apps could not be reached to open it.' };
+    return { ok: false, say: 'That opens in another app, and Midnyte Apps could not be reached to open it.' };
   }
   if (!deps.navigate) return { ok: false, say: 'This app cannot open that here.' };
   deps.navigate(plan.request);

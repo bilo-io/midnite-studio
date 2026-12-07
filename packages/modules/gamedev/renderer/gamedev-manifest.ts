@@ -65,7 +65,7 @@ const GAMEDEV_HOST_NAV: NavConfig = navFromModules(APP_MODULES.gamedev, { gamede
  */
 export const GAMEDEV_APP = {
   id: 'gamedev',
-  name: 'Midnite GameDev',
+  name: 'Midnyte GameDev',
   tagline: 'Maps, terrains, models, sprites and games',
   accent: '#10b981',
   home: 'game-engine',

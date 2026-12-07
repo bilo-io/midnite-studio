@@ -31,7 +31,7 @@ export function VersionNotesPanel({ version }: { version: string }) {
   return (
     <>
       <ReleaseNotesPanel
-        appName="Midnite Studio"
+        appName="Midnyte Studio"
         version={version}
         data={data}
         isLoading={isLoading}

@@ -22,7 +22,7 @@ afterEach(() => {
 
 function renderShell(extra: Partial<React.ComponentProps<typeof SuiteAppShell>> = {}) {
   return render(
-    <SuiteAppShell app="vanguard" name="Midnite Vanguard" accent="#e11d48" nav={NAV} home="one" {...extra}>
+    <SuiteAppShell app="vanguard" name="Midnyte Vanguard" accent="#e11d48" nav={NAV} home="one" {...extra}>
       {(view) => <p>view:{view}</p>}
     </SuiteAppShell>,
   );
@@ -56,7 +56,7 @@ describe('SuiteAppShell', () => {
       return <p>probe</p>;
     }
     render(
-      <SuiteAppShell app="browser" name="Midnite Browser" accent="#0ea5e9" nav={NAV} home="one" keepViewMounted>
+      <SuiteAppShell app="browser" name="Midnyte Browser" accent="#0ea5e9" nav={NAV} home="one" keepViewMounted>
         {() => <Probe />}
       </SuiteAppShell>,
     );
@@ -81,7 +81,7 @@ describe('SuiteAppShell', () => {
       return <p>probe</p>;
     }
     render(
-      <SuiteAppShell app="vanguard" name="Midnite Vanguard" accent="#e11d48" nav={NAV} home="one">
+      <SuiteAppShell app="vanguard" name="Midnyte Vanguard" accent="#e11d48" nav={NAV} home="one">
         {() => <Probe />}
       </SuiteAppShell>,
     );
@@ -161,7 +161,7 @@ describe('SuiteAppShell: launcher link landing', () => {
   }
   const shell = () =>
     render(
-      <SuiteAppShell app="agents" name="Midnite Agents" accent="#6366f1" nav={GROUPED} home="chats">
+      <SuiteAppShell app="agents" name="Midnyte Agents" accent="#6366f1" nav={GROUPED} home="chats">
         {(view) => <p>view:{view}</p>}
       </SuiteAppShell>,
     );

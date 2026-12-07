@@ -126,7 +126,7 @@ function HostRunnerSetup() {
         <>
           <p>
             Written for you to read: {setup.staged.map((p) => <code key={p} className="mr-1 break-all">{p}</code>)}. Steps marked admin need
-            sudo; Midnite Git never runs them.
+            sudo; Midnyte Git never runs them.
           </p>
           <ol className="ml-4 list-decimal" data-testid="host-runner-steps">
             {setup.steps.map((step) => (

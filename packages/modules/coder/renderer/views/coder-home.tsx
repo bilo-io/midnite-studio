@@ -155,7 +155,7 @@ export function CoderHome({ embeddedView }: { embeddedView?: CoderViewId } = {})
         <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg text-white" style={{ backgroundColor: coderManifest.accent }}>
           <LuCode className="h-4 w-4" />
         </span>
-        <p className="text-sm font-semibold leading-tight">Midnite Coder</p>
+        <p className="text-sm font-semibold leading-tight">Midnyte Coder</p>
         <nav aria-label="Coder views" className="ml-4 flex items-center gap-1">
           {CODER_VIEWS.map((id) => (
             <button

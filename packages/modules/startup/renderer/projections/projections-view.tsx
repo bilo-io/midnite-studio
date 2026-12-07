@@ -13,7 +13,7 @@ import { PANE } from './styles';
 import { useFleetDraft } from './use-fleet-draft';
 import { CONTROLS_BOUNDS, LIST_BOUNDS, RESULTS_MIN_WIDTH, selectedProjection, useProjectionsUi } from './use-projections-ui';
 
-const READ_ONLY_TEXT = 'This workspace was written by a newer Midnite Startup. It is read-only here.';
+const READ_ONLY_TEXT = 'This workspace was written by a newer Midnyte Startup. It is read-only here.';
 
 /** Startup's first view: a saved list on the left, results in the centre, every control on the right. */
 export default function ProjectionsView({ projections, readOnly, catalog, currency, lines = [], hasCompany = true }: { projections: readonly FleetProjection[]; readOnly: boolean; catalog: FleetCatalog; currency: string; lines?: readonly PlanLine[]; hasCompany?: boolean }) {

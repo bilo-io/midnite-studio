@@ -49,7 +49,7 @@ describe('receiveAgentRun — refused on receipt', () => {
     expect(await receiveAgentRun(run, deps)).toBe('refused');
     expect(deps.findRepo).toHaveBeenCalledWith({ host: 'github.com', owner: 'someone-else', repo: 'unknown-repo', kind: 'pull', number: 7 });
     expect(deps.refuse).toHaveBeenCalledWith(
-      "someone-else/unknown-repo isn't open in Midnite Studio, so nothing was run. Open it here first, then send the task again.",
+      "someone-else/unknown-repo isn't open in Midnyte Studio, so nothing was run. Open it here first, then send the task again.",
     );
     expect(deps.confirm).not.toHaveBeenCalled();
     expect(deps.start).not.toHaveBeenCalled();

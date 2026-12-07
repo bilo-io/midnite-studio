@@ -28,7 +28,7 @@ export const SUITE_SEGMENT_META: readonly SegmentMeta[] = [
   { panel: 'palette', id: 'palette-toggle', zone: 'left', group: 'shortcuts', priority: 40, label: 'Command palette' },
   { panel: 'monitor', id: 'monitor', zone: 'right', group: 'machine', priority: 42, label: 'System monitor' },
   { panel: 'notifications', id: 'notification-bell', zone: 'right', group: 'alerts', priority: 50, label: 'Notifications' },
-  { panel: 'assistant', id: 'assistant-menu', zone: 'right', group: 'alerts', priority: 60, label: 'Midnite Assistant' },
+  { panel: 'assistant', id: 'assistant-menu', zone: 'right', group: 'alerts', priority: 60, label: 'Midnyte Assistant' },
 ];
 
 export function suiteSegments(panels: AppPanels): StatusSegment[] {

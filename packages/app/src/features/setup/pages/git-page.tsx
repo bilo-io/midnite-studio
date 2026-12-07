@@ -56,7 +56,7 @@ export function GitPage() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Midnite Studio drives your repositories with the real{' '}
+        Midnyte Studio drives your repositories with the real{' '}
         <code className="font-mono text-foreground">git</code> on this Mac. Version{' '}
         {RECOMMENDED_GIT_VERSION} or newer is recommended.
       </p>

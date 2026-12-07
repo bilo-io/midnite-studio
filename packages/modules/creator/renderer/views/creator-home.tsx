@@ -16,7 +16,7 @@ export function CreatorHome() {
         >
           <PiPaletteFill className="h-4 w-4" />
         </span>
-        <p className="text-sm font-semibold leading-tight">Midnite Creator</p>
+        <p className="text-sm font-semibold leading-tight">Midnyte Creator</p>
         <p className="text-xs text-muted-foreground">Docs and images, every asset a file</p>
       </header>
       <main className="min-h-0 flex-1" aria-label="Media">

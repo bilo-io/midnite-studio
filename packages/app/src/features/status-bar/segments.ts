@@ -99,7 +99,7 @@ export const STATUS_SEGMENTS: StatusSegment[] = [
   { id: 'mcp-indicator', zone: 'right', group: 'alerts', priority: 44, label: 'MCP server', El: McpIndicator },
   { id: 'app-update', zone: 'right', group: 'alerts', priority: 45, label: 'Update', El: UpdatePill },
   { id: 'notification-bell', zone: 'right', group: 'alerts', priority: 50, label: 'Notifications', El: NotificationBell },
-  { id: 'assistant-menu', zone: 'right', group: 'alerts', priority: 60, label: 'Midnite Assistant', El: AssistantMenu },
+  { id: 'assistant-menu', zone: 'right', group: 'alerts', priority: 60, label: 'Midnyte Assistant', El: AssistantMenu },
 ];
 
 /**

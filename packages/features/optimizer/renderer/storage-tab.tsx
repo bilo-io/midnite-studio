@@ -569,7 +569,7 @@ function SystemCachesSection() {
       <div className="flex items-start gap-2 text-xs text-muted-foreground">
         <LuHardDrive aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <p>
-          Outside any repo Midnite manages — your Cargo, Gradle, Homebrew, and other tool caches.
+          Outside any repo Midnyte manages — your Cargo, Gradle, Homebrew, and other tool caches.
         </p>
       </div>
 
@@ -594,7 +594,7 @@ function SystemCachesSection() {
         <p className="text-xs text-destructive">{message}</p>
       ) : result && result.items.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          None of the caches Midnite knows about are present on this machine.
+          None of the caches Midnyte knows about are present on this machine.
         </p>
       ) : result ? (
         <>

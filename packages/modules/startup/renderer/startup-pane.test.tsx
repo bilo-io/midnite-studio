@@ -65,6 +65,6 @@ describe('StartupPane', () => {
   it('flags a read-only workspace from a newer build', async () => {
     install(() => ({ ok: true, value: snapshot(true, { readOnly: true }) }));
     render(<StartupPane view="startup.overview" onView={() => undefined} />);
-    expect(await screen.findByText(/newer Midnite Startup/)).toBeTruthy();
+    expect(await screen.findByText(/newer Midnyte Startup/)).toBeTruthy();
   });
 });

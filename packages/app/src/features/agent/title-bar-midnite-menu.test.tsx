@@ -38,7 +38,7 @@ describe('TitleBarMidniteMenu', () => {
     render(<TitleBarMidniteMenu {...PROPS} />, { wrapper: createWrapper() });
     const button = screen.getByTestId('titlebar-midnite-menu');
     expect(button).toBeDefined();
-    expect(button.getAttribute('aria-label')).toBe('Midnite actions for test-repo');
+    expect(button.getAttribute('aria-label')).toBe('Midnyte actions for test-repo');
   });
 
   it('opens menu with project actions, lifecycle actions, and skill groups on click', () => {

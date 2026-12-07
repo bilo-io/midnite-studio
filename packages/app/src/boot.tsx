@@ -73,7 +73,7 @@ export const bootStudioRenderer: BootStudioRenderer = (container) => {
       ([{ App }, { ErrorBoundary }]) => {
         createRoot(container).render(
           <StrictMode>
-            <ErrorBoundary label="Midnite Studio">
+            <ErrorBoundary label="Midnyte Studio">
               <App />
             </ErrorBoundary>
           </StrictMode>,

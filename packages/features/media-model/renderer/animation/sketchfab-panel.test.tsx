@@ -84,7 +84,7 @@ describe('SketchfabPanel without a token', () => {
     renderPanel();
     await screen.findByTestId('sketchfab-token-prompt');
     expect(screen.queryByLabelText('Sketchfab API token')).toBeNull();
-    expect(screen.getByText(/Add the token in Midnite Studio/)).toBeTruthy();
+    expect(screen.getByText(/Add the token in Midnyte Studio/)).toBeTruthy();
   });
 });
 
