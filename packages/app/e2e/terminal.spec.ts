@@ -869,11 +869,10 @@ test.describe('terminal panel', () => {
     const titles = () =>
       page.locator('[data-session-row]').evaluateAll((list) =>
         list.map((row) => {
+          const headerOf = (el: Element) => el.querySelector(':scope > * > button[aria-controls^="terminal-repo-"]');
           let group: Element | null = row.parentElement;
-          while (group && !group.querySelector(':scope > * > button[aria-controls^="terminal-repo-"]')) {
-            group = group.parentElement;
-          }
-          const header = group?.querySelector(':scope > * > button[aria-controls^="terminal-repo-"]');
+          while (group && !headerOf(group)) group = group.parentElement;
+          const header = group ? headerOf(group) : null;
           const repo = (header?.getAttribute('aria-label') ?? '').replace(/^(Collapse|Expand) /, '');
           const name = row.querySelector('[data-session-name]')?.textContent?.trim() ?? '';
           return `${repo} · ${name}`;
