@@ -861,21 +861,18 @@ test.describe('terminal panel', () => {
     await animationsSettled(page);
 
     /*
-      Sessions sit in one group per folder (#1239), so a row's repo is its
-      group's header, not a label inside the row: read it from the header
-      button that controls the group the row sits in, then the row's own name.
-      A row reorders within its group; the groups reorder by their headers.
+      One entry per row: its folder group's title, then the session's own name. Since #1239 the
+      list groups sessions by folder, so the repo label lives on the group header (an
+      `ExplorerGroup` whose toggle `aria-controls` the body the rows sit in), not on the row.
     */
     const titles = () =>
       page.locator('[data-session-row]').evaluateAll((list) =>
         list.map((row) => {
-          const headerOf = (el: Element) => el.querySelector(':scope > * > button[aria-controls^="terminal-repo-"]');
-          let group: Element | null = row.parentElement;
-          while (group && !headerOf(group)) group = group.parentElement;
-          const header = group ? headerOf(group) : null;
-          const repo = (header?.getAttribute('aria-label') ?? '').replace(/^(Collapse|Expand) /, '');
+          const body = row.closest('[id^="terminal-repo-"]');
+          const toggle = body ? document.querySelector(`[aria-controls="${CSS.escape(body.id)}"]`) : null;
+          const group = (toggle?.getAttribute('aria-label') ?? '').replace(/^(Collapse|Expand) /, '');
           const name = row.querySelector('[data-session-name]')?.textContent?.trim() ?? '';
-          return `${repo} · ${name}`;
+          return `${group} · ${name}`;
         }),
       );
     expect(await titles()).toEqual([
@@ -884,6 +881,10 @@ test.describe('terminal panel', () => {
       'other-repo · Terminal',
     ]);
 
+    /*
+      A row reorders within its folder group (the groups themselves reorder by their headers), so
+      the drag takes the group's first row past its second.
+    */
     const first = (await page.locator('[data-session-row]').first().boundingBox())!;
     const second = (await page.locator('[data-session-row]').nth(1).boundingBox())!;
 
@@ -896,7 +897,7 @@ test.describe('terminal panel', () => {
     await expect(page.locator('[data-session-row]').first()).toHaveClass(/opacity-80/);
     await page.mouse.up();
 
-    expect(await titles()).toEqual([
+    await expect.poll(titles).toEqual([
       'midnite-studio · Claude',
       'midnite-studio · Terminal',
       'other-repo · Terminal',

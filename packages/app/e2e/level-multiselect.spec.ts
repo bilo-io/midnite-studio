@@ -53,24 +53,34 @@ test('marquee-select two coins, drag one, and Save writes both moved', async ({ 
   await page.getByRole('radio', { name: 'Select' }).click();
 
   // The editor fits the map on first measure: zoom = min(2, boxW/mapW, boxH/mapH) * 0.95, centred in the canvas.
-  // The view is kept in canvas-local pixels after that first fit, but the canvas itself moves: selecting two or more
-  // objects opens the align bar above it, which pushes it down. So each drag reads where the canvas is now.
   const box = (await canvas.boundingBox())!;
   const zoom = Math.min(2, box.width / (W * TILE), box.height / (H * TILE)) * 0.95;
-  const fit = { x: (box.width - W * TILE * zoom) / 2, y: (box.height - H * TILE * zoom) / 2 };
-  type Point = { x: number; y: number };
-  const drag = async (from: Point, to: Point) => {
+  // The map's offset inside the canvas element; later resizes keep the view, so it holds for the whole test.
+  const ox = (box.width - W * TILE * zoom) / 2;
+  const oy = (box.height - H * TILE * zoom) / 2;
+  /*
+    The canvas element itself can move after the fit: a selection adds the align row and "Save as prefab…" to the
+    toolbar, which wraps in a narrow editor column and pushes the canvas down. So every point is taken against where the
+    canvas is now, not where it was at the fit.
+  */
+  let origin = { x: box.x, y: box.y };
+  const remeasure = async () => {
     const now = (await canvas.boundingBox())!;
-    const at = (p: Point) => ({ x: now.x + fit.x + p.x * zoom, y: now.y + fit.y + p.y * zoom });
-    await page.mouse.move(at(from).x, at(from).y);
+    origin = { x: now.x, y: now.y };
+  };
+  const at = (mx: number, my: number) => ({ x: origin.x + ox + mx * zoom, y: origin.y + oy + my * zoom });
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(at(to).x, at(to).y, { steps: 6 });
+    await page.mouse.move(to.x, to.y, { steps: 6 });
     await page.mouse.up();
   };
 
-  await drag({ x: 8, y: 8 }, { x: 150, y: 90 }); // encloses both coins, not the spawn
-  await drag({ x: 48, y: 48 }, { x: 176, y: 48 }); // a Select-tool drag on a selected coin moves the group
-  const save = page.getByRole('button', { name: 'Save', exact: true }); // not "Save as prefab…", which a selection also shows
+  await drag(at(8, 8), at(150, 90)); // encloses both coins, not the spawn
+  await expect(page.getByRole('button', { name: 'Delete entity' })).toBeVisible();
+  await remeasure();
+  await drag(at(48, 48), at(176, 48)); // a Select-tool drag on a selected coin moves the group
+  const save = page.getByRole('button', { name: 'Save', exact: true }); // exact: a selection adds "Save as prefab…"
   await expect(save).toBeEnabled();
   await save.click();
 

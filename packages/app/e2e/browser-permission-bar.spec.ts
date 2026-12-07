@@ -1,5 +1,5 @@
 // e2e-capability: getBoundingClientRect, pointer drag, network/CSP interception
-import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
 import { installMockBridge } from '../test-support/mock-bridge';
@@ -22,14 +22,11 @@ import { installMockBridge } from '../test-support/mock-bridge';
  * vitest (`browser-security.test.ts`, `permission-grant-store.test.ts`, `browser-service.test.ts`); a
  * packaged-app camera/microphone pass stays on Phase 117's manual list.
  */
-/**
- * Only the probe runs in the full browser (`channel: 'chromium'`, its new headless mode): the default headless shell
- * has no permission machinery and answers `NotSupportedError` to every call, granted or not. The app stays on the
- * headless shell every other spec uses. On the macOS runners the full browser has no display link
- * (`CVDisplayLinkCreateWithCGDisplay failed`) and rendered the app so slowly that one click on the status bar took
- * 37 s, which ran the test out of time on most CI runs.
- */
-const PROBE_BROWSER = { channel: 'chromium', args: ['--use-fake-device-for-media-stream'] };
+test.use({
+  // `channel: 'chromium'` is the full browser in its new headless mode: the default headless shell has no
+  // permission machinery and answers `NotSupportedError` to every call, granted or not.
+  launchOptions: { channel: 'chromium', args: ['--use-fake-device-for-media-stream'] },
+});
 
 const PROBE_PATH = '/__media-probe';
 
@@ -54,17 +51,12 @@ async function askForMicrophone(probe: Page): Promise<{ ok: true; tracks: number
   });
 }
 
-test('the bar asks first, Allow lets a real getUserMedia through, Block leaves it rejected', async ({ page, baseURL }) => {
+test('the bar asks first, Allow lets a real getUserMedia through, Block leaves it rejected', async ({
+  page,
+  context,
+  baseURL,
+}) => {
   const origin = new URL(baseURL!).origin;
-  const media = await chromium.launch(PROBE_BROWSER);
-  try {
-    await permissionFlow(page, origin, await media.newContext());
-  } finally {
-    await media.close();
-  }
-});
-
-async function permissionFlow(page: Page, origin: string, context: BrowserContext): Promise<void> {
   const probe = await context.newPage();
   await probe.route(`${origin}${PROBE_PATH}`, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>probe</title>' }),
@@ -74,6 +66,12 @@ async function permissionFlow(page: Page, origin: string, context: BrowserContex
   // Nothing granted: the platform refuses the real call, which is the deny-all the bar sits in front of.
   expect(await askForMicrophone(probe)).toEqual({ ok: false, name: 'NotAllowedError' });
 
+  /*
+    The probe opened second, so it is the foreground tab. The full browser's new headless mode throttles a background
+    tab's animation frames, and Playwright's actionability checks wait on those frames: without this the app's first
+    click never sees a stable toggle and times out.
+  */
+  await page.bringToFront();
   await installMockBridge(page, { ...fixtures });
   await page.goto('/');
   await openBrowser(page);
@@ -144,4 +142,4 @@ async function permissionFlow(page: Page, origin: string, context: BrowserContex
   await expect(bar).toHaveCount(0);
   await expect.poll(async () => (await askForMicrophone(probe)).ok).toBe(true);
   expect(await askForMicrophone(probe)).toEqual({ ok: true, tracks: 1 });
-}
+});
