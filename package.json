@@ -22,7 +22,6 @@
       "electron",
       "esbuild",
       "node-pty",
-      "onnxruntime-node",
       "sharp",
       "sherpa-onnx-node"
     ],
