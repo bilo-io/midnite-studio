@@ -49,9 +49,15 @@ describe('AppsPage', () => {
   });
 
   it('opens on the app a fragment names', () => {
+    window.history.replaceState(null, '', '/apps/#git');
+    render(<AppsPage />);
+    expect(activeSlide()?.id).toBe('git');
+  });
+
+  it('opens a retired app’s old fragment on the app that holds it now', () => {
     window.history.replaceState(null, '', '/apps/#vault');
     render(<AppsPage />);
-    expect(activeSlide()?.id).toBe('vault');
+    expect(activeSlide()?.id).toBe('guardian');
   });
 
   it('moves with Next, a thumbnail and the arrow keys, and keeps one thumbnail current', () => {

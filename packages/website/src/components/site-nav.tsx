@@ -1,10 +1,13 @@
 import { Button } from './button';
 import { Container } from './container';
 import { Logo } from './logo';
+import { ModeToggle } from './mode-toggle';
+import { ScrollProgress } from './scroll-progress';
 import { ThemeToggle } from './theme-toggle';
 import { useActiveSection } from '../hooks/use-active-section';
 import { anchorHref, hrefFor, type Route } from '../routes';
-import { NAV_SECTIONS, NAV_SECTION_IDS } from '../sections/registry';
+import { navSectionsFor } from '../sections/registry';
+import { useSiteMode, type SiteMode } from '../site-mode';
 
 export type SiteNavProps = {
   /**
@@ -25,6 +28,13 @@ const PAGE_LINKS: readonly { route: Route; label: string }[] = [{ route: 'apps',
 
 /** No sections to spy on when the nav is not sitting above the landing page. */
 const NO_SECTIONS: readonly string[] = [];
+
+/** Each mode's anchors and their ids, built once so the spy's dependency is stable. */
+const navFor = (mode: SiteMode) => {
+  const sections = navSectionsFor(mode);
+  return { sections, ids: sections.map((section) => section.id) as readonly string[] };
+};
+const NAV_BY_MODE: Record<SiteMode, ReturnType<typeof navFor>> = { apps: navFor('apps'), studio: navFor('studio') };
 
 /**
  * The sticky top bar: the mark, the section anchors, and Get Access.
@@ -59,18 +69,23 @@ const NO_SECTIONS: readonly string[] = [];
  * hero's lane graph keeps moving underneath, which is the point of having it.
  */
 export const SiteNav = ({ offLanding = false, current }: SiteNavProps) => {
-  const active = useActiveSection(offLanding ? NO_SECTIONS : NAV_SECTION_IDS);
+  const mode = useSiteMode();
+  const nav = NAV_BY_MODE[mode];
+  const active = useActiveSection(offLanding ? NO_SECTIONS : nav.ids);
 
   return (
     <header className="sticky top-0 z-50 border-b border-line/70 bg-bg/80 backdrop-blur-md">
       <Container className="flex h-16 items-center justify-between gap-4">
-        <a
-          href={hrefFor('landing')}
-          className="rounded-md transition duration-fast hover:opacity-80"
-          aria-label={offLanding ? 'Back to the Midnyte Apps home page' : 'Midnyte Apps'}
-        >
-          <Logo product="Apps" />
-        </a>
+        <div className="flex items-center gap-3">
+          <a
+            href={hrefFor('landing')}
+            className="rounded-md transition duration-fast hover:opacity-80"
+            aria-label={offLanding ? 'Back to the Midnyte home page' : 'Midnyte'}
+          >
+            <Logo product="" />
+          </a>
+          <ModeToggle offLanding={offLanding} />
+        </div>
 
         <nav aria-label="Sections" className="hidden lg:block">
           <ul className="flex items-center gap-6">
@@ -89,7 +104,7 @@ export const SiteNav = ({ offLanding = false, current }: SiteNavProps) => {
                 </li>
               );
             })}
-            {NAV_SECTIONS.map((section) => {
+            {nav.sections.map((section) => {
               const isActive = section.id === active;
               return (
                 <li key={section.id}>
@@ -114,6 +129,7 @@ export const SiteNav = ({ offLanding = false, current }: SiteNavProps) => {
           </Button>
         </div>
       </Container>
+      {offLanding ? null : <ScrollProgress />}
     </header>
   );
 };

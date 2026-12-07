@@ -1,5 +1,6 @@
 @import './tokens.css';
 @import './apps.css';
+@import './landing.css';
 
 /*
   The brand face: Damion (SIL OFL), the face every midnyte surface wears — the
@@ -832,9 +833,20 @@ html[data-page-hidden='true'] .ws-rainbow-text {
     inherit `items-baseline` like the name does, so both derive their
     position from the same text line rather than from two different boxes.
   */
+  /*
+    **`line-height: 1` is the fourth, and without it the caret still floats.**
+    Baseline alignment lines up the caret's *own* text baseline — the
+    `&nbsp;` inside it — with the name's. That `&nbsp;` sits on the inherited
+    body line-height (~1.5em), whose half-leading pushes its baseline well
+    below the top of a box only `1em` tall, so the box (and the bar painted in
+    it) rode about half a line above the glyphs. At `line-height: 1` the
+    baseline sits where a 1em-tall glyph's would, so the bar runs from the
+    ascender down to just under the baseline, like a text cursor.
+  */
   .ws-agent-caption .ws-caret {
     background-color: var(--ws-agent-color);
     height: 1em;
+    line-height: 1;
     align-self: auto;
   }
 }

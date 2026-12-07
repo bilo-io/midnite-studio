@@ -12,6 +12,11 @@ export type RevealProps = {
 /**
  * Fades its child up as it scrolls into view, once.
  *
+ * **Except on the landing page**, where `styles/landing.css` takes over: there
+ * the block itself stays put, and its pieces (eyebrow, heading, lede) cascade in
+ * one after another each time their section comes on screen, and drop back out
+ * when it leaves, after bilo.dev. The other pages keep the one-shot fade below.
+ *
  * A thin wrapper over `useInView` plus the `.ws-reveal` utilities, so a section
  * does not have to wire an observer to get the site's one entrance. Reduced
  * motion needs no branch here: `tokens.css` zeroes the duration tokens, so the

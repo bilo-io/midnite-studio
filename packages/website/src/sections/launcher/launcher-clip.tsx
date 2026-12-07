@@ -15,15 +15,15 @@ const LABEL =
  * (scroll the grid, open Gamer's details panel, close it, scroll back) whose
  * poster is its own first frame.
  *
- * A dark and a light take, picked by `useResolvedTheme()` for the reason
- * `HeroVideo` gives: the nav's toggle can override the OS, and a `<picture
- * media>` source cannot hear that. `key={theme}` remounts the element on a
+ * A dark and a light take, picked by `useResolvedTheme()` rather than a
+ * `<picture media>` source: the nav's toggle can override the OS, and a media
+ * query cannot hear that. `key={theme}` remounts the element on a
  * toggle, because swapping a `<source>` under a playing `<video>` does
  * nothing until `load()`.
  *
  * Reduced motion gets the still, never the loop; so does a clip that fails to
- * load. `.play()` is called explicitly for the muted-autoplay reason in
- * `hero-video.tsx`. Both clips are recorded from the launcher's renderer on
+ * load. `.play()` is called explicitly, as `hero-backdrop.tsx` does, because
+ * React does not reliably reflect `muted` as an attribute for autoplay. Both clips are recorded from the launcher's renderer on
  * its mock bridge: see `VIDEO.md`.
  */
 export const LauncherClip = ({ className = '' }: { className?: string }) => {

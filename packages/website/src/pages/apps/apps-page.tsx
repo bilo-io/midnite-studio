@@ -16,7 +16,7 @@ import { AppsCarousel } from './apps-carousel';
  * The page owns which app is in view so the glow behind everything
  * (`.ws-apps-glow`) can take that app's colours and cross-fade to the next
  * one's as the carousel moves; the carousel reports the index and does the
- * scrolling. It opens on the app a `#coder` fragment names, else the first.
+ * scrolling. It opens on the app a `#gamer` fragment names, else the first.
  *
  * The version comes from Studio's feed, not the launcher's: every app runs
  * inside Studio today, so Studio's version is the one a visitor would be using.

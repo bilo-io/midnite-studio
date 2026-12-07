@@ -16,9 +16,10 @@ every browser the site targets, so each clip ships as one MP4.
 
 ## `pilot-intro.mp4` + `pilot-intro-poster.jpg`
 
-The framed, click-to-play player beside the hero copy (`sections/hero/pilot-video.tsx`).
-It carries the launch promo **with its audio**, so it needs a visitor's click before
-anything downloads (`preload="none"`, no `autoplay`).
+The hero card's video in **Studio** mode (`sections/hero/hero-reel.tsx`, chosen by the nav's
+Apps / Studio pill). It carries the launch promo **with its audio**, so it needs a visitor's
+click before anything downloads (`preload="none"`, no `autoplay`); that click unmutes it and
+takes it fullscreen.
 
 Source: `~/Dev/midnite/midnite-videos/projects/midnite/marketing/001-golive-promo/output/v10-you-decide.mp4`
 (31 MB, 1080p, 88 s).
@@ -32,9 +33,8 @@ ffmpeg -ss 3 -i "$SRC" -frames:v 1 -vf "scale=1280:-2" -q:v 4 pilot-intro-poster
 
 ## `midnite-apps.mp4` + `midnite-apps-poster.jpg`
 
-The landing page's showreel, straight under the hero (`sections/showreel/showreel.tsx`): the
-Midnite Apps music video, a tour of every app. It has a soundtrack, so it uses the pilot's
-click-to-play player (`PilotVideo` with its own `src` and `poster`).
+The hero card's video in **Apps** mode (`sections/hero/hero-reel.tsx`): the Midnite Apps music
+video, a tour of every app. It has a soundtrack, so it is click-to-play like the pilot.
 
 Source: the latest Remotion render,
 `.midnite/media/video/projects/midnite-apps/output/v5-3d-and-zen-footage-remuxed.mp4` (124 MB, 1080p, 3:02;
@@ -47,15 +47,15 @@ ffmpeg -i "$SRC" -vf "scale=1280:-2" -c:v libx264 -preset slow -crf 26 -pix_fmt 
 ffmpeg -ss 3.5 -i "$SRC" -frames:v 1 -vf "scale=1280:-2" -q:v 4 midnite-apps-poster.jpg
 ```
 
-A new render replaces both files under the same names; the section's copy names no duration, so
+A new render replaces both files under the same names; the hero's copy names no duration, so
 it stays true. Each replacement adds the clip to git history again, so re-encode only for a render
 worth shipping.
 
 ## `hero.mp4` + `hero-poster.jpg`
 
-The muted, looping, autoplaying backdrop below the fold (`sections/hero/hero-video.tsx`),
-the same source with the audio dropped. Its `error` listener stays as the permanent
-degrade path to a still screenshot if the clip is ever unavailable.
+The hero's muted, looping, blurred backdrop in **Studio** mode (`sections/hero/hero-backdrop.tsx`),
+the same source with the audio dropped. A clip that fails to load is dropped and the hero's
+gradient shows instead. (In Apps mode the backdrop is the launcher loop below.)
 
 ```sh
 ffmpeg -i "$SRC" -vf "scale=1280:-2" -c:v libx264 -preset slow -crf 28 -pix_fmt yuv420p \

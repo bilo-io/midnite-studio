@@ -38,7 +38,7 @@ export const FAQ: readonly FaqEntry[] = [
     slug: 'what-is-it',
     question: 'What is Midnyte Apps?',
     answer: [
-      'The launcher for the midnyte suite: one desktop app that lists, installs, updates and opens every midnyte app. Coder for the loop around a repository, Agents for every agent CLI you use, Gamer, Creator, Media, Money and Mind for the rest of the day, and four small utilities (Cleaner, Vault, Capture and Monitor) for the machine underneath.',
+      'The launcher for the midnyte suite: one desktop app that lists, installs, updates and opens every midnyte app. Agents for every agent CLI you use and the loop around a repository, Gamer for building games, Guardian for the machine underneath, and Media, Money, Mind, Browser, Science, Startup, Health and Git for the rest of the day.',
       'Every app is built on the same frame, so the things you reach for constantly come with each of them: a terminal that survives restarts, a docked browser, the companion, recurring agent loops, and the commit graph for any repo you open.',
     ],
   },
@@ -46,7 +46,7 @@ export const FAQ: readonly FaqEntry[] = [
     slug: 'apps-and-studio',
     question: 'How do the apps relate to Midnyte Studio?',
     answer: [
-      'Midnyte Studio is the superset: every app beside every other one, in one window with one rail. Today it is also what the others run inside. Opening Coder from the launcher opens Studio on Coder, so installing the launcher and Studio gives you the whole suite.',
+      'Midnyte Studio is the superset: every app beside every other one, in one window with one rail. Today it is also what the others run inside. Opening Gamer from the launcher opens Studio on Gamer, so installing the launcher and Studio gives you the whole suite.',
       'As each app ships as its own bundle, the launcher installs that one instead, and nothing about its tile changes for you. Studio stays, for anyone who would rather have all of it at once.',
     ],
   },
