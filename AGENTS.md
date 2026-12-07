@@ -56,8 +56,18 @@ damage is invisible until they switch back to a dirty tree on a branch they did 
 - **A fresh worktree needs its own install**: `export GITHUB_PACKAGES_TOKEN=$(gh auth token)`
   then `pnpm install --frozen-lockfile`. The pnpm store is shared, so this is seconds, not
   minutes.
-- **Clean up when done**: `git worktree remove <path>` (add `--force` if the tree is dirty),
-  then `git worktree prune`. Check `git worktree list` for strays from dead sessions.
+- **Clean up on merge — automatically, without asking.** In the same turn a PR merges, remove the
+  worktree that held its branch (and any throwaway checkout made for it) and delete the local branch:
+  `scripts/skills/worktree-lifecycle.sh remove <slug> --delete-branch` (add `--force` when only
+  SCRATCHPAD.md or build output is left), or `git worktree remove --force <path>`, `git worktree
+  prune`, `git branch -D <branch>`. The user has authorized this standing; never ask. The merge
+  report names what was removed and **how much disk it freed** (the script prints `freed N MB`;
+  otherwise `du -sh` before removing). A squash-merged branch looks unmerged to `git branch -d` and
+  `git log main..<branch>` — the merged PR is the proof. Keep a worktree only if it holds work the
+  merge would lose (uncommitted changes besides SCRATCHPAD.md, or unpushed commits that are not in
+  the PR), its PR is still open, or another live session is using it — and say which and why.
+  `worktree-lifecycle.sh sweep --apply` clears every landed worktree at once and totals the space
+  freed; check `git worktree list` for strays from dead sessions.
 - **A worktree keeps a `SCRATCHPAD.md` at its root while the work is in flight — untracked, never
   committed, and never in the primary checkout.** A session dies more often than anyone plans for:
   the terminal closes, context runs out, a swarm subagent is killed. What is lost is never the code
