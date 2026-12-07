@@ -12,7 +12,7 @@ import type { Logger } from './logger';
 /**
  * Everything the games feature's main half needs from the app that composes it (Phase 113 Theme S) — the
  * Electron pieces behind narrow ports, the app's repo registry, and where the template and the vendored
- * engines live. Nothing here is imported from `electron`: Studio's desktop and Gamer's main each hand in
+ * engines live. Nothing here is imported from `electron`: Studio's desktop and GameDev's main each hand in
  * their own, so the whole half runs under bare vitest.
  */
 export type GamesRuntimeDeps<V extends GameView = GameView> = {
@@ -37,7 +37,7 @@ export type GamesRuntimeDeps<V extends GameView = GameView> = {
   registerRepo: (path: string) => Promise<GitOpResult>;
   /** Paths of every repo the app has registered. */
   listRepoPaths: () => Promise<string[]>;
-  /** Take a repo out of the app's list without touching the disk — Studio's repos panel remove, Gamer's opened-games store (Phase 149 Theme I). */
+  /** Take a repo out of the app's list without touching the disk — Studio's repos panel remove, GameDev's opened-games store (Phase 149 Theme I). */
   forgetRepo?: (path: string) => Promise<GitOpResult>;
   /** Show a path in the OS file manager (`shell.showItemInFolder`). */
   revealPath?: (path: string) => void;
@@ -63,7 +63,7 @@ export type GamesRuntime<V extends GameView = GameView> = {
   stopAll(): void;
 };
 
-/** The one wiring of the games' services, shared by Studio's desktop and Gamer — what `main/index.ts` did inline. */
+/** The one wiring of the games' services, shared by Studio's desktop and GameDev — what `main/index.ts` did inline. */
 export function createGamesRuntime<V extends GameView = GameView>(deps: GamesRuntimeDeps<V>): GamesRuntime<V> {
   const runner = createGameRunner<V>({ getWindow: deps.getWindow, electron: deps.electron, log: deps.log, send: deps.send });
   const popout = deps.openPopoutWindow

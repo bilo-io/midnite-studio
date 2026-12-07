@@ -30,9 +30,9 @@ import { assetHref } from '../routes';
 export type SiteAppFeature = { label: string; blurb: string };
 
 export type SiteApp = {
-  /** The app's id, and the URL fragment on the Apps page (`/apps/#gamer`). */
+  /** The app's id, and the URL fragment on the Apps page (`/apps/#gamedev`). */
   id: string;
-  /** The second half of the wordmark: Midnyte **Gamer**. */
+  /** The second half of the wordmark: Midnyte **GameDev**. */
   name: string;
   /** The app's accent, as the launcher draws it. */
   accent: string;
@@ -112,8 +112,8 @@ export const SITE_APPS: readonly SiteApp[] = [
     ],
   },
   {
-    id: 'gamer',
-    name: 'Gamer',
+    id: 'gamedev',
+    name: 'GameDev',
     accent: '#10b981',
     spectrum: ['#064e3b', '#128a62', '#54c8a1', '#a3e635'],
     tagline: 'Maps, terrains, models, sprites and games',

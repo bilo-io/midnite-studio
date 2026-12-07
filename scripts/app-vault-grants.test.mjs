@@ -98,8 +98,8 @@ describe('every app main reads the vault through the runtime host, behind its gr
 
   it('reaches it as a guest in every app that reads a key', () => {
     const guests = appMainFiles('connectRuntimeVault');
-    for (const app of ['agents', 'coder', 'gamer', 'media', 'money', 'vault']) {
-      // Vault's guest connection lives in its module since Phase 124 Theme D; Coder's does too. Creator has no connection of its own: the hosts that mount it (agents, media, gamer) hold it.
+    for (const app of ['agents', 'coder', 'gamedev', 'media', 'money', 'vault']) {
+      // Vault's guest connection lives in its module since Phase 124 Theme D; Coder's does too. Creator has no connection of its own: the hosts that mount it (agents, media, gamedev) hold it.
       expect(guests.some((f) => f.startsWith(`apps/${app}/main/`) || f.startsWith(`packages/modules/${app}/main/`))).toBe(true);
     }
   });

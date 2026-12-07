@@ -176,8 +176,8 @@ describe('runtime vault — two apps, one store', () => {
   it('answers a denied read as absent rather than throwing', async () => {
     const service = createVaultService({ directory: dir, cipher, authorize: (a) => a.appId === 'studio' });
     await service.forApp('studio').set('secrets', 'k', 'v');
-    expect(await service.forApp('gamer').has('secrets', 'k')).toBe(false);
-    expect(await service.forApp('gamer').get('secrets', 'k')).toBeNull();
+    expect(await service.forApp('gamedev').has('secrets', 'k')).toBe(false);
+    expect(await service.forApp('gamedev').get('secrets', 'k')).toBeNull();
   });
 });
 

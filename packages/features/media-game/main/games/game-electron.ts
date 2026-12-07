@@ -1,6 +1,6 @@
 /**
  * The slice of Electron a running game touches (Phase 113 Theme S), declared structurally so the game
- * runner lives in a package that may not import `electron`. Studio's desktop and Gamer's main each hand
+ * runner lives in a package that may not import `electron`. Studio's desktop and GameDev's main each hand
  * the runner the real `WebContentsView` and `session` (cast once, at the composer); a test hands it fakes.
  *
  * Methods are declared with method syntax on purpose: it makes their parameters bivariant, which is

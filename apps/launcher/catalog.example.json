@@ -23,14 +23,14 @@
       "notesUrl": "https://github.com/bilo-io/midnite-apps/releases/tag/midnite-agents/v0.1.0"
     },
     {
-      "id": "gamer",
+      "id": "gamedev",
       "version": "0.1.0",
-      "bundleUrl": "https://github.com/bilo-io/midnite-apps/releases/download/midnite-gamer/v0.1.0/midnite-gamer-0.1.0-arm64.zip",
+      "bundleUrl": "https://github.com/bilo-io/midnite-apps/releases/download/midnite-gamedev/v0.1.0/midnite-gamedev-0.1.0-arm64.zip",
       "size": 61865984,
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "minimumRuntimeVersion": "0.1.0",
       "releasedAt": "2026-10-14T09:00:00Z",
-      "notesUrl": "https://github.com/bilo-io/midnite-apps/releases/tag/midnite-gamer/v0.1.0"
+      "notesUrl": "https://github.com/bilo-io/midnite-apps/releases/tag/midnite-gamedev/v0.1.0"
     },
     {
       "id": "media",

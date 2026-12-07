@@ -12,7 +12,7 @@ import { CHANNELS, defineFeatureManifest, EVENT_CHANNELS } from '@midnite/studio
  * renders it as its Tools tab. Which sections show, and which tools are listed,
  * follows the apps the host says are installed
  * (`shared/src/mcp-tool-owners.ts`), so Agents lists the frame's tools and its
- * own, never Gamer's.
+ * own, never GameDev's.
  *
  * **The server itself is not here.** It reaches into the repository registry,
  * git and the media services, so it stays Studio's (`packages/desktop/src/main/mcp/`)

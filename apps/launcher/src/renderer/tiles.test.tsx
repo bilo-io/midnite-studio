@@ -30,8 +30,8 @@ afterEach(() => {
 describe('tile states come from installed bundles', () => {
   it('shows Installed, Update and Not installed per app, with Studio-hosted apps following Studio', async () => {
     mount();
-    await waitFor(() => expect(within(tile('Gamer')).getByText('Installed')).toBeDefined());
-    expect(within(tile('Gamer')).getByLabelText('Open Midnyte Gamer')).toBeDefined();
+    await waitFor(() => expect(within(tile('GameDev')).getByText('Installed')).toBeDefined());
+    expect(within(tile('GameDev')).getByLabelText('Open Midnyte GameDev')).toBeDefined();
     expect(within(tile('Mind')).getByText('Update available')).toBeDefined();
     expect(within(tile('Guardian')).getByText('Available to install')).toBeDefined();
     expect(within(tile('Guardian')).getByLabelText('Install Midnyte Guardian')).toBeDefined();
@@ -49,19 +49,19 @@ describe('tile states come from installed bundles', () => {
 
   it('asks before trashing one app, names only it, and removes only that bundle', async () => {
     const { uninstall, studioUninstall } = mount();
-    await waitFor(() => expect(within(tile('Gamer')).getByText('Installed')).toBeDefined());
-    fireEvent.click(within(tile('Gamer')).getByLabelText('More for Midnyte Gamer'));
-    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Move Midnyte Gamer to Trash…' }));
+    await waitFor(() => expect(within(tile('GameDev')).getByText('Installed')).toBeDefined());
+    fireEvent.click(within(tile('GameDev')).getByLabelText('More for Midnyte GameDev'));
+    fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Move Midnyte GameDev to Trash…' }));
     const dialog = screen.getByRole('alertdialog');
-    expect(within(dialog).getByText('Move Midnyte Gamer to the Trash?')).toBeDefined();
-    expect(within(dialog).getByText(/Only Midnyte Gamer is removed/)).toBeDefined();
+    expect(within(dialog).getByText('Move Midnyte GameDev to the Trash?')).toBeDefined();
+    expect(within(dialog).getByText(/Only Midnyte GameDev is removed/)).toBeDefined();
     expect(uninstall).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Trash' }));
     });
-    expect(uninstall).toHaveBeenCalledWith('gamer');
+    expect(uninstall).toHaveBeenCalledWith('gamedev');
     expect(studioUninstall).not.toHaveBeenCalled();
-    await waitFor(() => expect(within(tile('Gamer')).getByText('Available to install')).toBeDefined());
+    await waitFor(() => expect(within(tile('GameDev')).getByText('Available to install')).toBeDefined());
     expect(within(tile('Mind')).getByText('Update available')).toBeDefined();
   });
 

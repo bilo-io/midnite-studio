@@ -7,7 +7,7 @@ import type { IconComponent } from '../chrome/types';
  * The media tab registry's contract (Phase 113 Theme Q).
  *
  * Media is one placement folder split across three apps (Creator, Media,
- * Gamer), so its tabs are separate feature packages that may not import one
+ * GameDev), so its tabs are separate feature packages that may not import one
  * another — nor the shell (`media-core`) that renders them. What they share is
  * this type: each tab feature exports one descriptor, the composing app lists
  * the descriptors it wants in strip order, and media-core's `MediaShell`

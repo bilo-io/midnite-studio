@@ -57,7 +57,7 @@ export const MIDNITE_APP_IDS = [
   'studio',
   'agents',
   'media',
-  'gamer',
+  'gamedev',
   'vanguard',
   'mind',
   'money',

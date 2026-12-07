@@ -5665,7 +5665,7 @@ export function buildMockBridge(data: MockFixtures) {
                 { version: req.version, date: '2026-10-12', body: '### Added\n\n- A version pill in the rail.' },
                 { version: '1.2.2', date: '2026-09-28', body: '### Fixed\n\n- The rail hairline.' },
                 { version: '1.2.1', date: '2026-09-10', body: '### Added\n\n- Media Maps.' },
-                { version: '1.2.0', date: '2026-08-30', body: '### Added\n\n- Gamer showreels.' },
+                { version: '1.2.0', date: '2026-08-30', body: '### Added\n\n- GameDev showreels.' },
               ].slice(0, req.latest),
             }
           : {}),

@@ -26,7 +26,7 @@ export function useSketchfabStatus() {
   });
 }
 
-/** Whether this window can store a token (Studio can; Midnite Gamer keeps keys in Vault only). */
+/** Whether this window can store a token (Studio can; Midnite GameDev keeps keys in Vault only). */
 export const canSetSketchfabToken = (): boolean => Boolean(bridge()?.secrets);
 
 /** Stores (or, with `''`, clears) the token in main's vault. The value never comes back. */

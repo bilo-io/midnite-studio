@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMcpToolListing } from './installed-apps';
 import { installedAppsFromLauncherFile, launcherInstalledFile, readInstalledApps } from './launcher-installed';
 
-/** The Model feature's manifest claims `model_list` for Gamer (Phase 113 Theme S); a stub says the same here. */
-const manifests = [{ owner: 'gamer', mcpTools: ['model_list'] }] as const;
+/** The Model feature's manifest claims `model_list` for GameDev (Phase 113 Theme S); a stub says the same here. */
+const manifests = [{ owner: 'gamedev', mcpTools: ['model_list'] }] as const;
 /** Startup serves its `startup_*` tools from its own socket (Phase 153 Theme C), so Studio's list leaves them out. */
 const STUDIO_TOOL_IDS = MCP_TOOL_IDS.filter((id) => !id.startsWith('startup_'));
 
@@ -47,13 +47,13 @@ describe('readInstalledApps', () => {
   });
 
   it('keeps known ids and drops ones this suite does not know', () => {
-    expect(readInstalledApps(writeState(['cleaner', 'mystery', 'gamer']))).toEqual(['cleaner', 'gamer']);
+    expect(readInstalledApps(writeState(['cleaner', 'mystery', 'gamedev']))).toEqual(['cleaner', 'gamedev']);
   });
 });
 
 describe('installedAppsFromLauncherFile', () => {
   it('a recorded bundle has its tools listed; an unrecorded one does not', () => {
-    const file = writeState(['gamer']);
+    const file = writeState(['gamedev']);
     const listing = createMcpToolListing({ installed: installedAppsFromLauncherFile({ file, provided: [] }), manifests });
     expect(listing.isListed('model_list')).toBe(true);
     expect(listing.isListed('forge.pulls')).toBe(false);
@@ -61,7 +61,7 @@ describe('installedAppsFromLauncherFile', () => {
   });
 
   it('an uninstall filters the tools on the next list, no restart', () => {
-    const file = writeState(['gamer']);
+    const file = writeState(['gamedev']);
     const listing = createMcpToolListing({ installed: installedAppsFromLauncherFile({ file, provided: [] }), manifests });
     expect(listing.isListed('model_list')).toBe(true);
     writeState(['agents']);

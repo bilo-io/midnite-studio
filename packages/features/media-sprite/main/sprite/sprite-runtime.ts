@@ -18,7 +18,7 @@ import { createTilesetRunner, tilesetPreflight } from './tileset';
  * as plain functions, and the three things Sprites asks of other features arrive as the structural ports
  * in `ports.ts`: the Images service's `generateImage`, the Model engines' `visionCall`/`llmCall`, and the
  * Terrain feature's `bakeSplat`. Nothing here imports `electron` or another feature, so the whole half runs
- * under bare vitest — and Studio's desktop and Gamer's main each wire their own.
+ * under bare vitest — and Studio's desktop and GameDev's main each wire their own.
  */
 export type SpriteRuntimeDeps = Pick<
   SpriteServiceDeps,

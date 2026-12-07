@@ -99,7 +99,7 @@ describe('retired ids', () => {
     expect(tileIdFor('coder')).toBe('agents');
     expect(tileIdFor('vault')).toBe('vanguard');
     expect(tileIdFor('capture')).toBe('mind');
-    expect(tileIdFor('gamer')).toBe('gamer');
+    expect(tileIdFor('gamedev')).toBe('gamedev');
     expect(tileIdFor('toString')).toBeNull();
     expect(tileIdFor('nope')).toBeNull();
   });

@@ -54,24 +54,24 @@ describe('media-sprite MCP ownership', () => {
     (id) => id.startsWith('sprite_') || id === 'tileset_generate' || id === 'background_generate' || ['map_generate', 'map_get', 'map_patch'].includes(id),
   );
 
-  it('declares exactly the sprite tools, owned by Gamer', () => {
+  it('declares exactly the sprite tools, owned by GameDev', () => {
     expect([...mediaSpriteManifest.mcpTools].sort()).toEqual([...tools].sort());
-    for (const id of tools) expect(mcpToolOwner(id, [mediaSpriteManifest])).toBe('gamer');
+    for (const id of tools) expect(mcpToolOwner(id, [mediaSpriteManifest])).toBe('gamedev');
   });
 
-  it('Studio lists every tool, a Gamer-only install lists the sprite ones, a Creator-only one none', () => {
+  it('Studio lists every tool, a GameDev-only install lists the sprite ones, a Creator-only one none', () => {
     const manifests = [mediaSpriteManifest];
     // Suite-served tools (Startup's `startup_*`, #1343) are listed by their suite, not Studio.
     expect(listMcpToolIds(ALL_APPS_INSTALLED, manifests)).toEqual(MCP_TOOL_IDS.filter((id) => !id.startsWith('startup_')));
-    expect(listMcpToolIds(installedSet(['gamer']), manifests)).toEqual(expect.arrayContaining(tools));
+    expect(listMcpToolIds(installedSet(['gamedev']), manifests)).toEqual(expect.arrayContaining(tools));
     expect(listMcpToolIds(installedSet(['creator']), manifests).some((id) => tools.includes(id))).toBe(false);
   });
 });
 
 /** The template's contract: manifest, placement and the main half agree. */
 describe('media-sprite manifest', () => {
-  it('belongs to the media folder, composed by Gamer (and Studio)', () => {
-    expect(FEATURE_PACKAGE_SPLITS['media-sprite']).toEqual({ folder: mediaSpriteManifest.feature, placement: 'gamer' });
+  it('belongs to the media folder, composed by GameDev (and Studio)', () => {
+    expect(FEATURE_PACKAGE_SPLITS['media-sprite']).toEqual({ folder: mediaSpriteManifest.feature, placement: 'gamedev' });
     expect(placementOwners(FEATURE_PLACEMENT[mediaSpriteManifest.feature])).toContain(mediaSpriteManifest.owner);
   });
 

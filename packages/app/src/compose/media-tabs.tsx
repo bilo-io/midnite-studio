@@ -14,7 +14,7 @@ import type { MediaTabDescriptor } from '@midnite/studio-frame';
 /**
  * Studio's media tab registry (Phase 113 Themes Q, S and R) — every tab, in the strip order `MEDIA_TABS` has
  * always had, each from its feature package: Docs, Images, Video and Audio (Creator's), Maps, Terrain,
- * Sprites, Models, Animations and Games (Gamer's), and Library (Midnite Media's — appended last, so no other tab moves).
+ * Sprites, Models, Animations and Games (GameDev's), and Library (Midnite Media's — appended last, so no other tab moves).
  * Imported only by the lazily loaded Media view, so the tabs stay out of the entry chunk as they always were.
  */
 const FEATURE_TABS: Record<MediaTab, MediaTabDescriptor> = {

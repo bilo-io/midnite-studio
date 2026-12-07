@@ -14,7 +14,7 @@ const status = (ids: string[]): AppsStatus => ({
 describe('replacedBundles', () => {
   it('is empty with no status or no retired bundle installed', () => {
     expect(replacedBundles('agents', null)).toEqual([]);
-    expect(replacedBundles('agents', status(['gamer', 'mind']))).toEqual([]);
+    expect(replacedBundles('agents', status(['gamedev', 'mind']))).toEqual([]);
   });
 
   it('lists the retired bundles of one host, and no other host', () => {

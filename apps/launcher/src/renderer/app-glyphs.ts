@@ -37,7 +37,7 @@ import type { AppId } from '../common/catalog';
  */
 export const APP_GLYPHS: Record<AppId, IconType> = {
   agents: PiRobotFill,
-  gamer: PiGameControllerFill,
+  gamedev: PiGameControllerFill,
   media: PiMonitorPlayFill,
   money: PiChartLineUpFill,
   mind: PiBrainFill,
@@ -60,7 +60,7 @@ export const MODULE_GLYPHS: Record<ModuleId, IconType> = {
   coder: LuCode,
   creator: PiPaletteFill,
   media: PiMonitorPlayFill,
-  gamer: PiGameControllerFill,
+  gamedev: PiGameControllerFill,
   vanguard: PiShieldCheckFill,
   vault: PiVaultFill,
   cleaner: PiSparkleFill,

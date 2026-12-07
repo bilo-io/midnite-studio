@@ -29,7 +29,7 @@ const APP_PATTERNS: Record<AppId, RegExp> = {
   // Studio is the parent suite/shell hosting all apps, so it covers everything.
   studio: /.*/,
   agents: /\b(agents?|coder|patrol|loops?|prompt injection|cli policy|agentic)\b/i,
-  gamer: /\b(gamer|games?|gameplay|physics|terrain|procedural)\b/i,
+  gamedev: /\b(gamedev|games?|gameplay|physics|terrain|procedural)\b/i,
   media: /\b(media|creator|video|audio|sprite|remotion|visualizer|explainer|voiceover|music)\b/i,
   money: /\b(money|accountant|crypto|finance|wallet|portfolio)\b/i,
   mind: /\b(mind|capture|knowledge graph|circlepack|companion)\b/i,

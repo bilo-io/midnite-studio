@@ -21,7 +21,7 @@ import { engines } from './media-model-handlers';
  * (Phase 113 Theme S). The feature owns the service, the five frame sources, the export and the eleven
  * channels; this is Studio's Electron-bound half of them — `nativeImage`, the Trash, the focused window
  * that renders from 3D, and the three seams Sprites asks of other features: the Images service, the Model
- * engines and Terrain's splat bake. Gamer wires its own.
+ * engines and Terrain's splat bake. GameDev wires its own.
  */
 
 /** The focused main window, else the first one: the window whose `SpriteRenderHost` renders. */

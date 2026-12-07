@@ -33,24 +33,24 @@ const services = (over: Partial<MediaGameMainServices> = {}): MediaGameMainServi
 describe('media-game MCP ownership', () => {
   const tools = MCP_TOOL_IDS.filter((id) => id.startsWith('game_'));
 
-  it('declares exactly the game_* tools, owned by Gamer', () => {
+  it('declares exactly the game_* tools, owned by GameDev', () => {
     expect([...mediaGameManifest.mcpTools].sort()).toEqual([...tools].sort());
-    for (const id of tools) expect(mcpToolOwner(id, [mediaGameManifest])).toBe('gamer');
+    for (const id of tools) expect(mcpToolOwner(id, [mediaGameManifest])).toBe('gamedev');
   });
 
-  it('Studio lists every tool, a Gamer-only install lists the game ones, a Creator-only one none', () => {
+  it('Studio lists every tool, a GameDev-only install lists the game ones, a Creator-only one none', () => {
     const manifests = [mediaGameManifest];
     // Suite-served tools (Startup's `startup_*`, #1343) are listed by their suite, not Studio.
     expect(listMcpToolIds(ALL_APPS_INSTALLED, manifests)).toEqual(MCP_TOOL_IDS.filter((id) => !id.startsWith('startup_')));
-    expect(listMcpToolIds(installedSet(['gamer']), manifests)).toEqual(expect.arrayContaining(tools));
+    expect(listMcpToolIds(installedSet(['gamedev']), manifests)).toEqual(expect.arrayContaining(tools));
     expect(listMcpToolIds(installedSet(['creator']), manifests).some((id) => tools.includes(id))).toBe(false);
   });
 });
 
 /** The template's contract: manifest, placement and the main half agree. */
 describe('media-game manifest', () => {
-  it('belongs to the media folder, composed by Gamer (and Studio)', () => {
-    expect(FEATURE_PACKAGE_SPLITS['media-game']).toEqual({ folder: mediaGameManifest.feature, placement: 'gamer' });
+  it('belongs to the media folder, composed by GameDev (and Studio)', () => {
+    expect(FEATURE_PACKAGE_SPLITS['media-game']).toEqual({ folder: mediaGameManifest.feature, placement: 'gamedev' });
     expect(placementOwners(FEATURE_PLACEMENT[mediaGameManifest.feature])).toContain(mediaGameManifest.owner);
   });
 

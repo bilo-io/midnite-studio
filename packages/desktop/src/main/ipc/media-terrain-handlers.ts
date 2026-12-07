@@ -23,7 +23,7 @@ import { mediaStore, notifyMediaChanged } from './media-handlers';
  * `media-terrain` feature (Phase 113 Theme S). The build runs in `terrain-worker`, a utility process, so a
  * 4097² terrain never blocks a frame. The feature owns the service and the nine channels; this is Studio's
  * Electron-bound half of them — the Trash, `nativeImage`, the worker fork, the Images hand-off for a
- * prompted heightmap and the media store — which Gamer wires its own way.
+ * prompted heightmap and the media store — which GameDev wires its own way.
  */
 const runtime = createTerrainRuntime({
   rootFor: (repoId) => mediaStore.rootFor({ repoId, tab: 'terrain' }),

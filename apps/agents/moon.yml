@@ -20,7 +20,7 @@ dependsOn:
   - 'feature-workflows'
   - 'feature-mcp-tools'
   # Their manifests only: Audio owns the `music_*` tools (Creator's) and Game, Map, Model, Sprite and Terrain
-  # the Gamer ones, which the Tools view needs to know belong to apps that are not installed here.
+  # the GameDev ones, which the Tools view needs to know belong to apps that are not installed here.
   - 'feature-media-audio'
   - 'feature-media-game'
   - 'feature-media-map'

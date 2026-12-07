@@ -1,4 +1,4 @@
-// vitest/jsdom: what an app with an empty host (Gamer today) gets — plain chrome, no agents, no Timeline.
+// vitest/jsdom: what an app with an empty host (GameDev today) gets — plain chrome, no agents, no Timeline.
 import type { GameSummary } from '@midnite/studio-shared';
 import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

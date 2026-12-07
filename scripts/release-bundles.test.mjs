@@ -51,7 +51,7 @@ describe('retired apps (Phase 124 Theme H)', () => {
     expect(bundleMatrix(apps, has).include.map((e) => e.app)).not.toContain(id);
   });
   it('the hosts that absorbed them still ship', () => {
-    for (const host of ['agents', 'media', 'gamer', 'vanguard', 'mind']) expect(apps).toContain(host);
+    for (const host of ['agents', 'media', 'gamedev', 'vanguard', 'mind']) expect(apps).toContain(host);
   });
 });
 
@@ -115,12 +115,12 @@ describe('apps/startup (Phase 130 Theme A)', () => {
   });
 });
 
-describe('apps/gamer (Theme S)', () => {
+describe('apps/gamedev (Theme S)', () => {
   const has = (dir) => existsSync(path.join(repoRoot, dir, 'moon.yml'));
   const apps = allApps(readdirSync(path.join(repoRoot, 'apps')), has);
-  it('is in the --all matrix, as app-gamer, with the icon a release needs to pack it', () => {
-    expect(bundleMatrix(apps, has).include).toContainEqual({ app: 'gamer', project: 'app-gamer', dir: 'apps/gamer' });
-    const icns = readFileSync(path.join(repoRoot, 'apps/gamer/resources/icon.icns'));
+  it('is in the --all matrix, as app-gamedev, with the icon a release needs to pack it', () => {
+    expect(bundleMatrix(apps, has).include).toContainEqual({ app: 'gamedev', project: 'app-gamedev', dir: 'apps/gamedev' });
+    const icns = readFileSync(path.join(repoRoot, 'apps/gamedev/resources/icon.icns'));
     expect(icns.subarray(0, 4).toString('ascii')).toBe('icns');
   });
 });

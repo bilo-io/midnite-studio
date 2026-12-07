@@ -119,7 +119,7 @@ export function studioHosts(app: Pick<LauncherApp, 'studioHostable'>): boolean {
 export const APP_IDS = [
   'studio',
   'agents',
-  'gamer',
+  'gamedev',
   'vanguard',
   'media',
   'money',
@@ -201,7 +201,7 @@ export const FRAME_PARTS: readonly { label: string; blurb: string }[] = [
 
 /**
  * The modules, each defined once: a host lists the ones it mounts, so Creator is the same entry in
- * Agents, Media and Gamer. The absorbed apps (Coder ... Simulator) carry their old tagline and
+ * Agents, Media and GameDev. The absorbed apps (Coder ... Simulator) carry their old tagline and
  * vision here; a host's own module leaves `vision` to the app. Matches `APP_MODULES` in
  * `shared/src/modules.ts` (a test holds the two together).
  */
@@ -260,9 +260,9 @@ const MODULES = {
       { id: 'photos', label: 'Photos', blurb: 'Albums from your folders', target: view('media', 'library') },
     ],
   },
-  gamer: {
-    id: 'gamer',
-    name: 'Gamer',
+  gamedev: {
+    id: 'gamedev',
+    name: 'GameDev',
     tagline: 'Maps, terrains, models, sprites and games',
     home: view('media', 'game'),
     features: [
@@ -479,8 +479,8 @@ const RAW_APPS: readonly RawApp[] = [
     runsIn: 'studio',
   },
   {
-    id: 'gamer',
-    name: 'Gamer',
+    id: 'gamedev',
+    name: 'GameDev',
     section: 'suite',
     accent: '#10b981',
     tagline: 'Maps, terrains, models, sprites and games',
@@ -488,7 +488,7 @@ const RAW_APPS: readonly RawApp[] = [
     vision:
       'Make a game from real ground up: frame a place on a map, turn it into terrain, build the models and sprites that live on it, and play-test the result — with agents doing the heavy lifting through the midnite MCP tools.',
     home: view('media', 'game'),
-    modules: [MODULES.gamer, MODULES.creator],
+    modules: [MODULES.gamedev, MODULES.creator],
     runsIn: 'studio',
   },
   {

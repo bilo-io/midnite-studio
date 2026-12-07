@@ -9,7 +9,7 @@ import { z } from 'zod';
 export const SUITE_APP_IDS = [
   'studio',
   'agents',
-  'gamer',
+  'gamedev',
   'media',
   'money',
   'mind',

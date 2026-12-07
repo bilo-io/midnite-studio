@@ -15,7 +15,7 @@ import { bridge } from '@midnite/studio-frame';
  * which the Timeline shows; this is the conversation around them.
  *
  * The feature's since Phase 113 Theme S slice 3, so Studio's iterate panel and
- * Gamer's read one store; each app draws its own panel over it.
+ * GameDev's read one store; each app draws its own panel over it.
  */
 export type GameThreadEntry =
   | { id: string; kind: 'user'; text: string }

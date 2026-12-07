@@ -12,7 +12,7 @@ import { modelSpriteSeams } from '@midnite/studio-feature-media-model/renderer';
  * The composer is the ai-thread box with its provider/model picker. "Render from 3D" reads the Models
  * library for rigged assets, a map's layout is written by the engine the Models tab is set to, and the
  * three.js render job builds the scene with the Model tab's own rig and geometry code: those three come
- * from the Model feature's `modelSpriteSeams`, one spread that Gamer uses too.
+ * from the Model feature's `modelSpriteSeams`, one spread that GameDev uses too.
  *
  * Installed by Studio's Media view (`features/media/media-view.tsx`). The app root loads the same render job
  * through `loadSpriteRenderJob` (`./media-sprite/load-render-job`) for `useSpriteRenderHost`, because that

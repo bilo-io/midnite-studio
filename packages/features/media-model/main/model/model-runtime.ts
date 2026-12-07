@@ -14,9 +14,9 @@ type Scope = { repoId: string; tab: 'model'; project: string };
  * Trash and the window's change events as callbacks, and the three things Models asks of the rest of the app as
  * seams: the Ollama client (`ollama`), a headless agent CLI (`runAgent`) and the iterative (MCP) harness
  * (`iterative`), plus the SF3D engine (`sf3d`). Nothing here imports `electron` or another feature, so the
- * whole half runs under bare vitest — and Studio's desktop and Gamer's main each wire their own.
+ * whole half runs under bare vitest — and Studio's desktop and GameDev's main each wire their own.
  *
- * `runAgent`, `iterative` and `sf3d` are optional: an app without agents (Gamer today) leaves them out and the
+ * `runAgent`, `iterative` and `sf3d` are optional: an app without agents (GameDev today) leaves them out and the
  * feature answers an agent or SF3D engine request with a plain "not available" instead of guessing.
  */
 export type ModelRuntimeDeps = Pick<ModelLibraryDeps, 'rootFor' | 'createGroup' | 'trash' | 'author'> & {

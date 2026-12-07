@@ -319,7 +319,7 @@ importers:
         specifier: ^4.0.0
         version: 4.1.12(@types/node@22.20.1)(jsdom@25.0.1)(vite@6.4.4(@types/node@22.20.1)(jiti@1.21.7)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.12))
 
-  apps/gamer:
+  apps/gamedev:
     dependencies:
       '@bilo-io/shell':
         specifier: 0.2.0
@@ -375,9 +375,9 @@ importers:
       '@midnite/studio-module-creator':
         specifier: workspace:*
         version: link:../../packages/modules/creator
-      '@midnite/studio-module-gamer':
+      '@midnite/studio-module-gamedev':
         specifier: workspace:*
-        version: link:../../packages/modules/gamer
+        version: link:../../packages/modules/gamedev
       '@midnite/studio-runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
@@ -5151,7 +5151,7 @@ importers:
         specifier: ^4.0.0
         version: 4.1.12(@types/node@22.20.1)(jsdom@25.0.1)(vite@6.4.4(@types/node@22.20.1)(jiti@1.21.7)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.12))
 
-  packages/modules/gamer:
+  packages/modules/gamedev:
     dependencies:
       '@bilo-io/ui':
         specifier: 0.2.0

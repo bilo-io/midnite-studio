@@ -10,7 +10,7 @@ import type { PlacementAppId } from './domain/placement';
 export const SUITE_APP_DISPLAY_NAMES = {
   agents: 'Midnite Agents',
   browser: 'Midnite Browser',
-  gamer: 'Midnite Gamer',
+  gamedev: 'Midnite GameDev',
   health: 'Midnite Health',
   media: 'Midnite Media',
   mind: 'Midnite Mind',

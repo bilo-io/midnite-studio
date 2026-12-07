@@ -38,9 +38,9 @@ describe('studioUrlFor for Midnite Git (Phase 119 F)', () => {
 describe('studioUrlFor', () => {
   it('maps page, view(+tab) and bare app to midnite-studio links', () => {
     expect(studioUrlFor({ app: 'vanguard', module: 'vault', page: 'accounts' })).toBe('midnite-studio://view?id=settings&page=accounts');
-    expect(studioUrlFor({ app: 'gamer', view: 'media', tab: 'game' })).toBe('midnite-studio://view?id=media&tab=game');
+    expect(studioUrlFor({ app: 'gamedev', view: 'media', tab: 'game' })).toBe('midnite-studio://view?id=media&tab=game');
     expect(studioUrlFor({ app: 'agents', module: 'coder', view: 'sessions' })).toBe('midnite-studio://view?id=sessions');
-    expect(studioUrlFor({ app: 'gamer' })).toBe('midnite-studio://view?id=media&tab=game');
+    expect(studioUrlFor({ app: 'gamedev' })).toBe('midnite-studio://view?id=media&tab=game');
     expect(studioUrlFor({ app: 'vanguard', module: 'cleaner' })).toBe('midnite-studio://view?id=optimizer');
   });
 });
@@ -103,7 +103,7 @@ describe('handleMidniteLink', () => {
   });
   it('forwards to Studio, dropping a bad tab', async () => {
     const a = actions();
-    await handleMidniteLink('midnite://open?app=gamer&view=media&tab=bogus', deps(), a);
+    await handleMidniteLink('midnite://open?app=gamedev&view=media&tab=bogus', deps(), a);
     expect(a.openStudioUrl).toHaveBeenCalledWith('midnite-studio://view?id=media');
   });
   it('forwards a settings page', async () => {

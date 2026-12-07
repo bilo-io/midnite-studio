@@ -12,7 +12,7 @@ const { FuseV1Options } = fuses;
  * and the read-back are the repo-wide `scripts/lib/electron-fuses.mjs`, shared with Studio.
  *
  * - `RunAsNode` stays ENABLED: a bundle spawns `process.execPath` with `ELECTRON_RUN_AS_NODE=1`
- *   (the runtime's pty broker client, Gamer's agent host), exactly as Studio's terminal does.
+ *   (the runtime's pty broker client, GameDev's agent host), exactly as Studio's terminal does.
  * - `OnlyLoadAppFromAsar` stays DISABLED — the one difference from Studio. A stub runs its bundle
  *   from a folder, not an asar; the fuse would make every installed app refuse to start.
  * - `EnableEmbeddedAsarIntegrityValidation` ON: the launcher's own `app.asar` is checked against the

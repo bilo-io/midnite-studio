@@ -19,7 +19,7 @@ export type TerrainRuntime = {
   dispose(): void;
 };
 
-/** The one wiring of Terrain's services, shared by Studio's desktop and Gamer — what `media-terrain-handlers.ts` was. */
+/** The one wiring of Terrain's services, shared by Studio's desktop and GameDev — what `media-terrain-handlers.ts` was. */
 export function createTerrainRuntime({ spawnWorker, ...deps }: TerrainRuntimeDeps): TerrainRuntime {
   const broker = createTerrainBroker({ spawn: spawnWorker });
   const service = createTerrainService({ ...deps, broker });

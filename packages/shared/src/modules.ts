@@ -4,7 +4,7 @@
  * imports, so the launcher, links, placement and MCP tool owners can all rewrite their app-id
  * lists against this one source.
  *
- * `creator` is one module mounted in three hosts (agents, media, gamer). Studio is the superset
+ * `creator` is one module mounted in three hosts (agents, media, gamedev). Studio is the superset
  * and lists every module. Startup and Health are untouched by Phase 124 and carry no modules.
  */
 
@@ -13,7 +13,7 @@ export const MODULE_IDS = [
   'coder',
   'creator',
   'media',
-  'gamer',
+  'gamedev',
   'vanguard',
   'vault',
   'cleaner',
@@ -36,7 +36,7 @@ export const MODULE_HOST_IDS = [
   'studio',
   'agents',
   'media',
-  'gamer',
+  'gamedev',
   'vanguard',
   'mind',
   'money',
@@ -52,7 +52,7 @@ export const APP_MODULES: Record<ModuleHostId, readonly ModuleId[]> = {
   studio: MODULE_IDS,
   agents: ['agents', 'coder', 'creator'],
   media: ['media', 'creator'],
-  gamer: ['gamer', 'creator'],
+  gamedev: ['gamedev', 'creator'],
   vanguard: ['vanguard', 'vault', 'cleaner', 'monitor'],
   mind: ['mind', 'capture'],
   money: ['money', 'accountant'],

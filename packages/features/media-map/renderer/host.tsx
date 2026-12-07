@@ -6,7 +6,7 @@ import { createContext, useContext, type ReactNode } from 'react';
  *
  * Maps needs very little: the measurement units Settings ▸ Media chooses. Studio keeps that in its
  * persisted `ui-store` (`mapUnits`), so its adapter is `packages/app/src/compose/media-map-host.tsx`;
- * Gamer keeps none and measures in metres. Everything is optional, and a tab rendered without a
+ * GameDev keeps none and measures in metres. Everything is optional, and a tab rendered without a
  * provider works with the defaults — there is no wiring bug to throw about.
  */
 export type MapUnits = 'metric' | 'imperial';

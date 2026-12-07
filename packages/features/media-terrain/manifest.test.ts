@@ -26,24 +26,24 @@ const service = new Proxy({} as TerrainService, {
 describe('media-terrain MCP ownership', () => {
   const tools = MCP_TOOL_IDS.filter((id) => id.startsWith('terrain_'));
 
-  it('declares exactly the terrain_* tools, owned by Gamer', () => {
+  it('declares exactly the terrain_* tools, owned by GameDev', () => {
     expect([...mediaTerrainManifest.mcpTools].sort()).toEqual([...tools].sort());
-    for (const id of tools) expect(mcpToolOwner(id, [mediaTerrainManifest])).toBe('gamer');
+    for (const id of tools) expect(mcpToolOwner(id, [mediaTerrainManifest])).toBe('gamedev');
   });
 
-  it('Studio lists every tool, a Gamer-only install lists the terrain ones, a Creator-only one none', () => {
+  it('Studio lists every tool, a GameDev-only install lists the terrain ones, a Creator-only one none', () => {
     const manifests = [mediaTerrainManifest];
     // Suite-served tools (Startup's `startup_*`, #1343) are listed by their suite, not Studio.
     expect(listMcpToolIds(ALL_APPS_INSTALLED, manifests)).toEqual(MCP_TOOL_IDS.filter((id) => !id.startsWith('startup_')));
-    expect(listMcpToolIds(installedSet(['gamer']), manifests)).toEqual(expect.arrayContaining(tools));
+    expect(listMcpToolIds(installedSet(['gamedev']), manifests)).toEqual(expect.arrayContaining(tools));
     expect(listMcpToolIds(installedSet(['creator']), manifests).some((id) => tools.includes(id))).toBe(false);
   });
 });
 
 /** The template's contract: manifest, placement and the main half agree. */
 describe('media-terrain manifest', () => {
-  it('belongs to the media folder, composed by Gamer (and Studio)', () => {
-    expect(FEATURE_PACKAGE_SPLITS['media-terrain']).toEqual({ folder: mediaTerrainManifest.feature, placement: 'gamer' });
+  it('belongs to the media folder, composed by GameDev (and Studio)', () => {
+    expect(FEATURE_PACKAGE_SPLITS['media-terrain']).toEqual({ folder: mediaTerrainManifest.feature, placement: 'gamedev' });
     expect(placementOwners(FEATURE_PLACEMENT[mediaTerrainManifest.feature])).toContain(mediaTerrainManifest.owner);
   });
 

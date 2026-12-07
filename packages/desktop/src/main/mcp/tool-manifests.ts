@@ -14,7 +14,7 @@ import { startupMcpManifest } from '@midnite/studio-module-startup/mcp-manifest'
  *
  * Audio's carries the `music_*` tools for Creator; Model's, Sprite's, Terrain's, Map's and Game's carry the
  * `model_*`, `sprite_*` (with `tileset_generate`, `background_generate` and the sprite-kind `map_*`),
- * `terrain_*`, `map_*` and `game_*` tools for Gamer (Phase 113 Theme S). The tool *handlers* stay with the
+ * `terrain_*`, `map_*` and `game_*` tools for GameDev (Phase 113 Theme S). The tool *handlers* stay with the
  * server (`./dispatch.ts`); only ownership is declared in the feature. A new owning manifest is added
  * here, in the two Tools pages that list tools (`McpToolsView`'s `manifests`: Studio's Settings and
  * Agents' Tools tab) — `tool-manifests.test.ts` fails if one is forgotten.

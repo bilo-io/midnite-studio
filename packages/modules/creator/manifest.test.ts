@@ -8,12 +8,12 @@ describe('creator manifest', () => {
     expect(MODULE_IDS).toContain(creatorManifest.module);
   });
 
-  it('is mounted by exactly agents, media and gamer (and Studio, which mounts every module)', () => {
+  it('is mounted by exactly agents, media and gamedev (and Studio, which mounts every module)', () => {
     const hosts = Object.entries(APP_MODULES)
       .filter(([, modules]) => modules.includes(creatorManifest.module))
       .map(([host]) => host)
       .sort();
-    expect(hosts).toEqual(['agents', 'gamer', 'media', 'studio']);
+    expect(hosts).toEqual(['agents', 'gamedev', 'media', 'studio']);
   });
 
   it('scopes media to one repo id', () => {

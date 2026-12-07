@@ -37,8 +37,8 @@ describe('module contract', () => {
     }
   });
 
-  it('mounts creator in exactly agents, media and gamer (besides studio)', () => {
+  it('mounts creator in exactly agents, media and gamedev (besides studio)', () => {
     const hostsOfCreator = hosts.filter((h) => h !== 'studio' && APP_MODULES[h].includes('creator'));
-    expect([...hostsOfCreator].sort()).toEqual(['agents', 'gamer', 'media']);
+    expect([...hostsOfCreator].sort()).toEqual(['agents', 'gamedev', 'media']);
   });
 });

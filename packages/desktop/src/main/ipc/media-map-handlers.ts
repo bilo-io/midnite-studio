@@ -24,7 +24,7 @@ import { readSecret } from './secrets-handlers';
  * Media ▸ Maps (Phase 108): `map.json` per project plus the tile plumbing, composed here from the
  * `media-map` feature (Phase 113 Theme S). The feature owns the services and the six channels; this is
  * Studio's Electron-bound half of them — `guardedFetch`, `nativeImage`, the capture `utilityProcess`, the
- * media store and the Terrain hand-off — which Gamer wires its own way.
+ * media store and the Terrain hand-off — which GameDev wires its own way.
  */
 const runtime = createMapRuntime({
   readText: (req) => mediaStore.readFile({ repoId: req.repoId, tab: 'map', project: req.project, path: req.path, encoding: 'utf8' }),

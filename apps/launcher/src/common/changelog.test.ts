@@ -27,7 +27,7 @@ All notable, user-facing changes to Midnite Studio are documented here.
 
 ### Fixed
 - Fixed an issue with video playback in Media tab.
-- Fixed a bug in Gamer 3D viewport rendering.
+- Fixed a bug in GameDev 3D viewport rendering.
 
 ## [0.0.5] - 2026-10-26
 

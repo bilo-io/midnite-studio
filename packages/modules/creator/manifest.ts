@@ -10,7 +10,7 @@ export const CREATOR_REPO_ID = 'creator';
 /**
  * The Creator module (Phase 124 Theme C): Docs, Images, Video and Audio over media-core's shell, with Slides
  * as a doc's Present deck. Pure data both halves read: it imports `@midnite/studio-shared` and nothing else.
- * Nothing in it assumes a host: Agents, Media and Gamer all mount it as one nav group.
+ * Nothing in it assumes a host: Agents, Media and GameDev all mount it as one nav group.
  */
 export const creatorManifest = defineModuleManifest({
   module: 'creator',

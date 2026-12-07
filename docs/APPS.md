@@ -14,7 +14,7 @@ a folder that is gone, or when a row below disagrees with the const.
 |---|---|
 | **runtime** | The headless main-process services no window owns: the vault (all credentials), the pty broker, the `midnite` CLI and MCP server, the link router, the updater, the app registry, window and Dock identity, and the `version`. |
 | **frame** | The renderer chrome every app wears: layout, title bar and status bar, terminal, companion, loops, quick access, palette, the browser panel, files, search, themes, setup, settings, the git graph and its write ops, the knowledge graph, each app's landing, and the dashboard grid. |
-| **app** | One installable product that owns one area of work, a *host* of modules: Agents, Media, Gamer, Vanguard, Mind, Money, Browser (and Science). Studio is every module composed, the internal superset and dev harness. Coder, Creator, Cleaner, Vault, Monitor and Capture were apps until Phase 124 and are modules now ([Modules and hosts](#modules-and-hosts)). |
+| **app** | One installable product that owns one area of work, a *host* of modules: Agents, Media, GameDev, Vanguard, Mind, Money, Browser (and Science). Studio is every module composed, the internal superset and dev harness. Coder, Creator, Cleaner, Vault, Monitor and Capture were apps until Phase 124 and are modules now ([Modules and hosts](#modules-and-hosts)). |
 | **module** | One composable slice a host mounts: `packages/modules/<id>`, with a renderer half, a main half and a `manifest.ts`. It composes features and the frame; an app composes modules. |
 | **feature** | One folder of `packages/app/src/features/`: a view or panel plus its stores and tests. Each feature is placed in the frame or in exactly one owning app. Once a feature is extracted, it becomes its own package, `packages/features/<name>/` ([Packages](#packages)). |
 
@@ -99,7 +99,7 @@ The apps, grouped by owner:
 | `ledger` | money, startup | Phase 129: the books (`packages/features/ledger`), Studio's `books` view |
 | `startup` | startup | Studio's mount of the Startup module (`packages/app/src/features/startup`): the `startup` rail view, whose tabs are the module's views, and Settings ▸ Startup |
 | `slides` | creator |  |
-| `media` | creator, media, gamer | tabs split: doc/image/audio/video to Creator, map/terrain/model/sprite/game to Gamer, library to Media (`media-library`, Theme R) |
+| `media` | creator, media, gamedev | tabs split: doc/image/audio/video to Creator, map/terrain/model/sprite/game to GameDev, library to Media (`media-library`, Theme R) |
 | `notes` | mind |  |
 | `chats` | agents | the Chats view, composer and change review; the turn service and engines in main. Optional host members (companion toggle, open in graph) are Studio's |
 | `councils` | agents | the Councils view and run orchestration; its runner takes the pty, roster and Ollama key as ports |
@@ -394,7 +394,7 @@ MCP tool owners are derived from it. The host's own module comes first.
 |---|---|
 | Agents | Agents, Coder, Creator |
 | Media | Media, Creator |
-| Gamer | Gamer, Creator |
+| GameDev | GameDev, Creator |
 | Vanguard | Vanguard, Vault, Cleaner, Monitor |
 | Mind | Mind, Capture |
 | Money | Money, Accountant (coming soon) |
@@ -722,11 +722,11 @@ three things a release needs to pack it as `midnite-cleaner-X.Y.Z-bundle.zip`: a
 
 The games inside Media ▸ Games follow the [Midnite game standard](GAME_STANDARD.md) (Phase 149): the manifest, entry, kit, levels and assets a game needs for every Games feature to work.
 
-`media` is the one placement folder three apps share (Creator, Media, Gamer), so it is split into
+`media` is the one placement folder three apps share (Creator, Media, GameDev), so it is split into
 packages that never import each other — `FEATURE_PACKAGE_SPLITS` (`shared/src/domain/placement.ts`)
 maps each to the folder it came from and the apps that compose it:
 
-- **`packages/features/media-core`** (Creator, Media, Gamer, Studio) — `MediaShell({ tabs })`, the tab
+- **`packages/features/media-core`** (Creator, Media, GameDev, Studio) — `MediaShell({ tabs })`, the tab
   strip and layout, the projects explorer, the export toolbar, the `use-media` data hooks, and the
   main-side media store, watcher and ffmpeg export (`createMediaService`, `mediaCoreMain`). It reads
   app state through its `MediaHost` port; `createStandaloneMediaHost` is a complete host for any app
@@ -765,15 +765,15 @@ maps each to the folder it came from and the apps that compose it:
   stack, focus trap, occluder, link opener, highlighter). The modal has its own entry
   (`@midnite/studio-feature-slides/renderer/modal`) so an app can `import()` it lazily; the barrel is
   what an entry chunk may import.
-- **`packages/features/media-map`**, **`media-terrain`**, **`media-sprite`**, **`media-game`** (Gamer,
-  Studio; Phase 113 Theme S slice 1) — one package per tab, not one `media-gamer`. **Why four, though
+- **`packages/features/media-map`**, **`media-terrain`**, **`media-sprite`**, **`media-game`** (GameDev,
+  Studio; Phase 113 Theme S slice 1) — one package per tab, not one `media-gamedev`. **Why four, though
   they hand work to each other:** every hand-off crosses a seam that is a function, not an import, so
   nothing forced a merge. Terrain's "Show on map" is `TerrainHost.showOnMap` (the app posts to Maps'
   focus store and switches tab); a Maps capture hands its heightmap to Terrain through the structural
   `CaptureTerrainPort`, which Terrain's own service satisfies; Sprites' terrain-to-tiles job takes
   Terrain's `bakeSplat`, and Games' terrain-pack import takes `exportTerrain`, as injected deps the
   composer fills from `@midnite/studio-feature-media-terrain/main`. One package would have made Studio's
-  imports shorter and Gamer's bundle no smaller — and the next app to want Maps alone (Media) could not
+  imports shorter and GameDev's bundle no smaller — and the next app to want Maps alone (Media) could not
   have it. Each follows the Images/Video shape: a `MediaTabDescriptor`, an optional-everything host port
   (`MapHost`, `TerrainHost`, `SpriteHost`, `GameHost` — a tab rendered with none still works), `chrome.tsx`
   wrappers over the frame's chrome port, a manifest, and a main half whose `create<X>Runtime(deps)` wires
@@ -781,7 +781,7 @@ maps each to the folder it came from and the apps that compose it:
   store, `userData`) so `mediaXMain.register(ctx, …)` and the whole half run under bare vitest.
   **The Model tab is `packages/features/media-model`** (slice 2, below). What Sprites needs from it —
   `useRiggedModels`, `useMapEngine`, `loadRenderJob` — is one spread, `modelSpriteSeams`, that Studio and
-  Gamer both put into `SpriteHost`. The pure encoders every one of them reads — PNG/APNG, OBJ/glTF writers, the software
+  GameDev both put into `SpriteHost`. The pure encoders every one of them reads — PNG/APNG, OBJ/glTF writers, the software
   preview renderer, `extractJson` — moved to **`@midnite/studio-runtime`'s media kernel**
   (`runtime/src/media/`), with one-line re-exports left at the desktop's old paths. **The play-test loop is
   the games feature's** (slice 3): `game-state`, `playtest`, `game-mcp` (the `game_*` implementations over
@@ -798,12 +798,12 @@ maps each to the folder it came from and the apps that compose it:
   entry export (`./map-capture-worker`, `./terrain-worker`) so the worker bundle does not inline the
   feature's main half.
 
-- **`packages/features/media-model`** (Gamer, Studio; Phase 113 Theme S slice 2) — the 3D editor tab: the
+- **`packages/features/media-model`** (GameDev, Studio; Phase 113 Theme S slice 2) — the 3D editor tab: the
   library, the sculpt/paint/rig/SDF editors, SF3D import and the iterative harness's UI (renderer), and the
   model service, library, sculpt store, `model_*` tool factories, SF3D service/installer/broker and the LLM
   engines (main). `createModelRuntime(deps)` wires the services from injected pieces — the media store, the
   Trash, an `OllamaSeam`, and the optional `runAgent`, `iterative` and `sf3d` — so an app that has no agents
-  (Gamer) leaves them out and an agent or SF3D request answers "not available". **Its host port**
+  (GameDev) leaves them out and an agent or SF3D request answers "not available". **Its host port**
   (`ModelHost`, every member optional): the prompt composer with its engine picker, mic and spoken outcome,
   the agent roster, the tree sections and their persisted collapse state, the licence modal, the editor's
   icon selects and the Monaco JSON view — each Studio's chrome (`compose/media-model-host.tsx`), each with a
@@ -814,21 +814,21 @@ maps each to the folder it came from and the apps that compose it:
   reads), `./kernel` (the pure geometry/rig/library helpers), `./render-job` (the three.js job behind
   "Render from 3D", loaded lazily), `./manifest` (pure data) and `./sf3d-worker`. **Processes:** SF3D's ONNX
   inference runs in `sf3d-worker`, a `utilityProcess` Studio forks lazily and kills on cancel (an ORT run
-  cannot be interrupted) or quit (`disposeSf3d`); Gamer forks none. The iterative harness's *host* is the
+  cannot be interrupted) or quit (`disposeSf3d`); GameDev forks none. The iterative harness's *host* is the
   runtime's `IterativeHost` type (`runtime/src/agent-run/host.ts`, slice 3 — Games' agent loop drives runs
   through it too); Studio's implementation (`desktop/src/main/media/iterative-host.ts`: a private server via
-  its MCP server, its stdio shim, its roster) stays in the desktop, and Gamer has its own for game runs
+  its MCP server, its stdio shim, its roster) stays in the desktop, and GameDev has its own for game runs
   (App 11). `McpToolError` moved to the runtime so the tool factories can throw it.
 - **MCP tool ownership is declared by the feature manifests** (Theme S item 2): `model_*` (the design loop's
   and SF3D's), `game_*`, `terrain_*`, `sprite_*` with `tileset_generate`, `background_generate` and the
   sprite-kind `map_*`, and the Maps tab's own `map_*` are each listed in their feature manifest's
-  `mcpTools`, owner `gamer`; the dead default rule in `shared/src/mcp-tool-owners.ts` is gone (only forge and
+  `mcpTools`, owner `gamedev`; the dead default rule in `shared/src/mcp-tool-owners.ts` is gone (only forge and
   workflow tools still resolve by table). Every consumer that lists tools passes the manifests: the server
   and the stdio shim (`desktop/src/main/mcp/tool-manifests.ts`), Studio's Settings ▸ MCP
   (`app/src/compose/mcp-tool-manifests.ts`) and Agents' Tools tab, which imports the five new manifests by
-  their pure-data `./manifest` entry. Studio lists exactly `MCP_TOOL_IDS`; a Gamer-only install lists
-  Gamer's tools; Creator-only lists none of them (`tool-manifests.test.ts` and each feature's manifest test).
-  Studio's global MCP server answers every tool; Gamer runs no global server — only a private one per game
+  their pure-data `./manifest` entry. Studio lists exactly `MCP_TOOL_IDS`; a GameDev-only install lists
+  GameDev's tools; Creator-only lists none of them (`tool-manifests.test.ts` and each feature's manifest test).
+  Studio's global MCP server answers every tool; GameDev runs no global server — only a private one per game
   agent run, answering that run's `game_*` tools (App 11). The socket transport both use is the runtime's
   `startMcpSocketServer` (`runtime/src/mcp/socket-server.ts`; Studio's `mcp/server.ts` wraps it with its
   default path, tool listing and audit ring).
@@ -992,46 +992,46 @@ The app **composes no vault** (`scripts/app-vault-grants.test.mjs`) and its prel
 session it did not start (Theme H's pause), never create or kill one. The launcher's Vanguard tile lands on
 `midnite-studio://view?id=vanguard&tab=findings|sensors|network` while `runsIn` is still `studio` and `comingSoon` is true.
 
-### App 11: Gamer (`apps/gamer`) — Phase 113 Theme S slices 1–3
+### App 11: GameDev (`apps/gamedev`) — Phase 113 Theme S slices 1–3
 
-Gamer composes media-core with Games (home), Maps, Terrain, Models and Sprites. Its main (`apps/gamer/main/`)
-scopes media to one repository id, `gamer`, resolved to `<userData>/media` (userData under
-`Midnite Runtime/apps/gamer`), serves `mstudio-file://repo/gamer/…` from that root through the runtime's
+GameDev composes media-core with Games (home), Maps, Terrain, Models and Sprites. Its main (`apps/gamedev/main/`)
+scopes media to one repository id, `gamedev`, resolved to `<userData>/media` (userData under
+`Midnite Runtime/apps/gamedev`), serves `mstudio-file://repo/gamedev/…` from that root through the runtime's
 path jail, registers `mstudio-file`, `mstudio-game` and `mstudio-tile` in **one**
 `registerSchemesAsPrivileged` call (Electron keeps only the last list), and answers `mstudio-tile:` through
 the Maps runtime's one fetcher. Games live under `~/Midnite Games` (the feature's default; there is no repo
-list, so a game is found by scanning the root). The preload exposes `media` and `games` only. **Gamer
+list, so a game is found by scanning the root). The preload exposes `media` and `games` only. **GameDev
 composes no vault; its keys come from the runtime host's** (slice 2): `main/pairing.ts` is the one module
 that holds `safeStorage` (its own pairing seed, under its own keychain item — a smoke run reaches neither the
 keychain nor a pairing file), `main/keys.ts` is the allow-list of the three names it ever asks for
 (`media.mapTilerApiKey`, `media.geminiApiKey`, `media.openaiApiKey`), and `connectRuntimeVault({ appId:
-'gamer', identity })` reads them — paired, then only as far as the user's grants in Vault allow. A denied,
+'gamedev', identity })` reads them — paired, then only as far as the user's grants in Vault allow. A denied,
 unpaired or absent key reads as unset: Maps offers only the keyless tile sources, and Sprites' generating
 methods and Terrain's prompted heightmap say "not available" until Gemini or OpenAI is granted. No value
 reaches the renderer (the preload has no `secrets` namespace; no channel returns one).
-`scripts/app-vault-grants.test.mjs` now names Gamer among the guests. Image generation reuses the Images
-feature's `createImageService` as a library (its providers; Antigravity is off — Gamer runs no agent outside a game run) and the
-Model engines reuse the Models feature's Ollama client, so Gamer's main depends on those two features'
-*main halves* (an app composing a feature it does not own, as Agents does with the Gamer manifests).
-**Models in Gamer:** Ollama is the only engine (the Model tab's iterative runs are not offered — Gamer's agent
+`scripts/app-vault-grants.test.mjs` now names GameDev among the guests. Image generation reuses the Images
+feature's `createImageService` as a library (its providers; Antigravity is off — GameDev runs no agent outside a game run) and the
+Model engines reuse the Models feature's Ollama client, so GameDev's main depends on those two features'
+*main halves* (an app composing a feature it does not own, as Agents does with the GameDev manifests).
+**Models in GameDev:** Ollama is the only engine (the Model tab's iterative runs are not offered — GameDev's agent
 host serves game runs only); SF3D reports "unavailable"
-(an ONNX worker and a ~1 GB model are not in Gamer's bundle); the explorer, editor, sculpt/paint/rig, export
-and the library work. "Render from 3D" works: Gamer mounts `SpriteRenderHost` at its root, main sends the
+(an ONNX worker and a ~1 GB model are not in GameDev's bundle); the explorer, editor, sculpt/paint/rig, export
+and the library work. "Render from 3D" works: GameDev mounts `SpriteRenderHost` at its root, main sends the
 render request to its window, and the three.js job loads from the Model feature on first use.
 
-**The play-test loop in Gamer** (slice 3, Phase 107's loop finished inside Gamer). *Play-tests* run exactly as
-in Studio — `createGameLoop` over Gamer's games runtime, the page reached through `game-electron.ts`'s
+**The play-test loop in GameDev** (slice 3, Phase 107's loop finished inside GameDev). *Play-tests* run exactly as
+in Studio — `createGameLoop` over GameDev's games runtime, the page reached through `game-electron.ts`'s
 `gamePageContents`: `playtests/*.json` replayed deterministically through the kit hook, frame asserts, a
 screenshot per failure in `playtests/results/`, the toolbar's Playtests menu unchanged. *Create and iterate*
-needs what Studio's iterative host gives it, so Gamer composes its own (`main/agent-host.ts`, an
+needs what Studio's iterative host gives it, so GameDev composes its own (`main/agent-host.ts`, an
 `IterativeHost`):
 - **A private MCP server per run** (`createRunServers`, runtime): a fresh `0o700` directory under
   `<userData>/mcp-runs/` (the OS temp dir when that path is too long for a Unix socket) holding one `0o600`
   socket whose only dispatcher is `createGameAgentDispatch` — this game's `GAME_AGENT_TOOL_IDS`, fixed to its
   id or path, under the call ceiling. The run's `finally` closes it and removes the directory; nothing listens
-  before a run or after it. Gamer runs no other MCP server.
+  before a run or after it. GameDev runs no other MCP server.
 - **Its own shim**, `dist/game-mcp-shim.cjs` (`main/workers/game-mcp-shim.ts` over the runtime's
-  `createRunShim`), run by Gamer's own binary with `ELECTRON_RUN_AS_NODE=1`: `tools/list` names only the game
+  `createRunShim`), run by GameDev's own binary with `ELECTRON_RUN_AS_NODE=1`: `tools/list` names only the game
   agent's tools, any other id is refused before the socket, and `--socket` is required — there is no
   global-socket discovery, so it needs no Studio installed and cannot reach Studio's `midnite` server.
 - **The same confinement, from the same code**: `runGameAgent`/`buildGameCliArgs` (the feature's) — Claude
@@ -1044,14 +1044,14 @@ needs what Studio's iterative host gives it, so Gamer composes its own (`main/ag
   unchanged.
 - **Kill**: the CLI runs in its own process group (the runtime's `runProcess`), killed whole on cancel; on
   quit `gameAgents.cancelAll()` and `agentHost.dispose()` kill every live group and close every run's server
-  synchronously. The renderer side is `src/compose/gamer-game-agent.tsx` (Claude Code or Codex, passes,
+  synchronously. The renderer side is `src/compose/gamedev-game-agent.tsx` (Claude Code or Codex, passes,
   Run/Cancel, the thread and Undo turn) over the feature's thread store. `main/agent-loop.test.ts` drives it
   end to end with a fake CLI over the built shim.
 
 The bundle carries `templates/media-game`, the vendored `game-engines` (copied when
 `packages/desktop/resources/game-engines` exists — `scripts/vendor-game-engines.mjs` produces it, a copy from
 node_modules with no download) and `terrain-materials`, plus the two worker scripts and the game agent shim
-beside `main.cjs`. `MIDNITE_GAMER_SMOKE=1` with `MIDNITE_GAMER_USER_DATA=<tmp>` prints `midnite-gamer:ready`
+beside `main.cjs`. `MIDNITE_GAMEDEV_SMOKE=1` with `MIDNITE_GAMEDEV_USER_DATA=<tmp>` prints `midnite-gamedev:ready`
 and quits; a smoke run composes no agent host, so it starts no server and no agent.
 
 ### App 10: Creator (`apps/creator`)

@@ -38,7 +38,7 @@ const OUTPUT = join(website, 'public/img/og/midnite-apps.png');
 
 /** Every app on the site, in catalog order (`packages/website/src/apps/catalog.ts`). */
 const APPS = [
-  'studio', 'agents', 'coder', 'gamer', 'creator', 'media', 'money',
+  'studio', 'agents', 'coder', 'gamedev', 'creator', 'media', 'money',
   'mind', 'browser', 'cleaner', 'vault', 'capture', 'monitor',
 ];
 

@@ -61,7 +61,7 @@ export type GameHost = {
   agent?: GameAgentUi;
   /**
    * Remove from list also takes the game's repo out of the app's repos panel (Studio: the panel is the list's
-   * source), and the menu item says so. Absent → the plain label (Gamer keeps its own opened-games list).
+   * source), and the menu item says so. Absent → the plain label (GameDev keeps its own opened-games list).
    */
   removesRepo?: boolean;
 };

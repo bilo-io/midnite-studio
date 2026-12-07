@@ -27,24 +27,24 @@ describe('media-map MCP ownership', () => {
   /** The Maps tab's own tools; `map_generate`, `map_get` and `map_patch` are Sprites' (a sprite-kind map). */
   const tools = ['map_list', 'map_measure', 'map_goto', 'map_capture_terrain'] as const;
 
-  it('declares exactly the Maps tools, owned by Gamer', () => {
+  it('declares exactly the Maps tools, owned by GameDev', () => {
     expect([...mediaMapManifest.mcpTools]).toEqual([...tools]);
-    for (const id of tools) expect(mcpToolOwner(id, [mediaMapManifest])).toBe('gamer');
+    for (const id of tools) expect(mcpToolOwner(id, [mediaMapManifest])).toBe('gamedev');
   });
 
-  it('Studio lists every tool, a Gamer-only install lists the Maps ones, a Creator-only one none', () => {
+  it('Studio lists every tool, a GameDev-only install lists the Maps ones, a Creator-only one none', () => {
     const manifests = [mediaMapManifest];
     // Suite-served tools (Startup's `startup_*`, #1343) are listed by their suite, not Studio.
     expect(listMcpToolIds(ALL_APPS_INSTALLED, manifests)).toEqual(MCP_TOOL_IDS.filter((id) => !id.startsWith('startup_')));
-    expect(listMcpToolIds(installedSet(['gamer']), manifests)).toEqual(expect.arrayContaining([...tools]));
+    expect(listMcpToolIds(installedSet(['gamedev']), manifests)).toEqual(expect.arrayContaining([...tools]));
     expect(listMcpToolIds(installedSet(['creator']), manifests).some((id) => (tools as readonly string[]).includes(id))).toBe(false);
   });
 });
 
 /** The template's contract: manifest, placement and the main half agree. */
 describe('media-map manifest', () => {
-  it('belongs to the media folder, composed by Gamer (and Studio)', () => {
-    expect(FEATURE_PACKAGE_SPLITS['media-map']).toEqual({ folder: mediaMapManifest.feature, placement: 'gamer' });
+  it('belongs to the media folder, composed by GameDev (and Studio)', () => {
+    expect(FEATURE_PACKAGE_SPLITS['media-map']).toEqual({ folder: mediaMapManifest.feature, placement: 'gamedev' });
     expect(placementOwners(FEATURE_PLACEMENT[mediaMapManifest.feature])).toContain(mediaMapManifest.owner);
   });
 

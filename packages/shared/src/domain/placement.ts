@@ -30,7 +30,7 @@ export const PlacementAppIdSchema = z.enum([
   'money',
   'creator',
   'media',
-  'gamer',
+  'gamedev',
   'vanguard',
   'science',
   'startup',
@@ -50,7 +50,7 @@ export type PlacementLayer = z.infer<typeof PlacementLayerSchema>;
 /**
  * One folder's placement. A string is a single owner. A tuple is a folder
  * several apps compose (today only `media`, whose tabs split across Creator,
- * Media and Gamer): the first entry is the owner, the rest reuse it.
+ * Media and GameDev): the first entry is the owner, the rest reuse it.
  */
 export type Placement = PlacementLayer | readonly [PlacementAppId, ...PlacementAppId[]];
 
@@ -125,7 +125,7 @@ export const FEATURE_PLACEMENT = {
   // Studio's composition of the Startup module (packages/app/src/features/startup): its one rail row.
   startup: 'startup',
   slides: 'creator',
-  media: ['creator', 'media', 'gamer'],
+  media: ['creator', 'media', 'gamedev'],
 } as const satisfies Readonly<Record<string, Placement>>;
 
 export type PlacedFeature = keyof typeof FEATURE_PLACEMENT;
@@ -140,16 +140,16 @@ export type PlacedFeature = keyof typeof FEATURE_PLACEMENT;
  * folder and takes the folder's placement.
  */
 export const FEATURE_PACKAGE_SPLITS = {
-  'media-core': { folder: 'media', placement: ['creator', 'media', 'gamer'] },
+  'media-core': { folder: 'media', placement: ['creator', 'media', 'gamedev'] },
   'media-docs': { folder: 'media', placement: 'creator' },
   'media-images': { folder: 'media', placement: 'creator' },
   'media-video': { folder: 'media', placement: 'creator' },
   'media-audio': { folder: 'media', placement: 'creator' },
-  'media-map': { folder: 'media', placement: 'gamer' },
-  'media-terrain': { folder: 'media', placement: 'gamer' },
-  'media-sprite': { folder: 'media', placement: 'gamer' },
-  'media-model': { folder: 'media', placement: 'gamer' },
-  'media-game': { folder: 'media', placement: 'gamer' },
+  'media-map': { folder: 'media', placement: 'gamedev' },
+  'media-terrain': { folder: 'media', placement: 'gamedev' },
+  'media-sprite': { folder: 'media', placement: 'gamedev' },
+  'media-model': { folder: 'media', placement: 'gamedev' },
+  'media-game': { folder: 'media', placement: 'gamedev' },
   // Phase 113 Theme R: the Media app's local library — a tab, so it splits out of `media` like the others.
   'media-library': { folder: 'media', placement: 'media' },
   // The MCP server's Tools view (Phase 113 Theme N): a package out of the `agent` folder, which the Agents app owns.
@@ -207,7 +207,7 @@ export function placementHostApps(placement: Placement): readonly ModuleHostId[]
   return hosts;
 }
 
-/** `FEATURE_PLACEMENT` re-expressed on host apps: `forge -> ['agents']`, `media -> ['agents', 'media', 'gamer']`. */
+/** `FEATURE_PLACEMENT` re-expressed on host apps: `forge -> ['agents']`, `media -> ['agents', 'media', 'gamedev']`. */
 export const FEATURE_HOSTS: Readonly<Record<PlacedFeature, readonly ModuleHostId[]>> = Object.fromEntries(
   (Object.keys(FEATURE_PLACEMENT) as PlacedFeature[]).map((folder) => [folder, placementHostApps(FEATURE_PLACEMENT[folder])]),
 ) as Record<PlacedFeature, readonly ModuleHostId[]>;

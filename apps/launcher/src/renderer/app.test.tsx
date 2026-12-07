@@ -105,7 +105,7 @@ describe('<App>', () => {
 
   it('filters by search and says so when nothing matches', async () => {
     mount('installed');
-    await screen.findByLabelText('Open Midnyte Gamer');
+    await screen.findByLabelText('Open Midnyte GameDev');
     fireEvent.change(screen.getByLabelText('Search apps'), { target: { value: 'terrain' } });
     expect(screen.getAllByRole('article')).toHaveLength(1);
     fireEvent.change(screen.getByLabelText('Search apps'), { target: { value: 'zzz' } });
@@ -114,15 +114,15 @@ describe('<App>', () => {
 
   it('opens a detail sheet whose features open Studio straight onto them', async () => {
     const { open } = mount('installed');
-    await screen.findByLabelText('Open Midnyte Gamer');
-    const tile = screen.getAllByRole('article').find((a) => within(a).queryByLabelText('Open Midnyte Gamer'))!;
+    await screen.findByLabelText('Open Midnyte GameDev');
+    const tile = screen.getAllByRole('article').find((a) => within(a).queryByLabelText('Open Midnyte GameDev'))!;
     fireEvent.click(within(tile).getByRole('button', { name: /Details/ }));
     const sheet = screen.getByRole('dialog');
-    expect(sheet.getAttribute('aria-label')).toBe('Midnyte Gamer');
+    expect(sheet.getAttribute('aria-label')).toBe('Midnyte GameDev');
     expect(within(sheet).getByText('Vision')).toBeDefined();
-    expect(await within(sheet).findByText('gamer fixture')).toBeDefined();
+    expect(await within(sheet).findByText('gamedev fixture')).toBeDefined();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Open Terrains' }));
-    expect(open).toHaveBeenCalledWith('gamer', 'terrains');
+    expect(open).toHaveBeenCalledWith('gamedev', 'terrains');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -257,7 +257,7 @@ describe('<App>', () => {
     const dialog = screen.getByRole('alertdialog');
     expect(within(dialog).getByText('Move all 3 apps to the Trash?')).toBeDefined();
     expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Midnyte Gamer',
+      'Midnyte GameDev',
       'Midnyte Mind',
       'Midnyte Studio',
     ]);
@@ -265,7 +265,7 @@ describe('<App>', () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Move all to Trash' }));
     });
-    expect(removeBundle.mock.calls).toEqual([['gamer'], ['mind']]);
+    expect(removeBundle.mock.calls).toEqual([['gamedev'], ['mind']]);
     expect(removeStudio).toHaveBeenCalledOnce();
     expect(await screen.findByText('Moved 3 apps to the Trash.')).toBeDefined();
     await waitFor(() => expect(button.hasAttribute('disabled')).toBe(true));

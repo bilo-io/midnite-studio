@@ -11,7 +11,7 @@ import { removeSocketToken, socketTokenMatches, writeSocketToken } from '../secu
 
 /**
  * The Unix-socket transport behind every Midnite MCP server (Phase 57 Theme B; moved here in Phase 113
- * Theme S slice 3 so Gamer's per-run server and Studio's are one implementation): `0o600` on the socket in
+ * Theme S slice 3 so GameDev's per-run server and Studio's are one implementation): `0o600` on the socket in
  * a `0o700` directory, the pty broker's length-prefixed frame decoder with a request cap sized for a model,
  * a response cap that refuses rather than truncates, and at most {@link MCP_MAX_CONNECTIONS} clients.
  *
@@ -35,7 +35,7 @@ export type StartMcpSocketServerOptions = {
   /**
    * Phase 115 Theme E: write a per-launch token beside the socket (`<socket>.token`, `0600`) and require
    * the first frame of every connection to be `{auth: <token>}`; anything else is dropped silently, no
-   * reply, so a probe learns nothing. Off by default — Gamer's per-run server lives in a private `0700`
+   * reply, so a probe learns nothing. Off by default — GameDev's per-run server lives in a private `0700`
    * per-run directory and stays tokenless.
    */
   requireToken?: boolean;
