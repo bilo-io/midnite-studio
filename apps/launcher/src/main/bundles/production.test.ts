@@ -16,6 +16,15 @@ describe('identityForApp', () => {
     expect(stubPathFor(roots, identity)).toBe('/Applications/Midnite Vanguard.app');
   });
 
+  it('installs GameDev under its own stub, and still knows the old Midnite Gamer one', () => {
+    const next = identityForApp('gamedev')!;
+    expect(next.bundleId).toBe('io.bilo.midnite-gamedev');
+    expect(stubPathFor(roots, next)).toBe('/Applications/Midnite GameDev.app');
+    const old = identityForApp('gamer')!;
+    expect(old.bundleId).toBe('io.bilo.midnite-gamer');
+    expect(stubPathFor(roots, old)).toBe('/Applications/Midnite Gamer.app');
+  });
+
   it('names a stub after the app when it was never renamed', () => {
     expect(identityForApp('agents')?.displayName).toBe('Midnite Agents');
     expect(identityForApp('studio')).toBeNull();

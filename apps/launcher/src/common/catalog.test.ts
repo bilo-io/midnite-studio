@@ -73,6 +73,8 @@ describe('the 12-app catalog (Phase 124 Theme F, Midnite Git Phase 119 H)', () =
 
   it('folds each absorbed app\'s tagline and vision into its module', () => {
     for (const id of RETIRED_APP_IDS) {
+      // Gamer was renamed GameDev, not folded into a host: there is no vision to carry.
+      if (id === 'gamer') continue;
       const { app, module } = RETIRED_APP_ALIASES[id];
       const found = appById(app).modules.find((m) => m.id === module);
       expect(found?.vision, id).toBeTruthy();

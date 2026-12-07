@@ -41,6 +41,10 @@ describe('catalog → midnite-studio links', () => {
     }
   });
 
+  it('opens GameDev for the old gamer id', () => {
+    expect(appLink('gamer')).toBe(appLink('gamedev'));
+  });
+
   it('opens a named feature, and falls back to the home for an unknown one', () => {
     expect(appLink('agents', 'db')).toBe('midnite-studio://view?id=database');
     expect(appLink('gamedev')).toBe('midnite-studio://view?id=media&tab=game');

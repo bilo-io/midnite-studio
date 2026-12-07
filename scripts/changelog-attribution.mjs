@@ -35,6 +35,7 @@ export const CHANGELOG_APP_IDS = [
 
 /** `RETIRED_SUITE_APP_HOSTS` in packages/shared/src/suite-apps.ts. */
 export const RETIRED_SUITE_APP_HOSTS = {
+  gamer: 'gamedev',
   coder: 'agents',
   creator: 'agents',
   vault: 'vanguard',

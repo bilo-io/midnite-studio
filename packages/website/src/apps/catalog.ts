@@ -284,9 +284,10 @@ export const SITE_APPS: readonly SiteApp[] = [
  * Apps that were folded into another one, and the app that holds them now. Their
  * old `/apps/#<id>` fragments are published links, so they land on the host's
  * slide rather than on the first one. Mirrors the launcher's `LEGACY_APP_HOSTS`,
- * plus `vanguard`, Guardian's old name.
+ * plus `vanguard`, Guardian's old name, and `gamer`, GameDev's.
  */
 export const RETIRED_APP_HOSTS: Readonly<Record<string, string>> = {
+  gamer: 'gamedev',
   coder: 'agents',
   creator: 'agents',
   vanguard: 'guardian',

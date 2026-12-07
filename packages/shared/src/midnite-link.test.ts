@@ -132,6 +132,10 @@ describe('midnite:// links', () => {
       expect(parseMidniteLink('midnite://open?app=coder&module=vault')).toMatchObject({ app: 'agents', module: 'coder' });
     });
 
+    it('resolves the old gamer id to GameDev', () => {
+      expect(parseMidniteLink('midnite://open?app=gamer')).toMatchObject({ app: 'gamedev', module: 'gamedev', legacyApp: 'gamer' });
+    });
+
     it('never offers a retired id as a resolved app', () => {
       expect(parseMidniteLink('midnite://open?app=coder')?.app).toBe('agents');
       expect(parseMidniteLink('midnite://open?app=agents')?.legacyApp).toBeUndefined();

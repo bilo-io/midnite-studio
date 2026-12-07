@@ -24,6 +24,15 @@ describe('replacedBundles', () => {
     expect(replacedBundles('mind', s)).toEqual([]);
   });
 
+  it('offers an installed Midnite Gamer bundle for removal and a GameDev reinstall', () => {
+    const s = status(['gamer']);
+    const replaced = replacedBundles('gamedev', s);
+    expect(replaced).toEqual([{ id: 'gamer', name: 'Gamer', version: '0.4.0' }]);
+    expect(replacesLine(replaced)).toBe('Replaces Gamer');
+    expect(swapOffer(replaced, false)).toBe('install-host');
+    expect(swapOffer(replaced, true)).toBe('remove-old');
+  });
+
   it('covers every retired bundle through its host', () => {
     for (const id of LEGACY_BUNDLE_APP_IDS) {
       const host = LEGACY_APP_HOSTS[id].app;

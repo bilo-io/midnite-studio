@@ -139,7 +139,7 @@ export type AppId = (typeof APP_IDS)[number];
  * IPC id does. A test holds this list to `RETIRED_APP_IDS` in shared (minus the two that never
  * shipped a bundle: Accountant and Simulator).
  */
-export const LEGACY_BUNDLE_APP_IDS = ['coder', 'creator', 'cleaner', 'vault', 'monitor', 'capture'] as const;
+export const LEGACY_BUNDLE_APP_IDS = ['gamer', 'coder', 'creator', 'cleaner', 'vault', 'monitor', 'capture'] as const;
 export type LegacyBundleAppId = (typeof LEGACY_BUNDLE_APP_IDS)[number];
 
 /** Every id an installed bundle can carry: the catalog's apps plus the retired ones still built. */
@@ -155,6 +155,7 @@ export type RetiredLauncherAppId = LegacyBundleAppId | 'accountant' | 'simulator
  * because the launcher takes `shared` by type only. Theme G rewires links and placement properly.
  */
 export const LEGACY_APP_HOSTS: Record<RetiredLauncherAppId, { app: AppId; module: ModuleId }> = {
+  gamer: { app: 'gamedev', module: 'gamedev' },
   coder: { app: 'agents', module: 'coder' },
   creator: { app: 'agents', module: 'creator' },
   vault: { app: 'vanguard', module: 'vault' },
@@ -173,6 +174,7 @@ export function tileIdFor(id: string): AppId | null {
 
 /** The name a retired bundle's stub is called (`Midnite Cleaner`). */
 export const LEGACY_BUNDLE_NAMES: Record<LegacyBundleAppId, string> = {
+  gamer: 'Gamer',
   coder: 'Coder',
   creator: 'Creator',
   cleaner: 'Cleaner',

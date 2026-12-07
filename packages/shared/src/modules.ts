@@ -64,6 +64,7 @@ export const APP_MODULES: Record<ModuleHostId, readonly ModuleId[]> = {
 
 /** Apps merged into a host by Phase 124. */
 export const RETIRED_APP_IDS = [
+  'gamer',
   'coder',
   'creator',
   'vault',
@@ -77,6 +78,8 @@ export type RetiredAppId = (typeof RETIRED_APP_IDS)[number];
 
 /** Where a retired app now lives: its host and the module that opens on it. */
 export const RETIRED_APP_ALIASES: Record<RetiredAppId, { app: ModuleHostId; module: ModuleId }> = {
+  // Renamed, not merged: Gamer became GameDev (the app and its module share the id).
+  gamer: { app: 'gamedev', module: 'gamedev' },
   coder: { app: 'agents', module: 'coder' },
   creator: { app: 'agents', module: 'creator' },
   vault: { app: 'vanguard', module: 'vault' },

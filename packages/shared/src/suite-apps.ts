@@ -32,6 +32,7 @@ export type SuiteAppId = (typeof SUITE_APP_IDS)[number];
  * `RETIRED_APP_ALIASES`.
  */
 export const RETIRED_SUITE_APP_HOSTS = {
+  gamer: 'gamedev',
   coder: 'agents',
   creator: 'agents',
   vault: 'vanguard',
