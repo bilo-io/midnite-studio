@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BsRobot } from 'react-icons/bs';
+import { LuGamepad2 } from 'react-icons/lu';
 import { MdOutlineWorkspaces } from 'react-icons/md';
 import { VscTerminalGitBash } from 'react-icons/vsc';
 
@@ -56,6 +57,9 @@ export function gitCategoryIcon(kind: ForgeKind | null): CategoryIcon {
  *  (`features/agent/agent-count.tsx`) — one robot glyph for "agents"
  *  wherever the app names them, reused rather than a second import of it. */
 export const AGENTS_CATEGORY_ICON: CategoryIcon = { Icon: BsRobot, color: 'currentColor' };
+
+/** GameDev's own group: the controller, plain foreground like Agents and Workspace. */
+export const GAMEDEV_CATEGORY_ICON: CategoryIcon = { Icon: LuGamepad2, color: 'currentColor' };
 
 /** Per the ask: `MdOutlineWorkspaces`, plain foreground — this category has
  *  no brand to match, unlike Git's. */

@@ -21,6 +21,8 @@ import { appDataDirectory } from '../data-directory';
  * settings sit in `suite-prefs`, also shared. What follows is only what was app-local.
  */
 export const RETIRED_APP_DATA: Readonly<Record<RetiredAppId, readonly string[]>> = {
+  // Renamed Gamer: GameDev moves the whole `apps/gamer` directory itself on first run (apps/gamedev/main/identity.ts).
+  gamer: [],
   // Coder's repository registry, forge account metadata (tokens are in the vault), database
   // connections (passwords too) and the test-trust list: `<userData>/<file>`.
   coder: ['repos.json', 'forge-accounts.json', 'db-connections.json', 'tests-trust.json'],

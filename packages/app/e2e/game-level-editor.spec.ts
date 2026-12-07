@@ -6,7 +6,7 @@ import { clickRailLink, installMockBridge, type MockFixtures } from '../test-sup
 import { settle } from './shots-helper';
 
 /**
- * Media ▸ Games ▸ Level editor (Phase 132 Theme D). The editor paints on a `<canvas>` and turns a pointer
+ * GameDev ▸ Game Engine ▸ Editor (Phase 132 Theme D). The editor paints on a `<canvas>` and turns a pointer
  * position into a cell with `getBoundingClientRect` and the fitted view, which jsdom cannot do (no layout, no
  * real pointer events). This spec drags the Paint tool over three cells, paints a fourth and undoes it (a
  * stroke is one undo step), saves, and asserts the `level-set` payload the
@@ -37,12 +37,11 @@ test('paint three cells by pointer drag, undo the next stroke, Save writes one l
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible({ timeout: 30_000 });
   await expect(async () => {
-    await clickRailLink(page, 'Media');
-    await page.getByRole('tab', { name: 'Games' }).click();
+    await clickRailLink(page, 'Game Engine');
     await expect(page.getByText('Level Game').first()).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 10_000 });
   await page.getByText('Level Game').first().click();
-  await page.getByRole('tab', { name: 'Level editor' }).click();
+  await page.getByRole('tab', { name: 'Editor' }).click();
 
   const canvas = page.getByTestId('level-canvas');
   await expect(page.getByTestId('level-editor')).toBeVisible();

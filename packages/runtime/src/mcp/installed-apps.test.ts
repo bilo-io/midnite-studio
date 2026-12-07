@@ -14,19 +14,19 @@ describe('createMcpToolListing', () => {
   });
 
   it('two installed sets give two lists, and an unlisted tool is not served', () => {
-    // The Model feature's manifest is what claims `model_list` for Gamer (Phase 113 Theme S); the runtime cannot
+    // The Model feature's manifest is what claims `model_list` for GameDev (Phase 113 Theme S); the runtime cannot
     // import a feature, so a stub says the same.
-    const manifests = [{ owner: 'gamer', mcpTools: ['model_list'] }] as const;
-    const gamer = createMcpToolListing({ installed: installedAppsFromIds(['gamer']), manifests });
+    const manifests = [{ owner: 'gamedev', mcpTools: ['model_list'] }] as const;
+    const gamedev = createMcpToolListing({ installed: installedAppsFromIds(['gamedev']), manifests });
     const agents = createMcpToolListing({ installed: installedAppsFromIds(['agents']), manifests });
-    expect(gamer.list()).toContain('model_list');
-    expect(gamer.list()).not.toContain('forge.pulls');
+    expect(gamedev.list()).toContain('model_list');
+    expect(gamedev.list()).not.toContain('forge.pulls');
     expect(agents.list()).toContain('forge.pulls');
     expect(agents.list()).not.toContain('model_list');
-    expect(gamer.isListed('model_list')).toBe(true);
-    expect(gamer.isListed('forge.pulls')).toBe(false);
+    expect(gamedev.isListed('model_list')).toBe(true);
+    expect(gamedev.isListed('forge.pulls')).toBe(false);
     // Frame tools are in both.
-    expect(gamer.isListed('repo.list') && agents.isListed('repo.list')).toBe(true);
+    expect(gamedev.isListed('repo.list') && agents.isListed('repo.list')).toBe(true);
   });
 
   it('re-reads the source, so an install shows up without a restart', () => {

@@ -1,5 +1,5 @@
 import { SETTINGS_PAGE_IDS, VIEW_IDS } from '@midnite/studio-shared/domain/view';
-import { MEDIA_TABS } from '@midnite/studio-shared/media';
+import { GAME_ENGINE_TABS, MEDIA_TABS } from '@midnite/studio-shared/media';
 import { midniteLinkArg, parseMidniteLink, type MidniteAppId, type MidniteLinkTarget } from '@midnite/studio-shared/midnite-link';
 import type { RetiredAppId } from '@midnite/studio-shared/modules';
 import type { LinkRateLimiter } from '@midnite/studio-shared/page-deep-link';
@@ -106,7 +106,7 @@ export async function handleMidniteLink(
   deps: RouterDeps,
   actions: RouterActions,
 ): Promise<RouteDecision | null> {
-  const target = parseMidniteLink(raw, { views: VIEW_IDS, tabs: MEDIA_TABS, pages: SETTINGS_PAGE_IDS });
+  const target = parseMidniteLink(raw, { views: VIEW_IDS, tabs: [...MEDIA_TABS, ...GAME_ENGINE_TABS], pages: SETTINGS_PAGE_IDS });
   if (target === null) return null;
   if (target.run !== undefined && deps.runLimiter && !deps.runLimiter.allow('run')) return { kind: 'throttled' };
   const decision = await routeTarget(target, deps, parseMidniteLink(raw) ?? target);

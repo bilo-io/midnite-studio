@@ -120,7 +120,7 @@ export const isGameMcpToolId = (value: string): value is GameMcpToolId =>
 /**
  * The tools a game agent run's **private** server answers (Phase 107 Theme M): everything but creating or
  * opening another game. The contract between that server (`createGameAgentDispatch`) and the per-run shim
- * Gamer ships, which lists exactly these and forwards nothing else.
+ * GameDev ships, which lists exactly these and forwards nothing else.
  */
 export const GAME_AGENT_TOOL_IDS: readonly GameMcpToolId[] = GAME_MCP_TOOL_IDS.filter((id) => id !== 'game_create' && id !== 'game_open');
 

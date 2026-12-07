@@ -10,12 +10,12 @@ import { STUDIO_MCP_TOOL_MANIFESTS } from './mcp-tool-manifests';
  * manifests — the server lists tools from one list, the Tools page from the other.
  */
 describe('STUDIO_MCP_TOOL_MANIFESTS', () => {
-  it('claims the music tools for Creator and Gamer\'s tools for Gamer', () => {
+  it('claims the music tools for Creator and GameDev\'s tools for GameDev', () => {
     const byOwner: Record<string, number> = {};
     for (const manifest of STUDIO_MCP_TOOL_MANIFESTS) byOwner[manifest.owner] = (byOwner[manifest.owner] ?? 0) + manifest.mcpTools.length;
-    expect(Object.keys(byOwner).sort()).toEqual(['creator', 'gamer', 'startup']);
+    expect(Object.keys(byOwner).sort()).toEqual(['creator', 'gamedev', 'startup']);
     expect(byOwner['creator']).toBe(16);
-    expect(byOwner['gamer']).toBe(119);
+    expect(byOwner['gamedev']).toBe(119);
     expect(byOwner['startup']).toBe(8);
   });
 });

@@ -15,8 +15,8 @@ describe('midnite:// links', () => {
 
   it('builds links', () => {
     expect(midniteOpenLink({ app: 'agents' })).toBe('midnite://open?app=agents');
-    expect(midniteOpenLink({ app: 'gamer', view: 'media', tab: 'game' })).toBe(
-      'midnite://open?app=gamer&view=media&tab=game',
+    expect(midniteOpenLink({ app: 'gamedev', view: 'media', tab: 'game' })).toBe(
+      'midnite://open?app=gamedev&view=media&tab=game',
     );
     expect(midniteOpenLink({ app: 'vanguard', page: 'accounts' })).toBe('midnite://open?app=vanguard&page=accounts');
     // tab only rides along with the media view
@@ -25,8 +25,8 @@ describe('midnite:// links', () => {
 
   it('round-trips every app, and a view/tab/page target', () => {
     for (const app of MIDNITE_APP_IDS) expect(parseMidniteLink(midniteOpenLink({ app }), vocab)).toEqual({ app });
-    expect(parseMidniteLink(midniteOpenLink({ app: 'gamer', view: 'media', tab: 'game' }), vocab)).toEqual({
-      app: 'gamer',
+    expect(parseMidniteLink(midniteOpenLink({ app: 'gamedev', view: 'media', tab: 'game' }), vocab)).toEqual({
+      app: 'gamedev',
       view: 'media',
       tab: 'game',
     });
@@ -53,8 +53,8 @@ describe('midnite:// links', () => {
 
   it('drops a bad view, tab or page instead of failing the link', () => {
     expect(parseMidniteLink('midnite://open?app=agents&view=bogus', vocab)).toEqual({ app: 'agents' });
-    expect(parseMidniteLink('midnite://open?app=gamer&view=media&tab=bogus', vocab)).toEqual({
-      app: 'gamer',
+    expect(parseMidniteLink('midnite://open?app=gamedev&view=media&tab=bogus', vocab)).toEqual({
+      app: 'gamedev',
       view: 'media',
     });
     expect(parseMidniteLink('midnite://open?app=vanguard&page=bogus', vocab)).toEqual({ app: 'vanguard' });
@@ -130,6 +130,10 @@ describe('midnite:// links', () => {
     it('lets an explicit module the host carries win, and ignores one it does not', () => {
       expect(parseMidniteLink('midnite://open?app=coder&module=creator')).toMatchObject({ app: 'agents', module: 'creator' });
       expect(parseMidniteLink('midnite://open?app=coder&module=vault')).toMatchObject({ app: 'agents', module: 'coder' });
+    });
+
+    it('resolves the old gamer id to GameDev', () => {
+      expect(parseMidniteLink('midnite://open?app=gamer')).toMatchObject({ app: 'gamedev', module: 'gamedev', legacyApp: 'gamer' });
     });
 
     it('never offers a retired id as a resolved app', () => {

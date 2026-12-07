@@ -39,7 +39,7 @@ import { mediaStore, notifyMediaChanged } from './media-handlers';
  * read by an Ollama vision model. Files land under `.midnite/media/model/<project>/` through the media
  * store's jail. The feature owns the service, library, sculpt store and the eight channels; this is Studio's
  * half of them — the Ollama client, the roster's agents, the iterative MCP harness, the Trash and the save
- * dialog. Gamer wires its own.
+ * dialog. GameDev wires its own.
  */
 const ollamaBaseUrl = async (): Promise<string> => (await getConfiguredOllamaHost()) ?? resolveOllamaBaseUrl();
 

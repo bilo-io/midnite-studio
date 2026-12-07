@@ -12,7 +12,7 @@ describe('launcher model', () => {
   });
 
   it('searches names, taglines and features, every word', () => {
-    expect(matchesQuery(app('gamer'), 'terrain')).toBe(true);
+    expect(matchesQuery(app('gamedev'), 'terrain')).toBe(true);
     expect(matchesQuery(app('agents'), 'midnite db')).toBe(true);
     expect(matchesQuery(app('agents'), 'terrain')).toBe(false);
     // An absorbed app is found through the host that carries its module.
@@ -30,7 +30,7 @@ describe('launcher model', () => {
     expect(all[0]!.apps[0]!.id).toBe('studio');
 
     const found = visibleSections({ filter: 'all', query: 'sprites', sort: 'suite', stateOf: () => 'installed' });
-    expect(found).toEqual([{ section: 'suite', apps: [app('gamer')] }]);
+    expect(found).toEqual([{ section: 'suite', apps: [app('gamedev')] }]);
 
     expect(visibleSections({ filter: 'updates', query: '', sort: 'suite', stateOf: () => 'installed' })).toEqual([]);
 
@@ -38,7 +38,7 @@ describe('launcher model', () => {
     expect(byName.find((g) => g.section === 'suite')!.apps.map((a) => a.name)).toEqual([
       'Agents',
       'Browser',
-      'Gamer',
+      'GameDev',
       'Git',
       'Guardian',
       'Health',
@@ -56,20 +56,20 @@ describe('launcher model', () => {
     const removable = removableApps((a) =>
       a.id === 'studio'
         ? { state: 'update', source: 'studio' }
-        : a.id === 'gamer'
+        : a.id === 'gamedev'
           ? { state: 'installed', source: 'bundle' }
           : a.id === 'vanguard'
             ? { state: 'not-installed', source: 'bundle' }
             : { state: 'installed', source: 'studio' },
     );
-    expect(removable.map((a) => a.id)).toEqual(['gamer', 'studio']);
+    expect(removable.map((a) => a.id)).toEqual(['gamedev', 'studio']);
     expect(removableApps(() => ({ state: 'not-installed', source: 'bundle' }))).toEqual([]);
   });
 
   it('summarises a bulk removal, naming each skipped app and why', () => {
     expect(removalSummary([{ app: app('studio'), result: { ok: true } }])).toEqual({ message: 'Moved 1 app to the Trash.', tone: 'info' });
     const partial = removalSummary([
-      { app: app('gamer'), result: { ok: true } },
+      { app: app('gamedev'), result: { ok: true } },
       { app: app('studio'), result: { ok: false, message: 'Midnyte Studio is running — quit it first.' } },
     ]);
     expect(partial.tone).toBe('error');

@@ -5,7 +5,7 @@ import { fixtures } from '../test-support/fixtures';
 import { clickRailLink, installMockBridge, type MockFixtures } from '../test-support/mock-bridge';
 
 /**
- * Playwright/real-browser: Media ▸ Models' explorer drag and drop. Needs a real browser because the
+ * Playwright/real-browser: GameDev ▸ Assets ▸ Modeling' explorer drag and drop. Needs a real browser because the
  * move is driven by native HTML5 drag events (dragstart / dragover / drop with a live DataTransfer and
  * real hit-testing of the drop target) — jsdom only fires the events we hand it, so what vitest
  * (`model-explorer.bridge.test.tsx`) proves is the drop *rules*; this proves a real pointer gesture reaches
@@ -28,9 +28,9 @@ async function openModels(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible({ timeout: 90_000 });
   await expect(async () => {
-    await clickRailLink(page, 'Media');
-    await page.getByRole('tab', { name: 'Models' }).click();
-    await expect(page.getByRole('tab', { name: 'Models', selected: true })).toBeVisible({ timeout: 500 });
+    await clickRailLink(page, 'Assets');
+    await page.getByRole('tab', { name: 'Modeling' }).click();
+    await expect(page.getByRole('tab', { name: 'Modeling', selected: true })).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 5000 });
 }
 

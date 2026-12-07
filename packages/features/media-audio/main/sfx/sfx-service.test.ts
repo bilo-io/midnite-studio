@@ -154,8 +154,8 @@ describe('SFX service — handle', () => {
 
 describe('unavailableSfx', () => {
   it('answers status with the reason and refuses everything else', async () => {
-    const handle = unavailableSfx('Midnite Gamer');
-    expect(await handle({ op: 'status' })).toMatchObject({ ok: true, value: { state: 'unavailable', reason: expect.stringContaining('Midnite Gamer') } });
+    const handle = unavailableSfx('Midnite GameDev');
+    expect(await handle({ op: 'status' })).toMatchObject({ ok: true, value: { state: 'unavailable', reason: expect.stringContaining('Midnite GameDev') } });
     expect((await handle({ op: 'install' })).ok).toBe(false);
   });
 });

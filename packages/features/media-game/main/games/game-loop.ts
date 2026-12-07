@@ -5,7 +5,7 @@ import { createPlaytests, type Playtests } from './playtest';
 
 /**
  * The play-test loop over one `GamesRuntime` (Phase 113 Theme S slice 3) — play-tests (Theme O) and the
- * `game_*` tool implementations (Theme D), wired the same way in Studio and Gamer. What only the app has is
+ * `game_*` tool implementations (Theme D), wired the same way in Studio and GameDev. What only the app has is
  * the page behind a run's view: Electron's `WebContents`, which the feature reaches through `contents`, a
  * cast the composer makes once (the feature never imports `electron`).
  *

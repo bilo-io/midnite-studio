@@ -48,6 +48,9 @@ const LEGACY_VIEW_IDS = [
   'workflows',
   'prompts',
   'media',
+  // The GameDev rail group (Assets, Game Engine), split out of Media's tab strip.
+  'assets',
+  'game-engine',
   'models',
   'agents',
   'apiClient',

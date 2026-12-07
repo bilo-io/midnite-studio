@@ -30,7 +30,7 @@ describe('SITE_APPS', () => {
     for (const id of ['launcher', ...SITE_APPS.map((app) => app.id)]) {
       expect(logoFiles, `public/img/apps/${id}.png`).toContain(`${id}.png`);
     }
-    expect(appLogoHref('gamer')).toBe('/img/apps/gamer.png');
+    expect(appLogoHref('gamedev')).toBe('/img/apps/gamedev.png');
   });
 
   it('gives every app a four-stop spectrum of hex colours', () => {
@@ -54,11 +54,11 @@ describe('SITE_APPS', () => {
     }
   });
 
-  it('lists the launcher’s apps in the launcher’s order, Guardian right after Gamer', () => {
+  it('lists the launcher’s apps in the launcher’s order, Guardian right after GameDev', () => {
     expect(SITE_APPS.map((app) => app.id)).toEqual([
       'studio',
       'agents',
-      'gamer',
+      'gamedev',
       'guardian',
       'media',
       'money',
@@ -86,10 +86,11 @@ describe('SITE_APPS', () => {
 
 describe('appIndexFromHash', () => {
   it('finds an app by its fragment, and nothing for anything else', () => {
-    expect(appIndexFromHash('#gamer')).toBe(SITE_APPS.findIndex((app) => app.id === 'gamer'));
+    expect(appIndexFromHash('#gamedev')).toBe(SITE_APPS.findIndex((app) => app.id === 'gamedev'));
     // A retired app's old fragment lands on the app that holds it now.
     expect(appIndexFromHash('#coder')).toBe(SITE_APPS.findIndex((app) => app.id === 'agents'));
     expect(appIndexFromHash('#vanguard')).toBe(SITE_APPS.findIndex((app) => app.id === 'guardian'));
+    expect(appIndexFromHash('#gamer')).toBe(SITE_APPS.findIndex((app) => app.id === 'gamedev'));
     expect(appIndexFromHash('#nope')).toBeNull();
     expect(appIndexFromHash('')).toBeNull();
   });

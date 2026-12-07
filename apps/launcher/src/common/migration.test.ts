@@ -14,7 +14,7 @@ const status = (ids: string[]): AppsStatus => ({
 describe('replacedBundles', () => {
   it('is empty with no status or no retired bundle installed', () => {
     expect(replacedBundles('agents', null)).toEqual([]);
-    expect(replacedBundles('agents', status(['gamer', 'mind']))).toEqual([]);
+    expect(replacedBundles('agents', status(['gamedev', 'mind']))).toEqual([]);
   });
 
   it('lists the retired bundles of one host, and no other host', () => {
@@ -22,6 +22,15 @@ describe('replacedBundles', () => {
     expect(replacedBundles('agents', s).map((r) => r.id)).toEqual(['coder', 'creator']);
     expect(replacedBundles('vanguard', s).map((r) => r.id)).toEqual(['cleaner', 'vault']);
     expect(replacedBundles('mind', s)).toEqual([]);
+  });
+
+  it('offers an installed Midnite Gamer bundle for removal and a GameDev reinstall', () => {
+    const s = status(['gamer']);
+    const replaced = replacedBundles('gamedev', s);
+    expect(replaced).toEqual([{ id: 'gamer', name: 'Gamer', version: '0.4.0' }]);
+    expect(replacesLine(replaced)).toBe('Replaces Gamer');
+    expect(swapOffer(replaced, false)).toBe('install-host');
+    expect(swapOffer(replaced, true)).toBe('remove-old');
   });
 
   it('covers every retired bundle through its host', () => {

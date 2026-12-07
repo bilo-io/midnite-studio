@@ -1,21 +1,24 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { LuGamepad2, LuPencilRuler } from 'react-icons/lu';
+import { LuGamepad2, LuLayers, LuPencilRuler } from 'react-icons/lu';
 
 import { EmptyState } from '@midnite/studio-frame';
 
 import { GameConsoleDrawer } from './game-console-drawer';
 import { LevelEditor } from './level/level-editor';
+import { LevelsPanel } from './level/levels-panel';
 import { isLive, useGameRunStore } from './game-run-store';
 import { GameRunnerHost, type GameResolution } from './game-runner-host';
 import type { GameMode } from './use-game-mode';
 
 const TABS: readonly { mode: GameMode; label: string; icon: typeof LuGamepad2 }[] = [
-  { mode: 'editor', label: 'Level editor', icon: LuPencilRuler },
-  { mode: 'play', label: 'Play mode', icon: LuGamepad2 },
+  { mode: 'levels', label: 'Levels', icon: LuLayers },
+  { mode: 'editor', label: 'Editor', icon: LuPencilRuler },
+  { mode: 'play', label: 'Preview', icon: LuGamepad2 },
 ];
 
 /**
- * The Games centre panel (Phase 132 Theme B): a **Level editor** tab and a **Play mode** tab over one game.
+ * The Game Engine's centre panel (Phase 132 Theme B): **Levels** (the scenes), **Editor** (the level editor) and
+ * **Preview** (play mode) over one game.
  * Both panels stay mounted — the inactive one is `hidden` — so a run keeps its console and the native game view
  * keeps its stage; `GameRunnerHost`'s `active` flag is what hides that view while the editor shows.
  * `sceneSlot` sits right of the tabs (Theme D's scene picker). `leading` / `trailing` take the side-pane toggles,
@@ -99,6 +102,11 @@ export function GameCenter({
           {trailing ? <div className="flex items-center border-l border-border pl-2">{trailing}</div> : null}
         </div>
       </div>
+      {mode === 'levels' ? (
+        <div role="tabpanel" id="game-panel-levels" aria-labelledby="game-tab-levels" className="min-h-0 flex-1">
+          <LevelsPanel gameId={gameId} onOpened={() => onMode('editor')} />
+        </div>
+      ) : null}
       <div
         role="tabpanel"
         id="game-panel-editor"

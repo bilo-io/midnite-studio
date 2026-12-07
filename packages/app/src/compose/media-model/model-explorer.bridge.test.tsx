@@ -7,7 +7,7 @@ import { fixtures } from '../../../test-support/fixtures';
 import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
-import { MediaView } from '../../features/media/media-view';
+import { AssetsView } from '../../features/media/assets-view';
 
 /**
  * The Models explorer through the mock bridge. Native HTML5 drag events are enough to drive the tree's
@@ -39,7 +39,7 @@ const data: MockFixtures = {
   },
 };
 
-const open = () => renderView(<MediaView />, { fixtures: data, uiState: { selectedRepoId: 'repo-1' } });
+const open = () => renderView(<AssetsView />, { fixtures: data, uiState: { selectedRepoId: 'repo-1' } });
 const library = () => window.midniteStudio!.media.model.library;
 const explorer = () => document.querySelector<HTMLElement>('[data-media-pane="explorer"]')!;
 

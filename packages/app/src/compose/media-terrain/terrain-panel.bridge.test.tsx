@@ -6,7 +6,7 @@ import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
 import { useMapFocus } from '@midnite/studio-feature-media-map/renderer';
-import { MediaView } from '../../features/media/media-view';
+import { AssetsView } from '../../features/media/assets-view';
 
 /**
  * The parameter panel and the viewport's props (Phase 105 Theme D). vitest/jsdom is enough: the R3F
@@ -67,7 +67,7 @@ afterEach(() => {
 });
 
 async function open(text = spec()) {
-  renderView(<MediaView />, { fixtures: seeded(text), uiState: { selectedRepoId: 'repo-1' } });
+  renderView(<AssetsView />, { fixtures: seeded(text), uiState: { selectedRepoId: 'repo-1' } });
   const explorer = document.querySelector<HTMLElement>('[data-media-pane="explorer"]')!;
   fireEvent.click(await within(explorer).findByRole('button', { name: 'dunes' }));
   return screen.findByTestId('terrain-panel');

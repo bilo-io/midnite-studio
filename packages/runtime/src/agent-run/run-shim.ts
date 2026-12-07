@@ -4,7 +4,7 @@ import { callMcpSocket } from './socket-call';
 
 /**
  * The stdio shim of one in-app agent run (Phase 113 Theme S slice 3), minus the MCP SDK (the entry that
- * ships it wires these two handlers into a `Server` over stdio — Gamer's `main/workers/game-mcp-shim.ts`).
+ * ships it wires these two handlers into a `Server` over stdio — GameDev's `main/workers/game-mcp-shim.ts`).
  *
  * Narrower than Studio's general shim on purpose: `tools/list` names **only** the run's tools, a call to any
  * other id is refused here without touching the socket, and the socket is the one `--socket` named — there is

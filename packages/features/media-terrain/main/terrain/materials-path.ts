@@ -6,7 +6,7 @@ import { join } from 'node:path';
  *
  * Packaged: `extraResources` copies `resources/terrain-materials` to `process.resourcesPath/terrain-materials`.
  * Unpackaged / dev: `packages/desktop/resources/terrain-materials`. `MSTUDIO_TERRAIN_MATERIALS_DIR` wins
- * over both — an app that ships the tiles elsewhere (Gamer) points at them with it.
+ * over both — an app that ships the tiles elsewhere (GameDev) points at them with it.
  *
  * No `electron` (Phase 113 Theme S): this runs in the build worker, and a feature's main half may not
  * import it. `app.isPackaged` was only ever true where `resourcesPath/terrain-materials` exists.

@@ -23,7 +23,7 @@ import { installTileProtocol, mapSourceStatuses, type TileProtocolHandle } from 
 /**
  * Everything the Maps feature's main half needs from the app that composes it (Phase 113 Theme S) — the
  * Electron-bound pieces (`net.fetch`, `nativeImage`, `utilityProcess`, `userData`) and the repo-scoped
- * media store. Nothing here is imported from `electron`: Studio's desktop and Gamer's main each hand in
+ * media store. Nothing here is imported from `electron`: Studio's desktop and GameDev's main each hand in
  * their own, so the whole half runs under bare vitest.
  */
 export type MapRuntimeDeps = {
@@ -69,7 +69,7 @@ export type MapRuntime = {
   dispose(): void;
 };
 
-/** The one wiring of Maps' services, shared by Studio's desktop and Gamer — what `media-map-handlers.ts` was. */
+/** The one wiring of Maps' services, shared by Studio's desktop and GameDev — what `media-map-handlers.ts` was. */
 export function createMapRuntime(deps: MapRuntimeDeps): MapRuntime {
   const log = deps.log ?? (() => undefined);
   const map = createMapService({

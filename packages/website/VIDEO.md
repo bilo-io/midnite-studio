@@ -73,7 +73,7 @@ theme, picked by `useResolvedTheme()`. Each still is the clip's poster and the r
 error fallback.
 
 Source: the launcher's renderer on its mock bridge (`moon run launcher:dev`, `?studio=bundles`),
-driven by Playwright at 1280×820 @2x with Chromium's CDP screencast: grid, scroll, open Gamer's
+driven by Playwright at 1280×820 @2x with Chromium's CDP screencast: grid, scroll, open GameDev's
 details panel, close it, scroll back (~10 s). Two edits at capture time keep the frames clean,
 neither in the launcher's source: the mock changelog's `${app} fixture` bullet is dropped, and
 the footer's feed note is hidden, because the site may not name that repo.

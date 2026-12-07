@@ -2,8 +2,8 @@
  * An in-app agent run's host (Phase 113 Theme S) — what an iterative run needs from the app that composes it:
  * a **private** MCP server answering one scoped dispatcher, the stdio shim an agent CLI launches to reach it,
  * the roster entry for the CLI, and a way to run it. Media ▸ Models' iterative engine and Media ▸ Games' agent
- * loop both drive a run through this one shape; Studio and Gamer each implement it (Studio's
- * `desktop/src/main/media/iterative-host.ts`, Gamer's `apps/gamer/main/agent-host.ts`).
+ * loop both drive a run through this one shape; Studio and GameDev each implement it (Studio's
+ * `desktop/src/main/media/iterative-host.ts`, GameDev's `apps/gamedev/main/agent-host.ts`).
  *
  * Declared here, not in either feature, because a feature may not import another feature.
  */

@@ -6,7 +6,7 @@ import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useToastStore } from '../../store/toast-store';
 import { useUiStore } from '../../store/ui-store';
-import { MediaView } from '../../features/media/media-view';
+import { AssetsView } from '../../features/media/assets-view';
 import { useTerrainOpenRequest } from '@midnite/studio-feature-media-terrain/renderer';
 
 /**
@@ -36,7 +36,7 @@ const seeded = (terrainSpec = spec()): MockFixtures => ({
 });
 
 const open = (data: MockFixtures = seeded(), uiState: Record<string, unknown> = { selectedRepoId: 'repo-1' }) =>
-  renderView(<MediaView />, { fixtures: data, uiState });
+  renderView(<AssetsView />, { fixtures: data, uiState });
 
 beforeEach(() => {
   useUiStore.setState({ mediaTab: 'terrain', mediaPaneCollapsed: {}, collapsedAccordionSections: [], activeView: 'media' });
@@ -49,7 +49,7 @@ afterEach(() => {
 const explorer = () => document.querySelector<HTMLElement>('[data-media-pane="explorer"]')!;
 
 describe('Terrain tab', () => {
-  it('is the sixth tab, labelled Terrain', () => {
+  it('is the fourth Assets tab, labelled Terrain', () => {
     open();
     expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toContain('Terrain');
     expect(screen.getByTestId('media-tab-label').textContent).toBe('Terrain');

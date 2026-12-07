@@ -1875,3 +1875,44 @@ describe('v41 -> v42 migration (Phase 154 Theme H)', () => {
     expect(useUiStore.getState().primaryAgentProfileId).toBeNull();
   });
 });
+
+describe('the Media tabs that moved to GameDev', () => {
+  beforeEach(reset);
+
+  it('openMedia sends a moved tab to its Assets or Game Engine view', () => {
+    useUiStore.getState().openMedia('sprite');
+    expect(useUiStore.getState().activeView).toBe('assets');
+    expect(useUiStore.getState().mediaTab).toBe('sprite');
+
+    useUiStore.getState().openMedia('game');
+    expect(useUiStore.getState().activeView).toBe('game-engine');
+    expect(useUiStore.getState().gameEngineTab).toBe('editor');
+
+    useUiStore.getState().openMedia('doc');
+    expect(useUiStore.getState().activeView).toBe('media');
+    expect(useUiStore.getState().mediaTab).toBe('doc');
+  });
+
+  it('openAssets and openGameEngine pick their tab', () => {
+    useUiStore.getState().openAssets('map');
+    expect(useUiStore.getState().activeView).toBe('assets');
+    expect(useUiStore.getState().mediaTab).toBe('map');
+    useUiStore.getState().openGameEngine('levels');
+    expect(useUiStore.getState().activeView).toBe('game-engine');
+    expect(useUiStore.getState().gameEngineTab).toBe('levels');
+  });
+
+  it('reopens a session that was on Media showing a moved tab on its new view', () => {
+    const merge = useUiStore.persist.getOptions().merge!;
+    const onMedia = { ...useUiStore.getState(), activeView: 'media' as const };
+    const assets = merge({ mediaTab: 'terrain' }, onMedia) as { activeView: string; mediaTab: string };
+    expect(assets.activeView).toBe('assets');
+    expect(assets.mediaTab).toBe('terrain');
+    const engine = merge({ mediaTab: 'game' }, onMedia) as { activeView: string; gameEngineTab: string };
+    expect(engine.activeView).toBe('game-engine');
+    expect(engine.gameEngineTab).toBe('editor');
+    // A tab Media kept, or a session on another view, is left alone.
+    expect((merge({ mediaTab: 'video' }, onMedia) as { activeView: string }).activeView).toBe('media');
+    expect((merge({ mediaTab: 'sprite' }, { ...onMedia, activeView: 'graph' }) as { activeView: string }).activeView).toBe('graph');
+  });
+});

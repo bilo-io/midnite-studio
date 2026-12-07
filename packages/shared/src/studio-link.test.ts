@@ -6,7 +6,12 @@ import { studioBrowserLink, studioCaptureLink, studioSettingsLink, studioViewLin
 describe('studio-link', () => {
   it('builds a view link, keeping a tab only next to media', () => {
     expect(studioViewLink('sessions')).toBe('midnite-studio://view?id=sessions');
-    expect(studioViewLink('media', 'game')).toBe('midnite-studio://view?id=media&tab=game');
+    expect(studioViewLink('media', 'library')).toBe('midnite-studio://view?id=media&tab=library');
+    // A Media tab that moved to the GameDev rail group is spelled as its new home.
+    expect(studioViewLink('media', 'game')).toBe('midnite-studio://view?id=game-engine&tab=editor');
+    expect(studioViewLink('media', 'sprite')).toBe('midnite-studio://view?id=assets&tab=sprite');
+    expect(studioViewLink('assets', 'map')).toBe('midnite-studio://view?id=assets&tab=map');
+    expect(studioViewLink('game-engine', 'levels')).toBe('midnite-studio://view?id=game-engine&tab=levels');
     expect(studioViewLink('sessions', 'game')).toBe('midnite-studio://view?id=sessions');
   });
 

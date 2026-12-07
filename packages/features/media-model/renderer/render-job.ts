@@ -50,7 +50,7 @@ import { editorScene, meshGeometry } from './spec-geometry';
  * lazily by `SpriteRenderHost` on the first request, so three's renderer costs nothing until then. It lives in
  * the Model feature (Phase 113 Theme S) because it is built from the Model tab's own scene code; the Sprites
  * feature sees it only as the `SpriteRenderJobModule` its host port hands to `SpriteRenderHost` (a structural
- * match — `runRenderJob(event, { readText, post })`), and both Studio and Gamer load it from here.
+ * match — `runRenderJob(event, { readText, post })`), and both Studio and GameDev load it from here.
  *
  * - The model is built exactly as the Models editor builds it (`editorScene`, `rigModel`, `posedScene`
  *   — the kernel's CPU skinning), with the editor's own lights for `lit`.

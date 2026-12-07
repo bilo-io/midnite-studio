@@ -46,7 +46,7 @@ const SCROLL_LOCK_MS = 1200;
  * `SCROLL_LOCK_MS` passes, if something interrupts the scroll).
  *
  * **The fragment follows the slide**, by `replaceState` so it adds no history
- * entry per swipe: `/apps/#gamer` is a link to Gamer's slide, and opening it
+ * entry per swipe: `/apps/#gamedev` is a link to GameDev's slide, and opening it
  * lands there without animating past the others.
  *
  * Accessibility follows the WAI carousel pattern: a labelled region with
@@ -88,7 +88,7 @@ export const AppsCarousel = ({ apps, active, onActiveChange, version }: AppsCaro
     [apps.length, onActiveChange, scrollToSlide],
   );
 
-  // First paint: land on the slide the page opened with (a `#gamer` link), with
+  // First paint: land on the slide the page opened with (a `#gamedev` link), with
   // no animation past the ones before it.
   useLayoutEffect(() => {
     scrollToSlide(active, true);
@@ -137,7 +137,7 @@ export const AppsCarousel = ({ apps, active, onActiveChange, version }: AppsCaro
     }
   }, [active, apps, reduced]);
 
-  // A fragment changed from outside (a link to `#gamer` elsewhere on the page).
+  // A fragment changed from outside (a link to `#gamedev` elsewhere on the page).
   useEffect(() => {
     const onHashChange = () => {
       const index = apps.findIndex((app) => `#${app.id}` === window.location.hash);

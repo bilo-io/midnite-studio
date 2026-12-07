@@ -2,7 +2,7 @@ import { CHANNELS, defineFeatureManifest, EVENT_CHANNELS } from '@midnite/studio
 
 /**
  * The shared media feature (Phase 113 Theme Q) — the plumbing Creator, Media,
- * Gamer and Studio all compose: the Media shell and its tab registry, the
+ * GameDev and Studio all compose: the Media shell and its tab registry, the
  * media kit, and the repo-scoped media store, watcher and ffmpeg export.
  *
  * `media` is one placement folder split into several packages

@@ -15,18 +15,18 @@ import {
 
 /**
  * Audio's manifest (`packages/features/media-audio/manifest.ts`) is where the `music_*` and `sfx_*` tools
- * are claimed for Creator, and the Model, Game, Terrain, Sprite and Map manifests are where Gamer's tools are
+ * are claimed for Creator, and the Model, Game, Terrain, Sprite and Map manifests are where GameDev's tools are
  * (Phase 113 Theme S); `shared` cannot import a feature, so these are the same claims by prefix and each
  * feature's own test (`manifest.test.ts`) pins that the real manifest lists exactly these.
  */
 const MUSIC_TOOLS = MCP_TOOL_IDS.filter((id) => id.startsWith('music_'));
 const SFX_TOOLS = MCP_TOOL_IDS.filter((id) => id.startsWith('sfx_'));
-const GAMER_TOOLS = MCP_TOOL_IDS.filter(
+const GAMEDEV_TOOLS = MCP_TOOL_IDS.filter(
   (id) => /^(model|game|terrain|sprite|map)_/.test(id) || id === 'tileset_generate' || id === 'background_generate',
 );
 const CREATOR_MANIFEST = { owner: 'creator', mcpTools: [...MUSIC_TOOLS, ...SFX_TOOLS] } as const;
-const GAMER_MANIFEST = { owner: 'gamer', mcpTools: GAMER_TOOLS } as const;
-const MANIFESTS = [CREATOR_MANIFEST, GAMER_MANIFEST];
+const GAMEDEV_MANIFEST = { owner: 'gamedev', mcpTools: GAMEDEV_TOOLS } as const;
+const MANIFESTS = [CREATOR_MANIFEST, GAMEDEV_MANIFEST];
 
 /** What an app lists with the Studio manifests passed, as every consumer does. */
 const ownerOf = (id: McpToolId) => mcpToolOwner(id, MANIFESTS);
@@ -39,10 +39,10 @@ describe('tool listing per installed set', () => {
     const STUDIO_TOOLS = MCP_TOOL_IDS.filter((id) => !id.startsWith('startup_'));
     expect(listMcpToolIds(ALL_APPS_INSTALLED, MANIFESTS)).toEqual(STUDIO_TOOLS);
     expect(listMcpToolIds(ALL_APPS_INSTALLED, MANIFESTS, { includeSuiteServed: true })).toEqual([...MCP_TOOL_IDS]);
-    // Without the manifests the music and Gamer tools fall to the frame (always listed): nothing is lost, only mis-owned.
+    // Without the manifests the music and GameDev tools fall to the frame (always listed): nothing is lost, only mis-owned.
     expect(listMcpToolIds(ALL_APPS_INSTALLED)).toEqual(STUDIO_TOOLS);
-    expect(listMcpToolIds(installedSet([]))).toEqual(expect.arrayContaining(GAMER_TOOLS));
-    expect(listMcpToolIds(installedSet([]), MANIFESTS).some((id) => GAMER_TOOLS.includes(id))).toBe(false);
+    expect(listMcpToolIds(installedSet([]))).toEqual(expect.arrayContaining(GAMEDEV_TOOLS));
+    expect(listMcpToolIds(installedSet([]), MANIFESTS).some((id) => GAMEDEV_TOOLS.includes(id))).toBe(false);
     // Pinned count: a new tool must be deliberately placed (and this number bumped).
     expect(MCP_TOOL_IDS).toHaveLength(174);
     const histogram: Record<string, number> = {};
@@ -52,7 +52,7 @@ describe('tool listing per installed set', () => {
         "agents": 4,
         "creator": 16,
         "frame": 27,
-        "gamer": 119,
+        "gamedev": 119,
         "startup": 8,
       }
     `);
@@ -68,9 +68,9 @@ describe('tool listing per installed set', () => {
     expect(listed.some((id) => id.startsWith('model_') || id.startsWith('forge.'))).toBe(false);
   });
 
-  it('{gamer} adds the media-for-games tools and nothing of coder or agents', () => {
-    const listed = listMcpToolIds(installedSet(['gamer']), MANIFESTS);
-    expect(listed).toEqual(MCP_TOOL_IDS.filter((id) => FRAME_TOOLS.includes(id) || ownedBy('gamer').includes(id)));
+  it('{gamedev} adds the media-for-games tools and nothing of coder or agents', () => {
+    const listed = listMcpToolIds(installedSet(['gamedev']), MANIFESTS);
+    expect(listed).toEqual(MCP_TOOL_IDS.filter((id) => FRAME_TOOLS.includes(id) || ownedBy('gamedev').includes(id)));
     expect(listed).toContain('model_list');
     expect(listed).toContain('map_goto');
     expect(listed).not.toContain('forge.pulls');
@@ -90,11 +90,11 @@ describe('tool listing per installed set', () => {
     expect(defaultMcpToolOwner('forge.pulls')).toBe('agents');
     expect(listMcpToolIds(installedSet(['agents']), MANIFESTS)).toContain('forge.pulls');
     expect(listMcpToolIds(installedSet(['coder']), MANIFESTS)).not.toContain('forge.pulls');
-    expect(listMcpToolIds(installedSet(['gamer']), MANIFESTS)).not.toContain('forge.pulls');
+    expect(listMcpToolIds(installedSet(['gamedev']), MANIFESTS)).not.toContain('forge.pulls');
     expect(listMcpToolIds(installedSet(['coder']), MANIFESTS)).not.toContain(MUSIC_TOOLS[0]!);
   });
 
-  it('{creator} lists the music tools and nothing of gamer, coder or agents', () => {
+  it('{creator} lists the music tools and nothing of gamedev, coder or agents', () => {
     const listed = listMcpToolIds(installedSet(['creator']), MANIFESTS);
     expect(listed).toEqual(MCP_TOOL_IDS.filter((id) => FRAME_TOOLS.includes(id) || MUSIC_TOOLS.includes(id) || SFX_TOOLS.includes(id)));
     expect(listed).toContain('music_add_notes');
@@ -103,7 +103,7 @@ describe('tool listing per installed set', () => {
   });
 
   it('two different installed sets give two different lists', () => {
-    expect(listMcpToolIds(installedSet(['gamer']))).not.toEqual(listMcpToolIds(installedSet(['agents'])));
+    expect(listMcpToolIds(installedSet(['gamedev']))).not.toEqual(listMcpToolIds(installedSet(['agents'])));
   });
 
   it('every tool resolves to the frame or a real app', () => {
@@ -112,10 +112,10 @@ describe('tool listing per installed set', () => {
       expect(owner === 'frame' || (PLACEMENT_APP_IDS as readonly string[]).includes(owner)).toBe(true);
     }
     // The default table names the apps whose tools no manifest claims yet; Creator's left it for Audio's
-    // manifest and Gamer's for its five feature manifests.
+    // manifest and GameDev's for its five feature manifests.
     expect([...MCP_TOOL_OWNING_APPS].sort()).toEqual(['agents', 'startup']);
     expect(MUSIC_TOOLS.every((id) => defaultMcpToolOwner(id) === 'frame')).toBe(true);
-    expect(GAMER_TOOLS.every((id) => defaultMcpToolOwner(id) === 'frame')).toBe(true);
+    expect(GAMEDEV_TOOLS.every((id) => defaultMcpToolOwner(id) === 'frame')).toBe(true);
   });
 });
 

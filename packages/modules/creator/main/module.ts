@@ -20,7 +20,7 @@ export type CreatorModuleServices = {
  * The Creator module's main half (Phase 124 Theme E.3), on the same seam a feature uses so a host mounts it
  * through `mountModuleMains`: the report feature's channels and the media features' — media-core's store,
  * watcher and export, Docs, Images, Audio and Video. A host whose own module already registers media-core
- * (Gamer) marks those channels `shared` on this mount and hands `electron.media` over.
+ * (GameDev) marks those channels `shared` on this mount and hands `electron.media` over.
  */
 export const creatorModuleMain = defineFeatureMain<CreatorModuleServices>({
   feature: 'creator',

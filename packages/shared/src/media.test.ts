@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ASSET_TABS,
+  gameDevTargetForMediaTab,
+  MEDIA_STRIP_TABS,
   FFMPEG_EXPORT_FORMATS,
   MEDIA_EXPORT_FORMAT_INFO,
   MEDIA_TAB_EXPORT_FORMATS,
@@ -27,5 +30,20 @@ describe('media contract', () => {
     for (const tab of ['image', 'video', 'audio'] as const) {
       expect(MEDIA_TAB_EXPORT_FORMATS[tab].every((f) => FFMPEG_EXPORT_FORMATS.includes(f))).toBe(true);
     }
+  });
+});
+
+describe('the GameDev tabs that left Media', () => {
+  it('keeps them as media tabs for storage but off Media strip', () => {
+    for (const tab of ASSET_TABS) expect(MEDIA_TABS).toContain(tab);
+    expect(MEDIA_STRIP_TABS).toEqual(['doc', 'image', 'video', 'audio', 'sfx', 'library']);
+  });
+
+  it('redirects an old media tab to the Assets or Game Engine view', () => {
+    expect(gameDevTargetForMediaTab('sprite')).toEqual({ view: 'assets', tab: 'sprite' });
+    expect(gameDevTargetForMediaTab('map')).toEqual({ view: 'assets', tab: 'map' });
+    expect(gameDevTargetForMediaTab('game')).toEqual({ view: 'game-engine', tab: 'editor' });
+    expect(gameDevTargetForMediaTab('doc')).toBeNull();
+    expect(gameDevTargetForMediaTab(null)).toBeNull();
   });
 });

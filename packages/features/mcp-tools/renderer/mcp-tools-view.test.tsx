@@ -337,13 +337,13 @@ describe('McpToolsView in an app with no server of its own', () => {
   // `agents` + the frame's tools only: `isAppInstalled` follows `shared/src/mcp-tool-owners.ts`.
   const onlyAgents = (app: string) => app === 'agents';
 
-  it('lists the frame and Agents tools, and no Gamer or Creator tools', async () => {
+  it('lists the frame and Agents tools, and no GameDev or Creator tools', async () => {
     installBridge();
     // The app passes Audio's manifest, which is what makes `music_*` Creator's, and the Model feature's, which makes
-    // `model_*` Gamer's (stubs: a feature cannot import another).
+    // `model_*` GameDev's (stubs: a feature cannot import another).
     const manifests = [
       { owner: 'creator', mcpTools: ['music_set_tempo'] },
-      { owner: 'gamer', mcpTools: ['model_set_spec'] },
+      { owner: 'gamedev', mcpTools: ['model_set_spec'] },
     ] as const;
     render(<McpToolsView isAppInstalled={onlyAgents} serverAvailable={false} manifests={manifests} />, { wrapper: createWrapper() });
     expect(await screen.findByText('repo.list')).toBeTruthy();

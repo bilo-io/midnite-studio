@@ -211,7 +211,7 @@ export function createSfxService(deps: SfxServiceDeps) {
 export type SfxService = ReturnType<typeof createSfxService>;
 
 /**
- * The dispatcher a host without the engine composes (Creator, Gamer, Media): the status says why, which the
+ * The dispatcher a host without the engine composes (Creator, GameDev, Media): the status says why, which the
  * tab shows in place of the install button; every other op is refused.
  */
 export function unavailableSfx(appName: string) {

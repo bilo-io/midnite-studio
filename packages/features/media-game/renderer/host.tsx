@@ -1,4 +1,4 @@
-import type { GameSummary } from '@midnite/studio-shared';
+import type { GameEngineTab, GameSummary } from '@midnite/studio-shared';
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
 
 /**
@@ -60,8 +60,13 @@ export type GameHost = {
   Popover?: ComponentType<GamePopoverProps>;
   agent?: GameAgentUi;
   /**
+   * The Game Engine view's active tab (Levels, Editor, Preview), a hook returning it with its setter, so the
+   * app's deep links and rail can drive it. Absent → the tab keeps its own state.
+   */
+  useEngineTab?: () => readonly [GameEngineTab, (tab: GameEngineTab) => void];
+  /**
    * Remove from list also takes the game's repo out of the app's repos panel (Studio: the panel is the list's
-   * source), and the menu item says so. Absent → the plain label (Gamer keeps its own opened-games list).
+   * source), and the menu item says so. Absent → the plain label (GameDev keeps its own opened-games list).
    */
   removesRepo?: boolean;
 };

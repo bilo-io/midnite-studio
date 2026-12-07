@@ -18,18 +18,18 @@ export function createMockBridge(mode: string | null): LauncherBridge {
     running: false,
     checkedAt: Date.now(),
   };
-  // `?studio=bundles` seeds the per-app states: gamer Installed, mind Update (catalog newer),
+  // `?studio=bundles` seeds the per-app states: gamedev Installed, mind Update (catalog newer),
   // vanguard published but Not installed, the rest hosted by Studio. Studio itself is installed.
   const runtimeVersion = '0.4.1';
   const bundles = mode === 'bundles';
   if (bundles) status = { ...status, installed: { path: '/Applications/Midnite Studio.app', version: '0.4.1' } };
   let installed: InstalledBundle[] = bundles
     ? [
-        { id: 'gamer', version: '0.4.1', runtimeVersion },
+        { id: 'gamedev', version: '0.4.1', runtimeVersion },
         { id: 'mind', version: '0.4.0', runtimeVersion },
       ]
     : [];
-  const published = bundles ? ['gamer', 'mind', 'vanguard'] : [];
+  const published = bundles ? ['gamedev', 'mind', 'vanguard'] : [];
   const appsStatus = (): AppsStatus => ({
     runtimeVersion,
     canManageBundles: true,
@@ -114,7 +114,7 @@ export function createMockBridge(mode: string | null): LauncherBridge {
       latest: async (app) => ({
         sections: [
           { version: '0.4.1', date: '2026-10-12', body: `### Added\n\n- ${app} fixture\n- A **version drop-up** lists the last few releases.\n\n### Fixed\n\n- The rail hairline no longer flickers.` },
-          { version: '0.4.0', date: '2026-09-28', body: '### Added\n\n- Media Maps.\n- Gamer showreels.' },
+          { version: '0.4.0', date: '2026-09-28', body: '### Added\n\n- Media Maps.\n- GameDev showreels.' },
           { version: '0.3.9', date: '2026-09-10', body: '### Fixed\n\n- Terminal reconnect after sleep.' },
         ],
         error: null,

@@ -11,8 +11,8 @@ describe('placement on host apps (Phase 124 Theme G)', () => {
     expect(FEATURE_HOSTS.vault).toEqual(['vanguard']);
     expect(FEATURE_HOSTS.capture).toEqual(['mind']);
     expect(FEATURE_HOSTS.notes).toEqual(['mind']);
-    expect(FEATURE_HOSTS.slides).toEqual(['agents', 'media', 'gamer']);
-    expect(FEATURE_HOSTS.media).toEqual(['agents', 'media', 'gamer']);
+    expect(FEATURE_HOSTS.slides).toEqual(['agents', 'media', 'gamedev']);
+    expect(FEATURE_HOSTS.media).toEqual(['agents', 'media', 'gamedev']);
   });
 
   it('gives every app-owned folder at least one host, and frame folders none', () => {
@@ -33,7 +33,7 @@ describe('placement on host apps (Phase 124 Theme G)', () => {
         expect(RETIRED_APP_IDS as readonly string[]).not.toContain(host);
       }
     }
-    expect(placementHosts('creator')).toEqual(['agents', 'media', 'gamer']);
+    expect(placementHosts('creator')).toEqual(['agents', 'media', 'gamedev']);
     expect(placementHosts('frame')).toEqual([]);
   });
 

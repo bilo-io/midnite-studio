@@ -355,7 +355,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
         </SettingsAccordion>
       )}
 
-      {owns('gamer') && (
+      {owns('gamedev') && (
         <SettingsAccordion title="Let agents edit 3D models" icon={<LuServer className="h-4 w-4" />}>
           <div className="flex flex-col gap-4 p-3">
             <SettingsSwitchRow
@@ -382,7 +382,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
         </SettingsAccordion>
       )}
 
-      {owns('gamer') && (
+      {owns('gamedev') && (
         <SettingsAccordion title="Let agents edit terrains" icon={<LuServer className="h-4 w-4" />}>
           <div className="flex flex-col gap-4 p-3">
             <SettingsSwitchRow
@@ -401,7 +401,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
         </SettingsAccordion>
       )}
 
-      {owns('gamer') && (
+      {owns('gamedev') && (
         <SettingsAccordion title="Let agents edit sprites and maps" icon={<LuServer className="h-4 w-4" />}>
           <div className="flex flex-col gap-4 p-3">
             <SettingsSwitchRow
@@ -420,7 +420,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
         </SettingsAccordion>
       )}
 
-      {owns('gamer') && (
+      {owns('gamedev') && (
         <SettingsAccordion title="Let agents capture maps" icon={<LuServer className="h-4 w-4" />}>
           <div className="flex flex-col gap-4 p-3">
             <SettingsSwitchRow
@@ -506,7 +506,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
         </SettingsAccordion>
       )}
 
-      {owns('gamer') && (
+      {owns('gamedev') && (
         <SettingsAccordion title="Let agents run and edit games" icon={<LuServer className="h-4 w-4" />}>
           <div className="flex flex-col gap-4 p-3">
             <SettingsSwitchRow

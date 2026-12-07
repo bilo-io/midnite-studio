@@ -12,7 +12,7 @@ const LABEL =
 
 /**
  * The launcher itself, in the theme the page is in: a ten-second silent loop
- * (scroll the grid, open Gamer's details panel, close it, scroll back) whose
+ * (scroll the grid, open GameDev's details panel, close it, scroll back) whose
  * poster is its own first frame.
  *
  * A dark and a light take, picked by `useResolvedTheme()` rather than a

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { VIEW_IDS } from '@midnite/studio-shared/domain/view';
 import { GIT_LINK_VIEWS } from '@midnite/studio-shared/midnite-link';
-import { MEDIA_TABS } from '@midnite/studio-shared/media';
+import { GAME_ENGINE_TABS, MEDIA_TABS } from '@midnite/studio-shared/media';
 import { STARTUP_TABS } from '@midnite/studio-shared/startup-tabs';
 import { VANGUARD_TABS } from '@midnite/studio-shared/vanguard';
 
@@ -36,15 +36,21 @@ describe('catalog → midnite-studio links', () => {
         expect(VIEW_IDS).toContain(url.searchParams.get('id'));
         const tab = url.searchParams.get('tab');
         const id = url.searchParams.get('id');
-        if (tab !== null) expect(id === 'vanguard' ? VANGUARD_TABS : id === 'startup' ? STARTUP_TABS : MEDIA_TABS).toContain(tab);
+        if (tab !== null) expect(id === 'vanguard' ? VANGUARD_TABS : id === 'startup' ? STARTUP_TABS : id === 'game-engine' ? GAME_ENGINE_TABS : MEDIA_TABS).toContain(tab);
       }
     }
   });
 
+  it('opens GameDev for the old gamer id', () => {
+    expect(appLink('gamer')).toBe(appLink('gamedev'));
+  });
+
   it('opens a named feature, and falls back to the home for an unknown one', () => {
     expect(appLink('agents', 'db')).toBe('midnite-studio://view?id=database');
-    expect(appLink('gamer')).toBe('midnite-studio://view?id=media&tab=game');
-    expect(appLink('gamer', 'nope')).toBe('midnite-studio://view?id=media&tab=game');
+    expect(appLink('gamedev')).toBe('midnite-studio://view?id=game-engine&tab=editor');
+    expect(appLink('gamedev', 'nope')).toBe('midnite-studio://view?id=game-engine&tab=editor');
+    expect(appLink('gamedev', 'sprites')).toBe('midnite-studio://view?id=assets&tab=sprite');
+    expect(appLink('gamedev', 'maps')).toBe('midnite-studio://view?id=assets&tab=map');
     expect(appLink('startup')).toBe('midnite-studio://view?id=startup&tab=roadmap');
     expect(appLink('startup', 'costs')).toBe('midnite-studio://view?id=startup&tab=runway');
     expect(appLink('startup', 'erp')).toBe('midnite-studio://view?id=startup&tab=invoices');
@@ -66,7 +72,7 @@ describe('catalog → midnite-studio links', () => {
     expect(appLink('agents', 'module:coder')).toBe('midnite-studio://view?id=sessions');
     expect(appLink('vanguard', 'module:cleaner')).toBe('midnite-studio://view?id=optimizer');
     expect(appLink('vanguard', 'module:monitor')).toBe('midnite-studio://view?id=settings');
-    expect(appLink('gamer', 'module:creator')).toBe('midnite-studio://view?id=media&tab=doc');
+    expect(appLink('gamedev', 'module:creator')).toBe('midnite-studio://view?id=media&tab=doc');
     expect(appLink('agents', 'module:nope')).toBe('midnite-studio://view?id=chats');
   });
 

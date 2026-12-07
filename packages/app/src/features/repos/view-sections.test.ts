@@ -121,8 +121,8 @@ describe('filterFor', () => {
 });
 
 describe('view ids', () => {
-  it('lists all thirty-one, the landing page first and Dashboard behind it', () => {
-    expect(VIEW_IDS).toHaveLength(31);
+  it('lists all thirty-three, the landing page first and Dashboard behind it', () => {
+    expect(VIEW_IDS).toHaveLength(33);
     // `landing` is the app's root (`/`) and has no rail row; `dashboard` is
     // still the first rail entry, which is what `NavConfig.pinned` renders.
     expect(VIEW_IDS[0]).toBe('landing');
@@ -162,6 +162,8 @@ describe('view ids', () => {
       workflows: false,
       prompts: false,
       media: false,
+      assets: false,
+      'game-engine': false,
       models: false,
       agents: false,
       sessions: false,

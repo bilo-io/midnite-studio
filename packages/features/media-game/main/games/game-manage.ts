@@ -26,7 +26,7 @@ export type GameManageDeps = {
   gamesRoot: () => Promise<string>;
   isRunning: (gameId: string) => boolean;
   stop: (gameId: string) => void;
-  /** Take a repo out of the app's list (Studio: the repos panel; Gamer: `opened-games.json`). Absent → Remove is unavailable. */
+  /** Take a repo out of the app's list (Studio: the repos panel; GameDev: `opened-games.json`). Absent → Remove is unavailable. */
   forgetRepo?: (path: string) => Promise<GitOpResult>;
   /** Put it back: delete rolls a forget back when the Trash refuses. */
   registerRepo: (path: string) => Promise<GitOpResult>;

@@ -22,7 +22,18 @@ import { useMediaChangedInvalidation } from './use-media';
  * The shell installs the media kit, so the tabs it renders reach the layout,
  * the explorer and the data hooks through the frame's `useMediaKit()`.
  */
-export function MediaShell({ tabs, title = 'Media', bare = false }: { tabs: readonly MediaTabDescriptor[]; title?: string; bare?: boolean }) {
+export function MediaShell({
+  tabs,
+  title = 'Media',
+  bare = false,
+  detachable = true,
+}: {
+  tabs: readonly MediaTabDescriptor[];
+  title?: string;
+  bare?: boolean;
+  /** Whether the title row offers to pop the page out into its own window (the `media` window role). */
+  detachable?: boolean;
+}) {
   assertMediaTabs(tabs);
   const { PageDetachMark } = useFrameChrome();
   const [stored, setTab] = useMediaHost().useActiveTab();
@@ -36,7 +47,7 @@ export function MediaShell({ tabs, title = 'Media', bare = false }: { tabs: read
         <div className="flex h-full min-h-0 flex-col">
           {bare ? null : (
             <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-3">
-              <PageDetachMark role="media" />
+              {detachable ? <PageDetachMark role="media" /> : null}
               <h1 className="text-sm font-semibold">{title}</h1>
               <div className="ml-auto shrink-0">
                 <MediaTabStrip tabs={tabs} active={active.id} onSelect={setTab} />

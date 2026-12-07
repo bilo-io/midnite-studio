@@ -190,11 +190,31 @@ export const AGENT_NAV_ITEMS: RailNavItem[] = [
   },
 ];
 
-export type RailGroupKey = 'workspace' | 'git' | 'agents';
+/**
+ * GameDev, its own accordion (not part of Media): Assets (sprites, modeling, animation, terrain, maps) and the
+ * Game Engine (levels, editor, preview).
+ */
+export const GAMEDEV_NAV_ITEMS: RailNavItem[] = [
+  {
+    view: 'assets',
+    label: 'Assets',
+    icon: VIEW_ICON.assets,
+    description: 'Sprites, modeling, animation, terrain and maps for your games',
+  },
+  {
+    view: 'game-engine',
+    label: 'Game Engine',
+    icon: VIEW_ICON['game-engine'],
+    description: 'Your games: their levels, the level editor and a live preview',
+  },
+];
 
-/** The three headed sections, in rail order. Keys match `collapsedNavSections`. */
+export type RailGroupKey = 'workspace' | 'git' | 'agents' | 'gamedev';
+
+/** The four headed sections, in rail order. Keys match `collapsedNavSections`. */
 export const RAIL_GROUPS: readonly { key: RailGroupKey; title: string; items: RailNavItem[] }[] = [
   { key: 'workspace', title: 'Workspace', items: WORKSPACE_NAV_ITEMS },
   { key: 'git', title: 'Git', items: GIT_NAV_ITEMS },
   { key: 'agents', title: 'Agents', items: AGENT_NAV_ITEMS },
+  { key: 'gamedev', title: 'GameDev', items: GAMEDEV_NAV_ITEMS },
 ];

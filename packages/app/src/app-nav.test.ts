@@ -73,7 +73,7 @@ describe('the rail as the app\'s table of contents', () => {
     expect(hrefs[0]).toBe('/dashboard');
     // Rows added after the e2e's list was written (and not part of its claim) are set aside; what it
     // asserted is the relative order of the rest.
-    const ADDED_SINCE = ['/optimizer', '/git-host', '/agents', '/prompts'];
+    const ADDED_SINCE = ['/optimizer', '/git-host', '/agents', '/prompts', '/assets', '/game-engine'];
     expect(hrefs.filter((href) => !ADDED_SINCE.includes(href))).toEqual([
       '/dashboard',
       '/books',

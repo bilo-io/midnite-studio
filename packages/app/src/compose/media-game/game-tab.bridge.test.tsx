@@ -39,8 +39,8 @@ const rowName = (name: string) => new RegExp(`^(?!Actions for ).*${name}`);
 const findGameRow = (name: string) => screen.findByRole('button', { name: rowName(name) });
 const getGameRow = (name: string) => screen.getByRole('button', { name: rowName(name) });
 
-/** A game opens on the Level editor tab (Phase 132 Theme B); the stage, console and crash notice live on Play mode. */
-const openPlayMode = () => fireEvent.click(screen.getByRole('tab', { name: /Play mode/ }));
+/** A game opens on the Level editor tab (Phase 132 Theme B); the stage, console and crash notice live on the Preview tab. */
+const openPlayMode = () => fireEvent.click(screen.getByRole('tab', { name: /Preview/ }));
 
 const mockGames = (): MockGames => (window as unknown as { __mstudioMockGames: MockGames }).__mstudioMockGames;
 

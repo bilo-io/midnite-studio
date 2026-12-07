@@ -8,14 +8,14 @@ language: 'typescript'
 layer: 'library'
 
 # `app-<id>` names the apps that compose this feature, from the placement map
-# (`FEATURE_PACKAGE_SPLITS['media-core']` = creator, media, gamer); Studio
+# (`FEATURE_PACKAGE_SPLITS['media-core']` = creator, media, gamedev); Studio
 # composes every feature.
 # `scripts/affected-apps.mjs` turns an affected project's tags into app ids.
 tags:
   - 'layer-feature'
   - 'app-creator'
   - 'app-media'
-  - 'app-gamer'
+  - 'app-gamedev'
   - 'app-studio'
 
 dependsOn:

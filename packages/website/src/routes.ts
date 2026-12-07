@@ -51,7 +51,7 @@ export const hrefFor = (route: Route): string => {
   return baseUrl();
 };
 
-/** A base-aware href for one app's slide on the Apps page (`/apps/#gamer`). */
+/** A base-aware href for one app's slide on the Apps page (`/apps/#gamedev`). */
 export const appHref = (id: string): string => `${hrefFor('apps')}#${id}`;
 
 /** A base-aware href for an on-page anchor, usable from either page. */

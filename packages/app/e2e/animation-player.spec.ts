@@ -91,8 +91,8 @@ async function openPlayer(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Media', exact: true })).toBeVisible({ timeout: 90_000 });
   await expect(async () => {
-    await clickRailLink(page, 'Media');
-    await page.getByRole('tab', { name: 'Animations' }).click();
+    await clickRailLink(page, 'Assets');
+    await page.getByRole('tab', { name: 'Animation' }).click();
     await expect(page.getByRole('list', { name: 'Animation clips' })).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 15_000 });
   await page.getByRole('button', { name: /Walking/ }).click();

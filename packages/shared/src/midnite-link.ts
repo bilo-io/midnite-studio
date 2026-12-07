@@ -17,7 +17,7 @@
  */
 
 import type { SettingsPageId, ViewId } from './domain/view';
-import type { MediaTab } from './media';
+import type { GameEngineTab, MediaTab } from './media';
 import {
   APP_MODULES,
   MODULE_IDS,
@@ -57,7 +57,7 @@ export const MIDNITE_APP_IDS = [
   'studio',
   'agents',
   'media',
-  'gamer',
+  'gamedev',
   'vanguard',
   'mind',
   'money',
@@ -81,8 +81,8 @@ export type MidniteLinkTarget = {
   view?: ViewId;
   /** Only with `app: 'git'`: which of Midnite Git's views to land on. Never set together with `view`. */
   gitView?: GitLinkView;
-  /** Only with `view: 'media'`, as in `studioViewLink`; ignored by `page`. */
-  tab?: MediaTab;
+  /** Only with `view: 'media'`, `'assets'` or `'game-engine'`, as in `studioViewLink`; ignored by `page`. */
+  tab?: MediaTab | GameEngineTab;
   /** Only with `view: 'settings'` (implied when `view` is absent). */
   page?: SettingsPageId;
   /**
@@ -122,7 +122,7 @@ export function midniteOpenLink(target: MidniteLinkInput): string {
   if (target.gitView !== undefined && target.app === 'git') params.set('view', target.gitView);
   else if (target.view !== undefined) params.set('view', target.view);
   if (target.page !== undefined) params.set('page', target.page);
-  else if (target.tab !== undefined && target.view === 'media') params.set('tab', target.tab);
+  else if (target.tab !== undefined && (target.view === 'media' || target.view === 'assets' || target.view === 'game-engine')) params.set('tab', target.tab);
   if (target.ref !== undefined && REF_PARAM.test(target.ref)) params.set('ref', target.ref);
   if (target.run !== undefined && RUN_PARAM.test(target.run)) params.set('run', target.run);
   return `${MIDNITE_PROTOCOL}//open?${params.toString()}`;
@@ -207,7 +207,7 @@ export function parseMidniteLink(raw: unknown, vocabulary: MidniteLinkVocabulary
   if (view !== undefined) target.view = view as ViewId;
   if (gitView !== undefined) target.gitView = gitView as GitLinkView;
   if (page !== undefined && (view === undefined || view === 'settings')) target.page = page as SettingsPageId;
-  else if (tab !== undefined && view === 'media') target.tab = tab as MediaTab;
+  else if (tab !== undefined && (view === 'media' || view === 'assets' || view === 'game-engine')) target.tab = tab as MediaTab | GameEngineTab;
   return target;
 }
 

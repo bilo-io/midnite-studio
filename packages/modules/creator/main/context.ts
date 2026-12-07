@@ -62,7 +62,7 @@ export type CreatorElectron = IpcContextElectron & {
   /** Ollama has no local client in Creator yet; tests and the app both leave it out. */
   ollama?: ImageProvider;
   /**
-   * The media service another module of the host already built over the same root (Gamer's, in Gamer's host —
+   * The media service another module of the host already built over the same root (GameDev's, in GameDev's host —
    * Phase 124 Theme E.3), so the two share one store and one watcher. Absent, Creator builds its own.
    */
   media?: () => MediaService;

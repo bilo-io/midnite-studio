@@ -229,6 +229,9 @@ export const VIEW_FILTERS: Record<ViewId, ViewFilter> = {
   // Prompt templates: the user library is machine-wide, a repo's are read from the selected checkout.
   prompts: WORK_IN_PROGRESS,
   media: WORK_IN_PROGRESS,
+  // GameDev's assets and games are not repo-scoped sidebar content either.
+  assets: WORK_IN_PROGRESS,
+  'game-engine': WORK_IN_PROGRESS,
   // A formality the `Record` demands, same reasoning as `database`: an
   // Ollama daemon is not repo-scoped, so this view shows no sidebar section
   // to narrow in the first place (Phase 96 Theme C).

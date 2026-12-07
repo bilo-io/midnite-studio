@@ -1,6 +1,6 @@
 // Type-only, by source path: erased at build, so neither bundle pulls `shared`'s zod.
 import type { ViewId } from '@midnite/studio-shared/domain/view';
-import type { MediaTab } from '@midnite/studio-shared/media';
+import type { GameEngineTab, MediaTab } from '@midnite/studio-shared/media';
 import type { GitLinkView } from '@midnite/studio-shared/midnite-link';
 import type { ModuleId } from '@midnite/studio-shared/modules';
 import type { StartupTab } from '@midnite/studio-shared/startup-tabs';
@@ -23,7 +23,7 @@ import type { SuiteAppId } from '@midnite/studio-shared/suite-apps';
 
 /** Where in Studio a feature (or an app's front door) lands. */
 export type StudioTarget =
-  | { kind: 'view'; view: ViewId; tab?: MediaTab | VanguardTab | StartupTab }
+  | { kind: 'view'; view: ViewId; tab?: MediaTab | GameEngineTab | VanguardTab | StartupTab }
   /** Studio's browser panel, opened on a page. */
   | { kind: 'browser'; url: string }
   /** One of Midnite Git's rail tabs in Studio (Phase 119): `midnite-studio://git?view=…`. */
@@ -119,7 +119,7 @@ export function studioHosts(app: Pick<LauncherApp, 'studioHostable'>): boolean {
 export const APP_IDS = [
   'studio',
   'agents',
-  'gamer',
+  'gamedev',
   'vanguard',
   'media',
   'money',
@@ -139,7 +139,7 @@ export type AppId = (typeof APP_IDS)[number];
  * IPC id does. A test holds this list to `RETIRED_APP_IDS` in shared (minus the two that never
  * shipped a bundle: Accountant and Simulator).
  */
-export const LEGACY_BUNDLE_APP_IDS = ['coder', 'creator', 'cleaner', 'vault', 'monitor', 'capture'] as const;
+export const LEGACY_BUNDLE_APP_IDS = ['gamer', 'coder', 'creator', 'cleaner', 'vault', 'monitor', 'capture'] as const;
 export type LegacyBundleAppId = (typeof LEGACY_BUNDLE_APP_IDS)[number];
 
 /** Every id an installed bundle can carry: the catalog's apps plus the retired ones still built. */
@@ -155,6 +155,7 @@ export type RetiredLauncherAppId = LegacyBundleAppId | 'accountant' | 'simulator
  * because the launcher takes `shared` by type only. Theme G rewires links and placement properly.
  */
 export const LEGACY_APP_HOSTS: Record<RetiredLauncherAppId, { app: AppId; module: ModuleId }> = {
+  gamer: { app: 'gamedev', module: 'gamedev' },
   coder: { app: 'agents', module: 'coder' },
   creator: { app: 'agents', module: 'creator' },
   vault: { app: 'vanguard', module: 'vault' },
@@ -173,6 +174,7 @@ export function tileIdFor(id: string): AppId | null {
 
 /** The name a retired bundle's stub is called (`Midnite Cleaner`). */
 export const LEGACY_BUNDLE_NAMES: Record<LegacyBundleAppId, string> = {
+  gamer: 'Gamer',
   coder: 'Coder',
   creator: 'Creator',
   cleaner: 'Cleaner',
@@ -181,7 +183,7 @@ export const LEGACY_BUNDLE_NAMES: Record<LegacyBundleAppId, string> = {
   capture: 'Capture',
 };
 
-const view = (v: ViewId, tab?: MediaTab | VanguardTab | StartupTab): StudioTarget =>
+const view = (v: ViewId, tab?: MediaTab | GameEngineTab | VanguardTab | StartupTab): StudioTarget =>
   tab === undefined ? { kind: 'view', view: v } : { kind: 'view', view: v, tab };
 
 /**
@@ -201,7 +203,7 @@ export const FRAME_PARTS: readonly { label: string; blurb: string }[] = [
 
 /**
  * The modules, each defined once: a host lists the ones it mounts, so Creator is the same entry in
- * Agents, Media and Gamer. The absorbed apps (Coder ... Simulator) carry their old tagline and
+ * Agents, Media and GameDev. The absorbed apps (Coder ... Simulator) carry their old tagline and
  * vision here; a host's own module leaves `vision` to the app. Matches `APP_MODULES` in
  * `shared/src/modules.ts` (a test holds the two together).
  */
@@ -260,17 +262,17 @@ const MODULES = {
       { id: 'photos', label: 'Photos', blurb: 'Albums from your folders', target: view('media', 'library') },
     ],
   },
-  gamer: {
-    id: 'gamer',
-    name: 'Gamer',
+  gamedev: {
+    id: 'gamedev',
+    name: 'GameDev',
     tagline: 'Maps, terrains, models, sprites and games',
-    home: view('media', 'game'),
+    home: view('game-engine', 'editor'),
     features: [
-      { id: 'maps', label: 'Maps', blurb: 'Real places, measured and captured', target: view('media', 'map') },
-      { id: 'terrains', label: 'Terrains', blurb: 'Heightmaps into game-ready landscapes', target: view('media', 'terrain') },
-      { id: 'models', label: '3D Models', blurb: 'Spec, render, look, patch', target: view('media', 'model') },
-      { id: 'sprites', label: 'Sprites', blurb: 'Sheets, tilesets and parallax', target: view('media', 'sprite') },
-      { id: 'games', label: 'Games', blurb: 'Build and play-test', target: view('media', 'game') },
+      { id: 'maps', label: 'Maps', blurb: 'Real places, measured and captured', target: view('assets', 'map') },
+      { id: 'terrains', label: 'Terrains', blurb: 'Heightmaps into game-ready landscapes', target: view('assets', 'terrain') },
+      { id: 'models', label: '3D Models', blurb: 'Spec, render, look, patch', target: view('assets', 'model') },
+      { id: 'sprites', label: 'Sprites', blurb: 'Sheets, tilesets and parallax', target: view('assets', 'sprite') },
+      { id: 'games', label: 'Games', blurb: 'Build and play-test', target: view('game-engine', 'editor') },
     ],
   },
   vanguard: {
@@ -479,8 +481,8 @@ const RAW_APPS: readonly RawApp[] = [
     runsIn: 'studio',
   },
   {
-    id: 'gamer',
-    name: 'Gamer',
+    id: 'gamedev',
+    name: 'GameDev',
     section: 'suite',
     accent: '#10b981',
     tagline: 'Maps, terrains, models, sprites and games',
@@ -488,7 +490,7 @@ const RAW_APPS: readonly RawApp[] = [
     vision:
       'Make a game from real ground up: frame a place on a map, turn it into terrain, build the models and sprites that live on it, and play-test the result — with agents doing the heavy lifting through the midnite MCP tools.',
     home: view('media', 'game'),
-    modules: [MODULES.gamer, MODULES.creator],
+    modules: [MODULES.gamedev, MODULES.creator],
     runsIn: 'studio',
   },
   {

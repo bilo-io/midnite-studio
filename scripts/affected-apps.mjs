@@ -48,7 +48,7 @@ export const PLACEMENT_APPS = [
   'money',
   'creator',
   'media',
-  'gamer',
+  'gamedev',
   'vanguard',
   'science',
   'startup',

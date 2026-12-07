@@ -46,6 +46,9 @@ export const RAIL_VIEW_IDS: readonly ViewId[] = [
   'prompts',
   'media',
   'models',
+  // The GameDev group closes the rail.
+  'assets',
+  'game-engine',
 ];
 
 /** Whether a view's rail row is shown. Landing and Settings are never gated here. */

@@ -74,7 +74,7 @@ export const Launcher = () => {
       <Reveal className="mt-8">
         <p className="max-w-prose text-sm text-fg-subtle">
           Today every app runs inside Midnyte Studio, the app that holds all of them in one
-          window: opening Gamer from the launcher opens Studio on Gamer. As each app ships as its
+          window: opening GameDev from the launcher opens Studio on GameDev. As each app ships as its
           own bundle, the launcher installs that one instead, and its tile stays where it is.
         </p>
       </Reveal>

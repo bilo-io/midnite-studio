@@ -23,7 +23,7 @@ import { MCP_TOOL_MANIFESTS } from './tool-manifests';
  * The Unix-socket server behind Midnite Studio's MCP tools (Phase 57 Theme B). The transport — a
  * build-fingerprinted socket under `userData`, `0o600`, the broker's frame decoder, the caps and the
  * connection limit — is the runtime's `startMcpSocketServer` since Phase 113 Theme S slice 3, shared with
- * Gamer's per-run game-agent server; this file is Studio's side of it: the default socket path, the tool
+ * GameDev's per-run game-agent server; this file is Studio's side of it: the default socket path, the tool
  * listing per installed app, and the audit ring.
  *
  * Dispatches directly to the services behind `ipcMain` (via `dispatch.ts`), never through `ipcMain` itself:

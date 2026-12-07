@@ -4,7 +4,7 @@
  * imports, so the launcher, links, placement and MCP tool owners can all rewrite their app-id
  * lists against this one source.
  *
- * `creator` is one module mounted in three hosts (agents, media, gamer). Studio is the superset
+ * `creator` is one module mounted in three hosts (agents, media, gamedev). Studio is the superset
  * and lists every module. Startup and Health are untouched by Phase 124 and carry no modules.
  */
 
@@ -13,7 +13,7 @@ export const MODULE_IDS = [
   'coder',
   'creator',
   'media',
-  'gamer',
+  'gamedev',
   'vanguard',
   'vault',
   'cleaner',
@@ -36,7 +36,7 @@ export const MODULE_HOST_IDS = [
   'studio',
   'agents',
   'media',
-  'gamer',
+  'gamedev',
   'vanguard',
   'mind',
   'money',
@@ -52,7 +52,7 @@ export const APP_MODULES: Record<ModuleHostId, readonly ModuleId[]> = {
   studio: MODULE_IDS,
   agents: ['agents', 'coder', 'creator'],
   media: ['media', 'creator'],
-  gamer: ['gamer', 'creator'],
+  gamedev: ['gamedev', 'creator'],
   vanguard: ['vanguard', 'vault', 'cleaner', 'monitor'],
   mind: ['mind', 'capture'],
   money: ['money', 'accountant'],
@@ -64,6 +64,7 @@ export const APP_MODULES: Record<ModuleHostId, readonly ModuleId[]> = {
 
 /** Apps merged into a host by Phase 124. */
 export const RETIRED_APP_IDS = [
+  'gamer',
   'coder',
   'creator',
   'vault',
@@ -77,6 +78,8 @@ export type RetiredAppId = (typeof RETIRED_APP_IDS)[number];
 
 /** Where a retired app now lives: its host and the module that opens on it. */
 export const RETIRED_APP_ALIASES: Record<RetiredAppId, { app: ModuleHostId; module: ModuleId }> = {
+  // Renamed, not merged: Gamer became GameDev (the app and its module share the id).
+  gamer: { app: 'gamedev', module: 'gamedev' },
   coder: { app: 'agents', module: 'coder' },
   creator: { app: 'agents', module: 'creator' },
   vault: { app: 'vanguard', module: 'vault' },

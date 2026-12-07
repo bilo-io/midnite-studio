@@ -55,6 +55,8 @@ const VIEW_LABELS: Record<ViewId, string> = {
   workflows: 'Graphs',
   prompts: 'Prompt Lab',
   media: 'Media',
+  assets: 'Assets',
+  'game-engine': 'Game Engine',
   models: 'Models',
   agents: 'Agents',
   sessions: 'Sessions',
