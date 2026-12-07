@@ -350,7 +350,7 @@
     script wordmark must not have behind it.
 
     **It does not pulse, and that is a decision rather than an omission.** The
-    four pulsing elements documented under `.ws-neon` are unchanged: this one is
+    three pulsing elements documented under `.ws-neon` are unchanged: this one is
     in the sticky nav, on screen for the whole visit, and a permanent breath in
     permanent chrome is the amplitude problem that comment warns about — it also
     sits a few pixels from the active nav tab's underline, which *does* breathe.
@@ -388,8 +388,8 @@
 
     **`will-change: box-shadow` is on these and nowhere else.** It is a request
     for a compositor layer, and the way to make a page slower with it is to hint
-    a lot of elements. At most four things pulse at once (the primary button, the
-    active nav tab's underline, the hero's logo halo, and the early-access field
+    a lot of elements. At most three things pulse at once (the primary button, the
+    active nav tab's underline, and the early-access field
     while it has focus), and it is dropped entirely under reduced motion, where
     there is nothing to promote.
   */

@@ -437,17 +437,16 @@ describe('the neon pulse', () => {
     expect(base?.decls.get('will-change')).toBe('box-shadow');
   });
 
-  it('is applied to at most four surfaces, so the page never reads as a casino', () => {
-    // The button, the active nav tab's underline, the hero's logo halo and the
-    // early-access field while focused. Adding a fifth is a design decision,
+  it('is applied to at most three surfaces, so the page never reads as a casino', () => {
+    // The button, the active nav tab's underline and the early-access field
+    // while focused. Adding a fourth is a design decision,
     // not a refactor, so it has to come past this number.
     const users = Object.entries(SOURCES).filter(([, source]) => /\bws-neon\b/.test(source));
     expect(users.map(([path]) => path).sort()).toEqual([
       '../components/button.tsx',
       '../sections/early-access/early-access.tsx',
-      '../sections/hero/hero.tsx',
     ]);
-    // The fourth is the nav tab, which takes the glow on a pseudo-element and so
+    // The third is the nav tab, which takes the glow on a pseudo-element and so
     // names no class in the markup at all.
     expect(sheet('site.css')).toContain(".ws-nav-tab[data-active='true']::after");
   });

@@ -1,11 +1,10 @@
 import { LuLayoutGrid, LuShieldCheck } from 'react-icons/lu';
 import { PiRocketLaunchFill } from 'react-icons/pi';
 
-import { appLogoHref, SITE_APPS } from '../../apps/catalog';
+import { SITE_APPS } from '../../apps/catalog';
 import {
   Button,
   Container,
-  Eyebrow,
   Section,
   TypeIn,
   Typewriter,
@@ -61,8 +60,6 @@ const STUDIO_PHRASES: readonly TypewriterPhrase[] = [
 ];
 
 type HeroCopy = {
-  logo: string;
-  eyebrow: string;
   product: string;
   phrases: readonly TypewriterPhrase[];
   lede: string;
@@ -73,8 +70,6 @@ type HeroCopy = {
 /** What each side of the nav's Apps / Studio pill puts in the hero. */
 const COPY: Record<SiteMode, HeroCopy> = {
   apps: {
-    logo: 'launcher',
-    eyebrow: 'Midnyte Apps · macOS on Apple silicon',
     product: 'Apps',
     phrases: APPS_PHRASES,
     lede: `One launcher for ${SITE_APPS.length} desktop apps that share one frame: a terminal that survives restarts, a docked browser, the companion and your own agents come with every one of them. Install the ones you want, open them from one place, and let the launcher keep them current.`,
@@ -90,8 +85,6 @@ const COPY: Record<SiteMode, HeroCopy> = {
     },
   },
   studio: {
-    logo: 'studio',
-    eyebrow: 'Midnyte Studio · macOS on Apple silicon',
     product: 'Studio',
     phrases: STUDIO_PHRASES,
     lede: 'Every app in one window with one rail. At its centre is a git client for the whole loop around a repository: an interactive commit graph, worktrees under the repos they belong to, your real login shell, and the forge (pull requests, checks, reviews) beside them.',
@@ -112,7 +105,7 @@ const COPY: Record<SiteMode, HeroCopy> = {
  * with sound, behind a play button that takes it fullscreen, and every app's
  * icon on a belt beneath it. Behind everything the product's own clip loops,
  * muted and blurred (`HeroBackdrop`), so the section moves without competing
- * with the words. The launcher mark carries the page's one neon halo.
+ * with the words.
  *
  * Keyed by mode, so flipping the pill types the headline in afresh rather
  * than resuming the other product's phrase.
@@ -138,20 +131,9 @@ export const Hero = () => {
       />
       <HeroBackdrop src={backdrop.src} poster={backdrop.poster} />
 
-      <Container key={mode} className="relative pb-20 pt-28 sm:pb-28 sm:pt-36">
+      <Container key={mode} className="relative pb-20 pt-10 sm:pb-28 sm:pt-14">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:items-center lg:gap-14">
           <div className="flex flex-col items-start gap-6">
-            {/* A box-shadow halo on a rounded box, not a `drop-shadow` filter, so the pulse never re-rasterises the image. */}
-            <img
-              src={appLogoHref(copy.logo)}
-              alt=""
-              width={56}
-              height={56}
-              className="ws-neon h-14 w-14 rounded-[1rem]"
-            />
-
-            <Eyebrow>{copy.eyebrow}</Eyebrow>
-
             {/* One `<h1>`: the wordmark names the product, the typewriter says what it is for. */}
             <h1 className="text-4xl font-semibold tracking-tight text-fg sm:text-6xl">
               <span className="block">
