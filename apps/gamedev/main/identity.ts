@@ -1,3 +1,4 @@
+import { existsSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { runtimeDataDirectory } from '@midnite/studio-runtime';
@@ -19,6 +20,31 @@ export const SMOKE_READY_LINE = 'midnite-gamedev:ready';
 export function gamedevUserData(appData: string, override?: string): string {
   if (override !== undefined && override !== '') return override;
   return join(runtimeDataDirectory(appData), 'apps', 'gamedev');
+}
+
+/** Where the app was called Gamer: its userData until the rename to GameDev. */
+export function legacyGamerUserData(appData: string): string {
+  return join(runtimeDataDirectory(appData), 'apps', 'gamer');
+}
+
+/**
+ * First run after the Gamer -> GameDev rename: moves `Midnite Runtime/apps/gamer` to `.../apps/gamedev`
+ * when the new directory is absent, so games, keys and settings follow the rename. Does nothing when
+ * the new directory already exists, when there is nothing to move, or for a throwaway override run.
+ * Returns whether it moved.
+ */
+export function migrateLegacyUserData(appData: string, override?: string): boolean {
+  if (override !== undefined && override !== '') return false;
+  const from = legacyGamerUserData(appData);
+  const to = gamedevUserData(appData);
+  if (existsSync(to) || !existsSync(from)) return false;
+  try {
+    renameSync(from, to);
+    return true;
+  } catch {
+    // Left in place: GameDev starts fresh rather than failing to launch.
+    return false;
+  }
 }
 
 export const isSmoke = (env: NodeJS.ProcessEnv): boolean => env[SMOKE_ENV] === '1';

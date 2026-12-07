@@ -73,6 +73,9 @@ export function createGameDevBridge(ipc: RendererIpc): GameDevBridge {
         terrainDetail: (req) => call(CHANNELS.gamesLevelTerrainDetail, req),
         preview: (req) => call(CHANNELS.gamesLevelPreview, req),
         previewEnd: (req) => call(CHANNELS.gamesLevelPreviewEnd, req),
+        onEditorRequest: (handler) => subscribe(EVENT_CHANNELS.gamesLevelEditorRequest, handler),
+        editorReply: (payload) => send(CHANNELS.gamesLevelEditorReply, payload),
+        editorOpen: (scene) => send(CHANNELS.gamesLevelEditorOpen, scene),
       },
       goto: (req) => call(CHANNELS.gamesGoto, req),
       entities: {

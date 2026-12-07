@@ -23,7 +23,7 @@ import { MSTUDIO_FILE_SCHEME, MSTUDIO_GAME_SCHEME, MSTUDIO_TILE_SCHEME, type Ffm
 
 import { createGameDevAgentHost, type GameDevAgentHost, gamedevMediaRoot, type GameDevServices } from '@midnite/studio-module-gamedev/main';
 import { asGameWindow, createGameDevGameElectron, gamePageContents } from './game-electron';
-import { GAMEDEV_NAME, SMOKE_READY_LINE, USER_DATA_ENV, gamedevUserData, gamedevVaultDirectory, isSmoke } from './identity';
+import { GAMEDEV_NAME, SMOKE_READY_LINE, USER_DATA_ENV, gamedevUserData, gamedevVaultDirectory, isSmoke, migrateLegacyUserData } from './identity';
 import { installGameDevHostFileProtocol, registerGameDevHost } from './host';
 import { reportMenuTemplate } from './report';
 import { gamedevPairing } from './pairing';
@@ -51,6 +51,7 @@ let agentHost: GameDevAgentHost | null = null;
 app.setName(GAMEDEV_NAME);
 if (smoke) app.dock?.hide();
 const override = process.env[USER_DATA_ENV];
+migrateLegacyUserData(app.getPath('appData'), override);
 app.setPath('userData', gamedevUserData(app.getPath('appData'), override));
 // All three schemes in ONE call before `ready`: Electron keeps only the last list.
 protocol.registerSchemesAsPrivileged([
