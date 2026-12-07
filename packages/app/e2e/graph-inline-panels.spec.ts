@@ -80,7 +80,7 @@ async function openGraph(page: Page) {
  * animation — a 200ms animation is over before a round trip that starts sampling after the click would
  * begin. It samples until the animation is over rather than for a fixed window, because on a loaded CI
  * runner the click's own round trip can outlast any fixed window and leave nothing but the end state:
- * `open` runs until the panel has been present and unchanged for 10 frames, `close` until it is gone.
+ * `open` runs until the panel has had a non-zero height, unchanged, for 10 frames, `close` until it is gone.
  * Each is capped at 5s, so a panel that never settles still ends the sample. A number samples for that
  * many milliseconds, for a check that nothing animates at all.
  */
@@ -96,7 +96,7 @@ const armSampler = (page: Page, until: 'open' | 'close' | number) =>
         const h = el ? el.getBoundingClientRect().height : -1;
         const prev = heights.at(-1);
         heights.push(h);
-        still = h >= 0 && prev !== undefined && Math.abs(h - prev) < 0.5 ? still + 1 : 0;
+        still = h > 0 && prev !== undefined && Math.abs(h - prev) < 0.5 ? still + 1 : 0;
         const elapsed = performance.now() - start;
         const done =
           typeof mode === 'number'
