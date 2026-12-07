@@ -861,40 +861,46 @@ test.describe('terminal panel', () => {
     await animationsSettled(page);
 
     /*
-      One entry per row, not one per span: a row carries two labels since
-      Phase 19 (the repo, then the session), and a flat list of every span
-      reads as six unattributed strings that no reordering assertion can use.
+      One entry per row: its folder group's title, then the session's own name. Since #1239 the
+      list groups sessions by folder, so the repo label lives on the group header (an
+      `ExplorerGroup` whose toggle `aria-controls` the body the rows sit in), not on the row.
     */
     const titles = () =>
       page.locator('[data-session-row]').evaluateAll((list) =>
-        list.map((row) =>
-          Array.from(row.querySelectorAll('span.truncate'), (span) =>
-            span.textContent?.trim() ?? '',
-          ).join(' · '),
-        ),
+        list.map((row) => {
+          const body = row.closest('[id^="terminal-repo-"]');
+          const toggle = body ? document.querySelector(`[aria-controls="${CSS.escape(body.id)}"]`) : null;
+          const group = (toggle?.getAttribute('aria-label') ?? '').replace(/^(Collapse|Expand) /, '');
+          const name = row.querySelector('[data-session-name]')?.textContent?.trim() ?? '';
+          return `${group} · ${name}`;
+        }),
       );
     expect(await titles()).toEqual([
       'midnite-studio · Terminal',
-      'other-repo · Terminal',
       'midnite-studio · Claude',
+      'other-repo · Terminal',
     ]);
 
+    /*
+      A row reorders within its folder group (the groups themselves reorder by their headers), so
+      the drag takes the group's first row past its second.
+    */
     const first = (await page.locator('[data-session-row]').first().boundingBox())!;
-    const third = (await page.locator('[data-session-row]').nth(2).boundingBox())!;
+    const second = (await page.locator('[data-session-row]').nth(1).boundingBox())!;
 
     await page.locator('[data-session-row]').first().hover();
     await page.mouse.down();
     // Past the 6px constraint, then down in steps so dnd-kit sees movement.
     await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2 + 10);
-    await page.mouse.move(first.x + first.width / 2, third.y + third.height - 2, { steps: 15 });
+    await page.mouse.move(first.x + first.width / 2, second.y + second.height - 2, { steps: 15 });
     // The dragged row carries `opacity-80` only once dnd-kit's sensor has engaged the drag.
     await expect(page.locator('[data-session-row]').first()).toHaveClass(/opacity-80/);
     await page.mouse.up();
 
-    expect(await titles()).toEqual([
-      'other-repo · Terminal',
+    await expect.poll(titles).toEqual([
       'midnite-studio · Claude',
       'midnite-studio · Terminal',
+      'other-repo · Terminal',
     ]);
   });
 
