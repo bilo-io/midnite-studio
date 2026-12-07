@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { selectCapture } from '@midnite/studio-feature-capture/renderer';
 import { useVanguardUi } from '@midnite/studio-feature-vanguard/renderer';
-import { isStartupTab, VIEW_IDS, type MediaTab, type VanguardTab, type ViewId } from '@midnite/studio-shared';
+import { gameDevTargetForMediaTab, isStartupTab, VIEW_IDS, type GameEngineTab, type MediaTab, type VanguardTab, type ViewId } from '@midnite/studio-shared';
 
 import { useDialogs } from '../components/dialog-host';
 import { gitHostTabFor, useGitHostTab } from '../compose/git-host-tab';
@@ -115,12 +115,16 @@ export function useDeepLinks(): void {
       }
 
       if (link.kind === 'view') {
-        // The launcher's tiles.
-        land(link.view, (view) => {
-          if (link.tab !== undefined && view === 'vanguard') useVanguardUi.getState().setTab(link.tab as VanguardTab);
+        // The launcher's tiles. A media tab that moved to the GameDev rail group (an old link) lands on its new view.
+        const moved = link.view === 'media' ? gameDevTargetForMediaTab(link.tab) : null;
+        const [target, tab] = moved ? [moved.view as ViewId, moved.tab as string] : [link.view, link.tab as string | undefined];
+        land(target, (view) => {
+          if (view === 'game-engine') {
+            if (tab !== undefined) useUiStore.getState().setGameEngineTab(tab as GameEngineTab);
+          } else if (tab !== undefined && view === 'vanguard') useVanguardUi.getState().setTab(tab as VanguardTab);
           else if (view === 'startup') {
-            if (isStartupTab(link.tab)) useStartupUi.getState().setTab(link.tab);
-          } else if (link.tab !== undefined) useUiStore.getState().setMediaTab(link.tab as MediaTab);
+            if (isStartupTab(tab)) useStartupUi.getState().setTab(tab);
+          } else if (tab !== undefined) useUiStore.getState().setMediaTab(tab as MediaTab);
           if (link.page !== undefined && view === 'settings') useUiStore.getState().setSettingsPage(link.page);
         });
         return;

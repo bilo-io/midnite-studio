@@ -5860,6 +5860,10 @@ html[data-motion='reduced'] .session-row-pulse {
   --nav-cat-icon: var(--nav-agents-icon);
   --nav-cat-color: currentColor;
 }
+[aria-controls='nav-section-gamedev'] {
+  --nav-cat-icon: var(--nav-gamedev-icon);
+  --nav-cat-color: currentColor;
+}
 [aria-controls^='nav-section-']::before {
   content: '';
   display: inline-block;

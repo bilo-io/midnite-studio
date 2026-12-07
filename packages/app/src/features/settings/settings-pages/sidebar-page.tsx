@@ -6,6 +6,7 @@ import { SettingsSwitchRow } from '../../../components/form/settings-switch-row'
 import { Accordion as SectionAccordion } from '../../../components/accordion/accordion';
 import {
   AGENTS_CATEGORY_ICON,
+  GAMEDEV_CATEGORY_ICON,
   gitCategoryIcon,
   WORKSPACE_CATEGORY_ICON,
   type CategoryIcon,
@@ -60,6 +61,8 @@ const VIEW_LABELS: Record<ViewId, string> = {
   workflows: 'Graphs',
   prompts: 'Prompt Lab',
   media: 'Media',
+  assets: 'Assets',
+  'game-engine': 'Game Engine',
   models: 'Models',
   agents: 'Agents',
   sessions: 'Sessions',
@@ -172,6 +175,7 @@ const GROUP_ICON: Record<RailGroupKey, CategoryIcon> = {
   workspace: WORKSPACE_CATEGORY_ICON,
   git: gitCategoryIcon(null),
   agents: AGENTS_CATEGORY_ICON,
+  gamedev: GAMEDEV_CATEGORY_ICON,
 };
 
 /** Accordion id for the persisted fold state — independent of the rail's own `collapsedNavSections`. */

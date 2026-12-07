@@ -35,6 +35,8 @@ import {
   DEFAULT_LOOPS,
   duplicateLoopAsCustom,
   restartCustomLoop,
+  type GameEngineTab,
+  gameDevTargetForMediaTab,
   type MediaTab,
   MEDIA_TABS,
   type PageWindowRole,
@@ -1179,8 +1181,21 @@ export type UiState = {
   mediaVideoPanelTab: VideoPanelTab;
   setMediaVideoPanelTab: (tab: VideoPanelTab) => void;
   setMediaTab: (tab: MediaTab) => void;
-  /** Navigate to Media, optionally switching tab — what `view.video`/`media.tab.*` call. */
+  /**
+   * The Game Engine view's active tab (Levels, Editor, Preview). Session-only: a deep link or the rail sets it,
+   * and it is not persisted (it is not in `PersistedUi`).
+   */
+  gameEngineTab: GameEngineTab;
+  setGameEngineTab: (tab: GameEngineTab) => void;
+  /**
+   * Navigate to Media, optionally switching tab — what `view.video`/`media.tab.*` call. A tab that moved to the
+   * GameDev rail group (sprite, model, animation, terrain, map, game) opens its Assets or Game Engine tab instead.
+   */
   openMedia: (tab?: MediaTab) => void;
+  /** Navigate to the Assets view on one of its tabs (the media tabs sprite, model, animation, terrain, map). */
+  openAssets: (tab?: MediaTab) => void;
+  /** Navigate to the Game Engine view, optionally on one tab. */
+  openGameEngine: (tab?: GameEngineTab) => void;
   /** Per-tab collapsed side panes; absent = open. Double-click a divider to toggle. */
   mediaPaneCollapsed: Partial<Record<MediaTab, Partial<Record<MediaPane, boolean>>>>;
   setMediaPaneCollapsed: (tab: MediaTab, pane: MediaPane, collapsed: boolean) => void;
@@ -3118,9 +3133,22 @@ export const useUiStore = create<UiState>()(
       mediaVideoPanelTab: 'brief',
       setMediaVideoPanelTab: (mediaVideoPanelTab) => set({ mediaVideoPanelTab }),
       setMediaTab: (mediaTab) => set({ mediaTab }),
+      gameEngineTab: 'editor',
+      setGameEngineTab: (gameEngineTab) => set({ gameEngineTab }),
       openMedia: (tab) => {
+        const moved = gameDevTargetForMediaTab(tab);
+        if (moved?.view === 'assets') return get().openAssets(moved.tab);
+        if (moved?.view === 'game-engine') return get().openGameEngine(moved.tab);
         if (tab) set({ mediaTab: tab });
         get().setActiveView('media');
+      },
+      openAssets: (tab) => {
+        if (tab) set({ mediaTab: tab });
+        get().setActiveView('assets');
+      },
+      openGameEngine: (tab) => {
+        if (tab) set({ gameEngineTab: tab });
+        get().setActiveView('game-engine');
       },
       mediaPaneCollapsed: {},
       setMediaPaneCollapsed: (tab, pane, collapsed) =>
@@ -4116,9 +4144,14 @@ export const useUiStore = create<UiState>()(
        */
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<UiState>;
+        // A session that was on the Media page showing a tab that has since moved to the GameDev rail group
+        // reopens on its new view; the stored `mediaTab` stays, because it is the Assets view's active tab too.
+        const moved = current.activeView === 'media' ? gameDevTargetForMediaTab(saved.mediaTab) : null;
         return {
           ...current,
           ...saved,
+          ...(moved ? { activeView: moved.view } : {}),
+          ...(moved?.view === 'game-engine' ? { gameEngineTab: moved.tab } : {}),
           layout: { ...current.layout, ...saved.layout },
           voiceConversationTrigger: (VOICE_CONVERSATION_TRIGGERS as readonly string[]).includes(
             saved.voiceConversationTrigger ?? '',

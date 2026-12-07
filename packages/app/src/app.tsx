@@ -48,6 +48,7 @@ import { ReportIssueHost } from '@midnite/studio-feature-report/renderer';
 import { ToastHost } from './components/toast-host';
 import {
   AGENT_NAV_ITEMS,
+  GAMEDEV_NAV_ITEMS,
   GIT_NAV_ITEMS,
   PINNED_NAV_ITEMS,
   WORKSPACE_NAV_ITEMS,
@@ -453,6 +454,7 @@ export const ALL_NAV_ITEMS: NavItem[] = [
   ...WORKSPACE_NAV_ITEMS,
   ...GIT_NAV_ITEMS,
   ...AGENT_NAV_ITEMS,
+  ...GAMEDEV_NAV_ITEMS,
 ];
 
 function Shell() {
@@ -1227,6 +1229,11 @@ function Shell() {
           key: 'agents',
           title: 'Agents',
           items: filterNavItems(AGENT_NAV_ITEMS),
+        },
+        {
+          key: 'gamedev',
+          title: 'GameDev',
+          items: filterNavItems(GAMEDEV_NAV_ITEMS),
         },
       ],
       // Collapsed, the rail shows the mark alone — the wordmark would be

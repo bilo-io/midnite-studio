@@ -58,6 +58,7 @@ export const STUDIO_GAME_HOST = {
   useOccluded: () => useUiStore((s) => s.occluders > 0),
   Popover,
   removesRepo: true,
+  useEngineTab: () => [useUiStore((s) => s.gameEngineTab), useUiStore((s) => s.setGameEngineTab)] as const,
   agent: {
     useEvents: useGameAgentEvents,
     EngineFields: GameEngineFields,

@@ -67,6 +67,10 @@ const loadPromptsView = () => promptsViews.prompts();
 const PromptsView = lazy(() => loadPromptsView().then((Component) => ({ default: Component })));
 const loadMediaView = () => import('../features/media/media-view');
 const MediaView = lazy(() => loadMediaView().then((m) => ({ default: m.MediaView })));
+const loadAssetsView = () => import('../features/media/assets-view');
+const AssetsView = lazy(() => loadAssetsView().then((m) => ({ default: m.AssetsView })));
+const loadGameEngineView = () => import('../features/media/game-engine-view');
+const GameEngineView = lazy(() => loadGameEngineView().then((m) => ({ default: m.GameEngineView })));
 const loadAgentsView = () => agentProfilesViews.agents();
 const AgentsView = lazy(() => loadAgentsView().then((Component) => ({ default: Component })));
 const loadModelsView = () => modelsViews.models();
@@ -232,6 +236,9 @@ export const VIEW_COMPONENT: Record<ViewId, ViewEntry> = {
   // Audio are repo-scoped and render their own "Open a repo" state, but Video
   // resolves a global root, so the view must stay reachable with no repo open.
   media: { Component: MediaView, global: true },
+  // GameDev's rail group: tabs that left Media, so global like it (Games has no repo; the asset tabs say "Open a repo").
+  assets: { Component: AssetsView, global: true },
+  'game-engine': { Component: GameEngineView, global: true },
   // Global too (Phase 96 Theme C) — an Ollama daemon and its models are a
   // property of the machine, not of an open checkout.
   models: { Component: ModelsView, global: true },

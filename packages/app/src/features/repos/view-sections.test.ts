@@ -162,6 +162,8 @@ describe('view ids', () => {
       workflows: false,
       prompts: false,
       media: false,
+      assets: false,
+      'game-engine': false,
       models: false,
       agents: false,
       sessions: false,

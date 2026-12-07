@@ -4,6 +4,7 @@ import type { ForgeKind } from '@midnite/studio-shared';
 
 import {
   AGENTS_CATEGORY_ICON,
+  GAMEDEV_CATEGORY_ICON,
   WORKSPACE_CATEGORY_ICON,
   categoryIconMaskUrl,
   gitCategoryIcon,
@@ -30,6 +31,7 @@ export function useNavCategoryIconVars(gitForgeKind: ForgeKind | null): void {
     const root = document.documentElement.style;
     root.setProperty('--nav-workspace-icon', categoryIconMaskUrl(WORKSPACE_CATEGORY_ICON.Icon));
     root.setProperty('--nav-agents-icon', categoryIconMaskUrl(AGENTS_CATEGORY_ICON.Icon));
+    root.setProperty('--nav-gamedev-icon', categoryIconMaskUrl(GAMEDEV_CATEGORY_ICON.Icon));
   }, []);
 
   useEffect(() => {

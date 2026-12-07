@@ -45,6 +45,8 @@ export const RAIL_VIEW_IDS: readonly ViewId[] = [
   'workflows',
   'prompts',
   'media',
+  'assets',
+  'game-engine',
   'models',
 ];
 
