@@ -84,7 +84,8 @@ describe('feature toggles', () => {
     expect(isSettingsPageOff(off, 'accounts')).toBe(false);
     expect(isCommandOff(off, 'view.media')).toBe(true);
     expect(isCommandOff(off, 'palette.open')).toBe(false);
-    expect(disabledViews(off)).toEqual(['councils', 'media']);
+    // Media's switch takes the GameDev rail group's two views with it.
+    expect(disabledViews(off)).toEqual(['councils', 'media', 'assets', 'game-engine']);
     expect(featureForView('reviews')).toBe('forge');
   });
 

@@ -330,7 +330,8 @@ export const FEATURE_TOGGLES = {
     group: 'agent',
     requires: [],
     packages: MEDIA_PACKAGES,
-    views: ['media'],
+    // Assets and Game Engine are the GameDev rail group's rows: Media's tabs that moved out, so they follow its switch.
+    views: ['media', 'assets', 'game-engine'],
     settingsPages: ['media'],
     commands: [
       'view.media',
