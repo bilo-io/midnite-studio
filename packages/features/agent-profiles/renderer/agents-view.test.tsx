@@ -1,5 +1,5 @@
 // vitest/jsdom: tab roles, keyboard and focus over a mock bridge; no real layout is needed.
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PageDetachGuard } from '@midnite/studio-frame';
@@ -10,6 +10,7 @@ import { profileFixture } from './testing';
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   delete (window as { midniteStudio?: unknown }).midniteStudio;
 });
 
@@ -21,6 +22,49 @@ describe('AgentsView', () => {
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Your agents', 'Builder', 'Info']);
     expect(screen.getByTestId('agents-tab-list').getAttribute('aria-selected')).toBe('true');
     await screen.findByText('2 agents');
+  });
+
+  it('places the Agents icon button left of the tabs and the count on the far right with no redundant title', async () => {
+    mockBridge([profileFixture({ id: 'profile-a', name: 'Alpha' })]);
+    const Mark = ({ role }: { role: string }) => (
+      <button type="button" data-testid="agents-detach-mark" aria-label={`Detach ${role} into its own window`} />
+    );
+    mountWith(<AgentsView />, {}, { PageDetachMark: Mark });
+
+    expect(screen.queryByRole('heading', { name: 'Agents' })).toBeNull();
+
+    const header = screen.getByTestId('agents-header');
+    const mark = within(header).getByTestId('agents-detach-mark');
+    const tablist = within(header).getByRole('tablist', { name: 'Agents' });
+    const count = await within(header).findByTestId('agents-count');
+
+    expect(mark.getAttribute('aria-label')).toBe('Detach agents into its own window');
+    expect(count.textContent).toBe('1 agent');
+    expect(count.className).toContain('ml-auto');
+    expect(Array.from(header.children)).toEqual([mark, tablist, count]);
+    expect(within(tablist).getAllByRole('tab')).toHaveLength(3);
+  });
+
+  it('hides the header count when the panel narrows below 480px', async () => {
+    let callback: ResizeObserverCallback = () => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: ResizeObserverCallback) {
+          callback = cb;
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    mockBridge([profileFixture({ id: 'profile-a', name: 'Alpha' }), profileFixture({ id: 'profile-b', name: 'Bravo' })]);
+    mountWith(<AgentsView />);
+
+    await screen.findByTestId('agents-count');
+    act(() => callback([{ contentRect: { width: 479 } } as ResizeObserverEntry], {} as ResizeObserver));
+    expect(screen.queryByTestId('agents-count')).toBeNull();
+    act(() => callback([{ contentRect: { width: 480 } } as ResizeObserverEntry], {} as ResizeObserver));
+    expect(screen.getByTestId('agents-count').textContent).toBe('2 agents');
   });
 
   it('moves between tabs with the arrow keys, Home and End', () => {
