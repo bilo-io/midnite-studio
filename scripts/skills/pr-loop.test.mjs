@@ -195,7 +195,10 @@ describe('pr-context', () => {
 });
 
 describe('push.sh guards', () => {
-  const sh = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+  // push.sh --fix commits, so the script needs the same identity as the fixture: a CI runner has no
+  // global git identity and no FQDN for git to derive one from (exit 128 on the commit).
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const sh = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', env });
   const script = join(import.meta.dirname, 'push.sh');
   const repo = () => {
     const d = mkdtempSync(join(tmpdir(), 'push-sh-'));
@@ -209,7 +212,7 @@ describe('push.sh guards', () => {
   };
   const run = (d, ...a) => {
     try {
-      return { code: 0, out: execFileSync('bash', [script, '--base', 'main', ...a], { cwd: d, encoding: 'utf8', stdio: 'pipe' }) };
+      return { code: 0, out: execFileSync('bash', [script, '--base', 'main', ...a], { cwd: d, encoding: 'utf8', stdio: 'pipe', env }) };
     } catch (e) {
       return { code: e.status, err: String(e.stderr) };
     }

@@ -1,5 +1,5 @@
 // vitest/jsdom: composition and the home view over a mock bridge — none of it needs a real browser.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSlidesStore } from '@midnite/studio-feature-slides/renderer';
@@ -16,6 +16,11 @@ import { creatorManifest } from '../manifest';
 import { CREATOR_REPO_ID } from './compose/creator-host';
 import { CreatorModule as CreatorApp } from './creator-module';
 import { CREATOR_TABS } from './creator-tabs';
+
+// The tabs mount lazy chunks (Audio's form, its music editor). In the shared node-gate pool on a loaded CI runner the
+// first of those transforms overran testing-library's default 1000ms `findBy*` wait, so give it the same headroom
+// the app's bridge tests use.
+configure({ asyncUtilTimeout: 5000 });
 
 /** Report an Issue's slice of the bridge: only `onOpen` is read until the dialog opens (the feature's own tests cover the rest). */
 let openReport: (() => void) | null = null;
