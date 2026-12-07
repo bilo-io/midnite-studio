@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@bilo-io/ui-native': new URL('./vendor/ui-native/index.ts', import.meta.url).pathname,
+      '@midnite/studio-shared': new URL('../../packages/shared/src/index.ts', import.meta.url).pathname,
       '@midnite/studio-git-engine/diff': new URL('../../packages/git-engine/src/parsers/diff-parser.ts', import.meta.url).pathname,
       '@midnite/forge-github-core': new URL('../../packages/forge-github-core/src/index.ts', import.meta.url).pathname,
       '@midnite/tasks-core': new URL('../../packages/tasks-core/src/index.ts', import.meta.url).pathname,
