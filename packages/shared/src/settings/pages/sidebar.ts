@@ -20,7 +20,7 @@ export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[
   ['monitor', 'Monitor'],
   ['vault', 'Vault'],
   ['capture', 'Capture'],
-  ['vanguard', 'Vanguard'],
+  ['vanguard', 'Guardian'],
   ['tests', 'Tests'],
   ['database', 'Database'],
   ['apiClient', 'API Client'],

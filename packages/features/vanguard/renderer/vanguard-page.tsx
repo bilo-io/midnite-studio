@@ -307,7 +307,7 @@ function NetworkPane() {
         {loaded && groups.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
             {snapshot.at === null
-              ? 'The network sensor has not run. It starts once this view has been opened and the sensor is switched on in Settings ▸ Vanguard.'
+              ? 'The network sensor has not run. It starts once this view has been opened and the sensor is switched on in Settings ▸ Guardian.'
               : 'No outbound connections in the last snapshot.'}
           </p>
         ) : (
@@ -375,7 +375,7 @@ function SensorsPane() {
     <div className="flex flex-col gap-3">
       {!sensors.active && loaded ? (
         <p role="status" className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-          Sensors are paused. They start once this view has been opened and the sensor is switched on in Settings ▸ Vanguard.
+          Sensors are paused. They start once this view has been opened and the sensor is switched on in Settings ▸ Guardian.
         </p>
       ) : null}
       <MalwareScanCard />
@@ -417,11 +417,11 @@ export function VanguardPage() {
       <header className="flex items-center gap-2">
         <LuShield aria-hidden className="h-5 w-5" />
         <div>
-          <h1 className="text-lg font-semibold">Vanguard</h1>
+          <h1 className="text-lg font-semibold">Guardian</h1>
           <p className="text-xs text-muted-foreground">What the sensors have seen on this machine, and what to do about it.</p>
         </div>
       </header>
-      <div role="tablist" aria-label="Vanguard" className="flex gap-1 border-b border-border">
+      <div role="tablist" aria-label="Guardian" className="flex gap-1 border-b border-border">
         {VANGUARD_TABS.map((id) => (
           <button
             key={id}

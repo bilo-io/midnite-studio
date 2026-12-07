@@ -106,7 +106,7 @@ export const behaviourCheck: GuardCheck = {
           subject: `during-session:${span.sessionId}:${f.fingerprint}`,
           severity: 'high',
           title: `${f.title} appeared while an agent session was running`,
-          detail: `Vanguard finding ${f.fingerprint} (${f.category}) was first seen ${stamp(f.firstSeen)}, inside session ${span.sessionId} (${stamp(span.start)} to ${stamp(span.end)}). Check what that session ran.`,
+          detail: `Guardian finding ${f.fingerprint} (${f.category}) was first seen ${stamp(f.firstSeen)}, inside session ${span.sessionId} (${stamp(span.start)} to ${stamp(span.end)}). Check what that session ran.`,
           sessionId: span.sessionId,
           firstSeen: f.firstSeen,
         }),

@@ -13,7 +13,11 @@ import { runtimeFromExecPath } from './stub';
 /** The stub identity for a catalog app or a retired-but-still-built one, or `null` for Studio (a full app) and unknown ids. */
 export function identityForApp(id: string): StubIdentity | null {
   if (id === 'studio') return null;
-  if ((APP_IDS as readonly string[]).includes(id)) return stubIdentity(id, appById(id as AppId).name);
+  if ((APP_IDS as readonly string[]).includes(id)) {
+    const app = appById(id as AppId);
+    // A renamed app keeps the stub name it shipped under, so an installed copy stays where it is.
+    return stubIdentity(id, app.bundleName ?? app.name);
+  }
   // Retired and deleted by Phase 124: an already-installed Midnite Cleaner keeps its identity, so it can be removed.
   if (Object.hasOwn(LEGACY_BUNDLE_NAMES, id)) return stubIdentity(id, LEGACY_BUNDLE_NAMES[id as LegacyBundleAppId]);
   return null;

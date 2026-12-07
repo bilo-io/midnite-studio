@@ -17,7 +17,7 @@ export const SUITE_APP_DISPLAY_NAMES = {
   money: 'Midnite Money',
   science: 'Midnite Science',
   startup: 'Midnite Startup',
-  vanguard: 'Midnite Vanguard',
+  vanguard: 'Midnite Guardian',
 } as const satisfies Partial<Record<PlacementAppId, string>>;
 
 export type SuiteMcpAppId = keyof typeof SUITE_APP_DISPLAY_NAMES;

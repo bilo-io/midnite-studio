@@ -40,9 +40,9 @@ describe('Changelog in Launcher', () => {
     expect(screen.getByText('Vanguard: Fleet policy dashboard')).toBeDefined();
     expect(screen.getByText('Agents: Subagent fan-out orchestration')).toBeDefined();
 
-    // Filter by Vanguard using the app filter bar
+    // Filter by Guardian using the app filter bar
     const filterGroup = screen.getByRole('group', { name: 'Filter by app' });
-    const vanguardFilter = within(filterGroup).getByRole('button', { name: /Vanguard/ });
+    const vanguardFilter = within(filterGroup).getByRole('button', { name: /Guardian/ });
     fireEvent.click(vanguardFilter);
 
     // Vanguard should be visible, Agents should be filtered out
@@ -69,8 +69,8 @@ describe('Changelog in Launcher', () => {
 
     render(<App />);
 
-    // Open Vanguard detail sheet
-    const vanguardTile = screen.getByRole('article', { name: /Midnyte Vanguard/ });
+    // Open Guardian detail sheet
+    const vanguardTile = screen.getByRole('article', { name: /Midnyte Guardian/ });
     fireEvent.click(within(vanguardTile).getByText('Details ↗'));
 
     const dialog = screen.getByRole('dialog');
@@ -82,8 +82,8 @@ describe('Changelog in Launcher', () => {
       expect(within(dialog).getByText('Vanguard: Fleet policy dashboard')).toBeDefined();
     });
 
-    // Click "View Vanguard in changelog"
-    const viewInChangelogBtn = within(dialog).getByRole('button', { name: /View Vanguard in changelog/ });
+    // Click "View Guardian in changelog"
+    const viewInChangelogBtn = within(dialog).getByRole('button', { name: /View Guardian in changelog/ });
     fireEvent.click(viewInChangelogBtn);
 
     // Detail dialog should close and Changelog tab should be active filtered to Vanguard

@@ -72,6 +72,12 @@ export type LauncherApp = {
   id: AppId;
   /** The second half of the wordmark: Midnite **Coder**. */
   name: string;
+  /**
+   * The name its macOS stub was first shipped under (`/Applications/Midnite <bundleName>.app`), when the
+   * app has since been renamed. The stub's path is derived from it, so an installed copy is still found,
+   * updated and removed where it is; absent means `name`. Guardian ships as `Midnite Vanguard.app`.
+   */
+  bundleName?: string;
   section: AppSection;
   /** A hex accent — the number chip and the coloured half of the wordmark. */
   accent: string;
@@ -114,12 +120,12 @@ export const APP_IDS = [
   'studio',
   'agents',
   'gamer',
+  'vanguard',
   'media',
   'money',
   'mind',
   'browser',
   'science',
-  'vanguard',
   'startup',
   'health',
   'git',
@@ -269,9 +275,9 @@ const MODULES = {
   },
   vanguard: {
     id: 'vanguard',
-    name: 'Vanguard',
+    name: 'Guardian',
     tagline: 'Antivirus and agentic self-defense',
-    // Phase 120 Theme B: every leaf lands on the Vanguard view, on its own tab.
+    // Phase 120 Theme B: every leaf lands on the Guardian view (id `vanguard`), on its own tab.
     home: view('vanguard', 'findings'),
     features: [
       { id: 'antivirus', label: 'Antivirus', blurb: 'Real-time filesystem and process scanning', target: view('vanguard', 'findings') },
@@ -486,6 +492,20 @@ const RAW_APPS: readonly RawApp[] = [
     runsIn: 'studio',
   },
   {
+    id: 'vanguard',
+    name: 'Guardian',
+    bundleName: 'Vanguard',
+    section: 'suite',
+    accent: '#e11d48',
+    tagline: 'Antivirus, secrets, cleanup and live monitoring',
+    like: 'Like CrowdStrike, 1Password and iStat Menus',
+    vision:
+      'Defend your machine against rogue agent actions, malicious tool executions, and external threats with proactive behavioral defense and runtime isolation — with the keys it guards in an encrypted vault, the caches it can clear, and the machine’s live state in view.',
+    home: view('vanguard', 'findings'),
+    modules: [MODULES.vanguard, MODULES.vault, MODULES.cleaner, MODULES.monitor],
+    runsIn: 'studio',
+  },
+  {
     id: 'media',
     name: 'Media',
     section: 'suite',
@@ -549,19 +569,6 @@ const RAW_APPS: readonly RawApp[] = [
       'A unified scientific environment for research, mathematical computing, simulation and 3D visualization of molecular and physical structures — with agent simulations, virtual worlds and cellular automata to follow as the Simulator module.',
     home: view('landing'),
     modules: [MODULES.science, MODULES.simulator],
-    runsIn: 'studio',
-  },
-  {
-    id: 'vanguard',
-    name: 'Vanguard',
-    section: 'suite',
-    accent: '#e11d48',
-    tagline: 'Antivirus, secrets, cleanup and live monitoring',
-    like: 'Like CrowdStrike, 1Password and iStat Menus',
-    vision:
-      'Defend your machine against rogue agent actions, malicious tool executions, and external threats with proactive behavioral defense and runtime isolation — with the keys it guards in an encrypted vault, the caches it can clear, and the machine’s live state in view.',
-    home: view('vanguard', 'findings'),
-    modules: [MODULES.vanguard, MODULES.vault, MODULES.cleaner, MODULES.monitor],
     runsIn: 'studio',
   },
   {

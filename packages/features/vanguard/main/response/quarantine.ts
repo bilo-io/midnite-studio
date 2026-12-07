@@ -231,7 +231,7 @@ export function createQuarantineStore(deps: QuarantineDeps): QuarantineStore {
       const { finding } = input;
       if (!safeFindingDir(finding.id)) return { ok: false, error: 'This finding cannot be quarantined (its id is not a safe folder name).' };
       const fileName = basename(input.path);
-      if (!safeFileName(fileName)) return { ok: false, error: `${input.path} does not end in a file name Vanguard can keep.` };
+      if (!safeFileName(fileName)) return { ok: false, error: `${input.path} does not end in a file name Guardian can keep.` };
       // Everything read from the original happens before the entry exists, so a failure leaves nothing behind.
       let realParent: string;
       try {

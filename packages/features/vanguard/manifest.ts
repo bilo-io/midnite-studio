@@ -18,7 +18,7 @@ export const vanguardManifest = defineFeatureManifest({
       global: true,
       rail: {
         group: 'workspace',
-        label: 'Vanguard',
+        label: 'Guardian',
         description: 'Security findings, the sensors that raise them, and what to do about each',
       },
     },

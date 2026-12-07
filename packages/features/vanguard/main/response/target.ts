@@ -63,10 +63,10 @@ export async function checkFileTarget(rawPath: string, deps: ReachDeps): Promise
   }
   for (const candidate of [path, join(parentReal, path.slice(path.lastIndexOf('/') + 1))]) {
     if (SYSTEM_PREFIXES.some((prefix) => candidate.startsWith(prefix) && !candidate.startsWith('/usr/local/'))) {
-      return { ok: false, error: `${path} is a system file; Vanguard does not touch those.` };
+      return { ok: false, error: `${path} is a system file; Guardian does not touch those.` };
     }
     if (deps.protectedPaths.some((root) => within(candidate, root))) {
-      return { ok: false, error: `${path} belongs to Midnite itself; Vanguard does not act on its own files.` };
+      return { ok: false, error: `${path} belongs to Midnite itself; Guardian does not act on its own files.` };
     }
   }
   let stat: Stats;
@@ -75,13 +75,13 @@ export async function checkFileTarget(rawPath: string, deps: ReachDeps): Promise
   } catch {
     return { ok: false, error: `${path} no longer exists.` };
   }
-  if (stat.isSymbolicLink()) return { ok: false, error: `${path} is a symbolic link; Vanguard does not follow links.` };
+  if (stat.isSymbolicLink()) return { ok: false, error: `${path} is a symbolic link; Guardian does not follow links.` };
   if (!stat.isFile()) return { ok: false, error: `${path} is not a regular file.` };
-  if (stat.uid !== deps.uid) return { ok: false, error: `${path} belongs to another user; it is outside what Vanguard may change.` };
+  if (stat.uid !== deps.uid) return { ok: false, error: `${path} belongs to another user; it is outside what Guardian may change.` };
   try {
     await access(dirname(path), constants.W_OK);
   } catch {
-    return { ok: false, error: `${dirname(path)} is not writable by you; Vanguard does not escalate.` };
+    return { ok: false, error: `${dirname(path)} is not writable by you; Guardian does not escalate.` };
   }
   return { ok: true, path, stat };
 }

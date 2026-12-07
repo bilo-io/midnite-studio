@@ -40,6 +40,7 @@ describe('launcher model', () => {
       'Browser',
       'Gamer',
       'Git',
+      'Guardian',
       'Health',
       'Media',
       'Mind',
@@ -47,7 +48,6 @@ describe('launcher model', () => {
       'Science',
       'Startup',
       'Studio',
-      'Vanguard',
     ]);
     expect(byName.find((g) => g.section === 'utilities')).toBeUndefined();
   });

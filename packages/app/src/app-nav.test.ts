@@ -116,7 +116,7 @@ describe('the rail as the app\'s table of contents', () => {
       'Monitor',
       'Vault',
       'Capture',
-      'Vanguard',
+      'Guardian',
       'Tests',
       'Database',
       'API Client',

@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { runtimeDataDirectory } from '@midnite/studio-runtime';
 
 /** The identity the launcher's stub stamps (`apps/launcher/src/main/bundles/layout.ts`). */
-export const VANGUARD_NAME = 'Midnite Vanguard';
+/** The menu-bar and window name. The stub keeps its shipped name (`Midnite Vanguard.app`), see the launcher's `bundleName`. */
+export const VANGUARD_NAME = 'Midnite Guardian';
 export const VANGUARD_BUNDLE_ID = 'io.bilo.midnite-vanguard';
 
 /** Env a headless proof sets: where userData goes, and "quit after the window is ready". */
