@@ -69,13 +69,18 @@ export function reactIconsPerGlyphPlugin(): Plugin {
         const parsed = specs.map((s) => /^([A-Za-z0-9_]+)(?:\s+as\s+([A-Za-z0-9_$]+))?$/.exec(s));
         if (parsed.some((m) => !m || !known.has(m[1]!))) return whole;
         changed = true;
-        return parsed
-          .map((m) => {
-            const [, name, alias] = m!;
-            const local = alias ? `${name} as ${alias}` : name;
-            return `import { ${local} } from ${JSON.stringify(`${PREFIX}${set}/${name}`)};`;
-          })
-          .join(' ');
+        return (
+          parsed
+            .map((m) => {
+              const [, name, alias] = m!;
+              const local = alias ? `${name} as ${alias}` : name;
+              return `import { ${local} } from ${JSON.stringify(`${PREFIX}${set}/${name}`)};`;
+            })
+            .join(' ')
+            // Keep the line count: a multi-line import must not shift every line after it, so the
+            // `map: null` below stays true for MSTUDIO_SOURCEMAP=1 builds.
+            .concat('\n'.repeat(whole.split('\n').length - 1))
+        );
       });
       return changed ? { code: out, map: null } : null;
     },

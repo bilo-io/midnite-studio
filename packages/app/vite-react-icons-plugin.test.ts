@@ -25,6 +25,12 @@ describe('reactIconsPerGlyphPlugin', () => {
     );
   });
 
+  it('keeps the line count of a multi-line import, so source maps stay aligned', () => {
+    const out = transform("import {\n  LuX,\n  LuCopy,\n} from 'react-icons/lu';\nuse(LuX);");
+    expect(out?.code.split('\n')).toHaveLength(5);
+    expect(out?.code.endsWith('\nuse(LuX);')).toBe(true);
+  });
+
   it('loads a glyph as its own export function, verbatim from the set file', () => {
     const code = load('\0react-icons:lu/LuX');
     expect(code).toMatch(
