@@ -8,7 +8,7 @@ import { mediaAnimationTab, mediaModelTab } from '@midnite/studio-feature-media-
 import { mediaSpriteTab } from '@midnite/studio-feature-media-sprite/renderer';
 import { mediaTerrainTab } from '@midnite/studio-feature-media-terrain/renderer';
 import { mediaVideoTab } from '@midnite/studio-feature-media-video/renderer';
-import { ASSET_TABS, MEDIA_STRIP_TABS, type MediaTab } from '@midnite/studio-shared';
+import { ASSET_TAB_LABELS, ASSET_TABS, MEDIA_STRIP_TABS, type MediaTab } from '@midnite/studio-shared';
 import type { MediaTabDescriptor } from '@midnite/studio-frame';
 
 /**
@@ -35,19 +35,10 @@ const FEATURE_TABS: Record<MediaTab, MediaTabDescriptor> = {
 /** Media's own strip: everything except the tabs that moved to the GameDev rail group. */
 export const STUDIO_MEDIA_TABS: readonly MediaTabDescriptor[] = MEDIA_STRIP_TABS.map((id) => FEATURE_TABS[id]);
 
-/** The strip labels the Assets view gives the tabs it took from Media. */
-const ASSET_LABELS: Record<(typeof ASSET_TABS)[number], string> = {
-  sprite: 'Sprites',
-  model: 'Modeling',
-  animation: 'Animation',
-  terrain: 'Terrain',
-  map: 'Maps',
-};
-
 /** GameDev ▸ Assets: Sprites, Modeling, Animation, Terrain and Maps, the same tab components Media used to list. */
 export const STUDIO_ASSET_TABS: readonly MediaTabDescriptor[] = ASSET_TABS.map((id) => ({
   ...FEATURE_TABS[id],
-  label: ASSET_LABELS[id],
+  label: ASSET_TAB_LABELS[id],
 }));
 
 /** GameDev ▸ Game Engine: one tab whose own strip is Levels, Editor and Preview. */

@@ -19,6 +19,9 @@ export const gamedevManifest = defineModuleManifest({
   features: ['media'],
   views: [
     { id: 'media', global: false },
+    // The GameDev rail group: the tabs that left Media's strip.
+    { id: 'assets', global: false },
+    { id: 'game-engine', global: false },
   ],
 });
 

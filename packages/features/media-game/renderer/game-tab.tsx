@@ -49,7 +49,7 @@ export function GameTab() {
   const [creating, setCreating] = useState(false);
   const [resolution, setResolution] = useState<GameResolution>('fit');
   const settings = useGamesSettings();
-  const { modeOf, setMode: setGameMode, onPlay: onGamePlay } = useGameMode(settings.data?.settings.pauseWhenEditing ?? true);
+  const { modeOf, setMode: setGameMode, onPlay: onGamePlay } = useGameMode(settings.data?.settings?.pauseWhenEditing ?? true);
   // The engine tab (Levels, Editor, Preview) is the host's, so a deep link or the rail can drive it; the per-game
   // mode map below keeps the pause-when-leaving-Preview policy, and follows the tab.
   const wanted = engineTabToMode(engineTab);

@@ -7,7 +7,7 @@ import { FEATURE_PACKAGE_SPLITS, FEATURE_PLACEMENT, placementOwners } from '@mid
 import { GAMEDEV_REPO_ID as MAIN_REPO_ID } from '../manifest';
 import { GAMEDEV_REPO_ID } from './compose/gamedev-host';
 import { GameDevApp } from './gamedev-app';
-import { GAMEDEV_APP, GAMEDEV_TABS } from './gamedev-manifest';
+import { GAMEDEV_APP, GAMEDEV_ASSET_TABS, GAMEDEV_ENGINE_TABS, GAMEDEV_TABS } from './gamedev-manifest';
 
 const ok = <T,>(value: T) => ({ ok: true as const, value });
 const off = () => () => undefined;
@@ -27,7 +27,7 @@ beforeEach(() => {
   (window as unknown as { midniteStudio: unknown }).midniteStudio = {
     report,
     games: {
-      settings: { get: vi.fn().mockResolvedValue({ root: null, resolvedRoot: '/games', issue: null }), set: vi.fn() },
+      settings: { get: vi.fn().mockResolvedValue({ settings: { root: null, defaultEngine: 'phaser', pauseWhenEditing: true }, resolvedRoot: '/games', issue: null }), set: vi.fn() },
       list: vi.fn().mockResolvedValue({ games: [] }),
       onChanged: vi.fn(off),
       onOpen: vi.fn(off),
@@ -61,10 +61,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Midnite GameDev', () => {
-  it('is the launcher catalog tile: Games first, with Maps, Terrain, Models, Sprites and Animations beside it', () => {
+  it('is the launcher catalog tile: the Game Engine, and Assets with its five tabs', () => {
     expect(GAMEDEV_APP.accent).toBe('#10b981');
-    expect(GAMEDEV_TABS.map((t) => t.id)).toEqual(['game', 'map', 'terrain', 'model', 'sprite', 'animation']);
-    expect(GAMEDEV_TABS.map((t) => t.label)).toEqual(['Games', 'Maps', 'Terrain', 'Models', 'Sprites', 'Animations']);
+    expect(GAMEDEV_APP.nav.views.map((v) => v.label)).toEqual(['Game Engine', 'Assets']);
+    expect(GAMEDEV_ENGINE_TABS.map((t) => t.id)).toEqual(['game']);
+    expect(GAMEDEV_ASSET_TABS.map((t) => t.id)).toEqual(['sprite', 'model', 'animation', 'terrain', 'map']);
+    expect(GAMEDEV_ASSET_TABS.map((t) => t.label)).toEqual(['Sprites', 'Modeling', 'Animation', 'Terrain', 'Maps']);
+    expect(GAMEDEV_TABS).toHaveLength(6);
   });
 
   it('composes the five media packages the placement map gives it, and nothing else', () => {
@@ -78,21 +81,25 @@ describe('Midnite GameDev', () => {
     expect(GAMEDEV_REPO_ID).toBe(MAIN_REPO_ID);
   });
 
-  it('opens on the media shell with the six tabs in the strip', async () => {
+  it('opens on the Game Engine, with the two rail rows Game Engine and Assets', async () => {
     render(<GameDevApp />);
     expect(screen.getByRole('img', { name: 'Midnite GameDev' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
-    // The media shell's strip is plain buttons, not tabs: the only `tab`s on the page are the Games tab's own
-    // Level editor | Play mode pair (Phase 132 Theme B), inside its "Game view" tablist.
+    // The Game Engine's own strip is Levels | Editor | Preview, inside its "Game view" tablist.
     for (const tab of screen.queryAllByRole('tab')) expect(tab.closest('[role="tablist"]')?.getAttribute('aria-label')).toBe('Game view');
     await waitFor(() => {
-      for (const label of ['Games', 'Maps', 'Terrain', 'Models', 'Sprites', 'Animations']) expect(screen.getAllByLabelText(label).length).toBeGreaterThan(0);
+      for (const label of ['Game Engine', 'Assets']) expect(screen.getAllByLabelText(label).length).toBeGreaterThan(0);
+      for (const label of ['Levels', 'Editor', 'Preview']) expect(screen.getByRole('tab', { name: label })).toBeTruthy();
     });
   });
 
-  it('opens the Models tab on the plain host: the explorer and an engine picker with Ollama only, no agent', async () => {
+  it('opens Assets with Sprites, Modeling, Animation, Terrain and Maps, then the Modeling tab on the plain host: the explorer and an engine picker with Ollama only, no agent', async () => {
     render(<GameDevApp />);
-    fireEvent.click((await screen.findAllByLabelText('Models'))[0]!);
+    fireEvent.click((await screen.findAllByLabelText('Assets'))[0]!);
+    await waitFor(() => {
+      for (const label of ['Sprites', 'Modeling', 'Animation', 'Terrain', 'Maps']) expect(screen.getAllByLabelText(label).length).toBeGreaterThan(0);
+    });
+    fireEvent.click((await screen.findAllByLabelText('Modeling'))[0]!);
     expect(await screen.findByTestId('model-explorer')).toBeTruthy();
     expect(await screen.findByTestId('model-ollama-down')).toBeTruthy();
     const engine = (await screen.findByTestId('model-picker')) as HTMLSelectElement;

@@ -5,19 +5,39 @@ import { mediaAnimationTab, mediaModelManifest, mediaModelTab } from '@midnite/s
 import { mediaSpriteManifest, mediaSpriteTab } from '@midnite/studio-feature-media-sprite/renderer';
 import { mediaTerrainManifest, mediaTerrainTab } from '@midnite/studio-feature-media-terrain/renderer';
 import { navFromModules, type MediaTabDescriptor, type NavConfig, type NavGroup } from '@midnite/studio-frame';
-import { APP_MODULES } from '@midnite/studio-shared';
+import { ASSET_TAB_LABELS, APP_MODULES } from '@midnite/studio-shared';
+import { LuBoxes, LuGamepad2 } from 'react-icons/lu';
 import { PiGameControllerFill } from 'react-icons/pi';
 import { gamedevManifest } from '../manifest';
 
-/** The tabs GameDev registers with its `MediaShell`, in strip order (`MEDIA_TABS`'s: the Models tab sits before Sprites). */
-export const GAMEDEV_TABS: readonly MediaTabDescriptor[] = [mediaGameTab, mediaMapTab, mediaTerrainTab, mediaModelTab, mediaSpriteTab, mediaAnimationTab];
+/** The Assets view's tabs, in strip order: Sprites, Modeling, Animation, Terrain and Maps (the Studio rail group's own). */
+export const GAMEDEV_ASSET_TABS: readonly MediaTabDescriptor[] = [mediaSpriteTab, mediaModelTab, mediaAnimationTab, mediaTerrainTab, mediaMapTab].map(
+  (tab) => ({ ...tab, label: ASSET_TAB_LABELS[tab.id as keyof typeof ASSET_TAB_LABELS] }),
+);
+
+/** The Game Engine view's tab: the game tab, which draws its own Levels, Editor and Preview strip. */
+export const GAMEDEV_ENGINE_TABS: readonly MediaTabDescriptor[] = [{ ...mediaGameTab, label: 'Game Engine' }];
+
+/** Every tab GameDev registers, for the registry assertion and the open-request lookup. */
+export const GAMEDEV_TABS: readonly MediaTabDescriptor[] = [...GAMEDEV_ENGINE_TABS, ...GAMEDEV_ASSET_TABS];
+
+/** The rail's two rows (the same two items as Studio's GameDev group): Assets and Game Engine. */
+export const GAMEDEV_VIEW_IDS = ['assets', 'game-engine'] as const;
+export type GameDevViewId = (typeof GAMEDEV_VIEW_IDS)[number];
+
+/** A host's view string as one of the two rows; anything else (an old tab id, say) is the Game Engine. */
+export const gamedevViewFor = (view: string): GameDevViewId => (view === 'assets' ? 'assets' : 'game-engine');
 
 /**
- * The shell's rail (Phase 123 Theme B): one row per media tab, from the same descriptors the
- * `MediaShell` strip reads, so the two cannot drift. Settings is never listed — `AppShell` puts it at
+ * The shell's rail (Phase 123 Theme B): Assets and Game Engine. Settings is never listed — `AppShell` puts it at
  * the rail's foot. `panels` is absent, so the app carries every panel (decision 12).
  */
-const GAMEDEV_NAV: NavConfig = { views: GAMEDEV_TABS.map(({ id, label, icon }) => ({ id, label, icon })) };
+const GAMEDEV_NAV: NavConfig = {
+  views: [
+    { id: 'game-engine', label: 'Game Engine', icon: LuGamepad2 },
+    { id: 'assets', label: 'Assets', icon: LuBoxes },
+  ],
+};
 
 /**
  * The rail, derived from `APP_MODULES.gamedev` (Phase 124 Theme E.2): one titled group per module the host mounts,
@@ -40,7 +60,7 @@ const GAMEDEV_HOST_NAV: NavConfig = navFromModules(APP_MODULES.gamedev, { gamede
  *
  * `accent` matches the launcher catalog's `gamedev` tile; the glyph is the catalog's too
  * (`PiGameControllerFill`, rendered by the home view and baked into `resources/icon.icns` by
- * the launcher's `scripts/app-icons.cjs`). GameDev opens on the Games tab, with Maps, Terrain, Models and Sprites beside it.
+ * the launcher's `scripts/app-icons.cjs`). GameDev opens on the Game Engine, with Assets (Sprites, Modeling, Animation, Terrain, Maps) beside it.
  * The play-test loop follows in a later slice.
  */
 export const GAMEDEV_APP = {
@@ -48,7 +68,7 @@ export const GAMEDEV_APP = {
   name: 'Midnite GameDev',
   tagline: 'Maps, terrains, models, sprites and games',
   accent: '#10b981',
-  home: 'media',
+  home: 'game-engine',
   features: [
     mediaCoreManifest.feature,
     mediaGameManifest.feature,

@@ -33,6 +33,15 @@ export type MediaTab = z.infer<typeof MediaTabSchema>;
 export const ASSET_TABS = ['sprite', 'model', 'animation', 'terrain', 'map'] as const satisfies readonly MediaTab[];
 export type AssetTab = (typeof ASSET_TABS)[number];
 
+/** What the Assets view calls its tabs (Media's own labels are Sprites, Models, Animations, Terrain, Maps). */
+export const ASSET_TAB_LABELS: Record<AssetTab, string> = {
+  sprite: 'Sprites',
+  model: 'Modeling',
+  animation: 'Animation',
+  terrain: 'Terrain',
+  map: 'Maps',
+};
+
 /** The Game Engine view's tabs: the game's scenes, the level editor, and the sandboxed play-through. */
 export const GAME_ENGINE_TABS = ['levels', 'editor', 'preview'] as const;
 export type GameEngineTab = (typeof GAME_ENGINE_TABS)[number];
