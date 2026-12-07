@@ -136,7 +136,7 @@ export function AgentsView() {
               tabIndex={tab === id ? 0 : -1}
               onClick={() => switchTab(id)}
               onKeyDown={(event) => onTabKey(event, index)}
-              className={`inline-flex items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-xs font-medium transition-colors ${FOCUS_RING} ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-1.5 text-xs font-medium transition-colors ${FOCUS_RING} ${
                 tab === id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >

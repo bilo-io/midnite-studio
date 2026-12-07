@@ -38,6 +38,7 @@ describe('AgentsView', () => {
     const tablist = within(header).getByRole('tablist', { name: 'Agents' });
     const count = await within(header).findByTestId('agents-count');
 
+    expect(mark.getAttribute('aria-label')).toBe('Detach agents into its own window');
     expect(count.textContent).toBe('1 agent');
     expect(count.className).toContain('ml-auto');
     expect(Array.from(header.children)).toEqual([mark, tablist, count]);
