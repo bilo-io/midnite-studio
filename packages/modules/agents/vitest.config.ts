@@ -29,6 +29,7 @@ export default defineConfig({
       '@midnite/studio-feature-workflows/main': at('../../features/workflows/main/index.ts'),
       '@midnite/studio-feature-workflows/renderer': at('../../features/workflows/renderer/index.ts'),
       '@midnite/studio-feature-workflows/renderer/testing': at('../../features/workflows/renderer/testing.ts'),
+      '@midnite/studio-feature-agent-profiles/main': at('../../features/agent-profiles/main/index.ts'),
       '@midnite/studio-feature-mcp-tools/main': at('../../features/mcp-tools/main/index.ts'),
       '@midnite/studio-feature-mcp-tools/renderer': at('../../features/mcp-tools/renderer/index.ts'),
       '@midnite/studio-feature-media-audio/manifest': at('../../features/media-audio/manifest.ts'),
