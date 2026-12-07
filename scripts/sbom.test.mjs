@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildBom, expandFromDisk, npmPurl, parseLockIntegrity, sriToHash, toLicenses } from './sbom.mjs';
+import { buildBom, expandFromDisk, flagValue, npmPurl, parseLockIntegrity, SBOM_TARGETS, sriToHash, targetFor, toLicenses } from './sbom.mjs';
+import { ENGINE_PACKAGES } from './vendor-game-engines.mjs';
 
 const LOCK = `lockfileVersion: '9.0'
 
@@ -203,5 +204,46 @@ describe('expandFromDisk', () => {
       serial: 's',
     });
     expect(bom.components.map((x) => x.name).sort()).toEqual(['a', 'b', 'c', 'present']);
+  });
+});
+
+describe('targets', () => {
+  it('defaults to Studio and takes --app launcher', () => {
+    expect(targetFor([]).project).toBe('@midnite/app-studio');
+    expect(targetFor(['--app', 'studio'])).toBe(SBOM_TARGETS.studio);
+    expect(targetFor(['--app', 'launcher'])).toBe(SBOM_TARGETS.launcher);
+  });
+
+  it('refuses an unknown app or a flag with no value', () => {
+    expect(() => targetFor(['--app', 'gamer'])).toThrow(/unknown --app gamer/);
+    expect(() => targetFor(['--app'])).toThrow(/--app needs a value/);
+    expect(() => flagValue(['--out', '--app', 'studio'], '--out')).toThrow(/--out needs a value/);
+    expect(flagValue(['--out', 'x.json'], '--out')).toBe('x.json');
+  });
+
+  it("names each file after its app's electron-builder artifact, in that app's release dir", () => {
+    expect(SBOM_TARGETS.studio).toMatchObject({ dir: 'packages/desktop', release: 'packages/desktop/release', file: 'midnite-studio' });
+    expect(SBOM_TARGETS.launcher).toMatchObject({ dir: 'apps/launcher', release: 'apps/launcher/release', file: 'midnite-launcher' });
+  });
+
+  it('lists exactly the engines vendor-game-engines.mjs copies into Studio, and none for the launcher', () => {
+    expect(SBOM_TARGETS.studio.vendored).toEqual(Object.values(ENGINE_PACKAGES));
+    expect(SBOM_TARGETS.studio.vendored).toEqual(['phaser', 'three', '@dimforge/rapier3d-compat', 'recast-navigation']);
+    expect(SBOM_TARGETS.launcher.vendored).toEqual([]);
+  });
+
+  it('makes the given project the top component', () => {
+    const bom = buildBom({
+      projects: [{ name: '@midnite/launcher', version: '0.0.6', dependencies: {} }, { name: '@midnite/other', version: '1.0.0' }],
+      integrity: new Map(),
+      readPackageJson: () => undefined,
+      app: { name: 'Midnite Apps', version: '0.0.6' },
+      runtime: undefined,
+      timestamp: '2026-01-01T00:00:00.000Z',
+      serial: 'urn:uuid:0',
+      appProject: '@midnite/launcher',
+    });
+    expect(bom.metadata.component).toMatchObject({ 'bom-ref': 'workspace:@midnite/launcher', name: 'Midnite Apps' });
+    expect(bom.components.map((c) => c['bom-ref'])).toEqual(['workspace:@midnite/other']);
   });
 });

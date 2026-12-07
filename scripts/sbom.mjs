@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 // sbom: write a CycloneDX 1.6 JSON software bill of materials for the Studio build.
 //
-// What it lists is what the packaged app is built from: the production dependency closure of
-// `@midnite/app-studio` (its workspace packages and every registry package they pull in, read
-// from `pnpm ls --prod`), plus the Electron runtime electron-builder wraps around it, which is a
-// devDependency and so outside `--prod`. Each registry package carries its purl, its declared
+// What it lists is what a packaged app is built from: the production dependency closure of its
+// workspace project (`@midnite/app-studio` for Studio, `@midnite/launcher` for the launcher: its
+// workspace packages and every registry package they pull in, read from `pnpm ls --prod`), plus the
+// Electron runtime electron-builder wraps around it, which is a devDependency and so outside
+// `--prod`, and for Studio the game engines it vendors into its resources. Each registry package carries its purl, its declared
 // licence and the lockfile's integrity hash; `dependencies` carries the graph.
 //
 //   node scripts/sbom.mjs                 # -> packages/desktop/release/midnite-studio-<v>-sbom.cdx.json
+//   node scripts/sbom.mjs --app launcher  # -> apps/launcher/release/midnite-launcher-<v>-sbom.cdx.json
 //   node scripts/sbom.mjs --out <file>    # anywhere else
 //
 // The output is a build artefact, never committed: release.yml attaches it to the GitHub release
-// beside the dmg and zip. Pure logic is exported for scripts/sbom.test.mjs; the CLI is the only
+// beside each app's dmg and zip. Pure logic is exported for scripts/sbom.test.mjs; the CLI is the only
 // part that touches pnpm, the lockfile or node_modules. Needs an install, not the registry.
 
 import { execFileSync } from 'node:child_process';
@@ -20,11 +22,35 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { ENGINE_PACKAGES } from './vendor-game-engines.mjs';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const APP_PROJECT = '@midnite/app-studio';
-// The packages scripts/vendor-game-engines.mjs resolves from packages/desktop and copies in.
-const VENDORED_ENGINES = ['phaser', 'three', '@dimforge/rapier3d-compat', 'recast-navigation'];
+
+/**
+ * The apps a release ships, by `--app`. `dir` holds the electron-builder config, the version and
+ * the Electron it packages; `release` is where electron-builder writes the dmg and zip (and so this
+ * file, under `artifactName`'s prefix). `vendored` are packages the build copies in from `dir`.
+ */
+export const SBOM_TARGETS = {
+  studio: {
+    project: APP_PROJECT,
+    name: 'Midnite Studio',
+    dir: 'packages/desktop',
+    release: 'packages/desktop/release',
+    file: 'midnite-studio',
+    vendored: Object.values(ENGINE_PACKAGES),
+  },
+  launcher: {
+    project: '@midnite/launcher',
+    name: 'Midnite Apps',
+    dir: 'apps/launcher',
+    release: 'apps/launcher/release',
+    file: 'midnite-launcher',
+    vendored: [],
+  },
+};
 
 /** `pkg:npm/%40scope/name@1.2.3` — the scope's `@` is percent-encoded, per the purl spec. */
 export function npmPurl(name, version) {
@@ -96,11 +122,12 @@ const workspaceRef = (name) => `workspace:${name}`;
  * @param {{name:string, version:string}|undefined} o.runtime  Electron, wrapped around the app
  * @param {string} o.timestamp  ISO time
  * @param {string} o.serial     `urn:uuid:…`
+ * @param {string} [o.appProject]  the workspace project that is the app (default Studio's)
  */
-export function buildBom({ projects, integrity, readPackageJson, app, runtime, timestamp, serial }) {
+export function buildBom({ projects, integrity, readPackageJson, app, runtime, timestamp, serial, appProject = APP_PROJECT }) {
   const components = new Map(); // bom-ref -> component
   const edges = new Map(); // bom-ref -> Set<bom-ref>
-  const appRef = workspaceRef(APP_PROJECT);
+  const appRef = workspaceRef(appProject);
   const edge = (from, to) => {
     if (!edges.has(from)) edges.set(from, new Set());
     edges.get(from).add(to);
@@ -214,35 +241,49 @@ function readJson(file) {
   }
 }
 
-function main(argv) {
-  const desktopPkg = readJson(path.join(root, 'packages/desktop/package.json'));
-  const version = desktopPkg?.version;
-  if (!version) throw new Error('packages/desktop/package.json has no version');
-  const outFlag = argv.indexOf('--out');
-  const out =
-    outFlag >= 0 && argv[outFlag + 1]
-      ? path.resolve(argv[outFlag + 1])
-      : path.join(root, 'packages/desktop/release', `midnite-studio-${version}-sbom.cdx.json`);
+/** The value after `flag`, or undefined; a flag with no value is an error, not a silent default. */
+export function flagValue(argv, flag) {
+  const i = argv.indexOf(flag);
+  if (i < 0) return undefined;
+  const value = argv[i + 1];
+  if (!value || value.startsWith('--')) throw new Error(`${flag} needs a value`);
+  return value;
+}
 
-  const ls = execFileSync('pnpm', ['ls', '-r', '--prod', '--json', '--depth', 'Infinity', '--filter', `${APP_PROJECT}...`], {
+/** `--app` as a target, Studio when absent. */
+export function targetFor(argv) {
+  const id = flagValue(argv, '--app') ?? 'studio';
+  const target = SBOM_TARGETS[id];
+  if (!target) throw new Error(`unknown --app ${id} (one of: ${Object.keys(SBOM_TARGETS).join(', ')})`);
+  return target;
+}
+
+function main(argv) {
+  const target = targetFor(argv);
+  const appDir = path.join(root, target.dir);
+  const version = readJson(path.join(appDir, 'package.json'))?.version;
+  if (!version) throw new Error(`${target.dir}/package.json has no version`);
+  const outArg = flagValue(argv, '--out');
+  const out = outArg ? path.resolve(outArg) : path.join(root, target.release, `${target.file}-${version}-sbom.cdx.json`);
+
+  const ls = execFileSync('pnpm', ['ls', '-r', '--prod', '--json', '--depth', 'Infinity', '--filter', `${target.project}...`], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 512 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const listed = JSON.parse(ls);
-  if (!Array.isArray(listed) || !listed.some((p) => p.name === APP_PROJECT)) {
-    throw new Error(`pnpm ls did not return ${APP_PROJECT} — is the workspace installed?`);
+  if (!Array.isArray(listed) || !listed.some((p) => p.name === target.project)) {
+    throw new Error(`pnpm ls did not return ${target.project} — is the workspace installed?`);
   }
-  // The game engines `vendor-game-engines.mjs` copies into resources/game-engines ship in the app
-  // but are desktop devDependencies, so `--prod` never sees them: add them as roots of the app.
-  const desktopDir = path.join(root, 'packages/desktop');
-  const app = listed.find((p) => p.name === APP_PROJECT);
+  // What the build copies in (Studio's game engines, into resources/game-engines) ships in the app
+  // but is a devDependency, so `--prod` never sees it: add each as a root of the app.
+  const app = listed.find((p) => p.name === target.project);
   app.dependencies = { ...app.dependencies };
-  for (const name of VENDORED_ENGINES) {
-    const dir = resolveFromDisk(desktopDir, name);
+  for (const name of target.vendored) {
+    const dir = resolveFromDisk(appDir, name);
     if (dir) app.dependencies[name] = { version: readJson(path.join(dir, 'package.json'))?.version, path: dir };
-    else console.warn(`sbom: vendored engine ${name} is not installed under packages/desktop — not listed`);
+    else console.warn(`sbom: vendored package ${name} is not installed under ${target.dir} — not listed`);
   }
   const projects = expandFromDisk(listed, {
     readPackageJson: (dir) => readJson(path.join(dir, 'package.json')),
@@ -251,8 +292,9 @@ function main(argv) {
   });
   const integrity = parseLockIntegrity(readFileSync(path.join(root, 'pnpm-lock.yaml'), 'utf8'));
 
-  const electronDir = path.join(root, 'packages/desktop/node_modules/electron');
-  const electronPkg = readJson(path.join(electronDir, 'package.json'));
+  // Resolved the way Node would from the app's own directory, so a hoisted install is found too.
+  const electronDir = resolveFromDisk(appDir, 'electron');
+  const electronPkg = electronDir ? readJson(path.join(electronDir, 'package.json')) : undefined;
   const readPackageJson = (pkgPath, name) =>
     readJson(path.join(pkgPath ?? (name === 'electron' ? electronDir : path.join(root, 'node_modules', name)), 'package.json'));
 
@@ -260,12 +302,13 @@ function main(argv) {
     projects,
     integrity,
     readPackageJson,
-    app: { name: 'Midnite Studio', version },
+    app: { name: target.name, version },
+    appProject: target.project,
     runtime: electronPkg ? { name: 'electron', version: electronPkg.version } : undefined,
     timestamp: new Date().toISOString(),
     serial: `urn:uuid:${randomUUID()}`,
   });
-  if (!electronPkg) console.warn('sbom: packages/desktop/node_modules/electron not found — the Electron runtime is not listed');
+  if (!electronPkg) console.warn(`sbom: electron is not installed under ${target.dir} — the Electron runtime is not listed`);
 
   if (!existsSync(path.dirname(out))) mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(bom, null, 2)}\n`);

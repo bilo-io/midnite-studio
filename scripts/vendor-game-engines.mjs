@@ -21,6 +21,18 @@ export const ENGINE_VERSIONS = {
 };
 
 /**
+ * The npm package each vendored engine is copied from. The one list: `vendorGameEngines` resolves
+ * these, and scripts/sbom.mjs lists them in the Studio SBOM (they ship in `extraResources` but are
+ * desktop devDependencies, so a `--prod` dependency walk never sees them).
+ */
+export const ENGINE_PACKAGES = {
+  phaser: 'phaser',
+  three: 'three',
+  rapier: '@dimforge/rapier3d-compat',
+  recast: 'recast-navigation',
+};
+
+/**
  * Copy engine runtimes, types and licences into `packages/desktop/resources/game-engines/<name>@<version>/`.
  * Run during `desktop:bundle` so the engines are present at build time and packaged into `extraResources`.
  */
@@ -29,12 +41,12 @@ export async function vendorGameEngines(destDir = defaultEnginesDir) {
   const esbuild = req('esbuild');
 
   // Resolve source package roots
-  const phaserSrcDir = dirname(req.resolve('phaser'));
+  const phaserSrcDir = dirname(req.resolve(ENGINE_PACKAGES.phaser));
   const phaserRoot = resolve(phaserSrcDir, '..');
-  const threeRoot = dirname(dirname(req.resolve('three')));
+  const threeRoot = dirname(dirname(req.resolve(ENGINE_PACKAGES.three)));
   const typesThreeRoot = dirname(req.resolve('@types/three/package.json'));
-  const rapierRoot = dirname(dirname(req.resolve('@dimforge/rapier3d-compat')));
-  const recastRoot = dirname(req.resolve('recast-navigation'));
+  const rapierRoot = dirname(dirname(req.resolve(ENGINE_PACKAGES.rapier)));
+  const recastRoot = dirname(req.resolve(ENGINE_PACKAGES.recast));
 
   // 1. Phaser 3
   const phaserDest = join(destDir, `phaser@${ENGINE_VERSIONS.phaser}`);
