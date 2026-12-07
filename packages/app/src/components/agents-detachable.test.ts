@@ -18,6 +18,8 @@ const SOURCES = import.meta.glob<string>(
     '../../../features/models/renderer/models-view.tsx',
     // The Prompt Lab (Phase 110 Theme D).
     '../../../features/prompts/renderer/lab/prompts-view.tsx',
+    // Chats joined the Agents group when the rail regrouped by app category.
+    '../../../features/chats/renderer/chats-explorer.tsx',
   ],
   { query: '?raw', import: 'default', eager: true },
 );

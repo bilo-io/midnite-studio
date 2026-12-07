@@ -32,7 +32,7 @@ async function openEditor(page: Page): Promise<void> {
   await installMockBridge(page, DATA);
   await page.goto('/');
   await expect(async () => {
-    await clickRailLink(page, 'Media');
+    await clickRailLink(page, 'Audio');
     await page.getByRole('tab', { name: 'Audio' }).click();
     await page.getByRole('tab', { name: 'Editor' }).click({ timeout: 2500 });
     await expect(page.getByTestId('piano-roll-canvas')).toBeVisible({ timeout: 2500 });

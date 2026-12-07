@@ -89,7 +89,7 @@ test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMoti
 async function openPlayer(page: Page): Promise<void> {
   await installMockBridge(page, data);
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Media', exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('link', { name: 'Images', exact: true })).toBeVisible({ timeout: 90_000 });
   await expect(async () => {
     await clickRailLink(page, 'Assets');
     await page.getByRole('tab', { name: 'Animation' }).click();

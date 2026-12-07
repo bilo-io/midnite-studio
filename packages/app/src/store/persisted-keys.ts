@@ -181,6 +181,7 @@ export const SESSION_STATE_KEYS = [
   'loopStopOn', // the loop driver's stop-on verdict (Phase 94 C), set in the loop's own Drive section — not a settings form
   'collapsedAccordionSections', // folded Accordion section ids — disclosure state
   'collapsedNavSections', // folded-section ids — disclosure state
+  'navGroupOrder', // rail group order, dragged on the rail itself — an arrangement, like layout, not a settings form
   'collapsedRepoGroups', // folded-section ids — disclosure state
   'collapsedRepoSections', // folded-section ids — disclosure state
   'collapsedSettingsGroups', // folded-section ids — disclosure state

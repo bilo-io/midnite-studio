@@ -4,17 +4,11 @@ import { LuFilter, LuLayoutList, LuPanelLeft, LuRefreshCw } from 'react-icons/lu
 
 import { SettingsSwitchRow } from '../../../components/form/settings-switch-row';
 import { Accordion as SectionAccordion } from '../../../components/accordion/accordion';
+import { categoryIconFor } from '../../../components/nav-category-icons';
+import { VIEW_ICON } from '../../../components/nav-icons';
 import {
-  AGENTS_CATEGORY_ICON,
-  GAMEDEV_CATEGORY_ICON,
-  gitCategoryIcon,
-  WORKSPACE_CATEGORY_ICON,
-  type CategoryIcon,
-} from '../../../components/nav-category-icons';
-import {
-  PINNED_NAV_ITEMS,
-  RAIL_GROUPS,
-  type RailGroupKey,
+  CORE_NAV_ITEMS,
+  orderRailGroups,
   type RailNavItem,
 } from '../../../components/nav-groups';
 import { isNavViewVisible } from '../../../components/nav-visibility';
@@ -56,10 +50,10 @@ const VIEW_LABELS: Record<ViewId, string> = {
   reviews: 'Reviews',
   tasks: 'Tasks',
   history: 'History',
-  'git-host': 'Midnyte Git',
+  'git-host': 'Self-Hosted',
   councils: 'Councils',
   workflows: 'Graphs',
-  prompts: 'Prompt Lab',
+  prompts: 'Prompts',
   media: 'Media',
   assets: 'Assets',
   'game-engine': 'Game Engine',
@@ -170,24 +164,40 @@ function SidenavRow({ item }: { item: RailNavItem }) {
   );
 }
 
-/** The rail's category glyphs; Git wears the plain Git mark (no repo here to name a forge). */
-const GROUP_ICON: Record<RailGroupKey, CategoryIcon> = {
-  workspace: WORKSPACE_CATEGORY_ICON,
-  git: gitCategoryIcon(null),
-  agents: AGENTS_CATEGORY_ICON,
-  gamedev: GAMEDEV_CATEGORY_ICON,
-};
+/**
+ * One switch per view: visibility is keyed by `ViewId`, so the four Media rows (Documents, Images, Audio,
+ * Video — tabs of the one `media` view) share a single "Media" switch rather than four that flip together.
+ */
+export function settingsRowsFor(items: readonly RailNavItem[]): RailNavItem[] {
+  const rows: RailNavItem[] = [];
+  for (const item of items) {
+    if (rows.some((row) => row.view === item.view)) continue;
+    rows.push(
+      item.mediaTab === undefined
+        ? item
+        : {
+            view: item.view,
+            label: 'Media',
+            icon: VIEW_ICON.media,
+            description: 'Documents, Images, Audio and Video — the Media page and its tabs',
+          },
+    );
+  }
+  return rows;
+}
 
 /** Accordion id for the persisted fold state — independent of the rail's own `collapsedNavSections`. */
 export const RAIL_GROUPS_ACCORDION_ID = 'settings-rail-groups';
 
 function RailDestinations() {
+  // The rail's own order, so the two lists read alike; the groups are reordered by dragging them on the rail.
+  const navGroupOrder = useUiStore((s) => s.navGroupOrder);
   /*
-    One bordered container, divided into blocks: the pinned rows, then one
+    One bordered container, divided into blocks: the Core rows, then one
     block per group. Each block wears a faint foreground tint (a low-alpha
     token, so it reads on both themes) and every row inside is separated by a
     hairline. Group children are inset under the header's chevron + icon
-    (`pl-6`) so they nest visibly and line up with each other; the pinned rows
+    (`pl-6`) so they nest visibly and line up with each other; the Core rows
     have no header, so they sit at the container's plain inset.
   */
   return (
@@ -196,12 +206,12 @@ function RailDestinations() {
       className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-md border border-border/60"
     >
       <div className="divide-y divide-border/60 bg-foreground/[0.03] px-1.5">
-        {PINNED_NAV_ITEMS.map((item) => (
+        {CORE_NAV_ITEMS.map((item) => (
           <SidenavRow key={item.view} item={item} />
         ))}
       </div>
-      {RAIL_GROUPS.map((group) => {
-        const { Icon, color } = GROUP_ICON[group.key];
+      {orderRailGroups(navGroupOrder).map((group) => {
+        const { Icon, color } = categoryIconFor(group.key);
         return (
           <div key={group.key} data-rail-group={group.key} className="bg-foreground/[0.03] px-1.5">
             <SectionAccordion
@@ -213,7 +223,7 @@ function RailDestinations() {
                   icon: <Icon aria-hidden className="h-4 w-4" style={{ color }} />,
                   children: (
                     <div className="ml-4 flex flex-col divide-y divide-border/60 border-t border-border/60 pl-2">
-                      {group.items.map((item) => (
+                      {settingsRowsFor(group.items).map((item) => (
                         <SidenavRow key={item.view} item={item} />
                       ))}
                     </div>

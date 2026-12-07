@@ -2,13 +2,7 @@ import { useEffect } from 'react';
 
 import type { ForgeKind } from '@midnite/studio-shared';
 
-import {
-  AGENTS_CATEGORY_ICON,
-  GAMEDEV_CATEGORY_ICON,
-  WORKSPACE_CATEGORY_ICON,
-  categoryIconMaskUrl,
-  gitCategoryIcon,
-} from './nav-category-icons';
+import { STATIC_CATEGORY_ICON, categoryIconMaskUrl, gitCategoryIcon } from './nav-category-icons';
 
 /**
  * Publishes the rail's three category-header icons as CSS custom properties
@@ -29,9 +23,9 @@ export function useNavCategoryIconVars(gitForgeKind: ForgeKind | null): void {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement.style;
-    root.setProperty('--nav-workspace-icon', categoryIconMaskUrl(WORKSPACE_CATEGORY_ICON.Icon));
-    root.setProperty('--nav-agents-icon', categoryIconMaskUrl(AGENTS_CATEGORY_ICON.Icon));
-    root.setProperty('--nav-gamedev-icon', categoryIconMaskUrl(GAMEDEV_CATEGORY_ICON.Icon));
+    for (const [key, { Icon }] of Object.entries(STATIC_CATEGORY_ICON)) {
+      root.setProperty(`--nav-${key}-icon`, categoryIconMaskUrl(Icon));
+    }
   }, []);
 
   useEffect(() => {

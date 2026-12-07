@@ -1172,6 +1172,13 @@ export type UiState = {
   graphColumnVisibility: GraphColumnVisibility;
   navMode: NavMode;
   collapsedNavSections: string[];
+  /**
+   * The rail's category accordions in the user's dragged order (Core is not in it: it always heads the rail).
+   * Raw ids; `normalizeRailGroupOrder` (`components/nav-groups.ts`) makes it whole at read time, so `[]` is the
+   * default order and an unknown or newly added group id never breaks the rail.
+   */
+  navGroupOrder: string[];
+  setNavGroupOrder: (order: readonly string[]) => void;
   /** The Chats thread's width mode (default / wider / full), persisted. */
   chatsWidthMode: ChatWidthMode;
   setChatsWidthMode: (mode: ChatWidthMode) => void;
@@ -2380,6 +2387,7 @@ export type PersistedUi = Pick<
   | 'graphColumnVisibility'
   | 'navMode'
   | 'collapsedNavSections'
+  | 'navGroupOrder'
   | 'collapsedSettingsGroups'
   | 'collapsedRepoSections'
   | 'sectionFilters'
@@ -3127,6 +3135,8 @@ export const useUiStore = create<UiState>()(
       graphColumnVisibility: DEFAULT_GRAPH_COLUMN_VISIBILITY,
       navMode: 'auto',
       collapsedNavSections: [],
+      navGroupOrder: [],
+      setNavGroupOrder: (order) => set({ navGroupOrder: sanitizeNavGroupOrder(order) }),
       chatsWidthMode: DEFAULT_CHAT_WIDTH_MODE,
       setChatsWidthMode: (chatsWidthMode) => set({ chatsWidthMode }),
       mediaTab: 'doc',
@@ -3636,7 +3646,7 @@ export const useUiStore = create<UiState>()(
       name: 'midnite-studio.ui',
       // Phase 77 Theme C: coalesce the whole-slice write a range-input drag fires per pixel.
       storage: debouncedStorage<PersistedUi>('midnite-studio.ui'),
-      version: 43,
+      version: 44,
       partialize: (state): PersistedUi => ({
         layout: state.layout,
         chatsWidthMode: state.chatsWidthMode,
@@ -3653,6 +3663,7 @@ export const useUiStore = create<UiState>()(
         graphColumnVisibility: state.graphColumnVisibility,
         navMode: state.navMode,
         collapsedNavSections: state.collapsedNavSections,
+        navGroupOrder: state.navGroupOrder,
         collapsedSettingsGroups: state.collapsedSettingsGroups,
         collapsedRepoSections: state.collapsedRepoSections,
         sectionFilters: state.sectionFilters,
@@ -4131,6 +4142,9 @@ export const useUiStore = create<UiState>()(
             state.loopAgentProfiles && typeof state.loopAgentProfiles === 'object' ? (state.loopAgentProfiles as Record<string, unknown>) : {},
           ).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && AGENT_PROFILE_ID_PATTERN.test(entry[1])),
         );
+        // v43 → v44: the rail regrouped by app category, with a draggable group order. Earlier blobs had none,
+        // so they start on the default order; `collapsedNavSections` keys (workspace, git, agents, gamedev) carry over.
+        state.navGroupOrder = sanitizeNavGroupOrder(state.navGroupOrder);
         return state as PersistedUi;
       },
       /**
@@ -4173,6 +4187,7 @@ export const useUiStore = create<UiState>()(
           graphColumnVisibility: normalizeColumnVisibility(saved.graphColumnVisibility),
           sectionFilters: { ...current.sectionFilters, ...saved.sectionFilters },
           navVisibility: parseNavVisibility(saved.navVisibility ?? current.navVisibility),
+          navGroupOrder: sanitizeNavGroupOrder(saved.navGroupOrder ?? current.navGroupOrder),
           /*
             Re-spread for the reason the comment above gives, and one more: a
             blob written before a later menu entry existed would otherwise
@@ -4227,6 +4242,15 @@ export const useUiStore = create<UiState>()(
 useUiStore.subscribe((state, prevState) => {
   if (state.activeView !== prevState.activeView) writeSessionActiveView(state.activeView);
 });
+
+/**
+ * A persisted `navGroupOrder` as a clean list of distinct strings. Deliberately not narrowed to known group ids:
+ * that is `normalizeRailGroupOrder`'s job at read time, which keeps the store free of the rail's item lists.
+ */
+export function sanitizeNavGroupOrder(order: unknown): string[] {
+  if (!Array.isArray(order)) return [];
+  return [...new Set(order.filter((key): key is string => typeof key === 'string'))];
+}
 
 /**
  * Route path for a view — AppFrame is router-agnostic and compares strings.
