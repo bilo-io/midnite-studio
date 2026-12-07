@@ -90,6 +90,7 @@ describe('appIndexFromHash', () => {
     // A retired app's old fragment lands on the app that holds it now.
     expect(appIndexFromHash('#coder')).toBe(SITE_APPS.findIndex((app) => app.id === 'agents'));
     expect(appIndexFromHash('#vanguard')).toBe(SITE_APPS.findIndex((app) => app.id === 'guardian'));
+    expect(appIndexFromHash('#gamer')).toBe(SITE_APPS.findIndex((app) => app.id === 'gamedev'));
     expect(appIndexFromHash('#nope')).toBeNull();
     expect(appIndexFromHash('')).toBeNull();
   });
