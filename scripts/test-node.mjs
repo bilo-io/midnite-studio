@@ -25,6 +25,8 @@ for (const [name, projects] of Object.entries(groups)) {
   });
   const outcome = run.error ? `error: ${run.error.message}` : run.signal ? `killed by ${run.signal}` : run.status === 0 ? 'passed' : `failed (exit ${run.status})`;
   results.push({ name, projects: projects.length, outcome, ok: outcome === 'passed', secs: Math.round((Date.now() - started) / 1000) });
+  // Interrupted (Ctrl-C, a cancelled job): stop rather than start the next group.
+  if (run.signal === 'SIGINT' || run.signal === 'SIGTERM') break;
 }
 
 console.log('\nnode gate groups:');
