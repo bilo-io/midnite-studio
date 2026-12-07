@@ -287,7 +287,8 @@ explanatory messages. If a boundary rule fires, the fix is an IPC channel, not a
   `docs/screenshots/` that `README.md`, `docs/*.md` or `packages/website/` does not reference, and on a `waitForTimeout(`
   that is not routed through `settle()` or marked `// allow-timeout: <reason>`.
   `moon run root:test-node` (one Vitest `projects` pass over the node-portable packages) and
-  `moon run root:lint-all` (`eslint . --cache`) are what `gate-node` runs; the per-package
+  `moon run root:lint-all` (`eslint . --cache`) are what CI runs: `gate-node` lints, and `gate-node-test` runs
+  test-node in two `--shard`s, because one process over every file outgrew Node's ~4 GB heap; the per-package
   `<pkg>:test` / `<pkg>:lint` tasks stay for focused local runs.
 - **Clean up every spawned agent, terminal, and broker after Playwright runs.** Whenever a
   Playwright test or verification screenshot run spawns or attaches to agent/terminal sessions (or
