@@ -47,8 +47,14 @@ someone switches back to a dirty tree on a branch they did not choose.
 - **Default: a worktree.** `git worktree add .worktrees/<slug> -b feature/<slug>` for work that
   will become a PR; `git worktree add --detach <path> main` for a throwaway build or test, which
   needs no branch and cannot be left behind on one.
-- **Clean up when done**: `git worktree remove <path>` (add `--force` if the tree is dirty), then
-  `git worktree prune`. Check `git worktree list` for strays from dead sessions.
+- **Clean up on merge — automatically, without asking.** In the same turn a PR merges, remove the
+  worktree that held its branch (and any throwaway checkout made for it) and delete the local branch:
+  `scripts/skills/worktree-lifecycle.sh remove <slug> --delete-branch` (add `--force` when only
+  SCRATCHPAD.md or build output is left). Never ask. The merge report names what was removed and
+  **how much disk it freed** (the script prints `freed N MB`). A squash-merged branch looks unmerged to `git branch -d` — the merged PR is the proof.
+  Keep a worktree only if it holds work the merge would lose (uncommitted changes besides
+  SCRATCHPAD.md, or unpushed commits not in the PR), its PR is still open, or another live session
+  is using it — and say which and why. Check `git worktree list` for strays from dead sessions.
 - **A worktree keeps a `SCRATCHPAD.md` at its root while the work is in flight — untracked, never
   committed, and never in the primary checkout.** A session dies more often than anyone plans for:
   the terminal closes, context runs out, a swarm subagent is killed. What is lost is never the code
