@@ -63,6 +63,15 @@ tasks:
     options:
       cache: false
 
+  # sbom: a CycloneDX 1.6 SBOM of the Studio build (the app's production closure, the vendored
+  # game engines and the Electron runtime) into packages/desktop/release/, beside the dmg and zip.
+  # A build artefact, never committed: release.yml attaches it to the GitHub release. Needs an
+  # install, not the registry.
+  sbom:
+    command: 'node scripts/sbom.mjs'
+    options:
+      cache: false
+
   # electron-freshness (Phase 91 Theme I): warns, never fails, when a pinned Electron
   # major (Studio's, the launcher's) is outside the three newest stable majors.
   electron-freshness:
