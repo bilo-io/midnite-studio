@@ -161,7 +161,7 @@ describe('VaultPage', () => {
     expect(screen.getByText('Token stored')).toBeTruthy();
     expect(screen.getByText('Prod')).toBeTruthy();
     expect(screen.getByText(/postgres · db.example · svc/)).toBeTruthy();
-    await waitFor(() => expect(screen.getAllByText('Not set')).toHaveLength(6 + AGENT_SECRET_IDS.length)); // the unset non-agent keys (TMDB joined them in Theme R), then the agents'
+    await waitFor(() => expect(screen.getAllByText('Not set')).toHaveLength(7 + AGENT_SECRET_IDS.length)); // the unset non-agent keys (TMDB in Theme R, Sketchfab in Phase 125 E), then the agents'
     expect(screen.getAllByText('Set', { selector: 'span' })).toHaveLength(1);
     expect(secrets.get).not.toHaveBeenCalled();
   });
@@ -266,6 +266,26 @@ describe('VaultPage — web-app sign-ins', () => {
     const lockBtn = screen.getByRole('button', { name: 'Lock Vault' });
     fireEvent.click(lockBtn);
     expect(window.midniteStudio?.vaultLock?.lock).toHaveBeenCalled();
+  });
+
+  it('styles the Unlock button with primary-color hover and contrast foreground when locked', async () => {
+    mount(undefined, { locked: true });
+    expect(await screen.findByText('Locked')).toBeDefined();
+    const unlockBtn = screen.getByRole('button', { name: 'Unlock' });
+    expect(unlockBtn.className).toContain('enabled:hover:bg-primary');
+    expect(unlockBtn.className).toContain('enabled:hover:border-primary');
+    expect(unlockBtn.className).toContain('enabled:hover:text-primary-foreground');
+    expect(unlockBtn.className).not.toContain('hover:bg-muted');
+    expect(unlockBtn.className).toContain('focus-visible:ring-primary');
+    expect(unlockBtn.className).toContain('disabled:opacity-50');
+    expect(unlockBtn.querySelector('svg')).not.toBeNull();
+    fireEvent.click(unlockBtn);
+    await waitFor(() => {
+      expect(window.midniteStudio?.vaultLock?.unlock).toHaveBeenCalledWith({
+        passcode: undefined,
+        useTouchId: false,
+      });
+    });
   });
 
   it('renders audit section with chain status and export affordance', async () => {

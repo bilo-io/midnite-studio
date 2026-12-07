@@ -120,7 +120,7 @@ export function VaultPage() {
                 <button
                   type="button"
                   onClick={() => void handleUnlock(false)}
-                  className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1 text-xs hover:bg-muted"
+                  className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1 text-xs transition-colors enabled:hover:border-primary enabled:hover:bg-primary enabled:hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
                 >
                   <LuLockOpen className="size-3" />
                   Unlock
