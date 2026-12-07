@@ -265,10 +265,13 @@ jobs:
       - name: Check the installers would accept both zips
         run: node scripts/verify-signature.mjs packages/desktop/release/*.zip apps/launcher/release/*.zip
 
-      # CycloneDX SBOM of what was just packaged — written beside the dmg/zip so the upload below
-      # carries it, and published as a release asset by the `release` job's allowlist.
-      - name: Generate SBOM
-        run: node scripts/sbom.mjs
+      # CycloneDX SBOMs of what was just packaged, one per app — each written beside its app's
+      # dmg/zip so the uploads below carry it, and published as a release asset by the `release`
+      # (Studio) and `publish-suite` (launcher) jobs' allowlists.
+      - name: Generate SBOMs
+        run: |
+          node scripts/sbom.mjs --app studio
+          node scripts/sbom.mjs --app launcher
 
       # The explicit allowlist below is what `release` actually publishes;
       # this upload only needs to be a superset of it plus the dmg (a human
@@ -297,6 +300,7 @@ jobs:
             apps/launcher/release/*.zip
             apps/launcher/release/*.blockmap
             apps/launcher/release/latest-mac.yml
+            apps/launcher/release/*-sbom.cdx.json
           if-no-files-found: error
 
   # Phase 113 Theme F1, revised by E1+F2: which app bundles does a release build? EVERY extracted app
@@ -556,9 +560,10 @@ jobs:
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Published in Phase 91 Theme H: `<sha256>  <basename>` per installable, so
-      # `shasum -a 256 -c SHA256SUMS` works from a directory holding the downloads. Studio's only —
-      # install.sh reads the zip's digest from version.json (midnite-apps' release-feed.yml).
+      # Published in Phase 91 Theme H: `<sha256>  <basename>` per installable, and for the SBOM
+      # published beside them, so `shasum -a 256 -c SHA256SUMS` works from a directory holding the
+      # downloads. Studio's only — install.sh reads the zip's digest from version.json (midnite-apps'
+      # release-feed.yml).
       - name: Write SHA256SUMS
         shell: bash
         run: |
@@ -567,7 +572,7 @@ jobs:
           : > assembly/SHA256SUMS
           while IFS= read -r -d '' f; do
             printf '%s  %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$(basename "$f")" >> assembly/SHA256SUMS
-          done < <(find studio -type f \( -name '*.dmg' -o -name '*.zip' \) -print0 | sort -z)
+          done < <(find studio -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*-sbom.cdx.json' \) -print0 | sort -z)
           [ -s assembly/SHA256SUMS ] || { echo "::error::no dmg/zip found to checksum"; exit 1; }
           cat assembly/SHA256SUMS
 
@@ -944,6 +949,7 @@ jobs:
             launcher/*.zip
             launcher/*.blockmap
             launcher/latest-mac.yml
+            launcher/*-sbom.cdx.json
             bundles/*.zip
 
       - name: Checkout bilo-io/midnite-apps
