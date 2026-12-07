@@ -53,10 +53,10 @@ describe('Vanguard composition', () => {
 describe('Vanguard home view', () => {
   it('renders the vanguard view framed as Vanguard, and tells main the view was opened', async () => {
     render(<VanguardApp />);
-    expect(screen.getAllByText('Midnite Vanguard').length).toBeGreaterThan(0);
-    expect(screen.getByRole('img', { name: 'Midnite Vanguard' })).toBeDefined();
+    expect(screen.getAllByText('Midnite Guardian').length).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: 'Midnite Guardian' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Vanguard' })).toBeDefined());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Guardian' })).toBeDefined());
     expect(window.midniteStudio!.vanguard.viewOpened).toHaveBeenCalled();
   });
 });
@@ -68,7 +68,7 @@ describe('Vanguard shell', () => {
     expect(within(rail).getByRole('link', { name: 'Sensors' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const settings = await screen.findByTestId('suite-settings');
-    for (const label of ['Appearance', 'Keyboard shortcuts', 'Vanguard']) {
+    for (const label of ['Appearance', 'Keyboard shortcuts', 'Guardian']) {
       expect(within(settings).getAllByText(label).length).toBeGreaterThan(0);
     }
   });
