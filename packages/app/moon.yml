@@ -23,7 +23,11 @@ tasks:
     # (`?worker&inline` base64-encodes each into a JS chunk, and Rollup holds every
     # chunk in memory until the end). Without the flag CI's `package` job dies in
     # `transforming...` with "Reached heap limit" — every main run from #164 on.
-    # 4 GB clears it with headroom on a 7 GB macos-14 runner. The flag rides on
+    # 4 GB clears it with headroom on a 7 GB macos-14 runner. By Dec 2026 the live
+    # heap had grown to ~3.95 GB and tipped over on CI (perf-report, 16e622825);
+    # `vite-react-icons-plugin.ts` cut it to ~3.4 GB (local pass threshold
+    # 3840-4096 MB -> 3328-3584 MB) by not parsing 33 MB of whole icon sets.
+    # Prefer a cut like that to raising this cap. The flag rides on
     # the command rather than a task `env: NODE_OPTIONS`, because an ambient
     # NODE_OPTIONS in the caller's shell wins over moon's task env (verified with
     # `MOON_CACHE=off NODE_OPTIONS=--max-old-space-size=2048`), whereas a CLI flag
