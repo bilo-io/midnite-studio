@@ -1764,7 +1764,7 @@ describe('v31 -> v32 migration (Phase 109 Theme B)', () => {
     expect(state.companionNames).toEqual(['Nova', 'Companion']);
     expect(state.companionVoices).toEqual({ system: 'urn:voice:1', local: 'bf_emma' });
     expect(state.voiceConversationTrigger).toBe('wake');
-    expect(useUiStore.persist.getOptions().version).toBe(43);
+    expect(useUiStore.persist.getOptions().version).toBe(44);
   });
 
   it('migrates a v32 payload to v33', () => {
@@ -1797,7 +1797,7 @@ describe('v32 -> v33 migration (Phase 111 Theme A)', () => {
     const state = useUiStore.getState();
     expect(state.primaryAgent).toBe('codex');
     expect(state.primaryModelByAgent).toEqual({});
-    expect(useUiStore.persist.getOptions().version).toBe(43);
+    expect(useUiStore.persist.getOptions().version).toBe(44);
   });
 
   it('leaves a v34 payload alone', () => {
@@ -1914,5 +1914,36 @@ describe('the Media tabs that moved to GameDev', () => {
     // A tab Media kept, or a session on another view, is left alone.
     expect((merge({ mediaTab: 'video' }, onMedia) as { activeView: string }).activeView).toBe('media');
     expect((merge({ mediaTab: 'sprite' }, { ...onMedia, activeView: 'graph' }) as { activeView: string }).activeView).toBe('graph');
+  });
+});
+
+describe('v43 -> v44 migration (rail regrouped by app category, draggable group order)', () => {
+  it('starts an earlier blob on the default order, keeps its folded sections, and is version 44', () => {
+    const migrate = useUiStore.persist.getOptions().migrate;
+    const migrated = migrate?.({ collapsedNavSections: ['git', 'gamedev'] }, 43) as Record<string, unknown>;
+    expect(migrated.navGroupOrder).toEqual([]);
+    expect(migrated.collapsedNavSections).toEqual(['git', 'gamedev']);
+    expect(useUiStore.persist.getOptions().version).toBe(44);
+  });
+
+  it('keeps a stored order as distinct strings and drops garbage', () => {
+    const migrate = useUiStore.persist.getOptions().migrate;
+    const keep = migrate?.({ navGroupOrder: ['git', 'mind', 'git', 7, null, 'future'] }, 44) as Record<string, unknown>;
+    expect(keep.navGroupOrder).toEqual(['git', 'mind', 'future']);
+    expect((migrate?.({ navGroupOrder: 'git' }, 44) as Record<string, unknown>).navGroupOrder).toEqual([]);
+  });
+
+  it('round-trips a dragged order through the real store', async () => {
+    localStorage.setItem(
+      'midnite-studio.ui',
+      JSON.stringify({ state: { navGroupOrder: ['media', 'workspace'] }, version: 43 }),
+    );
+    await useUiStore.persist.rehydrate();
+    expect(useUiStore.getState().navGroupOrder).toEqual(['media', 'workspace']);
+    useUiStore.getState().setNavGroupOrder(['coder', 'coder', 'git']);
+    expect(useUiStore.getState().navGroupOrder).toEqual(['coder', 'git']);
+    expect(useUiStore.persist.getOptions().partialize?.(useUiStore.getState())).toMatchObject({
+      navGroupOrder: ['coder', 'git'],
+    });
   });
 });

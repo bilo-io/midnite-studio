@@ -9,9 +9,10 @@ import {
 } from './nav-visibility';
 
 describe('RAIL_VIEW_IDS', () => {
-  it('lists Chats, Sessions, Knowledge in that order after Notes, matching the pinned rail', () => {
+  it('opens with Core (Dashboard, Sessions) and lists Mind as Notes, Capture, Knowledge', () => {
+    expect(RAIL_VIEW_IDS.slice(0, 2)).toEqual(['dashboard', 'sessions']);
     const notes = RAIL_VIEW_IDS.indexOf('notes');
-    expect(RAIL_VIEW_IDS.slice(notes, notes + 4)).toEqual(['notes', 'chats', 'sessions', 'knowledge']);
+    expect(RAIL_VIEW_IDS.slice(notes, notes + 3)).toEqual(['notes', 'capture', 'knowledge']);
   });
 });
 

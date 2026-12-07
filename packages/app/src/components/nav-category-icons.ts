@@ -1,13 +1,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BsRobot } from 'react-icons/bs';
-import { LuGamepad2 } from 'react-icons/lu';
+import { LuBrain, LuCode, LuFilm, LuGamepad2, LuHouse, LuRocket, LuWallet } from 'react-icons/lu';
 import { MdOutlineWorkspaces } from 'react-icons/md';
 import { VscTerminalGitBash } from 'react-icons/vsc';
 
 import type { ForgeKind } from '@midnite/studio-shared';
 
 import type { IconComponent } from './icon-button';
+import type { RailGroupKey } from './nav-groups';
 import {
   PROVIDER_BRAND_COLOR,
   PROVIDER_ICON,
@@ -97,4 +98,26 @@ export function categoryIconMaskUrl(Icon: IconComponent): string {
   // consumer of this narrower type recolours one too.
   const markup = renderToStaticMarkup(createElement(Icon, { style: { color: '#000' } }));
   return `url("data:image/svg+xml,${encodeURIComponent(markup)}")`;
+}
+
+/**
+ * Every rail group's static glyph (Core included), keyed by its section key — Git is the one left out, because
+ * `gitCategoryIcon` recolours it per forge. `useNavCategoryIconVars` publishes each as `--nav-<key>-icon`, and
+ * `styles.css` paints it before the section header.
+ */
+export const STATIC_CATEGORY_ICON: Record<Exclude<RailGroupKey, 'git'> | 'core', CategoryIcon> = {
+  core: { Icon: LuHouse, color: 'currentColor' },
+  workspace: WORKSPACE_CATEGORY_ICON,
+  mind: { Icon: LuBrain, color: 'currentColor' },
+  agents: AGENTS_CATEGORY_ICON,
+  coder: { Icon: LuCode, color: 'currentColor' },
+  media: { Icon: LuFilm, color: 'currentColor' },
+  money: { Icon: LuWallet, color: 'currentColor' },
+  startup: { Icon: LuRocket, color: 'currentColor' },
+  gamedev: GAMEDEV_CATEGORY_ICON,
+};
+
+/** A group's glyph for Settings ▸ Sidebar, which has no repo to name a forge for Git. */
+export function categoryIconFor(key: RailGroupKey | 'core'): CategoryIcon {
+  return key === 'git' ? gitCategoryIcon(null) : STATIC_CATEGORY_ICON[key];
 }

@@ -30,7 +30,7 @@ async function openImages(page: Page): Promise<void> {
   // A cold Vite transform of the whole renderer can take well past the 5s default on a busy machine.
   await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible({ timeout: 30_000 });
   await expect(async () => {
-    await clickRailLink(page, 'Media');
+    await clickRailLink(page, 'Images');
     await page.getByRole('tab', { name: 'Images' }).click();
     await expect(page.getByRole('button', { name: 'Generate image' })).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 5000 });
