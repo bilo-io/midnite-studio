@@ -152,7 +152,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
         (registered) => {
           shutdownHandlers = registered.shutdown;
         },
-        (error: unknown) => log.write('error', `Vanguard failed to start: ${String(error)}`),
+        (error: unknown) => log.write('error', `Guardian failed to start: ${String(error)}`),
       )
       .then(() => openWindow());
   });

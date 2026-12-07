@@ -41,7 +41,7 @@ const VANGUARD_HOST_NAV: NavConfig = navFromModules(APP_MODULES.vanguard, { vang
  */
 export const VANGUARD_APP = {
   id: 'vanguard',
-  name: 'Midnite Vanguard',
+  name: 'Midnite Guardian',
   tagline: 'Antivirus and agentic self-defense',
   accent: '#e11d48',
   home: 'vanguard',

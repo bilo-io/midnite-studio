@@ -212,7 +212,7 @@ export const FEATURE_TOGGLES = {
     data: { files: ['capture'], storeKeys: [], vault: [] },
   },
   vanguard: {
-    label: 'Vanguard',
+    label: 'Guardian',
     description: 'Security findings, sensors and network watch.',
     group: 'workspace',
     requires: [],

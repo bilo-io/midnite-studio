@@ -75,7 +75,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   monitor: 'System Monitor',
   vault: 'Vault',
   capture: 'Capture',
-  vanguard: 'Vanguard',
+  vanguard: 'Guardian',
   apiClient: 'API Client',
   settings: 'Settings',
 };

@@ -152,7 +152,7 @@ async function findingFor(
   const remediation: RemediationAction[] = [];
   let target: string | undefined;
   let signature: SignatureState | undefined;
-  let detail = `${describePersistenceKind(entry.kind)} ${itemName(entry)} is ${change === 'new' ? 'new' : 'changed'} since Vanguard last looked.`;
+  let detail = `${describePersistenceKind(entry.kind)} ${itemName(entry)} is ${change === 'new' ? 'new' : 'changed'} since Guardian last looked.`;
 
   if (entry.kind === 'launch-agent' || entry.kind === 'launch-daemon') {
     const converted = await ctx.runProcess('plutil', ['-convert', 'json', '-o', '-', entry.path], {

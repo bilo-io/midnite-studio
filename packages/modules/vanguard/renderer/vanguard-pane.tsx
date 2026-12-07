@@ -7,7 +7,7 @@ import { VanguardHome } from './views/vanguard-home';
 
 /** Vanguard's own Settings page (the feature's `settingsPages`), after the suite's. */
 export const VANGUARD_SETTINGS: readonly SettingsPageDef[] = [
-  { id: 'vanguard', label: 'Vanguard', group: 'system', scope: 'app', icon: LuShield, Page: VanguardSettingsPage },
+  { id: 'vanguard', label: 'Guardian', group: 'system', scope: 'app', icon: LuShield, Page: VanguardSettingsPage },
 ];
 
 /**

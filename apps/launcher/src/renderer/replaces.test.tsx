@@ -32,11 +32,11 @@ afterEach(() => {
 describe('a host tile whose retired app is installed (Phase 124 Theme G.3)', () => {
   it('says what it replaces and offers the host while it is not installed', async () => {
     mount(['cleaner', 'vault']);
-    await waitFor(() => expect(within(tile('Vanguard')).getByText('Replaces Cleaner and Vault')).toBeDefined());
-    expect(within(tile('Vanguard')).getByLabelText('Install Midnyte Vanguard')).toBeDefined();
+    await waitFor(() => expect(within(tile('Guardian')).getByText('Replaces Cleaner and Vault')).toBeDefined());
+    expect(within(tile('Guardian')).getByLabelText('Install Midnyte Guardian')).toBeDefined();
     // Another host has nothing to replace.
     expect(within(tile('Mind')).queryByText(/^Replaces/)).toBeNull();
-    fireEvent.click(within(tile('Vanguard')).getByText('Details ↗'));
+    fireEvent.click(within(tile('Guardian')).getByText('Details ↗'));
     expect(within(screen.getByRole('dialog')).getByText(/Install it to move over/)).toBeDefined();
     expect(within(screen.getByRole('dialog')).queryByText('Move Midnyte Cleaner to Trash')).toBeNull();
   });

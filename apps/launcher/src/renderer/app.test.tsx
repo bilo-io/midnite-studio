@@ -142,11 +142,11 @@ describe('<App>', () => {
 
   it('groups the detail sheet by module and opens a module on its own', async () => {
     const { open } = mount('installed');
-    await screen.findByLabelText('Open Midnyte Vanguard');
-    const tile = screen.getAllByRole('article').find((el) => within(el).queryByLabelText('Open Midnyte Vanguard'))!;
+    await screen.findByLabelText('Open Midnyte Guardian');
+    const tile = screen.getAllByRole('article').find((el) => within(el).queryByLabelText('Open Midnyte Guardian'))!;
     fireEvent.click(within(tile).getAllByRole('button', { name: /Details/ })[0]!);
     const sheet = screen.getByRole('dialog');
-    for (const name of ['Vanguard', 'Vault', 'Cleaner', 'Monitor']) {
+    for (const name of ['Guardian', 'Vault', 'Cleaner', 'Monitor']) {
       expect(within(sheet).getByRole('region', { name: `${name} module` })).toBeDefined();
     }
     fireEvent.click(within(sheet).getByRole('button', { name: 'Open Cleaner module' }));

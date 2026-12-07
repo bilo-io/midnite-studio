@@ -248,7 +248,7 @@ export function issueDraft(finding: SecurityFinding, action: Extract<Remediation
     })
     .slice(0, 10);
   const description = [
-    `Vanguard raised a ${finding.severity} ${finding.category} finding: ${finding.title}`,
+    `Guardian raised a ${finding.severity} ${finding.category} finding: ${finding.title}`,
     '',
     action.body ?? finding.detail,
     ...(evidence.length > 0 ? ['', 'Evidence:', ...evidence] : []),
@@ -342,14 +342,14 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
   const killGroup = async (finding: SecurityFinding, action: Extract<RemediationAction, { id: 'kill-process-group' }>): Promise<Plan> => {
     const recorded = finding.evidence.find((e): e is Extract<EvidenceItem, { kind: 'pid' }> => e.kind === 'pid' && e.pid === action.pid);
     if (!recorded) {
-      return { kind: 'refused', error: `The finding does not record pid ${action.pid}; Vanguard will not stop a process it cannot verify.` };
+      return { kind: 'refused', error: `The finding does not record pid ${action.pid}; Guardian will not stop a process it cannot verify.` };
     }
     const table = await psTable();
     if (!table) return { kind: 'refused', error: 'The process table could not be read.' };
     const target = table.find((r) => r.pid === action.pid);
     if (!target) return { kind: 'refused', error: `Process ${action.pid} has already exited.` };
     if (target.uid !== deps.uid) {
-      return { kind: 'refused', error: `Process ${action.pid} belongs to another user; it is outside what Vanguard may stop.` };
+      return { kind: 'refused', error: `Process ${action.pid} belongs to another user; it is outside what Guardian may stop.` };
     }
     if (recorded.command && !commMatches(target.comm, expandHome(recorded.command, home))) {
       return {
@@ -388,7 +388,7 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
                 ? 'another user’s process'
                 : null;
       if (why) {
-        return { kind: 'refused', error: `Process group ${pgid} includes pid ${member.pid}, ${why}; Vanguard will not stop it.` };
+        return { kind: 'refused', error: `Process group ${pgid} includes pid ${member.pid}, ${why}; Guardian will not stop it.` };
       }
     }
     const sessions = (await deps.sessions?.()) ?? [];
@@ -443,7 +443,7 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
     if (action.domain !== domain) {
       return {
         kind: 'refused',
-        error: `This item is in the ${action.domain} domain, which needs administrator rights; Vanguard does not escalate. Unload it yourself with sudo launchctl bootout.`,
+        error: `This item is in the ${action.domain} domain, which needs administrator rights; Guardian does not escalate. Unload it yourself with sudo launchctl bootout.`,
       };
     }
     const path = expandHome(action.path, home);
@@ -505,7 +505,7 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
       radius: radius('quarantine-file', {
         title: 'Quarantine the file?',
         confirmLabel: 'Quarantine',
-        summary: `Moves the file into Vanguard’s quarantine at mode 0000, so nothing can read or run it. Restore puts it back after a re-scan; it is deleted after ${days} day${days === 1 ? '' : 's'}.`,
+        summary: `Moves the file into Guardian’s quarantine at mode 0000, so nothing can read or run it. Restore puts it back after a re-scan; it is deleted after ${days} day${days === 1 ? '' : 's'}.`,
         moves: [`${target.path} (${formatSize(target.stat.size)}, ${formatMode(target.stat.mode)}, sha256 ${same.sha256.slice(0, 12)}…) to quarantine`],
         warnings: running.map((r) => `pid ${r.pid} is running this file; it keeps running until you stop it.`),
       }),

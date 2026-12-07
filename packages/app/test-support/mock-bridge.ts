@@ -5363,7 +5363,7 @@ export function buildMockBridge(data: MockFixtures) {
                   title: 'Quarantine the file?',
                   confirmLabel: 'Quarantine',
                   summary:
-                    'Moves the file into Vanguard’s quarantine at mode 0000, so nothing can read or run it. Restore puts it back after a re-scan; it is deleted after 30 days.',
+                    'Moves the file into Guardian’s quarantine at mode 0000, so nothing can read or run it. Restore puts it back after a re-scan; it is deleted after 30 days.',
                   dies: [],
                   moves: ['/tmp/.helper/agent (48.2 KB, 0755, sha256 9f2c41d07a8e…) to quarantine'],
                   pauses: [],

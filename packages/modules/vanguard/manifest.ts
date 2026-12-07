@@ -6,7 +6,7 @@ import { defineModuleManifest } from '@midnite/studio-shared';
  */
 export const vanguardManifest = defineModuleManifest({
   module: 'vanguard',
-  label: 'Vanguard',
+  label: 'Guardian',
   glyph: 'PiShieldCheckFill',
   accent: '#e11d48',
   features: ['vanguard'],

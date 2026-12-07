@@ -35,7 +35,7 @@ const APP_PATTERNS: Record<AppId, RegExp> = {
   mind: /\b(mind|capture|knowledge graph|circlepack|companion)\b/i,
   browser: /\b(browser|chromium|cookies?)\b/i,
   science: /\b(science|simulator|simulation)\b/i,
-  vanguard: /\b(vanguard|antivirus|malware|vault|cleaner|monitor|quarantine|supply-chain|sensors?|egress|slopsquat|threat|cisa|osv)\b/i,
+  vanguard: /\b(guardian|vanguard|antivirus|malware|vault|cleaner|monitor|quarantine|supply-chain|sensors?|egress|slopsquat|threat|cisa|osv)\b/i,
   startup: /\b(startup|founder|pitch)\b/i,
   health: /\b(health|wellness|ergonomics)\b/i,
   git: /\b(forgejo|forge-host|local forge|mirrors?|midnite git)\b/i,

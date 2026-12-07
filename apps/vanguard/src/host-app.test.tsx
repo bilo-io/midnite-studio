@@ -48,7 +48,7 @@ describe('Vanguard host', () => {
     for (const label of ['Findings', 'Sensors', 'Network', 'Vault', 'Cleaner', 'Monitor']) {
       expect(within(rail).getByRole('link', { name: label })).toBeDefined();
     }
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Vanguard' })).toBeDefined());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Guardian' })).toBeDefined());
   });
 
   it("routes a rail click to that module's view", async () => {
@@ -61,8 +61,8 @@ describe('Vanguard host', () => {
 describe('Midnite Vanguard shell', () => {
   it('wears the suite shell: name, logo, Settings with the Monitor page, and the status bar with the monitor segment', async () => {
     render(<VanguardHostApp />);
-    expect(screen.getAllByText('Midnite Vanguard').length).toBeGreaterThan(0);
-    expect(screen.getByAltText('Midnite Vanguard')).toBeDefined();
+    expect(screen.getAllByText('Midnite Guardian').length).toBeGreaterThan(0);
+    expect(screen.getByAltText('Midnite Guardian')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     expect(screen.getByTestId('status-bar')).toBeDefined();
     act(() => seedMonitorSample());
