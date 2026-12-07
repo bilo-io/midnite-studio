@@ -291,7 +291,8 @@ describe('Vanguard view', () => {
   it('uses Startup tab strip styling with icons and fills available width and height without a max-width clamp', () => {
     renderPage();
     const tablist = screen.getByRole('tablist', { name: 'Guardian' });
-    const root = tablist.parentElement!;
+    const root = tablist.parentElement;
+    if (root === null) throw new Error('expected Guardian tablist to have a container root');
     expect(root.className).toContain('flex');
     expect(root.className).toContain('h-full');
     expect(root.className).toContain('min-h-0');
@@ -330,7 +331,8 @@ describe('Vanguard view', () => {
     expect(panel.className).toContain('flex-1');
     expect(panel.className).toContain('overflow-y-auto');
 
-    const body = panel.firstElementChild!;
+    const body = panel.firstElementChild;
+    if (body === null) throw new Error('expected Vanguard tabpanel to have a body wrapper');
     expect(body.className).toContain('w-full');
     expect(body.className).toContain('min-h-full');
     expect(body.className).not.toContain('max-w-');
