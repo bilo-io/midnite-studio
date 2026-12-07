@@ -4,12 +4,12 @@ import { checkE2eBudget, findOrphans, MAX_DECLARED_E2E, scanSpecSource } from '.
 describe('checkE2eBudget', () => {
   it('passes when declared count and visual budget are within limits', () => {
     const result = checkE2eBudget({
-      declaredCount: 433,
+      declaredCount: 267,
       visualSizes: [15_000, 20_000],
       unitTimingViolations: [],
     });
     expect(result.ok).toBe(true);
-    expect(result.message).toMatch(/e2e-budget OK: 433 declared E2E test\(s\)/);
+    expect(result.message).toMatch(/e2e-budget OK: 267 declared E2E test\(s\)/);
   });
 
   it('fails when declared functional test count exceeds the ratchet cap', () => {
@@ -72,8 +72,8 @@ describe('checkE2eBudget', () => {
     expect(result.message).toContain('Found 1 wall-clock duration assertion(s)');
   });
 
-  it('the committed ratchet cap matches its own committed value (449 -> 454 Theme G drag-to-skill -> 456 Theme I workflow editor React Flow port -> 457 Phase 98 Theme C FAB handoff -> 458 workflow panel-collapse viewport -> 459 graph CI column connector -> 461 graph inline panels -> 463 media images masonry + glow -> 461 Changes view removed -> 462 terminal right dock -> 464 content-bounds modal centring -> 466 diff header alignment -> 469 media models 3D editor -> 470 finance dashboard resize + insights hover -> 472 chats layout + scroll pinning -> 474 diff blank-band probe -> 475 models explorer drag-move -> 476 sprite render WebGL smoke -> 478 -> 478 piano roll pointer drag -> 479 Phase 112 Theme C reveal-commit -> 480 Phase 112 Theme H companion chips -> 482 Phase 84 E.6+K.7 -> 483 Phase 125 Animations shell -> 486 Phase 130 Startup shell -> 483 Phase 116 Theme E after the re-grown shots specs went -> 485 Phase 115 Theme A idle-network spec -> 495 Phases 137, 60 and 152 specs -> 478 Phase 82 Theme C wave 6 -> 466 Phase 116 Theme C wave 2)', () => {
-    expect(MAX_DECLARED_E2E).toBe(466);
+  it('the committed ratchet cap matches its own committed value (lowered by Phase 116 Theme C waves 2-7 and C7a, ending at 267; lower it again when specs move to Vitest, never raise it to fit growth)', () => {
+    expect(MAX_DECLARED_E2E).toBe(267);
   });
 });
 
