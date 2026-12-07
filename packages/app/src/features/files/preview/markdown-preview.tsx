@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import { useSlidesStore } from '@midnite/studio-feature-slides/renderer';
 import { ExternalLink } from '../../markdown/external-link';
 import { MARKDOWN_PROSE_CLASSES } from '../../markdown/prose';
+import { remarkHtmlImages } from '../../markdown/remark-html-images';
 import { type FsScopeInput } from '../file-tree';
 import { MarkdownCode, MarkdownPre } from './markdown-code-block';
 import { MarkdownImage } from './markdown-image';
@@ -119,14 +120,36 @@ export function MarkdownPreview({
   const worktreePath = scope?.scope === 'repo' ? scope.worktreePath : undefined;
   const scopeKind = scope?.scope;
   const MarkdownImg = useCallback(
-    ({ src, alt, title }: { src?: string; alt?: string; title?: string }) => {
+    ({
+      src,
+      alt,
+      title,
+      width,
+      height,
+    }: {
+      src?: string;
+      alt?: string;
+      title?: string;
+      width?: string | number;
+      height?: string | number;
+    }) => {
       const imageScope: FsScopeInput | undefined =
         scopeKind === 'repo' && repoId !== undefined
           ? { scope: 'repo', repoId, ...(worktreePath ? { worktreePath } : {}) }
           : scopeKind === 'claude-home'
             ? { scope: 'claude-home' }
             : undefined;
-      return <MarkdownImage src={src} alt={alt} title={title} scope={imageScope} currentRelPath={currentRelPath} />;
+      return (
+        <MarkdownImage
+          src={src}
+          alt={alt}
+          title={title}
+          width={width}
+          height={height}
+          scope={imageScope}
+          currentRelPath={currentRelPath}
+        />
+      );
     },
     [scopeKind, repoId, worktreePath, currentRelPath],
   );
@@ -139,7 +162,7 @@ export function MarkdownPreview({
       data-selectable
     >
       <Markdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkHtmlImages]}
         components={{ a: MarkdownLink, code: MarkdownCode, pre: MarkdownPre, img: MarkdownImg }}
       >
         {content}

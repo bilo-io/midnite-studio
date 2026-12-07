@@ -10,7 +10,11 @@ import { LuChevronRight, LuSearch, LuX } from 'react-icons/lu';
  * the first time either is restyled.
  */
 
-/** The search field: gradient border, leading magnifier, clear button once there is text. */
+/**
+ * The search field: gradient border, leading magnifier, clear button once there is text.
+ * It is `flex-1` to fill a toolbar row; in a flex column, wrap it in a `flex shrink-0` row,
+ * or it stretches down the column while the input stays one line tall.
+ */
 export function ExplorerSearch({
   value,
   onChange,
