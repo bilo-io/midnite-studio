@@ -73,7 +73,7 @@ export function TokenPrompt() {
           </button>
         </div>
       ) : (
-        <p className="text-muted-foreground">Add the token in Midnite Studio (Settings ▸ Media ▸ Animations) or in Vault, then grant it to this app.</p>
+        <p className="text-muted-foreground">Add the token in Midnyte Studio (Settings ▸ Media ▸ Animations) or in Vault, then grant it to this app.</p>
       )}
     </div>
   );

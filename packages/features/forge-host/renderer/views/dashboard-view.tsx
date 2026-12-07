@@ -191,7 +191,7 @@ function ForgeSummary({ forge, runners, reload }: { forge: ForgeHostStatus['forg
   );
 }
 
-const APP_NAME: Record<string, string> = { studio: 'Midnite Studio', git: 'Midnite Git' };
+const APP_NAME: Record<string, string> = { studio: 'Midnyte Studio', git: 'Midnyte Git' };
 
 /** Studio and Midnite Git share one scheduler; the mirror lease names which app runs it. */
 function scheduler(owner: string | null): string {

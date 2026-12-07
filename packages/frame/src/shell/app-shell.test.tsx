@@ -22,7 +22,7 @@ function chrome(frameless: boolean): WindowChromeBridge {
 
 function renderShell(props: Partial<AppShellProps> = {}) {
   return render(
-    <AppShell app="vanguard" name="Midnite Vanguard" accent="#e11d48" nav={NAV} activeView="findings" onNavigate={() => {}} {...props}>
+    <AppShell app="vanguard" name="Midnyte Vanguard" accent="#e11d48" nav={NAV} activeView="findings" onNavigate={() => {}} {...props}>
       <p>the active view</p>
     </AppShell>,
   );
@@ -37,8 +37,8 @@ afterEach(() => {
 describe('AppShell', () => {
   it('renders the name, the launcher logo and the view', () => {
     renderShell();
-    expect(screen.getAllByText('Midnite Vanguard').length).toBeGreaterThan(0);
-    const logo = screen.getByRole('img', { name: 'Midnite Vanguard' });
+    expect(screen.getAllByText('Midnyte Vanguard').length).toBeGreaterThan(0);
+    const logo = screen.getByRole('img', { name: 'Midnyte Vanguard' });
     expect(logo.getAttribute('src')).toBe(appLogoUrl('vanguard'));
     expect(screen.getByText('the active view')).toBeTruthy();
   });
@@ -92,7 +92,7 @@ describe('AppShell', () => {
     const before = within(rail()).getByRole('link', { name: 'Sensors' });
     const onNavigate = vi.fn();
     rerender(
-      <AppShell app="vanguard" name="Midnite Vanguard" accent="#e11d48" nav={NAV} activeView="findings" onNavigate={onNavigate}>
+      <AppShell app="vanguard" name="Midnyte Vanguard" accent="#e11d48" nav={NAV} activeView="findings" onNavigate={onNavigate}>
         <p>the active view</p>
       </AppShell>,
     );
@@ -156,7 +156,7 @@ describe('AppShell', () => {
       render(
         <AppShell
           app="studio"
-          name="Midnite Studio"
+          name="Midnyte Studio"
           bare
           rail={{ nav: { pinned: [], sections: [] }, activePath: '/', linkComponent: ({ children }) => <>{children}</> }}
           titleBarStart={<span>own left</span>}

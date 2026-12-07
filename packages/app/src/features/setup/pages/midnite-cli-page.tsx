@@ -73,7 +73,7 @@ export function MidniteCliPage() {
     : status?.installed
       ? status.managed
         ? (status.notice ?? undefined)
-        : `Installed outside Midnite Studio (${status.path})`
+        : `Installed outside Midnyte Studio (${status.path})`
       : rowStatus === 'missing'
         ? 'Not installed'
         : undefined;
@@ -83,7 +83,7 @@ export function MidniteCliPage() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        <code className="font-mono text-foreground">midnite</code> opens Midnite Studio from
+        <code className="font-mono text-foreground">midnite</code> opens Midnyte Studio from
         any shell:
       </p>
       <ul className="flex flex-col gap-1.5 text-xs">
@@ -98,7 +98,7 @@ export function MidniteCliPage() {
       </ul>
 
       <SetupStatusRow
-        label="Midnite CLI"
+        label="Midnyte CLI"
         status={rowStatus}
         icon={MidniteIcon}
         brandColor="#8B5CF6"
@@ -106,9 +106,9 @@ export function MidniteCliPage() {
         meta={
           status?.installed && status.managed && (status.version ?? status.path) ? (
             status.version ? (
-              <SetupMeta kind="version" toolId="midnite" label="Midnite CLI" version={status.version} />
+              <SetupMeta kind="version" toolId="midnite" label="Midnyte CLI" version={status.version} />
             ) : (
-              <SetupMeta kind="path" toolId="midnite" label="Midnite CLI" path={status.path!} />
+              <SetupMeta kind="path" toolId="midnite" label="Midnyte CLI" path={status.path!} />
             )
           ) : undefined
         }

@@ -30,7 +30,7 @@ function renderFrameless(frameless = true) {
   const chrome = fakeChrome(frameless);
   (window as { midniteStudio?: unknown }).midniteStudio = { windowChrome: chrome.windowChrome };
   render(
-    <AppShell app="vanguard" name="Midnite Vanguard" accent="#e11d48" nav={NAV} activeView="findings" onNavigate={() => {}}>
+    <AppShell app="vanguard" name="Midnyte Vanguard" accent="#e11d48" nav={NAV} activeView="findings" onNavigate={() => {}}>
       <p>view</p>
     </AppShell>,
   );

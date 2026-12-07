@@ -116,7 +116,7 @@ export function NewsWidget() {
               <div className="flex shrink-0 items-center opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                 <IconButton
                   icon={LuAppWindow}
-                  label="Open in Midnite browser"
+                  label="Open in Midnyte browser"
                   size="sm"
                   onClick={() => openLink(item.link, 'in-app')}
                 />

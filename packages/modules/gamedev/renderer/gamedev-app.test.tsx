@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Midnite GameDev', () => {
+describe('Midnyte GameDev', () => {
   it('is the launcher catalog tile: the Game Engine, and Assets with its five tabs', () => {
     expect(GAMEDEV_APP.accent).toBe('#10b981');
     expect(GAMEDEV_APP.nav.views.map((v) => v.label)).toEqual(['Game Engine', 'Assets']);
@@ -83,7 +83,7 @@ describe('Midnite GameDev', () => {
 
   it('opens on the Game Engine, with the two rail rows Game Engine and Assets', async () => {
     render(<GameDevApp />);
-    expect(screen.getByRole('img', { name: 'Midnite GameDev' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Midnyte GameDev' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
     // The Game Engine's own strip is Levels | Editor | Preview, inside its "Game view" tablist.
     for (const tab of screen.queryAllByRole('tab')) expect(tab.closest('[role="tablist"]')?.getAttribute('aria-label')).toBe('Game view');

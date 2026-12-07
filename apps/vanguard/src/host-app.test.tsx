@@ -58,11 +58,11 @@ describe('Vanguard host', () => {
   });
 });
 
-describe('Midnite Vanguard shell', () => {
+describe('Midnyte Vanguard shell', () => {
   it('wears the suite shell: name, logo, Settings with the Monitor page, and the status bar with the monitor segment', async () => {
     render(<VanguardHostApp />);
-    expect(screen.getAllByText('Midnite Guardian').length).toBeGreaterThan(0);
-    expect(screen.getByAltText('Midnite Guardian')).toBeDefined();
+    expect(screen.getAllByText('Midnyte Guardian').length).toBeGreaterThan(0);
+    expect(screen.getByAltText('Midnyte Guardian')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     expect(screen.getByTestId('status-bar')).toBeDefined();
     act(() => seedMonitorSample());

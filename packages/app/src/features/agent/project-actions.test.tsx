@@ -80,7 +80,7 @@ describe('useProjectActions — Update pre-flight (Phase 49 Theme E)', () => {
 
     await waitFor(() => {
       const update = result.current.actions.find((a) => a.key === 'update')!;
-      expect(update.buttonLabel).toBe('Update Midnite Studio — rebuild and install this checkout');
+      expect(update.buttonLabel).toBe('Update Midnyte Studio — rebuild and install this checkout');
     });
   });
 
@@ -112,7 +112,7 @@ describe('useProjectActions — Update pre-flight (Phase 49 Theme E)', () => {
 
     await waitFor(() => {
       const update = result.current.actions.find((a) => a.key === 'update')!;
-      expect(update.buttonLabel).toBe('Update Midnite Studio — rebuild and install this checkout');
+      expect(update.buttonLabel).toBe('Update Midnyte Studio — rebuild and install this checkout');
     });
   });
 
@@ -135,7 +135,7 @@ describe('useProjectActions — Update pre-flight (Phase 49 Theme E)', () => {
     );
   });
 
-  it('is enabled in the Midnite Studio checkout and never runs the release installer there', async () => {
+  it('is enabled in the Midnyte Studio checkout and never runs the release installer there', async () => {
     installBridge();
     const { result } = renderHook(() => useProjectActions(TARGET));
 
@@ -151,7 +151,7 @@ describe('useProjectActions — Update pre-flight (Phase 49 Theme E)', () => {
   });
 });
 
-describe('useProjectActions — Update outside the Midnite Studio checkout', () => {
+describe('useProjectActions — Update outside the Midnyte Studio checkout', () => {
   beforeEach(() => {
     useTerminalStore.setState({ sessions: [], activeId: null, states: {}, activity: {} });
     installBridge({
@@ -172,9 +172,9 @@ describe('useProjectActions — Update outside the Midnite Studio checkout', () 
       const update = result.current.actions.find((a) => a.key === 'update')!;
       expect(update.disabled).toBeFalsy();
       expect(update.disabledReason).toBeUndefined();
-      expect(update.label).toBe('Update Midnite Studio');
+      expect(update.label).toBe('Update Midnyte Studio');
       expect(update.buttonLabel).toBe(
-        'Update Midnite Studio — download and install the latest release',
+        'Update Midnyte Studio — download and install the latest release',
       );
     });
   });
@@ -190,7 +190,7 @@ describe('useProjectActions — Update outside the Midnite Studio checkout', () 
     });
 
     expect(submitCommand).toHaveBeenCalledTimes(1);
-    expect(submitCommand).toHaveBeenCalledWith(MIDNITE_INSTALL_COMMAND, 'Update Midnite Studio');
+    expect(submitCommand).toHaveBeenCalledWith(MIDNITE_INSTALL_COMMAND, 'Update Midnyte Studio');
     // Not the checkout's rebuild: no session of its own is opened here.
     expect(useTerminalStore.getState().sessions).toHaveLength(0);
   });

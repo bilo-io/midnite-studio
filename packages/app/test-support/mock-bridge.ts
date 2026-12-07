@@ -5279,13 +5279,13 @@ export function buildMockBridge(data: MockFixtures) {
               category: 'network' as const,
               title: 'The app connected to 203.0.113.7:443, which the egress registry does not list',
               detail:
-                'Midnite (pid 4211) holds an open TCP connection to 203.0.113.7:443. Every host the suite talks to is listed in the egress registry; this one is not.',
+                'Midnyte (pid 4211) holds an open TCP connection to 203.0.113.7:443. Every host the suite talks to is listed in the egress registry; this one is not.',
               evidence: [
                 { kind: 'pid' as const, pid: 4211, command: 'Midnite' },
                 { kind: 'host' as const, host: '203.0.113.7', port: 443, protocol: 'tcp' },
               ],
               remediation: [
-                { id: 'report-issue' as const, title: 'Midnite connected to an unlisted host' },
+                { id: 'report-issue' as const, title: 'Midnyte connected to an unlisted host' },
                 { id: 'mute' as const },
               ],
               firstSeen: 1_700_000_100_000,

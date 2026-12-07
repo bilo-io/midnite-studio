@@ -85,7 +85,7 @@ export function CliPage() {
                 : status?.installed
                   ? status.managed
                     ? `Symlinked at ${status.path}`
-                    : `Managed outside Midnite Studio (${status.path})`
+                    : `Managed outside Midnyte Studio (${status.path})`
                   : 'Install midnite into your system PATH to open repositories from the shell.'
             }
           >

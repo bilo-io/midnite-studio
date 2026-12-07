@@ -28,21 +28,21 @@ describe('Brand components', () => {
   });
 
   describe('Wordmark', () => {
-    it('renders Midnite in brand font and Studio in medium font', () => {
+    it('renders Midnyte in brand font and Studio in medium font', () => {
       render(<Wordmark />);
-      expect(screen.getByText('Midnite')).toBeTruthy();
+      expect(screen.getByText('Midnyte')).toBeTruthy();
       expect(screen.getByText('Studio')).toBeTruthy();
-      expect(screen.getByText('Midnite').className).toContain('font-brand');
+      expect(screen.getByText('Midnyte').className).toContain('font-brand');
     });
   });
 
   describe('Wordmark animated', () => {
     it('spells the word it is given and wears the flowing brand gradient', () => {
-      render(<Wordmark animated word="Midnyte" />);
-      const el = screen.getByText('Midnyte');
+      render(<Wordmark animated word="Nightfall" />);
+      const el = screen.getByText('Nightfall');
       expect(el.className).toContain('setup-brand-gradient');
       expect(el.className).toContain('brand-gradient-flow');
-      expect(screen.queryByText('Midnite')).toBeNull();
+      expect(screen.queryByText('Midnyte')).toBeNull();
     });
   });
 
@@ -50,13 +50,13 @@ describe('Brand components', () => {
     it('renders both mark and wordmark by default', () => {
       render(<Brand data-testid="brand-root" />);
       expect(screen.getByTestId('brand-root')).toBeTruthy();
-      expect(screen.getByText('Midnite')).toBeTruthy();
+      expect(screen.getByText('Midnyte')).toBeTruthy();
       expect(screen.getByText('Studio')).toBeTruthy();
     });
 
     it('hides the wordmark when showWordmark is false', () => {
       render(<Brand showWordmark={false} />);
-      expect(screen.queryByText('Midnite')).toBeNull();
+      expect(screen.queryByText('Midnyte')).toBeNull();
       expect(screen.queryByText('Studio')).toBeNull();
     });
 
@@ -64,7 +64,7 @@ describe('Brand components', () => {
       const { container } = render(<Brand markClassName="h-7 w-7" wordmarkClassName="text-xl" />);
       const img = container.querySelector('img');
       expect(img?.className).toContain('h-7 w-7');
-      expect(screen.getByText('Midnite').parentElement?.className).toContain('text-xl');
+      expect(screen.getByText('Midnyte').parentElement?.className).toContain('text-xl');
     });
   });
 

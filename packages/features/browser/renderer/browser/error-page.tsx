@@ -16,7 +16,7 @@ import { useBrowserUi } from '../ui';
  * `error.description` verbatim.
  */
 const BLOCKED_SCHEME_CODE = -30;
-const BLOCKED_SCHEME_COPY = 'Midnite Studio only opens http and https pages here';
+const BLOCKED_SCHEME_COPY = 'Midnyte Studio only opens http and https pages here';
 
 /**
  * The DOM surface for a `failed` navigation (Theme G) — never Chromium's

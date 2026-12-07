@@ -14,5 +14,5 @@ import { IconButton } from '../ui';
 export function OpenInMidniteGitButton({ origin, className }: { repoId: string; origin?: ForgeOrigin | undefined; className?: string }) {
   const open = useForgeHost().openInMidniteGit;
   if (!open || !origin || origin.kind !== 'forgejo' || !isLocalForgeHost(origin.host)) return null;
-  return <IconButton icon={SiGit} label="Open in Midnite Git" size="sm" {...(className ? { className } : {})} onClick={() => open()} />;
+  return <IconButton icon={SiGit} label="Open in Midnyte Git" size="sm" {...(className ? { className } : {})} onClick={() => open()} />;
 }

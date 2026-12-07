@@ -166,7 +166,7 @@ describe('PrDetail — the review write path, assembled through the real bridge'
     await screen.findByRole('region', { name: 'Pull request #201' });
 
     const consent = screen.getByRole('switch', {
-      name: /Allow Midnite Studio to act on pull requests/,
+      name: /Allow Midnyte Studio to act on pull requests/,
     });
     expect((consent as HTMLInputElement).checked).toBe(false);
     fireEvent.click(consent);

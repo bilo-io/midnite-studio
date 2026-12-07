@@ -87,7 +87,7 @@ export function StartupHome({ view, onView }: { view: string; onView: (view: str
   if (view === 'startup.vendors') return <VendorsView company={workspace.company} vendors={workspace.vendors} contracts={workspace.contracts} />;
   return (
     <>
-      {readOnly ? <p className="px-6 pt-4 text-xs text-amber-500">This workspace was written by a newer Midnite Startup. It is read-only here.</p> : null}
+      {readOnly ? <p className="px-6 pt-4 text-xs text-amber-500">This workspace was written by a newer Midnyte Startup. It is read-only here.</p> : null}
       <Overview company={workspace.company} milestones={workspace.milestones} lines={workspace.lines} invoices={workspace.invoices} contracts={workspace.contracts} linked={workspace.ledger !== null} onView={onView} />
     </>
   );

@@ -23,7 +23,7 @@ export const FIELD_INFO: Record<FieldId, string> = {
   description: 'One line on what the agent is for. It shows on the agent\'s card.',
   accent: 'The colour of the agent\'s icon and the stripe on its card and menu row.',
   icon: 'The glyph shown for the agent. Leave it on the base CLI\'s own mark, or borrow another CLI\'s.',
-  baseAgent: 'The coding CLI this agent runs on. Midnite starts that CLI with your model, prompt and tool choices.',
+  baseAgent: 'The coding CLI this agent runs on. Midnyte starts that CLI with your model, prompt and tool choices.',
   model: 'The model the base CLI runs. Default leaves the CLI\'s own choice in place.',
   systemPrompt: 'The standing instructions every session of this agent starts with: its role, rules and tone.',
   restrictTools: 'Limit which midnite tools this agent\'s sessions can use. Off means all of them.',
@@ -63,7 +63,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   },
   {
     term: 'MCP',
-    definition: 'The Model Context Protocol, an open standard for giving an agent tools and data. Midnite exposes its own tools to an agent this way.',
+    definition: 'The Model Context Protocol, an open standard for giving an agent tools and data. Midnyte exposes its own tools to an agent this way.',
   },
   {
     term: 'Observability',

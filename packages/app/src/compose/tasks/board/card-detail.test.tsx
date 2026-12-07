@@ -287,7 +287,7 @@ describe('CardDetail', () => {
       const groups = [...listbox.querySelectorAll('[role="group"]')].map(
         (group) => group.querySelector('[role="presentation"]')?.textContent,
       );
-      expect(groups).toEqual(['Midnite skills', 'Other repo skills']);
+      expect(groups).toEqual(['Midnyte skills', 'Other repo skills']);
       const options = within(listbox).getAllByRole('option').map((option) => option.querySelector('.font-mono')?.textContent);
       expect(options).toEqual(['midnite-create', 'midnite-create-adhoc', 'midnite-refine', 'graphify']);
       expect(screen.getByText('Build a one-off task.')).toBeDefined();

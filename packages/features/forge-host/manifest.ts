@@ -15,7 +15,7 @@ export const forgeHostManifest = defineFeatureManifest({
     {
       id: 'git-host',
       global: true,
-      rail: { group: 'git', label: 'Midnite Git', description: 'Mirrors of your repos, and the local forge, runners and storage behind them' },
+      rail: { group: 'git', label: 'Midnyte Git', description: 'Mirrors of your repos, and the local forge, runners and storage behind them' },
     },
   ],
   settingsPages: ['midniteGit'],

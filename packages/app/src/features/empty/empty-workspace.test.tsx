@@ -21,7 +21,7 @@ describe('EmptyWorkspace component', () => {
   it('renders brand logo and wordmark', () => {
     render(withQuery(<EmptyWorkspace />));
     expect(screen.getByTestId('empty-workspace')).toBeDefined();
-    expect(screen.getByText('Midnite')).toBeDefined();
+    expect(screen.getByText('Midnyte')).toBeDefined();
     expect(screen.getByText('Studio')).toBeDefined();
   });
 

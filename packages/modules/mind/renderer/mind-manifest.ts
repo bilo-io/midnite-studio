@@ -22,7 +22,7 @@ const MIND_HOST_NAV = navFromModules(APP_MODULES.mind, {
  */
 export const MIND_APP = {
   id: 'mind',
-  name: 'Midnite Mind',
+  name: 'Midnyte Mind',
   tagline: 'Notes and spaced review',
   accent: '#0ea5e9',
   home: 'notes',

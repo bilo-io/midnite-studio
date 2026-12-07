@@ -58,7 +58,7 @@ describe('LandingView', () => {
   it('renders the brand wordmark logo at the center top', () => {
     render(<LandingView />, { wrapper });
     expect(screen.getByTestId('landing-brand')).toBeTruthy();
-    expect(screen.getByText('Midnite')).toBeTruthy();
+    expect(screen.getByText('Midnyte')).toBeTruthy();
     expect(screen.getByText('Studio')).toBeTruthy();
   });
 

@@ -72,7 +72,7 @@ describe('GameDoctorPanel', () => {
   it('shows the all-clear when there are no findings', async () => {
     doctor.mockResolvedValue({ ok: true, value: diagnosis([]) });
     renderPanel();
-    expect(await screen.findByText(/meets the Midnite game standard/)).toBeTruthy();
+    expect(await screen.findByText(/meets the Midnyte game standard/)).toBeTruthy();
   });
 
   it('Fix calls doctorFix and replaces the findings with the fresh diagnosis', async () => {

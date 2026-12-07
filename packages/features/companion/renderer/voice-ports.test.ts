@@ -360,7 +360,7 @@ describe('push-to-talk', () => {
   */
   it.each([
     ['granted', 'refused its own request'],
-    ['denied', 'macOS has it turned off for Midnite Studio'],
+    ['denied', 'macOS has it turned off for Midnyte Studio'],
     ['restricted', 'a device policy restricts it'],
     ['not-determined', 'permission was refused'],
   ])("says who refused the microphone when macOS reports '%s'", async (microphoneAccess, expected) => {

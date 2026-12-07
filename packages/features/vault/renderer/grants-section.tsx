@@ -65,7 +65,7 @@ export function GrantsSection() {
         App access
       </h2>
       <p className="mb-3 text-xs text-muted-foreground">
-        Midnite Studio and Vault can always use the vault. Any other app can use only what is
+        Midnyte Studio and Vault can always use the vault. Any other app can use only what is
         switched on here.
       </p>
       {corrupt ? (

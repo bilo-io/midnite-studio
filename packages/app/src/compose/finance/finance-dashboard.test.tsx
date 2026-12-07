@@ -447,12 +447,12 @@ describe('market news', () => {
     expect(within(list).getByText(/Tech Daily/)).toBeTruthy();
   });
 
-  it('offers the Midnite browser and the system browser for every item', async () => {
+  it('offers the Midnyte browser and the system browser for every item', async () => {
     const user = userEvent.setup();
     open();
     const news = await card('Market news');
     const row = (await within(news).findByText('Apple unveils new chip')).closest('li') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Open in Midnite browser' }));
+    await user.click(within(row).getByRole('button', { name: 'Open in Midnyte browser' }));
     await user.click(within(row).getByRole('button', { name: 'Open in system browser' }));
     expect(opened.calls).toEqual([
       { url: 'https://news.example/aapl', target: 'in-app' },

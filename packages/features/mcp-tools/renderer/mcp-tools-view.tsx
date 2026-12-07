@@ -231,7 +231,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
         {!serverAvailable ? (
           <div className="flex flex-col gap-2 p-3 text-xs text-muted-foreground" data-testid="mcp-no-server">
             <p>
-              This app does not run the <code className="font-mono">midnite</code> MCP server — Midnite Studio does,
+              This app does not run the <code className="font-mono">midnite</code> MCP server — Midnyte Studio does,
               and serves every installed app&apos;s tools from one socket. The tools below are the ones the suite offers
               for the apps installed here.
             </p>
@@ -458,7 +458,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
             <div className="flex flex-col gap-2" data-testid="mcp-agy-register">
               <div className="text-sm font-medium">Antigravity</div>
               <p className="text-xs text-muted-foreground">
-                Antigravity writes a song in a single pass by default. Registering Midnite adds its server to Antigravity&apos;s own MCP
+                Antigravity writes a song in a single pass by default. Registering Midnyte adds its server to Antigravity&apos;s own MCP
                 config{agy.data?.configPath ? ` (${agy.data.configPath})` : ''}, after which it refines over several passes like Claude and
                 Codex. It can be removed again here.
               </p>
@@ -471,12 +471,12 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
                     data-testid="mcp-agy-unregister"
                     onClick={() => agyChange.mutate('unregister')}
                   >
-                    Unregister Midnite in Antigravity
+                    Unregister Midnyte in Antigravity
                   </button>
                 </div>
               ) : agyConsent ? (
                 <div className="flex flex-col gap-2 rounded border border-border p-2" data-testid="mcp-agy-consent">
-                  <span className="text-xs">This edits a file outside Midnite&apos;s own data. Continue?</span>
+                  <span className="text-xs">This edits a file outside Midnyte&apos;s own data. Continue?</span>
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -498,7 +498,7 @@ export function McpToolsView({ isAppInstalled = ALL_APPS_INSTALLED, serverAvaila
                   data-testid="mcp-agy-register-button"
                   onClick={() => setAgyConsent(true)}
                 >
-                  Register Midnite in Antigravity
+                  Register Midnyte in Antigravity
                 </button>
               )}
             </div>

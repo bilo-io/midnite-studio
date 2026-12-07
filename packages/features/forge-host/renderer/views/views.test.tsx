@@ -64,7 +64,7 @@ describe('ForgeHostDashboard', () => {
 
   it('names the app running the shared mirror scheduler', async () => {
     renderWith({ status: async () => ({ ok: true, value: status({ selected: 1, scheduledBy: 'studio' }) }) }, <ForgeHostDashboard />);
-    expect((await screen.findByTestId('tile-mirrors')).textContent).toMatch(/Scheduled by Midnite Studio/);
+    expect((await screen.findByTestId('tile-mirrors')).textContent).toMatch(/Scheduled by Midnyte Studio/);
   });
 
   it('marks a storage size that hit the walk cap as a floor', async () => {

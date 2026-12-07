@@ -1242,7 +1242,7 @@ function Shell() {
         const brandRow = (
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <BrandHomeButton className="px-1">
-              <Brand showWordmark={expanded} animated word="Midnyte" />
+              <Brand showWordmark={expanded} animated />
             </BrandHomeButton>
             {/*
               The pin only exists while the rail is expanded. Collapsed, the rail
@@ -1423,7 +1423,7 @@ function Shell() {
         aria-label={
           fabDetached ? 'Focus the detached Loops window' : 'Open quick access panel'
         }
-        title={fabDetached ? 'Midnite Loops (detached)' : 'Quick Access'}
+        title={fabDetached ? 'Midnyte Loops (detached)' : 'Quick Access'}
         data-testid="fab-button"
         data-loops-running={loopsRunning.running ? 'true' : undefined}
         data-fab-tab={activeFabTab}
@@ -1495,7 +1495,7 @@ function Shell() {
   return (
     <AppShell
       app="studio"
-      name="Midnite Studio"
+      name="Midnyte Studio"
       providersMounted
       bare
       rail={{

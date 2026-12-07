@@ -37,7 +37,7 @@ afterEach(() => {
   window.midniteStudio = undefined;
 });
 
-describe('Midnite Git nav', () => {
+describe('Midnyte Git nav', () => {
   it('has a sound config, the host and forge groups, and a pane for every group', () => {
     expect(navConfigProblems(GIT_HOST_NAV)).toEqual([]);
     expect(GIT_HOST_NAV.groups?.map((g) => g.id)).toEqual(['git', 'forge']);
@@ -48,7 +48,7 @@ describe('Midnite Git nav', () => {
   });
 });
 
-describe('Midnite Git host', () => {
+describe('Midnyte Git host', () => {
   it('opens on the dashboard and reaches the mirror picker from the rail and the mirrors tile', async () => {
     render(<GitHostApp />);
     const rail = screen.getByRole('navigation', { name: 'Views' });
@@ -79,7 +79,7 @@ describe('Midnite Git host', () => {
   });
 });
 
-describe('Midnite Git Issues', () => {
+describe('Midnyte Git Issues', () => {
   it('shows the tasks feature’s issue list for the chosen mirror, reading its remotes from main', async () => {
     const cli = { reason: 'ready', binPath: null, hint: '' };
     const remotes = vi.fn().mockResolvedValue([

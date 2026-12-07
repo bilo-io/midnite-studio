@@ -84,7 +84,7 @@ describe('Settings storage section', () => {
         internal: false,
         network: false,
         posixPermissions: false,
-        warnings: ['ExFAT has no POSIX permissions: the private (0600/0700) files Midnite Git writes cannot stay private here.'],
+        warnings: ['ExFAT has no POSIX permissions: the private (0600/0700) files Midnyte Git writes cannot stay private here.'],
       },
     }));
     renderWith({ settings: async () => ({ ok: true, value: { startMode: 'manual' } }), storageInspect }, <ForgejoSettingsView />);

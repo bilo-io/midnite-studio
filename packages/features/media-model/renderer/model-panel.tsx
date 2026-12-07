@@ -323,7 +323,7 @@ function ProceduralPanel({
               <span className="font-medium text-foreground">One-shot.</span>{' '}
               {engineId === 'ollama'
                 ? 'The model writes the whole design in one reply, and is asked to fix it if it does not validate.'
-                : 'This agent writes the whole design in one reply — it cannot be attached to Midnite’s MCP tools here. Claude Code and Codex iterate.'}
+                : 'This agent writes the whole design in one reply — it cannot be attached to Midnyte’s MCP tools here. Claude Code and Codex iterate.'}
             </p>
           )}
         </div>

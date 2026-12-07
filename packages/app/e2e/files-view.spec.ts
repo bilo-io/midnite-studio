@@ -28,7 +28,7 @@ const filesFixtures: MockFixtures = {
   fsFiles: {
     'repo:README.md': {
       kind: 'text',
-      content: '# Midnite\n\nA **git client**. See [the site](https://example.com) and [Architecture doc](docs/ARCH.md).',
+      content: '# Midnyte\n\nA **git client**. See [the site](https://example.com) and [Architecture doc](docs/ARCH.md).',
       size: 120,
     },
     'repo:docs/ARCH.md': {

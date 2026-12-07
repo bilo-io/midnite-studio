@@ -41,8 +41,8 @@ const withStatus = (status: SfxStatus) => {
 
 describe('SfxPanel', () => {
   it('shows why it cannot run in an app without the engine, and offers no download', () => {
-    withStatus({ state: 'unavailable', consent: null, bytesOnDisk: 0, totalBytes: 0, reason: 'Open Midnite Studio to use it.' });
-    expect(screen.getByTestId('sfx-unavailable').textContent).toContain('Midnite Studio');
+    withStatus({ state: 'unavailable', consent: null, bytesOnDisk: 0, totalBytes: 0, reason: 'Open Midnyte Studio to use it.' });
+    expect(screen.getByTestId('sfx-unavailable').textContent).toContain('Midnyte Studio');
     expect(screen.queryByTestId('sfx-setup')).toBeNull();
   });
 

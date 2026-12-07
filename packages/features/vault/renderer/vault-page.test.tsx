@@ -254,9 +254,9 @@ describe('VaultPage — web-app sign-ins', () => {
   });
 
   it('says why where the partitions are another process’s, with no Sign in and no Sign out', async () => {
-    mount({ openWebApp: null, forge: null }, { signInsUnavailable: 'Web-app sign-ins live in Midnite Studio’s own browser sessions.' });
+    mount({ openWebApp: null, forge: null }, { signInsUnavailable: 'Web-app sign-ins live in Midnyte Studio’s own browser sessions.' });
     const section = await screen.findByRole('region', { name: 'Web-app sign-ins' });
-    expect(await within(section).findByText(/live in Midnite Studio’s own browser sessions/)).toBeDefined();
+    expect(await within(section).findByText(/live in Midnyte Studio’s own browser sessions/)).toBeDefined();
     expect(within(section).queryAllByRole('button')).toHaveLength(0);
   });
 

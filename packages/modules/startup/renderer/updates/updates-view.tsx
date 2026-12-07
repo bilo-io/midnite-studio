@@ -157,7 +157,7 @@ function Editor({ update, readOnly, onRemoved }: { update: InvestorUpdate; readO
     const ticket = ++run.current;
     setDrafting(true);
     try {
-      if (bridge === undefined) throw new Error('Midnite Startup is not available here.');
+      if (bridge === undefined) throw new Error('Midnyte Startup is not available here.');
       const value = unwrap(await bridge.draftInvestorUpdate({ period: update.period, notes: notes.trim() }));
       if (ticket === run.current) setDraft(value);
     } catch (e) {
@@ -202,7 +202,7 @@ function Editor({ update, readOnly, onRemoved }: { update: InvestorUpdate; readO
   };
   const bridgeOp = <K extends 'exportInvestorUpdateMd' | 'exportInvestorUpdatePdf' | 'emailInvestorUpdate'>(k: K, label: string): void => {
     const bridge = startupBridge();
-    if (bridge === undefined) return setProblem('Midnite Startup is not available here.');
+    if (bridge === undefined) return setProblem('Midnyte Startup is not available here.');
     void out(label, () => bridge[k]({ id: update.id }) as Promise<{ ok: boolean; message?: string; value?: unknown }>);
   };
   const copy = (): void => {

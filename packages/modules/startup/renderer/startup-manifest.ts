@@ -4,7 +4,7 @@
  */
 export const STARTUP_APP = {
   id: 'startup',
-  name: 'Midnite Startup',
+  name: 'Midnyte Startup',
   tagline: 'Roadmap, runway and invoices',
   accent: '#8b5cf6',
   home: 'startup.projections',

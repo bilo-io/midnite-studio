@@ -11,7 +11,7 @@ const SETTINGS_KEY = [...STARTUP_KEY, 'aiSettings'] as const;
 const AGENTS_KEY = [...STARTUP_KEY, 'aiAgents'] as const;
 const OLLAMA = '__ollama__';
 
-const unavailable = () => Promise.reject(new StartupError('io', 'Midnite Startup is not available here.'));
+const unavailable = () => Promise.reject(new StartupError('io', 'Midnyte Startup is not available here.'));
 
 /**
  * Settings ▸ AI (Phase 153 Theme D): which model drafts the investor update — an installed agent CLI, or an Ollama

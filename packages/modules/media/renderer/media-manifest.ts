@@ -41,7 +41,7 @@ const MEDIA_HOST_NAV: NavConfig = navFromModules(APP_MODULES.media, { media: MED
  */
 export const MEDIA_APP = {
   id: 'media',
-  name: 'Midnite Media',
+  name: 'Midnyte Media',
   tagline: 'Your films, shows, music and photos — from your own folders',
   accent: '#facc15',
   home: 'media',

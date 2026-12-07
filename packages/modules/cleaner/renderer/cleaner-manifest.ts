@@ -28,7 +28,7 @@ const CLEANER_NAV: NavConfig = {
  */
 export const CLEANER_APP = {
   id: 'cleaner',
-  name: 'Midnite Cleaner',
+  name: 'Midnyte Cleaner',
   tagline: 'Workspace optimizer',
   accent: '#14b8a6',
   home: 'optimizer',

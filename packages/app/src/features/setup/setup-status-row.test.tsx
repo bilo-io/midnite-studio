@@ -66,7 +66,7 @@ describe('SetupStatusRow', () => {
   });
 
   it('installing without a terminal says so plainly', () => {
-    render(<SetupStatusRow label="Midnite CLI" status="installing" />);
+    render(<SetupStatusRow label="Midnyte CLI" status="installing" />);
     expect(screen.queryByRole('button', { name: 'Running in terminal' })).toBeNull();
     expect(screen.getByText('Installing…')).toBeTruthy();
   });

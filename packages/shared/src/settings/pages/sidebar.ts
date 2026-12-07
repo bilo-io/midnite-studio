@@ -29,7 +29,7 @@ export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[
   ['actions', 'Actions'],
   ['reviews', 'Reviews'],
   ['history', 'History'],
-  ['git-host', 'Midnite Git'],
+  ['git-host', 'Midnyte Git'],
   ['agents', 'Agents'],
   ['councils', 'Councils'],
   ['workflows', 'Graphs'],

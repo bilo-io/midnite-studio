@@ -26,7 +26,7 @@ async function open(page: Page, answers: Record<string, unknown>): Promise<void>
 
 const goto = (page: Page, view: string) => page.getByRole('complementary', { name: 'Views' }).locator(`a[data-view="${view}"]`).click();
 
-test.describe('Midnite Startup', () => {
+test.describe('Midnyte Startup', () => {
   test.beforeEach(() => {
     pageErrors.length = 0;
   });

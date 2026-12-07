@@ -190,7 +190,7 @@ describe('AgentBuilder', () => {
   it.each([
     ['claude', 'Passed to Claude as a system prompt.'],
     ['codex', 'Sent to Codex as the first message of each new session.'],
-    ['aider', "Aider can't take a prompt from Midnite; this text is saved but not sent."],
+    ['aider', "Aider can't take a prompt from Midnyte; this text is saved but not sent."],
   ])('states how %s receives the prompt', (base, line) => {
     mockBridge([]);
     mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', baseAgentId: base }) })} />, hostWith());

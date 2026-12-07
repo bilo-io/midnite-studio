@@ -40,9 +40,9 @@ export function BrandMark({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 /**
- * "Midnite Studio" — the brand face for the name, the UI face for the qualifier.
+ * "Midnyte Studio" — the brand face for the name, the UI face for the qualifier.
  *
- * The two words are weighted differently on purpose: `Midnite` is the brand and
+ * The two words are weighted differently on purpose: `Midnyte` is the brand and
  * is set in Damion, the brand face (`--font-brand`, `styles.css`). `Studio` says which of its apps this is, so it
  * stays in the UI face — setting both in the display face would read as one
  * made-up word.
@@ -54,14 +54,14 @@ export function Wordmark({
   className = '',
   gradient = false,
   animated = false,
-  word = 'Midnite',
+  word = 'Midnyte',
 }: {
   className?: string;
   /** Paints the brand word in the brand gradient (the setup finale); "Studio" never wears it. */
   gradient?: boolean;
   /** The gradient, drifting (`.brand-gradient-flow`; static under reduced motion). Implies `gradient`. */
   animated?: boolean;
-  /** The brand word's spelling; the side nav sets "Midnyte". */
+  /** The brand word's spelling. */
   word?: string;
 }) {
   return (

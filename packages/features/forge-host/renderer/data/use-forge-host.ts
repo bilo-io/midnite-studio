@@ -8,7 +8,7 @@ export const forgeHostBridge = (): ForgeHostBridge | undefined => bridge()?.forg
 
 /** A `{ ok: false }` (or a missing bridge) becomes an `Error`, so a view has one failure branch. */
 export function unwrap<T>(res: GitOpResult<T> | GitOpResult | undefined): T {
-  if (res === undefined) throw new Error('Midnite Git’s host is not available in this app.');
+  if (res === undefined) throw new Error('Midnyte Git’s host is not available in this app.');
   if (!res.ok) throw new Error(res.kind === 'error' ? res.message : 'Conflict');
   return (res as { value: T }).value;
 }

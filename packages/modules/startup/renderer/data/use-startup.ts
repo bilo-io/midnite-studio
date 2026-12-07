@@ -37,7 +37,7 @@ export function useStartupSnapshot() {
     queryKey: [...STARTUP_KEY, 'get'],
     queryFn: async () => {
       const bridge = startupBridge();
-      if (bridge === undefined) throw new StartupError('io', 'Midnite Startup is not available here.');
+      if (bridge === undefined) throw new StartupError('io', 'Midnyte Startup is not available here.');
       return unwrap(await bridge.get());
     },
   });
@@ -49,7 +49,7 @@ export function useStartupWrite<A>(run: (bridge: NonNullable<ReturnType<typeof s
   return useMutation<unknown, StartupError, A>({
     mutationFn: async (args) => {
       const bridge = startupBridge();
-      if (bridge === undefined) throw new StartupError('io', 'Midnite Startup is not available here.');
+      if (bridge === undefined) throw new StartupError('io', 'Midnyte Startup is not available here.');
       return unwrap(await run(bridge, args));
     },
     onSuccess: () => client.invalidateQueries({ queryKey: STARTUP_KEY }),

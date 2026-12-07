@@ -26,21 +26,21 @@ afterEach(() => {
 
 describe('introTimeline', () => {
   it('starts empty and typing, adds one letter per frame, and ends ready', () => {
-    const frames = introTimeline('Midnite', false);
+    const frames = introTimeline('Midnyte', false);
     expect(frames[0]).toEqual({ at: 0, frame: { typed: '', phase: 'typing' } });
     expect(frames.slice(1, 8).map((f) => f.frame.typed)).toEqual([
       'M',
       'Mi',
       'Mid',
       'Midn',
-      'Midni',
-      'Midnit',
-      'Midnite',
+      'Midny',
+      'Midnyt',
+      'Midnyte',
     ]);
     expect(frames[1]!.at).toBe(CHOREO.introLeadMs);
     expect(frames[2]!.at - frames[1]!.at).toBe(CHOREO.introCharMs);
     const last = frames[frames.length - 1]!;
-    expect(last.frame).toEqual({ typed: 'Midnite', phase: 'ready' });
+    expect(last.frame).toEqual({ typed: 'Midnyte', phase: 'ready' });
     expect(last.at - frames[7]!.at).toBe(CHOREO.introSettleMs);
     // Strictly increasing: nothing lands out of order.
     for (let i = 1; i < frames.length; i += 1)
@@ -48,8 +48,8 @@ describe('introTimeline', () => {
   });
 
   it('reduced motion is one frame, at 0, already whole and ready', () => {
-    expect(introTimeline('Midnite', true)).toEqual([
-      { at: 0, frame: { typed: 'Midnite', phase: 'ready' } },
+    expect(introTimeline('Midnyte', true)).toEqual([
+      { at: 0, frame: { typed: 'Midnyte', phase: 'ready' } },
     ]);
   });
 });
@@ -74,14 +74,14 @@ describe('playTimeline', () => {
 
   it('a reduced-motion timeline lands before it returns, with no timer at all', () => {
     const apply = vi.fn();
-    playTimeline(introTimeline('Midnite', true), apply);
-    expect(apply).toHaveBeenCalledExactlyOnceWith({ typed: 'Midnite', phase: 'ready' });
+    playTimeline(introTimeline('Midnyte', true), apply);
+    expect(apply).toHaveBeenCalledExactlyOnceWith({ typed: 'Midnyte', phase: 'ready' });
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it('cancel drops every frame still to come', () => {
     const apply = vi.fn();
-    const cancel = playTimeline(introTimeline('Midnite', false), apply);
+    const cancel = playTimeline(introTimeline('Midnyte', false), apply);
     cancel();
     vi.runAllTimers();
     expect(apply).toHaveBeenCalledTimes(1);

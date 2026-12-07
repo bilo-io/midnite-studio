@@ -182,14 +182,14 @@ export function useProjectActions(target: ProjectActionsTarget): {
     },
     {
       key: 'update',
-      label: 'Update Midnite Studio',
+      label: 'Update Midnyte Studio',
       // The no-build note only applies to the checkout's rebuild path; outside
       // it the action runs the published installer, which never builds.
       buttonLabel: isStudioCheckout === false
-        ? 'Update Midnite Studio — download and install the latest release'
+        ? 'Update Midnyte Studio — download and install the latest release'
         : isStudioCheckout && !hasBuild
-          ? 'Update Midnite Studio — no packaged build yet, will run dist first (several minutes, ~200MB)'
-          : 'Update Midnite Studio — rebuild and install this checkout',
+          ? 'Update Midnyte Studio — no packaged build yet, will run dist first (several minutes, ~200MB)'
+          : 'Update Midnyte Studio — rebuild and install this checkout',
       icon: LuDownload,
       ...(isStudioCheckout === null
         ? { disabled: true, disabledReason: 'Checking this repository…' }
@@ -197,7 +197,7 @@ export function useProjectActions(target: ProjectActionsTarget): {
       onSelect: () => {
         if (isStudioCheckout === null) return;
         if (!isStudioCheckout) {
-          submitCommand(MIDNITE_INSTALL_COMMAND, 'Update Midnite Studio');
+          submitCommand(MIDNITE_INSTALL_COMMAND, 'Update Midnyte Studio');
           return;
         }
         useUiStore.getState().setTerminalOpen(true);

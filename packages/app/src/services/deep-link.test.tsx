@@ -206,7 +206,7 @@ describe('useDeepLinks', () => {
   it('an agent run that failed validation in main is a toast, and nothing is asked or started', async () => {
     render(<Harness />, { wrapper });
     emit({ kind: 'run', run: null }, false);
-    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.message).toMatch(/isn't one Midnite can start/));
+    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.message).toMatch(/isn't one Midnyte can start/));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -235,7 +235,7 @@ describe('useDeepLinks', () => {
 
   it('a capture link asks first; cancelling imports nothing', () => {
     emit({ kind: 'capture', id: 'cap-20261018-093000-abcdef12' }, false);
-    expect(screen.getByText('Import this capture from Midnite Capture?')).toBeTruthy();
+    expect(screen.getByText('Import this capture from Midnyte Capture?')).toBeTruthy();
     expect(mocks.importFromApp).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(mocks.importFromApp).not.toHaveBeenCalled();

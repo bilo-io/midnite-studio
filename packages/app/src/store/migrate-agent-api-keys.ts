@@ -58,7 +58,7 @@ async function noticeIfSessionOnly(api: NonNullable<ReturnType<typeof bridge>>):
     if (status && !status.keychainAvailable) {
       useToastStore.getState().addToast({
         status: 'warning',
-        message: 'Keychain unavailable: your agent API keys last until you quit Midnite.',
+        message: 'Keychain unavailable: your agent API keys last until you quit Midnyte.',
       });
     }
   } catch {

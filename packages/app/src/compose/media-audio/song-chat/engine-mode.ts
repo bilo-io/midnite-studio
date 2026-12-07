@@ -15,7 +15,7 @@ export function engineMode(engineId: string, agyRegistered: boolean): MusicAgent
 
 export function modeHint(engineId: string, agyRegistered: boolean, passes = MUSIC_PASSES_DEFAULT): string {
   if (engineMode(engineId, agyRegistered) === 'iterative') return `Refines over up to ${passes} passes`;
-  if (engineId === MUSIC_AGY_AGENT_ID) return 'Writes in one pass — register Midnite in Settings ▸ MCP to refine';
+  if (engineId === MUSIC_AGY_AGENT_ID) return 'Writes in one pass — register Midnyte in Settings ▸ MCP to refine';
   return 'Writes the song in one pass';
 }
 

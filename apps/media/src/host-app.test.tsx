@@ -42,11 +42,11 @@ describe('Media host nav', () => {
   });
 });
 
-describe('Midnite Media shell', () => {
+describe('Midnyte Media shell', () => {
   it('wears the suite shell: name, logo, Settings with the Monitor page, and the status bar with the monitor segment', async () => {
     render(<MediaHostApp />);
-    expect(screen.getAllByText('Midnite Media').length).toBeGreaterThan(0);
-    expect(screen.getByAltText('Midnite Media')).toBeDefined();
+    expect(screen.getAllByText('Midnyte Media').length).toBeGreaterThan(0);
+    expect(screen.getByAltText('Midnyte Media')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     expect(screen.getByTestId('status-bar')).toBeDefined();
     act(() => seedMonitorSample());

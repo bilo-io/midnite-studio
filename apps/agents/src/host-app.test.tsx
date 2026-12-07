@@ -43,11 +43,11 @@ describe('Agents host nav', () => {
   });
 });
 
-describe('Midnite Agents shell', () => {
+describe('Midnyte Agents shell', () => {
   it('wears the suite shell: name, logo, Settings with the Monitor page, and the status bar with the monitor segment', async () => {
     render(<AgentsHostApp />);
-    expect(screen.getAllByText('Midnite Agents').length).toBeGreaterThan(0);
-    expect(screen.getByAltText('Midnite Agents')).toBeDefined();
+    expect(screen.getAllByText('Midnyte Agents').length).toBeGreaterThan(0);
+    expect(screen.getByAltText('Midnyte Agents')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     expect(screen.getByTestId('status-bar')).toBeDefined();
     act(() => seedMonitorSample());

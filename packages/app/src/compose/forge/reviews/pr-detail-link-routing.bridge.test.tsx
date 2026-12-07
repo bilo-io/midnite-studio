@@ -95,7 +95,7 @@ afterEach(() => {
 });
 
 describe('PrDetail — link routing, assembled through the real bridge', () => {
-  it('with Midnite browser selected, opening a pull request opens a tab and never reaches openExternal', async () => {
+  it('with Midnyte browser selected, opening a pull request opens a tab and never reaches openExternal', async () => {
     // 'in-app' is the default, so no seeding needed — this is the state a
     // fresh install starts in.
     const openOnGitHub = await openPullDetail();

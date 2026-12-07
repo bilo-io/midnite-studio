@@ -70,7 +70,7 @@ export type AgentRunReceiverDeps = {
 
 export type AgentRunOutcome = 'refused' | 'confirming';
 
-export const AGENT_RUN_REFUSED = "That agent-run link isn't one Midnite can start, so nothing was run.";
+export const AGENT_RUN_REFUSED = "That agent-run link isn't one Midnyte can start, so nothing was run.";
 
 export async function receiveAgentRun(
   raw: unknown,
@@ -95,7 +95,7 @@ export async function receiveAgentRun(
     repo = null;
   }
   if (repo === null) {
-    deps.refuse(`${issue.owner}/${issue.repo} isn't open in Midnite Studio, so nothing was run. Open it here first, then send the task again.`);
+    deps.refuse(`${issue.owner}/${issue.repo} isn't open in Midnyte Studio, so nothing was run. Open it here first, then send the task again.`);
     return 'refused';
   }
 

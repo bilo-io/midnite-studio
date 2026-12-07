@@ -110,7 +110,7 @@ export function GameDoctorPanel({ gameId, name, onClose }: { gameId: string; nam
         ) : groups.length === 0 ? (
           <p className="flex items-center gap-1.5 text-muted-foreground">
             <LuCircleCheck aria-hidden className="h-4 w-4 text-green-500" />
-            No findings — {name} meets the Midnite game standard.
+            No findings — {name} meets the Midnyte game standard.
           </p>
         ) : (
           groups.map((group) => (

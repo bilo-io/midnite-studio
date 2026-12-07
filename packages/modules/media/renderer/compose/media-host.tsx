@@ -18,5 +18,5 @@ export const MEDIA_MEDIA_HOST = createStandaloneMediaHost({
 });
 
 export const MEDIA_LIBRARY_HOST: LibraryHost = {
-  onlineKeyHint: 'Add a TMDB key in Vault and grant it to Midnite Media.',
+  onlineKeyHint: 'Add a TMDB key in Vault and grant it to Midnyte Media.',
 };

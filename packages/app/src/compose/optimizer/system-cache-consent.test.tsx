@@ -78,7 +78,7 @@ describe('OptimizerSettingsPage — System caches (Phase 73 Theme C)', () => {
     // Clicking opens the confirm dialog — the boolean stays false until
     // its own confirm button is clicked, not the settings-page checkbox.
     expect(useUiStore.getState().allowSystemCacheClean).toBe(false);
-    expect(await screen.findByText('Allow Midnite to clean caches outside your repos?')).toBeTruthy();
+    expect(await screen.findByText('Allow Midnyte to clean caches outside your repos?')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'I understand — allow it' }));
 
@@ -93,7 +93,7 @@ describe('OptimizerSettingsPage — System caches (Phase 73 Theme C)', () => {
     render(<OptimizerSettingsPage />, { wrapper: createWrapper() });
 
     fireEvent.click(screen.getByRole('switch', { name: 'Allow cleaning system caches' }));
-    await screen.findByText('Allow Midnite to clean caches outside your repos?');
+    await screen.findByText('Allow Midnyte to clean caches outside your repos?');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(useUiStore.getState().allowSystemCacheClean).toBe(false);
@@ -116,7 +116,7 @@ describe('OptimizerSettingsPage — System caches (Phase 73 Theme C)', () => {
     // Consent is a fact about what the user was shown, not a live
     // permission — turning the switch off does not clear it.
     expect(useUiStore.getState().systemCacheConsentGiven).toBe(true);
-    expect(screen.queryByText('Allow Midnite to clean caches outside your repos?')).toBeNull();
+    expect(screen.queryByText('Allow Midnyte to clean caches outside your repos?')).toBeNull();
   });
 
   it('re-checking after consent was already given does not re-ask — no dialog, straight to true', () => {
@@ -132,7 +132,7 @@ describe('OptimizerSettingsPage — System caches (Phase 73 Theme C)', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Allow cleaning system caches' }));
 
     expect(useUiStore.getState().allowSystemCacheClean).toBe(true);
-    expect(screen.queryByText('Allow Midnite to clean caches outside your repos?')).toBeNull();
+    expect(screen.queryByText('Allow Midnyte to clean caches outside your repos?')).toBeNull();
   });
 
   it('the enumeration in the confirm dialog names every catalogue label', async () => {

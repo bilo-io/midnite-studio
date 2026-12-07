@@ -48,7 +48,7 @@ function writeFixtures() {
       'repo:src': [{ name: 'main.ts', kind: 'file', size: 64, isIgnored: false }],
     },
     fsFiles: {
-      'repo:README.md': { kind: 'text', content: '# Midnite\n', size: 120 },
+      'repo:README.md': { kind: 'text', content: '# Midnyte\n', size: 120 },
       'repo:src/main.ts': { kind: 'text', content: 'const answer = 42;\n', size: 64 },
     },
   });

@@ -249,7 +249,7 @@ export function AgentBuilder({ profile, isNew, onDirtyChange, onSaved, onDone }:
       ? `Passed to ${baseLabel} as a system prompt.`
       : delivery === 'argument'
         ? `Sent to ${baseLabel} as the first message of each new session.`
-        : `${baseLabel} can't take a prompt from Midnite; this text is saved but not sent.`;
+        : `${baseLabel} can't take a prompt from Midnyte; this text is saved but not sent.`;
 
   // --- save -------------------------------------------------------------------
   const send = async (attempt: AgentProfile, expectedUpdatedAt: number | null): Promise<void> => {

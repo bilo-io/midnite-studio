@@ -824,7 +824,7 @@ export function useForgeSubscription(repoId: string | null, kind: ForgeSubscript
   ─── Issues and boards (Phase 113 Theme O) ───────────────────────────────────
 
   Moved verbatim out of the app's `services/queries.ts` (which re-exports them) so
-  Midnite Coder can hand the same hooks to the Tasks feature's host port: a
+  Midnyte Coder can hand the same hooks to the Tasks feature's host port: a
   feature never imports another feature, so Tasks reads these through
   `TasksHost.data`, which Studio and Coder both fill from here.
 */

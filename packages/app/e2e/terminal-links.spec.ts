@@ -101,7 +101,7 @@ const screenClasses = (page: Page) =>
     .then((value) => value ?? '');
 
 test.describe('terminal links', () => {
-  test('Cmd+click opens a URL in the system browser, Cmd+Shift+click in Midnite; a bare click neither', async ({
+  test('Cmd+click opens a URL in the system browser, Cmd+Shift+click in Midnyte; a bare click neither', async ({
     page,
   }) => {
     await open(page);

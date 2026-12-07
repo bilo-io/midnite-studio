@@ -170,7 +170,7 @@ describe('a failed navigation (Theme G)', () => {
     });
 
     expect(
-      await screen.findByText('Midnite Studio only opens http and https pages here'),
+      await screen.findByText('Midnyte Studio only opens http and https pages here'),
     ).toBeDefined();
   });
 

@@ -54,7 +54,7 @@ const AGENTS_HOST_NAV: NavConfig = navFromModules(APP_MODULES.agents, { agents: 
  */
 export const AGENTS_APP = {
   id: 'agents',
-  name: 'Midnite Agents',
+  name: 'Midnyte Agents',
   tagline: 'Chats, councils, graphs and local models',
   accent: '#8b5cf6',
   home: 'chats',

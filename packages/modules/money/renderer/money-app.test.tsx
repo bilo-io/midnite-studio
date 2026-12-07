@@ -66,7 +66,7 @@ describe('Money composition', () => {
 describe('Money home', () => {
   it('shows its own board — chart, watchlist, markets, allocation, news — framed as Money', async () => {
     render(<MoneyApp />);
-    expect(screen.getAllByText('Midnite Money').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Midnyte Money').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     for (const label of ['Chart', 'Cards', 'Watchlist', 'Markets', 'Allocation', 'News', 'Transactions']) {
       expect(screen.getByRole('region', { name: label })).toBeDefined();
@@ -75,7 +75,7 @@ describe('Money home', () => {
 
   it('wears the suite shell: logo, Settings with the Monitor page, and the status bar with the monitor segment', async () => {
     render(<MoneyApp />);
-    expect(screen.getByAltText('Midnite Money')).toBeDefined();
+    expect(screen.getByAltText('Midnyte Money')).toBeDefined();
     expect(screen.getByTestId('status-bar')).toBeDefined();
     expect(screen.queryByTestId('monitor-cluster')).toBeNull();
     act(() => seedMonitorSample());

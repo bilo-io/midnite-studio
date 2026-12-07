@@ -269,7 +269,7 @@ describe('McpToolsView', () => {
     await waitFor(() => expect(set).toHaveBeenCalledWith({ allowSettings: true }));
   });
 
-  it('registers Midnite in Antigravity only after an explicit confirmation, and can unregister', async () => {
+  it('registers Midnyte in Antigravity only after an explicit confirmation, and can unregister', async () => {
     const agyState = { registered: false };
     const agy = {
       status: vi.fn(async () => ({ ok: true as const, value: { registered: agyState.registered, configPath: '~/.gemini/antigravity/mcp_config.json' } })),

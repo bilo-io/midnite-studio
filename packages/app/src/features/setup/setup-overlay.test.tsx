@@ -93,7 +93,7 @@ function dismissHandoff() {
 describe('SetupOverlay — the gate', () => {
   it('opens by itself on a fresh profile, at the intro', () => {
     renderOverlay();
-    expect(screen.getByRole('dialog', { name: 'Set up Midnite Studio' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Set up Midnyte Studio' })).toBeTruthy();
     expect(stepOf()).toBe('intro');
   });
 
@@ -296,14 +296,14 @@ describe('SetupOverlay — brand choreography (Theme B)', () => {
   const title = () => screen.queryByTestId('setup-page-title')?.textContent ?? '';
   const body = () => screen.queryByTestId('setup-page-body');
 
-  it('types "Midnite" beside the mark, then shows Begin', () => {
+  it('types "Midnyte" beside the mark, then shows Begin', () => {
     renderOverlay();
     expect(introPhase()).toBe('typing');
     expect(word()).toBe('');
     act(() => vi.advanceTimersByTime(CHOREO.introLeadMs));
     expect(word()).toBe('M');
     act(() => vi.advanceTimersByTime(CHOREO.introCharMs * 6));
-    expect(word()).toBe('Midnite');
+    expect(word()).toBe('Midnyte');
     expect(introPhase()).toBe('typing');
     act(() => vi.advanceTimersByTime(CHOREO.introSettleMs));
     expect(introPhase()).toBe('ready');
@@ -408,7 +408,7 @@ describe('SetupOverlay — brand choreography (Theme B)', () => {
     document.documentElement.dataset['motion'] = 'reduced';
     renderOverlay();
     expect(introPhase()).toBe('ready');
-    expect(word()).toBe('Midnite');
+    expect(word()).toBe('Midnyte');
     fireEvent.click(screen.getByRole('button', { name: 'Begin setup' }));
     expect(stepOf()).toBe('git');
     expect(title()).toBe('Get git ready');
@@ -562,14 +562,14 @@ describe('SetupOverlay — completion transition and finale (Theme J)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(stepOf()).toBe('finale');
     expect(screen.queryByTestId('setup-bloom')).toBeNull();
-    expect(screen.getByRole('heading', { name: /Welcome to\s*Midnite\s*Studio/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Welcome to\s*Midnyte\s*Studio/ })).toBeTruthy();
   });
 
   it('the finale wordmark wears the brand gradient, and Studio does not', () => {
     toLastPage();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    const heading = screen.getByRole('heading', { name: /Welcome to\s*Midnite\s*Studio/ });
-    const midnite = screen.getByText('Midnite', { selector: 'span' });
+    const heading = screen.getByRole('heading', { name: /Welcome to\s*Midnyte\s*Studio/ });
+    const midnite = screen.getByText('Midnyte', { selector: 'span' });
     expect(heading.contains(midnite)).toBe(true);
     expect(midnite.className).toContain('setup-brand-gradient');
     expect(midnite.className).not.toMatch(/rainbow/);

@@ -109,7 +109,7 @@ describe('Setup and Update', () => {
       'Add to Favourites',
       'Set up this repo',
       'Add Skills to user level',
-      'Update Midnite Studio',
+      'Update Midnyte Studio',
       'Install',
       'Build',
       'Test',
@@ -121,13 +121,13 @@ describe('Setup and Update', () => {
 
   it('head the title bar midnite menu, ahead of Install/Build/Test/Launch', async () => {
     renderView(<TitleBarMidniteMenu {...PROPS} />, { fixtures });
-    const menu = await openMenu(`Midnite actions for ${REPO}`);
+    const menu = await openMenu(`Midnyte actions for ${REPO}`);
 
     const labels = within(menu).getAllByRole('menuitem').map((node) => node.textContent);
     expect(labels.slice(0, 7)).toEqual([
       'Set up this repo',
       'Add Skills to user level',
-      'Update Midnite Studio',
+      'Update Midnyte Studio',
       'Install',
       'Build',
       'Test',
@@ -164,14 +164,14 @@ describe('Setup and Update', () => {
     expect(sessions()).toHaveLength(0);
   });
 
-  it('Update runs the release installer outside the Midnite Studio checkout', async () => {
+  it('Update runs the release installer outside the Midnyte Studio checkout', async () => {
     renderView(<RepoLifecycleMenu {...PROPS} />, { fixtures });
     // The menu is built at open time, so let the checkout probe answer first (Update is disabled until it does).
     await flush();
     await openMenu(`Set up, install, build, test or launch ${REPO}`);
 
     // The default fixture has no `install-local.mjs`, so the checkout probe reads "not this checkout".
-    const update = screen.getByRole('menuitem', { name: 'Update Midnite Studio' });
+    const update = screen.getByRole('menuitem', { name: 'Update Midnyte Studio' });
     expect((update as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(update);
 
@@ -179,7 +179,7 @@ describe('Setup and Update', () => {
     expect(pending()).toEqual([`${MIDNITE_INSTALL_COMMAND}\r`]);
   });
 
-  it('Update types and runs the install command on the Midnite Studio checkout', async () => {
+  it('Update types and runs the install command on the Midnyte Studio checkout', async () => {
     const data: MockFixtures = {
       ...fixtures,
       fsFiles: {
@@ -194,7 +194,7 @@ describe('Setup and Update', () => {
     await flush();
     await openMenu(`Set up, install, build, test or launch ${REPO}`);
 
-    const update = screen.getByRole('menuitem', { name: 'Update Midnite Studio' });
+    const update = screen.getByRole('menuitem', { name: 'Update Midnyte Studio' });
     expect((update as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(update);
 

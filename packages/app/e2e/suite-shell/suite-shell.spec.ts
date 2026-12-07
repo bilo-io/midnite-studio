@@ -16,8 +16,8 @@ import { AGENTS_EMPTY_ANSWERS, installSuiteBridge, SUITE_APP_URLS, VANGUARD_EMPT
  * Everything else about the shell (nav config, chords, panels) is a vitest in `packages/frame`.
  */
 const APPS = [
-  { id: 'vanguard', name: 'Midnite Guardian', url: SUITE_APP_URLS.vanguard, answers: VANGUARD_EMPTY_ANSWERS },
-  { id: 'agents', name: 'Midnite Agents', url: SUITE_APP_URLS.agents, answers: AGENTS_EMPTY_ANSWERS },
+  { id: 'vanguard', name: 'Midnyte Guardian', url: SUITE_APP_URLS.vanguard, answers: VANGUARD_EMPTY_ANSWERS },
+  { id: 'agents', name: 'Midnyte Agents', url: SUITE_APP_URLS.agents, answers: AGENTS_EMPTY_ANSWERS },
 ] as const;
 
 /** Uncaught renderer errors this test saw; a pane that throws unmounts the shell, so none is expected. */

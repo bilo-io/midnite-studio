@@ -55,8 +55,8 @@ export function resultMessage(measured: FreeRamMeasured, failureCount: number, u
   const head = unavailable
     ? 'Freed RAM · the measurement was unavailable'
     : measured.freedRssBytes > 0
-      ? `Freed ${formatBytes(measured.freedRssBytes)} · Midnite processes ${formatBytes(measured.beforeRssBytes)} → ${formatBytes(measured.afterRssBytes)}`
-      : `Nothing to free · Midnite processes ${formatBytes(measured.afterRssBytes)}`;
+      ? `Freed ${formatBytes(measured.freedRssBytes)} · Midnyte processes ${formatBytes(measured.beforeRssBytes)} → ${formatBytes(measured.afterRssBytes)}`
+      : `Nothing to free · Midnyte processes ${formatBytes(measured.afterRssBytes)}`;
   return failureCount > 0 ? `${head} · ${failureCount} could not be ended` : head;
 }
 

@@ -25,7 +25,7 @@ const VAULT_NAV: NavConfig = {
  */
 export const VAULT_APP = {
   id: 'vault',
-  name: 'Midnite Vault',
+  name: 'Midnyte Vault',
   tagline: 'Secrets and credentials for every app',
   accent: '#6366f1',
   home: 'vault',

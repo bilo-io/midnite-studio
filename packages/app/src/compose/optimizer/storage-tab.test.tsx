@@ -83,7 +83,7 @@ describe('StorageTab — System caches gating (Phase 73 Theme C, E)', () => {
     installBridge();
     render(<StorageTab />, { wrapper: createWrapper() });
 
-    expect(screen.queryByText(/Outside any repo Midnite manages/)).toBeNull();
+    expect(screen.queryByText(/Outside any repo Midnyte manages/)).toBeNull();
   });
 
   it('is absent with allowSystemCacheClean off', () => {
@@ -92,7 +92,7 @@ describe('StorageTab — System caches gating (Phase 73 Theme C, E)', () => {
     installBridge();
     render(<StorageTab />, { wrapper: createWrapper() });
 
-    expect(screen.queryByText(/Outside any repo Midnite manages/)).toBeNull();
+    expect(screen.queryByText(/Outside any repo Midnyte manages/)).toBeNull();
   });
 
   it('is absent with systemCacheConsentGiven off', () => {
@@ -101,7 +101,7 @@ describe('StorageTab — System caches gating (Phase 73 Theme C, E)', () => {
     installBridge();
     render(<StorageTab />, { wrapper: createWrapper() });
 
-    expect(screen.queryByText(/Outside any repo Midnite manages/)).toBeNull();
+    expect(screen.queryByText(/Outside any repo Midnyte manages/)).toBeNull();
   });
 
   it('renders with all three true — and even before a repo Smart Scan has run', () => {
@@ -110,7 +110,7 @@ describe('StorageTab — System caches gating (Phase 73 Theme C, E)', () => {
     installBridge();
     render(<StorageTab />, { wrapper: createWrapper() });
 
-    expect(screen.getByText(/Outside any repo Midnite manages/)).toBeTruthy();
+    expect(screen.getByText(/Outside any repo Midnyte manages/)).toBeTruthy();
     expect(screen.getByText('Run a Smart Scan first', { exact: false })).toBeTruthy();
   });
 });
@@ -155,7 +155,7 @@ describe('StorageTab — System caches states (Phase 73 Theme E)', () => {
     render(<StorageTab />, { wrapper: createWrapper() });
 
     expect(
-      screen.getByText('None of the caches Midnite knows about are present on this machine.'),
+      screen.getByText('None of the caches Midnyte knows about are present on this machine.'),
     ).toBeTruthy();
   });
 
