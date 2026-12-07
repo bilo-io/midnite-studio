@@ -78,39 +78,9 @@
     "expires": "2027-03-31"
   },
   {
-    "advisory": "GHSA-25mm-r35j-6hgm",
-    "package": "tar",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)",
-    "expires": "2027-03-31"
-  },
-  {
     "advisory": "GHSA-34x7-hfp2-rc4v",
     "package": "tar",
     "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar Vulnerable to Arbitrary File Creation/Overwrite via Hardlink Path Traversal",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-3wwj-8j6r-q339",
-    "package": "tar",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-4pf9-5fpx-xmr6",
-    "package": "tar",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-6wwr-g865-f46r",
-    "package": "tar",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar: Nested symlink target can escape node-tar extraction root",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-72fp-85cc-g945",
-    "package": "tar",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd",
     "expires": "2027-03-31"
   },
   {
@@ -135,12 +105,6 @@
     "advisory": "GHSA-8x88-c5mf-7j5w",
     "package": "tar",
     "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar: Negative tar entry size causes infinite loop in archive replace",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-98v3-7xjr-fg83",
-    "package": "tar",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path",
     "expires": "2027-03-31"
   },
   {
@@ -171,12 +135,6 @@
     "advisory": "GHSA-hqgx-p3r3-2cfg",
     "package": "tar",
     "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-jmj2-9c5q-vw73",
-    "package": "tar",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
     "expires": "2027-03-31"
   },
   {
@@ -213,12 +171,6 @@
     "advisory": "GHSA-r6q2-hw4h-h46w",
     "package": "tar",
     "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: Race Condition in node-tar Path Reservations via Unicode Ligature Collisions on macOS APFS",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-rgjp-p5j7-w36x",
-    "package": "tar",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. high: node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
     "expires": "2027-03-31"
   },
   {
