@@ -62,7 +62,8 @@ export const FEATURE_VIEWS = {
   workflows: ['workflows'],
   // Phase 110 Theme D: the Prompt Lab.
   prompts: ['prompts'],
-  media: ['media'],
+  // The GameDev rail group's two views (Assets, Game Engine) are tabs of the old Media page, split out.
+  media: ['media', 'assets', 'game-engine'],
   models: ['models'],
   'agent-profiles': ['agents'],
   'api-client': ['apiClient'],
@@ -153,6 +154,8 @@ export const STUDIO_VIEW_ORDER = [
   'councils',
   'workflows',
   'prompts',
+  'media',
+  'media',
   'media',
   'models',
   'agent-profiles',

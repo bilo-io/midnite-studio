@@ -55,7 +55,20 @@ describe('parseDeepLink', () => {
 
   it('parses a view link built by studioViewLink, with a media tab', () => {
     expect(parseDeepLink(studioViewLink('sessions'))).toEqual({ kind: 'view', view: 'sessions' });
-    expect(parseDeepLink(studioViewLink('media', 'game'))).toEqual({ kind: 'view', view: 'media', tab: 'game' });
+    expect(parseDeepLink(studioViewLink('media', 'library'))).toEqual({ kind: 'view', view: 'media', tab: 'library' });
+  });
+
+  it('sends the media tabs that moved to GameDev to the Assets and Game Engine views', () => {
+    // An old link, and one an older launcher built, both land in the new rail group.
+    for (const tab of ['sprite', 'model', 'animation', 'terrain', 'map'] as const) {
+      expect(parseDeepLink(`midnite-studio://view?id=media&tab=${tab}`)).toEqual({ kind: 'view', view: 'assets', tab });
+      expect(parseDeepLink(studioViewLink('media', tab))).toEqual({ kind: 'view', view: 'assets', tab });
+    }
+    expect(parseDeepLink('midnite-studio://view?id=media&tab=game')).toEqual({ kind: 'view', view: 'game-engine', tab: 'editor' });
+    expect(parseDeepLink(studioViewLink('game-engine', 'preview'))).toEqual({ kind: 'view', view: 'game-engine', tab: 'preview' });
+    expect(parseDeepLink(studioViewLink('assets', 'terrain'))).toEqual({ kind: 'view', view: 'assets', tab: 'terrain' });
+    expect(parseDeepLink('midnite-studio://view?id=assets&tab=doc')).toEqual({ kind: 'view', view: 'assets' });
+    expect(parseDeepLink('midnite-studio://view?id=game-engine&tab=sprite')).toEqual({ kind: 'view', view: 'game-engine' });
   });
 
   it("parses Startup's tabs, and drops one the view does not have", () => {

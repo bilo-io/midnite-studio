@@ -26,6 +26,32 @@ export const MediaTabSchema = z.enum(MEDIA_TABS);
 export type MediaTab = z.infer<typeof MediaTabSchema>;
 
 /**
+ * The tabs that moved out of Media into the GameDev rail group. Their ids stay media tabs, because that is
+ * what keys their storage (`.midnite/media/<tab>/`), exports and MCP tools; only where they are *shown* moved:
+ * the Assets view lists these five, the Game Engine view's own tabs are `GAME_ENGINE_TABS`.
+ */
+export const ASSET_TABS = ['sprite', 'model', 'animation', 'terrain', 'map'] as const satisfies readonly MediaTab[];
+export type AssetTab = (typeof ASSET_TABS)[number];
+
+/** The Game Engine view's tabs: the game's scenes, the level editor, and the sandboxed play-through. */
+export const GAME_ENGINE_TABS = ['levels', 'editor', 'preview'] as const;
+export type GameEngineTab = (typeof GAME_ENGINE_TABS)[number];
+
+/** The tabs Media's own strip still shows, in strip order. */
+export const MEDIA_STRIP_TABS: readonly MediaTab[] = MEDIA_TABS.filter(
+  (tab) => !(ASSET_TABS as readonly string[]).includes(tab) && tab !== 'game',
+);
+
+/** Where an old `view=media&tab=<id>` link, or a persisted `mediaTab`, lands now: `null` for a tab Media kept. */
+export type GameDevTarget = { view: 'assets'; tab: AssetTab } | { view: 'game-engine'; tab: GameEngineTab };
+export function gameDevTargetForMediaTab(tab: string | null | undefined): GameDevTarget | null {
+  if (tab === undefined || tab === null) return null;
+  if ((ASSET_TABS as readonly string[]).includes(tab)) return { view: 'assets', tab: tab as AssetTab };
+  if (tab === 'game') return { view: 'game-engine', tab: 'editor' };
+  return null;
+}
+
+/**
  * The tabs whose storage lives under `.midnite/media/<tab>/` and therefore
  * need an open repo. Video resolves its own root (Theme D), falling back to
  * Phase 44's global setting, so it keeps working with no repo open; Games (Phase 107) likewise resolves its

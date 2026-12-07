@@ -1,8 +1,12 @@
 import {
   CaptureIdSchema,
+  ASSET_TABS,
   decodeAgentRunParam,
+  GAME_ENGINE_TABS,
+  gameDevTargetForMediaTab,
   GIT_LINK_VIEWS,
   isStartupTab,
+  type GameEngineTab,
   type GitLinkView,
   decodeResourceRefParam,
   type AgentRunHandoff,
@@ -23,7 +27,7 @@ export type DeepLink =
   | { kind: 'clone'; url: string }
   | { kind: 'reveal'; ref: ResourceRef | null }
   | { kind: 'run'; run: AgentRunHandoff | null }
-  | { kind: 'view'; view: ViewId; tab?: MediaTab | VanguardTab | StartupTab; page?: SettingsPageId }
+  | { kind: 'view'; view: ViewId; tab?: MediaTab | GameEngineTab | VanguardTab | StartupTab; page?: SettingsPageId }
   | { kind: 'capture'; id: string | null }
   /** Midnite Git's views (Phase 119 Theme F); an unknown view is `null`, which lands on the front door. */
   | { kind: 'git'; view: GitLinkView | null };
@@ -94,8 +98,18 @@ export function parseDeepLink(raw: string): DeepLink | null {
       if (!id || !(VIEW_IDS as readonly string[]).includes(id)) return null;
       const view = id as ViewId;
       const tab = parsed.searchParams.get('tab');
+      // Sprites, Models, Animations, Terrain, Maps and Games left Media for the GameDev rail group: an old
+      // `view=media&tab=sprite` link lands on the Assets or Game Engine view instead.
+      const moved = view === 'media' ? gameDevTargetForMediaTab(tab) : null;
+      if (moved) return { kind: 'view', view: moved.view, tab: moved.tab };
       if (view === 'media' && tab !== null && (MEDIA_TABS as readonly string[]).includes(tab)) {
         return { kind: 'view', view, tab: tab as MediaTab };
+      }
+      if (view === 'assets' && tab !== null && (ASSET_TABS as readonly string[]).includes(tab)) {
+        return { kind: 'view', view, tab: tab as MediaTab };
+      }
+      if (view === 'game-engine' && tab !== null && (GAME_ENGINE_TABS as readonly string[]).includes(tab)) {
+        return { kind: 'view', view, tab: tab as GameEngineTab };
       }
       if (view === 'vanguard' && tab !== null && (VANGUARD_TABS as readonly string[]).includes(tab)) {
         return { kind: 'view', view, tab: tab as VanguardTab };
