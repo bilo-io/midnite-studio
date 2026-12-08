@@ -5,6 +5,7 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { defineConfig } from 'vite';
 
 import { midniteCspPlugin } from './vite-csp-plugin';
+import { reactIconsPerGlyphPlugin } from './vite-react-icons-plugin';
 import { studioEntryPlugin } from './vite-studio-entry-plugin';
 import {
   undeclaredWriteGuardPlugin,
@@ -35,6 +36,8 @@ export default defineConfig({
     // Dev only: serves index.html's apps/studio entry by its /@fs/ URL.
     studioEntryPlugin(),
     react(),
+    // Build only: one module per imported glyph, not 33 MB of whole icon sets in Rollup's heap.
+    reactIconsPerGlyphPlugin(),
     ...(bundleStats
       ? [visualizer({ filename: 'dist/stats.html', gzipSize: true, brotliSize: true })]
       : []),
