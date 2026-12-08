@@ -8,6 +8,12 @@ Released sections are mirrored to the public release feed by the release flow.
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-08
+
+### Added
+- **Books** (Phase 129): accounts and a journal, bank CSV import with rules, financial reports with CSV export, and UK tax estimates.
+- Startup invoices post straight to the books.
+
 ## [0.0.6] - 2026-10-31
 
 ### Added

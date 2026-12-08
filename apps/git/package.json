@@ -1,6 +1,6 @@
 {
   "name": "@midnite/app-git",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "private": true,
   "description": "Midnite Git - the local forge host: mirrors, and later the forge, runners and local CI, as their own app.",
   "type": "module",

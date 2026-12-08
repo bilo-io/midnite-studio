@@ -8,6 +8,19 @@ Released sections are mirrored to the public release feed by the release flow.
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-08
+
+### Added
+- **Animations**: a library with Sketchfab search, a retargeted preview and import into a game.
+- **SFX**: local sound effects with Stable Audio Open Small.
+- More control over SF3D image-to-3D models, with auto-rig and auto-play.
+
+### Fixed
+- SF3D image-to-3D no longer crashes, and the Maps tab no longer flashes.
+
+### Removed
+- The game showreel projects.
+
 ## [0.0.6] - 2026-10-31
 
 ### Added
