@@ -63,10 +63,17 @@ describe('mirrorSection', () => {
     expect(next).toContain('## [0.1.0] - 2026-09-05\n\n### Added\n\n- Padded.\n');
   });
 
-  it('throws when the target has no "## [Unreleased]" heading to anchor on', () => {
-    expect(() => mirrorSection('# Changelog\n\nNo unreleased heading here.\n', '0.1.0', 'Body.', RELEASE_URL, '2026-09-05')).toThrow(
-      /Unreleased/,
-    );
+  it('adds an "## [Unreleased]" heading when the target has none, then inserts below it', () => {
+    const next = mirrorSection('# Changelog\n\nNo unreleased heading here.\n', '0.1.0', 'Body.', RELEASE_URL, '2026-09-05');
+    expect(next).toContain('No unreleased heading here.\n\n## [Unreleased]\n\n## [0.1.0] - 2026-09-05\n\nBody.\n');
+  });
+
+  it('puts the added heading above an existing release section, not below it', () => {
+    const target = '# Changelog\n\nIntro.\n\n## [0.0.9] - 2026-08-01\n\n- nine\n';
+    const next = mirrorSection(target, '0.1.0', 'Body.', RELEASE_URL, '2026-09-05');
+    expect(next.indexOf('Intro.')).toBeLessThan(next.indexOf('## [Unreleased]'));
+    expect(next.indexOf('## [Unreleased]')).toBeLessThan(next.indexOf('## [0.1.0]'));
+    expect(next.indexOf('## [0.1.0]')).toBeLessThan(next.indexOf('## [0.0.9]'));
   });
 
   it('a second, different version inserts above the first release, below Unreleased', () => {
@@ -128,6 +135,17 @@ describe('mirrorMissingSections', () => {
     const { markdown } = mirrorMissingSections(target, '# C\n\n## [0.0.1]\n\n- one\n', url, '2026-02-02', shared);
     expect(markdown).toContain('## [0.0.1] - 2026-02-02');
     expect(markdown.indexOf('Pre-release blurb.')).toBeLessThan(markdown.indexOf('## [0.0.1]'));
+  });
+
+  it('mirrors into a hand-written feed file with no [Unreleased] heading (the v0.0.7 launcher failure)', () => {
+    const handWritten =
+      '# Changelog — Midnite Apps\n\nThe launcher ships in lockstep with Midnite Studio; see [`../midnite-studio/CHANGELOG.md`](../midnite-studio/CHANGELOG.md).\n';
+    const { markdown, added } = mirrorMissingSections(handWritten, SOURCE, url, '2026-01-01', shared);
+    expect(added).toEqual(['0.0.7', '0.0.6']);
+    expect(markdown).toContain('The launcher ships in lockstep');
+    expect(markdown.indexOf('The launcher ships in lockstep')).toBeLessThan(markdown.indexOf('## [Unreleased]'));
+    expect(markdown.indexOf('## [Unreleased]')).toBeLessThan(markdown.indexOf('## [0.0.7]'));
+    expect(mirrorMissingSections(markdown, SOURCE, url, '2026-01-01', shared)).toEqual({ markdown, added: [] });
   });
 });
 
