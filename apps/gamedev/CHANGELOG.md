@@ -8,6 +8,15 @@ Released sections are mirrored to the public release feed by the release flow.
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-08
+
+### Added
+- **A full level editor** (Phases 132–145): 2D and 3D views, prefabs, a scatter brush, a shared asset library, terrain-aware editing, wangsets and animated tiles, floors and sections, sky, sun and fog, entity types and links, gameplay rules, a Problems panel, history with visual diff, pins, a minimap and a measure tool.
+- **Play from here** with hot reload, a game doctor, and level tools agents can use.
+
+### Changed
+- **Gamer is now GameDev**, with a GameDev rail group (Assets, Game Engine).
+
 ## [0.0.6] - 2026-10-31
 
 ### Added

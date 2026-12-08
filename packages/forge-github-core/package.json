@@ -1,6 +1,6 @@
 {
   "name": "@midnite/forge-github-core",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "private": true,
   "description": "Pure GitHub GraphQL pieces (Phase 146 Theme D): query documents, response parsers and mutation builders. React-free, electron-free and transport-agnostic; consumed by desktop's forge main half (over `gh`) and by the mobile app (over `fetch`).",
   "main": "./dist/index.js",

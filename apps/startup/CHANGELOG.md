@@ -8,5 +8,7 @@ Released sections are mirrored to the public release feed by the release flow.
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-08
+
 ### Added
 - **Midnite Startup** (Phase 130): a roadmap, costs and runway, and vendors and contracts.

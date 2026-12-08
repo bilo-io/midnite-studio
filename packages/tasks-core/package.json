@@ -1,6 +1,6 @@
 {
   "name": "@midnite/tasks-core",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "private": true,
   "description": "Pure Tasks derivations (Phase 146 Theme C): board grouping, graph layout, filter, sort, status stroke, field colours and issue order. React-free and electron-free; consumed from source by desktop's Tasks feature and by the mobile app.",
   "type": "module",
