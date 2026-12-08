@@ -2937,7 +2937,7 @@ export const useUiStore = create<UiState>()(
       },
       activityTimelineOpen: false,
       activityTimelineStyle: 'bars',
-      activityTimelineOrientation: 'vertical',
+      activityTimelineOrientation: 'horizontal',
       activityTimeframe: 'week',
       activityTimelineGridlines: false,
       activityTimelineBarLayout: 'diverging',

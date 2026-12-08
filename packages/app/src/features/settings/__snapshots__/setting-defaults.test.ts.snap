@@ -68,7 +68,7 @@ exports[`the live settings registry > pins each page's defaults 1`] = `
     "activityTimelineAreaLayout": "overlaid",
     "activityTimelineBarLayout": "diverging",
     "activityTimelineGridlines": false,
-    "activityTimelineOrientation": "vertical",
+    "activityTimelineOrientation": "horizontal",
     "activityTimelineStyle": "bars",
     "graphDensity": "comfortable",
     "graphProvenanceMark": "badge",
