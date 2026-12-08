@@ -46,6 +46,19 @@ function splitTrailingLinkRefs(markdown) {
 }
 
 /**
+ * A feed file written by hand (midnite-apps' original `midnite-launcher/CHANGELOG.md` was a
+ * two-line pointer) may have no `## [Unreleased]` heading to anchor on. Add one rather than
+ * fail the release: directly before the first `## ` heading, else after the preamble.
+ * Release v0.0.7's publish-suite job failed on exactly that file.
+ */
+function ensureUnreleased(body) {
+  if (UNRELEASED_HEADING.test(body)) return body;
+  const first = NEXT_HEADING.exec(body);
+  if (!first) return `${body.trimEnd()}\n\n## [Unreleased]\n`;
+  return `${body.slice(0, first.index).trimEnd()}\n\n## [Unreleased]\n\n${body.slice(first.index)}`;
+}
+
+/**
  * Insert `version`'s section into `targetMarkdown` (the mirror repo's own
  * CHANGELOG.md), directly **below the whole `## [Unreleased]` section**
  * (heading + its body) so a real blurb under Unreleased is left where it is
@@ -69,14 +82,11 @@ export function mirrorSection(targetMarkdown, version, sectionBody, releaseUrl, 
     return targetMarkdown;
   }
 
-  const { body, refs } = splitTrailingLinkRefs(targetMarkdown);
+  const split = splitTrailingLinkRefs(targetMarkdown);
+  const body = ensureUnreleased(split.body);
+  const refs = split.refs;
 
   const unreleased = UNRELEASED_HEADING.exec(body);
-  if (!unreleased) {
-    throw new Error(
-      'target changelog has no "## [Unreleased]" heading to insert the new section after',
-    );
-  }
 
   const afterHeading = unreleased.index + unreleased[0].length;
   const rest = body.slice(afterHeading);
@@ -127,10 +137,7 @@ export function mirrorMissingSections(targetMarkdown, sourceMarkdown, releaseUrl
   if (missing.length === 0) return { markdown: targetMarkdown, added: [] };
 
   const split = splitTrailingLinkRefs(targetMarkdown);
-  let body = split.body;
-  if (!UNRELEASED_HEADING.test(body)) {
-    throw new Error('target changelog has no "## [Unreleased]" heading to insert the new section after');
-  }
+  let body = ensureUnreleased(split.body);
   const added = [];
   const newRefs = [];
   for (const section of missing) {
