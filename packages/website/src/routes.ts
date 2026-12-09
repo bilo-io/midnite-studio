@@ -4,14 +4,20 @@
  * There is no router dependency here on purpose. Four static pages need a
  * comparison, not a route table, and the deployment shape does the rest: each
  * page is a real HTML file (`index.html`, `apps/index.html`,
- * `download/index.html`, `pricing/index.html`, `privacy/index.html`), so any static host serves a deep link directly and no
+ * `download/index.html`, `pricing/index.html`, `privacy/index.html`, one
+ * `agentic-workflows/<slug>/index.html` per workflow), so any static host serves a deep link directly and no
  * client-side history rewriting has to exist. What this module does is (a) tell
  * the already-loaded page which one it is, and (b) build hrefs that survive
  * whatever `base` prefix the deployed site carries — see the note on `base` in
  * `vite.config.ts`.
  */
 
-export type Route = 'landing' | 'apps' | 'download' | 'pricing' | 'privacy';
+import { workflowBySlug } from './workflows/data/agentic-workflows';
+
+export type Route = 'landing' | 'apps' | 'download' | 'pricing' | 'privacy' | 'workflow';
+
+/** Where the agentic-workflow pages live: `/agentic-workflows/<slug>/`, as on bilo.dev. */
+const WORKFLOWS_DIR = 'agentic-workflows';
 
 /**
  * `import.meta.env.BASE_URL` always ends in `/` (Vite normalises it), so this
@@ -39,8 +45,24 @@ export const routeFor = (pathname: string): Route => {
   if (rest === 'download') return 'download';
   if (rest === 'pricing') return 'pricing';
   if (rest === 'privacy') return 'privacy';
+  if (workflowSlugFor(pathname)) return 'workflow';
   return 'landing';
 };
+
+/**
+ * The slug of the ready workflow a path names (`/agentic-workflows/loop-engineering/`), or `null`.
+ * An unknown or pending slug is `null`, so its path falls back to the landing page like any other.
+ */
+export const workflowSlugFor = (pathname: string): string | null => {
+  const [dir, slug, ...more] = withoutBase(pathname).split('/');
+  if (dir !== WORKFLOWS_DIR || !slug || more.length) return null;
+  const workflow = workflowBySlug(slug.toLowerCase());
+  return workflow?.status === 'ready' ? workflow.slug : null;
+};
+
+/** A base-aware href for one workflow's page; `workflowHref('')` is the folder they share. */
+export const workflowHref = (slug: string): string =>
+  slug ? `${baseUrl()}${WORKFLOWS_DIR}/${slug}/` : `${baseUrl()}${WORKFLOWS_DIR}/`;
 
 /** A base-aware href for one of the pages. */
 export const hrefFor = (route: Route): string => {

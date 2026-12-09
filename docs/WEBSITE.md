@@ -258,7 +258,9 @@ Other details the file settles:
   prefix is only for the Pages target below.
 - **`/apps`, `/download` and `/pricing` need no rewrite.** Each page is emitted as a
   directory index (`dist/apps/index.html`, `dist/download/index.html`, `dist/pricing/index.html`), so
-  Vercel serves them as-is.
+  Vercel serves them as-is. So does each agentic-workflow page, `dist/agentic-workflows/<slug>/index.html`,
+  one per folder under `packages/website/agentic-workflows/` (the carousel and pages are copied from bilo.dev;
+  their videos and social cards load from bilo.dev's own hosts, never copied here).
 - **Vercel's Git integration does not deploy.** `git.deploymentEnabled: false`
   turns it off: it created a deployment for every push to every branch, each
   counting against Vercel's deployment rate limit *before* an `ignoreCommand`

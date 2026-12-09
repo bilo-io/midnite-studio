@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import react from '@vitejs/plugin-react';
@@ -31,7 +32,7 @@ import { WEBSITE_SITE_ORIGIN } from '../shared/src/install-command';
  *   set this to origin + prefix, or the pasted command 404s. See
  *   `src/site-origin.ts`.
  *
- * - **Four HTML entries, not one.** The site is served as a static tree with
+ * - **One HTML entry per page, not one for the site.** The site is served as a static tree with
  *   no rewrite rules — true of GitHub Pages, and true of any other static host
  *   — so a single-page app's `/apps`, `/download` or `/pricing` deep link would
  *   404. Each route is a real directory index (`apps/index.html`,
@@ -40,6 +41,18 @@ import { WEBSITE_SITE_ORIGIN } from '../shared/src/install-command';
  *   extension-stripping.
  */
 const base = process.env['WEBSITE_BASE'] ?? '/';
+
+/**
+ * One HTML entry per agentic-workflow page (`agentic-workflows/<slug>/index.html`), read from disk
+ * so a new page is a new folder, not an edit here. `src/workflows/workflow-pages.test.ts` holds the
+ * folders and the workflow data to the same set of slugs.
+ */
+const workflowDir = fileURLToPath(new URL('./agentic-workflows/', import.meta.url));
+const workflowInputs = Object.fromEntries(
+  readdirSync(workflowDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => [`workflow-${entry.name}`, `${workflowDir}${entry.name}/index.html`]),
+);
 
 /**
  * The GitHub issue form the early-access section prefills, or `null`.
@@ -128,6 +141,7 @@ export default defineConfig({
         download: fileURLToPath(new URL('./download/index.html', import.meta.url)),
         pricing: fileURLToPath(new URL('./pricing/index.html', import.meta.url)),
         privacy: fileURLToPath(new URL('./privacy/index.html', import.meta.url)),
+        ...workflowInputs,
       },
     },
   },
