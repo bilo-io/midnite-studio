@@ -18,6 +18,7 @@ import type {
   TestPackage,
   TestRunResult,
   ToolApprovalRequest,
+  WorkspaceDescriptor,
 } from '@midnite/studio-shared';
 
 /**
@@ -60,6 +61,8 @@ export type PopoutRole =
   | 'apps-youtube';
 
 export type MockFixtures = {
+  /** Initial workspaces returned by `workspaces.list()` (Phase 155 Theme B). */
+  workspaces?: WorkspaceDescriptor[];
   /** The Runs tab's merged list (Phase 94 Theme D) and each run's detail keyed `kind:id`. Absent: no runs. */
   runs?: RunListItem[];
   runDetails?: Record<string, RunDetail>;
@@ -1239,6 +1242,12 @@ export function buildMockBridge(data: MockFixtures) {
   const musicChanged = new Set<(event: never) => void>();
   const musicOpen = new Set<(event: never) => void>();
   const musicProgress = new Set<(event: never) => void>();
+  const workspaceChangedHandlers = new Set<(workspaces: WorkspaceDescriptor[]) => void>();
+  const mockWorkspaces: WorkspaceDescriptor[] = [...(data.workspaces ?? [])];
+  const emitWorkspacesChanged = () => {
+    const snapshot = mockWorkspaces.map((w) => ({ ...w, members: [...w.members] }));
+    workspaceChangedHandlers.forEach((h) => h(snapshot));
+  };
   (globalThis as { __mockMusicEmit?: unknown }).__mockMusicEmit = {
     changed: (event: unknown) => musicChanged.forEach((h) => h(event as never)),
     open: (event: unknown) => musicOpen.forEach((h) => h(event as never)),
@@ -1611,6 +1620,120 @@ export function buildMockBridge(data: MockFixtures) {
       // first caller to need anything but the default "user cancelled").
       pickDirectory: async () => data.pickDirectoryResult ?? null,
       revParse: async (req: { rev: string }) => ({ sha: data.revisions?.[req.rev] ?? null }),
+    },
+    workspaces: {
+      list: async () => ({
+        ok: true as const,
+        value: mockWorkspaces.map((w) => ({ ...w, members: [...w.members] })),
+      }),
+      create: async (req: { folderPath: string; name: string }) => {
+        const ws: WorkspaceDescriptor = {
+          id: `ws-${mockWorkspaces.length + 1}`,
+          name: req.name,
+          filePath: `${req.folderPath}/${req.name}.code-workspace`,
+          folderPath: req.folderPath,
+          members: [],
+          icon: null,
+          color: null,
+          error: null,
+        };
+        mockWorkspaces.push(ws);
+        emitWorkspacesChanged();
+        return { ok: true as const, value: ws };
+      },
+      open: async (req?: { filePath?: string }) => {
+        if (!req?.filePath) return { ok: true as const, value: null };
+        const existing = mockWorkspaces.find((w) => w.filePath === req.filePath);
+        if (existing) return { ok: true as const, value: existing };
+        const fileName = req.filePath.split('/').pop() ?? 'workspace.code-workspace';
+        const name = fileName.replace(/\.code-workspace$/, '');
+        const folderPath = req.filePath.slice(0, req.filePath.lastIndexOf('/')) || '/';
+        const ws: WorkspaceDescriptor = {
+          id: `ws-${mockWorkspaces.length + 1}`,
+          name,
+          filePath: req.filePath,
+          folderPath,
+          members: [],
+          icon: null,
+          color: null,
+          error: null,
+        };
+        mockWorkspaces.push(ws);
+        emitWorkspacesChanged();
+        return { ok: true as const, value: ws };
+      },
+      forget: async (req: { id: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx >= 0) mockWorkspaces.splice(idx, 1);
+        emitWorkspacesChanged();
+        return { ok: true as const, value: undefined };
+      },
+      delete: async (req: { id: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx >= 0) mockWorkspaces.splice(idx, 1);
+        emitWorkspacesChanged();
+        return { ok: true as const, value: undefined };
+      },
+      rename: async (req: { id: string; name: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx < 0) return { ok: false as const, kind: 'error' as const, message: 'Workspace not found.' };
+        const prev = mockWorkspaces[idx]!;
+        const next: WorkspaceDescriptor = {
+          ...prev,
+          name: req.name,
+          filePath: `${prev.folderPath}/${req.name}.code-workspace`,
+        };
+        mockWorkspaces[idx] = next;
+        emitWorkspacesChanged();
+        return { ok: true as const, value: next };
+      },
+      setMeta: async (req: { id: string; icon?: string | null; color?: string | null }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx < 0) return { ok: false as const, kind: 'error' as const, message: 'Workspace not found.' };
+        const prev = mockWorkspaces[idx]!;
+        const next: WorkspaceDescriptor = {
+          ...prev,
+          ...(req.icon !== undefined ? { icon: req.icon } : {}),
+          ...(req.color !== undefined ? { color: req.color } : {}),
+        };
+        mockWorkspaces[idx] = next;
+        emitWorkspacesChanged();
+        return { ok: true as const, value: next };
+      },
+      addRepo: async (req: { id: string; repoId: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx < 0) return { ok: false as const, kind: 'error' as const, message: 'Workspace not found.' };
+        const targetRepo = allRepos.find((r) => r.id === req.repoId);
+        if (!targetRepo) return { ok: false as const, kind: 'error' as const, message: 'Repository not found.' };
+        const prev = mockWorkspaces[idx]!;
+        if (prev.members.some((m) => m.repoId === req.repoId)) return { ok: true as const, value: prev };
+        const next: WorkspaceDescriptor = {
+          ...prev,
+          members: [...prev.members, { path: targetRepo.path, repoId: targetRepo.id, missing: false }],
+        };
+        mockWorkspaces[idx] = next;
+        emitWorkspacesChanged();
+        return { ok: true as const, value: next };
+      },
+      removeRepo: async (req: { id: string; repoId: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx < 0) return { ok: false as const, kind: 'error' as const, message: 'Workspace not found.' };
+        const prev = mockWorkspaces[idx]!;
+        const next: WorkspaceDescriptor = {
+          ...prev,
+          members: prev.members.filter((m) => m.repoId !== req.repoId),
+        };
+        mockWorkspaces[idx] = next;
+        emitWorkspacesChanged();
+        return { ok: true as const, value: next };
+      },
+      pickIcon: async () => ({ ok: true as const, value: null }),
+      onChanged: (handler: (workspaces: WorkspaceDescriptor[]) => void) => {
+        workspaceChangedHandlers.add(handler);
+        return () => {
+          workspaceChangedHandlers.delete(handler);
+        };
+      },
     },
     log: {
       start: async (req: { requestId: string }) => {

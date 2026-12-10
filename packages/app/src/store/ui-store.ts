@@ -1295,6 +1295,10 @@ export type UiState = {
   repoGroupMembership: Record<string, string>;
   /** Group ids that are collapsed (same closed-set inversion as repo folds). */
   collapsedRepoGroups: string[];
+  /** Workspace ids (and 'favourites') that are collapsed (Phase 155 Theme B). */
+  collapsedWorkspaces: string[];
+  /** User-dragged order of workspace ids in the repos panel (Phase 155 Theme B). */
+  workspaceOrder: string[];
   /** Repos marked as favourites, pinned to the top Favourites group in the sidebar. */
   favouriteRepoIds: string[];
   /** Which of the graph styles is drawn. A preference, so it persists. */
@@ -1514,6 +1518,8 @@ export type UiState = {
   assignRepoToGroup: (repoId: string, groupId: string) => void;
   removeRepoFromGroup: (repoId: string) => void;
   toggleRepoGroup: (groupId: string) => void;
+  toggleWorkspace: (workspaceId: string) => void;
+  setWorkspaceOrder: (ids: string[]) => void;
   toggleFavouriteRepo: (repoId: string) => void;
   setGraphTheme: (theme: GraphThemeId) => void;
   setRendererVariant: (variant: KnowledgeVariantId) => void;
@@ -2473,6 +2479,8 @@ export type PersistedUi = Pick<
   | 'repoGroups'
   | 'repoGroupMembership'
   | 'collapsedRepoGroups'
+  | 'collapsedWorkspaces'
+  | 'workspaceOrder'
   | 'favouriteRepoIds'
   | 'updatesAutoCheck'
   | 'updateChannel'
@@ -3213,6 +3221,8 @@ export const useUiStore = create<UiState>()(
       repoGroups: [],
       repoGroupMembership: {},
       collapsedRepoGroups: [],
+      collapsedWorkspaces: [],
+      workspaceOrder: [],
       favouriteRepoIds: [],
       graphTheme: DEFAULT_GRAPH_THEME,
       rendererVariant: DEFAULT_KNOWLEDGE_VARIANT,
@@ -3480,6 +3490,13 @@ export const useUiStore = create<UiState>()(
             ? state.collapsedRepoGroups.filter((id) => id !== groupId)
             : [...state.collapsedRepoGroups, groupId],
         })),
+      toggleWorkspace: (workspaceId) =>
+        set((state) => ({
+          collapsedWorkspaces: state.collapsedWorkspaces.includes(workspaceId)
+            ? state.collapsedWorkspaces.filter((id) => id !== workspaceId)
+            : [...state.collapsedWorkspaces, workspaceId],
+        })),
+      setWorkspaceOrder: (workspaceOrder) => set({ workspaceOrder }),
       toggleFavouriteRepo: (repoId) =>
         set((state) => ({
           favouriteRepoIds: state.favouriteRepoIds.includes(repoId)
@@ -3749,6 +3766,8 @@ export const useUiStore = create<UiState>()(
         repoGroups: state.repoGroups,
         repoGroupMembership: state.repoGroupMembership,
         collapsedRepoGroups: state.collapsedRepoGroups,
+        collapsedWorkspaces: state.collapsedWorkspaces,
+        workspaceOrder: state.workspaceOrder,
         favouriteRepoIds: state.favouriteRepoIds,
         updatesAutoCheck: state.updatesAutoCheck,
         updateChannel: state.updateChannel,

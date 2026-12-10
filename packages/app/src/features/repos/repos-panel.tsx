@@ -14,6 +14,16 @@ import type {
 } from '@midnite/studio-shared';
 import { forgeProjectUrl, isSupportedForgeKind, pickForgeRemote } from '@midnite/studio-shared';
 import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
   LuArrowRightLeft,
   LuChevronRight,
   LuChevronsDownUp,
@@ -24,6 +34,7 @@ import {
   LuFolderGit2,
   LuFolderInput,
   LuFolderMinus,
+  LuFolderPlus,
   LuFolderX,
   LuGitBranch,
   LuGripVertical,
@@ -94,11 +105,21 @@ import {
 } from './view-sections';
 import { RepoLifecycleMenu } from './repo-lifecycle-actions';
 import {
-  NewGroupButton,
+  MissingWorkspaceMemberRow,
   RepoFavouritesSection,
-  RepoGroupItem,
-  SortableGroupList,
-} from './repo-groups';
+  WorkspaceItem,
+  WorkspaceMenuButton,
+  workspaceSortableId,
+} from './workspaces-section';
+import {
+  addRepoToWorkspace,
+  createWorkspace,
+  gitOpErrorMessage,
+  orderWorkspaces,
+  removeRepoFromWorkspace,
+  useWorkspacesSync,
+  useWorkspacesStore,
+} from './workspaces-store';
 import { primaryTarget, useRepoActions } from './use-repo-actions';
 
 /**
@@ -173,16 +194,20 @@ function useRepoFolds() {
   );
 }
 
+type WorkspaceRenderEntry =
+  | { kind: 'repo'; repo: RepoDescriptor }
+  | { kind: 'missing'; member: { path: string; repoId: string | null; missing: boolean } };
+
 /**
- * How repos are distributed across user groups.
+ * How repos are distributed across `.code-workspace` workspaces.
  *
- * Returns the groups in their stored order, each paired with the repos that
- * belong to it; and the flat list of repos that belong to no group.
- * Both lists respect the current filter query — only matched repos appear.
+ * Returns workspaces in their persisted order, each paired with its resolved
+ * repos and missing members; and the flat list of repos that belong to no
+ * workspace. A repo may belong to several workspaces and is listed under each.
  */
-function useGroupedRepos(repos: readonly RepoDescriptor[], query: string) {
-  const repoGroups = useUiStore((s) => s.repoGroups);
-  const repoGroupMembership = useUiStore((s) => s.repoGroupMembership);
+function useWorkspaceRepos(repos: readonly RepoDescriptor[], query: string) {
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
+  const workspaceOrder = useUiStore((s) => s.workspaceOrder);
   const favouriteRepoIds = useUiStore((s) => s.favouriteRepoIds);
 
   const matched = useMemo(
@@ -191,16 +216,40 @@ function useGroupedRepos(repos: readonly RepoDescriptor[], query: string) {
   );
 
   const grouped = useMemo(() => {
+    const orderedWorkspaces = orderWorkspaces(workspaces, workspaceOrder);
     const favouriteIdSet = new Set(favouriteRepoIds);
     const favourites = matched.filter((repo) => favouriteIdSet.has(repo.id));
-    const memberSet = new Set(Object.keys(repoGroupMembership));
-    const ungrouped = matched.filter((repo) => !memberSet.has(repo.id));
-    const groups = repoGroups.map((group) => ({
-      group,
-      repos: matched.filter((repo) => repoGroupMembership[repo.id] === group.id),
-    }));
-    return { favourites, ungrouped, groups };
-  }, [matched, repoGroups, repoGroupMembership, favouriteRepoIds]);
+    const matchedById = new Map(matched.map((r) => [r.id, r]));
+
+    const assignedRepoIds = new Set<string>();
+    for (const ws of orderedWorkspaces) {
+      for (const m of ws.members) {
+        if (m.repoId) assignedRepoIds.add(m.repoId);
+      }
+    }
+
+    const ungrouped = matched.filter((repo) => !assignedRepoIds.has(repo.id));
+    const trimmedQuery = query.trim().toLowerCase();
+
+    const workspaceSections = orderedWorkspaces.map((workspace) => {
+      const entries: WorkspaceRenderEntry[] = [];
+      const memberRepos: RepoDescriptor[] = [];
+      for (const member of workspace.members) {
+        if (member.repoId && matchedById.has(member.repoId)) {
+          const repo = matchedById.get(member.repoId)!;
+          entries.push({ kind: 'repo', repo });
+          memberRepos.push(repo);
+        } else if (member.missing || member.repoId === null) {
+          if (!trimmedQuery || member.path.toLowerCase().includes(trimmedQuery)) {
+            entries.push({ kind: 'missing', member });
+          }
+        }
+      }
+      return { workspace, entries, repos: memberRepos };
+    });
+
+    return { favourites, ungrouped, workspaceSections };
+  }, [matched, workspaces, workspaceOrder, favouriteRepoIds, query]);
 
   return { matched, ...grouped };
 }
@@ -233,9 +282,10 @@ export function ReposPanel() {
   // merge into (`DetachedWindowFrame`) — otherwise this falls back to the
   // header row below, same as a plain, un-merged popout always has.
   const portalTarget = usePopoutHeaderActions();
+  useWorkspacesSync();
   const { data: repos = [], isLoading } = useRepos();
   const reorderRepos = useReorderRepos();
-  const reorderRepoGroups = useUiStore((s) => s.reorderRepoGroups);
+  const setWorkspaceOrder = useUiStore((s) => s.setWorkspaceOrder);
   const selectedRepoId = useUiStore((s) => s.selectedRepoId);
   const showAllRepos = useUiStore((s) => s.showAllRepos);
   const toggleShowAllRepos = useUiStore((s) => s.toggleShowAllRepos);
@@ -244,6 +294,7 @@ export function ReposPanel() {
   const [query, setQuery] = useState('');
   const sections = useViewSections();
   const folds = useRepoFolds();
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   /*
     Phase 90 Theme C: a repo whose remote doesn't belong to the active
     account is hidden here, not closed — `repo-registry.ts`'s own list
@@ -259,8 +310,14 @@ export function ReposPanel() {
     const active = scopedRepos.filter((repo) => repo.id === selectedRepoId);
     return active.length > 0 ? active : scopedRepos;
   }, [scopedRepos, showAllRepos, selectedRepoId]);
-  const { matched, favourites, ungrouped, groups } = useGroupedRepos(visibleRepos, query);
-  const singleRepo = matched.length === 1 ? matched[0] : undefined;
+  const { matched, favourites, ungrouped, workspaceSections } = useWorkspaceRepos(
+    visibleRepos,
+    query,
+  );
+  const singleRepo =
+    workspaceSections.length === 0 && favourites.length === 0 && matched.length === 1
+      ? matched[0]
+      : undefined;
   const client = useQueryClient();
   /*
     Theme K.2: `ReposPanel` fully unmounts whenever the sidebar closes
@@ -309,6 +366,68 @@ export function ReposPanel() {
         return next;
       });
     }
+  };
+
+  const parseRepoSortableId = (id: string): string | null => {
+    if (id.startsWith('flat:')) return id.slice('flat:'.length);
+    if (id.startsWith('fav:')) return id.slice('fav:'.length);
+    if (id.startsWith('ws-repo:')) {
+      const sep = id.indexOf('::');
+      return sep >= 0 ? id.slice(sep + 2) : null;
+    }
+    return null;
+  };
+
+  const parseWorkspaceDndId = (id: string): string | null => {
+    if (id.startsWith('ws:')) return id.slice('ws:'.length);
+    if (id.startsWith('ws-drop:')) return id.slice('ws-drop:'.length);
+    return null;
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over) return;
+    const activeId = String(active.id);
+    const overId = String(over.id);
+    if (activeId === overId) return;
+
+    if (activeId.startsWith('ws:')) {
+      const fromId = activeId.slice('ws:'.length);
+      const toId = parseWorkspaceDndId(overId);
+      if (!toId || fromId === toId) return;
+      const ids = workspaceSections.map((s) => s.workspace.id);
+      const from = ids.indexOf(fromId);
+      const to = ids.indexOf(toId);
+      if (from === -1 || to === -1) return;
+      const next = [...ids];
+      const [moved] = next.splice(from, 1);
+      if (moved !== undefined) next.splice(to, 0, moved);
+      setWorkspaceOrder(next);
+      return;
+    }
+
+    const repoId = parseRepoSortableId(activeId);
+    if (!repoId) return;
+
+    const targetWorkspaceId = parseWorkspaceDndId(overId);
+    if (targetWorkspaceId) {
+      void addRepoToWorkspace(targetWorkspaceId, repoId).then((res) => {
+        const msg = gitOpErrorMessage(res);
+        if (msg) setError(msg);
+      });
+      return;
+    }
+
+    const overRepoId = parseRepoSortableId(overId);
+    if (!overRepoId || repoId === overRepoId) return;
+    const ids = repos.map((r) => r.id);
+    const from = ids.indexOf(repoId);
+    const to = ids.indexOf(overRepoId);
+    if (from === -1 || to === -1) return;
+    const next = [...ids];
+    const [moved] = next.splice(from, 1);
+    if (moved !== undefined) next.splice(to, 0, moved);
+    reorderRepos(next);
   };
 
   /*
@@ -411,7 +530,7 @@ export function ReposPanel() {
         */
         className={sections.filtered ? 'text-primary' : ''}
       />
-      <NewGroupButton />
+      <WorkspaceMenuButton onError={(message) => setError(message || null)} />
       <IconButton
         icon={LuPlus}
         label="Add a repository…"
@@ -525,12 +644,12 @@ export function ReposPanel() {
       <div className="hide-scrollbar min-h-0 flex-1 overflow-y-auto pb-2">
         {isLoading ? (
           <p className="px-3 py-2 text-xs text-muted-foreground">Loading…</p>
-        ) : repos.length === 0 ? (
+        ) : repos.length === 0 && workspaceSections.length === 0 ? (
           <p className="px-3 py-2 text-xs leading-relaxed text-muted-foreground">
             No repositories yet. <span className="text-foreground">Open</span> one to get started —
             a linked worktree works too, and nests under the repository that owns it.
           </p>
-        ) : matched.length === 0 ? (
+        ) : matched.length === 0 && workspaceSections.length === 0 ? (
           <p className="px-3 py-2 text-xs leading-relaxed text-muted-foreground">
             No repository matches <span className="text-foreground">{query.trim()}</span>. The
             filter reads names and paths.
@@ -550,7 +669,12 @@ export function ReposPanel() {
             />
           </SortableList>
         ) : (
-          <>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+            onDragEnd={handleDragEnd}
+          >
             {/*
               Favourites section — only appears when there is at least one favourite repo.
               Rendered at the top as a collapsible group accordion with star icon.
@@ -569,10 +693,14 @@ export function ReposPanel() {
                 onFetchAll={() => fetchGroupRepos('favourites', favourites)}
                 isFetching={fetchingGroupIds.has('favourites')}
               >
-                <SortableList ids={repos.map((repo) => repo.id)} onReorder={reorderRepos}>
+                <SortableContext
+                  items={favourites.map((repo) => `fav:${repo.id}`)}
+                  strategy={verticalListSortingStrategy}
+                >
                   {favourites.map((repo, index) => (
                     <RepoItem
                       key={`fav-${repo.id}`}
+                      sortableId={`fav:${repo.id}`}
                       repo={repo}
                       first={index === 0}
                       cascading={cascade.active}
@@ -583,25 +711,19 @@ export function ReposPanel() {
                       onError={(message) => setError(message || null)}
                     />
                   ))}
-                </SortableList>
+                </SortableContext>
               </RepoFavouritesSection>
             ) : null}
 
-            {/*
-              Ungrouped repos — same SortableList behaviour as before.
-
-              `ids` is the FULL registry even while the filter is narrowing what
-              renders, and that is load-bearing rather than lazy: `onReorder`
-              takes the whole new order and `reorderByIds` keeps only the ids it
-              is handed, so handing it the filtered list would drop every hidden
-              repository out of the registry's order. With the complete list here,
-              a drag between two visible rows moves the dragged repo to the other
-              one's real index and leaves the hidden ones exactly where they were.
-            */}
-            <SortableList ids={repos.map((repo) => repo.id)} onReorder={reorderRepos}>
+            {/* Flat list — repos not belonging to any workspace. */}
+            <SortableContext
+              items={ungrouped.map((repo) => `flat:${repo.id}`)}
+              strategy={verticalListSortingStrategy}
+            >
               {ungrouped.map((repo, index) => (
                 <RepoItem
                   key={repo.id}
+                  sortableId={`flat:${repo.id}`}
                   repo={repo}
                   first={index === 0}
                   cascading={cascade.active}
@@ -609,57 +731,71 @@ export function ReposPanel() {
                   sections={sections}
                   expanded={!folds.collapsed(repo.id)}
                   onToggleExpanded={() => folds.toggle(repo.id)}
-                  // '' clears a stale message on the next successful op, so an
-                  // error from two operations ago cannot sit there looking current.
                   onError={(message) => setError(message || null)}
                 />
               ))}
-            </SortableList>
+            </SortableContext>
 
-            {/* Grouped repos — one collapsible section per group */}
-            {groups.length > 0 ? (
-              <SortableGroupList groups={groups.map((g) => g.group)} onReorder={reorderRepoGroups}>
-                {groups.map(({ group, repos: groupRepos }) => {
-                  const groupAllCollapsed =
-                    groupRepos.length > 0 && groupRepos.every((repo) => folds.collapsed(repo.id));
-                  const isFetchingGroup = fetchingGroupIds.has(group.id);
+            {/* Workspaces — one collapsible section per .code-workspace */}
+            {workspaceSections.length > 0 ? (
+              <SortableContext
+                items={workspaceSections.map((s) => workspaceSortableId(s.workspace.id))}
+                strategy={verticalListSortingStrategy}
+              >
+                {workspaceSections.map(({ workspace, entries, repos: memberRepos }) => {
+                  const wsAllCollapsed =
+                    memberRepos.length > 0 && memberRepos.every((repo) => folds.collapsed(repo.id));
+                  const isFetchingWs = fetchingGroupIds.has(workspace.id);
 
                   return (
-                    <RepoGroupItem
-                      key={group.id}
-                      group={group}
-                      repos={groupRepos}
-                      allCollapsed={groupAllCollapsed}
+                    <WorkspaceItem
+                      key={workspace.id}
+                      workspace={workspace}
+                      repos={repos}
+                      memberCount={entries.length}
+                      allCollapsed={wsAllCollapsed}
                       onToggleCollapseAll={() =>
                         folds.setAll(
-                          groupRepos.map((repo) => repo.id),
-                          !groupAllCollapsed,
+                          memberRepos.map((repo) => repo.id),
+                          !wsAllCollapsed,
                         )
                       }
-                      onFetchAll={() => fetchGroupRepos(group.id, groupRepos)}
-                      isFetching={isFetchingGroup}
+                      onFetchAll={() => fetchGroupRepos(workspace.id, memberRepos)}
+                      isFetching={isFetchingWs}
+                      onError={(message) => setError(message || null)}
                     >
-                      <SortableList ids={repos.map((repo) => repo.id)} onReorder={reorderRepos}>
-                        {groupRepos.map((repo, index) => (
-                          <RepoItem
-                            key={repo.id}
-                            repo={repo}
-                            first={index === 0}
-                            cascading={cascade.active}
-                            cascadeStyle={cascade.styleFor(index)}
-                            sections={sections}
-                            expanded={!folds.collapsed(repo.id)}
-                            onToggleExpanded={() => folds.toggle(repo.id)}
-                            onError={(message) => setError(message || null)}
-                          />
-                        ))}
-                      </SortableList>
-                    </RepoGroupItem>
+                      <SortableContext
+                        items={memberRepos.map((repo) => `ws-repo:${workspace.id}::${repo.id}`)}
+                        strategy={verticalListSortingStrategy}
+                      >
+                        {entries.map((entry, index) =>
+                          entry.kind === 'repo' ? (
+                            <RepoItem
+                              key={`ws-${workspace.id}-${entry.repo.id}`}
+                              sortableId={`ws-repo:${workspace.id}::${entry.repo.id}`}
+                              repo={entry.repo}
+                              first={index === 0}
+                              cascading={cascade.active}
+                              cascadeStyle={cascade.styleFor(index)}
+                              sections={sections}
+                              expanded={!folds.collapsed(entry.repo.id)}
+                              onToggleExpanded={() => folds.toggle(entry.repo.id)}
+                              onError={(message) => setError(message || null)}
+                            />
+                          ) : (
+                            <MissingWorkspaceMemberRow
+                              key={`ws-${workspace.id}-missing-${entry.member.path}`}
+                              member={entry.member}
+                            />
+                          ),
+                        )}
+                      </SortableContext>
+                    </WorkspaceItem>
                   );
                 })}
-              </SortableGroupList>
+              </SortableContext>
             ) : null}
-          </>
+          </DndContext>
         )}
       </div>
       {addRepoOpen ? <AddRepoModal onClose={() => setAddRepoOpen(false)} /> : null}
@@ -669,6 +805,7 @@ export function ReposPanel() {
 
 function RepoItem({
   repo,
+  sortableId,
   first,
   cascading,
   cascadeStyle,
@@ -678,6 +815,7 @@ function RepoItem({
   onError,
 }: {
   repo: RepoDescriptor;
+  sortableId?: string;
   first: boolean;
   /** Theme K.2: whether `ReposPanel`'s shared cascade is currently playing. */
   cascading: boolean;
@@ -692,14 +830,12 @@ function RepoItem({
   const dialogs = useDialogs();
   const selectedRepoId = useUiStore((s) => s.selectedRepoId);
   const selectRepo = useUiStore((s) => s.selectRepo);
-  const drag = useSortableRow(repo.id);
-  const repoGroups = useUiStore((s) => s.repoGroups);
-  const repoGroupMembership = useUiStore((s) => s.repoGroupMembership);
-  const assignRepoToGroup = useUiStore((s) => s.assignRepoToGroup);
-  const removeRepoFromGroup = useUiStore((s) => s.removeRepoFromGroup);
+  const drag = useSortableRow(sortableId ?? repo.id);
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
   const isFavourite = useUiStore((s) => s.favouriteRepoIds.includes(repo.id));
   const toggleFavouriteRepo = useUiStore((s) => s.toggleFavouriteRepo);
-  const currentGroupId = repoGroupMembership[repo.id];
+  const memberOf = workspaces.filter((ws) => ws.members.some((m) => m.repoId === repo.id));
+  const notMemberOf = workspaces.filter((ws) => !ws.members.some((m) => m.repoId === repo.id));
 
   /**
    * Refs are fetched per repo, but only while it is expanded.
@@ -760,37 +896,75 @@ function RepoItem({
 
   const openRepoMenu = (at: { clientX: number; clientY: number }) => {
     const gitItems = repoMenu(refs, loaded);
-    const groupItems: MenuItem[] = [
-      ...(repoGroups.length > 0
-        ? repoGroups
-            .filter((g) => g.id !== currentGroupId)
-            .map((g) => ({
-              label: `Move to "${g.name}"`,
-              icon: LuFolderInput,
-              onSelect: () => assignRepoToGroup(repo.id, g.id),
-            }))
-        : []),
-      ...(currentGroupId !== undefined
-        ? [
-            {
-              label: 'Remove from group',
-              icon: LuFolderMinus,
-              onSelect: () => removeRepoFromGroup(repo.id),
-            },
-          ]
-        : []),
+    const promptNewWorkspace = () => {
+      void bridge()?.repos.pickDirectory().then((folderPath) => {
+        if (!folderPath) return;
+        const trimmed = folderPath.replaceAll('\\', '/').replace(/\/+$/, '');
+        const idx = trimmed.lastIndexOf('/');
+        const defaultName = idx >= 0 ? trimmed.slice(idx + 1) || trimmed : trimmed;
+        dialogs.prompt({
+          title: 'New workspace',
+          label: 'Workspace name',
+          initialValue: defaultName,
+          confirmLabel: 'Create',
+          onConfirm: (name) => {
+            void createWorkspace(folderPath, name).then((res) => {
+              const msg = gitOpErrorMessage(res);
+              if (msg) {
+                onError(msg);
+                return;
+              }
+              if (!res.ok) return;
+              void addRepoToWorkspace(res.value.id, repo.id).then((addRes) => {
+                const addMsg = gitOpErrorMessage(addRes);
+                if (addMsg) onError(addMsg);
+              });
+            });
+          },
+        });
+      });
+    };
+
+    const workspaceItems: MenuItem[] = [
+      {
+        label: 'Add to workspace',
+        icon: LuFolderInput,
+        submenu: [
+          { label: '+ New workspace…', icon: LuFolderPlus, onSelect: promptNewWorkspace },
+          ...(notMemberOf.length > 0
+            ? [
+                { type: 'separator' as const },
+                ...notMemberOf.map((ws) => ({
+                  label: ws.name,
+                  icon: LuLayers,
+                  onSelect: () => {
+                    void addRepoToWorkspace(ws.id, repo.id).then((res) => {
+                      const msg = gitOpErrorMessage(res);
+                      if (msg) onError(msg);
+                    });
+                  },
+                })),
+              ]
+            : []),
+        ],
+      },
+      ...memberOf.map((ws) => ({
+        label: `Remove from ${ws.name}`,
+        icon: LuFolderMinus,
+        onSelect: () => {
+          void removeRepoFromWorkspace(ws.id, repo.id).then((res) => {
+            const msg = gitOpErrorMessage(res);
+            if (msg) onError(msg);
+          });
+        },
+      })),
     ];
     const favouriteItem: MenuItem = {
       label: isFavourite ? 'Remove from Favourites' : 'Add to Favourites',
       icon: LuStar,
       onSelect: () => toggleFavouriteRepo(repo.id),
     };
-    dialogs.openMenu(at, [
-      ...gitItems,
-      ...(groupItems.length > 0
-        ? [{ type: 'separator' as const }, ...groupItems, favouriteItem]
-        : [{ type: 'separator' as const }, favouriteItem]),
-    ]);
+    dialogs.openMenu(at, [...gitItems, { type: 'separator' as const }, ...workspaceItems, favouriteItem]);
   };
 
   /*

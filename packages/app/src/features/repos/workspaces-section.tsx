@@ -1,23 +1,20 @@
-import { type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
-import {
-  DndContext,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { useDroppable } from '@dnd-kit/core';
 import {
   LuChevronRight,
   LuChevronsDownUp,
   LuChevronsUpDown,
   LuCloudDownload,
-  LuFolderPlus,
-  LuGripVertical,
   LuEllipsisVertical,
+  LuFolderMinus,
+  LuFolderOpen,
+  LuFolderPlus,
+  LuFolderX,
+  LuGripVertical,
+  LuImage,
+  LuImageOff,
+  LuLayers,
   LuPalette,
   LuPencil,
   LuStar,
@@ -25,15 +22,29 @@ import {
 } from 'react-icons/lu';
 
 import { Collapse } from '@bilo-io/ui';
-import type { RepoDescriptor } from '@midnite/studio-shared';
+import type { RepoDescriptor, WorkspaceDescriptor, WorkspaceMember } from '@midnite/studio-shared';
 
 import { useDialogs } from '../../components/dialog-host';
 import { IconButton } from '../../components/icon-button';
 import { useSortableRow } from '../../components/sortable-list';
-import type { RepoGroup } from '../../store/ui-store';
+import { Tooltip } from '../../components/tooltip';
+import { bridge } from '../../services/bridge';
 import { useUiStore } from '../../store/ui-store';
+import {
+  type AnyGitOpResult,
+  createWorkspace,
+  deleteWorkspace,
+  forgetWorkspace,
+  gitOpErrorMessage,
+  openWorkspace,
+  pickWorkspaceIcon,
+  renameWorkspace,
+  resolveWorkspaceFileInRepo,
+  resolveWorkspaceIconUrl,
+  setWorkspaceMeta,
+} from './workspaces-store';
 
-export type RepoGroupColorDef = {
+export type WorkspaceColorDef = {
   id: string;
   label: string;
   swatch: string;
@@ -41,7 +52,9 @@ export type RepoGroupColorDef = {
   pillClass: string;
 };
 
-export const REPO_GROUP_COLORS: readonly RepoGroupColorDef[] = [
+export type RepoGroupColorDef = WorkspaceColorDef;
+
+export const WORKSPACE_COLORS: readonly WorkspaceColorDef[] = [
   {
     id: 'red',
     label: 'Red',
@@ -101,6 +114,14 @@ export const REPO_GROUP_COLORS: readonly RepoGroupColorDef[] = [
   },
 ];
 
+export const REPO_GROUP_COLORS = WORKSPACE_COLORS;
+
+function basenameOf(path: string): string {
+  const trimmed = path.replaceAll('\\', '/').replace(/\/+$/, '');
+  const idx = trimmed.lastIndexOf('/');
+  return idx >= 0 ? trimmed.slice(idx + 1) || trimmed : trimmed;
+}
+
 function ColorGlyph({ style }: { style?: CSSProperties }) {
   return (
     <span
@@ -120,10 +141,19 @@ function NoneGlyph() {
   );
 }
 
-// ── Group accordion header ────────────────────────────────────────────────────
+export function workspaceSortableId(id: string): string {
+  return `ws:${id}`;
+}
 
-export function RepoGroupHeader({
-  group,
+export function workspaceDropId(id: string): string {
+  return `ws-drop:${id}`;
+}
+
+// ── Workspace accordion header ────────────────────────────────────────────────
+
+export function WorkspaceHeader({
+  workspace,
+  repos = [],
   repoCount,
   open,
   onToggle,
@@ -131,8 +161,10 @@ export function RepoGroupHeader({
   allCollapsed,
   onFetchAll,
   isFetching,
+  onError,
 }: {
-  group: RepoGroup;
+  workspace: WorkspaceDescriptor;
+  repos?: readonly RepoDescriptor[];
   repoCount: number;
   open: boolean;
   onToggle: () => void;
@@ -140,52 +172,121 @@ export function RepoGroupHeader({
   allCollapsed?: boolean;
   onFetchAll?: () => void;
   isFetching?: boolean;
+  onError?: (message: string) => void;
 }) {
-  const drag = useSortableRow(group.id);
-  const renameGroup = useUiStore((s) => s.renameRepoGroup);
-  const setRepoGroupColor = useUiStore((s) => s.setRepoGroupColor);
-  const deleteGroup = useUiStore((s) => s.deleteRepoGroup);
+  const drag = useSortableRow(workspaceSortableId(workspace.id));
+  const drop = useDroppable({
+    id: workspaceDropId(workspace.id),
+    data: { type: 'workspace-drop', workspaceId: workspace.id },
+  });
   const dialogs = useDialogs();
 
-  const colorDef = REPO_GROUP_COLORS.find((c) => c.id === group.color);
+  const iconUrl = resolveWorkspaceIconUrl(workspace, repos);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [iconUrl]);
+
+  const colorDef = WORKSPACE_COLORS.find((c) => c.id === workspace.color);
+  const fileInRepo = resolveWorkspaceFileInRepo(workspace, repos);
+
+  const reportError = (res: AnyGitOpResult) => {
+    const msg = gitOpErrorMessage(res);
+    if (msg) onError?.(msg);
+  };
 
   const openMenu = (at: { clientX: number; clientY: number }) => {
     dialogs.openMenu(at, [
       {
-        label: 'Rename group…',
+        label: 'Rename…',
         icon: LuPencil,
         onSelect: () => {
           dialogs.prompt({
-            title: 'Rename group',
-            label: 'Group name',
-            initialValue: group.name,
+            title: 'Rename workspace',
+            label: 'Workspace name',
+            initialValue: workspace.name,
             confirmLabel: 'Rename',
-            onConfirm: (name) => renameGroup(group.id, name),
+            onConfirm: (name) => {
+              void renameWorkspace(workspace.id, name).then(reportError);
+            },
           });
         },
       },
       {
-        label: 'Group Color',
+        label: 'Colour',
         icon: LuPalette,
         submenu: [
           {
             label: 'None',
             icon: NoneGlyph,
-            onSelect: () => setRepoGroupColor(group.id, undefined),
+            onSelect: () => {
+              void setWorkspaceMeta(workspace.id, { color: null }).then(reportError);
+            },
           },
-          ...REPO_GROUP_COLORS.map((c) => ({
+          ...WORKSPACE_COLORS.map((c) => ({
             label: c.label,
             icon: ColorGlyph,
             iconStyle: { color: c.swatch },
-            onSelect: () => setRepoGroupColor(group.id, c.id),
+            onSelect: () => {
+              void setWorkspaceMeta(workspace.id, { color: c.id }).then(reportError);
+            },
           })),
         ],
       },
       {
-        label: 'Delete group',
+        label: 'Set icon…',
+        icon: LuImage,
+        onSelect: () => {
+          void pickWorkspaceIcon(workspace.id).then(reportError);
+        },
+      },
+      {
+        label: 'Clear icon',
+        icon: LuImageOff,
+        disabled: !workspace.icon,
+        onSelect: () => {
+          void setWorkspaceMeta(workspace.id, { icon: null }).then(reportError);
+        },
+      },
+      { type: 'separator' },
+      {
+        label: 'Reveal file in Finder',
+        icon: LuFolderOpen,
+        disabled: !fileInRepo,
+        ...(!fileInRepo ? { disabledReason: 'Workspace file is outside open repositories' } : {}),
+        onSelect: () => {
+          if (!fileInRepo) return;
+          void bridge()?.shell.showItemInFolder({
+            scope: 'repo',
+            repoId: fileInRepo.repoId,
+            relPath: fileInRepo.relPath,
+          });
+        },
+      },
+      {
+        label: 'Remove from Studio',
+        icon: LuFolderMinus,
+        onSelect: () => {
+          void forgetWorkspace(workspace.id).then(reportError);
+        },
+      },
+      {
+        label: 'Delete workspace file…',
         icon: LuTrash2,
         danger: true,
-        onSelect: () => deleteGroup(group.id),
+        onSelect: () => {
+          dialogs.confirm({
+            title: 'Delete workspace file',
+            body: `Move "${workspace.filePath}" to the Trash? The repositories themselves are untouched.`,
+            confirmLabel: 'Move to Trash',
+            danger: true,
+            blastRadius: null,
+            onConfirm: () => {
+              void deleteWorkspace(workspace.id).then(reportError);
+            },
+          });
+        },
       },
     ]);
   };
@@ -200,17 +301,26 @@ export function RepoGroupHeader({
 
   return (
     <div
-      ref={drag.setNodeRef}
+      ref={(node) => {
+        drag.setNodeRef(node);
+        drop.setNodeRef(node);
+      }}
       style={{ ...drag.style, ...bgStyle }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        openMenu(event);
+      }}
       className={`group flex h-7 items-center gap-1 border-t border-border/60 ${
         colorDef ? 'transition-colors hover:bg-[var(--group-bg-hover)]' : 'bg-background'
-      } px-1 pr-2 ${drag.isDragging ? 'opacity-80' : ''}`}
+      } ${drop.isOver ? 'ring-1 ring-primary bg-primary/10' : ''} px-1 pr-2 ${
+        drag.isDragging ? 'opacity-80' : ''
+      }`}
     >
       {/* Drag handle */}
       <span
         {...drag.attributes}
         {...drag.listeners}
-        aria-label={`Reorder group ${group.name}`}
+        aria-label={`Reorder workspace ${workspace.name}`}
         title="Drag to reorder"
         className="shrink-0 cursor-grab text-muted-foreground/40 opacity-0 transition-opacity hover:text-muted-foreground focus-visible:opacity-100 group-hover:opacity-100 active:cursor-grabbing"
       >
@@ -230,37 +340,51 @@ export function RepoGroupHeader({
             open ? 'rotate-90' : ''
           }`}
         />
+        {iconUrl && !imgError ? (
+          <img
+            src={iconUrl}
+            alt=""
+            onError={() => setImgError(true)}
+            className="h-3.5 w-3.5 shrink-0 rounded-sm object-cover"
+          />
+        ) : (
+          <LuLayers
+            aria-hidden
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+            style={colorDef ? { color: colorDef.swatch } : undefined}
+          />
+        )}
         {colorDef ? (
           <span
-            data-testid={`repo-group-pill-${group.id}`}
+            data-testid={`workspace-pill-${workspace.id}`}
             style={{
               backgroundColor: colorDef.swatch,
               color: colorDef.textColor,
             }}
             className="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider shadow-xs select-none"
           >
-            {group.name}
+            {workspace.name}
           </span>
         ) : (
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            {group.name}
+          <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {workspace.name}
           </span>
         )}
         <span className="text-[11px] tabular-nums text-muted-foreground/70">{repoCount}</span>
       </button>
 
-      {/* Group Collapse / Expand All toggle */}
+      {/* Workspace Collapse / Expand All toggle */}
       {onToggleCollapseAll ? (
         <IconButton
           icon={allCollapsed ? LuChevronsUpDown : LuChevronsDownUp}
           label={
             allCollapsed
-              ? `Expand all repositories in ${group.name}`
-              : `Collapse all repositories in ${group.name}`
+              ? `Expand all repositories in ${workspace.name}`
+              : `Collapse all repositories in ${workspace.name}`
           }
           size="sm"
           disabled={repoCount === 0}
-          disabledReason="No repositories in this group"
+          disabledReason="No repositories in this workspace"
           className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
           onClick={(event) => {
             event.stopPropagation();
@@ -269,15 +393,15 @@ export function RepoGroupHeader({
         />
       ) : null}
 
-      {/* Group Fetch All button */}
+      {/* Workspace Fetch All button */}
       {onFetchAll ? (
         <IconButton
           icon={LuCloudDownload}
-          label={`Fetch all repositories in ${group.name}`}
+          label={`Fetch all repositories in ${workspace.name}`}
           size="sm"
           busy={isFetching}
           disabled={repoCount === 0}
-          disabledReason="No repositories in this group"
+          disabledReason="No repositories in this workspace"
           className={
             isFetching
               ? 'opacity-100'
@@ -293,7 +417,7 @@ export function RepoGroupHeader({
       {/* Context menu ellipsis */}
       <IconButton
         icon={LuEllipsisVertical}
-        label={`Actions for group ${group.name}`}
+        label={`Actions for workspace ${workspace.name}`}
         size="sm"
         className="opacity-0 transition-opacity group-hover:opacity-100"
         onClick={(event) => {
@@ -308,85 +432,66 @@ export function RepoGroupHeader({
   );
 }
 
-// ── Sortable group list wrapper ───────────────────────────────────────────────
+// ── Missing member row ────────────────────────────────────────────────────────
 
-export function SortableGroupList({
-  groups,
-  onReorder,
-  children,
-}: {
-  groups: RepoGroup[];
-  onReorder: (ids: string[]) => void;
-  children: ReactNode;
-}) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-
-  const ids = groups.map((g) => g.id);
-
-  const handleEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const from = ids.indexOf(String(active.id));
-    const to = ids.indexOf(String(over.id));
-    if (from === -1 || to === -1) return;
-    const next = [...ids];
-    const [moved] = next.splice(from, 1);
-    if (moved !== undefined) next.splice(to, 0, moved);
-    onReorder(next);
-  };
-
+export function MissingWorkspaceMemberRow({ member }: { member: WorkspaceMember }) {
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      modifiers={[restrictToVerticalAxis, restrictToParentElement]}
-      onDragEnd={handleEnd}
-    >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        {children}
-      </SortableContext>
-    </DndContext>
+    <Tooltip label={`Not a repository: ${member.path}`}>
+      <div
+        data-testid="workspace-missing-member"
+        className="flex h-8 items-center gap-1.5 border-t border-border/60 pl-6 pr-2 text-sm text-muted-foreground opacity-50"
+      >
+        <LuFolderX aria-hidden className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">{basenameOf(member.path)}</span>
+      </div>
+    </Tooltip>
   );
 }
 
-// ── Group accordion item ──────────────────────────────────────────────────────
+// ── Workspace accordion item ──────────────────────────────────────────────────
 
-export function RepoGroupItem({
-  group,
+export function WorkspaceItem({
+  workspace,
   repos,
+  memberCount,
   onToggleCollapseAll,
   allCollapsed,
   onFetchAll,
   isFetching,
+  onError,
   children,
 }: {
-  group: RepoGroup;
-  repos: RepoDescriptor[];
+  workspace: WorkspaceDescriptor;
+  repos?: readonly RepoDescriptor[];
+  memberCount: number;
   onToggleCollapseAll?: () => void;
   allCollapsed?: boolean;
   onFetchAll?: () => void;
   isFetching?: boolean;
+  onError?: (message: string) => void;
   children: ReactNode;
 }) {
-  const collapsed = useUiStore((s) => s.collapsedRepoGroups.includes(group.id));
-  const toggleRepoGroup = useUiStore((s) => s.toggleRepoGroup);
+  const collapsed = useUiStore((s) => s.collapsedWorkspaces.includes(workspace.id));
+  const toggleWorkspace = useUiStore((s) => s.toggleWorkspace);
   const open = !collapsed;
 
-  const bodyId = `group-body-${group.id}`;
+  const bodyId = `workspace-body-${workspace.id}`;
 
   return (
     <section>
-      <RepoGroupHeader
-        group={group}
-        repoCount={repos.length}
+      <WorkspaceHeader
+        workspace={workspace}
+        repos={repos}
+        repoCount={memberCount}
         open={open}
-        onToggle={() => toggleRepoGroup(group.id)}
+        onToggle={() => toggleWorkspace(workspace.id)}
         onToggleCollapseAll={onToggleCollapseAll}
         allCollapsed={allCollapsed}
         onFetchAll={onFetchAll}
         isFetching={isFetching}
+        onError={onError}
       />
-      <Collapse open={open} id={bodyId} aria-label={group.name}>
+      <Collapse open={open} id={bodyId} aria-label={workspace.name}>
         {children}
       </Collapse>
     </section>
@@ -410,8 +515,8 @@ export function RepoFavouritesSection({
   isFetching?: boolean;
   children: ReactNode;
 }) {
-  const collapsed = useUiStore((s) => s.collapsedRepoGroups.includes('favourites'));
-  const toggleRepoGroup = useUiStore((s) => s.toggleRepoGroup);
+  const collapsed = useUiStore((s) => s.collapsedWorkspaces.includes('favourites'));
+  const toggleWorkspace = useUiStore((s) => s.toggleWorkspace);
   const open = !collapsed;
 
   return (
@@ -420,7 +525,7 @@ export function RepoFavouritesSection({
         {/* Collapse toggle */}
         <button
           type="button"
-          onClick={() => toggleRepoGroup('favourites')}
+          onClick={() => toggleWorkspace('favourites')}
           aria-expanded={open}
           className="flex min-w-0 flex-1 items-center gap-1.5 rounded pl-1 text-left transition-colors hover:text-foreground"
         >
@@ -488,26 +593,65 @@ export function RepoFavouritesSection({
   );
 }
 
-// ── "New group" button ────────────────────────────────────────────────────────
+// ── Workspace "+ menu" button ─────────────────────────────────────────────────
 
-export function NewGroupButton() {
-  const createGroup = useUiStore((s) => s.createRepoGroup);
+export function WorkspaceMenuButton({ onError }: { onError?: (message: string) => void }) {
   const dialogs = useDialogs();
+
+  const handleNewWorkspace = async () => {
+    const folderPath = await bridge()?.repos.pickDirectory();
+    if (!folderPath) return;
+    const defaultName = basenameOf(folderPath);
+    dialogs.prompt({
+      title: 'New workspace',
+      label: 'Workspace name',
+      initialValue: defaultName,
+      confirmLabel: 'Create',
+      onConfirm: (name) => {
+        void createWorkspace(folderPath, name).then((res) => {
+          const msg = gitOpErrorMessage(res);
+          if (msg) onError?.(msg);
+        });
+      },
+    });
+  };
+
+  const handleOpenWorkspace = async () => {
+    const res = await openWorkspace();
+    const msg = gitOpErrorMessage(res);
+    if (msg) onError?.(msg);
+  };
 
   return (
     <IconButton
-      icon={LuFolderPlus}
-      label="New repo group"
+      icon={LuLayers}
+      label="Workspaces…"
       size="sm"
-      onClick={() => {
-        dialogs.prompt({
-          title: 'New repo group',
-          label: 'Group name',
-          confirmLabel: 'Create',
-          onConfirm: (name) => createGroup(name),
-        });
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        dialogs.openMenu(
+          {
+            clientX: event.clientX || rect.left,
+            clientY: event.clientY || rect.bottom,
+          },
+          [
+            {
+              label: 'New workspace…',
+              icon: LuFolderPlus,
+              onSelect: () => {
+                void handleNewWorkspace();
+              },
+            },
+            {
+              label: 'Open workspace file…',
+              icon: LuFolderOpen,
+              onSelect: () => {
+                void handleOpenWorkspace();
+              },
+            },
+          ],
+        );
       }}
     />
   );
 }
-
