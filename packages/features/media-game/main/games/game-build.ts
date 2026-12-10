@@ -52,6 +52,22 @@ function killTree(child: ChildProcess): void {
 }
 
 /**
+ * Signal the group once more after the shell has gone. A group kill that lands while the shell is
+ * mid-`fork` misses the child being created, which then outlives it in the same group, holding the
+ * output pipes open, so `close` never came and a cancelled build kept running (measured: `sh -c 'echo
+ * started; sleep 30'` killed 2 ms after `started` left `sleep 30` alive). By the shell's `exit` that
+ * fork has finished, so a second group kill reaches it. ESRCH, an empty group, is the usual outcome.
+ */
+function killStragglers(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  try {
+    process.kill(-child.pid, 'SIGKILL');
+  } catch {
+    // Nothing left in the group.
+  }
+}
+
+/**
  * Run the build, streaming each output line to `onLine`. Resolves with the elapsed ms; a non-zero exit,
  * a timeout, an abort or a refusal is a `failure` whose `stderr` carries the last lines of output.
  */
@@ -119,6 +135,9 @@ export async function runGameBuild(
       });
     }
     child.on('error', (error) => finish(failure(`Could not start the build: ${error.message}`)));
+    child.on('exit', () => {
+      if (reason !== null) killStragglers(child);
+    });
     child.on('close', (code) => {
       if (reason !== null) return finish(failure(reason, tail.join('\n')));
       if (code === 0) return finish(ok({ ms: Date.now() - startedAt }));
