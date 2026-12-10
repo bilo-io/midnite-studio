@@ -1886,6 +1886,8 @@ export const CHANNELS = {
   suiteLinkTake: 'mstudio:suite-link:take',
   /** The suite app's own release notes (Phase 131 Theme E): main answers for itself, so the request names no app or version. */
   suiteReleaseNotes: 'mstudio:suite:release-notes',
+  /** Read-only repository list from the shared runtime directory for suite app titlebar breadcrumbs. */
+  suiteReposList: 'mstudio:suite:repos-list',
   // --- startup (Phase 130 Theme B) --------------------------------------------
   /** Midnite Startup's one channel: a `StartupRequest` (`op` union) in, a `StartupResult` out. */
   startup: 'mstudio:startup:op',

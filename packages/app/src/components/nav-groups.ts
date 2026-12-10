@@ -45,12 +45,6 @@ export const CORE_NAV_ITEMS: RailNavItem[] = [
     icon: VIEW_ICON.dashboard,
     description: "The repository's front page: activity, checks and what needs attention",
   },
-  {
-    view: 'sessions',
-    label: 'Sessions',
-    icon: VIEW_ICON.sessions,
-    description: 'Every terminal and agent session, live and finished',
-  },
 ];
 
 export const WORKSPACE_NAV_ITEMS: RailNavItem[] = [
@@ -65,6 +59,12 @@ export const WORKSPACE_NAV_ITEMS: RailNavItem[] = [
     label: 'Search',
     icon: VIEW_ICON.search,
     description: 'Search commits by message, author or pickaxe',
+  },
+  {
+    view: 'sessions',
+    label: 'Sessions',
+    icon: VIEW_ICON.sessions,
+    description: 'Every terminal and agent session, live and finished',
   },
   // Label and description come from each feature's manifest (Phase 113); the glyph stays here, because it is a component.
   { ...optimizerManifest.views[0].rail, view: 'optimizer', icon: VIEW_ICON.optimizer },

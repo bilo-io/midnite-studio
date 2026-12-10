@@ -48,7 +48,6 @@ import { ReportIssueHost } from '@midnite/studio-feature-report/renderer';
 import { ToastHost } from './components/toast-host';
 import {
   ALL_RAIL_ITEMS,
-  CORE_GROUP_KEY,
   CORE_NAV_ITEMS,
   orderRailGroups,
   railActivePath,
@@ -1067,18 +1066,16 @@ function Shell() {
   const nav: NavConfig = useMemo(
     () => ({
       /*
-        Core (Dashboard, Sessions) heads the rail as its own collapsible group; the separator under it is
-        CSS (`styles.css`, the shell has no separator slot). Then the category accordions, in the order the
-        user dragged them into (`navGroupOrder`, `useRailGroupReorder`) — only the groups move, never rows.
+        Dashboard heads the rail as a pinned row outside any category, with no separator below it.
+        Then the category accordions, in the order the user dragged them into (`navGroupOrder`,
+        `useRailGroupReorder`) — only the groups move, never rows.
       */
-      sections: [
-        { key: CORE_GROUP_KEY, title: 'Core', items: filterNavItems(CORE_NAV_ITEMS) },
-        ...orderRailGroups(navGroupOrder).map((group) => ({
-          key: group.key,
-          title: group.title,
-          items: filterNavItems(group.items),
-        })),
-      ],
+      pinned: filterNavItems(CORE_NAV_ITEMS),
+      sections: orderRailGroups(navGroupOrder).map((group) => ({
+        key: group.key,
+        title: group.title,
+        items: filterNavItems(group.items),
+      })),
       // Collapsed, the rail shows the mark alone — the wordmark would be
       // clipped to a couple of letters, which reads as a rendering bug.
       brand: ({ expanded }) => {

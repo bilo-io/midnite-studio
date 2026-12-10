@@ -622,6 +622,19 @@ export { MonitorMetricsSection, SuiteMonitorPage } from './settings/suite-monito
 export { useSyncedView } from './shell/use-synced-view';
 export { ModuleViewRouter, type ModulePane } from './shell/module-view-router';
 export { SuiteAppShell, SUITE_APP_SETTINGS_PAGES, suiteAppSettingsPages, type SuiteAppShellProps } from './shell/suite-app-shell';
+export { DASHBOARD_VIEW } from './shell/nav-config';
+export { SuiteTitleBarNav, type SuiteTitleBarNavProps } from './shell/titlebar/suite-title-bar-nav';
+export { useSuiteRepoStore } from './shell/titlebar/suite-repo-store';
+export { SuiteDashboardView, type SuiteDashboardViewProps } from './dashboard/suite-dashboard-view';
+export {
+  allowedWidgetsForApp,
+  defaultLayoutForApp,
+  SUITE_WIDGETS,
+  type SuiteWidgetId,
+  type SuiteWidgetLayout,
+  type SuiteWidgetSpec,
+} from './dashboard/suite-widget-ids';
+export type { ExtraWidgetRenderers } from './dashboard/suite-widgets';
 
 // The AI-thread presentational kit Chats and Councils share (Phase 133 Theme C).
 export {

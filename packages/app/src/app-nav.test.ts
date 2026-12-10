@@ -7,8 +7,8 @@ import { VIEW_COMPONENT } from './components/view-registry';
 import { pathForView, useUiStore, viewForPath } from './store/ui-store';
 
 describe('rail nav order', () => {
-  it('opens with the Core group: Dashboard, then Sessions', () => {
-    expect(ALL_NAV_ITEMS.slice(0, 2).map((item) => item.view)).toEqual(['dashboard', 'sessions']);
+  it('opens with Dashboard at the top', () => {
+    expect(ALL_NAV_ITEMS.slice(0, 1).map((item) => item.view)).toEqual(['dashboard']);
   });
 
   // Twin of the deleted e2e `sync-button.spec.ts` rail assertion (Phase 116 Theme C wave 2).
@@ -56,12 +56,12 @@ describe('the rail as the app\'s table of contents', () => {
     const hrefs = ALL_NAV_ITEMS.filter((item) => isNavViewVisible(railVisibility(), item.view)).map(railItemHref);
     expect(hrefs[0]).toBe('/dashboard');
     expect(hrefs).toEqual([
-      // Core
+      // Pinned
       '/dashboard',
-      '/sessions',
       // Workspace
       '/files',
       '/search',
+      '/sessions',
       '/optimizer',
       '/monitor',
       '/vanguard',

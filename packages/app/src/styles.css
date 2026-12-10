@@ -5939,16 +5939,6 @@ html[data-motion='reduced'] .session-row-pulse {
   vertical-align: -2px;
 }
 
-/* The rail's Core group (Dashboard, Sessions) and the separator under it. `AppFrame` has no separator slot,
-   so the hairline is the Core section's own bottom border — it stays put when Core is collapsed, and
-   `useRailGroupReorder` never moves Core, so nothing can land above it. */
-nav[aria-label='Views'] > div:has(> [aria-controls='nav-section-core']) {
-  flex-shrink: 0;
-  padding-bottom: 0.375rem;
-  margin-bottom: 0.125rem;
-  border-bottom: 1px solid hsl(var(--border));
-}
-
 /* Reordering the rail's category groups (`use-rail-group-reorder.ts`): the dragged group dims, and a 2px
    accent bar marks where it will land — above the section under the pointer, or below it. */
 nav[aria-label='Views'] [aria-controls^='nav-section-'][draggable='true'] {

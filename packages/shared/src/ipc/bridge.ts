@@ -1340,6 +1340,14 @@ export type MidniteStudioBridge = {
     get: (req: In<typeof S.SuiteReleaseNotesRequest>) => Promise<z.infer<typeof S.ReleaseNotesResponse>>;
   };
 
+  /**
+   * Read-only repository list from the shared runtime directory (`registerSuiteMain`), used by suite app
+   * titlebar breadcrumbs when the host does not mount its own `repos` slice.
+   */
+  suiteRepos?: {
+    list: () => Promise<RepoDescriptor[]>;
+  };
+
   loopRuns: {
     list: () => Promise<z.infer<typeof S.LoopRunsListResponse>>;
     start: (

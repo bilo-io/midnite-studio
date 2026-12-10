@@ -140,15 +140,21 @@ function AppShellFrame({
   const settingsActive = activeView === SETTINGS_VIEW;
   const shellNav = useMemo<ShellNavConfig>(
     () => ({
-      // A grouped nav (Phase 124 Theme E) is one titled section per module; a flat one is pinned rows.
-      pinned:
-        nav.groups !== undefined
+      // Pinned rows (e.g. Dashboard) sit at the top outside any category; ungrouped navs also list their views here.
+      pinned: [
+        ...(nav.pinned ?? []).map(({ id, label, icon: Icon }) => ({
+          href: pathForNavView(id),
+          label,
+          icon: <Icon className="h-4 w-4" />,
+        })),
+        ...(nav.groups !== undefined
           ? []
           : nav.views.map(({ id, label, icon: Icon }) => ({
               href: pathForNavView(id),
               label,
               icon: <Icon className="h-4 w-4" />,
-            })),
+            }))),
+      ],
       sections: (nav.groups ?? []).map((group) => ({
         key: group.id,
         title: group.label,
