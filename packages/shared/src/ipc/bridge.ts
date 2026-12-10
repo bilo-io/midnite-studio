@@ -23,6 +23,7 @@ import type {
   WatchEvent,
   WindowDescriptor,
   WindowRole,
+  WorkspaceDescriptor,
   Worktree,
 } from '../domain';
 import type { AgentLimitTrip } from '../agent-limits';
@@ -387,6 +388,34 @@ export type MidniteStudioBridge = {
      * never load.
      */
     revParse: (req: In<typeof S.RevParseRequest>) => Promise<z.infer<typeof S.RevParseResponse>>;
+  };
+
+  workspaces: {
+    list: () => Promise<z.infer<typeof S.WorkspaceListResponse>>;
+    create: (
+      req: In<typeof S.WorkspaceCreateRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceCreateResponse>>;
+    open: (
+      req?: In<typeof S.WorkspaceOpenRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceOpenResponse>>;
+    forget: (req: In<typeof S.WorkspaceForgetRequest>) => Promise<GitOpResult>;
+    delete: (req: In<typeof S.WorkspaceDeleteRequest>) => Promise<GitOpResult>;
+    rename: (
+      req: In<typeof S.WorkspaceRenameRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceRenameResponse>>;
+    setMeta: (
+      req: In<typeof S.WorkspaceSetMetaRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceSetMetaResponse>>;
+    addRepo: (
+      req: In<typeof S.WorkspaceAddRepoRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceAddRepoResponse>>;
+    removeRepo: (
+      req: In<typeof S.WorkspaceRemoveRepoRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceRemoveRepoResponse>>;
+    pickIcon: (
+      req: In<typeof S.WorkspacePickIconRequest>,
+    ) => Promise<z.infer<typeof S.WorkspacePickIconResponse>>;
+    onChanged: (handler: (workspaces: WorkspaceDescriptor[]) => void) => Unsubscribe;
   };
 
   log: {
