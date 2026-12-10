@@ -314,10 +314,7 @@ export function ReposPanel() {
     visibleRepos,
     query,
   );
-  const singleRepo =
-    workspaceSections.length === 0 && favourites.length === 0 && matched.length === 1
-      ? matched[0]
-      : undefined;
+  const singleRepo = matched.length === 1 ? matched[0] : undefined;
   const client = useQueryClient();
   /*
     Theme K.2: `ReposPanel` fully unmounts whenever the sidebar closes
