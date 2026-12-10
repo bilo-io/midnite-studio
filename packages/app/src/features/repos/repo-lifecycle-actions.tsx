@@ -15,13 +15,12 @@ import {
 import type { MenuItem } from '../../components/context-menu';
 import { useDialogs } from '../../components/dialog-host';
 import { IconButton } from '../../components/icon-button';
-import { bridge } from '../../services/bridge';
 import { useUiStore } from '../../store/ui-store';
 import { useProjectActions } from '../agent/project-actions';
 import { runLifecycleAction, type LifecycleAction } from './repo-lifecycle';
+import { promptCreateWorkspace } from './workspaces-section';
 import {
   addRepoToWorkspace,
-  createWorkspace,
   removeRepoFromWorkspace,
   useWorkspacesStore,
 } from './workspaces-store';
@@ -138,23 +137,7 @@ export function RepoLifecycleMenu({
   };
 
   const promptNewWorkspace = () => {
-    void bridge()?.repos.pickDirectory().then((folderPath) => {
-      if (!folderPath) return;
-      const trimmed = folderPath.replaceAll('\\', '/').replace(/\/+$/, '');
-      const idx = trimmed.lastIndexOf('/');
-      const defaultName = idx >= 0 ? trimmed.slice(idx + 1) || trimmed : trimmed;
-      dialogs.prompt({
-        title: 'New workspace',
-        label: 'Workspace name',
-        initialValue: defaultName,
-        confirmLabel: 'Create',
-        onConfirm: (name) => {
-          void createWorkspace(folderPath, name).then((res) => {
-            if (res.ok) void addRepoToWorkspace(res.value.id, repoId);
-          });
-        },
-      });
-    });
+    void promptCreateWorkspace(dialogs, { addRepoId: repoId });
   };
 
   const addToWorkspace: MenuItem = {

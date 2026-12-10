@@ -106,6 +106,7 @@ import {
 import { RepoLifecycleMenu } from './repo-lifecycle-actions';
 import {
   MissingWorkspaceMemberRow,
+  promptCreateWorkspace,
   RepoFavouritesSection,
   WorkspaceItem,
   WorkspaceMenuButton,
@@ -113,7 +114,6 @@ import {
 } from './workspaces-section';
 import {
   addRepoToWorkspace,
-  createWorkspace,
   gitOpErrorMessage,
   orderWorkspaces,
   removeRepoFromWorkspace,
@@ -896,41 +896,18 @@ function RepoItem({
 
   const openRepoMenu = (at: { clientX: number; clientY: number }) => {
     const gitItems = repoMenu(refs, loaded);
-    const promptNewWorkspace = () => {
-      void bridge()?.repos.pickDirectory().then((folderPath) => {
-        if (!folderPath) return;
-        const trimmed = folderPath.replaceAll('\\', '/').replace(/\/+$/, '');
-        const idx = trimmed.lastIndexOf('/');
-        const defaultName = idx >= 0 ? trimmed.slice(idx + 1) || trimmed : trimmed;
-        dialogs.prompt({
-          title: 'New workspace',
-          label: 'Workspace name',
-          initialValue: defaultName,
-          confirmLabel: 'Create',
-          onConfirm: (name) => {
-            void createWorkspace(folderPath, name).then((res) => {
-              const msg = gitOpErrorMessage(res);
-              if (msg) {
-                onError(msg);
-                return;
-              }
-              if (!res.ok) return;
-              void addRepoToWorkspace(res.value.id, repo.id).then((addRes) => {
-                const addMsg = gitOpErrorMessage(addRes);
-                if (addMsg) onError(addMsg);
-              });
-            });
-          },
-        });
-      });
-    };
-
     const workspaceItems: MenuItem[] = [
       {
         label: 'Add to workspace',
         icon: LuFolderInput,
         submenu: [
-          { label: '+ New workspace…', icon: LuFolderPlus, onSelect: promptNewWorkspace },
+          {
+            label: '+ New workspace…',
+            icon: LuFolderPlus,
+            onSelect: () => {
+              void promptCreateWorkspace(dialogs, { addRepoId: repo.id, onError });
+            },
+          },
           ...(notMemberOf.length > 0
             ? [
                 { type: 'separator' as const },

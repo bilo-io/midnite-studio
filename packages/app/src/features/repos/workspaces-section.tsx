@@ -31,6 +31,7 @@ import { Tooltip } from '../../components/tooltip';
 import { bridge } from '../../services/bridge';
 import { useUiStore } from '../../store/ui-store';
 import {
+  addRepoToWorkspace,
   type AnyGitOpResult,
   createWorkspace,
   deleteWorkspace,
@@ -595,26 +596,37 @@ export function RepoFavouritesSection({
 
 // ── Workspace "+ menu" button ─────────────────────────────────────────────────
 
+export async function promptCreateWorkspace(
+  dialogs: ReturnType<typeof useDialogs>,
+  options?: { addRepoId?: string; onError?: (message: string) => void },
+): Promise<void> {
+  const folderPath = await bridge()?.repos.pickDirectory();
+  if (!folderPath) return;
+  const defaultName = basenameOf(folderPath);
+  dialogs.prompt({
+    title: 'New workspace',
+    label: 'Workspace name',
+    initialValue: defaultName,
+    confirmLabel: 'Create',
+    onConfirm: (name: string) => {
+      void createWorkspace(folderPath, name).then((res) => {
+        const msg = gitOpErrorMessage(res);
+        if (msg) {
+          options?.onError?.(msg);
+          return;
+        }
+        if (!res.ok || !options?.addRepoId) return;
+        void addRepoToWorkspace(res.value.id, options.addRepoId).then((addRes) => {
+          const addMsg = gitOpErrorMessage(addRes);
+          if (addMsg) options.onError?.(addMsg);
+        });
+      });
+    },
+  });
+}
+
 export function WorkspaceMenuButton({ onError }: { onError?: (message: string) => void }) {
   const dialogs = useDialogs();
-
-  const handleNewWorkspace = async () => {
-    const folderPath = await bridge()?.repos.pickDirectory();
-    if (!folderPath) return;
-    const defaultName = basenameOf(folderPath);
-    dialogs.prompt({
-      title: 'New workspace',
-      label: 'Workspace name',
-      initialValue: defaultName,
-      confirmLabel: 'Create',
-      onConfirm: (name) => {
-        void createWorkspace(folderPath, name).then((res) => {
-          const msg = gitOpErrorMessage(res);
-          if (msg) onError?.(msg);
-        });
-      },
-    });
-  };
 
   const handleOpenWorkspace = async () => {
     const res = await openWorkspace();
@@ -639,7 +651,7 @@ export function WorkspaceMenuButton({ onError }: { onError?: (message: string) =
               label: 'New workspace…',
               icon: LuFolderPlus,
               onSelect: () => {
-                void handleNewWorkspace();
+                void promptCreateWorkspace(dialogs, { onError });
               },
             },
             {
