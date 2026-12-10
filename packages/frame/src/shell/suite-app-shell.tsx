@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { LuActivity, LuKeyboard, LuPalette } from 'react-icons/lu';
+import { LuActivity, LuKeyboard, LuLayoutDashboard, LuPalette } from 'react-icons/lu';
 import type { SuiteAppId } from '@midnite/studio-shared';
 
 import { bridge } from '../bridge';
 import type { CommandRuntime } from '../commands/command-runtime';
 import { useKeybindings } from '../commands/use-keybindings';
+import { SuiteDashboardView } from '../dashboard/suite-dashboard-view';
+import type { ExtraWidgetRenderers } from '../dashboard/suite-widgets';
 import { useAppearanceSync } from '../prefs/appearance-store';
 import { ChordsPage } from '../settings/chords-page';
 import { CHORDS_PAGE_ID, type SettingsPageDef } from '../settings/settings-pages';
@@ -13,10 +15,11 @@ import { SettingsView } from '../settings/settings-view';
 import { SuiteAppearancePage } from '../settings/suite-appearance-page';
 import { SuiteMonitorPage } from '../settings/suite-monitor-page';
 import { AppShell, type AppShellPanels } from './app-shell';
-import { landingView, SETTINGS_VIEW, type NavConfig } from './nav-config';
+import { DASHBOARD_VIEW, landingView, SETTINGS_VIEW, type NavConfig } from './nav-config';
 import { StatusBar } from './status-bar/status-bar';
 import type { StatusSegment } from './status-bar/segments';
 import { suiteSegments, type AppPanels } from './status-bar/suite-segments';
+import { SuiteTitleBarNav } from './titlebar/suite-title-bar-nav';
 
 /**
  * The suite pages a non-Studio app can show today (Phase 123 Theme H): Appearance and the read-only chord
@@ -82,6 +85,8 @@ export type SuiteAppShellProps = {
    * Studio's dispatch, agents and utility fork, and the FAB starts a loop in the terminal. Each joins with the
    * host it needs, never as a button that does nothing.
    */
+  /** Optional app-specific dashboard widget renderers (e.g. Finance widgets in Midnite Money). */
+  extraWidgets?: ExtraWidgetRenderers;
   children: (view: string) => ReactNode;
 };
 
@@ -103,6 +108,7 @@ export function SuiteAppShell({
   panels,
   onSettingsOpenChange,
   keepViewMounted = false,
+  extraWidgets,
   children,
 }: SuiteAppShellProps) {
   useAppearanceSync();
@@ -117,15 +123,60 @@ export function SuiteAppShell({
   );
   const current = view ?? ownView;
 
+  const [history, setHistory] = useState<string[]>([current]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+
+  const navWithDashboard = useMemo<NavConfig>(() => {
+    const hasDashboard =
+      nav.views.some((v) => v.id === DASHBOARD_VIEW) || (nav.pinned ?? []).some((v) => v.id === DASHBOARD_VIEW);
+    if (hasDashboard) return nav;
+    return {
+      ...nav,
+      pinned: [{ id: DASHBOARD_VIEW, label: 'Dashboard', icon: LuLayoutDashboard }, ...(nav.pinned ?? [])],
+    };
+  }, [nav]);
+
+  const applyView = useCallback(
+    (next: string) => {
+      setSettingsOpen(false);
+      if (onViewChange) onViewChange(next);
+      else setOwnView(next);
+    },
+    [onViewChange, setSettingsOpen],
+  );
+
   const navigate = (next: string) => {
     if (next === SETTINGS_VIEW) {
       setSettingsOpen(true);
       return;
     }
-    setSettingsOpen(false);
-    if (onViewChange) onViewChange(next);
-    else setOwnView(next);
+    if (next !== current) {
+      setHistory((prev) => [...prev.slice(0, historyIndex + 1), next]);
+      setHistoryIndex((idx) => idx + 1);
+    }
+    applyView(next);
   };
+
+  const canGoBack = historyIndex > 0;
+  const canGoForward = historyIndex < history.length - 1;
+
+  const goBack = useCallback(() => {
+    if (historyIndex <= 0) return;
+    const nextIdx = historyIndex - 1;
+    const target = history[nextIdx];
+    if (target === undefined) return;
+    setHistoryIndex(nextIdx);
+    applyView(target);
+  }, [applyView, history, historyIndex]);
+
+  const goForward = useCallback(() => {
+    if (historyIndex >= history.length - 1) return;
+    const nextIdx = historyIndex + 1;
+    const target = history[nextIdx];
+    if (target === undefined) return;
+    setHistoryIndex(nextIdx);
+    applyView(target);
+  }, [applyView, history, historyIndex]);
 
   // A launcher link (`midnite://open?app=…&module=…&view=…`) lands the host on that module and view: the one
   // that started it (taken once on mount) and any that reach it running (pushed). Unknown ids change nothing.
@@ -156,15 +207,43 @@ export function SuiteAppShell({
   );
   useKeybindings(runtime);
 
+  const activeNavMeta = useMemo(() => {
+    if (current === DASHBOARD_VIEW) return { label: 'Dashboard', icon: LuLayoutDashboard };
+    const found =
+      navWithDashboard.pinned?.find((v) => v.id === current) ?? navWithDashboard.views.find((v) => v.id === current);
+    return found ? { label: found.label, icon: found.icon } : { label: name, icon: LuLayoutDashboard };
+  }, [current, name, navWithDashboard]);
+
+  const isBuiltinDashboard = current === DASHBOARD_VIEW && !nav.views.some((v) => v.id === DASHBOARD_VIEW);
+  const renderActiveView = (v: string) =>
+    isBuiltinDashboard ? (
+      <SuiteDashboardView app={app} appName={name} nav={nav} onNavigate={navigate} extraWidgets={extraWidgets} />
+    ) : (
+      children(v)
+    );
+
   const all = [...suiteSegments(statusPanels), ...segments];
   return (
     <AppShell
       app={app}
       name={name}
       accent={accent}
-      nav={nav}
+      nav={navWithDashboard}
       activeView={settingsOpen ? SETTINGS_VIEW : current}
       onNavigate={navigate}
+      titleBarStart={
+        <SuiteTitleBarNav
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          onGoBack={goBack}
+          onGoForward={goForward}
+          activeViewKey={current}
+          activeViewLabel={activeNavMeta.label}
+          activeViewIcon={activeNavMeta.icon}
+          settingsOpen={settingsOpen}
+          onCloseSettings={() => setSettingsOpen(false)}
+        />
+      }
       {...(panels ? { panels } : {})}
       footer={all.length > 0 ? <StatusBar segments={all} /> : null}
     >
@@ -175,10 +254,10 @@ export function SuiteAppShell({
           inert={settingsOpen || undefined}
           data-testid="suite-view"
         >
-          {children(current)}
+          {renderActiveView(current)}
         </div>
       ) : settingsOpen ? null : (
-        children(current)
+        renderActiveView(current)
       )}
       {settingsOpen ? (
         <div className={keepViewMounted ? 'absolute inset-0 overflow-hidden bg-background' : 'h-full overflow-hidden'} data-testid="suite-settings">

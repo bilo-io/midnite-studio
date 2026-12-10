@@ -17,12 +17,12 @@ export type { NavVisibility };
  * this list is only for settings labels and visibility toggles.
  */
 export const RAIL_VIEW_IDS: readonly ViewId[] = [
-  // Core.
+  // Pinned.
   'dashboard',
-  'sessions',
   // Workspace.
   'files',
   'search',
+  'sessions',
   'optimizer',
   'monitor',
   'vanguard',

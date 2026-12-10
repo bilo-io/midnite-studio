@@ -20,10 +20,9 @@ import { RAIL_VIEW_IDS } from './nav-visibility';
 const labels = (key: string) => RAIL_GROUPS.find((g) => g.key === key)!.items.map((i) => [i.label, i.view]);
 
 describe('the rail groups', () => {
-  it('heads the rail with Core: Dashboard and Sessions', () => {
+  it('heads the rail with Dashboard', () => {
     expect(CORE_NAV_ITEMS.map((i) => [i.label, i.view])).toEqual([
       ['Dashboard', 'dashboard'],
-      ['Sessions', 'sessions'],
     ]);
   });
 
@@ -46,6 +45,7 @@ describe('the rail groups', () => {
     expect(labels('workspace')).toEqual([
       ['Explorer', 'files'],
       ['Search', 'search'],
+      ['Sessions', 'sessions'],
       ['Optimizer', 'optimizer'],
       ['Monitor', 'monitor'],
       ['Guardian', 'vanguard'],
