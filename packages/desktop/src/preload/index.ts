@@ -111,6 +111,7 @@ const bridge: Pick<
   | 'hostname'
   | 'appVersion'
   | 'repos'
+  | 'workspaces'
   | 'log'
   | 'search'
   | 'blame'
@@ -228,6 +229,19 @@ const bridge: Pick<
     clone: (req) => call(CHANNELS.repoClone, req),
     revParse: (req) => call(CHANNELS.repoRevParse, req),
     reorder: (req) => ipcRenderer.send(CHANNELS.repoReorder, req),
+  },
+  workspaces: {
+    list: () => call(CHANNELS.workspaceList),
+    create: (req) => call(CHANNELS.workspaceCreate, req),
+    open: (req) => call(CHANNELS.workspaceOpen, req),
+    forget: (req) => call(CHANNELS.workspaceForget, req),
+    delete: (req) => call(CHANNELS.workspaceDelete, req),
+    rename: (req) => call(CHANNELS.workspaceRename, req),
+    setMeta: (req) => call(CHANNELS.workspaceSetMeta, req),
+    addRepo: (req) => call(CHANNELS.workspaceAddRepo, req),
+    removeRepo: (req) => call(CHANNELS.workspaceRemoveRepo, req),
+    pickIcon: (req) => call(CHANNELS.workspacePickIcon, req),
+    onChanged: (handler) => subscribe(EVENT_CHANNELS.workspaceChanged, handler),
   },
   log: {
     start: (req) => call(CHANNELS.logStart, req),

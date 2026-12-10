@@ -274,6 +274,7 @@ import {
   WatchEventSchema,
   WindowDescriptorSchema,
   WindowRoleSchema,
+  WorkspaceDescriptorSchema,
   WorktreeSchema,
 } from '../domain';
 import { isCommandId } from '../keybindings';
@@ -6140,3 +6141,81 @@ export {
 
 /** Midnite Git's one `forgeHost` channel (Phase 119 Theme C): its `op` union, validated in main. */
 export const ForgeHostOpRequest = ForgeHostRequestSchema;
+
+// --- workspaces (Phase 155 Theme A) ----------------------------------------
+
+/**
+ * Valid `.code-workspace` stem name: non-empty after trim, no path separators or
+ * NUL bytes, not `.` or `..`, and not a bare `.code-workspace` extension.
+ */
+export const WorkspaceNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Workspace name cannot be empty')
+  .refine(
+    (s) =>
+      !s.includes('/') &&
+      !s.includes('\\') &&
+      !s.includes('\0') &&
+      s !== '.' &&
+      s !== '..' &&
+      s.toLowerCase() !== '.code-workspace',
+    'Workspace name cannot contain path separators',
+  );
+
+export const WorkspaceListResponse = GitOpResultOf(z.array(WorkspaceDescriptorSchema));
+
+export const WorkspaceCreateRequest = z.object({
+  folderPath: z.string().min(1),
+  name: WorkspaceNameSchema,
+});
+export const WorkspaceCreateResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspaceOpenRequest = z
+  .object({
+    filePath: z.string().min(1).optional(),
+  })
+  .optional();
+export const WorkspaceOpenResponse = GitOpResultOf(WorkspaceDescriptorSchema.nullable());
+
+export const WorkspaceForgetRequest = z.object({
+  id: z.string().min(1),
+});
+export const WorkspaceForgetResponse = GitOpResultSchema;
+
+export const WorkspaceDeleteRequest = z.object({
+  id: z.string().min(1),
+});
+export const WorkspaceDeleteResponse = GitOpResultSchema;
+
+export const WorkspaceRenameRequest = z.object({
+  id: z.string().min(1),
+  name: WorkspaceNameSchema,
+});
+export const WorkspaceRenameResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspaceSetMetaRequest = z.object({
+  id: z.string().min(1),
+  icon: z.string().nullable().optional(),
+  color: z.string().nullable().optional(),
+});
+export const WorkspaceSetMetaResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspaceAddRepoRequest = z.object({
+  id: z.string().min(1),
+  repoId: z.string().min(1),
+});
+export const WorkspaceAddRepoResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspaceRemoveRepoRequest = z.object({
+  id: z.string().min(1),
+  repoId: z.string().min(1),
+});
+export const WorkspaceRemoveRepoResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspacePickIconRequest = z.object({
+  id: z.string().min(1),
+});
+export const WorkspacePickIconResponse = GitOpResultOf(WorkspaceDescriptorSchema.nullable());
+
+export const WorkspaceChangedPayload = z.array(WorkspaceDescriptorSchema);

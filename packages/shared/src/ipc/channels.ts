@@ -35,6 +35,28 @@ export const CHANNELS = {
    */
   repoRevParse: 'mstudio:repo:rev-parse',
 
+  // --- workspaces (Phase 155 Theme A) --------------------------------------
+  /** All tracked workspaces, each loaded from its `.code-workspace` file. */
+  workspaceList: 'mstudio:workspace:list',
+  /** Create `<folderPath>/<name>.code-workspace`; refuses if the file already exists. */
+  workspaceCreate: 'mstudio:workspace:create',
+  /** Open an existing `.code-workspace` (native file dialog when `filePath` is omitted). */
+  workspaceOpen: 'mstudio:workspace:open',
+  /** Remove a workspace from Studio's `workspaces.json` without touching disk. */
+  workspaceForget: 'mstudio:workspace:forget',
+  /** Move the `.code-workspace` file to the OS Trash via `shell.trashItem`, then forget it. */
+  workspaceDelete: 'mstudio:workspace:delete',
+  /** Rename the `.code-workspace` file on disk and update `workspaces.json`. */
+  workspaceRename: 'mstudio:workspace:rename',
+  /** Update `midnite.icon` and/or `midnite.color` on a workspace file. */
+  workspaceSetMeta: 'mstudio:workspace:set-meta',
+  /** Add an open repo (by `repoId`) to a workspace's `folders`. */
+  workspaceAddRepo: 'mstudio:workspace:add-repo',
+  /** Remove an open repo (by `repoId`) from a workspace's `folders`. */
+  workspaceRemoveRepo: 'mstudio:workspace:remove-repo',
+  /** Pick an icon image rooted at the workspace folder; refuses files outside workspace + member folders. */
+  workspacePickIcon: 'mstudio:workspace:pick-icon',
+
   // --- log stream ----------------------------------------------------------
   logStart: 'mstudio:log:start',
   logCancel: 'mstudio:log:cancel',
@@ -2179,6 +2201,8 @@ export const EVENT_CHANNELS = {
   suiteLinkOpen: 'mstudio:suite-link:open',
   /** The Startup workspace was written. Carries a StartupChangedEvent. */
   startupChanged: 'mstudio:startup:changed',
+  /** A tracked `.code-workspace` file was added, removed, or edited (Phase 155 Theme A). Carries full `WorkspaceDescriptor[]`. */
+  workspaceChanged: 'mstudio:workspace:changed',
 } as const;
 
 /**
