@@ -4,7 +4,7 @@
   "installCommand": "cd ../.. && pnpm install --filter @midnite/website --frozen-lockfile",
   "buildCommand": "pnpm run build",
   "outputDirectory": "dist",
-  "trailingSlash": false,
+  "trailingSlash": true,
   "git": {
     "deploymentEnabled": false
   }

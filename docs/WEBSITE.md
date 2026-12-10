@@ -256,6 +256,11 @@ Other details the file settles:
 
 - **`base` is `/`.** `WEBSITE_BASE` stays unset on Vercel; the `/midnite-apps/…`
   prefix is only for the Pages target below.
+- **`trailingSlash` is `true`, matching the site's own links.** Every page is a directory index and
+  every in-site href ends in `/` (`hrefFor`, `workflowHref`, each page's `og:url`), so Vercel serves
+  `/pricing/` directly and redirects only the bare `/pricing`. It was `false` until 2026-12, which
+  308-redirected every internal link (`/pricing/` to `/pricing`) on every click. A path with a file
+  extension (`/install.sh`, an image) is never touched by this setting.
 - **`/apps`, `/download` and `/pricing` need no rewrite.** Each page is emitted as a
   directory index (`dist/apps/index.html`, `dist/download/index.html`, `dist/pricing/index.html`), so
   Vercel serves them as-is. So does each agentic-workflow page, `dist/agentic-workflows/<slug>/index.html`,
