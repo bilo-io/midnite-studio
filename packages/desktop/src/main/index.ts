@@ -131,6 +131,12 @@ import { registerRepoLogoHandlers } from './ipc/repo-logo-handlers';
 import { registerRemoteHandlers } from './ipc/remote-handlers';
 import { registerHooksHandlers } from './ipc/hooks-handlers';
 import { registerRepoHandlers } from './ipc/repo-handlers';
+import {
+  configureWorkspaces,
+  disposeWorkspaces,
+  registerWorkspaceHandlers,
+  restoreWorkspaces,
+} from './ipc/workspace-handlers';
 import { registerSearchHandlers } from './ipc/search-handlers';
 import { registerStatsHandlers } from './ipc/stats-handlers';
 import { registerStatusHandlers } from './ipc/status-handlers';
@@ -553,6 +559,7 @@ export const startStudioMain: StartStudioMain = () => {
       configureFeatureMcpTools(FEATURE_GATE_MCP_TOOLS);
       registerLockHandlers(app.getPath('userData'), (message) => defaultLogger.warn(message));
       registerRepoHandlers(getMainWindow);
+      registerWorkspaceHandlers(getMainWindow);
       registerSearchHandlers();
       registerStatusHandlers();
       registerConflictHandlers();
@@ -825,6 +832,7 @@ export const startStudioMain: StartStudioMain = () => {
         needs the agents store, and both now start at the same moment.
       */
       configureRegistry(createRepoStore(userData));
+      configureWorkspaces(userData);
       /*
         Off by default (Decision 8): `registerMcpServer` reads the enable flag
         first and only binds a socket when it is `true` — Theme F's Settings
@@ -1315,6 +1323,7 @@ export const startStudioMain: StartStudioMain = () => {
       const reposChain = loginShellReady
         .then(() => restoreRepos())
         .then(() => openReposFromEnv())
+        .then(() => restoreWorkspaces())
         .then(() => {
           bootMark('repos-restored');
         });
@@ -1468,6 +1477,7 @@ export const startStudioMain: StartStudioMain = () => {
       disposeCapture();
       // The Library's LAN server and any ffmpeg it runs stop with the app (Phase 113 Theme R slice 2).
       disposeMediaLibraryLan();
+      disposeWorkspaces();
       stopAllWatchers();
       stopMediaWatchers();
       destroyAllBrowserTabs();
@@ -1519,6 +1529,7 @@ export const startStudioMain: StartStudioMain = () => {
 
     app.on('window-all-closed', () => {
       detachAll();
+      disposeWorkspaces();
       stopAllWatchers();
       stopMediaWatchers();
       destroyAllBrowserTabs();
