@@ -41,7 +41,6 @@ export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[
   ['game-engine', 'Game Engine'],
   ['science', 'Science'],
   ['health', 'Health'],
-  ['browser', 'Browser'],
 ];
 
 /**

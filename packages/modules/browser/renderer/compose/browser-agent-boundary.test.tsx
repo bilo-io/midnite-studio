@@ -127,7 +127,7 @@ describe('what the Browser renderer reaches while an agent drives', () => {
 
     const reached = [...touched].filter((k) => typeof k === 'string' && !k.startsWith('__') && k !== 'then');
     // `windowRole` is a plain string the frame reads to tell a pop-out from the main window, not a namespace; `windowChrome`, `suitePrefs` and `suiteLink` are the suite shell's own (title bar, shared appearance, the launcher's landing link), `metrics` is the status bar's monitor segment (Phase 123 Theme H), and `appVersion` is the frame's version pill (Phase 131 Theme E), a read-only string.
-    expect(reached.filter((k) => !['browser', 'webApps', 'clipboard', 'menu', 'report', 'windowRole', 'windowChrome', 'suitePrefs', 'suiteLink', 'suiteRepos', 'repos', 'metrics', 'appVersion'].includes(k))).toEqual([]);
+    expect(reached.filter((k) => !['browser', 'webApps', 'clipboard', 'menu', 'report', 'windowRole', 'windowChrome', 'suitePrefs', 'suiteLink', 'metrics', 'appVersion'].includes(k))).toEqual([]);
     for (const forbidden of ['secrets', 'vault', 'terminal', 'pty', 'fs', 'ops', 'repo', 'git', 'agents']) expect(touched.has(forbidden)).toBe(false);
   });
 });
