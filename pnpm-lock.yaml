@@ -204,8 +204,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -295,8 +295,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -425,8 +425,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -522,8 +522,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -610,8 +610,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -677,8 +677,8 @@ importers:
         specifier: ^4.3.4
         version: 4.7.0(vite@6.4.4(@types/node@22.20.1)(jiti@1.21.7)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.12))
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       electron-builder:
         specifier: ^25.1.8
         version: 25.1.8(electron-builder-squirrel-windows@25.1.8)
@@ -783,8 +783,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -883,8 +883,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -1080,8 +1080,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -1171,8 +1171,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -1265,8 +1265,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -1399,8 +1399,8 @@ importers:
         specifier: ^10.4.20
         version: 10.5.4(postcss@8.5.26)
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       esbuild:
         specifier: ^0.28.0
         version: 0.28.2
@@ -2011,8 +2011,8 @@ importers:
         specifier: ^1.4.3
         version: 1.4.3
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       electron-builder:
         specifier: ^25.1.8
         version: 25.1.8(electron-builder-squirrel-windows@25.1.8)
@@ -5976,8 +5976,8 @@ importers:
         specifier: ^22.10.2
         version: 22.20.1
       electron:
-        specifier: ^45.2.1
-        version: 45.2.1
+        specifier: ^45.3.0
+        version: 45.6.1
       typescript:
         specifier: ^5.6.3
         version: 5.9.3
@@ -10283,8 +10283,8 @@ packages:
   electron-updater@6.8.9:
     resolution: {integrity: sha512-ZhVxM9iGONUpZGI1FxdMRgJjUFXi7AYGVa5PwKlO1tV1/4zDxQmfKpXOHVztKrd6L9rLcFjERvi1Mf2vxyTkig==}
 
-  electron@45.2.1:
-    resolution: {integrity: sha512-t433yuo8Kh8WG/mTStnPRT/NtpWw8A+caNLJgeU0tS/FlfOkeNEntFsac4ViLgDxZOmDe7BeSkOANVqrqNHhDA==}
+  electron@45.6.1:
+    resolution: {integrity: sha512-HgOQLBBGC7adDbgrU/d75XczdR/MFledQootE+nLeXieizOCKaY32LmSb5yzz8MD7R4ILv8FF4ygkl8YmXk8Lw==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -19233,7 +19233,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@45.2.1:
+  electron@45.6.1:
     dependencies:
       '@electron-internal/extract-zip': 1.0.5
       '@electron/get': 5.1.0
