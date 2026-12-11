@@ -14,7 +14,6 @@ describe('runGameBuild', () => {
     root = await mkdtemp(join(tmpdir(), 'game-build-'));
   });
   afterEach(async () => {
-    vi.useRealTimers();
     await rm(root, { recursive: true, force: true });
   });
 
@@ -37,13 +36,11 @@ describe('runGameBuild', () => {
   });
 
   it('times out after the limit and kills the build', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const pending = runGameBuild(root, { command: 'sleep 30', out: 'dist' }, () => undefined, new AbortController().signal, noPath);
-    await vi.advanceTimersByTimeAsync(0);
-    await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
-    expect(await pending).toMatchObject({ ok: false, message: 'Build took longer than 5 minutes.' });
-    // The clock is fake but the shell is real: killing it waits on a real exit, which a loaded CI runner can
-    // stretch past vitest's 5 s default (it failed gate-node on four PRs in one afternoon).
+    // A real, short limit rather than a fake clock: runGameBuild awaits real fs stats before it arms its timer, so
+    // advancing a fake clock could run ahead of the timer and leave the test waiting on the real `sleep 30`.
+    const result = await runGameBuild(root, { command: 'sleep 30', out: 'dist' }, () => undefined, new AbortController().signal, { ...noPath, timeoutMs: 100 });
+    expect(result).toMatchObject({ ok: false, message: 'Build took longer than 5 minutes.' });
+    // Finishing inside this budget is the proof the build was killed: an unkilled `sleep 30` would overrun it.
   }, 20_000);
 
   it('aborts through the signal', async () => {
