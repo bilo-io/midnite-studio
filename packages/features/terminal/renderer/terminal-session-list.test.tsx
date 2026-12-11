@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { __resetAppFilter } from './app-filter';
 import { createDefaultTerminalHost } from './default-host';
-import { TerminalHostProvider } from './host';
+import { TerminalHostProvider, type TerminalWorkspace } from './host';
 import { reorderSessionsByGroupOrder, TerminalSessionList } from './terminal-session-list';
 import { useTerminalStore } from './terminal-store';
 
@@ -509,5 +509,130 @@ describe('TerminalSessionList — the Loops group', () => {
     const collapsed = screen.getByTestId('terminal-loops-arc');
     expect(collapsed.className).toContain('loops-group-orbit');
     expect(collapsed.getAttribute('data-expanded')).toBe('false');
+  });
+});
+
+describe('TerminalSessionList — workspace accordions', () => {
+  const wsRow = (id: string, cwd: string, title: string, extra?: Partial<TerminalSession>): TerminalSession => ({
+    ...row(id, 'studio'),
+    cwd,
+    title,
+    ...extra,
+  });
+
+  it('renders Loops → workspaces (with icon/glyph + count) → ungrouped folders, and keeps child fold state across parent toggle', () => {
+    const workspaces: TerminalWorkspace[] = [
+      {
+        id: 'ws-1',
+        name: 'Core Suite',
+        folderPath: '/work/core',
+        memberPaths: ['/work/core/api', '/work/core/web'],
+        iconUrl: null,
+        color: '#3b82f6',
+      },
+      {
+        id: 'ws-2',
+        name: 'With Icon',
+        folderPath: '/work/icon',
+        memberPaths: [],
+        iconUrl: 'data:image/svg+xml;base64,PHN2Zy8+',
+        color: null,
+      },
+      {
+        id: 'ws-empty',
+        name: 'Empty Workspace',
+        folderPath: '/work/empty',
+        memberPaths: [],
+        iconUrl: null,
+        color: null,
+      },
+    ];
+
+    useTerminalStore.setState({
+      sessions: [
+        wsRow('loop-1', '/work/core/api', 'api', { kind: 'agent', agentId: 'claude', loopId: 'guard', name: 'Loop run' }),
+        wsRow('s1', '/work/core/api', 'api', { name: 'API Shell' }),
+        wsRow('s2', '/work/core/web', 'web', { name: 'Web Shell' }),
+        wsRow('s3', '/work/icon/docs', 'docs', { name: 'Docs Shell' }),
+        wsRow('s4', '/other/standalone', 'standalone', { name: 'Standalone Shell' }),
+      ],
+      states: { 'loop-1': 'open', s1: 'open', s2: 'open', s3: 'open', s4: 'open' },
+      activeId: 'loop-1',
+    });
+
+    const host = {
+      ...createDefaultTerminalHost('studio'),
+      useWorkspaces: () => workspaces,
+    };
+
+    const { container } = render(
+      <FrameChromeProvider chrome={createFrameChrome().chrome}>
+        <TerminalHostProvider host={host}>
+          <TerminalSessionList agents={[...BUILTIN_AGENTS]} width={240} />
+        </TerminalHostProvider>
+      </FrameChromeProvider>,
+    );
+
+    // Empty workspace is omitted
+    expect(screen.queryByRole('button', { name: 'Collapse Empty Workspace' })).toBeNull();
+
+    // Workspace headers render with glyph/icon and total session count
+    const coreHeader = screen.getByRole('button', { name: 'Collapse Core Suite' });
+    expect(coreHeader.textContent).toContain('2');
+    const glyph = coreHeader.querySelector('[data-testid="terminal-workspace-glyph"]') as HTMLElement | null;
+    expect(glyph).not.toBeNull();
+    expect(glyph?.style.color).toBe('rgb(59, 130, 246)');
+
+    const iconHeader = screen.getByRole('button', { name: 'Collapse With Icon' });
+    expect(iconHeader.querySelector('[data-testid="terminal-workspace-icon"]')).not.toBeNull();
+
+    // Render order: Loops → Core Suite → With Icon → standalone (ungrouped)
+    const loopsGroup = screen.getByTestId('terminal-loops-group');
+    const standaloneHeader = screen.getByRole('button', { name: 'Collapse standalone' });
+    expect(loopsGroup.compareDocumentPosition(coreHeader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(coreHeader.compareDocumentPosition(iconHeader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(iconHeader.compareDocumentPosition(standaloneHeader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Collapse child folder `api` inside Core Suite
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse api' }));
+    expect(screen.getByRole('button', { name: 'Expand api' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Collapse web' }).getAttribute('aria-expanded')).toBe('true');
+
+    // Collapse parent workspace `Core Suite`
+    fireEvent.click(coreHeader);
+    expect(screen.getByRole('button', { name: 'Expand Core Suite' }).getAttribute('aria-expanded')).toBe('false');
+
+    // Keyboard navigation skips collapsed workspace sessions (goes from loop-1 directly to s3 in With Icon)
+    const listEl = container.querySelector('[data-session-list]') as HTMLElement;
+    fireEvent.keyDown(listEl, { key: 'ArrowDown' });
+    expect(useTerminalStore.getState().activeId).toBe('s3');
+
+    // Re-expanding `Core Suite` restores child fold state (`api` stays collapsed, `web` stays expanded)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Core Suite' }));
+    expect(screen.getByRole('button', { name: 'Expand api' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Collapse web' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('guard: renders flat folder accordions with no workspace wrappers when useWorkspaces returns []', () => {
+    useTerminalStore.setState({
+      sessions: [
+        wsRow('s1', '/repos/alpha', 'alpha', { name: 'Alpha' }),
+        wsRow('s2', '/repos/beta', 'beta', { name: 'Beta' }),
+      ],
+      states: { s1: 'open', s2: 'open' },
+      activeId: 's1',
+    });
+
+    const { container } = render(
+      <FrameChromeProvider chrome={createFrameChrome().chrome}>
+        <TerminalHostProvider host={createDefaultTerminalHost('studio')}>
+          <TerminalSessionList agents={[]} width={220} />
+        </TerminalHostProvider>
+      </FrameChromeProvider>,
+    );
+
+    expect(container.querySelector('[id^="terminal-workspace-"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Collapse alpha' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Collapse beta' })).toBeTruthy();
   });
 });

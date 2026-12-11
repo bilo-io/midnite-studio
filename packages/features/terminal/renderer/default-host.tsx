@@ -5,7 +5,13 @@ import { create } from 'zustand';
 import { SimplePopover, bridge, type IconComponent } from '@midnite/studio-frame';
 import type { SuiteAppId } from '@midnite/studio-shared';
 
-import type { TerminalAgentAvatarProps, TerminalHost, TerminalPanelPrefs, TerminalTooltipProps } from './host';
+import type {
+  TerminalAgentAvatarProps,
+  TerminalHost,
+  TerminalPanelPrefs,
+  TerminalTooltipProps,
+  TerminalWorkspace,
+} from './host';
 import { DEFAULT_KEEP_RECENT_SESSIONS, DEFAULT_SESSION_DISPOSE_AFTER_MS } from './session-mount-policy';
 import { DEFAULT_TERMINAL_FONT_SIZE, DEFAULT_TERMINAL_LINE_HEIGHT, type TerminalFontSettings } from './terminal-font';
 
@@ -81,6 +87,8 @@ function useDefaultRepoLogo(repoId: string | undefined): string | null {
   return logoUrl;
 }
 
+const EMPTY_WORKSPACES: readonly TerminalWorkspace[] = [];
+
 export type DefaultTerminalHostOptions = {
   /** Hides the panel — the app shell's own toggle. */
   close?: () => void;
@@ -148,5 +156,6 @@ export function createDefaultTerminalHost(appId: SuiteAppId, options: DefaultTer
     AgentAvatar: DefaultAgentAvatar,
     usePopoutHeaderActions: () => null,
     usePopoutHeaderLeading: () => null,
+    useWorkspaces: () => EMPTY_WORKSPACES,
   };
 }

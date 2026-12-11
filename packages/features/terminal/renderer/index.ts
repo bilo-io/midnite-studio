@@ -45,6 +45,7 @@ export {
   type TerminalPopoverProps,
   type TerminalAgentAvatarProps,
   type TerminalLoopMarkProps,
+  type TerminalWorkspace,
   type TerminalHost,
 } from './host';
 export {

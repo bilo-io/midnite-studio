@@ -99,6 +99,15 @@ export type TerminalLoopMarkProps = {
   session: TerminalSession;
 };
 
+export type TerminalWorkspace = {
+  id: string;
+  name: string;
+  folderPath: string;
+  memberPaths: readonly string[];
+  iconUrl: string | null;
+  color: string | null;
+};
+
 export type TerminalHost = {
   /** The app this window belongs to; every session it opens is stamped with it. */
   appId: SuiteAppId;
@@ -157,6 +166,8 @@ export type TerminalHost = {
    * `null` on a failed envelope, which the host has already reported. Studio only.
    */
   prepareProfileLaunch?: PrepareProfileLaunch;
+  /** Workspaces for grouping folder accordions in the session list (Phase 155 Theme D). */
+  useWorkspaces?: () => readonly TerminalWorkspace[];
 };
 
 const TerminalHostContext = createContext<TerminalHost | null>(null);

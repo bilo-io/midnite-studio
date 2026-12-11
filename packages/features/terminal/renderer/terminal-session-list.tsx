@@ -12,7 +12,7 @@ import {
   useGraphStore,
   appLogoUrl,
 } from '@midnite/studio-frame';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import {
   commitsForLiveSession,
@@ -37,8 +37,18 @@ import {
   LuX,
 } from 'react-icons/lu';
 
+import {
+  groupSessionsByFolder,
+  groupSessionsByWorkspace,
+  LOOPS_GROUP,
+  normalizeFolderPath,
+  reorderSessionsByGroupOrder,
+  workspaceCollapseKey,
+  type FolderGroup,
+  type WorkspaceGroup,
+} from './group-sessions';
 import { useShowAllApps, visibleInApp } from './app-filter';
-import { useTerminalHost } from './host';
+import { useTerminalHost, type TerminalWorkspace } from './host';
 import { closeSessionWithConfirm } from './close-session';
 import { LoopSessionLabel } from './loop-session-label';
 import { endSessionsWithConfirm, previousBuildSessions } from './end-sessions';
@@ -61,62 +71,9 @@ import {
 
 /** A stable empty `sessions` array — `useActivityGlow` does no memoising of its own, so a fresh `[]` literal every render would defeat nothing here, but a shared reference costs nothing to reach for either. */
 const EMPTY_GLOW_SESSIONS: readonly ActivityGlowSessionInput[] = [];
+const EMPTY_WORKSPACES: readonly TerminalWorkspace[] = [];
 
-/** Normalize a folder path (strip trailing slashes while keeping `/`) and extract its basename. */
-export function normalizeFolderPath(cwd: string): { key: string; label: string } | null {
-  const trimmed = cwd.trim();
-  if (!trimmed) return null;
-  const normalized = trimmed.replace(/\/+$/, '') || '/';
-  if (normalized === '/') return { key: '/', label: '/' };
-  const slash = normalized.lastIndexOf('/');
-  const label = slash >= 0 ? normalized.slice(slash + 1) : normalized;
-  return { key: normalized, label: label || normalized };
-}
-
-const OTHER_GROUP = '__other__';
-
-/** The collapse key of the "Loops" group — not a path, so it can never collide with a folder's. */
-export const LOOPS_GROUP = '__loops__';
-
-/** Group sessions by their current folder (`liveCwd` if known, else `session.cwd`), falling back to `repoId`/`title`. */
-export function groupSessionsByFolder(
-  sessions: readonly TerminalSession[],
-  liveCwd: Record<string, string>,
-): { repoId: string; title: string; cwd: string; items: TerminalSession[] }[] {
-  const byFolder = new Map<string, { title: string; cwd: string; items: TerminalSession[] }>();
-  for (const session of sessions) {
-    const currentCwd = liveCwd[session.id] ?? session.cwd;
-    const folder = normalizeFolderPath(currentCwd);
-    // No usable folder (a recovered row whose broker reported none): its repo, then one "Other" group —
-    // a session is never dropped for lack of a place to put it.
-    const key = folder ? folder.key : session.repoId || OTHER_GROUP;
-    const title = folder ? folder.label : session.title || 'Other';
-    const cwd = folder ? folder.key : session.cwd;
-    const existing = byFolder.get(key);
-    if (existing) existing.items.push(session);
-    else byFolder.set(key, { title, cwd, items: [session] });
-  }
-  return [...byFolder.entries()].map(([repoId, { title, cwd, items }]) => ({
-    repoId,
-    title,
-    cwd,
-    items,
-  }));
-}
-
-/**
- * Flatten repo groups in `reorderedGroupIds` order into a session-id list,
- * preserving each group's internal session order.
- */
-export function reorderSessionsByGroupOrder(
-  repoGroups: readonly { repoId: string; items: readonly TerminalSession[] }[],
-  reorderedGroupIds: readonly string[],
-): string[] {
-  const byGroupId = new Map(repoGroups.map((group) => [group.repoId, group]));
-  return reorderedGroupIds.flatMap((groupId) =>
-    (byGroupId.get(groupId)?.items ?? []).map((session) => session.id),
-  );
-}
+export { groupSessionsByFolder, groupSessionsByWorkspace, LOOPS_GROUP, normalizeFolderPath, reorderSessionsByGroupOrder };
 
 /**
  * The list of open terminals, VS Code style.
@@ -167,17 +124,27 @@ export function TerminalSessionList({
   */
   const loopSessions = useMemo(() => sessions.filter(isLoopSession), [sessions]);
   const folderSessions = useMemo(() => sessions.filter((s) => !isLoopSession(s)), [sessions]);
+  const workspaces = host.useWorkspaces?.() ?? EMPTY_WORKSPACES;
   const repoGroups = useMemo(
     () => groupSessionsByFolder(folderSessions, liveCwd),
     [folderSessions, liveCwd],
+  );
+  const { workspaces: workspaceGroups, ungrouped: ungroupedFolders } = useMemo(
+    () => groupSessionsByWorkspace(repoGroups, workspaces),
+    [repoGroups, workspaces],
   );
   const { isOpen, toggle } = useCollapsedGroups();
   const visibleSessions = useMemo(
     () => [
       ...(loopSessions.length > 0 && isOpen(LOOPS_GROUP) ? loopSessions : []),
-      ...repoGroups.filter((g) => isOpen(g.repoId)).flatMap((g) => g.items),
+      ...workspaceGroups.flatMap((ws) =>
+        isOpen(workspaceCollapseKey(ws.id))
+          ? ws.folders.filter((g) => isOpen(g.repoId)).flatMap((g) => g.items)
+          : [],
+      ),
+      ...ungroupedFolders.filter((g) => isOpen(g.repoId)).flatMap((g) => g.items),
     ],
-    [loopSessions, repoGroups, isOpen],
+    [loopSessions, workspaceGroups, ungroupedFolders, isOpen],
   );
 
   /*
@@ -264,6 +231,34 @@ export function TerminalSessionList({
     });
   };
 
+  const renderFolderGroup = (group: FolderGroup) => {
+    const resolvedRepoId =
+      resolveRepoForPath(group.cwd, repos)?.repoId ?? group.items[0]?.repoId;
+    const isActiveRepo =
+      activeRepoId !== null
+        ? resolvedRepoId === activeRepoId
+        : group.items.some((s) => s.id === activeId);
+    return (
+      <RepoGroupRow
+        key={group.repoId}
+        group={group}
+        resolvedRepoId={resolvedRepoId}
+        isActiveRepo={isActiveRepo}
+        open={isOpen(group.repoId)}
+        onToggle={() => toggle(group.repoId)}
+        activeId={activeId}
+        agents={agents}
+        agentStatus={agentStatus}
+        liveAgentId={liveAgentId}
+        legacy={legacy}
+        tagApps={tagApps}
+        sessions={sessions}
+        onConfigureAgent={host.actions.configureAgent}
+        onOpenInFolder={openInFolder}
+      />
+    );
+  };
+
   return (
     <div
       /*
@@ -303,41 +298,54 @@ export function TerminalSessionList({
             sessions={sessions}
           />
         ) : null}
+        {workspaceGroups.length > 0 ? (
+          <SortableList
+            ids={workspaceGroups.map((ws) => workspaceCollapseKey(ws.id))}
+            onReorder={(reorderedWsKeys) => {
+              const wsRepoGroups = workspaceGroups.map((ws) => ({
+                repoId: workspaceCollapseKey(ws.id),
+                items: ws.folders.flatMap((f) => f.items),
+              }));
+              reorderWithinGroup(
+                sessions,
+                reorderSessionsByGroupOrder(wsRepoGroups, reorderedWsKeys),
+              );
+            }}
+          >
+            {workspaceGroups.map((ws) => {
+              const wsKey = workspaceCollapseKey(ws.id);
+              const isActiveWorkspace = ws.folders.some((group) => {
+                const resolvedRepoId =
+                  resolveRepoForPath(group.cwd, repos)?.repoId ?? group.items[0]?.repoId;
+                return activeRepoId !== null
+                  ? resolvedRepoId === activeRepoId
+                  : group.items.some((s) => s.id === activeId);
+              });
+              return (
+                <WorkspaceGroupRow
+                  key={wsKey}
+                  workspace={ws}
+                  wsKey={wsKey}
+                  isActive={isActiveWorkspace}
+                  open={isOpen(wsKey)}
+                  onToggle={() => toggle(wsKey)}
+                  sessions={sessions}
+                  renderFolderGroup={renderFolderGroup}
+                />
+              );
+            })}
+          </SortableList>
+        ) : null}
         <SortableList
-          ids={repoGroups.map((group) => group.repoId)}
+          ids={ungroupedFolders.map((group) => group.repoId)}
           onReorder={(reorderedGroupIds) => {
-            useTerminalStore
-              .getState()
-              .reorder(reorderSessionsByGroupOrder(repoGroups, reorderedGroupIds));
+            reorderWithinGroup(
+              sessions,
+              reorderSessionsByGroupOrder(ungroupedFolders, reorderedGroupIds),
+            );
           }}
         >
-          {repoGroups.map((group) => {
-            const resolvedRepoId =
-              resolveRepoForPath(group.cwd, repos)?.repoId ?? group.items[0]?.repoId;
-            const isActiveRepo =
-              activeRepoId !== null
-                ? resolvedRepoId === activeRepoId
-                : group.items.some((s) => s.id === activeId);
-            return (
-              <RepoGroupRow
-                key={group.repoId}
-                group={group}
-                resolvedRepoId={resolvedRepoId}
-                isActiveRepo={isActiveRepo}
-                open={isOpen(group.repoId)}
-                onToggle={() => toggle(group.repoId)}
-                activeId={activeId}
-                agents={agents}
-                agentStatus={agentStatus}
-                liveAgentId={liveAgentId}
-                legacy={legacy}
-                tagApps={tagApps}
-                sessions={sessions}
-                onConfigureAgent={host.actions.configureAgent}
-                onOpenInFolder={openInFolder}
-              />
-            );
-          })}
+          {ungroupedFolders.map(renderFolderGroup)}
         </SortableList>
       </div>
       {hasForeign ? (
@@ -356,6 +364,83 @@ export function TerminalSessionList({
       ) : null}
       {showNotices ? <TerminalNotices sessions={sessions} /> : null}
     </div>
+  );
+}
+
+/** Workspace accordion wrapping its member folder accordions (Phase 155 Theme D). */
+function WorkspaceGroupRow({
+  workspace,
+  wsKey,
+  isActive,
+  open,
+  onToggle,
+  sessions,
+  renderFolderGroup,
+}: {
+  workspace: WorkspaceGroup;
+  wsKey: string;
+  isActive: boolean;
+  open: boolean;
+  onToggle: () => void;
+  sessions: TerminalSession[];
+  renderFolderGroup: (group: FolderGroup) => ReactNode;
+}) {
+  const drag = useSortableRow(wsKey);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [workspace.iconUrl]);
+
+  const totalSessions = workspace.folders.reduce((sum, f) => sum + f.items.length, 0);
+
+  return (
+    <ExplorerGroup
+      title={workspace.name}
+      count={totalSessions}
+      open={open}
+      onToggle={onToggle}
+      bodyId={`terminal-workspace-${workspace.id}`}
+      wrapperRef={drag.setNodeRef}
+      style={drag.style}
+      headerAttributes={drag.attributes}
+      headerListeners={drag.listeners}
+      isDragging={drag.isDragging}
+      guideLine={isActive ? 'active' : 'muted'}
+      leading={
+        workspace.iconUrl && !imgError ? (
+          <img
+            src={workspace.iconUrl}
+            alt=""
+            aria-hidden
+            data-testid="terminal-workspace-icon"
+            onError={() => setImgError(true)}
+            className="h-3 w-3 shrink-0 rounded-[2px] object-contain"
+          />
+        ) : (
+          <LuLayers
+            aria-hidden
+            data-testid="terminal-workspace-glyph"
+            className="h-3 w-3 shrink-0"
+            style={workspace.color ? { color: workspace.color } : undefined}
+          />
+        )
+      }
+    >
+      <div className="pl-3">
+        <SortableList
+          ids={workspace.folders.map((g) => g.repoId)}
+          onReorder={(reorderedGroupIds) => {
+            reorderWithinGroup(
+              sessions,
+              reorderSessionsByGroupOrder(workspace.folders, reorderedGroupIds),
+            );
+          }}
+        >
+          {workspace.folders.map(renderFolderGroup)}
+        </SortableList>
+      </div>
+    </ExplorerGroup>
   );
 }
 

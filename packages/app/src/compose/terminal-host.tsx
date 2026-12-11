@@ -1,4 +1,4 @@
-import type { ComponentType, ReactElement } from 'react';
+import { useMemo, type ComponentType, type ReactElement } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { FrameChromeProvider } from '@midnite/studio-frame';
@@ -13,6 +13,8 @@ import { focusIsInOpenMenuTree } from '../components/use-dismissable';
 import { usePaletteStore } from '../features/themes/palette-store';
 import { resolveTerminalPalette } from '../features/themes/resolve-palette';
 import { revealSession } from '../features/terminal/reveal-session';
+import { resolveWorkspaceIconUrl, useWorkspacesStore } from '../features/repos/workspaces-store';
+import { WORKSPACE_COLORS } from '../features/repos/workspaces-section';
 import { openLinkFromEvent } from '../services/open-in-midnite';
 import { useRepoLogo, useRepos } from '../services/queries';
 import { DEFAULT_LAYOUT, LAYOUT_BOUNDS, useUiStore } from '../store/ui-store';
@@ -104,6 +106,21 @@ export const STUDIO_TERMINAL_HOST = {
   // Phase 154 Theme F: custom agents in the `+` menu and in each session's chrome.
   useAgentProfiles: useStudioAgentProfiles,
   prepareProfileLaunch: studioPrepareProfileLaunch,
+  useWorkspaces: () => {
+    const workspaces = useWorkspacesStore((s) => s.workspaces);
+    const reposData = useRepos().data;
+    return useMemo(() => {
+      const repos = reposData ?? [];
+      return workspaces.map((ws) => ({
+        id: ws.id,
+        name: ws.name,
+        folderPath: ws.folderPath,
+        memberPaths: ws.members.map((m) => m.path),
+        iconUrl: resolveWorkspaceIconUrl(ws, repos),
+        color: WORKSPACE_COLORS.find((c) => c.id === ws.color)?.swatch ?? ws.color,
+      }));
+    }, [workspaces, reposData]);
+  },
 } satisfies TerminalHost;
 
 /**
