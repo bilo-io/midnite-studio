@@ -62,7 +62,7 @@ describe('Media composition', () => {
 });
 
 describe('Media home view', () => {
-  it('opens on the Library with only it in the rail, and offers to add a folder', async () => {
+  it('opens on the Library with only it (after the pinned Dashboard) in the rail, and offers to add a folder', async () => {
     render(<MediaApp />);
     expect(screen.getByRole('img', { name: 'Midnyte Media' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();

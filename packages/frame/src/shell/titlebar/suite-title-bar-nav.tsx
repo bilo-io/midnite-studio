@@ -32,6 +32,11 @@ export type SuiteTitleBarNavProps = {
   activeViewIcon: IconComponent;
   settingsOpen?: boolean;
   onCloseSettings?: () => void;
+  /**
+   * Whether the title bar lists repositories and shows the repo/branch crumbs. An app that must never
+   * reach the repository bridge (Browser, which an agent can drive) turns it off, and no list query runs.
+   */
+  repoPicker?: boolean;
 };
 
 function TitleBarActionButton({
@@ -88,6 +93,7 @@ export function SuiteTitleBarNav({
   activeViewIcon: ActiveViewIcon,
   settingsOpen = false,
   onCloseSettings,
+  repoPicker = true,
 }: SuiteTitleBarNavProps) {
   const chrome = useOptionalFrameChrome();
   const dialogs = chrome?.useDialogs();
@@ -104,6 +110,7 @@ export function SuiteTitleBarNav({
       return [];
     },
     staleTime: 30_000,
+    enabled: repoPicker,
   });
 
   const selectedRepo = repos.find((r) => r.id === selectedRepoId) ?? repos[0] ?? null;
@@ -157,7 +164,7 @@ export function SuiteTitleBarNav({
     dialogs.openMenu(event, items);
   };
 
-  const canOpenRepoMenu = Boolean(dialogs && (repos.length > 1 || (bridge()?.repos?.pickDirectory && bridge()?.repos?.open)));
+  const canOpenRepoMenu = Boolean(repoPicker && dialogs && (repos.length > 1 || (bridge()?.repos?.pickDirectory && bridge()?.repos?.open)));
 
   return (
     <div className="flex min-w-0 items-center" data-testid="suite-titlebar-nav">
@@ -188,7 +195,7 @@ export function SuiteTitleBarNav({
               </span>
             )}
           </span>
-        ) : bridge()?.repos?.pickDirectory && dialogs ? (
+        ) : repoPicker && bridge()?.repos?.pickDirectory && dialogs ? (
           <span className="flex min-w-0 items-center">
             <button
               type="button"

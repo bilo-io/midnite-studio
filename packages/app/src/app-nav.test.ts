@@ -122,8 +122,6 @@ describe('the rail as the app\'s table of contents', () => {
       '/health/nutrition',
       '/health/workouts',
       '/health/progress',
-      // Browser
-      '/browser',
     ]);
   });
 

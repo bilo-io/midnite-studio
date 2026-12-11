@@ -9,7 +9,7 @@ import {
 } from './nav-visibility';
 
 describe('RAIL_VIEW_IDS', () => {
-  it('opens with Dashboard then Workspace and lists Mind as Notes, Capture, Knowledge', () => {
+  it('opens with Core (Dashboard), then Workspace from Explorer, and lists Mind as Notes, Capture, Knowledge', () => {
     expect(RAIL_VIEW_IDS.slice(0, 2)).toEqual(['dashboard', 'files']);
     const notes = RAIL_VIEW_IDS.indexOf('notes');
     expect(RAIL_VIEW_IDS.slice(notes, notes + 3)).toEqual(['notes', 'capture', 'knowledge']);

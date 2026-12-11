@@ -76,6 +76,8 @@ export type SuiteAppShellProps = {
    * hidden view keeps its layout box (`visibility`, never `display: none`), so anything measuring it sees no resize.
    */
   keepViewMounted?: boolean;
+  /** Show the title bar's repository picker and crumbs (default true); see `SuiteTitleBarNavProps.repoPicker`. */
+  repoPicker?: boolean;
   /**
    * Renders the active view; Settings is the shell's own.
    *
@@ -107,6 +109,7 @@ export function SuiteAppShell({
   statusPanels = {},
   panels,
   onSettingsOpenChange,
+  repoPicker = true,
   keepViewMounted = false,
   extraWidgets,
   children,
@@ -242,6 +245,7 @@ export function SuiteAppShell({
           activeViewIcon={activeNavMeta.icon}
           settingsOpen={settingsOpen}
           onCloseSettings={() => setSettingsOpen(false)}
+          repoPicker={repoPicker}
         />
       }
       {...(panels ? { panels } : {})}
