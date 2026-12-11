@@ -1,18 +1,28 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { LuLock, LuToggleRight } from 'react-icons/lu';
 
 import { SettingsSwitchRow, useFeatureTogglesStore, useFrameChrome } from '@midnite/studio-frame';
 import {
   dependentsOf,
-  FEATURE_TOGGLE_GROUPS,
   FEATURE_TOGGLE_IDS,
+  featureForView,
   featureToggle,
   isFeatureOn,
   requirementsOf,
   type FeatureToggleId,
 } from '@midnite/studio-shared';
 
+import { categoryIconFor } from '../../../components/nav-category-icons';
+import {
+  CORE_GROUP_KEY,
+  CORE_NAV_ITEMS,
+  orderRailGroups,
+  RAIL_GROUPS,
+  type RailGroupKey,
+  type RailNavItem,
+} from '../../../components/nav-groups';
 import { bridge } from '../../../services/bridge';
+import { useUiStore } from '../../../store/ui-store';
 import { SettingsAccordion } from '../settings-section';
 
 /** What can never be switched off, and why — listed so the page accounts for every feature. */
@@ -45,6 +55,90 @@ export function featureRowDescription(id: FeatureToggleId): string {
     .join(' ');
 }
 
+/** The section holding the toggles no rail row shows: panels (the browser pane, Companion…) and tools. */
+export const PANELS_SECTION_KEY = 'panels';
+
+export type FeatureSectionKey = RailGroupKey | typeof CORE_GROUP_KEY | typeof PANELS_SECTION_KEY;
+
+/** A toggle as one rail group shows it: the switch, and the names of the group's rail rows it covers. */
+export type FeatureSectionToggle = { id: FeatureToggleId; railLabels: string[] };
+
+export type FeatureSection = {
+  key: FeatureSectionKey;
+  title: string;
+  /** Toggles whose switch is drawn here: the first rail group (in default order) that shows one of their views. */
+  toggles: FeatureSectionToggle[];
+  /** Toggles switched in an earlier group that this group also shows rows of (Media's tabs under GameDev). */
+  follows: FeatureSectionToggle[];
+  /** The group's rail rows no toggle owns: part of the git client or the frame, so never off. */
+  alwaysOn: string[];
+};
+
+const railSections = (): { key: RailGroupKey | typeof CORE_GROUP_KEY; title: string; items: readonly RailNavItem[] }[] => [
+  { key: CORE_GROUP_KEY, title: 'Core', items: CORE_NAV_ITEMS },
+  ...RAIL_GROUPS,
+];
+
+/**
+ * The Features page's sections, read off the rail so the two cannot drift: Core, then each rail group in the
+ * user's rail order (its title, and its rows' labels), then "Panels and tools" for the toggles with no rail row.
+ * A toggle's switch sits in the first group that shows it in the rail's DEFAULT order, so dragging groups on
+ * the rail never moves a switch to the group that merely follows it.
+ */
+export function featurePageSections(navGroupOrder: unknown): FeatureSection[] {
+  const home = new Map<FeatureToggleId, RailGroupKey | typeof CORE_GROUP_KEY>();
+  for (const group of railSections()) {
+    for (const item of group.items) {
+      const owner = featureForView(item.view);
+      if (owner !== undefined && !home.has(owner)) home.set(owner, group.key);
+    }
+  }
+  const ordered = [railSections()[0]!, ...orderRailGroups(navGroupOrder)];
+  const sections: FeatureSection[] = ordered.map((group) => {
+    const byToggle = new Map<FeatureToggleId, string[]>();
+    const alwaysOn: string[] = [];
+    for (const item of group.items) {
+      const owner = featureForView(item.view);
+      if (owner === undefined) {
+        if (!alwaysOn.includes(item.label)) alwaysOn.push(item.label);
+        continue;
+      }
+      const labels = byToggle.get(owner) ?? [];
+      if (!labels.includes(item.label)) labels.push(item.label);
+      byToggle.set(owner, labels);
+    }
+    const entries = [...byToggle].map(([id, railLabels]) => ({ id, railLabels }));
+    return {
+      key: group.key,
+      title: group.title,
+      toggles: entries.filter((entry) => home.get(entry.id) === group.key),
+      follows: entries.filter((entry) => home.get(entry.id) !== group.key),
+      alwaysOn,
+    };
+  });
+  sections.push({
+    key: PANELS_SECTION_KEY,
+    title: 'Panels and tools',
+    toggles: FEATURE_TOGGLE_IDS.filter((id) => !home.has(id)).map((id) => ({ id, railLabels: [] })),
+    follows: [],
+    alwaysOn: [],
+  });
+  return sections;
+}
+
+/** The rail rows a switch covers, when they are not simply the switch's own name. */
+function railNote({ id, railLabels }: FeatureSectionToggle): string {
+  const label = featureToggle(id).label;
+  if (railLabels.length === 0 || (railLabels.length === 1 && railLabels[0] === label)) return '';
+  return `On the rail: ${railLabels.join(', ')}.`;
+}
+
+function sectionIcon(key: FeatureSectionKey): ReactNode {
+  if (key === PANELS_SECTION_KEY) return <LuToggleRight className="h-4 w-4" />;
+  const { Icon, color } = categoryIconFor(key);
+  return <Icon aria-hidden className="h-4 w-4" style={{ color }} />;
+}
+
 /**
  * Settings ▸ Features (Phase 135 Theme D) — one switch per feature, grouped as the rail groups them. Off hides the
  * feature everywhere and stops its work in main; its data stays until "Delete data" is used on a feature that is off.
@@ -53,6 +147,8 @@ export function FeaturesPage() {
   const dialogs = useFrameChrome().useDialogs();
   const disabled = useFeatureTogglesStore((s) => s.disabled);
   const setEnabled = useFeatureTogglesStore((s) => s.setEnabled);
+  const navGroupOrder = useUiStore((s) => s.navGroupOrder);
+  const sections = useMemo(() => featurePageSections(navGroupOrder), [navGroupOrder]);
   const [notice, setNotice] = useState<string | null>(null);
 
   const toggle = useCallback(
@@ -143,20 +239,20 @@ export function FeaturesPage() {
           {notice}
         </p>
       ) : null}
-      {FEATURE_TOGGLE_GROUPS.map((group) => {
-        const ids = FEATURE_TOGGLE_IDS.filter((id) => featureToggle(id).group === group.id);
-        if (ids.length === 0) return null;
-        const offCount = ids.filter((id) => !isFeatureOn(disabled, id)).length;
+      {sections.map((section) => {
+        if (section.toggles.length === 0 && section.follows.length === 0 && section.alwaysOn.length === 0) return null;
+        const offCount = section.toggles.filter(({ id }) => !isFeatureOn(disabled, id)).length;
         return (
           <SettingsAccordion
-            key={group.id}
-            title={group.label}
-            icon={<LuToggleRight className="h-4 w-4" />}
+            key={section.key}
+            title={section.title}
+            icon={sectionIcon(section.key)}
             count={offCount || undefined}
             defaultOpen
           >
-            <div className="flex flex-col divide-y divide-border/60 px-3 py-1" data-feature-group={group.id}>
-              {ids.map((id) => {
+            <div className="flex flex-col divide-y divide-border/60 px-3 py-1" data-feature-group={section.key}>
+              {section.toggles.map((entry) => {
+                const { id } = entry;
                 const on = isFeatureOn(disabled, id);
                 const spec = featureToggle(id);
                 return (
@@ -165,7 +261,7 @@ export function FeaturesPage() {
                       id={`feature-${id}`}
                       testId={`feature-switch-${id}`}
                       label={spec.label}
-                      description={featureRowDescription(id)}
+                      description={[railNote(entry), featureRowDescription(id)].filter(Boolean).join(' ')}
                       title={on ? `Turn off ${spec.label}` : `Turn on ${spec.label}`}
                       on={on}
                       onToggle={(_rowId, next) => toggle(id, next)}
@@ -183,6 +279,23 @@ export function FeaturesPage() {
                   </div>
                 );
               })}
+              {section.follows.map(({ id, railLabels }) => {
+                const spec = featureToggle(id);
+                return (
+                  <div key={id} className="flex flex-col py-1.5 text-xs" data-feature-follows={id}>
+                    <span className="font-medium text-foreground">{railLabels.join(', ')}</span>
+                    <span className="text-muted-foreground">
+                      Switched with {spec.label} ({isFeatureOn(disabled, id) ? 'on' : 'off'}).
+                    </span>
+                  </div>
+                );
+              })}
+              {section.alwaysOn.length > 0 ? (
+                <div className="flex items-center gap-1.5 py-1.5 text-xs text-muted-foreground" data-feature-always-on={section.key}>
+                  <LuLock aria-hidden className="h-3 w-3 shrink-0" />
+                  <span>Always on: {section.alwaysOn.join(', ')}</span>
+                </div>
+              ) : null}
             </div>
           </SettingsAccordion>
         );
