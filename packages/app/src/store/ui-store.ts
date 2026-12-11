@@ -91,6 +91,7 @@ import {
   DEFAULT_KEEP_RECENT_SESSIONS,
   DEFAULT_SESSION_DISPOSE_AFTER_MS,
 } from '../features/terminal/session-mount-policy';
+import { migrateRepoGroups, useLegacyRepoGroupsStore } from './migrate-repo-groups';
 import { DEFAULT_EDITOR_FONT_SIZE, DEFAULT_EDITOR_TAB_SIZE } from '../lib/monaco/editor-prefs';
 import {
   columnSkillKey,
@@ -1284,17 +1285,6 @@ export type UiState = {
   navVisibility: Partial<Record<ViewId, boolean>>;
   setNavViewVisible: (view: ViewId, visible: boolean) => void;
   resetNavVisibility: () => void;
-  /** Ordered list of user-created repo groups. */
-  repoGroups: RepoGroup[];
-  /**
-   * Maps each repo id to the group it belongs to.
-   *
-   * A repo absent from this map is ungrouped — it renders in the flat list
-   * above the groups, which is the default for every repo the user has opened.
-   */
-  repoGroupMembership: Record<string, string>;
-  /** Group ids that are collapsed (same closed-set inversion as repo folds). */
-  collapsedRepoGroups: string[];
   /** Workspace ids (and 'favourites') that are collapsed (Phase 155 Theme B). */
   collapsedWorkspaces: string[];
   /** User-dragged order of workspace ids in the repos panel (Phase 155 Theme B). */
@@ -1512,14 +1502,6 @@ export type UiState = {
    * default would freeze today's answer forever.
    */
   resetSectionFilters: () => void;
-  createRepoGroup: (name: string) => string;
-  renameRepoGroup: (groupId: string, name: string) => void;
-  setRepoGroupColor: (groupId: string, color?: string) => void;
-  deleteRepoGroup: (groupId: string) => void;
-  reorderRepoGroups: (ids: string[]) => void;
-  assignRepoToGroup: (repoId: string, groupId: string) => void;
-  removeRepoFromGroup: (repoId: string) => void;
-  toggleRepoGroup: (groupId: string) => void;
   toggleWorkspace: (workspaceId: string) => void;
   setWorkspaceOrder: (ids: string[]) => void;
   setActiveWorkspace: (id: string | null) => void;
@@ -2344,22 +2326,6 @@ export type UiState = {
 };
 
 /**
- * A user-created group in the repositories sidebar.
- *
- * The group lives in `repoGroups`; which repos belong to it is recorded by
- * adding the repo id to `repoGroupMembership`. That split keeps the membership
- * map cheap to update (one key per repo rather than rewriting the whole groups
- * array every time a repo is added) and lets the panel quickly ask "which group
- * is repo X in?" without scanning every group.
- */
-export type RepoGroup = {
-  /** Stable UUID, never re-used. */
-  id: string;
-  name: string;
-  color?: string;
-};
-
-/**
  * What each entry invokes out of the box — declared beside `AGENT_COMMANDS` in
  * the frame since Phase 113 Theme O (Coder's Tasks seeds its card skills with
  * it too); re-exported so this store's importers do not move.
@@ -2479,9 +2445,6 @@ export type PersistedUi = Pick<
   | 'agentBackends'
   | 'headlessAiOllamaModel'
   | 'skillExecutionMode'
-  | 'repoGroups'
-  | 'repoGroupMembership'
-  | 'collapsedRepoGroups'
   | 'collapsedWorkspaces'
   | 'workspaceOrder'
   | 'activeWorkspaceId'
@@ -3222,9 +3185,6 @@ export const useUiStore = create<UiState>()(
           return { navVisibility: { ...state.navVisibility, [view]: false } };
         }),
       resetNavVisibility: () => set({ navVisibility: {} }),
-      repoGroups: [],
-      repoGroupMembership: {},
-      collapsedRepoGroups: [],
       collapsedWorkspaces: [],
       workspaceOrder: [],
       activeWorkspaceId: null,
@@ -3449,52 +3409,6 @@ export const useUiStore = create<UiState>()(
       setSectionFilter: (view, filtered) =>
         set((state) => ({ sectionFilters: { ...state.sectionFilters, [view]: filtered } })),
       resetSectionFilters: () => set({ sectionFilters: {} }),
-      createRepoGroup: (name) => {
-        const id = `grp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-        set((state) => ({ repoGroups: [...state.repoGroups, { id, name }] }));
-        return id;
-      },
-      renameRepoGroup: (groupId, name) =>
-        set((state) => ({
-          repoGroups: state.repoGroups.map((g) => (g.id === groupId ? { ...g, name } : g)),
-        })),
-      setRepoGroupColor: (groupId, color) =>
-        set((state) => ({
-          repoGroups: state.repoGroups.map((g) => (g.id === groupId ? { ...g, color } : g)),
-        })),
-      deleteRepoGroup: (groupId) =>
-        set((state) => {
-          const next: Record<string, string> = {};
-          for (const [repoId, gid] of Object.entries(state.repoGroupMembership)) {
-            if (gid !== groupId) next[repoId] = gid;
-          }
-          return {
-            repoGroups: state.repoGroups.filter((g) => g.id !== groupId),
-            repoGroupMembership: next,
-            collapsedRepoGroups: state.collapsedRepoGroups.filter((id) => id !== groupId),
-          };
-        }),
-      reorderRepoGroups: (ids) =>
-        set((state) => ({
-          repoGroups: ids
-            .map((id) => state.repoGroups.find((g) => g.id === id))
-            .filter((g): g is RepoGroup => g !== undefined),
-        })),
-      assignRepoToGroup: (repoId, groupId) =>
-        set((state) => ({
-          repoGroupMembership: { ...state.repoGroupMembership, [repoId]: groupId },
-        })),
-      removeRepoFromGroup: (repoId) =>
-        set((state) => {
-          const { [repoId]: _removed, ...rest } = state.repoGroupMembership;
-          return { repoGroupMembership: rest };
-        }),
-      toggleRepoGroup: (groupId) =>
-        set((state) => ({
-          collapsedRepoGroups: state.collapsedRepoGroups.includes(groupId)
-            ? state.collapsedRepoGroups.filter((id) => id !== groupId)
-            : [...state.collapsedRepoGroups, groupId],
-        })),
       toggleWorkspace: (workspaceId) =>
         set((state) => ({
           collapsedWorkspaces: state.collapsedWorkspaces.includes(workspaceId)
@@ -3669,7 +3583,7 @@ export const useUiStore = create<UiState>()(
       name: 'midnite-studio.ui',
       // Phase 77 Theme C: coalesce the whole-slice write a range-input drag fires per pixel.
       storage: debouncedStorage<PersistedUi>('midnite-studio.ui'),
-      version: 44,
+      version: 45,
       partialize: (state): PersistedUi => ({
         layout: state.layout,
         chatsWidthMode: state.chatsWidthMode,
@@ -3769,9 +3683,6 @@ export const useUiStore = create<UiState>()(
         egressSwitches: state.egressSwitches,
         historyRetentionDays: state.historyRetentionDays,
         skillExecutionMode: state.skillExecutionMode,
-        repoGroups: state.repoGroups,
-        repoGroupMembership: state.repoGroupMembership,
-        collapsedRepoGroups: state.collapsedRepoGroups,
         collapsedWorkspaces: state.collapsedWorkspaces,
         workspaceOrder: state.workspaceOrder,
         activeWorkspaceId: state.activeWorkspaceId,
@@ -4171,6 +4082,15 @@ export const useUiStore = create<UiState>()(
         // v43 → v44: the rail regrouped by app category, with a draggable group order. Earlier blobs had none,
         // so they start on the default order; `collapsedNavSections` keys (workspace, git, agents, gamedev) carry over.
         state.navGroupOrder = sanitizeNavGroupOrder(state.navGroupOrder);
+        // v44 → v45 (Phase 155 Theme E): Groups are replaced by .code-workspace files; capture any
+        // non-empty legacy groups for the one-time migration dialog and strip the three keys.
+        if (version < 45) {
+          const { state: nextState, captured } = migrateRepoGroups(state);
+          if (captured) {
+            useLegacyRepoGroupsStore.getState().setPending(captured);
+          }
+          return nextState as PersistedUi;
+        }
         return state as PersistedUi;
       },
       /**
@@ -4241,7 +4161,6 @@ export const useUiStore = create<UiState>()(
           loopModifierSkills: { ...current.loopModifierSkills, ...(saved.loopModifierSkills ?? {}) },
           loopRunOptions: { ...current.loopRunOptions, ...(saved.loopRunOptions ?? {}) },
           ...mergeCustomLoops(saved, current),
-          repoGroupMembership: { ...current.repoGroupMembership, ...saved.repoGroupMembership },
           activeEnvironmentByRepo: {
             ...current.activeEnvironmentByRepo,
             ...saved.activeEnvironmentByRepo,

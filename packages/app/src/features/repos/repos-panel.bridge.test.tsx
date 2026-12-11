@@ -279,8 +279,6 @@ describe('ReposPanel showAllRepos toggle', () => {
       showAllRepos: false,
       selectedRepoId: 'repo-1',
       favouriteRepoIds: [],
-      repoGroups: [],
-      repoGroupMembership: {},
     });
   });
 
