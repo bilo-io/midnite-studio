@@ -7,6 +7,10 @@ import type { ModuleId } from './modules';
 /**
  * Feature toggles (Phase 135): which of Studio's features the user has switched off in Settings ▸ Features.
  *
+ * Where a toggle sits on that page is not recorded here: the page reads it off the rail, placing each toggle in
+ * the rail group that shows its views, and a toggle with no view (a panel or tool) under "Panels and tools". So a
+ * label here is the rail's name for the feature.
+ *
  * One table. A toggle is a user-facing feature that covers one or more feature packages (`packages` — the
  * names in `apps/studio`'s `STUDIO_FEATURES`); every composed package is either covered by exactly one toggle
  * or listed in {@link ALWAYS_ON_FEATURE_PACKAGES} with its reason, and `apps/studio/src/feature-toggles.test.ts`
@@ -16,17 +20,6 @@ import type { ModuleId } from './modules';
  * Terminal, Settings and Accounts are always on: Settings is the frame and Accounts a settings page no toggle
  * claims, and Terminal's package is always-on below.
  */
-
-/** Where a toggle sits on the Features page: the rail's groups, plus the panels and tools with no rail row. */
-export type FeatureToggleGroup = 'pinned' | 'workspace' | 'git' | 'agent' | 'panels';
-
-export const FEATURE_TOGGLE_GROUPS: readonly { id: FeatureToggleGroup; label: string }[] = [
-  { id: 'pinned', label: 'Pinned' },
-  { id: 'workspace', label: 'Workspace' },
-  { id: 'git', label: 'Git' },
-  { id: 'agent', label: 'Agents' },
-  { id: 'panels', label: 'Panels and tools' },
-];
 
 /** What a feature keeps on disk and in the renderer — what "Delete this feature's data" removes. */
 export type FeatureDataLocations = {
@@ -42,7 +35,6 @@ export type FeatureToggleSpec = {
   label: string;
   /** One line for the Features page. */
   description: string;
-  group: FeatureToggleGroup;
   /** Features this one needs on. Turning this on turns them on; turning one of them off turns this off. */
   requires: readonly string[];
   /** The `STUDIO_FEATURES` packages this toggle covers. */
@@ -111,7 +103,6 @@ export const FEATURE_TOGGLES = {
   books: {
     label: 'Books',
     description: 'Double-entry bookkeeping: accounts, journals and reports.',
-    group: 'pinned',
     requires: [],
     packages: ['ledger'],
     views: ['books'],
@@ -122,7 +113,6 @@ export const FEATURE_TOGGLES = {
   startup: {
     label: 'Startup',
     description: 'Roadmap, runway, projections, investor updates, invoices and vendors for your company.',
-    group: 'pinned',
     requires: [],
     packages: [],
     modules: ['startup'],
@@ -135,7 +125,6 @@ export const FEATURE_TOGGLES = {
   notes: {
     label: 'Notes',
     description: 'Markdown notes, the Notes panel and quick capture.',
-    group: 'pinned',
     requires: [],
     packages: ['notes'],
     views: ['notes'],
@@ -146,7 +135,6 @@ export const FEATURE_TOGGLES = {
   chats: {
     label: 'Chats',
     description: 'Conversations with an agent, with change review.',
-    group: 'pinned',
     requires: [],
     packages: ['chats'],
     views: ['chats'],
@@ -157,7 +145,6 @@ export const FEATURE_TOGGLES = {
   sessions: {
     label: 'Sessions',
     description: 'Every terminal and agent session, live and archived.',
-    group: 'pinned',
     requires: [],
     packages: ['sessions'],
     views: ['sessions'],
@@ -167,9 +154,8 @@ export const FEATURE_TOGGLES = {
     ipcOpen: 'Its two channels list and replay terminals, which the always-on Terminal uses too.',
   },
   optimizer: {
-    label: 'Workspace Optimizer',
+    label: 'Optimizer',
     description: 'Finds build caches and stale dependencies to clean.',
-    group: 'workspace',
     requires: [],
     packages: ['optimizer'],
     views: ['optimizer'],
@@ -180,7 +166,6 @@ export const FEATURE_TOGGLES = {
   monitor: {
     label: 'Monitor',
     description: 'CPU, memory and agent usage over time.',
-    group: 'workspace',
     requires: [],
     packages: ['monitor'],
     views: ['monitor'],
@@ -191,7 +176,6 @@ export const FEATURE_TOGGLES = {
   vault: {
     label: 'Vault',
     description: 'A view of every stored secret, login and sign-in (the secrets themselves stay).',
-    group: 'workspace',
     requires: [],
     packages: ['vault'],
     views: ['vault'],
@@ -203,7 +187,6 @@ export const FEATURE_TOGGLES = {
   capture: {
     label: 'Capture',
     description: 'Screenshots, region grabs, recordings and clipboard history.',
-    group: 'workspace',
     requires: [],
     packages: ['capture'],
     views: ['capture'],
@@ -214,7 +197,6 @@ export const FEATURE_TOGGLES = {
   vanguard: {
     label: 'Guardian',
     description: 'Security findings, sensors and network watch.',
-    group: 'workspace',
     requires: [],
     packages: ['vanguard'],
     views: ['vanguard'],
@@ -225,7 +207,6 @@ export const FEATURE_TOGGLES = {
   tests: {
     label: 'Tests',
     description: "Discover and run a repository's test suites.",
-    group: 'workspace',
     requires: [],
     packages: ['tests'],
     views: ['tests'],
@@ -236,7 +217,6 @@ export const FEATURE_TOGGLES = {
   database: {
     label: 'Database',
     description: 'Connect to databases, browse tables and run queries.',
-    group: 'workspace',
     requires: [],
     packages: ['database'],
     views: ['database'],
@@ -247,7 +227,6 @@ export const FEATURE_TOGGLES = {
   'api-client': {
     label: 'API Client',
     description: 'Send HTTP requests and keep collections.',
-    group: 'workspace',
     requires: [],
     packages: ['api-client'],
     views: ['apiClient'],
@@ -258,7 +237,6 @@ export const FEATURE_TOGGLES = {
   tasks: {
     label: 'Tasks',
     description: 'Project boards, issues and agent-run cards.',
-    group: 'git',
     requires: ['forge'],
     packages: ['tasks'],
     views: ['tasks'],
@@ -267,9 +245,8 @@ export const FEATURE_TOGGLES = {
     data: NO_DATA,
   },
   forge: {
-    label: 'Pull requests and Actions',
+    label: 'Reviews and Actions',
     description: 'Reviews, checks and workflow runs from your forge (Accounts stay).',
-    group: 'git',
     requires: [],
     packages: ['forge'],
     views: ['reviews', 'actions'],
@@ -279,9 +256,8 @@ export const FEATURE_TOGGLES = {
     ipcOpen: "Accounts and the git graph's pull-request and CI badges use the same forge channels.",
   },
   agentProfiles: {
-    label: 'Custom agents',
+    label: 'Agents',
     description: 'Build your own agents on top of the roster CLIs.',
-    group: 'agent',
     requires: [],
     packages: ['agent-profiles'],
     views: ['agents'],
@@ -292,7 +268,6 @@ export const FEATURE_TOGGLES = {
   councils: {
     label: 'Councils',
     description: 'Several agents answer one question; a synthesizer reconciles them.',
-    group: 'agent',
     requires: ['chats'],
     packages: ['councils'],
     views: ['councils'],
@@ -301,9 +276,8 @@ export const FEATURE_TOGGLES = {
     data: { files: ['councils.json', 'council-runs.json'], storeKeys: [], vault: [] },
   },
   workflows: {
-    label: 'Workflows',
+    label: 'Graphs',
     description: 'Graphs of agent and tool steps, with triggers.',
-    group: 'agent',
     requires: [],
     packages: ['workflows'],
     views: ['workflows'],
@@ -312,9 +286,8 @@ export const FEATURE_TOGGLES = {
     data: { files: ['workflows.json', 'workflow-templates.json', 'workflow-runs.json'], storeKeys: [], vault: [] },
   },
   prompts: {
-    label: 'Prompt Lab',
+    label: 'Prompts',
     description: 'Author prompt templates, preview them with live values and repo context, and send them on.',
-    group: 'agent',
     requires: [],
     packages: ['prompts'],
     views: ['prompts'],
@@ -327,11 +300,11 @@ export const FEATURE_TOGGLES = {
   media: {
     label: 'Media',
     description: 'Docs, images, audio, video, maps, terrain, sprites, 3D models and games.',
-    group: 'agent',
     requires: [],
     packages: MEDIA_PACKAGES,
-    // Assets and Game Engine are the GameDev rail group's rows: Media's tabs that moved out, so they follow its switch.
-    views: ['media', 'assets', 'game-engine'],
+    // Assets, Environments and Game Engine are the GameDev rail group's rows: Media's tabs that moved out, so they
+    // follow its switch.
+    views: ['media', 'assets', 'environments', 'game-engine'],
     settingsPages: ['media'],
     commands: [
       'view.media',
@@ -349,7 +322,6 @@ export const FEATURE_TOGGLES = {
   models: {
     label: 'Models',
     description: 'Local Ollama models: pull, run and configure.',
-    group: 'agent',
     requires: [],
     packages: ['models'],
     views: ['models'],
@@ -357,13 +329,37 @@ export const FEATURE_TOGGLES = {
     commands: ['view.models'],
     data: { files: ['ollama-settings.json', 'ollama-digests.json'], storeKeys: [], vault: [] },
   },
+  science: {
+    label: 'Science',
+    description: 'Notebooks and templates for maths, physics, chemistry and biology.',
+    requires: [],
+    packages: [],
+    modules: ['science'],
+    views: ['science'],
+    settingsPages: [],
+    commands: [],
+    data: NO_DATA,
+  },
+  health: {
+    label: 'Health',
+    description: 'Body metrics, meals, workouts and trends.',
+    requires: [],
+    packages: [],
+    modules: ['health'],
+    views: ['health'],
+    settingsPages: [],
+    commands: [],
+    data: NO_DATA,
+  },
   browser: {
     label: 'Browser',
-    description: 'The browser panel and the web apps rail.',
-    group: 'panels',
+    // The browser pane. Not a rail item in Studio: its `browser` view stays registered only so deep links land, so
+    // Settings ▸ Features lists it under "Panels and tools".
+    description: 'The browser pane, its tabs and saved web apps.',
     requires: [],
     packages: ['browser'],
-    views: [],
+    // Off, a deep link to the `browser` view lands on the feature-off notice like any other off view.
+    views: ['browser'],
     settingsPages: ['browser', 'web-apps'],
     commands: BROWSER_COMMANDS,
     data: { files: ['browser-hosts-seen.json', 'browser-tracker-exceptions.json', 'browser-permissions.json', 'downloads.ndjson'], storeKeys: ['midnite-studio.browser'], vault: [] },
@@ -371,7 +367,6 @@ export const FEATURE_TOGGLES = {
   companion: {
     label: 'Companion',
     description: 'The voice companion panel.',
-    group: 'panels',
     requires: [],
     packages: ['companion'],
     views: [],
@@ -382,7 +377,6 @@ export const FEATURE_TOGGLES = {
   loops: {
     label: 'Loops',
     description: 'The quick-access menu and recurring agent loops.',
-    group: 'panels',
     requires: [],
     packages: ['loops'],
     views: [],
@@ -393,7 +387,6 @@ export const FEATURE_TOGGLES = {
   finance: {
     label: 'Finance',
     description: 'Portfolio panel, status-bar ticker and dashboard widgets.',
-    group: 'panels',
     requires: [],
     packages: ['finance'],
     views: [],
@@ -404,7 +397,6 @@ export const FEATURE_TOGGLES = {
   slides: {
     label: 'Slides',
     description: 'Present a Markdown file as slides.',
-    group: 'panels',
     requires: [],
     packages: ['slides'],
     views: [],
@@ -415,7 +407,6 @@ export const FEATURE_TOGGLES = {
   report: {
     label: 'Report an Issue',
     description: 'File a bug with logs and a screenshot attached.',
-    group: 'panels',
     requires: [],
     packages: ['report'],
     views: [],
