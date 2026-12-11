@@ -68,7 +68,7 @@ export type FeatureSection = {
   title: string;
   /** Toggles whose switch is drawn here: the first rail group (in default order) that shows one of their views. */
   toggles: FeatureSectionToggle[];
-  /** Toggles switched in an earlier group that this group also shows rows of (Media's tabs under GameDev). */
+  /** Toggles whose switch sits in another group, but which this group also shows rows of (Media's tabs under GameDev). */
   follows: FeatureSectionToggle[];
   /** The group's rail rows no toggle owns: part of the git client or the frame, so never off. */
   alwaysOn: string[];
