@@ -35,7 +35,7 @@
  *                          runtime, which esbuild cannot resolve statically either
  */
 import { build } from 'esbuild';
-import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -202,4 +202,21 @@ await Promise.all([
 ]);
 mkdirSync(resolve(root, 'dist/bundle'), { recursive: true });
 copyFileSync(overlayHtml, resolve(root, 'dist/bundle/capture-overlay.html'));
+
+/*
+  A UMD dependency esbuild took through its `main` leaves its factory's sibling `require()`s
+  unbundled, and the packaged app dies at launch with "Cannot find module './…'" (jsonc-parser did,
+  above). The minified bundle still carries the wrapper's `define(["require","exports"` signature, so
+  fail the build here, where it is cheap, rather than in an installed app. Fix: alias that package
+  to its ESM build.
+*/
+const UMD_SIGNATURE = 'define(["require","exports"';
+const umdHits = outfiles.filter(({ out }) => readFileSync(out, 'utf8').includes(UMD_SIGNATURE));
+if (umdHits.length > 0) {
+  console.error(
+    `bundle: UMD wrapper found in ${umdHits.map(({ name }) => `${name}.js`).join(', ')} — its relative requires ` +
+      'are not bundled and will throw at launch. Alias the package to its ESM build (see `alias` above).',
+  );
+  process.exit(1);
+}
 
