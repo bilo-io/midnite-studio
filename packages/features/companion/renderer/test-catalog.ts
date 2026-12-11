@@ -140,6 +140,7 @@ export const TEST_COMMAND_ACCESS: Record<CommandId, CompanionAccess> = {
   'companion.toggle': 'never',
   'link.toggleTarget': 'direct',
   'account.switcher.open': 'direct',
+  'workspace.activate': 'direct',
   'setup.open': 'direct',
   'browser.openDevServer': 'direct',
   'activity.toggle': 'direct',

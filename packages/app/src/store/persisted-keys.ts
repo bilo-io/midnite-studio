@@ -185,6 +185,7 @@ export const SESSION_STATE_KEYS = [
   'collapsedRepoGroups', // folded-section ids — disclosure state
   'collapsedWorkspaces', // folded workspace ids — disclosure state (Phase 155 Theme B)
   'workspaceOrder', // workspace order, dragged in the repos panel — an arrangement, like navGroupOrder, not a settings form (Phase 155 Theme B)
+  'activeWorkspaceId', // current selection — active workspace whose folder is the default terminal cwd (Phase 155 Theme C)
   'collapsedRepoSections', // folded-section ids — disclosure state
   'collapsedSettingsGroups', // folded-section ids — disclosure state
   'commitMetaOpen', // accordion/rail open state — disclosure state

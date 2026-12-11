@@ -42,6 +42,9 @@ export const PALETTE_SAFE: readonly CommandId[] = [
   // Opens the account switcher's menu (Phase 90 Theme L) — opening a menu is
   // recoverable by definition; the switch itself is a row the user picks.
   'account.switcher.open',
+  // Opens the workspace quick-pick (Phase 155 Theme C) — opening a menu and
+  // toggling activeWorkspaceId is non-destructive and reversible.
+  'workspace.activate',
   // Opens the setup overlay (Phase 98 Theme A). Every install it offers runs
   // in a visible terminal the user drives, so opening it changes nothing.
   'setup.open',
@@ -186,6 +189,7 @@ export const COMMAND_ACCESS: Record<CommandId, CompanionAccess> = {
   'companion.toggle': 'never',
   'link.toggleTarget': 'direct',
   'account.switcher.open': 'direct',
+  'workspace.activate': 'direct',
   'setup.open': 'direct',
   'browser.openDevServer': 'direct',
   'activity.toggle': 'direct',

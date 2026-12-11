@@ -23,8 +23,16 @@ function Shell({ children }: { children: ReactNode }) {
 
 const setBridge = (list: () => Promise<unknown>) => {
   (window as unknown as { midniteStudio: unknown }).midniteStudio = {
-    terminal: { list },
+    terminal: { list, save: () => Promise.resolve() },
     agent: { list: () => Promise.resolve({ agents: [] }) },
+    pty: {
+      create: () => Promise.resolve({ ptyId: 'pty-1' }),
+      resize: () => Promise.resolve(),
+      write: () => Promise.resolve(),
+      kill: () => Promise.resolve(),
+      onData: () => () => {},
+      onExit: () => () => {},
+    },
   };
 };
 
@@ -65,5 +73,29 @@ describe('TerminalPanel under the default host', () => {
     expect(useTerminalStore.getState().broker).toEqual({ mode: 'unreachable', reason: 'connect ENOENT broker.sock' });
     // Not hydrated: nothing auto-opens over sessions that were never read, and the next mount retries.
     expect(useTerminalStore.getState().hydrated).toBe(false);
+  });
+
+  it('auto-opens with the workspace folder and shows workspace name in the header', async () => {
+    setBridge(() => Promise.resolve({ sessions: [] }));
+    const openSession = vi.spyOn(useTerminalStore.getState(), 'openSession');
+    render(
+      <Shell>
+        <TerminalPanel
+          cwd="/tmp/ws-folder"
+          repoId="repo-1"
+          repoName="my-repo"
+          workspace={{ id: 'ws-1', name: 'Work' }}
+          fitSignal={0}
+        />
+      </Shell>,
+    );
+    await waitFor(() => expect(openSession).toHaveBeenCalledTimes(1));
+    expect(openSession).toHaveBeenCalledWith({
+      kind: 'shell',
+      title: 'Work',
+      cwd: '/tmp/ws-folder',
+      repoId: 'repo-1',
+    });
+    expect(screen.getByText('Work')).toBeTruthy();
   });
 });

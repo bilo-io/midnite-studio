@@ -38,6 +38,8 @@ beforeEach(() => {
     collapsedWorkspaces: [],
     workspaceOrder: [],
     favouriteRepoIds: [],
+    activeWorkspaceId: null,
+    selectedRepoId: 'repo-1',
   });
 });
 
@@ -209,9 +211,9 @@ describe('workspaces — WorkspaceHeader component', () => {
 
     fireEvent.error(img!);
     expect(container.querySelector('img')).toBeNull();
-    // Fallback LuLayers svg is rendered inside the toggle button
+    // Fallback LuLayers svg is rendered inside the workspace header button
     const toggleBtn = screen.getByRole('button', { name: /Work 1/ });
-    expect(toggleBtn.querySelectorAll('svg').length).toBeGreaterThanOrEqual(2);
+    expect(toggleBtn.querySelectorAll('svg').length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows delete confirm dialog naming the file path and stating repos are untouched', async () => {
@@ -324,5 +326,41 @@ describe('workspaces — RepoFavouritesSection component', () => {
     });
     fireEvent.click(fetchAllBtn);
     expect(onFetchAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('activates and deactivates a workspace on header click without changing selectedRepoId', () => {
+    const ws = makeWs({ id: 'ws-1', name: 'Work' });
+    render(
+      <DialogHost>
+        <WorkspaceHeader workspace={ws} repoCount={2} open={true} onToggle={() => {}} />
+      </DialogHost>,
+    );
+
+    const headerBtn = screen.getByRole('button', { name: /^Work 2$/ });
+    expect(screen.queryByTestId('workspace-active-pill-ws-1')).toBeNull();
+
+    fireEvent.click(headerBtn);
+    expect(useUiStore.getState().activeWorkspaceId).toBe('ws-1');
+    expect(useUiStore.getState().selectedRepoId).toBe('repo-1');
+    expect(screen.getByTestId('workspace-active-pill-ws-1').textContent).toBe('Active');
+
+    fireEvent.click(headerBtn);
+    expect(useUiStore.getState().activeWorkspaceId).toBeNull();
+    expect(screen.queryByTestId('workspace-active-pill-ws-1')).toBeNull();
+  });
+
+  it('clears activeWorkspaceId via Deactivate in the kebab menu', async () => {
+    const ws = makeWs({ id: 'ws-1', name: 'Work' });
+    useUiStore.setState({ activeWorkspaceId: 'ws-1' });
+    render(
+      <DialogHost>
+        <WorkspaceHeader workspace={ws} repoCount={2} open={true} onToggle={() => {}} />
+      </DialogHost>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for workspace Work' }));
+    const deactivate = await screen.findByRole('menuitem', { name: 'Deactivate' });
+    fireEvent.click(deactivate);
+    expect(useUiStore.getState().activeWorkspaceId).toBeNull();
   });
 });
