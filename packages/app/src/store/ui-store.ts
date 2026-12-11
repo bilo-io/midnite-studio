@@ -1299,6 +1299,8 @@ export type UiState = {
   collapsedWorkspaces: string[];
   /** User-dragged order of workspace ids in the repos panel (Phase 155 Theme B). */
   workspaceOrder: string[];
+  /** Currently active workspace id whose folder is the default terminal cwd (Phase 155 Theme C). */
+  activeWorkspaceId: string | null;
   /** Repos marked as favourites, pinned to the top Favourites group in the sidebar. */
   favouriteRepoIds: string[];
   /** Which of the graph styles is drawn. A preference, so it persists. */
@@ -1520,6 +1522,7 @@ export type UiState = {
   toggleRepoGroup: (groupId: string) => void;
   toggleWorkspace: (workspaceId: string) => void;
   setWorkspaceOrder: (ids: string[]) => void;
+  setActiveWorkspace: (id: string | null) => void;
   toggleFavouriteRepo: (repoId: string) => void;
   setGraphTheme: (theme: GraphThemeId) => void;
   setRendererVariant: (variant: KnowledgeVariantId) => void;
@@ -2481,6 +2484,7 @@ export type PersistedUi = Pick<
   | 'collapsedRepoGroups'
   | 'collapsedWorkspaces'
   | 'workspaceOrder'
+  | 'activeWorkspaceId'
   | 'favouriteRepoIds'
   | 'updatesAutoCheck'
   | 'updateChannel'
@@ -3223,6 +3227,7 @@ export const useUiStore = create<UiState>()(
       collapsedRepoGroups: [],
       collapsedWorkspaces: [],
       workspaceOrder: [],
+      activeWorkspaceId: null,
       favouriteRepoIds: [],
       graphTheme: DEFAULT_GRAPH_THEME,
       rendererVariant: DEFAULT_KNOWLEDGE_VARIANT,
@@ -3497,6 +3502,7 @@ export const useUiStore = create<UiState>()(
             : [...state.collapsedWorkspaces, workspaceId],
         })),
       setWorkspaceOrder: (workspaceOrder) => set({ workspaceOrder }),
+      setActiveWorkspace: (activeWorkspaceId) => set({ activeWorkspaceId }),
       toggleFavouriteRepo: (repoId) =>
         set((state) => ({
           favouriteRepoIds: state.favouriteRepoIds.includes(repoId)
@@ -3768,6 +3774,7 @@ export const useUiStore = create<UiState>()(
         collapsedRepoGroups: state.collapsedRepoGroups,
         collapsedWorkspaces: state.collapsedWorkspaces,
         workspaceOrder: state.workspaceOrder,
+        activeWorkspaceId: state.activeWorkspaceId,
         favouriteRepoIds: state.favouriteRepoIds,
         updatesAutoCheck: state.updatesAutoCheck,
         updateChannel: state.updateChannel,

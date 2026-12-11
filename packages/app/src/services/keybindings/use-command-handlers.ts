@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import type { CommandId } from '@midnite/studio-shared';
 
+import { LuLayers } from 'react-icons/lu';
 import { useDialogs } from '../../components/dialog-host';
 import { navCommandDisabledReason, withFeatureToggles } from '../../components/nav-visibility';
 import { activePanelBack, activePanelForward } from '../../components/panel-stack/active-panel';
@@ -43,6 +44,7 @@ import {
   type ViewId,
 } from '../../store/ui-store';
 import { useWorkflowRunCommandStore } from '@midnite/studio-feature-workflows/renderer';
+import { orderWorkspaces, useWorkspacesStore } from '../../features/repos/workspaces-store';
 import { bridge } from '../bridge';
 import { openInMidnite } from '../open-in-midnite';
 import { useCloseRepo, usePickAndOpenRepo, useRepos } from '../queries';
@@ -328,6 +330,46 @@ export function useCommandHandlers(): CommandRuntime {
       run: () => {
         if (useUiStore.getState().forgeSwitcherPlacement === 'hidden') openAccountsSettings();
         else useAccountSwitcherStore.getState().requestOpen();
+      },
+    },
+    /*
+      Phase 155 Theme C. Opens a filterable quick-pick of workspaces plus "None"
+      to set or clear `activeWorkspaceId` without changing `selectedRepoId`.
+    */
+    'workspace.activate': {
+      enabled: true,
+      run: () => {
+        const { workspaces } = useWorkspacesStore.getState();
+        const { activeWorkspaceId, workspaceOrder, setActiveWorkspace } = useUiStore.getState();
+        const ordered = orderWorkspaces(workspaces, workspaceOrder);
+        dialogs.openMenu(
+          {
+            clientX: Math.max(24, Math.round(window.innerWidth / 2 - 140)),
+            clientY: 80,
+          },
+          [
+            {
+              label: 'None',
+              checked: activeWorkspaceId === null || !workspaces.some((w) => w.id === activeWorkspaceId),
+              checkKind: 'radio',
+              onSelect: () => setActiveWorkspace(null),
+            },
+            ...(ordered.length > 0 ? [{ type: 'separator' } as const] : []),
+            ...ordered.map((ws) => ({
+              label: ws.name,
+              icon: LuLayers,
+              keywords: ws.folderPath,
+              checked: activeWorkspaceId === ws.id,
+              checkKind: 'radio' as const,
+              onSelect: () => setActiveWorkspace(ws.id),
+            })),
+          ],
+          {
+            filterable: true,
+            filterThreshold: 0,
+            searchPlaceholder: 'Activate workspace…',
+          },
+        );
       },
     },
     /*

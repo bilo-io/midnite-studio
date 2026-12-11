@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { useDroppable } from '@dnd-kit/core';
 import {
+  LuCheck,
   LuChevronRight,
   LuChevronsDownUp,
   LuChevronsUpDown,
@@ -19,6 +20,7 @@ import {
   LuPencil,
   LuStar,
   LuTrash2,
+  LuX,
 } from 'react-icons/lu';
 
 import { Collapse } from '@bilo-io/ui';
@@ -157,7 +159,9 @@ export function WorkspaceHeader({
   repos = [],
   repoCount,
   open,
+  active: activeProp,
   onToggle,
+  onToggleActive,
   onToggleCollapseAll,
   allCollapsed,
   onFetchAll,
@@ -168,13 +172,25 @@ export function WorkspaceHeader({
   repos?: readonly RepoDescriptor[];
   repoCount: number;
   open: boolean;
+  active?: boolean;
   onToggle: () => void;
+  onToggleActive?: () => void;
   onToggleCollapseAll?: () => void;
   allCollapsed?: boolean;
   onFetchAll?: () => void;
   isFetching?: boolean;
   onError?: (message: string) => void;
 }) {
+  const storeActive = useUiStore((s) => s.activeWorkspaceId === workspace.id);
+  const setActiveWorkspace = useUiStore((s) => s.setActiveWorkspace);
+  const active = activeProp ?? storeActive;
+  const handleToggleActive = () => {
+    if (onToggleActive) {
+      onToggleActive();
+      return;
+    }
+    setActiveWorkspace(active ? null : workspace.id);
+  };
   const drag = useSortableRow(workspaceSortableId(workspace.id));
   const drop = useDroppable({
     id: workspaceDropId(workspace.id),
@@ -199,6 +215,18 @@ export function WorkspaceHeader({
 
   const openMenu = (at: { clientX: number; clientY: number }) => {
     dialogs.openMenu(at, [
+      active
+        ? {
+            label: 'Deactivate',
+            icon: LuX,
+            onSelect: handleToggleActive,
+          }
+        : {
+            label: 'Activate',
+            icon: LuCheck,
+            onSelect: handleToggleActive,
+          },
+      { type: 'separator' },
       {
         label: 'Rename…',
         icon: LuPencil,
@@ -311,7 +339,9 @@ export function WorkspaceHeader({
         event.preventDefault();
         openMenu(event);
       }}
-      className={`group flex h-7 items-center gap-1 border-t border-border/60 ${
+      className={`group flex h-7 items-center gap-1 border-t border-border/60 border-l-2 ${
+        active ? 'border-l-primary' : 'border-l-transparent'
+      } ${
         colorDef ? 'transition-colors hover:bg-[var(--group-bg-hover)]' : 'bg-background'
       } ${drop.isOver ? 'ring-1 ring-primary bg-primary/10' : ''} px-1 pr-2 ${
         drag.isDragging ? 'opacity-80' : ''
@@ -333,14 +363,24 @@ export function WorkspaceHeader({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left transition-colors hover:text-foreground"
+        aria-label={open ? `Collapse ${workspace.name}` : `Expand ${workspace.name}`}
+        className="flex h-5 w-4 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"
       >
         <LuChevronRight
           aria-hidden
-          className={`h-3 w-3 shrink-0 text-muted-foreground transition-transform duration-150 ease-in-out ${
+          className={`h-3 w-3 shrink-0 transition-transform duration-150 ease-in-out ${
             open ? 'rotate-90' : ''
           }`}
         />
+      </button>
+
+      {/* Activate toggle */}
+      <button
+        type="button"
+        onClick={handleToggleActive}
+        aria-pressed={active}
+        className="flex min-w-0 flex-1 items-center gap-1.5 rounded text-left transition-colors hover:text-foreground"
+      >
         {iconUrl && !imgError ? (
           <img
             src={iconUrl}
@@ -373,6 +413,15 @@ export function WorkspaceHeader({
         )}
         <span className="text-[11px] tabular-nums text-muted-foreground/70">{repoCount}</span>
       </button>
+
+      {active ? (
+        <span
+          data-testid={`workspace-active-pill-${workspace.id}`}
+          className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary"
+        >
+          Active
+        </span>
+      ) : null}
 
       {/* Workspace Collapse / Expand All toggle */}
       {onToggleCollapseAll ? (
@@ -474,6 +523,8 @@ export function WorkspaceItem({
 }) {
   const collapsed = useUiStore((s) => s.collapsedWorkspaces.includes(workspace.id));
   const toggleWorkspace = useUiStore((s) => s.toggleWorkspace);
+  const active = useUiStore((s) => s.activeWorkspaceId === workspace.id);
+  const setActiveWorkspace = useUiStore((s) => s.setActiveWorkspace);
   const open = !collapsed;
 
   const bodyId = `workspace-body-${workspace.id}`;
@@ -485,7 +536,9 @@ export function WorkspaceItem({
         repos={repos}
         repoCount={memberCount}
         open={open}
+        active={active}
         onToggle={() => toggleWorkspace(workspace.id)}
+        onToggleActive={() => setActiveWorkspace(active ? null : workspace.id)}
         onToggleCollapseAll={onToggleCollapseAll}
         allCollapsed={allCollapsed}
         onFetchAll={onFetchAll}

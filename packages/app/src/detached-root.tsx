@@ -26,6 +26,8 @@ import { useRepos } from './services/queries';
 import { useReportWindowRepo } from './services/use-report-window-repo';
 import { useWatchInvalidation } from './services/watch-invalidation';
 import { primaryTarget } from './features/repos/use-repo-actions';
+import { resolveActiveWorkspace, resolveTerminalWorkspaceTarget } from './features/repos/active-workspace';
+import { useWorkspacesStore, useWorkspacesSync } from './features/repos/workspaces-store';
 import { useAppearanceSync } from './store/appearance-store';
 import { useUiStore } from './store/ui-store';
 
@@ -117,17 +119,23 @@ function DetachedContent({ role }: { role: Exclude<WindowRole, 'main'> }) {
   const width = useWindowWidth();
   const selectedRepoId = useUiStore((s) => s.selectedRepoId);
   const selectedWorktreePath = useUiStore((s) => s.selectedWorktreePath);
+  const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
+  useWorkspacesSync();
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
+  const activeWorkspace = resolveActiveWorkspace(activeWorkspaceId, workspaces);
   const { data: repos } = useRepos();
   const selectedRepo = repos?.find((repo) => repo.id === selectedRepoId) ?? null;
 
   if (role === 'terminal') {
-    const cwd =
+    const fallbackCwd =
       selectedWorktreePath ?? (selectedRepo ? (primaryTarget(selectedRepo).worktreePath ?? null) : null);
+    const resolvedTerminal = resolveTerminalWorkspaceTarget(activeWorkspace, fallbackCwd);
     return (
       <TerminalPanel
-        cwd={cwd}
+        cwd={resolvedTerminal.cwd}
         repoId={selectedRepoId}
         repoName={selectedRepo?.name ?? 'terminal'}
+        workspace={resolvedTerminal.workspace}
         fitSignal={fitSignal}
       />
     );

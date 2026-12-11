@@ -43,6 +43,8 @@ import { STUDIO_TASKS_HOST } from './compose/tasks-host';
 import { STUDIO_SLIDES_HOST } from './compose/slides-host';
 import { StudioProviders } from './compose/studio-providers';
 import { useContentBoundsSync } from './store/content-bounds-store';
+import { resolveActiveWorkspace, resolveTerminalWorkspaceTarget } from './features/repos/active-workspace';
+import { useWorkspacesStore, useWorkspacesSync } from './features/repos/workspaces-store';
 import { ErrorBoundary } from './components/error-boundary';
 import { ReportIssueHost } from '@midnite/studio-feature-report/renderer';
 import { ToastHost } from './components/toast-host';
@@ -457,6 +459,11 @@ function Shell() {
   // never fires a multi-second ForceAtlas2 pass just to draw the rail.
   const knowledgeGraphExists = useKnowledgeGraphExists(selectedRepoId);
   const selectedWorktreePath = useUiStore((s) => s.selectedWorktreePath);
+  const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
+  useWorkspacesSync();
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
+  const activeWorkspace = resolveActiveWorkspace(activeWorkspaceId, workspaces);
+  const resolvedTerminal = resolveTerminalWorkspaceTarget(activeWorkspace, selectedWorktreePath);
   // The repo's own name labels its terminals; the path is the fallback for a
   // repo that has since been closed out from under a saved session.
   const { data: openRepos } = useRepos();
@@ -1633,9 +1640,10 @@ function Shell() {
                       {/* Guards the tail of the collapse tween — see `browserColumn`'s. */}
                       {terminalDetached ? null : (
                         <TerminalPanel
-                          cwd={selectedWorktreePath}
+                          cwd={resolvedTerminal.cwd}
                           repoId={selectedRepoId}
                           repoName={selectedRepoName}
+                          workspace={resolvedTerminal.workspace}
                           fitSignal={terminalTween.settleCount}
                         />
                       )}

@@ -29,7 +29,7 @@ const revealLegacyListOnce = createRevealOnce();
  * unmount-when-hidden rule — which existed because a hidden shell had no UI to
  * see or stop it. The session list is that UI.
  */
-export function TerminalPanel({ cwd, repoId, repoName, fitSignal }: TerminalPanelProps) {
+export function TerminalPanel({ cwd, repoId, repoName, fitSignal, workspace }: TerminalPanelProps) {
   // The panel and the session list show main-surface sessions plus Kanban
   // ones (`inMainPanel`) — a FAB loop's session (Phase 35) renders inside the
   // FAB panel and nowhere else, so it stays out.
@@ -98,17 +98,19 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal }: TerminalPane
    * to. The panel having content is the condition that matters; `+` is
    * there for a shell alongside it.
    */
+  const defaultTitle = workspace?.name ?? repoName;
+
   useEffect(() => {
     if (!hydrated || !filterLoaded || sessions.length > 0 || !cwd || !repoId) return;
-    useTerminalStore.getState().openSession({ kind: 'shell', title: repoName, cwd, repoId });
-  }, [hydrated, filterLoaded, sessions.length, cwd, repoId, repoName]);
+    useTerminalStore.getState().openSession({ kind: 'shell', title: defaultTitle, cwd, repoId });
+  }, [hydrated, filterLoaded, sessions.length, cwd, repoId, defaultTitle]);
 
   const openNew = (agent?: AgentDefinition) => {
     if (!cwd || !repoId) return;
     useTerminalStore.getState().openSession({
       kind: agent ? 'agent' : 'shell',
       ...(agent ? { agentId: agent.id } : {}),
-      title: repoName,
+      title: defaultTitle,
       cwd,
       repoId,
     });
@@ -116,7 +118,7 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal }: TerminalPane
 
   const openNewProfile = (profile: AgentProfile) => {
     if (!cwd || !repoId || !host.prepareProfileLaunch) return;
-    void launchProfileSession(host.prepareProfileLaunch, profile, { repoId, cwd, title: repoName });
+    void launchProfileSession(host.prepareProfileLaunch, profile, { repoId, cwd, title: defaultTitle });
   };
 
   const active = sessions.find((s) => s.id === activeId) ?? null;
@@ -189,12 +191,16 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal }: TerminalPane
     dragging: list.dragging,
   });
 
+  const headerPath = activeLiveCwd ?? active?.cwd ?? cwd;
+  const workspaceName = workspace && cwd && headerPath === cwd ? workspace.name : undefined;
+
   return (
     // Named for the e2e suite: the panel's own box is what maximizing changes,
     // and its header, its list and its panes are all separately-sized children.
     <div data-terminal-panel className="relative flex h-full min-h-0 flex-col bg-background">
       <TerminalHeader
-        path={activeLiveCwd ?? active?.cwd ?? cwd}
+        path={headerPath}
+        {...(workspaceName ? { workspaceName } : {})}
         state={activeState}
         agent={activeAgent}
         confined={active?.confined === true}
@@ -291,6 +297,8 @@ export type TerminalPanelProps = {
   repoName: string;
   /** Bumped once per settled reveal tween — fits and repaints every open xterm. */
   fitSignal: number;
+  /** Active workspace when terminal cwd is routed to a workspace folder (Phase 155 Theme C). */
+  workspace?: { id: string; name: string } | undefined;
 };
 
 /**
