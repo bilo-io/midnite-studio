@@ -68,8 +68,24 @@ const entryOf = (name) => {
   return resolve(root, `src/${name}/index.ts`);
 };
 
+/*
+  `jsonc-parser` (workspace-store.ts) is pinned to its ESM build. With
+  `platform: 'node'` esbuild takes the package's `main`, `lib/umd/main.js`, whose
+  UMD wrapper `require()`s its siblings (`./impl/format`, …) through a factory
+  argument esbuild cannot follow — so they were left out of the bundle and the
+  packaged app died at launch with "Cannot find module './impl/format'".
+*/
+const requireFromDesktop = createRequire(resolve(root, 'package.json'));
+const jsoncParserEsm = resolve(
+  dirname(requireFromDesktop.resolve('jsonc-parser/package.json')),
+  'lib/esm/main.js',
+);
+
 /** The entry's one import, resolved to this package's source (it has no `exports`). */
-const alias = { '@midnite/studio-desktop/main': resolve(root, 'src/main/index.ts') };
+const alias = {
+  '@midnite/studio-desktop/main': resolve(root, 'src/main/index.ts'),
+  'jsonc-parser': jsoncParserEsm,
+};
 
 const common = {
   bundle: true,
