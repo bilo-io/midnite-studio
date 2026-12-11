@@ -37,6 +37,7 @@ import {
 import { AppShell, DelayedFallback, FrameChromeProvider, NavLockToggle, TitleBarBattery, TitleBarStatus, ToolApprovalHost, useDisabledFeatures, useKnowledgeGraphExists } from '@midnite/studio-frame';
 import { DialogHost } from './components/dialog-host';
 import { FullRecoveryHost } from './features/monitor/full-recovery-dialog';
+import { MigrateGroupsDialog } from './features/repos/migrate-groups-dialog';
 import { STUDIO_FORGE_HOST } from './compose/forge-host';
 import { STUDIO_CHROME } from './compose/studio-chrome';
 import { STUDIO_TASKS_HOST } from './compose/tasks-host';
@@ -1924,6 +1925,8 @@ export function App() {
               <AgentPauseModal />
               {/* Phase 148 Theme D: the Full recovery summary, from the palette or the monitor flyout. */}
               <FullRecoveryHost />
+              {/* Phase 155 Theme E: one-time prompt migrating legacy repoGroups to .code-workspace files. */}
+              <MigrateGroupsDialog />
             </StudioProviders>
             {/*
               Silent, like Slides below: an overlay whose chunk fails to load
