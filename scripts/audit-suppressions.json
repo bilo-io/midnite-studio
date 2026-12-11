@@ -12,66 +12,6 @@
     "expires": "2027-03-31"
   },
   {
-    "advisory": "GHSA-2464-fhr4-w9xw",
-    "package": "next",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): next is never run or bundled. It reaches the lockfile only as an auto-installed peer of next-intl under @bilo-io/shell, and no workspace package imports it. A pnpm override cannot move an auto-installed peer (tried), so the fix lands when @bilo-io/shell resolves a patched next. critical: Next.js: Unauthenticated Remote Code Execution in Image Optimization API when SVG files are used",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-2xp9-vwfh-vxw4",
-    "package": "next",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): next is never run or bundled. It reaches the lockfile only as an auto-installed peer of next-intl under @bilo-io/shell, and no workspace package imports it. A pnpm override cannot move an auto-installed peer (tried), so the fix lands when @bilo-io/shell resolves a patched next. critical: Next.js: Unauthenticated Remote Code Execution in Image Optimization API when AVIF files are used",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-673q-mjm6-r5xr",
-    "package": "next",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): next is never run or bundled. It reaches the lockfile only as an auto-installed peer of next-intl under @bilo-io/shell, and no workspace package imports it. A pnpm override cannot move an auto-installed peer (tried), so the fix lands when @bilo-io/shell resolves a patched next. critical: Next.js: Unauthenticated Remote Code Execution in `use cache` functions returning typed arrays",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-cjq9-62q9-8jv4",
-    "package": "next",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): next is never run or bundled. It reaches the lockfile only as an auto-installed peer of next-intl under @bilo-io/shell, and no workspace package imports it. A pnpm override cannot move an auto-installed peer (tried), so the fix lands when @bilo-io/shell resolves a patched next. high: Next.js has Server-Side Request Forgery in Image Optimization",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-p293-qw3h-jr36",
-    "package": "next",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): next is never run or bundled. It reaches the lockfile only as an auto-installed peer of next-intl under @bilo-io/shell, and no workspace package imports it. A pnpm override cannot move an auto-installed peer (tried), so the fix lands when @bilo-io/shell resolves a patched next. critical: Next.js: Unauthenticated Remote Code Execution on windows-hosted servers",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-p3m5-59mp-jv5r",
-    "package": "next",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): next is never run or bundled. It reaches the lockfile only as an auto-installed peer of next-intl under @bilo-io/shell, and no workspace package imports it. A pnpm override cannot move an auto-installed peer (tried), so the fix lands when @bilo-io/shell resolves a patched next. high: Next.js: Denial of Service in App Router using Server Actions",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-vcvr-r3jv-pc5j",
-    "package": "next",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): next is never run or bundled. It reaches the lockfile only as an auto-installed peer of next-intl under @bilo-io/shell, and no workspace package imports it. A pnpm override cannot move an auto-installed peer (tried), so the fix lands when @bilo-io/shell resolves a patched next. critical: Next.js: Remote Code Execution in next/og ImageResponse",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-f88m-g3jw-g9cj",
-    "package": "sharp",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): the flaw is in libvips image decoders, reachable only by handing sharp an untrusted image. sharp 0.34 comes from @huggingface/transformers 3 (which pins ^0.34) and is used here for audio models only (TTS, music generation); sharp 0.35.3 is a peer of the never-run next. The fix is transformers 4, a major of a runtime dependency and out of scope for a remediation pass. high: sharp inherited vulnerabilities in libvips: CVE-2026-33327, CVE-2026-33328, CVE-2026-35590, CVE-2026-35591",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-rgj7-g3m4-5g8c",
-    "package": "sharp",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): the flaw is in libvips image decoders, reachable only by handing sharp an untrusted image. sharp 0.34 comes from @huggingface/transformers 3 (which pins ^0.34) and is used here for audio models only (TTS, music generation); sharp 0.35.3 is a peer of the never-run next. The fix is transformers 4, a major of a runtime dependency and out of scope for a remediation pass. high: sharp: Vulnerabilities in libheif: GHSA-g89c-p67h-r497 and GHSA-2jg2-4ch7-h545",
-    "expires": "2027-03-31"
-  },
-  {
-    "advisory": "GHSA-wq5f-xc86-pv6w",
-    "package": "sharp",
-    "reason": "Accepted 2026-12-03 (Security phase 1 B): the flaw is in libvips image decoders, reachable only by handing sharp an untrusted image. sharp 0.34 comes from @huggingface/transformers 3 (which pins ^0.34) and is used here for audio models only (TTS, music generation); sharp 0.35.3 is a peer of the never-run next. The fix is transformers 4, a major of a runtime dependency and out of scope for a remediation pass. high: sharp : Vulnerability in librsvg dependency CVE-2026-96889",
-    "expires": "2027-03-31"
-  },
-  {
     "advisory": "GHSA-23hp-3jrh-7fpw",
     "package": "tar",
     "reason": "Accepted 2026-12-03 (Security phase 1 B): tar runs only at install and build time. dugite's postinstall unpacks its pinned git build after a sha256 check, node-gyp, @electron/rebuild and electron-builder unpack Electron headers and our own app during dist, and onnxruntime-node's install script fetches CUDA binaries on Linux only. No shipped code path hands tar an untrusted archive. The fix is tar 8, a major under every one of those dependents; revisit with the electron-builder 26 bump. critical: node-tar: Decompression/parse DoS via unlimited input",
