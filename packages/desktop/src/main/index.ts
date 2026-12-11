@@ -78,6 +78,8 @@ import { registerApiClientFeatureHandlers, shutdownApiClientFeature } from './ip
 import { registerFinanceHandlers } from './ipc/finance-handlers';
 import { registerLedgerHandlers, releaseLedgerOnQuit } from './ipc/ledger-handlers';
 import { registerStartupHandlers } from './ipc/startup-handlers';
+import { healthModuleMain } from '@midnite/studio-module-health/main';
+import { scienceModuleMain } from '@midnite/studio-module-science/main';
 import { configureSecrets, configureVaultGrants, registerSecretsHandlers } from './ipc/secrets-handlers';
 import { createSecretsVault } from './secrets-vault';
 import {
@@ -107,7 +109,7 @@ import { configureNotes, registerNotesHandlers } from './ipc/notes-handlers';
 import { createSessionHistoryStore } from './session-history-store';
 import { createNotesStore } from '@midnite/studio-feature-notes/main';
 import { registerScaffoldHandlers } from './ipc/scaffold-handlers';
-import { handle, handleBare } from './ipc/handle';
+import { handle, handleBare, handleSend } from './ipc/handle';
 import { probeSetupItems } from './setup-probe';
 import { registerActHandlers } from './ipc/act-handlers';
 import { createStudioForgePoller, registerForgeFeatureHandlers } from './ipc/forge-feature-handlers';
@@ -721,6 +723,27 @@ export const startStudioMain: StartStudioMain = () => {
       const books = registerLedgerHandlers();
       releaseLedgerOnQuit(books.dispose);
       registerStartupHandlers(books.service, getMainWindow, loginShellReady);
+      {
+        const moduleCtx = {
+          ipc: { handle, handleBare, send: handleSend },
+          emit: broadcastToAllWindows,
+          trashItem: (p: string) => shell.trashItem(p),
+        };
+        scienceModuleMain.register(moduleCtx, {
+          userData: app.getPath('userData'),
+          showOpenDialog: async (opts) => {
+            const win = getMainWindow();
+            return win && !win.isDestroyed() ? dialog.showOpenDialog(win, opts) : dialog.showOpenDialog(opts);
+          },
+        });
+        healthModuleMain.register(moduleCtx, {
+          userData: app.getPath('userData'),
+          showSaveDialog: async (opts) => {
+            const win = getMainWindow();
+            return win && !win.isDestroyed() ? dialog.showSaveDialog(win, opts) : dialog.showSaveDialog(opts);
+          },
+        });
+      }
       registerApiClientFeatureHandlers(getMainWindow);
       registerMcpHandlers();
       registerCompanionHandlers();

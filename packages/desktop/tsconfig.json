@@ -19,6 +19,8 @@
     { "path": "../knowledge" },
     { "path": "../runtime" },
     { "path": "../modules/startup/tsconfig.main.json" },
+    { "path": "../modules/science/tsconfig.main.json" },
+    { "path": "../modules/health/tsconfig.main.json" },
     { "path": "../features/optimizer/tsconfig.main.json" },
     { "path": "../features/monitor/tsconfig.main.json" },
     { "path": "../features/terminal/tsconfig.main.json" },

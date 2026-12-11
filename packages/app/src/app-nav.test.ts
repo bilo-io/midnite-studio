@@ -88,16 +88,42 @@ describe('the rail as the app\'s table of contents', () => {
       '/tests',
       '/database',
       '/apiClient',
-      // Media: four tabs of one view
+      // Media: Library at top + four tabs of one view
+      '/media/library',
       '/media/doc',
       '/media/image',
       '/media/audio',
       '/media/video',
-      // Money, Startup, GameDev
-      '/books',
-      '/startup',
+      // Money (Books tabs)
+      '/books/overview',
+      '/books/journal',
+      '/books/accounts',
+      '/books/reports',
+      '/books/tax',
+      '/books/import',
+      // Startup (tabs)
+      '/startup/projections',
+      '/startup/overview',
+      '/startup/roadmap',
+      '/startup/runway',
+      '/startup/updates',
+      '/startup/invoices',
+      '/startup/vendors',
+      // GameDev
       '/assets',
+      '/environments',
       '/game-engine',
+      // Science
+      '/science/notebooks',
+      '/science/templates',
+      // Health
+      '/health/today',
+      '/health/biometrics',
+      '/health/nutrition',
+      '/health/workouts',
+      '/health/progress',
+      // Browser
+      '/browser',
     ]);
   });
 
@@ -105,7 +131,7 @@ describe('the rail as the app\'s table of contents', () => {
     const labels = ALL_NAV_ITEMS.map((item) => item.label);
     for (const label of [
       'Dashboard',
-      'Books',
+      'Journal',
       'Notes',
       'Chats',
       'Knowledge',

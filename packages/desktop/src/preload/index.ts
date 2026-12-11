@@ -3,6 +3,8 @@ import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import { createForgeHostBridge } from '@midnite/studio-feature-forge-host/bridge';
 import { createReportBridge } from '@midnite/studio-feature-report/bridge';
 import { createStartupBridge } from '@midnite/studio-module-startup/bridge';
+import { createScienceBridge } from '@midnite/studio-module-science/bridge';
+import { createHealthBridge } from '@midnite/studio-module-health/bridge';
 import { createWindowChromeBridge } from '@midnite/studio-runtime/app-main/window-chrome-preload';
 
 import {
@@ -171,6 +173,8 @@ const bridge: Pick<
   | 'report'
   | 'forgeHost'
   | 'startup'
+  | 'science'
+  | 'health'
   | 'watch'
   | 'settings'
   | 'sync'
@@ -1234,6 +1238,8 @@ const bridge: Pick<
   forgeHost: createForgeHostBridge({ call }),
   // Studio's Startup view: the Startup module's own bridge half, so Studio and Midnite Startup expose the same ops.
   startup: createStartupBridge(ipcRenderer).startup,
+  science: createScienceBridge(ipcRenderer).science,
+  health: createHealthBridge(ipcRenderer).health,
   systemHealth: () => call(CHANNELS.systemHealth),
   systemHealthStartSshAgent: () => call(CHANNELS.systemHealthStartSshAgent),
   monitorAgentUsage: () => call(CHANNELS.monitorAgentUsage),

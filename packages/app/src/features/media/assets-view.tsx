@@ -1,16 +1,36 @@
-import { MediaShell } from '@midnite/studio-feature-media-core/renderer';
+import { LuBox, LuClapperboard, LuSparkles } from 'react-icons/lu';
 
-import { STUDIO_ASSET_TABS } from '../../compose/media-tabs';
-import { StudioMediaTabHosts } from './media-view';
+import { mediaAnimationTab, mediaModelTab } from '@midnite/studio-feature-media-model/renderer';
+import { mediaSpriteTab } from '@midnite/studio-feature-media-sprite/renderer';
+
+import { useGameDevModeStore } from './gamedev-mode-store';
+import { GameDevTabsShell } from './gamedev-tabs-shell';
 
 /**
- * GameDev ▸ Assets: Sprites, Modeling, Animation, Terrain and Maps — the tabs that used to sit in Media's strip,
- * the same tab components over the same hosts. Not detachable: the `media` window role opens the Media page.
+ * GameDev ▸ Assets: Subjects (2D Sprites / 3D Modeling) and Animations, with an Agents-style
+ * tab strip and a 2D/3D toggle button in the top right.
  */
 export function AssetsView() {
+  const dimension = useGameDevModeStore((s) => s.dimension);
+  const subjectsTab = dimension === '2d' ? mediaSpriteTab : mediaModelTab;
+
   return (
-    <StudioMediaTabHosts>
-      <MediaShell tabs={STUDIO_ASSET_TABS} title="Assets" detachable={false} />
-    </StudioMediaTabHosts>
+    <GameDevTabsShell
+      ariaLabel="Assets"
+      tabs={[
+        {
+          id: 'subjects',
+          label: 'Subjects',
+          Icon: dimension === '2d' ? LuSparkles : LuBox,
+          descriptor: subjectsTab,
+        },
+        {
+          id: 'animations',
+          label: 'Animations',
+          Icon: LuClapperboard,
+          descriptor: mediaAnimationTab,
+        },
+      ]}
+    />
   );
 }

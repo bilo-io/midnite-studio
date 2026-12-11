@@ -69,6 +69,8 @@ const loadMediaView = () => import('../features/media/media-view');
 const MediaView = lazy(() => loadMediaView().then((m) => ({ default: m.MediaView })));
 const loadAssetsView = () => import('../features/media/assets-view');
 const AssetsView = lazy(() => loadAssetsView().then((m) => ({ default: m.AssetsView })));
+const loadEnvironmentsView = () => import('../features/media/environments-view');
+const EnvironmentsView = lazy(() => loadEnvironmentsView().then((m) => ({ default: m.EnvironmentsView })));
 const loadGameEngineView = () => import('../features/media/game-engine-view');
 const GameEngineView = lazy(() => loadGameEngineView().then((m) => ({ default: m.GameEngineView })));
 const loadAgentsView = () => agentProfilesViews.agents();
@@ -78,9 +80,12 @@ const ModelsView = lazy(() => loadModelsView().then((Component) => ({ default: C
 const loadDatabaseView = () => databaseViews.database();
 const DatabaseView = lazy(() => loadDatabaseView().then((Component) => ({ default: Component })));
 const GitHostView = lazy(() => import('../compose/midnite-git-view').then((m) => ({ default: m.GitHostView })));
-const loadBooksView = () => import('@midnite/studio-feature-ledger/renderer');
-const BooksView = lazy(() => loadBooksView().then((m) => ({ default: m.LedgerWorkspace })));
+const loadBooksView = () => import('../features/books/books-view');
+const BooksView = lazy(() => loadBooksView().then((m) => ({ default: m.BooksView })));
 const StartupView = lazy(() => import('../features/startup/startup-view'));
+const ScienceView = lazy(() => import('../features/science/science-view'));
+const HealthView = lazy(() => import('../features/health/health-view'));
+const BrowserView = lazy(() => import('../features/browser/browser-view'));
 const loadDashboardView = () => import('../features/dashboard/dashboard-view');
 const DashboardView = lazy(() => loadDashboardView().then((m) => ({ default: m.DashboardView })));
 const loadFilesView = () => import('../features/files/files-view');
@@ -191,6 +196,9 @@ export const VIEW_COMPONENT: Record<ViewId, ViewEntry> = {
   books: { Component: BooksView, global: true },
   // Global: the company's workspace is one file on this computer, not a checkout's.
   startup: { Component: StartupView, global: true },
+  science: { Component: ScienceView, global: true },
+  health: { Component: HealthView, global: true },
+  browser: { Component: BrowserView, global: true },
   // Global (Phase 86 Theme E): pinned directly under Dashboard, and notes are
   // per-repo (`notesForRepo`) but a rail row that greys out with no repo open
   // would be a poor first impression right beside Dashboard's own. The
@@ -238,6 +246,7 @@ export const VIEW_COMPONENT: Record<ViewId, ViewEntry> = {
   media: { Component: MediaView, global: true },
   // GameDev's rail group: tabs that left Media, so global like it (Games has no repo; the asset tabs say "Open a repo").
   assets: { Component: AssetsView, global: true },
+  environments: { Component: EnvironmentsView, global: true },
   'game-engine': { Component: GameEngineView, global: true },
   // Global too (Phase 96 Theme C) — an Ollama daemon and its models are a
   // property of the machine, not of an open checkout.
