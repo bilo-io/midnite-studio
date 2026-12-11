@@ -25,9 +25,10 @@ describe('browser manifest', () => {
     expect(FEATURE_PLACEMENT['web-apps']).toBe('browser');
   });
 
-  it('contributes no views — the pane and the rail are drawn by the composing app', () => {
+  it('contributes no views on the feature manifest — Studio maps the browser view in FEATURE_VIEWS', () => {
     expect(browserManifest.views).toEqual([]);
-    expect('browser' in FEATURE_VIEWS || 'web-apps' in FEATURE_VIEWS).toBe(false);
+    expect('web-apps' in FEATURE_VIEWS).toBe(false);
+    expect(FEATURE_VIEWS.browser).toEqual(['browser']);
   });
 
   it('names only real browser and web-apps channels and events', () => {
