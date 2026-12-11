@@ -142,8 +142,14 @@ const open = (data: MockFixtures = base) =>
 
 /** "View all changes" on the dirty worktree: the graph, on that checkout, with its working-copy panel open. */
 async function viewFeatureChanges(): Promise<void> {
-  const [button] = await screen.findAllByRole('button', { name: 'View all changes in worktree feature/x' });
-  fireEvent.click(button!);
+  const button = await waitFor(() => {
+    const [found] = screen.getAllByRole('button', { name: 'View all changes in worktree feature/x' });
+    if (!found || found.getAttribute('aria-disabled') === 'true') {
+      throw new Error('View all changes button not yet enabled');
+    }
+    return found;
+  });
+  fireEvent.click(button);
   await screen.findByRole('region', { name: 'Working copy changes' });
 }
 

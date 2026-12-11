@@ -28,6 +28,7 @@ export const TEST_VIEW_LABELS: Record<ViewId, string> = {
   prompts: 'Prompt Lab',
   media: 'Media',
   assets: 'Assets',
+  environments: 'Environments',
   'game-engine': 'Game Engine',
   models: 'Models',
   sessions: 'Agent Sessions',
@@ -40,6 +41,9 @@ export const TEST_VIEW_LABELS: Record<ViewId, string> = {
   books: 'Books',
   startup: 'Startup',
   agents: 'Agents',
+  science: 'Science',
+  health: 'Health',
+  browser: 'Browser',
   settings: 'Settings',
 };
 
@@ -70,12 +74,13 @@ export const TEST_VIEW_KEYWORDS: Record<ViewId, string> = {
   workflows: 'agent graph workflow pipeline automation',
   prompts: 'prompt prompts template templates context tokens variables lab',
   media: 'media docs images video audio studio remotion hyperframes render export ffmpeg',
-  assets: 'gamedev assets sprites modeling animation terrain maps',
+  assets: 'gamedev assets sprites modeling animation',
+  environments: 'gamedev environments terrain maps world',
   'game-engine': 'gamedev game engine levels editor preview',
   models: 'ollama models local cloud pull install download llm',
   sessions: 'agent session past closed transcripts',
   optimizer: 'clean scan storage memory gpu disk space node_modules trash',
-  monitor: 'cpu ram memory gpu disk battery health toolchain crash log diagnostics metrics',
+  monitor: 'cpu ram memory gpu disk battery vitals toolchain crash log diagnostics metrics',
   vault: 'secrets credentials key token password forge account login keychain',
   capture: 'screenshot screen recording record region window clipboard pasteboard snip grab',
   vanguard: 'security antivirus malware defense sensors findings threat persistence launchagent integrity',
@@ -83,6 +88,9 @@ export const TEST_VIEW_KEYWORDS: Record<ViewId, string> = {
   books: 'books accounting accountant ledger journal double-entry accounts bookkeeping tax invoice',
   startup: 'startup company roadmap milestones runway burn cash projections fleet investor updates invoices vendors erp',
   agents: 'custom agents roster',
+  science: 'science research lab experiments',
+  health: 'health wellness fitness medical',
+  browser: 'browser web tabs surfing',
   settings: 'preferences configuration options theme',
 };
 

@@ -109,7 +109,7 @@ describe('Agents shell', () => {
 describe('Agents home', () => {
   it('opens on Chats with Agents, Councils, Graphs, Models, Tools and Audit beside it', async () => {
     render(<AgentsApp />);
-    expect(screen.getAllByText('Midnyte Agents').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('suite-titlebar-nav')).toBeDefined();
     expect(screen.getByRole('img', { name: 'Midnyte Agents' })).toBeDefined();
     const rail = within(screen.getByRole('navigation', { name: 'Views' }));
     for (const label of ['Chats', 'Agents', 'Councils', 'Graphs', 'Models', 'Tools', 'Audit']) expect(rail.getByRole('link', { name: label })).toBeDefined();

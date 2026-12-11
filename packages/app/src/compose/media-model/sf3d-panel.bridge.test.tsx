@@ -9,6 +9,7 @@ import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
 import { AssetsView } from '../../features/media/assets-view';
+import { useGameDevModeStore } from '../../features/media/gamedev-mode-store';
 
 /**
  * Media ▸ Models ▸ SF3D through the mock bridge (Phase 103 Theme J): picking the tier never
@@ -24,6 +25,7 @@ type Sf3dMock = { install: () => Promise<unknown>; consent: () => Promise<unknow
 const mock = () => (window as unknown as { midniteStudio: { media: { model: { sf3d: Sf3dMock } } } }).midniteStudio.media.model.sf3d;
 
 beforeEach(() => {
+  useGameDevModeStore.setState({ dimension: '3d' });
   useUiStore.setState({ mediaTab: 'model', mediaPaneCollapsed: {}, collapsedAccordionSections: [], activeView: 'media' });
   useModelPrefs.setState({ tier: 'procedural', engineId: 'ollama', ollamaModel: 'qwen2.5-coder:7b', agentModel: 'default', visionModel: '', maxIterations: 5 });
 });

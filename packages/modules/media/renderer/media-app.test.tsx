@@ -67,7 +67,7 @@ describe('Media home view', () => {
     expect(screen.getByRole('img', { name: 'Midnyte Media' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     const rail = within(screen.getByRole('navigation', { name: 'Views' }));
-    expect(rail.getAllByRole('link').map((l) => l.getAttribute('aria-label') ?? l.textContent)).toEqual(['Library']);
+    expect(rail.getAllByRole('link').map((l) => l.getAttribute('aria-label') ?? l.textContent)).toEqual(['Dashboard', 'Library']);
     expect(screen.queryAllByRole('tab')).toEqual([]);
     await waitFor(() => expect(library.roots).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: 'Add a folder…' }));

@@ -54,7 +54,7 @@ describe('Mind composition', () => {
 describe('Mind home view', () => {
   it('opens the notes view framed as Mind, with an honest empty notebook and a Knowledge tab', async () => {
     render(<MindApp />);
-    expect(screen.getAllByText('Midnyte Mind').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('suite-titlebar-nav')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     await waitFor(() => expect(screen.getByText(/your notebook is empty/i)).toBeDefined());
     expect(notes.list).toHaveBeenCalled();

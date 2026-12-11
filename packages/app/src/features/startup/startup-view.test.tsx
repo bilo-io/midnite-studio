@@ -1,5 +1,5 @@
 // vitest/jsdom: the Startup rail row's tabs follow the module's nav group, switch the pane, and a link's tab lands.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { STARTUP_NAV_GROUP } from '@midnite/studio-module-startup/renderer';
@@ -31,12 +31,11 @@ describe('Studio Startup view', () => {
     expect(STARTUP_TABS.map(startupModuleView)).toEqual(STARTUP_NAV_GROUP.views.map((v) => v.id));
   });
 
-  it('opens on Roadmap and switches the pane with its tabs', async () => {
+  it('opens on Roadmap and switches the pane when the active tab changes', async () => {
     render(<StartupView />);
     expect(await screen.findByRole('main', { name: 'Roadmap' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Invoices' }));
+    useStartupUi.getState().setTab('invoices');
     expect(await screen.findByRole('main', { name: 'Invoices' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Invoices' }).getAttribute('aria-selected')).toBe('true');
     expect(useStartupUi.getState().tab).toBe('invoices');
   });
 

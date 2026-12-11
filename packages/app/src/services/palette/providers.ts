@@ -125,7 +125,7 @@ export const VIEW_KEYWORDS: Record<ViewId, string> = {
   agents: 'custom agents roster',
   sessions: 'agent session past closed transcripts',
   optimizer: 'clean scan storage memory gpu disk space node_modules trash',
-  monitor: 'cpu ram memory gpu disk battery health toolchain crash log diagnostics metrics',
+  monitor: 'cpu ram memory gpu disk battery vitals toolchain crash log diagnostics metrics',
   vault: 'secrets credentials key token password forge account login keychain',
   capture: 'screenshot screen recording record region window clipboard pasteboard snip grab',
   vanguard: 'security antivirus malware defense sensors findings threat persistence launchagent integrity',
