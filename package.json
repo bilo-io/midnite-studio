@@ -43,7 +43,8 @@
       "sharp": "^0.35.5",
       "source-map-js@1": "^1.2.2",
       "tar@7": "^8.1.2",
-      "ws@8": "^8.23.0"
+      "ws@8": "^8.23.0",
+      "dugite>tar": "^8.1.2"
     },
     "peerDependencyRules": {
       "ignoreMissing": [
