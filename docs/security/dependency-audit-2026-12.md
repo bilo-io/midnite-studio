@@ -82,7 +82,9 @@ suppression list was seeded in Phase 91 Theme I:
 
 - **electron-builder 25 → 26** clears the builder advisories and most of the tar 6 tree in one move.
   It is a packaging-toolchain major, so it gets its own change with a `desktop:dist` and launcher
-  `dist` verification.
+  `dist` verification. **Done in #1922:** electron-builder 26.18 for the launcher and desktop,
+  `@electron/rebuild` 4, and a scoped `dugite>tar` override to tar 8. Together they clear every tar,
+  app-builder-lib and builder-util-runtime advisory, and their suppressions are gone.
 - **`@huggingface/transformers` 3 → 4** clears sharp 0.34 and the tar 7 tree that comes through
   onnxruntime-node 1.21. It is a runtime major that touches the TTS and music-generation workers.
 - **next** clears when `@bilo-io/shell` (repo `bilo-io/midnite-ui`) moves its next-intl peer onto a
