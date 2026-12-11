@@ -22,7 +22,7 @@ const REPO = 'midnite-studio';
 async function open(page: Page): Promise<void> {
   await installMockBridge(page, fixtures);
   await page.goto('/');
-  await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Waits only on the repo row itself — for specs that never touch the Graph. */

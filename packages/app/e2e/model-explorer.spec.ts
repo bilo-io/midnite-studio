@@ -29,8 +29,9 @@ async function openModels(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible({ timeout: 90_000 });
   await expect(async () => {
     await clickRailLink(page, 'Assets');
-    await page.getByRole('tab', { name: 'Modeling' }).click();
-    await expect(page.getByRole('tab', { name: 'Modeling', selected: true })).toBeVisible({ timeout: 500 });
+    await page.getByRole('group', { name: 'Dimension' }).getByRole('button', { name: '3d', exact: true }).click();
+    await page.getByRole('tab', { name: 'Subjects' }).click();
+    await expect(page.getByRole('tab', { name: 'Subjects', selected: true })).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 5000 });
 }
 
