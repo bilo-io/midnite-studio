@@ -183,6 +183,8 @@ export const SESSION_STATE_KEYS = [
   'collapsedNavSections', // folded-section ids — disclosure state
   'navGroupOrder', // rail group order, dragged on the rail itself — an arrangement, like layout, not a settings form
   'collapsedRepoGroups', // folded-section ids — disclosure state
+  'collapsedWorkspaces', // folded workspace ids — disclosure state (Phase 155 Theme B)
+  'workspaceOrder', // workspace order, dragged in the repos panel — an arrangement, like navGroupOrder, not a settings form (Phase 155 Theme B)
   'collapsedRepoSections', // folded-section ids — disclosure state
   'collapsedSettingsGroups', // folded-section ids — disclosure state
   'commitMetaOpen', // accordion/rail open state — disclosure state

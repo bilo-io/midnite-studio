@@ -10,6 +10,7 @@ import { useOpsJournalStore } from '../../store/ops-journal-store';
 import { useUiStore } from '../../store/ui-store';
 import { JournalList } from '../history/journal-list';
 import { ReposPanel } from './repos-panel';
+import { useWorkspacesStore } from './workspaces-store';
 import { flushNow } from '../../store/debounced-storage';
 
 /**
@@ -340,18 +341,31 @@ describe('ReposPanel showAllRepos toggle', () => {
   });
 
   it('omits group and favourites accordions when only showing one repo', async () => {
+    useWorkspacesStore.getState().reset();
     renderView(
       <ToastHost>
         <ReposPanel />
       </ToastHost>,
       {
-        fixtures: twoRepoFixtures,
+        fixtures: {
+          ...twoRepoFixtures,
+          workspaces: [
+            {
+              id: 'ws-1',
+              name: 'Work Group',
+              filePath: '/tmp/ws/Work Group.code-workspace',
+              folderPath: '/tmp/ws',
+              members: [{ path: '/tmp/midnite-studio', repoId: 'repo-1', missing: false }],
+              icon: null,
+              color: null,
+              error: null,
+            },
+          ],
+        },
         uiState: {
           selectedRepoId: 'repo-1',
           showAllRepos: false,
           favouriteRepoIds: ['repo-1'],
-          repoGroups: [{ id: 'grp-1', name: 'Work Group' }],
-          repoGroupMembership: { 'repo-1': 'grp-1' },
         },
       },
     );
