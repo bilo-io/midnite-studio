@@ -59,10 +59,9 @@ export const RAIL_VIEW_IDS: readonly ViewId[] = [
   'assets',
   'environments',
   'game-engine',
-  // Science, Health, Browser.
+  // Science, Health. No Browser row: Studio has its own browser pane.
   'science',
   'health',
-  'browser',
 ];
 
 /** Whether a view's rail row is shown. Landing and Settings are never gated here. */

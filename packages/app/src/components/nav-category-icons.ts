@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BsRobot } from 'react-icons/bs';
-import { LuBrain, LuCode, LuFilm, LuGamepad2, LuGlobe, LuHeartPulse, LuHouse, LuRocket, LuWallet } from 'react-icons/lu';
+import { LuBrain, LuCode, LuFilm, LuGamepad2, LuHeartPulse, LuHouse, LuRocket, LuWallet } from 'react-icons/lu';
 import { MdOutlineWorkspaces } from 'react-icons/md';
 import { PiFlaskFill } from 'react-icons/pi';
 import { VscTerminalGitBash } from 'react-icons/vsc';
@@ -118,7 +118,6 @@ export const STATIC_CATEGORY_ICON: Record<Exclude<RailGroupKey, 'git'> | 'core',
   gamedev: GAMEDEV_CATEGORY_ICON,
   science: { Icon: PiFlaskFill, color: 'currentColor' },
   health: { Icon: LuHeartPulse, color: 'currentColor' },
-  browser: { Icon: LuGlobe, color: 'currentColor' },
 };
 
 /** A group's glyph for Settings ▸ Sidebar, which has no repo to name a forge for Git. */
