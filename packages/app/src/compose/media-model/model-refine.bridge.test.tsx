@@ -9,6 +9,7 @@ import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
 import { AssetsView } from '../../features/media/assets-view';
+import { useGameDevModeStore } from '../../features/media/gamedev-mode-store';
 
 /**
  * Continuing a model with Claude (Media ▸ Models), through the mock bridge: the open model is offered to the
@@ -47,6 +48,7 @@ const open = (data: MockFixtures) => renderView(<AssetsView />, { fixtures: data
 const generateSpy = () => vi.spyOn(window.midniteStudio!.media.model, 'generate');
 
 beforeEach(() => {
+  useGameDevModeStore.setState({ dimension: '3d' });
   useUiStore.setState({ mediaTab: 'model', mediaPaneCollapsed: {}, collapsedAccordionSections: [], activeView: 'media' });
   useModelPrefs.setState({ tier: 'procedural', engineId: 'claude', ollamaModel: 'qwen2.5-coder:7b', agentModel: 'default', visionModel: '', maxIterations: 5 });
 });

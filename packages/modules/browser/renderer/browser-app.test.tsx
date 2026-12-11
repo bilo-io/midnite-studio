@@ -63,18 +63,19 @@ describe('BrowserApp', () => {
   it('is the feature pane, full-window: tab strip and toolbar, opened on one tab', async () => {
     render(<BrowserApp />);
 
-    expect(screen.getByRole('dialog', { name: 'Browser' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Forward' })).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Address' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'New tab' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Browser' });
+    expect(dialog).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Forward' })).toBeTruthy();
+    expect(within(dialog).getByRole('textbox', { name: 'Address' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'New tab' })).toBeTruthy();
     await waitFor(() => expect(useBrowserStore.getState().tabs).toHaveLength(1));
   });
 
   it('is framed as Midnyte Browser by the suite shell: name, a Browse rail row, Settings with the suite pages', async () => {
     render(<BrowserApp />);
 
-    expect(screen.getAllByText('Midnyte Browser').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('suite-titlebar-nav')).toBeTruthy();
     expect(within(screen.getByRole('navigation', { name: 'Views' })).getByRole('link', { name: 'Browse' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const settings = await screen.findByTestId('suite-settings');

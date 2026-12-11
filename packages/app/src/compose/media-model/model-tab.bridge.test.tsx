@@ -8,6 +8,7 @@ import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
 import { AssetsView } from '../../features/media/assets-view';
+import { useGameDevModeStore } from '../../features/media/gamedev-mode-store';
 
 /**
  * Media ▸ Models through the mock bridge: the explorer lists only .obj/.fbx,
@@ -56,16 +57,17 @@ const open = (data: MockFixtures = withModels) =>
   renderView(<AssetsView />, { fixtures: data, uiState: { selectedRepoId: 'repo-1' } });
 
 beforeEach(() => {
+  useGameDevModeStore.setState({ dimension: '3d' });
   useUiStore.setState({ mediaTab: 'model', mediaPaneCollapsed: {}, collapsedAccordionSections: [], activeView: 'media' });
   useModelPrefs.setState({ engineId: 'ollama', ollamaModel: 'qwen2.5-coder:7b', agentModel: 'default', visionModel: '', maxIterations: 10 });
 });
 afterEach(cleanup);
 
 describe('Models tab', () => {
-  it('is the second Assets tab, labelled Modeling', () => {
+  it('is the first 3D Assets tab, labelled Subjects', () => {
     open();
-    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toContain('Modeling');
-    expect(screen.getByTestId('media-tab-label').textContent).toBe('Modeling');
+    expect(screen.getAllByRole('tab').map((t) => t.textContent?.trim())).toContain('Subjects');
+    expect(document.querySelector('#media-panel-model')).toBeTruthy();
   });
 
   it('lists groups and one folder per generation, wearing the provider icon from model.json', async () => {

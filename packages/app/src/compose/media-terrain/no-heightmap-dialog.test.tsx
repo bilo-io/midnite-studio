@@ -8,7 +8,7 @@ import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
 import { useImagePrefs } from '../../features/media/image/use-images';
-import { AssetsView } from '../../features/media/assets-view';
+import { EnvironmentsView } from '../../features/media/environments-view';
 
 /**
  * The no-heightmap question (Phase 105 Theme C), through the mock bridge. vitest/jsdom: it is a dialog
@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 async function openGenerate() {
-  renderView(<AssetsView />, { fixtures: data, uiState: { selectedRepoId: 'repo-1' } });
+  renderView(<EnvironmentsView />, { fixtures: data, uiState: { selectedRepoId: 'repo-1' } });
   const explorer = document.querySelector<HTMLElement>('[data-media-pane="explorer"]')!;
   fireEvent.click(await within(explorer).findByRole('button', { name: 'dunes' }, { timeout: 5000 }));
   const panel = await screen.findByTestId('terrain-panel', undefined, { timeout: 5000 });

@@ -12,9 +12,11 @@ describe('browser manifest', () => {
     expect(APP_MODULES.browser).toContain(browserManifest.module);
   });
 
-  it('composes placed features and contributes exactly their registered views', () => {
+  it('composes placed features and contributes their registered views (excluding Studio-only browser view)', () => {
     for (const feature of browserManifest.features) expect(Object.keys(FEATURE_PLACEMENT)).toContain(feature);
     const registered = browserManifest.features.flatMap((f) => [...(FEATURE_VIEWS as Record<string, readonly string[]>)[f] ?? []]);
-    expect((browserManifest.views as readonly { id: string }[]).map((v) => v.id).sort()).toEqual(registered.sort());
+    expect((browserManifest.views as readonly { id: string }[]).map((v) => v.id).sort()).toEqual(
+      registered.filter((id) => id !== 'browser').sort(),
+    );
   });
 });

@@ -8,9 +8,9 @@ import { defineSetting, settingEnum, type PageOnlySetting, type SettingSpec } fr
  */
 export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[] = [
   ['dashboard', 'Dashboard'],
-  ['sessions', 'Sessions'],
   ['files', 'Files'],
   ['search', 'Search'],
+  ['sessions', 'Sessions'],
   ['optimizer', 'Optimizer'],
   ['monitor', 'Monitor'],
   ['vanguard', 'Guardian'],
@@ -37,7 +37,11 @@ export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[
   ['books', 'Books'],
   ['startup', 'Startup'],
   ['assets', 'Assets'],
+  ['environments', 'Environments'],
   ['game-engine', 'Game Engine'],
+  ['science', 'Science'],
+  ['health', 'Health'],
+  ['browser', 'Browser'],
 ];
 
 /**
