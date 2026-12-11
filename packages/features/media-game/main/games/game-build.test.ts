@@ -42,7 +42,9 @@ describe('runGameBuild', () => {
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
     expect(await pending).toMatchObject({ ok: false, message: 'Build took longer than 5 minutes.' });
-  });
+    // The clock is fake but the shell is real: killing it waits on a real exit, which a loaded CI runner can
+    // stretch past vitest's 5 s default (it failed gate-node on four PRs in one afternoon).
+  }, 20_000);
 
   it('aborts through the signal', async () => {
     const controller = new AbortController();
