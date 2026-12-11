@@ -29,6 +29,8 @@ function BrowserWindow() {
       // Settings must not unmount the page: it holds the tabs and the agent-session event stream.
       keepViewMounted
       onSettingsOpenChange={setSettingsOpen}
+      // An agent can drive this window: it reaches no repository bridge, so no repo picker either.
+      repoPicker={false}
     >
       {() => <BrowserShell />}
     </SuiteAppShell>

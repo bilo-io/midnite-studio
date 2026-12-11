@@ -62,12 +62,12 @@ describe('Media composition', () => {
 });
 
 describe('Media home view', () => {
-  it('opens on the Library with only it in the rail, and offers to add a folder', async () => {
+  it('opens on the Library with only it (after the pinned Dashboard) in the rail, and offers to add a folder', async () => {
     render(<MediaApp />);
     expect(screen.getByRole('img', { name: 'Midnyte Media' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     const rail = within(screen.getByRole('navigation', { name: 'Views' }));
-    expect(rail.getAllByRole('link').map((l) => l.getAttribute('aria-label') ?? l.textContent)).toEqual(['Library']);
+    expect(rail.getAllByRole('link').map((l) => l.getAttribute('aria-label') ?? l.textContent)).toEqual(['Dashboard', 'Library']);
     expect(screen.queryAllByRole('tab')).toEqual([]);
     await waitFor(() => expect(library.roots).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: 'Add a folder…' }));

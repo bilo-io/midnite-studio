@@ -80,7 +80,7 @@ const ModelsView = lazy(() => loadModelsView().then((Component) => ({ default: C
 const loadDatabaseView = () => databaseViews.database();
 const DatabaseView = lazy(() => loadDatabaseView().then((Component) => ({ default: Component })));
 const GitHostView = lazy(() => import('../compose/midnite-git-view').then((m) => ({ default: m.GitHostView })));
-const loadBooksView = () => import('../features/books/books-view');
+const loadBooksView = () => import('../compose/books/books-view');
 const BooksView = lazy(() => loadBooksView().then((m) => ({ default: m.BooksView })));
 const StartupView = lazy(() => import('../features/startup/startup-view'));
 const ScienceView = lazy(() => import('../features/science/science-view'));

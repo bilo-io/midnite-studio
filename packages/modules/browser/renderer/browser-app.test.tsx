@@ -63,9 +63,10 @@ describe('BrowserApp', () => {
   it('is the feature pane, full-window: tab strip and toolbar, opened on one tab', async () => {
     render(<BrowserApp />);
 
-    expect(screen.getByRole('dialog', { name: 'Browser' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Forward' })).toBeTruthy();
+    // The suite title bar has its own Back/Forward (#1910); these are the pane's.
+    const pane = within(screen.getByRole('dialog', { name: 'Browser' }));
+    expect(pane.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(pane.getByRole('button', { name: 'Forward' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Address' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'New tab' })).toBeTruthy();
     await waitFor(() => expect(useBrowserStore.getState().tabs).toHaveLength(1));

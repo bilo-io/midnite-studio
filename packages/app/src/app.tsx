@@ -61,7 +61,7 @@ import {
 } from './components/nav-groups';
 import { useRailGroupReorder } from './components/use-rail-group-reorder';
 import { VIEW_COMPONENT } from './components/view-registry';
-import { useBooksUi } from './features/books/books-ui-store';
+import { useBooksUi } from './compose/books/books-ui-store';
 import { useHealthUi } from './features/health/health-ui-store';
 import { useScienceUi } from './features/science/science-ui-store';
 import { useStartupUi } from './features/startup/startup-ui-store';

@@ -35,8 +35,8 @@ import { VIEW_ICON } from './nav-icons';
  * item's label, glyph and one-line description cannot drift between the two.
  * `description` is required: a new rail item does not compile without one.
  *
- * The rail reads as the suite's apps: a collapsible **Core** group (Dashboard,
- * Sessions) above a separator, then one accordion per app category — Workspace,
+ * The rail reads as the suite's apps: a collapsible **Core** group (Dashboard)
+ * above a separator, then one accordion per app category — Workspace,
  * Mind, Agents, Git, Coder, Media, Money, Startup, GameDev — whose order the
  * user can drag (`navGroupOrder` in the UI store; Core stays first).
  */
@@ -282,15 +282,6 @@ export const HEALTH_NAV_ITEMS: RailNavItem[] = HEALTH_NAV_GROUP.views.map((v) =>
   description: `Health ${v.label}`,
 }));
 
-export const BROWSER_NAV_ITEMS: RailNavItem[] = [
-  {
-    view: 'browser',
-    label: 'Browser',
-    icon: VIEW_ICON.browser,
-    description: 'Integrated web browser for docs, previews and pull requests',
-  },
-];
-
 export const RAIL_GROUP_KEYS = [
   'workspace',
   'mind',
@@ -303,7 +294,6 @@ export const RAIL_GROUP_KEYS = [
   'gamedev',
   'science',
   'health',
-  'browser',
 ] as const;
 export type RailGroupKey = (typeof RAIL_GROUP_KEYS)[number];
 
@@ -322,7 +312,6 @@ export const RAIL_GROUPS: readonly RailGroup[] = [
   { key: 'gamedev', title: 'GameDev', items: GAMEDEV_NAV_ITEMS },
   { key: 'science', title: 'Science', items: SCIENCE_NAV_ITEMS },
   { key: 'health', title: 'Health', items: HEALTH_NAV_ITEMS },
-  { key: 'browser', title: 'Browser', items: BROWSER_NAV_ITEMS },
 ];
 
 export const DEFAULT_RAIL_GROUP_ORDER: readonly RailGroupKey[] = RAIL_GROUP_KEYS;

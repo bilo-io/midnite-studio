@@ -17,7 +17,7 @@ describe('media manifest', () => {
    * the media feature's game tools, moved out of Media's strip into GameDev's own rail group. The Media
    * app is the library, so it contributes every registered view of its features except those two.
    */
-  const GAMEDEV_VIEWS: readonly string[] = ['assets', 'game-engine'];
+  const GAMEDEV_VIEWS: readonly string[] = ['assets', 'environments', 'game-engine'];
 
   it("composes placed features and contributes their registered views, leaving GameDev's to GameDev", () => {
     for (const feature of mediaManifest.features) expect(Object.keys(FEATURE_PLACEMENT)).toContain(feature);
