@@ -1764,7 +1764,7 @@ describe('v31 -> v32 migration (Phase 109 Theme B)', () => {
     expect(state.companionNames).toEqual(['Nova', 'Companion']);
     expect(state.companionVoices).toEqual({ system: 'urn:voice:1', local: 'bf_emma' });
     expect(state.voiceConversationTrigger).toBe('wake');
-    expect(useUiStore.persist.getOptions().version).toBe(44);
+    expect(useUiStore.persist.getOptions().version).toBe(45);
   });
 
   it('migrates a v32 payload to v33', () => {
@@ -1797,7 +1797,7 @@ describe('v32 -> v33 migration (Phase 111 Theme A)', () => {
     const state = useUiStore.getState();
     expect(state.primaryAgent).toBe('codex');
     expect(state.primaryModelByAgent).toEqual({});
-    expect(useUiStore.persist.getOptions().version).toBe(44);
+    expect(useUiStore.persist.getOptions().version).toBe(45);
   });
 
   it('leaves a v34 payload alone', () => {
@@ -1923,7 +1923,7 @@ describe('v43 -> v44 migration (rail regrouped by app category, draggable group 
     const migrated = migrate?.({ collapsedNavSections: ['git', 'gamedev'] }, 43) as Record<string, unknown>;
     expect(migrated.navGroupOrder).toEqual([]);
     expect(migrated.collapsedNavSections).toEqual(['git', 'gamedev']);
-    expect(useUiStore.persist.getOptions().version).toBe(44);
+    expect(useUiStore.persist.getOptions().version).toBe(45);
   });
 
   it('keeps a stored order as distinct strings and drops garbage', () => {
@@ -1945,5 +1945,36 @@ describe('v43 -> v44 migration (rail regrouped by app category, draggable group 
     expect(useUiStore.persist.getOptions().partialize?.(useUiStore.getState())).toMatchObject({
       navGroupOrder: ['coder', 'git'],
     });
+  });
+});
+
+describe('v44 -> v45 migration (Phase 155 Theme E — remove repoGroups)', () => {
+  it('removes repoGroups, repoGroupMembership, and collapsedRepoGroups while keeping other keys and capturing non-empty groups', async () => {
+    const { useLegacyRepoGroupsStore } = await import('./migrate-repo-groups');
+    useLegacyRepoGroupsStore.getState().clear();
+
+    const migrate = useUiStore.persist.getOptions().migrate;
+    const migrated = migrate?.(
+      {
+        repoGroups: [{ id: 'g1', name: 'Work', color: 'green' }],
+        repoGroupMembership: { 'repo-1': 'g1' },
+        collapsedRepoGroups: ['g1'],
+        favouriteRepoIds: ['repo-1'],
+        collapsedWorkspaces: ['favourites'],
+      },
+      44,
+    ) as Record<string, unknown>;
+
+    expect(migrated).not.toHaveProperty('repoGroups');
+    expect(migrated).not.toHaveProperty('repoGroupMembership');
+    expect(migrated).not.toHaveProperty('collapsedRepoGroups');
+    expect(migrated.favouriteRepoIds).toEqual(['repo-1']);
+    expect(migrated.collapsedWorkspaces).toEqual(['favourites']);
+    expect(useLegacyRepoGroupsStore.getState().pending).toEqual({
+      groups: [{ id: 'g1', name: 'Work', color: 'green' }],
+      membership: { 'repo-1': 'g1' },
+      collapsed: ['g1'],
+    });
+    useLegacyRepoGroupsStore.getState().clear();
   });
 });
