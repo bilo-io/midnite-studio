@@ -58,6 +58,10 @@ import {
 } from './components/nav-groups';
 import { useRailGroupReorder } from './components/use-rail-group-reorder';
 import { VIEW_COMPONENT } from './components/view-registry';
+import { useBooksUi } from './features/books/books-ui-store';
+import { useHealthUi } from './features/health/health-ui-store';
+import { useScienceUi } from './features/science/science-ui-store';
+import { useStartupUi } from './features/startup/startup-ui-store';
 import { useKeptAliveView } from './components/view-keep-alive';
 import { navChord } from './components/nav-chords';
 import { FeatureOffState } from './components/feature-off-state';
@@ -226,7 +230,7 @@ const ViewLink: NavLinkComponent = ({ href, className, children, ...rest }) => {
   const setActiveView = useUiStore((s) => s.setActiveView);
   const openMedia = useUiStore((s) => s.openMedia);
   // A Media row's href names its tab (`/media/doc`), so it opens the Media view on that tab.
-  const { view, mediaTab } = railTargetForPath(href);
+  const { view, mediaTab, booksTab, startupTab, scienceTab, healthTab } = railTargetForPath(href);
   const chord = navChord(view);
   const link = (
     <a
@@ -234,8 +238,14 @@ const ViewLink: NavLinkComponent = ({ href, className, children, ...rest }) => {
       className={`${className ?? ''} shrink-0`}
       onClick={(event) => {
         event.preventDefault();
-        if (mediaTab === undefined) setActiveView(view);
-        else openMedia(mediaTab);
+        if (mediaTab !== undefined) openMedia(mediaTab);
+        else {
+          if (booksTab !== undefined) useBooksUi.getState().setTab(booksTab);
+          if (startupTab !== undefined) useStartupUi.getState().setTab(startupTab);
+          if (scienceTab !== undefined) useScienceUi.getState().setTab(scienceTab);
+          if (healthTab !== undefined) useHealthUi.getState().setTab(healthTab);
+          setActiveView(view);
+        }
       }}
       {...rest}
     >
@@ -467,6 +477,10 @@ function Shell() {
   const toggleNavSection = useUiStore((s) => s.toggleNavSection);
   const navGroupOrder = useUiStore((s) => s.navGroupOrder);
   const mediaTab = useUiStore((s) => s.mediaTab);
+  const booksTab = useBooksUi((s) => s.tab);
+  const startupTab = useStartupUi((s) => s.tab);
+  const scienceTab = useScienceUi((s) => s.tab);
+  const healthTab = useHealthUi((s) => s.tab);
   useRailGroupReorder();
 
   useEffect(() => {
@@ -1337,7 +1351,12 @@ function Shell() {
       bare
       rail={{
         nav,
-        activePath: railActivePath(activeView, mediaTab),
+        activePath: railActivePath(activeView, mediaTab, {
+          booksTab,
+          startupTab,
+          scienceTab,
+          healthTab,
+        }),
         linkComponent: ViewLink,
         navMode,
         collapsedSections: collapsedNavSections,

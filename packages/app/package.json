@@ -61,6 +61,8 @@
     "@midnite/studio-feature-vanguard": "workspace:*",
     "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-frame": "workspace:*",
+    "@midnite/studio-module-health": "workspace:*",
+    "@midnite/studio-module-science": "workspace:*",
     "@midnite/studio-module-startup": "workspace:*",
     "@midnite/studio-shared": "workspace:*",
     "@monaco-editor/react": "4.7.0",

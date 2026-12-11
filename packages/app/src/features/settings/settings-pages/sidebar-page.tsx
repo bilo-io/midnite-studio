@@ -56,7 +56,11 @@ const VIEW_LABELS: Record<ViewId, string> = {
   prompts: 'Prompts',
   media: 'Media',
   assets: 'Assets',
+  environments: 'Environments',
   'game-engine': 'Game Engine',
+  science: 'Science',
+  health: 'Health',
+  browser: 'Browser',
   models: 'Models',
   agents: 'Agents',
   sessions: 'Sessions',
@@ -172,16 +176,44 @@ export function settingsRowsFor(items: readonly RailNavItem[]): RailNavItem[] {
   const rows: RailNavItem[] = [];
   for (const item of items) {
     if (rows.some((row) => row.view === item.view)) continue;
-    rows.push(
-      item.mediaTab === undefined
-        ? item
-        : {
-            view: item.view,
-            label: 'Media',
-            icon: VIEW_ICON.media,
-            description: 'Documents, Images, Audio and Video — the Media page and its tabs',
-          },
-    );
+    if (item.mediaTab !== undefined) {
+      rows.push({
+        view: item.view,
+        label: 'Media',
+        icon: VIEW_ICON.media,
+        description: 'Library, Documents, Images, Audio and Video — the Media page and its tabs',
+      });
+    } else if (item.booksTab !== undefined) {
+      rows.push({
+        view: item.view,
+        label: 'Books',
+        icon: VIEW_ICON.books,
+        description: 'Double-entry books on this computer: overview, journal, accounts, reports, tax and import',
+      });
+    } else if (item.startupTab !== undefined) {
+      rows.push({
+        view: item.view,
+        label: 'Startup',
+        icon: VIEW_ICON.startup,
+        description: 'Your company: roadmap, runway, projections, investor updates, invoices and vendors',
+      });
+    } else if (item.scienceTab !== undefined) {
+      rows.push({
+        view: item.view,
+        label: 'Science',
+        icon: VIEW_ICON.science,
+        description: 'Notebooks and templates for maths, physics, chemistry and biology',
+      });
+    } else if (item.healthTab !== undefined) {
+      rows.push({
+        view: item.view,
+        label: 'Health',
+        icon: VIEW_ICON.health,
+        description: 'Today, biometrics, nutrition, workouts and progress',
+      });
+    } else {
+      rows.push(item);
+    }
   }
   return rows;
 }

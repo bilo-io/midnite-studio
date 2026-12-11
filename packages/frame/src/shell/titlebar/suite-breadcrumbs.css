@@ -93,6 +93,11 @@ html[data-motion='reduced'] .breadcrumb-repo-pill {
   }
 }
 
+/* Indent items inside expanded category accordions so the category headers read clearly above them. */
+nav[aria-label='Views'].items-stretch [id^='nav-section-'] a {
+  padding-left: 1rem;
+}
+
 html[data-motion='reduced'] .breadcrumb-page-label {
   transition: none;
 }

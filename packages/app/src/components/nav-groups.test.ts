@@ -37,6 +37,9 @@ describe('the rail groups', () => {
       'Money',
       'Startup',
       'GameDev',
+      'Science',
+      'Health',
+      'Browser',
     ]);
     expect(DEFAULT_RAIL_GROUP_ORDER).toEqual(RAIL_GROUPS.map((g) => g.key));
   });
@@ -79,21 +82,42 @@ describe('the rail groups', () => {
       ['API Client', 'apiClient'],
     ]);
     expect(labels('media')).toEqual([
+      ['Library', 'media'],
       ['Documents', 'media'],
       ['Images', 'media'],
       ['Audio', 'media'],
       ['Video', 'media'],
     ]);
-    expect(labels('money')).toEqual([['Books', 'books']]);
-    expect(labels('startup')).toEqual([['Startup', 'startup']]);
+    expect(labels('money')).toEqual([
+      ['Overview', 'books'],
+      ['Journal', 'books'],
+      ['Accounts', 'books'],
+      ['Reports', 'books'],
+      ['Tax', 'books'],
+      ['Import', 'books'],
+    ]);
+    expect(labels('startup').length).toBe(7);
+    expect(labels('startup').every(([, view]) => view === 'startup')).toBe(true);
     expect(RAIL_GROUPS.find((g) => g.key === 'gamedev')!.items).toBe(GAMEDEV_NAV_ITEMS);
+    expect(labels('science')).toEqual([
+      ['Notebooks', 'science'],
+      ['Templates', 'science'],
+    ]);
+    expect(labels('health')).toEqual([
+      ['Today', 'health'],
+      ['Biometrics', 'health'],
+      ['Nutrition', 'health'],
+      ['Workouts', 'health'],
+      ['Progress', 'health'],
+    ]);
+    expect(labels('browser')).toEqual([['Browser', 'browser']]);
   });
 
   it('puts every rail view in exactly one group', () => {
     const views = [...new Set(ALL_RAIL_ITEMS.map((i) => i.view))];
     expect(views).toEqual([...RAIL_VIEW_IDS]);
     const media = ALL_RAIL_ITEMS.filter((i) => i.view === 'media');
-    expect(media.map((i) => i.mediaTab)).toEqual(['doc', 'image', 'audio', 'video']);
+    expect(media.map((i) => i.mediaTab)).toEqual(['library', 'doc', 'image', 'audio', 'video']);
     expect(ALL_RAIL_ITEMS.filter((i) => i.view !== 'media' && i.mediaTab !== undefined)).toEqual([]);
   });
 });
@@ -116,6 +140,9 @@ describe('group order', () => {
       'money',
       'startup',
       'gamedev',
+      'science',
+      'health',
+      'browser',
     ]);
   });
 

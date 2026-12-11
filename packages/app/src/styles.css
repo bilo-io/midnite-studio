@@ -5916,6 +5916,18 @@ html[data-motion='reduced'] .session-row-pulse {
   --nav-cat-icon: var(--nav-gamedev-icon);
   --nav-cat-color: currentColor;
 }
+[aria-controls='nav-section-science'] {
+  --nav-cat-icon: var(--nav-science-icon);
+  --nav-cat-color: currentColor;
+}
+[aria-controls='nav-section-health'] {
+  --nav-cat-icon: var(--nav-health-icon);
+  --nav-cat-color: currentColor;
+}
+[aria-controls='nav-section-browser'] {
+  --nav-cat-icon: var(--nav-browser-icon);
+  --nav-cat-color: currentColor;
+}
 [aria-controls='nav-section-git'] {
   --nav-cat-icon: var(--nav-git-icon);
   --nav-cat-color: var(--nav-git-icon-color, currentColor);
@@ -5937,6 +5949,11 @@ html[data-motion='reduced'] .session-row-pulse {
   mask-position: center;
   background-color: var(--nav-cat-color, currentColor);
   vertical-align: -2px;
+}
+
+/* Indent items inside expanded category accordions so the category headers read clearly above them. */
+nav[aria-label='Views'].items-stretch [id^='nav-section-'] a {
+  padding-left: 1rem;
 }
 
 /* Reordering the rail's category groups (`use-rail-group-reorder.ts`): the dragged group dims, and a 2px

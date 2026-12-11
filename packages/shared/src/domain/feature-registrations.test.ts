@@ -48,14 +48,18 @@ const LEGACY_VIEW_IDS = [
   'workflows',
   'prompts',
   'media',
-  // The GameDev rail group (Assets, Game Engine), split out of Media's tab strip.
+  // The GameDev rail group (Assets, Environments, Game Engine).
   'assets',
+  'environments',
   'game-engine',
   'models',
   'agents',
   'apiClient',
   // Studio's Startup view: the Startup module mounted as one rail row (appended, so no persisted id moves).
   'startup',
+  'science',
+  'health',
+  'browser',
   'settings',
 ];
 

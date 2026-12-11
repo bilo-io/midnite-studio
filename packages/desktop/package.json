@@ -70,6 +70,8 @@
     "@midnite/studio-feature-workflows": "workspace:*",
     "@midnite/studio-git-engine": "workspace:*",
     "@midnite/studio-knowledge": "workspace:*",
+    "@midnite/studio-module-health": "workspace:*",
+    "@midnite/studio-module-science": "workspace:*",
     "@midnite/studio-module-startup": "workspace:*",
     "@midnite/studio-runtime": "workspace:*",
     "@midnite/studio-shared": "workspace:*",

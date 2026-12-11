@@ -62,11 +62,14 @@ export const FEATURE_VIEWS = {
   workflows: ['workflows'],
   // Phase 110 Theme D: the Prompt Lab.
   prompts: ['prompts'],
-  // The GameDev rail group's two views (Assets, Game Engine) are tabs of the old Media page, split out.
-  media: ['media', 'assets', 'game-engine'],
+  // The GameDev rail group's views (Assets, Environments, Game Engine).
+  media: ['media', 'assets', 'environments', 'game-engine'],
   models: ['models'],
   'agent-profiles': ['agents'],
   'api-client': ['apiClient'],
+  science: ['science'],
+  health: ['health'],
+  browser: ['browser'],
   settings: ['settings'],
 } as const satisfies Partial<Record<PlacedFeature, FeatureIds>>;
 
@@ -157,10 +160,14 @@ export const STUDIO_VIEW_ORDER = [
   'media',
   'media',
   'media',
+  'media',
   'models',
   'agent-profiles',
   'api-client',
   'startup',
+  'science',
+  'health',
+  'browser',
   'settings',
 ] as const satisfies readonly (keyof typeof FEATURE_VIEWS)[];
 

@@ -101,6 +101,10 @@ dependsOn:
     scope: 'development'
   - id: 'module-startup'
     scope: 'development'
+  - id: 'module-science'
+    scope: 'development'
+  - id: 'module-health'
+    scope: 'development'
   - id: 'app'
     scope: 'development'
 
@@ -158,6 +162,8 @@ tasks:
       - 'feature-media-audio:build'
       # tsconfig references modules/startup/tsconfig.main.json (tool-manifests.ts reads its mcp-manifest).
       - 'module-startup:build'
+      - 'module-science:build'
+      - 'module-health:build'
     inputs:
       - 'src/**/*'
       - 'tsconfig.json'
@@ -294,6 +300,8 @@ tasks:
       - 'feature-media-audio:build'
       # The Startup module's main half: Studio mounts it (ipc/startup-handlers.ts).
       - 'module-startup:build'
+      - 'module-science:build'
+      - 'module-health:build'
       - '~:bundle'
     inputs:
       - 'src/**/*'

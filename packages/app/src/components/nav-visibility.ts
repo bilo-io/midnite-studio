@@ -55,9 +55,14 @@ export const RAIL_VIEW_IDS: readonly ViewId[] = [
   'books',
   // Startup.
   'startup',
-  // The GameDev group closes the rail.
+  // The GameDev group.
   'assets',
+  'environments',
   'game-engine',
+  // Science, Health, Browser.
+  'science',
+  'health',
+  'browser',
 ];
 
 /** Whether a view's rail row is shown. Landing and Settings are never gated here. */

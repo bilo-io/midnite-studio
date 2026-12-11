@@ -1,7 +1,7 @@
 import type { IconType } from 'react-icons';
 import { GoBeaker, GoGitPullRequest, GoGlobe, GoPlay } from 'react-icons/go';
 import { IoIosGitNetwork } from 'react-icons/io';
-import { PiBuildingsFill, PiTerminalDuotone } from 'react-icons/pi';
+import { PiBuildingsFill, PiFlaskFill, PiTerminalDuotone } from 'react-icons/pi';
 import { DiHtml5Multimedia } from 'react-icons/di';
 import { SiGrapheneos, SiOllama } from 'react-icons/si';
 import {
@@ -19,6 +19,8 @@ import {
   LuFolderTree,
   LuGauge,
   LuGitCommitVertical,
+  LuGlobe,
+  LuHeartPulse,
   LuHistory,
   LuHouse,
   LuKeyRound,
@@ -27,6 +29,7 @@ import {
   LuLayoutGrid,
   LuLock,
   LuMessageSquare,
+  LuMountain,
   LuPalette,
   LuToggleRight,
   LuPanelLeft,
@@ -117,9 +120,13 @@ export const VIEW_ICON: Record<ViewId, IconType> = {
   prompts: LuBraces,
   // Phase 99 Theme A — Media (Docs/Images/Video/Audio); Video's clapperboard is its tab glyph now.
   media: DiHtml5Multimedia,
-  // The GameDev rail group: a box of assets, and the controller for the engine.
+  // The GameDev rail group: a box of assets, environments, and the controller for the engine.
   assets: LuBoxes,
+  environments: LuMountain,
   'game-engine': LuGamepad2,
+  science: PiFlaskFill,
+  health: LuHeartPulse,
+  browser: LuGlobe,
   // Phase 96 Theme C — Ollama's own mark, not a Lucide model/box glyph: this
   // view is specifically Ollama's models, and the phase doc's own research
   // already settled on `SiOllama` for it.

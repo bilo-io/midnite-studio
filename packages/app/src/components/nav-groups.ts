@@ -1,13 +1,31 @@
-import type { IconType } from 'react-icons';
-import { LuAudioLines, LuFileText, LuImage, LuVideo } from 'react-icons/lu';
+import type { IconComponent } from '@midnite/studio-frame';
+import {
+  LuArrowLeftRight,
+  LuAudioLines,
+  LuBookOpen,
+  LuCalculator,
+  LuChartColumn,
+  LuFileText,
+  LuImage,
+  LuLayoutDashboard,
+  LuLibrary,
+  LuListTree,
+  LuVideo,
+} from 'react-icons/lu';
 
-import { MEDIA_TABS, type MediaTab } from '@midnite/studio-shared';
+import { MEDIA_TABS, STARTUP_TABS, isStartupTab, type MediaTab, type StartupTab } from '@midnite/studio-shared';
+import type { LedgerTab } from '@midnite/studio-feature-ledger/renderer';
 import { monitorManifest } from '@midnite/studio-feature-monitor/renderer';
 import { optimizerManifest } from '@midnite/studio-feature-optimizer/renderer';
 import { vaultManifest } from '@midnite/studio-feature-vault/renderer';
 import { captureManifest } from '@midnite/studio-feature-capture/renderer';
 import { vanguardManifest } from '@midnite/studio-feature-vanguard/renderer';
+import { HEALTH_NAV_GROUP } from '@midnite/studio-module-health/renderer';
+import { SCIENCE_NAV_GROUP } from '@midnite/studio-module-science/renderer';
+import { STARTUP_NAV_GROUP } from '@midnite/studio-module-startup/renderer';
 
+import type { HealthTab } from '../features/health/health-ui-store';
+import type { ScienceTab } from '../features/science/science-ui-store';
 import { pathForView, viewForPath, type ViewId } from '../store/ui-store';
 import { VIEW_ICON } from './nav-icons';
 
@@ -25,7 +43,7 @@ import { VIEW_ICON } from './nav-icons';
 export type RailNavItem = {
   view: ViewId;
   label: string;
-  icon: IconType;
+  icon: IconComponent;
   description: string;
   /**
    * Set on the Media rows only: Documents, Images, Audio and Video are tabs of
@@ -33,6 +51,10 @@ export type RailNavItem = {
    * still keyed by `view`, so Settings ▸ Sidebar shows the four as one switch.
    */
   mediaTab?: MediaTab;
+  booksTab?: LedgerTab;
+  startupTab?: StartupTab;
+  scienceTab?: ScienceTab;
+  healthTab?: HealthTab;
 };
 
 /** The Core group's key — not reorderable: it always heads the rail, above the separator. */
@@ -191,8 +213,9 @@ export const CODER_NAV_ITEMS: RailNavItem[] = [
   },
 ];
 
-/** Four rows into the one `media` view, each on its own tab; its other tabs stay one click away inside the view. */
+/** Library at the top, followed by Documents, Images, Audio and Video. */
 export const MEDIA_NAV_ITEMS: RailNavItem[] = [
+  { view: 'media', mediaTab: 'library', label: 'Library', icon: LuLibrary, description: 'Saved and generated media library' },
   { view: 'media', mediaTab: 'doc', label: 'Documents', icon: LuFileText, description: 'Markdown documents in the Media page' },
   { view: 'media', mediaTab: 'image', label: 'Images', icon: LuImage, description: 'Generate and organise images' },
   { view: 'media', mediaTab: 'audio', label: 'Audio', icon: LuAudioLines, description: 'Music, loops and soundtracks' },
@@ -200,39 +223,71 @@ export const MEDIA_NAV_ITEMS: RailNavItem[] = [
 ];
 
 export const MONEY_NAV_ITEMS: RailNavItem[] = [
-  {
-    view: 'books',
-    label: 'Books',
-    icon: VIEW_ICON.books,
-    description: 'Double-entry books on this computer: accounts, journal, reports and a tax estimate',
-  },
+  { view: 'books', booksTab: 'overview', label: 'Overview', icon: LuLayoutDashboard, description: 'Books summary: balances, profit and recent entries' },
+  { view: 'books', booksTab: 'journal', label: 'Journal', icon: LuBookOpen, description: 'Double-entry journal entries and ledger postings' },
+  { view: 'books', booksTab: 'accounts', label: 'Accounts', icon: LuListTree, description: 'Chart of accounts and category balances' },
+  { view: 'books', booksTab: 'reports', label: 'Reports', icon: LuChartColumn, description: 'Income statement and balance sheet reports' },
+  { view: 'books', booksTab: 'tax', label: 'Tax', icon: LuCalculator, description: 'Estimated tax liability and deductions' },
+  { view: 'books', booksTab: 'import', label: 'Import', icon: LuArrowLeftRight, description: 'Import bank CSV transactions into your books' },
 ];
 
-export const STARTUP_NAV_ITEMS: RailNavItem[] = [
-  {
-    view: 'startup',
-    label: 'Startup',
-    icon: VIEW_ICON.startup,
-    description: 'Your company: roadmap, runway, projections, investor updates, invoices and vendors',
-  },
-];
+export const STARTUP_NAV_ITEMS: RailNavItem[] = STARTUP_TABS.map((tab) => {
+  const row = STARTUP_NAV_GROUP.views.find((v) => v.id === `startup.${tab}`);
+  return {
+    view: 'startup' as const,
+    startupTab: tab,
+    label: row?.label ?? tab,
+    icon: row?.icon ?? VIEW_ICON.startup,
+    description: `Startup ${row?.label ?? tab}`,
+  };
+});
 
 /**
- * GameDev, its own accordion (not part of Media): Assets (sprites, modeling, animation, terrain, maps) and the
- * Game Engine (levels, editor, preview). Not in the requested list, so it trails the rail by default.
+ * GameDev, its own accordion: Assets (Subjects, Animations), Environments (Terrains, Maps) and Game Engine.
  */
 export const GAMEDEV_NAV_ITEMS: RailNavItem[] = [
   {
     view: 'assets',
     label: 'Assets',
     icon: VIEW_ICON.assets,
-    description: 'Sprites, modeling, animation, terrain and maps for your games',
+    description: '2D sprites, 3D models and animations for your games',
+  },
+  {
+    view: 'environments',
+    label: 'Environments',
+    icon: VIEW_ICON.environments,
+    description: 'Terrains and maps for your games',
   },
   {
     view: 'game-engine',
     label: 'Game Engine',
     icon: VIEW_ICON['game-engine'],
     description: 'Your games: their levels, the level editor and a live preview',
+  },
+];
+
+export const SCIENCE_NAV_ITEMS: RailNavItem[] = SCIENCE_NAV_GROUP.views.map((v) => ({
+  view: 'science' as const,
+  scienceTab: v.id as ScienceTab,
+  label: v.label,
+  icon: v.icon,
+  description: `Science ${v.label}`,
+}));
+
+export const HEALTH_NAV_ITEMS: RailNavItem[] = HEALTH_NAV_GROUP.views.map((v) => ({
+  view: 'health' as const,
+  healthTab: v.id as HealthTab,
+  label: v.label,
+  icon: v.icon,
+  description: `Health ${v.label}`,
+}));
+
+export const BROWSER_NAV_ITEMS: RailNavItem[] = [
+  {
+    view: 'browser',
+    label: 'Browser',
+    icon: VIEW_ICON.browser,
+    description: 'Integrated web browser for docs, previews and pull requests',
   },
 ];
 
@@ -246,6 +301,9 @@ export const RAIL_GROUP_KEYS = [
   'money',
   'startup',
   'gamedev',
+  'science',
+  'health',
+  'browser',
 ] as const;
 export type RailGroupKey = (typeof RAIL_GROUP_KEYS)[number];
 
@@ -262,6 +320,9 @@ export const RAIL_GROUPS: readonly RailGroup[] = [
   { key: 'money', title: 'Money', items: MONEY_NAV_ITEMS },
   { key: 'startup', title: 'Startup', items: STARTUP_NAV_ITEMS },
   { key: 'gamedev', title: 'GameDev', items: GAMEDEV_NAV_ITEMS },
+  { key: 'science', title: 'Science', items: SCIENCE_NAV_ITEMS },
+  { key: 'health', title: 'Health', items: HEALTH_NAV_ITEMS },
+  { key: 'browser', title: 'Browser', items: BROWSER_NAV_ITEMS },
 ];
 
 export const DEFAULT_RAIL_GROUP_ORDER: readonly RailGroupKey[] = RAIL_GROUP_KEYS;
@@ -302,34 +363,88 @@ export function moveRailGroup(order: unknown, key: string, toIndex: number): Rai
   return next;
 }
 
-/** The route a rail row links to — `/media/<tab>` for a Media row, the view's own path otherwise. */
+const BOOKS_TAB_SET = new Set<string>(['overview', 'journal', 'accounts', 'reports', 'tax', 'import']);
+const SCIENCE_TAB_SET = new Set<string>(['notebooks', 'templates']);
+const HEALTH_TAB_SET = new Set<string>(['today', 'biometrics', 'nutrition', 'workouts', 'progress']);
+
+/** The route a rail row links to — `/<view>/<tab>` for tabbed rows, the view's own path otherwise. */
 export function railItemHref(item: RailNavItem): string {
-  return item.mediaTab === undefined ? pathForView(item.view) : `${pathForView('media')}/${item.mediaTab}`;
+  if (item.mediaTab !== undefined) return `${pathForView('media')}/${item.mediaTab}`;
+  if (item.booksTab !== undefined) return `${pathForView('books')}/${item.booksTab}`;
+  if (item.startupTab !== undefined) return `${pathForView('startup')}/${item.startupTab}`;
+  if (item.scienceTab !== undefined) return `${pathForView('science')}/${item.scienceTab}`;
+  if (item.healthTab !== undefined) return `${pathForView('health')}/${item.healthTab}`;
+  return pathForView(item.view);
 }
 
-export type RailTarget = { view: ViewId; mediaTab?: MediaTab };
+export type RailTarget = {
+  view: ViewId;
+  mediaTab?: MediaTab;
+  booksTab?: LedgerTab;
+  startupTab?: StartupTab;
+  scienceTab?: ScienceTab;
+  healthTab?: HealthTab;
+};
 
 /** The inverse of {@link railItemHref}. */
 export function railTargetForPath(path: string): RailTarget {
-  const prefix = `${pathForView('media')}/`;
-  if (path.startsWith(prefix)) {
-    const tab = path.slice(prefix.length);
+  const mediaPrefix = `${pathForView('media')}/`;
+  if (path.startsWith(mediaPrefix)) {
+    const tab = path.slice(mediaPrefix.length);
     if ((MEDIA_TABS as readonly string[]).includes(tab)) return { view: 'media', mediaTab: tab as MediaTab };
+  }
+  const booksPrefix = `${pathForView('books')}/`;
+  if (path.startsWith(booksPrefix)) {
+    const tab = path.slice(booksPrefix.length);
+    if (BOOKS_TAB_SET.has(tab)) return { view: 'books', booksTab: tab as LedgerTab };
+  }
+  const startupPrefix = `${pathForView('startup')}/`;
+  if (path.startsWith(startupPrefix)) {
+    const tab = path.slice(startupPrefix.length);
+    if (isStartupTab(tab)) return { view: 'startup', startupTab: tab };
+  }
+  const sciencePrefix = `${pathForView('science')}/`;
+  if (path.startsWith(sciencePrefix)) {
+    const tab = path.slice(sciencePrefix.length);
+    if (SCIENCE_TAB_SET.has(tab)) return { view: 'science', scienceTab: tab as ScienceTab };
+  }
+  const healthPrefix = `${pathForView('health')}/`;
+  if (path.startsWith(healthPrefix)) {
+    const tab = path.slice(healthPrefix.length);
+    if (HEALTH_TAB_SET.has(tab)) return { view: 'health', healthTab: tab as HealthTab };
   }
   return { view: viewForPath(path) };
 }
 
-/** The shell's `activePath`: on the Media view it names the tab, so exactly that Media row lights up. */
-export function railActivePath(activeView: ViewId, mediaTab: MediaTab): string {
-  return activeView === 'media' ? `${pathForView('media')}/${mediaTab}` : pathForView(activeView);
+/** The shell's `activePath`: on a tabbed view it names the active tab, so exactly that row lights up. */
+export function railActivePath(
+  activeView: ViewId,
+  mediaTab: MediaTab,
+  tabs?: {
+    booksTab?: LedgerTab;
+    startupTab?: StartupTab;
+    scienceTab?: ScienceTab;
+    healthTab?: HealthTab;
+  },
+): string {
+  if (activeView === 'media') return `${pathForView('media')}/${mediaTab}`;
+  if (activeView === 'books' && tabs?.booksTab) return `${pathForView('books')}/${tabs.booksTab}`;
+  if (activeView === 'startup' && tabs?.startupTab) return `${pathForView('startup')}/${tabs.startupTab}`;
+  if (activeView === 'science' && tabs?.scienceTab) return `${pathForView('science')}/${tabs.scienceTab}`;
+  if (activeView === 'health' && tabs?.healthTab) return `${pathForView('health')}/${tabs.healthTab}`;
+  return pathForView(activeView);
 }
 
 /** Every rail row, Core first, in DEFAULT group order. */
 export const ALL_RAIL_ITEMS: readonly RailNavItem[] = [...CORE_NAV_ITEMS, ...RAIL_GROUPS.flatMap((g) => g.items)];
 
-/** A view's name for places that name a whole view (error cards, Settings): "Media" for the four Media rows. */
+/** A view's name for places that name a whole view (error cards, Settings). */
 export function railViewLabel(view: ViewId): string | undefined {
   if (view === 'media') return 'Media';
+  if (view === 'books') return 'Books';
+  if (view === 'startup') return 'Startup';
+  if (view === 'science') return 'Science';
+  if (view === 'health') return 'Health';
   return ALL_RAIL_ITEMS.find((item) => item.view === view)?.label;
 }
 
