@@ -55,7 +55,12 @@ async function sendLinesFor(answers: Record<string, unknown>): Promise<Record<st
 }
 
 export async function installSuiteBridge(page: Page, options: SuiteBridgeOptions = {}): Promise<void> {
-  const answersIn = options.answers ?? {};
+  /*
+    The suite title bar (#1910) lists repositories through `repos.list` / `suiteRepos.list`, which answer a bare
+    `RepoDescriptor[]`, not an envelope: the catch-all `{ ok: true, value: null }` crashed every suite app with
+    "repos.find is not a function". A test that wants repositories passes its own answer.
+  */
+  const answersIn = { 'repos.list': [], 'suiteRepos.list': [], ...(options.answers ?? {}) };
   const sendLines = options.statefulStartup === true ? await sendLinesFor(answersIn) : {};
   await page.addInitScript((opts: { frameless: boolean; answers: Record<string, unknown>; appVersion: string; releaseNotes: unknown; stateful: boolean; sendLines: Record<string, unknown[]> }) => {
     const calls = { toggleMaximize: 0 };

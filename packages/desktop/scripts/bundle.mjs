@@ -81,10 +81,17 @@ const jsoncParserEsm = resolve(
   'lib/esm/main.js',
 );
 
-/** The entry's one import, resolved to this package's source (it has no `exports`). */
+/**
+ * The entry's one import, resolved to this package's source (it has no `exports`), plus the two
+ * source-only subpaths a module's `bridge.ts` imports. Neither is in its package's `exports`: each suite
+ * app's `bundle-main.mjs` aliases them the same way, and Studio's preload imports the Science and Health
+ * bridges, so without these `desktop:bundle` (and so `desktop:dist` / `install-local`) cannot resolve them.
+ */
 const alias = {
   '@midnite/studio-desktop/main': resolve(root, 'src/main/index.ts'),
   'jsonc-parser': jsoncParserEsm,
+  '@midnite/studio-shared/ipc/channels': resolve(root, '../shared/src/ipc/channels.ts'),
+  '@midnite/studio-runtime/app-main/bridge-slice': resolve(root, '../runtime/src/app-main/bridge-slice.ts'),
 };
 
 const common = {

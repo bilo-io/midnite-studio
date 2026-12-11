@@ -10,7 +10,8 @@ export const browserManifest = defineModuleManifest({
   glyph: 'PiGlobeFill',
   accent: '#f59e0b',
   features: ['browser'],
-  views: [],
+  // The browser feature's one view (registered since #1915); not repo-scoped, so global.
+  views: [{ id: 'browser', global: true }],
 });
 
 export type BrowserManifest = typeof browserManifest;

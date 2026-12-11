@@ -39,7 +39,6 @@ describe('the rail groups', () => {
       'GameDev',
       'Science',
       'Health',
-      'Browser',
     ]);
     expect(DEFAULT_RAIL_GROUP_ORDER).toEqual(RAIL_GROUPS.map((g) => g.key));
   });
@@ -110,7 +109,6 @@ describe('the rail groups', () => {
       ['Workouts', 'health'],
       ['Progress', 'health'],
     ]);
-    expect(labels('browser')).toEqual([['Browser', 'browser']]);
   });
 
   it('puts every rail view in exactly one group', () => {
@@ -142,7 +140,6 @@ describe('group order', () => {
       'gamedev',
       'science',
       'health',
-      'browser',
     ]);
   });
 
