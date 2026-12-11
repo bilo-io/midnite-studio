@@ -14,9 +14,9 @@ import { MigrateGroupsDialog } from './migrate-groups-dialog';
 import { useWorkspacesStore } from './workspaces-store';
 
 const repos: RepoDescriptor[] = [
-  { id: 'r1', name: 'api', path: '/Users/dev/work/api' },
-  { id: 'r2', name: 'web', path: '/Users/dev/work/web' },
-  { id: 'r3', name: 'play', path: '/Users/dev/oss/play' },
+  { id: 'r1', name: 'api', path: '/Users/dev/work/api', headRef: null, worktrees: [] },
+  { id: 'r2', name: 'web', path: '/Users/dev/work/web', headRef: null, worktrees: [] },
+  { id: 'r3', name: 'play', path: '/Users/dev/oss/play', headRef: null, worktrees: [] },
 ];
 
 const makeWorkspace = (overrides: Partial<WorkspaceDescriptor> = {}): WorkspaceDescriptor => ({

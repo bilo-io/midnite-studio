@@ -124,11 +124,16 @@ export function commonParentDirectory(paths: readonly string[]): string {
     return { root: '', segments: dir.split('/').filter(Boolean) };
   };
 
-  const first = splitSegments(parents[0]);
+  const firstParent = parents[0];
+  if (!firstParent) return '';
+
+  const first = splitSegments(firstParent);
   let sharedLen = first.segments.length;
 
   for (let i = 1; i < parents.length; i += 1) {
-    const next = splitSegments(parents[i]);
+    const nextParent = parents[i];
+    if (!nextParent) continue;
+    const next = splitSegments(nextParent);
     if (next.root !== first.root) return '';
     const limit = Math.min(sharedLen, next.segments.length);
     let j = 0;
