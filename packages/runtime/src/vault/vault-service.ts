@@ -94,6 +94,13 @@ export const VAULT_NAMESPACES = {
    * launch and lock the forge out of its own data, so the supervisor refuses to start without a working vault.
    */
   'forge-host': { fileName: 'forge-host.vault.json', fingerprinted: false, whenUnavailable: 'drop' },
+  /**
+   * The Midnyte Account session (Phase 156 Theme C): one key, `session`, holding
+   * `{ token, expiresAt, account }` JSON (`AccountSessionSchema`), written by
+   * `account/account-service.ts`. `session` when the keychain is unavailable: a
+   * sign-in that lasts until quit beats one that silently does not stick.
+   */
+  'midnite-account': { fileName: 'midnite-account.vault.json', fingerprinted: false, whenUnavailable: 'session' },
 } as const satisfies Record<string, VaultNamespaceSpec>;
 
 type VaultNamespaceSpec = {

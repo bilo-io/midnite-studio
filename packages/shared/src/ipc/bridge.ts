@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 
+import type { AccountBridge } from '../account';
 import type { ActLogEvent, ActRunResult, ActStatus, ActWorkflow } from '../act';
 
 import type {
@@ -328,6 +329,12 @@ export type WindowChromeBridge = {
  * this is the API surface in full.
  */
 export type MidniteStudioBridge = {
+  /**
+   * Midnyte Account (Phase 156 Theme C): sign in through the system browser, sign
+   * out, read who is signed in. Optional — nothing waits on it (`AUTH_REQUIRED`).
+   * Channels are `ACCOUNT_CHANNELS`; the launcher exposes the same shape.
+   */
+  account: AccountBridge;
   /**
    * The user's home directory, as an absolute path.
    *

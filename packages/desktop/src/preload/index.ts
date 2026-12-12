@@ -8,6 +8,7 @@ import { createHealthBridge } from '@midnite/studio-module-health/bridge';
 import { createWindowChromeBridge } from '@midnite/studio-runtime/app-main/window-chrome-preload';
 
 import {
+  ACCOUNT_CHANNELS,
   APP_VERSION_ARG,
   CHANNELS,
   EVENT_CHANNELS,
@@ -106,6 +107,7 @@ const windowChrome: WindowChromeBridge = createWindowChromeBridge(
  */
 const bridge: Pick<
   MidniteStudioBridge,
+  | 'account'
   | 'guardSweepNow'
   | 'guardClearBrowserHistory'
   | 'homeDir'
@@ -211,6 +213,13 @@ const bridge: Pick<
   | 'permissions'
   | 'features'
 > = {
+  account: {
+    get: () => call(ACCOUNT_CHANNELS.get),
+    signIn: () => call(ACCOUNT_CHANNELS.signIn),
+    signUp: () => call(ACCOUNT_CHANNELS.signUp),
+    signOut: () => call(ACCOUNT_CHANNELS.signOut),
+    onChanged: (listener) => subscribe(ACCOUNT_CHANNELS.changed, listener),
+  },
   /*
     A plain value, not a channel: it never changes for the life of the process,
     and the terminal header needs it during its first render to `~`-collapse a

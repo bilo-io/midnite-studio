@@ -156,6 +156,12 @@ map, the module layer and a guide to extracting the next feature are in [`docs/A
   app, and an import across that line is what would make it impossible to move out of this repo
   later. See [`docs/WEBSITE.md`](docs/WEBSITE.md); it is served from the *public*
   `bilo-io/midnite-apps` repo's `gh-pages` branch, so **nothing on it may link to this one**.
+- **`packages/server`** — Midnyte Accounts (Phase 156): a Next.js App Router project on Vercel + Neon
+  via Drizzle, and **off the graph** like the website: it imports `@midnite/studio-shared` and nothing
+  else from the workspace, and nothing imports it (eslint, both directions;
+  `scripts/layer-boundaries.test.mjs`). Env is parsed lazily per group (`getEnv('db')`…), so `next build`
+  and its tests need no secrets; handlers are factories with injected deps and tests never reach Neon.
+  `next build` is Vercel's job, not CI's. See [`packages/server/README.md`](packages/server/README.md).
 - **`apps/studio`** — Studio's composition (above); the suite apps are Agents, Media, GameDev, Vanguard, Mind, Money, Browser and the launcher (Science is catalog-only so far). Coder, Creator, Cleaner, Vault, Monitor and Capture are no longer apps: they are modules (`packages/modules/*`) that Agents, Media, GameDev, Vanguard and Mind mount.
 - **`apps/mobile`** — Midnite Mobile, the Expo companion app ([`docs/MOBILE.md`](docs/MOBILE.md)). **Expo Go
   only** (no custom native code, no dev client) and, like the launcher and the website, **off the Studio

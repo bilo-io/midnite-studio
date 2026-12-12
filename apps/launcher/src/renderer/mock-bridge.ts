@@ -42,6 +42,14 @@ export function createMockBridge(mode: string | null): LauncherBridge {
   const ok = async () => ({ ok: true as const });
 
   return {
+    // Signed out; sign-in is not available in the mock.
+    account: {
+      get: async () => ({ ok: true as const, value: null }),
+      signIn: async () => ({ ok: false as const, kind: 'error' as const, message: 'not available in the mock' }),
+      signUp: async () => ({ ok: false as const, kind: 'error' as const, message: 'not available in the mock' }),
+      signOut: ok,
+      onChanged: () => () => {},
+    },
     launcherVersion: '0.0.1',
     platform: { os: 'darwin', arch: 'arm64' },
     studio: {

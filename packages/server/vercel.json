@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "echo \"//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}\" >> ~/.npmrc && cd ../.. && pnpm install --filter @midnite/server... --frozen-lockfile",
+  "buildCommand": "pnpm run build",
+  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . ../shared ../../pnpm-lock.yaml ../../package.json ../../tsconfig.base.json ../../.npmrc"
+}

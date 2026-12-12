@@ -1,0 +1,66 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# Phase 156 Theme A — Midnyte Accounts server: a Next.js App Router project on
+# Vercel + Neon Postgres via Drizzle. Off the Studio graph the way packages/website
+# is: it takes `shared` (zod-only) and nothing else from the workspace, and
+# nothing imports it (eslint.config.mjs, scripts/layer-boundaries.test.mjs).
+#
+# typecheck / lint / test are inherited and run in CI's ubuntu `gate-node`
+# (scripts/gate-projects-check.mjs). `build` (next build) is deliberately NOT a
+# CI step: Vercel builds every push itself.
+language: 'typescript'
+
+dependsOn:
+  - 'shared'
+
+tasks:
+  # `mergeArgs: replace`, as in packages/website: moon appends a local task's
+  # args to the inherited `tsc -b` otherwise.
+  build:
+    command: 'pnpm exec next build'
+    options:
+      mergeArgs: 'replace'
+      # …and `mergeOutputs`, or the inherited `dist` (which next never writes) stays an output.
+      mergeOutputs: 'replace'
+    deps:
+      - 'root:install'
+    inputs:
+      - 'src/**/*'
+      - 'next.config.ts'
+      - 'tsconfig.json'
+      - 'package.json'
+      - '/packages/shared/src/**/*'
+    outputs:
+      - '.next'
+
+  # Port 4100, clear of the renderer (5173) and the website (5174).
+  dev:
+    command: 'pnpm exec next dev -p 4100'
+    preset: 'server'
+
+  # Writes the next SQL migration into `drizzle/` from `src/db/schema.ts`. Offline.
+  db-generate:
+    command: 'pnpm exec drizzle-kit generate'
+    options:
+      cache: false
+
+  # Applies `drizzle/` to DATABASE_URL (a Neon branch). Never run by CI.
+  db-migrate:
+    command: 'pnpm exec drizzle-kit migrate'
+    options:
+      cache: false
+
+  typecheck:
+    inputs:
+      - 'src/**/*'
+      - 'tsconfig.json'
+      - 'package.json'
+      - '*.ts'
+      - '/packages/shared/src/**/*'
+
+  test:
+    inputs:
+      - 'src/**/*'
+      - 'vitest.config.ts'
+      - 'package.json'
+      - '/packages/shared/src/**/*'

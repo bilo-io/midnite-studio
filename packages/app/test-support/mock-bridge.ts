@@ -2241,6 +2241,14 @@ export function buildMockBridge(data: MockFixtures) {
         export off a CJS module here the way `app.tsx`'s Vite-bundled
         import of the same function can.
       */
+    // Midnyte Account (Phase 156 Theme C): signed out, and sign-in is not available in the mock.
+    account: {
+      get: async () => ({ ok: true as const, value: null }),
+      signIn: async () => ({ ok: false as const, kind: 'error' as const, message: 'not implemented in the mock bridge' }),
+      signUp: async () => ({ ok: false as const, kind: 'error' as const, message: 'not implemented in the mock bridge' }),
+      signOut: async () => ({ ok: true as const }),
+      onChanged: () => () => {},
+    },
     forgeAccounts: {
       list: async () => data.forgeAccounts ?? [],
       add: async () => ({ ok: false as const, error: 'not implemented in the mock bridge' }),

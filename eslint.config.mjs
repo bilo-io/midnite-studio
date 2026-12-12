@@ -85,6 +85,10 @@ const MAPLIBRE_LAZY = {
 
 const deny = (patterns) => ({ 'no-restricted-imports': ['error', { patterns }] });
 
+// Phase 156 Theme A: one message for both directions of the server's boundary.
+const SERVER_OFF_GRAPH =
+  'packages/server is off the Studio graph; share a zod schema through @midnite/studio-shared instead.';
+
 // Phase 146 Theme B7 + L2: what apps/mobile may not import (shared by the two mobile blocks below).
 const MOBILE_DENY = [
       {
@@ -255,6 +259,9 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       '**/.moon/cache/**',
+      // Phase 156: Next.js build output and its generated type stub (packages/server).
+      '**/.next/**',
+      '**/next-env.d.ts',
       // Other sessions' git worktrees (and the scratch checkouts beside them): each is a whole copy
       // of the repo, linted in its own checkout. Linting them from here fails main's gate on their
       // half-done work and multiplies the run.
@@ -722,6 +729,64 @@ export default tseslint.config(
         message: 'react-icons is the only icon family here too — import from react-icons/lu.',
       },
     ]),
+  },
+
+  // --- Boundary: server (packages/server — Midnyte Accounts, Phase 156) -------
+  // A Next.js app deployed on its own (Vercel + Neon), off the Studio graph the
+  // way the website is: it takes `@midnite/studio-shared` (zod-only) for wire
+  // schemas and nothing else from the workspace, so it can never drag Electron-
+  // or renderer-shaped code into a serverless bundle, and the apps can only ever
+  // reach it over HTTP. Scoped to `src/` so next/drizzle/vitest config may read
+  // node builtins. Theme G adds a matching block for `packages/admin`, and adds
+  // it beside `@midnite/server` in the reverse rule below.
+  {
+    files: ['packages/server/src/**/*.{ts,tsx}'],
+    rules: deny([
+      {
+        group: ['@midnite/*', '!@midnite/studio-shared', '!@midnite/studio-shared/*', '@bilo-io/*'],
+        message: SERVER_OFF_GRAPH,
+      },
+      {
+        // A relative path that climbs out into a sibling package. Matched by the sibling's name,
+        // not by any segment, so the server's own folders (`src/app`, a future `apps/` route)
+        // stay importable. `app` is left out because the server has its own `src/app`; the
+        // studio app is still caught by name above (`@midnite/*`).
+        regex:
+          '^(\\.\\./)+((features|modules)/[^/]+|shared|runtime|frame|desktop|git-engine|db-engine|knowledge|website|tasks-core|forge-github-core|launcher|mobile)(/|$)',
+        message: SERVER_OFF_GRAPH,
+      },
+      {
+        group: ['electron', 'electron/*', 'node-pty'],
+        message: 'packages/server runs on Vercel. It has no Electron and no pty.',
+      },
+      {
+        group: ['lucide-react', 'lucide-react/*', 'react-icons'],
+        message: 'react-icons is the only icon family, imported per set (react-icons/lu), never the root barrel.',
+      },
+    ]),
+  },
+
+  // ...and nothing in the workspace imports the server. This is a DIFFERENT rule
+  // (`@typescript-eslint/no-restricted-imports`) from every other boundary's
+  // core `no-restricted-imports` on purpose: flat config does not merge one
+  // rule's options across blocks, so a core-rule block here would be replaced
+  // by every per-package block that follows it, or would replace theirs.
+  {
+    files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    ignores: ['packages/server/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@midnite/server', '@midnite/server/*', '**/packages/server/**', '**/server/src/**'],
+              message: SERVER_OFF_GRAPH,
+            },
+          ],
+        },
+      ],
+    },
   },
 
   // --- Boundary: launcher (apps/launcher — the Midnite Apps launcher) ---------

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { MIDNITE_SERVER_HOST } from './server-origin';
+
 /**
  * Phase 115 Theme A — every host the app talks to, in one list.
  *
@@ -88,6 +90,7 @@ export const EGRESS_ENTRIES: readonly EgressHost[] = [
   entry({ host: 'openphish.com', owner: 'browser', sends: 'nothing about the user — a plain GET of the public community feed', trigger: 'feed', switch: 'reputation-openphish', description: 'OpenPhish community phishing feed for the Browser app' }),
   // ── user-initiated ──
   entry({ host: 'api.openai.com', owner: 'companion', sends: 'the recorded audio and the user’s OpenAI key, for transcription they asked for', trigger: 'user' }),
+  entry({ host: MIDNITE_SERVER_HOST, owner: 'account', sends: 'Midnyte Account sign-in, entitlements and remote config: the one-time sign-in code, then your session token with each account request', trigger: 'user' }),
   entry({ host: 'raw.githubusercontent.com', owner: 'app', sends: 'GET only: Studio’s public changelog, for the update dialog the user opened', trigger: 'user' }),
   entry({ host: 'github.com', owner: 'media-audio', sends: 'GET only: the General MIDI sample set the user asked for', trigger: 'user' }),
   entry({ host: 'release-assets.githubusercontent.com', owner: 'media-audio', sends: 'GET only: the redirect target of the sample download', trigger: 'user' }),
