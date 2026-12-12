@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 
 import { LuCheck, LuMinus } from 'react-icons/lu';
 
+import { accountSignupUrl } from '../account-origin';
 import { Button, Container, GlowCard, Heading, Lede, Reveal } from '../components';
 import { Faq } from '../sections/faq/faq-section';
 import type { FaqEntry } from '../sections/faq/faq';
@@ -54,6 +55,9 @@ const UNLIMITED = 'Unlimited';
 
 export type BillingPeriod = 'monthly' | 'yearly';
 type TierId = 'starter' | 'pro' | 'max';
+
+/** The account plan each card signs up for (Phase 156 Theme D): Max is the per-seat Team plan; Starter is free. */
+const SIGNUP_PLAN: Record<TierId, 'pro' | 'team' | undefined> = { starter: undefined, pro: 'pro', max: 'team' };
 
 type TierColumn = {
   id: TierId;
@@ -435,11 +439,11 @@ const TierCard = ({
 
         <div className="mt-8">
           <Button
-            href={anchorHref('early-access')}
+            href={accountSignupUrl(SIGNUP_PLAN[tier.id])}
             variant="ghost"
             className={isPro ? '!border-white/70 !bg-white/10 !text-white hover:!border-white hover:!bg-white/20' : ''}
           >
-            Join early access
+            {tier.id === 'starter' ? 'Create a free account' : 'Create account'}
           </Button>
         </div>
       </GlowCard>

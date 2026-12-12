@@ -29,6 +29,7 @@ export default defineConfig({
       '@midnite/studio-shared/install-command': fileURLToPath(
         new URL('../shared/src/install-command.ts', import.meta.url),
       ),
+      '@midnite/studio-shared/server-origin': fileURLToPath(new URL('../shared/src/server-origin.ts', import.meta.url)),
     },
   },
   test: {
