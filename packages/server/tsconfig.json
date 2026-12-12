@@ -22,6 +22,6 @@
       "@midnite/studio-shared/*": ["../shared/src/*"]
     }
   },
-  "include": ["next-env.d.ts", "src/**/*", "next.config.ts", "drizzle.config.ts", "vitest.config.ts", ".next/types/**/*.ts"],
+  "include": ["next-env.d.ts", "src/**/*", "scripts/**/*", "next.config.ts", "drizzle.config.ts", "vitest.config.ts", ".next/types/**/*.ts"],
   "exclude": ["node_modules", ".next"]
 }

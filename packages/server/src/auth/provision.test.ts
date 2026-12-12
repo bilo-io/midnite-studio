@@ -35,6 +35,12 @@ describe('the user-create hook', () => {
     )[3]!;
     expect(pointer.sql).toMatch(/"is_platform_admin" = \$\d/);
     expect(pointer.params).toEqual(expect.arrayContaining([TENANT, true]));
+    const audit = sqlOf(
+      provisionQueries(db, { id: 'u1', email: 'Root@Example.test' }, { adminEmails: ['root@example.test'], tenantId: TENANT }),
+    )[4]!;
+    expect(audit.sql).toMatch(/^insert into "audit_log"/);
+    expect(audit.params).toEqual(expect.arrayContaining(['admin.granted', 'user:u1']));
+    expect(provisionQueries(db, { id: 'u2', email: 'ada@example.test' }, { adminEmails: ['root@example.test'] })).toHaveLength(4);
   });
 
   it('names the tenant after the user, else their email', () => {
