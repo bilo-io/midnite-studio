@@ -7,13 +7,15 @@ import {
   createAccountService,
   type AccountService,
 } from '@midnite/studio-runtime/account/account-service';
+// By subpath, like the account service itself: the bundle aliases `shared/account` to source, and one
+// copy of that module in main beats two (the barrel would bring a second).
 import {
   ACCOUNT_CHANNELS,
   AccountRequestSchema,
-  resolveServerOrigin,
   type AccountGetResponse,
   type AccountOpFailure,
-} from '@midnite/studio-shared';
+} from '@midnite/studio-shared/account';
+import { resolveServerOrigin } from '@midnite/studio-shared/server-origin';
 
 import { broadcastToAllWindows } from '../window-manager';
 import { handle } from './handle';

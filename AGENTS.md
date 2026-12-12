@@ -177,7 +177,9 @@ map, the module layer and a guide to extracting the next feature are in [`docs/A
   its own Electron app (main + preload bundled by esbuild, a Vite + React renderer) and, like the
   website, off the graph: it reaches Studio only through `midnite-studio://` links and the public
   midnite-apps feed, and takes `shared` one file at a time by source path
-  (`@midnite/studio-shared/studio-link`), never the barrel. Every tile resolves to Studio for now
+  (`@midnite/studio-shared/studio-link`), never the barrel. Its one runtime file is the self-contained
+  Midnyte Account service (`@midnite/studio-runtime/account/account-service`, Phase 156 Theme C), so
+  both apps sign in the same way; eslint allows that path and no other. Every tile resolves to Studio for now
   — `midnite-studio://view?id=<ViewId>[&tab=<MediaTab>|&page=<SettingsPageId>]` lands it on that app's view.
 
 `eslint.config.mjs` encodes these as per-package `no-restricted-imports` groups with

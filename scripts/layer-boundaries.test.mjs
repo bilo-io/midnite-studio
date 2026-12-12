@@ -271,6 +271,9 @@ const REJECTED = [
   ['the website imports the server by path', 'packages/website/src/main.tsx', '../../server/src/lib/respond', SERVER_OFF_GRAPH],
   ['shared imports the server', 'packages/shared/src/index.ts', '@midnite/server', SERVER_OFF_GRAPH],
   ['the launcher imports the server', 'apps/launcher/src/main/index.ts', '@midnite/server', SERVER_OFF_GRAPH],
+  // Phase 156 Theme C: the launcher takes one runtime file, the account service, and nothing else.
+  ['the launcher imports the runtime barrel', 'apps/launcher/src/main/account.ts', '@midnite/studio-runtime', 'shares no runtime with Studio'],
+  ['the launcher imports another runtime file', 'apps/launcher/src/main/account.ts', '@midnite/studio-runtime/vault/vault-service', 'shares no runtime with Studio'],
 ];
 
 /** [description, file, import specifier] — must produce no no-restricted-imports message. */
@@ -302,6 +305,7 @@ const ALLOWED = [
   ['desktop imports the runtime', DESKTOP, '@midnite/studio-runtime'],
   // The suite's one updater, and Studio's until Theme G repoints it.
   ['the launcher imports electron-updater', 'apps/launcher/src/main/updater.ts', 'electron-updater'],
+  ['the launcher imports the account service (Phase 156 Theme C)', 'apps/launcher/src/main/account.ts', '@midnite/studio-runtime/account/account-service'],
   ["Studio's update service imports electron-updater", 'packages/desktop/src/main/update-service.ts', 'electron-updater'],
   ["desktop imports one of the runtime's broker files (Theme D)", DESKTOP, '@midnite/studio-runtime/broker/protocol'],
   // Theme Q: what a media tab composes instead — the frame's registry contract and kit port.

@@ -1,7 +1,7 @@
 import { app, ipcMain, safeStorage, shell, type BrowserWindow } from 'electron';
 import { createAccountService } from '@midnite/studio-runtime/account/account-service';
 import { ACCOUNT_CHANNELS, AccountRequestSchema, type AccountGetResponse, type AccountOpFailure } from '@midnite/studio-shared/account';
-import { resolveServerOrigin } from '@midnite/studio-shared/server-origin';
+import { resolveLauncherServerOrigin } from '@midnite/studio-shared/server-origin';
 
 import { createLauncherAccountStore } from './account-store';
 
@@ -15,7 +15,7 @@ import { createLauncherAccountStore } from './account-store';
 export function registerAccountIpc(getWindow: () => BrowserWindow | null): void {
   const service = createAccountService({
     client: 'launcher',
-    origin: resolveServerOrigin(process.env.MIDNITE_SERVER_ORIGIN),
+    origin: resolveLauncherServerOrigin(process.env.MIDNITE_SERVER_ORIGIN),
     openExternal: (url) => shell.openExternal(url),
     fetch: (url, init) => globalThis.fetch(url, init),
     store: createLauncherAccountStore(app.getPath('userData'), safeStorage),
