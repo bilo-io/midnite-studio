@@ -20,7 +20,10 @@ export function desktopRequestId(raw: string | string[] | undefined): string | n
   return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
 }
 
-/** Where a successful sign-in goes: back to the desktop app, or the account page. */
+/**
+ * Where a successful sign-in goes: back to the desktop app (through its consent
+ * page), or home. Theme D's `/account` page replaces `/` once it exists.
+ */
 export function afterSignIn(desktop: string | null): string {
-  return desktop ? `/desktop/complete?request=${desktop}` : '/account';
+  return desktop ? `/desktop/complete?request=${desktop}` : '/';
 }

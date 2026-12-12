@@ -26,6 +26,8 @@ export interface DesktopAuthCode {
 
 export interface DesktopAuthStore {
   createRequest(request: DesktopAuthRequest): Promise<void>;
+  /** The request, unconsumed and unexpired at `now`, without consuming it (the consent page reads it). */
+  peekRequest(id: string, now: Date): Promise<DesktopAuthRequest | null>;
   /** Marks the request used and returns it — once, and only while unexpired at `now`. */
   consumeRequest(id: string, now: Date): Promise<DesktopAuthRequest | null>;
   createCode(code: DesktopAuthCode): Promise<void>;
@@ -41,6 +43,12 @@ export function createMemoryDesktopAuthStore(): DesktopAuthStore & { sizes(): { 
   return {
     async createRequest(request) {
       requests.set(request.id, { ...request, consumed: false });
+    },
+    async peekRequest(id, now) {
+      const found = requests.get(id);
+      if (!found || found.consumed || found.expiresAt <= now) return null;
+      const { consumed: _consumed, ...request } = found;
+      return request;
     },
     async consumeRequest(id, now) {
       const found = requests.get(id);
@@ -65,8 +73,27 @@ export function createMemoryDesktopAuthStore(): DesktopAuthStore & { sizes(): { 
   };
 }
 
+const requestColumns = {
+  id: desktopAuthRequests.id,
+  client: desktopAuthRequests.client,
+  redirectUri: desktopAuthRequests.redirectUri,
+  state: desktopAuthRequests.state,
+  codeChallenge: desktopAuthRequests.codeChallenge,
+  expiresAt: desktopAuthRequests.expiresAt,
+};
+
 export function createPostgresDesktopAuthStore(db: () => Db): DesktopAuthStore {
   return {
+    async peekRequest(id, now) {
+      const [row] = await db()
+        .select(requestColumns)
+        .from(desktopAuthRequests)
+        .where(
+          and(eq(desktopAuthRequests.id, id), isNull(desktopAuthRequests.consumedAt), gt(desktopAuthRequests.expiresAt, now)),
+        )
+        .limit(1);
+      return row ?? null;
+    },
     async createRequest(request) {
       await db().insert(desktopAuthRequests).values(request);
     },
@@ -77,14 +104,7 @@ export function createPostgresDesktopAuthStore(db: () => Db): DesktopAuthStore {
         .where(
           and(eq(desktopAuthRequests.id, id), isNull(desktopAuthRequests.consumedAt), gt(desktopAuthRequests.expiresAt, now)),
         )
-        .returning({
-          id: desktopAuthRequests.id,
-          client: desktopAuthRequests.client,
-          redirectUri: desktopAuthRequests.redirectUri,
-          state: desktopAuthRequests.state,
-          codeChallenge: desktopAuthRequests.codeChallenge,
-          expiresAt: desktopAuthRequests.expiresAt,
-        });
+        .returning(requestColumns);
       return row ?? null;
     },
     async createCode(code) {

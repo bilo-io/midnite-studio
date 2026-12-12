@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import type { Db } from '../db/client';
 import { memberships, subscriptions, tenants, user } from '../db/schema';
@@ -16,7 +16,7 @@ import { memberships, subscriptions, tenants, user } from '../db/schema';
 // here rather than by Postgres. The user row itself is Better Auth's insert,
 // committed just before; a failure here leaves a user with no tenant, which
 // `GET /api/v1/me` repairs by running this again (`provisionPersonalTenant`
-// returns early once `default_tenant_id` is set).
+// returns early once the user has a personal tenant; a unique index allows only one).
 
 export interface NewUser {
   id: string;
@@ -52,8 +52,7 @@ export function provisionQueries(
         defaultTenantId: tenantId,
         ...(isPlatformAdminEmail(newUser.email, options.adminEmails) ? { isPlatformAdmin: true } : {}),
       })
-      // Never repoints a user who already has a default tenant.
-      .where(and(eq(user.id, newUser.id), isNull(user.defaultTenantId))),
+      .where(eq(user.id, newUser.id)),
   ] as const;
 }
 
@@ -64,10 +63,10 @@ export async function provisionPersonalTenant(
   options: { adminEmails: readonly string[] },
 ): Promise<void> {
   const existing = await db
-    .select({ defaultTenantId: user.defaultTenantId })
-    .from(user)
-    .where(eq(user.id, newUser.id))
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(and(eq(tenants.createdBy, newUser.id), eq(tenants.kind, 'personal')))
     .limit(1);
-  if (existing[0]?.defaultTenantId) return;
+  if (existing[0]) return;
   await db.batch(provisionQueries(db, newUser, options));
 }

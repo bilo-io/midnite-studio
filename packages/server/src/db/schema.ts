@@ -14,6 +14,7 @@ import {
   customType,
   doublePrecision,
   index,
+  uniqueIndex,
   integer,
   jsonb,
   pgTable,
@@ -79,7 +80,11 @@ export const tenants = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [check('tenants_kind_check', sql`${t.kind} in (${inList(TENANT_KINDS)})`)],
+  (t) => [
+    check('tenants_kind_check', sql`${t.kind} in (${inList(TENANT_KINDS)})`),
+    // One personal tenant per user: two racing provisioning batches cannot both commit.
+    uniqueIndex('tenants_one_personal_per_user').on(t.createdBy).where(sql`${t.kind} = 'personal'`),
+  ],
 );
 
 export const memberships = pgTable(
