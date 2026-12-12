@@ -35,8 +35,16 @@ beforeAll(async () => {
 async function restrictedImports(file, specifier) {
   const code = `import * as dep from '${specifier}';\nexport default dep;\n`;
   const [result] = await eslint.lintText(code, { filePath: path.join(repoRoot, file), warnIgnored: true });
-  return result.messages.filter((m) => m.ruleId === 'no-restricted-imports').map((m) => m.message);
+  // The server's reverse rule (Phase 156) rides on typescript-eslint's copy of the rule so flat
+  // config cannot let a per-package block replace it; both count as a boundary message.
+  return result.messages
+    .filter((m) => m.ruleId === 'no-restricted-imports' || m.ruleId === '@typescript-eslint/no-restricted-imports')
+    .map((m) => m.message);
 }
+
+// Phase 156 Theme A: packages/server is off the graph — it takes shared, nothing else, and nothing takes it.
+const SERVER = 'packages/server/src/app/api/v1/health/route.ts';
+const SERVER_OFF_GRAPH = 'packages/server is off the Studio graph';
 
 // Representative files, one per layer.
 const FEATURE_RENDERER = 'packages/features/optimizer/renderer/optimizer-view.tsx';
@@ -249,6 +257,19 @@ const REJECTED = [
   ['the frame imports a module (package name)', FRAME, '@midnite/studio-module-coder/renderer', 'Nothing below an app imports a module'],
   ['the frame imports a module (relative path)', FRAME, '../../../modules/coder/renderer/index', 'Nothing below an app imports a module'],
   ['the runtime imports a module', RUNTIME, '@midnite/studio-module-coder/main', 'Nothing below an app imports a module'],
+
+  // --- Phase 156 Theme A: packages/server is off the Studio graph -----------------------------
+  ['the server imports the runtime', SERVER, '@midnite/studio-runtime', SERVER_OFF_GRAPH],
+  ['the server imports the frame', SERVER, '@midnite/studio-frame', SERVER_OFF_GRAPH],
+  ['the server imports a pure core', SERVER, '@midnite/tasks-core', SERVER_OFF_GRAPH],
+  ['the server reaches into another package by path', SERVER, '../../../../../../runtime/src/index', SERVER_OFF_GRAPH],
+  ['the server reaches into a feature by path', SERVER, '../../../../../../features/forge/main/index', SERVER_OFF_GRAPH],
+  ['the server imports electron', SERVER, 'electron', 'no Electron'],
+  ['the app imports the server', APP, '@midnite/server', SERVER_OFF_GRAPH],
+  ['a feature imports a server subpath', FEATURE_MAIN, '@midnite/server/lib/respond', SERVER_OFF_GRAPH],
+  ['the website imports the server by path', 'packages/website/src/main.tsx', '../../server/src/lib/respond', SERVER_OFF_GRAPH],
+  ['shared imports the server', 'packages/shared/src/index.ts', '@midnite/server', SERVER_OFF_GRAPH],
+  ['the launcher imports the server', 'apps/launcher/src/main/index.ts', '@midnite/server', SERVER_OFF_GRAPH],
 ];
 
 /** [description, file, import specifier] — must produce no no-restricted-imports message. */
@@ -304,6 +325,11 @@ const ALLOWED = [
   ['a module main half imports the runtime', MODULE_MAIN, '@midnite/studio-runtime'],
   ["a module's main half imports a feature's main half", MODULE_MAIN, '@midnite/studio-feature-optimizer/main'],
   ['a module manifest imports shared', MODULE_MANIFEST, '@midnite/studio-shared'],
+  // Phase 156 Theme A: the server's one workspace dependency, and its own files.
+  ['the server imports shared', SERVER, '@midnite/studio-shared'],
+  ['the server imports a shared subpath', SERVER, '@midnite/studio-shared/install-command'],
+  ['the server imports its own files', SERVER, '../../../../lib/respond'],
+  ['the server imports drizzle', SERVER, 'drizzle-orm'],
 ];
 
 describe('eslint layer boundaries (Phase 113 Theme C)', () => {
