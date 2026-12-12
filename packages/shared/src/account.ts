@@ -143,6 +143,9 @@ export type AccountSession = z.infer<typeof AccountSessionSchema>;
 /** `POST /api/v1/auth/desktop/token { code, code_verifier }`'s answer. */
 export const DesktopTokenResponseSchema = ApiResultSchema(AccountSessionSchema);
 
+/** `POST /api/v1/auth/desktop/handoff`'s answer: a one-time code Studio redeems (Phase 156 Theme D). */
+export const DesktopHandoffResponseSchema = ApiResultSchema(z.object({ code: z.string().min(1) }));
+
 /**
  * The account channels, shared by Studio and the launcher so both preloads expose
  * the same `account` shape. Request/response over `invoke`; `changed` is a push.

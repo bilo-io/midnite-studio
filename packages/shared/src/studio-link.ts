@@ -98,3 +98,13 @@ export function studioRevealLinkFromParam(param: string): string {
 export function studioCaptureLink(id: string): string {
   return `${STUDIO_PROTOCOL}//capture?${new URLSearchParams({ id }).toString()}`;
 }
+
+/**
+ * `midnite-studio://account?handoff=<code>` — the launcher signing Studio in (Phase 156 Theme D). The
+ * code is single-use and lives 60 s; Studio's main process redeems it at
+ * `/api/v1/auth/desktop/handoff/redeem` and keeps its own session. A failed or expired code is
+ * ignored, never surfaced.
+ */
+export function studioAccountLink(code: string): string {
+  return `${STUDIO_PROTOCOL}//account?${new URLSearchParams({ handoff: code }).toString()}`;
+}

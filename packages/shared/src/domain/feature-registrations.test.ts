@@ -97,6 +97,7 @@ const LEGACY_SETTINGS_PAGE_IDS = [
   'vanguard',
   'midniteGit',
   'startup',
+  'account',
 ];
 
 describe('Studio composition', () => {
