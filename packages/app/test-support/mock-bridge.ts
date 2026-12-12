@@ -1238,6 +1238,8 @@ export async function installMockBridge(
   eventually needs `rebase` mocked (none does today) is the right moment to
   add it for real.
 */
+const signedOutTenants = { ok: false as const, kind: 'unauthorized' as const, message: 'Not signed in' };
+
 export function buildMockBridge(data: MockFixtures) {
   const musicChanged = new Set<(event: never) => void>();
   const musicOpen = new Set<(event: never) => void>();
@@ -2248,6 +2250,16 @@ export function buildMockBridge(data: MockFixtures) {
       signUp: async () => ({ ok: false as const, kind: 'error' as const, message: 'not implemented in the mock bridge' }),
       signOut: async () => ({ ok: true as const }),
       onChanged: () => () => {},
+    },
+    // Midnyte Account tenants (Phase 156 Theme F): signed out, so every call is unauthorized.
+    tenants: {
+      list: async () => signedOutTenants,
+      create: async () => signedOutTenants,
+      members: async () => signedOutTenants,
+      invite: async () => signedOutTenants,
+      setRole: async () => signedOutTenants,
+      removeMember: async () => signedOutTenants,
+      setDefault: async () => signedOutTenants,
     },
     forgeAccounts: {
       list: async () => data.forgeAccounts ?? [],
