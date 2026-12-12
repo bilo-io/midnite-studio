@@ -19,6 +19,23 @@ afterEach(() => {
 });
 
 describe('entitlements store', () => {
+  it('a push that lands before main’s first answer wins', async () => {
+    let push: (e: Entitlements) => void = () => undefined;
+    let answer: (value: { ok: true; value: Entitlements }) => void = () => undefined;
+    stop = startEntitlementsSync({
+      get: () => new Promise((resolve) => (answer = resolve)),
+      onChanged: (listener) => {
+        push = listener;
+        return () => undefined;
+      },
+    });
+    push({ ...PRO, planId: 'team' });
+    answer({ ok: true, value: PRO });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(useEntitlementsStore.getState().entitlements.planId).toBe('team');
+  });
+
   it('is anonymous with no bridge', () => {
     stop = startEntitlementsSync(undefined);
     expect(useEntitlementsStore.getState()).toMatchObject({ entitlements: { anonymous: true, planId: 'free' }, loaded: false });

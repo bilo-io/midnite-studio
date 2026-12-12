@@ -20,6 +20,7 @@ const PRO: Entitlements = {
   fetchedAt: new Date(T0).toISOString(),
 };
 const ANON = { ...ANONYMOUS_ENTITLEMENTS, features: [] };
+const cached = (entitlements: Entitlements, userId = 'u1') => JSON.stringify({ userId, entitlements });
 
 function memoryStore(initial: string | null = null): EntitlementsStore & { value: string | null } {
   return {
@@ -36,7 +37,7 @@ function memoryStore(initial: string | null = null): EntitlementsStore & { value
   };
 }
 
-function setup(over: { signedIn?: boolean; store?: ReturnType<typeof memoryStore>; answer?: () => Promise<Response> } = {}) {
+function setup(over: { signedIn?: boolean; user?: string; store?: ReturnType<typeof memoryStore>; answer?: () => Promise<Response> } = {}) {
   let clock = T0;
   const store = over.store ?? memoryStore();
   const fetch = vi.fn(over.answer ?? (async () => Response.json({ ok: true, data: PRO })));
@@ -45,6 +46,7 @@ function setup(over: { signedIn?: boolean; store?: ReturnType<typeof memoryStore
     origin: ORIGIN,
     fetch,
     authHeader: async () => (over.signedIn === false ? null : { Authorization: 'Bearer tok' }),
+    accountId: async () => (over.signedIn === false ? null : (over.user ?? 'u1')),
     store,
     onChanged,
     now: () => new Date(clock),
@@ -57,12 +59,12 @@ describe('entitlements service', () => {
     const { service, store, fetch } = setup();
     expect(await service.refresh()).toEqual(PRO);
     expect(fetch).toHaveBeenCalledWith(`${ORIGIN}/api/v1/me/entitlements`, expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer tok' }) }));
-    expect(JSON.parse(store.value ?? '')).toEqual(PRO);
+    expect(JSON.parse(store.value ?? '')).toEqual({ userId: 'u1', entitlements: PRO });
     expect(store.value).not.toContain('tok');
   });
 
   it('the anonymous path makes no request at all and drops the previous file', async () => {
-    const { service, fetch, store } = setup({ signedIn: false, store: memoryStore(JSON.stringify(PRO)) });
+    const { service, fetch, store } = setup({ signedIn: false, store: memoryStore(cached(PRO)) });
     expect(await service.refresh()).toEqual(ANON);
     expect(fetch).not.toHaveBeenCalled();
     expect(store.value).toBeNull();
@@ -72,7 +74,7 @@ describe('entitlements service', () => {
     const offline = async (): Promise<Response> => {
       throw new TypeError('fetch failed');
     };
-    const { service, advance, onChanged } = setup({ store: memoryStore(JSON.stringify(PRO)), answer: offline });
+    const { service, advance, onChanged } = setup({ store: memoryStore(cached(PRO)), answer: offline });
     expect(await service.refresh()).toEqual(PRO);
     advance(7 * DAY - 1);
     expect(await service.refresh()).toEqual(PRO);
@@ -82,9 +84,50 @@ describe('entitlements service', () => {
     expect(onChanged).toHaveBeenCalledExactlyOnceWith(ANON);
   });
 
+  it('offline, another user’s cached copy is not used', async () => {
+    const offline = async (): Promise<Response> => {
+      throw new TypeError('fetch failed');
+    };
+    const { service } = setup({ user: 'u2', store: memoryStore(cached(PRO, 'u1')), answer: offline });
+    expect(await service.refresh()).toEqual(ANON);
+  });
+
+  it('a copy stamped in the future (clock set back) is not trusted', async () => {
+    const { service } = setup({
+      store: memoryStore(cached({ ...PRO, fetchedAt: new Date(T0 + DAY).toISOString(), validUntil: new Date(T0 + 8 * DAY).toISOString() })),
+      answer: async () => {
+        throw new TypeError('fetch failed');
+      },
+    });
+    expect(await service.current()).toEqual(ANON);
+  });
+
+  it('signing out while a fetch is in flight discards its answer', async () => {
+    let signedIn = true;
+    let release: (r: Response) => void = () => undefined;
+    const store = memoryStore();
+    const service = createEntitlementsService({
+      origin: ORIGIN,
+      fetch: () => new Promise<Response>((resolve) => (release = resolve)),
+      authHeader: async () => (signedIn ? { Authorization: 'Bearer tok' } : null),
+      accountId: async () => (signedIn ? 'u1' : null),
+      store,
+      now: () => new Date(T0),
+    });
+    const first = service.refresh();
+    await new Promise((r) => setTimeout(r, 0));
+    signedIn = false;
+    const afterSignOut = service.accountChanged();
+    release(Response.json({ ok: true, data: PRO }));
+    await first;
+    expect(await afterSignOut).toEqual(ANON);
+    expect(await service.current()).toEqual(ANON);
+    expect(store.value).toBeNull();
+  });
+
   it('a failure answer keeps last-good', async () => {
     const { service } = setup({
-      store: memoryStore(JSON.stringify(PRO)),
+      store: memoryStore(cached(PRO)),
       answer: async () => Response.json({ ok: false, kind: 'error', message: 'Internal error' }, { status: 500 }),
     });
     expect(await service.refresh()).toEqual(PRO);
@@ -108,6 +151,7 @@ describe('entitlements service', () => {
       origin: ORIGIN,
       fetch: async () => Response.json({ ok: true, data: PRO }),
       authHeader: async () => (signedIn ? { Authorization: 'Bearer tok' } : null),
+      accountId: async () => (signedIn ? 'u1' : null),
       store: memoryStore(),
       onChanged,
       now: () => new Date(T0),
