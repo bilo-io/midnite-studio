@@ -117,12 +117,14 @@ export function TeamSection({ userId }: { userId: string }) {
         {tenants !== null && tenants.length > 1 && tenant && (
           <label className="flex items-center gap-2">
             <span className="text-muted-foreground">Workspace</span>
-            <SelectField
-              label="Workspace"
-              value={tenant.id}
-              onChange={(id) => void switchTo(id)}
-              options={tenants.map((t) => ({ value: t.id, label: t.name }))}
-            />
+            <div className="w-64">
+              <SelectField
+                label="Workspace"
+                value={tenant.id}
+                onChange={(id) => void switchTo(id)}
+                options={tenants.map((t) => ({ value: t.id, label: t.name }))}
+              />
+            </div>
           </label>
         )}
 
@@ -142,12 +144,14 @@ export function TeamSection({ userId }: { userId: string }) {
                   {member.userId === userId && <span className="text-muted-foreground"> (you)</span>}
                 </span>
                 {canSetRole && member.userId !== userId ? (
-                  <SelectField
-                    label={`Role for ${member.email}`}
-                    value={member.role}
-                    onChange={(next) => void setMemberRole(member.userId, next)}
-                    options={ROLE_OPTIONS}
-                  />
+                  <div className="w-24 shrink-0">
+                    <SelectField
+                      label={`Role for ${member.email}`}
+                      value={member.role}
+                      onChange={(next) => void setMemberRole(member.userId, next)}
+                      options={ROLE_OPTIONS}
+                    />
+                  </div>
                 ) : (
                   <span className="text-muted-foreground">{ROLE_LABEL[member.role]}</span>
                 )}
@@ -172,7 +176,9 @@ export function TeamSection({ userId }: { userId: string }) {
               value={inviteEmail}
               onChange={(event) => setInviteEmail(event.target.value)}
             />
-            <SelectField label="Invite role" value={inviteRole} onChange={setInviteRole} options={ROLE_OPTIONS} />
+            <div className="w-24 shrink-0">
+              <SelectField label="Invite role" value={inviteRole} onChange={setInviteRole} options={ROLE_OPTIONS} />
+            </div>
             <button type="submit" className={BUTTON} disabled={inviteEmail.trim() === ''}>
               Invite
             </button>
