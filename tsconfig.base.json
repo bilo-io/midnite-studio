@@ -34,6 +34,7 @@
       "@midnite/studio-runtime/data-directory": ["./packages/runtime/src/data-directory.ts"],
       "@midnite/studio-runtime/app-main/*": ["./packages/runtime/src/app-main/*"],
       "@midnite/studio-runtime/agent-run/*": ["./packages/runtime/src/agent-run/*"],
+      "@midnite/studio-runtime/account/*": ["./packages/runtime/src/account/*"],
       "@midnite/studio-module-vanguard/main": ["./packages/modules/vanguard/main/index.ts"],
       "@midnite/studio-module-vanguard/bridge": ["./packages/modules/vanguard/main/bridge.ts"],
       "@midnite/studio-module-money/main": ["./packages/modules/money/main/index.ts"],

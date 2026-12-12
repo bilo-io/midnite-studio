@@ -63,6 +63,7 @@ These happen because you started something: a search, a download, a request you 
 | --- | --- | --- |
 | `cdn.jsdelivr.net` | media-video | GET only: a pinned animation library, loaded by a video render the user started, no identifiers |
 | `api.openai.com` | companion | the recorded audio and the user’s OpenAI key, for transcription they asked for |
+| `account.midnyte.studio` | account | Midnyte Account sign-in, entitlements and remote config: the one-time sign-in code, then your session token with each account request |
 | `raw.githubusercontent.com` | app | GET only: Studio’s public changelog, for the update dialog the user opened |
 | `github.com` | media-audio | GET only: the General MIDI sample set the user asked for |
 | `release-assets.githubusercontent.com` | media-audio | GET only: the redirect target of the sample download |

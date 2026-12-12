@@ -15,6 +15,12 @@ import { z } from 'zod';
 /** A required string: present and non-blank (an empty `KEY=` line counts as missing). */
 const required = z.string().trim().min(1);
 
+/** An optional string: blank counts as absent. */
+const optional = z
+  .string()
+  .optional()
+  .transform((raw) => (raw?.trim() ? raw.trim() : undefined));
+
 /** A comma-separated list; absent or blank is the empty list. */
 const emailList = z
   .string()
@@ -33,10 +39,13 @@ export const ENV_GROUPS = {
   auth: z.object({
     BETTER_AUTH_SECRET: required,
     BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
-    GITHUB_CLIENT_ID: required,
-    GITHUB_CLIENT_SECRET: required,
-    GOOGLE_CLIENT_ID: required,
-    GOOGLE_CLIENT_SECRET: required,
+    // Optional in pairs: a provider whose id or secret is missing is simply not
+    // offered (`src/auth/auth.ts`), so email + password works before either
+    // OAuth app exists.
+    GITHUB_CLIENT_ID: optional,
+    GITHUB_CLIENT_SECRET: optional,
+    GOOGLE_CLIENT_ID: optional,
+    GOOGLE_CLIENT_SECRET: optional,
     MIDNITE_ADMIN_EMAILS: emailList,
   }),
   stripe: z.object({
