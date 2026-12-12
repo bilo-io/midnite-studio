@@ -2,8 +2,8 @@ import { ANONYMOUS_ENTITLEMENTS, type Entitlements, type PlanId } from '@midnite
 import { z } from 'zod';
 
 import type { ResolveSession, SessionUser } from '../auth/session';
+import type { Authz } from '../lib/authz';
 import { fail, ok, route } from '../lib/respond';
-import type { IsTenantAdmin } from './authz';
 import { ensureStripeCustomer } from './customer';
 import { PLAN_FEATURES } from './plan-features';
 import { ENTITLED_STATUSES } from './status';
@@ -21,19 +21,19 @@ export const ENTITLEMENTS_VALID_MS = 7 * 24 * 60 * 60 * 1000;
 export const INVOICE_LIMIT = 24;
 
 export interface BillingDeps {
-  resolveSession: ResolveSession;
-  isTenantAdmin: IsTenantAdmin;
+  /** Theme F's gate (`tenants/deps.ts`): who is calling, and whether their role may `billing.manage`. */
+  authz: Pick<Authz, 'requireUser' | 'memberOf'>;
   store: BillingStore;
 }
 
-/** The caller's default tenant, if they are its admin; otherwise the failure to answer with. */
-async function adminTenant(deps: BillingDeps, request: Request): Promise<{ user: SessionUser; tenantId: string } | Response> {
-  const user = await deps.resolveSession(request);
-  if (!user) return fail('unauthorized', 'Not signed in');
+/** The caller's default tenant, if their role there may `billing.manage`; otherwise the failure to answer with. */
+async function billingTenant(deps: BillingDeps, request: Request): Promise<{ user: SessionUser; tenantId: string } | Response> {
+  const user = await deps.authz.requireUser(request);
+  if (user instanceof Response) return user;
   const tenantId = user.defaultTenantId;
   if (!tenantId) return fail('not-found', 'No workspace');
-  // Theme F swaps this for `requireCan('billing.manage')`.
-  if (!(await deps.isTenantAdmin(user.userId, tenantId))) return fail('forbidden', 'Only a workspace admin can manage billing');
+  const gate = await deps.authz.memberOf(user, tenantId, 'billing.manage');
+  if (gate instanceof Response) return gate;
   return { user, tenantId };
 }
 
@@ -51,7 +51,7 @@ export function makeCheckoutHandler(
   },
 ) {
   return route(async (request) => {
-    const caller = await adminTenant(deps, request);
+    const caller = await billingTenant(deps, request);
     if (caller instanceof Response) return caller;
     const parsed = CheckoutRequestSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return fail('invalid', 'Expected { planId: "pro" | "team", seats?: number }');
@@ -82,7 +82,7 @@ export function makePortalHandler(
   deps: BillingDeps & { stripe: Pick<StripePort, 'createCustomer' | 'deleteCustomer' | 'createPortalSession'>; origin: () => string },
 ) {
   return route(async (request) => {
-    const caller = await adminTenant(deps, request);
+    const caller = await billingTenant(deps, request);
     if (caller instanceof Response) return caller;
     const customerId = await ensureStripeCustomer(deps, { tenantId: caller.tenantId, email: caller.user.email, name: caller.user.name });
     const url = await deps.stripe.createPortalSession({ customerId, returnUrl: `${deps.origin()}/account` });
@@ -93,7 +93,7 @@ export function makePortalHandler(
 /** `GET /api/v1/billing/invoices` → `InvoiceSummary[]`, newest first. */
 export function makeInvoicesHandler(deps: BillingDeps) {
   return route(async (request) => {
-    const caller = await adminTenant(deps, request);
+    const caller = await billingTenant(deps, request);
     if (caller instanceof Response) return caller;
     return ok(await deps.store.listInvoices(caller.tenantId, INVOICE_LIMIT), noStore);
   });

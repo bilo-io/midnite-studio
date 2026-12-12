@@ -1,13 +1,13 @@
-import { resolveAppSession } from '../../../../../auth/deps';
-import { billingStore, isTenantAdmin } from '../../../../../billing/deps';
+import { billingStore } from '../../../../../billing/deps';
 import { makeInvoicesHandler } from '../../../../../billing/handlers';
 import { limiter } from '../../../../../lib/limiter';
 import { withRateLimit } from '../../../../../lib/rate-limit';
+import { authz } from '../../../../../tenants/deps';
 
 export const dynamic = 'force-dynamic';
 
 export const GET = withRateLimit(
   limiter,
   { scope: 'default', route: 'billing-invoices' },
-  makeInvoicesHandler({ resolveSession: resolveAppSession, isTenantAdmin, store: billingStore }),
+  makeInvoicesHandler({ authz, store: billingStore }),
 );

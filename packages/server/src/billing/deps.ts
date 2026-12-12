@@ -4,7 +4,6 @@ import { getDb } from '../db/client';
 import { planPriceIds, seedPlanPrices } from '../db/plans';
 import { getEnv } from '../env';
 import { getStripe } from '../lib/stripe';
-import { requireTenantAdmin, type IsTenantAdmin } from './authz';
 import { makeCancelBilling } from './cancel';
 import { createPostgresBillingStore } from './store';
 import { stripePort } from './stripe-port';
@@ -16,8 +15,6 @@ import { stripePort } from './stripe-port';
 export const billingStore = createPostgresBillingStore(getDb);
 
 export const billingStripe = stripePort(getStripe, () => getEnv('stripe').STRIPE_WEBHOOK_SECRET);
-
-export const isTenantAdmin: IsTenantAdmin = (userId, tenantId) => requireTenantAdmin(getDb(), userId, tenantId);
 
 /** Each price id → its plan, from the environment. */
 export function planForPrice(): (priceId: string) => PlanId | null {

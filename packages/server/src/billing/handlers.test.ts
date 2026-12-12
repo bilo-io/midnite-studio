@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import type { SessionUser } from '../auth/session';
+import { makeAuthz } from '../lib/authz';
 import { ensureStripeCustomer } from './customer';
 import { makeCancelBilling } from './cancel';
 import { makeCheckoutHandler, makeEntitlementsHandler, makeInvoicesHandler, makePortalHandler } from './handlers';
@@ -11,6 +12,10 @@ import type { SubscriptionRow } from './sync';
 
 const TENANT = '00000000-0000-4000-8000-0000000000aa';
 const USER = { userId: 'u1', email: 'ada@example.test', name: 'Ada', defaultTenantId: TENANT } as SessionUser;
+/** Theme F's real gate over a fake session and membership. */
+const gate = (user: SessionUser | null, role: 'viewer' | 'editor' | 'admin' = 'admin') =>
+  makeAuthz({ resolveSession: async () => user, findMembership: async (tenantId, userId) => ({ tenantId, userId, role }) });
+
 const post = (body?: unknown) =>
   new Request('https://a.test/api/v1/billing/checkout', { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 
@@ -28,8 +33,7 @@ function checkout(over: { admin?: boolean; user?: SessionUser | null } = {}) {
   const store = createMemoryBillingStore([TENANT]);
   const stripe = fakeStripe();
   const handler = makeCheckoutHandler({
-    resolveSession: async () => (over.user === undefined ? USER : over.user),
-    isTenantAdmin: async () => over.admin ?? true,
+    authz: gate(over.user === undefined ? USER : over.user, (over.admin ?? true) ? 'admin' : 'editor'),
     store,
     stripe,
     priceForPlan: async (plan) => `price_${plan}`,
@@ -58,7 +62,7 @@ describe('POST /api/v1/billing/checkout', () => {
     expect(stripe.createCustomer).toHaveBeenCalledTimes(1);
   });
 
-  it('is 401 signed out and 403 for a non-admin', async () => {
+  it('is 401 signed out and 403 for a role that cannot billing.manage', async () => {
     expect((await checkout({ user: null }).handler(post({ planId: 'pro' }), undefined)).status).toBe(401);
     const forbidden = checkout({ admin: false });
     expect((await forbidden.handler(post({ planId: 'pro' }), undefined)).status).toBe(403);
@@ -85,7 +89,7 @@ describe('POST /api/v1/billing/portal', () => {
     const store = createMemoryBillingStore([TENANT]);
     store.state.customers.set(TENANT, 'cus_1');
     const stripe = fakeStripe();
-    const handler = makePortalHandler({ resolveSession: async () => USER, isTenantAdmin: async () => true, store, stripe, origin: () => 'https://account.test' });
+    const handler = makePortalHandler({ authz: gate(USER), store, stripe, origin: () => 'https://account.test' });
     expect(await (await handler(post(), undefined)).json()).toEqual({ ok: true, data: { url: 'https://billing.stripe.test/p_1' } });
     expect(stripe.createPortalSession).toHaveBeenCalledWith({ customerId: 'cus_1', returnUrl: 'https://account.test/account' });
   });
@@ -100,7 +104,7 @@ describe('GET /api/v1/billing/invoices', () => {
         status: 'PAID', hostedInvoiceUrl: null, periodStart: new Date(i * 1000), periodEnd: new Date(i * 1000 + 1),
       });
     }
-    const handler = makeInvoicesHandler({ resolveSession: async () => USER, isTenantAdmin: async () => true, store });
+    const handler = makeInvoicesHandler({ authz: gate(USER), store });
     const body = ApiResultSchema(z.array(InvoiceSummarySchema)).parse(await (await handler(post(), undefined)).json());
     if (!body.ok) throw new Error('expected ok');
     expect(body.data).toHaveLength(24);
