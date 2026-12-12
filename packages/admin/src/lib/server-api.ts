@@ -98,6 +98,8 @@ export function createServerApi(config: ServerApiConfig) {
     /** Calls made as the signed-in admin. */
     as(session: string) {
       return {
+        /** Ends this admin session on the server. */
+        signOut: () => call('/api/admin/auth/sign-out', z.null(), { method: 'POST', session }),
         overview: () => call('/api/admin/overview', AdminOverviewSchema, { session }),
         listUsers: (q?: string, cursor?: string) => call(`/api/admin/users${query({ q, cursor })}`, AdminUserPageSchema, { session }),
         getUser: (id: string) => call(`/api/admin/users/${seg(id)}`, AdminUserDetailSchema, { session }),

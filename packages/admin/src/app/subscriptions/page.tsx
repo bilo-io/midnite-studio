@@ -32,6 +32,8 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
         <button type="submit">Filter</button>
       </form>
       {!result.ok ? <Failed result={result} /> : (
+        <>
+        {result.data.truncated ? <p className="muted">Showing the 200 most recently changed; filter to narrow the list.</p> : null}
         <table>
           <thead><tr><th>Tenant</th><th>Plan</th><th>Status</th><th>Source</th><th>Seats</th><th>Ends</th></tr></thead>
           <tbody>
@@ -47,6 +49,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
             ))}
           </tbody>
         </table>
+        </>
       )}
     </main>
   );

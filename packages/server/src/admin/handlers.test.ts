@@ -28,6 +28,8 @@ function fakeStore(over: Partial<AdminStore> = {}): AdminStore {
     })),
     revokeSessions: vi.fn(async () => 2),
     personalTenantIds: vi.fn(async () => [TENANT]),
+    liveStripeTenantIds: vi.fn(async () => []),
+    endAdminSession: vi.fn(async () => {}),
     soleAdminTeamIds: vi.fn(async () => []),
     deleteUser: vi.fn(async () => {}),
     getTenant: vi.fn(async () => ({
@@ -52,7 +54,7 @@ function fakeStore(over: Partial<AdminStore> = {}): AdminStore {
       source: 'admin' as const,
       hasStripeSubscription: false,
     })),
-    listSubscriptions: vi.fn(async () => []),
+    listSubscriptions: vi.fn(async () => ({ items: [], truncated: false })),
     listAudit: vi.fn(async () => ({ items: [], nextCursor: null })),
     ...over,
   };
@@ -75,6 +77,7 @@ function everyCall(h: ReturnType<typeof handlers>, headers: Headers) {
   const send = (method: string, path: string, body: unknown) =>
     new Request(`https://srv.test${path}`, { method, headers, body: JSON.stringify(body) });
   return {
+    signOut: () => h.signOut(send('POST', '/api/admin/auth/sign-out', {}), {}),
     overview: () => h.overview(get('/api/admin/overview'), {}),
     listUsers: () => h.listUsers(get('/api/admin/users'), {}),
     getUser: () => h.getUser(get('/api/admin/users/u1'), ctx('u1')),
@@ -227,11 +230,30 @@ describe('delete user', () => {
     expect(store.deleteUser).toHaveBeenCalledWith('admin-1', { id: 'u1', email: 'ada@example.test' }, [TENANT]);
   });
 
+  it('refuses while a live Stripe subscription would be left billing (cancelBilling unwired)', async () => {
+    const store = fakeStore({ liveStripeTenantIds: vi.fn(async () => [TENANT]) });
+    const res = await handlers(sessionUser(), store).deleteUser(del('ada@example.test'), ctx('u1'));
+    expect(res.status).toBe(409);
+    expect(store.deleteUser).not.toHaveBeenCalled();
+  });
+
   it('refuses the sole admin of a team, and the caller themself', async () => {
     const sole = fakeStore({ soleAdminTeamIds: vi.fn(async () => ['t']) });
     expect((await handlers(sessionUser(), sole).deleteUser(del('ada@example.test'), ctx('u1'))).status).toBe(409);
     const self = fakeStore();
     expect((await handlers(sessionUser({ userId: 'u1' }), self).deleteUser(del('ada@example.test'), ctx('u1'))).status).toBe(409);
+  });
+});
+
+describe('sign-out', () => {
+  it('ends the caller’s own admin session', async () => {
+    const store = fakeStore();
+    const res = await handlers(sessionUser({ sessionToken: 'the-admin-session' }), store).signOut(
+      new Request('https://srv.test/api/admin/auth/sign-out', { method: 'POST', headers: adminHeaders() }),
+      {},
+    );
+    expect(res.status).toBe(200);
+    expect(store.endAdminSession).toHaveBeenCalledWith('admin-1', 'the-admin-session');
   });
 });
 

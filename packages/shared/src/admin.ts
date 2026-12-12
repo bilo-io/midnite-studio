@@ -171,7 +171,8 @@ export const AdminSubscriptionRowSchema = AdminSubscriptionSchema.extend({
 });
 export type AdminSubscriptionRow = z.infer<typeof AdminSubscriptionRowSchema>;
 
-export const AdminSubscriptionListSchema = z.object({ items: z.array(AdminSubscriptionRowSchema) });
+/** At most 200 rows, newest first; `truncated` says there were more. */
+export const AdminSubscriptionListSchema = z.object({ items: z.array(AdminSubscriptionRowSchema), truncated: z.boolean() });
 
 export const AdminAuditRowSchema = z.object({
   id: z.uuid(),

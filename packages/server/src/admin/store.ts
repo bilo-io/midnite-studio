@@ -9,7 +9,7 @@ import {
   type AdminUserDetail,
   type AdminUserPage,
 } from '@midnite/studio-shared/admin';
-import { and, count, desc, eq, gt, gte, ilike, inArray, lt, or, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 
 import { soleAdminTeamIds } from '../account/delete';
 import type { Db } from '../db/client';
@@ -31,6 +31,9 @@ import {
 // transaction), with the acting admin as `actor_user_id`.
 
 /** Subscriptions counted as live: what Stripe still bills, and what an override must not silently shadow. */
+/** `GET /api/admin/subscriptions` answers at most this many, newest first, and says when it cut the list. */
+export const SUBSCRIPTION_LIST_LIMIT = 200;
+
 export const LIVE_STATUSES = ['active', 'trialing', 'past_due'] as const satisfies readonly SubscriptionStatus[];
 
 export interface StoredSubscription extends AdminSubscription {
@@ -52,25 +55,37 @@ export interface AdminStore {
   getUser(userId: string, now: Date): Promise<AdminUserDetail | null>;
   revokeSessions(actorUserId: string, userId: string): Promise<number>;
   personalTenantIds(userId: string): Promise<string[]>;
+  /** Of `tenantIds`, those with a live Stripe subscription (what a delete would leave Stripe billing). */
+  liveStripeTenantIds(tenantIds: readonly string[]): Promise<string[]>;
+  /** Ends one admin session (sign-out), audited. */
+  endAdminSession(actorUserId: string, sessionToken: string): Promise<void>;
   soleAdminTeamIds(userId: string): Promise<string[]>;
   deleteUser(actorUserId: string, target: { id: string; email: string }, personalTenantIds: readonly string[]): Promise<void>;
   getTenant(tenantId: string): Promise<AdminTenantDetail | null>;
   getSubscription(tenantId: string): Promise<StoredSubscription | null>;
   overrideSubscription(actorUserId: string, tenantId: string, input: OverrideInput, now: Date): Promise<AdminSubscription>;
-  listSubscriptions(filter: { plan?: PlanId; status?: SubscriptionStatus }): Promise<AdminSubscriptionRow[]>;
+  listSubscriptions(filter: { plan?: PlanId; status?: SubscriptionStatus }): Promise<{ items: AdminSubscriptionRow[]; truncated: boolean }>;
   listAudit(query: { action?: string; actor?: string; cursor?: Cursor }): Promise<AdminAuditPage>;
 }
 
 // ── Cursors ─────────────────────────────────────────────────────────────────
 
-/** A keyset cursor: the last row's sort time and id. Opaque on the wire. */
+/**
+ * A keyset cursor: the last row's sort time and id. Opaque on the wire. `at` is
+ * Postgres's own text for the timestamp (microseconds), not a JS `Date`
+ * (milliseconds): a `defaultNow()` column holds microseconds, and a cursor
+ * truncated to the millisecond would skip rows in that sub-millisecond gap.
+ */
 export interface Cursor {
-  at: Date;
+  at: string;
   id: string;
 }
 
+/** What a cursor's `at` may look like: `2026-12-12 12:00:00.123456+00`. */
+const PG_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)?$/;
+
 export function encodeCursor(cursor: Cursor): string {
-  return Buffer.from(JSON.stringify([cursor.at.toISOString(), cursor.id]), 'utf8').toString('base64url');
+  return Buffer.from(JSON.stringify([cursor.at, cursor.id]), 'utf8').toString('base64url');
 }
 
 /** The cursor, or null when `raw` is not one this server wrote. */
@@ -79,9 +94,8 @@ export function decodeCursor(raw: string): Cursor | null {
     const parsed: unknown = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
     if (!Array.isArray(parsed) || parsed.length !== 2) return null;
     const [at, id] = parsed;
-    if (typeof at !== 'string' || typeof id !== 'string' || id.length === 0) return null;
-    const date = new Date(at);
-    return Number.isNaN(date.getTime()) ? null : { at: date, id };
+    if (typeof at !== 'string' || typeof id !== 'string' || id.length === 0 || id.length > 128) return null;
+    return PG_TIMESTAMP.test(at) ? { at, id } : null;
   } catch {
     return null;
   }
@@ -113,8 +127,12 @@ const publicSubscription = ({ stripeSubscriptionId: _omit, ...rest }: StoredSubs
 /** Keyset "older than the cursor" on (time desc, id desc). */
 function olderThan(time: typeof user.createdAt | typeof auditLog.at, id: typeof user.id | typeof auditLog.id, cursor?: Cursor): SQL | undefined {
   if (!cursor) return undefined;
-  return or(lt(time, cursor.at), and(eq(time, cursor.at), lt(id, cursor.id)));
+  const at = sql`${cursor.at}::timestamptz`;
+  return sql`(${time} < ${at} or (${time} = ${at} and ${id} < ${cursor.id}))`;
 }
+
+/** The column as Postgres prints it, full precision, for the next cursor. */
+const pgText = (column: typeof user.createdAt | typeof auditLog.at) => sql<string>`${column}::text`;
 
 // ── Postgres ────────────────────────────────────────────────────────────────
 
@@ -198,7 +216,14 @@ export function createPostgresAdminStore(getDb: () => Db): AdminStore {
       const term = q?.trim();
       const match = term ? or(ilike(user.email, `%${likeEscape(term)}%`), ilike(user.name, `%${likeEscape(term)}%`)) : undefined;
       const rows = await getDb()
-        .select({ id: user.id, email: user.email, name: user.name, isPlatformAdmin: user.isPlatformAdmin, createdAt: user.createdAt })
+        .select({
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          isPlatformAdmin: user.isPlatformAdmin,
+          createdAt: user.createdAt,
+          cursorAt: pgText(user.createdAt),
+        })
         .from(user)
         .where(and(match, olderThan(user.createdAt, user.id, cursor)))
         .orderBy(desc(user.createdAt), desc(user.id))
@@ -206,8 +231,8 @@ export function createPostgresAdminStore(getDb: () => Db): AdminStore {
       const page = rows.slice(0, ADMIN_PAGE_SIZE);
       const last = page.at(-1);
       return {
-        items: page.map((r) => ({ ...r, name: r.name || null, createdAt: iso(r.createdAt) })),
-        nextCursor: rows.length > ADMIN_PAGE_SIZE && last ? encodeCursor({ at: last.createdAt, id: last.id }) : null,
+        items: page.map(({ cursorAt: _c, ...r }) => ({ ...r, name: r.name || null, createdAt: iso(r.createdAt) })),
+        nextCursor: rows.length > ADMIN_PAGE_SIZE && last ? encodeCursor({ at: last.cursorAt, id: last.id }) : null,
       };
     },
 
@@ -252,6 +277,30 @@ export function createPostgresAdminStore(getDb: () => Db): AdminStore {
         .from(tenants)
         .where(and(eq(tenants.createdBy, userId), eq(tenants.kind, 'personal')));
       return rows.map((r) => r.id);
+    },
+
+    async liveStripeTenantIds(tenantIds) {
+      if (tenantIds.length === 0) return [];
+      const rows = await getDb()
+        .select({ tenantId: subscriptions.tenantId })
+        .from(subscriptions)
+        .where(
+          and(
+            inArray(subscriptions.tenantId, [...tenantIds]),
+            eq(subscriptions.source, 'stripe'),
+            isNotNull(subscriptions.stripeSubscriptionId),
+            inArray(subscriptions.status, [...LIVE_STATUSES]),
+          ),
+        );
+      return rows.map((r) => r.tenantId);
+    },
+
+    async endAdminSession(actorUserId, sessionToken) {
+      const db = getDb();
+      await db.batch([
+        db.delete(session).where(and(eq(session.token, sessionToken), eq(session.audience, 'admin'))),
+        db.insert(auditLog).values({ actorUserId, action: 'admin.signed_out', target: `user:${actorUserId}`, meta: {} }),
+      ]);
     },
 
     async soleAdminTeamIds(userId) {
@@ -346,13 +395,27 @@ export function createPostgresAdminStore(getDb: () => Db): AdminStore {
         .innerJoin(tenants, eq(tenants.id, subscriptions.tenantId))
         .where(and(plan ? eq(subscriptions.planId, plan) : undefined, status ? eq(subscriptions.status, status) : undefined))
         .orderBy(desc(subscriptions.updatedAt))
-        .limit(200);
-      return rows.map(({ sub, tenantName }) => ({ ...publicSubscription(toSubscription(sub)), tenantId: sub.tenantId, tenantName }));
+        .limit(SUBSCRIPTION_LIST_LIMIT + 1);
+      return {
+        items: rows
+          .slice(0, SUBSCRIPTION_LIST_LIMIT)
+          .map(({ sub, tenantName }) => ({ ...publicSubscription(toSubscription(sub)), tenantId: sub.tenantId, tenantName })),
+        truncated: rows.length > SUBSCRIPTION_LIST_LIMIT,
+      };
     },
 
     async listAudit({ action, actor, cursor }) {
       const rows = await getDb()
-        .select()
+        .select({
+          id: auditLog.id,
+          actorUserId: auditLog.actorUserId,
+          tenantId: auditLog.tenantId,
+          action: auditLog.action,
+          target: auditLog.target,
+          meta: auditLog.meta,
+          at: auditLog.at,
+          cursorAt: pgText(auditLog.at),
+        })
         .from(auditLog)
         .where(
           and(
@@ -366,8 +429,8 @@ export function createPostgresAdminStore(getDb: () => Db): AdminStore {
       const page = rows.slice(0, ADMIN_PAGE_SIZE);
       const last = page.at(-1);
       return {
-        items: page.map((r) => ({ ...r, at: iso(r.at) })),
-        nextCursor: rows.length > ADMIN_PAGE_SIZE && last ? encodeCursor({ at: last.at, id: last.id }) : null,
+        items: page.map(({ cursorAt: _c, ...r }) => ({ ...r, at: iso(r.at) })),
+        nextCursor: rows.length > ADMIN_PAGE_SIZE && last ? encodeCursor({ at: last.cursorAt, id: last.id }) : null,
       };
     },
   };

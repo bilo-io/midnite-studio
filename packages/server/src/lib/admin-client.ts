@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 import { ADMIN_APP_SCHEME, ADMIN_CLIENT_ID, ADMIN_GATE_REFUSAL, ADMIN_HEADERS } from '@midnite/studio-shared/admin';
 
@@ -31,16 +31,19 @@ export type AdminCaller = SessionUser;
 
 export const notFound = () => fail('not-found', ADMIN_GATE_REFUSAL);
 
-/** Constant-time string equality: unequal lengths compare a buffer against itself so the timing does not leak the length. */
+/**
+ * Constant-time string equality. Both sides are hashed first, so the buffers
+ * `timingSafeEqual` compares are always 32 bytes and neither the secret's
+ * length nor its prefix leaks through timing.
+ */
 export function safeEqual(given: string, expected: string): boolean {
-  const a = Buffer.from(given, 'utf8');
-  const b = Buffer.from(expected, 'utf8');
-  if (a.length !== b.length) {
-    timingSafeEqual(b, b);
-    return false;
-  }
-  return timingSafeEqual(a, b);
+  const a = createHash('sha256').update(given, 'utf8').digest();
+  const b = createHash('sha256').update(expected, 'utf8').digest();
+  return timingSafeEqual(a, b) && given.length === expected.length;
 }
+
+/** A session token as Better Auth issues it (optionally signed `token.sig`); anything else is refused before it reaches a header. */
+const SESSION_TOKEN = /^[A-Za-z0-9._~+/=-]{16,512}$/;
 
 /** True when the request carries the admin app's credential and client header. */
 export function hasAdminAppCredential(request: Request, secret: string): boolean {
@@ -76,7 +79,7 @@ export function makeRequireAdminClient(deps: AdminClientDeps) {
   return async (request: Request): Promise<AdminCaller | Response> => {
     if (!hasAdminAppCredential(request, readSecret(deps))) return notFound();
     const token = request.headers.get(ADMIN_HEADERS.session)?.trim();
-    if (!token) return notFound();
+    if (!token || !SESSION_TOKEN.test(token)) return notFound();
     const caller = await deps.resolveAdminSession(token);
     if (!caller || caller.audience !== 'admin' || !caller.isPlatformAdmin) return notFound();
     return caller;

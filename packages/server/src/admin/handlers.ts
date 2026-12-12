@@ -10,6 +10,7 @@ import { z } from 'zod';
 
 import { adminRoute, notFound, type RequireAdminClient } from '../lib/admin-client';
 import type { RateLimitDecision } from '../lib/rate-limit';
+import { logError, type Logger } from '../lib/log';
 import { fail, ok, route } from '../lib/respond';
 import type { LockoutStore } from './lockout';
 import { decodeCursor, LIVE_STATUSES, type AdminStore, type Cursor } from './store';
@@ -32,6 +33,7 @@ export interface AdminApiDeps {
   /** Cancels billing on a deleted user's personal tenants (Theme E's `cancelBilling`). */
   cancelBilling?: (tenantIds: readonly string[]) => Promise<void>;
   now?: () => Date;
+  log?: Logger;
 }
 
 type IdContext = { params: Promise<{ id: string }> };
@@ -58,8 +60,15 @@ function cursorParam(url: URL): Cursor | undefined | null {
 export function makeAdminHandlers(deps: AdminApiDeps) {
   const { requireAdminClient, store } = deps;
   const now = deps.now ?? (() => new Date());
+  const log = deps.log ?? logError;
 
   return {
+    /** `POST /api/admin/auth/sign-out` — ends the caller's own admin session. */
+    signOut: adminRoute(requireAdminClient, async (_request, _context, caller) => {
+      await store.endAdminSession(caller.userId, caller.sessionToken);
+      return ok(null, noStore);
+    }),
+
     /** `GET /api/admin/overview` */
     overview: adminRoute(requireAdminClient, async () => ok(await store.overview(now()), noStore)),
 
@@ -105,6 +114,10 @@ export function makeAdminHandlers(deps: AdminApiDeps) {
         return fail('conflict', 'This user is the only admin of a team. Make another member an admin first.');
       }
       const tenantIds = await store.personalTenantIds(target.id);
+      if (!deps.cancelBilling && (await store.liveStripeTenantIds(tenantIds)).length > 0) {
+        // Deleting would leave Stripe billing a tenant that no longer exists.
+        return fail('conflict', 'This user has a live Stripe subscription, and cancelling at Stripe is not available on this server yet');
+      }
       await deps.cancelBilling?.(tenantIds);
       await store.deleteUser(caller.userId, { id: target.id, email: target.email }, tenantIds);
       return ok(null, noStore);
@@ -147,19 +160,20 @@ export function makeAdminHandlers(deps: AdminApiDeps) {
         await deps.cancelStripeSubscription(liveStripeId);
       }
 
-      const written = await store.overrideSubscription(
-        caller.userId,
-        id.data,
-        {
-          planId: body.data.planId,
-          status: body.data.status,
-          statusReason: body.data.statusReason,
-          endDate: body.data.endDate ? new Date(body.data.endDate) : null,
-          cancelledStripeSubscriptionId: liveStripeId,
-        },
-        now(),
-      );
-      return ok(written, noStore);
+      const input = {
+        planId: body.data.planId,
+        status: body.data.status,
+        statusReason: body.data.statusReason,
+        endDate: body.data.endDate ? new Date(body.data.endDate) : null,
+        cancelledStripeSubscriptionId: liveStripeId,
+      };
+      try {
+        return ok(await store.overrideSubscription(caller.userId, id.data, input, now()), noStore);
+      } catch (error) {
+        // Stripe is already cancelled but the row was not written: leave the ids in the log to reconcile by hand.
+        if (liveStripeId) log('admin override failed after cancelling at Stripe', { tenantId: id.data, stripeSubscriptionId: liveStripeId });
+        throw error;
+      }
     }),
 
     /** `GET /api/admin/subscriptions?plan&status` */
@@ -170,8 +184,7 @@ export function makeAdminHandlers(deps: AdminApiDeps) {
       const parsedPlan = plan === undefined ? undefined : PlanIdSchema.safeParse(plan);
       const parsedStatus = status === undefined ? undefined : SubscriptionStatusSchema.safeParse(status);
       if (parsedPlan?.success === false || parsedStatus?.success === false) return fail('invalid', 'Unknown plan or status');
-      const items = await store.listSubscriptions({ plan: parsedPlan?.data, status: parsedStatus?.data });
-      return ok({ items }, noStore);
+      return ok(await store.listSubscriptions({ plan: parsedPlan?.data, status: parsedStatus?.data }), noStore);
     }),
 
     /** `GET /api/admin/audit?action&actor&cursor` — 50 a page, newest first. */

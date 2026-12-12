@@ -25,3 +25,25 @@ export function withAppAudience<C>(audienceOf: BearerAudience, handler: RouteHan
     return handler(request, context);
   };
 }
+
+/**
+ * Better Auth's session-management endpoints, which act on EVERY session the
+ * user holds — admin-audience ones included. An app token must not list or
+ * revoke an admin session, and no Midnite surface uses them (desktop sign-out is
+ * `POST /api/v1/auth/desktop/revoke`; the admin console revokes through
+ * `/api/admin/*`), so they answer 404.
+ */
+export const BLOCKED_AUTH_PATHS = ['/list-sessions', '/revoke-session', '/revoke-sessions', '/revoke-other-sessions'] as const;
+
+export function withoutSessionManagement<C>(handler: RouteHandler<C>, basePath = '/api/auth'): RouteHandler<C> {
+  return async (request, context) => {
+    let path = '';
+    try {
+      path = new URL(request.url).pathname.replace(/\/+$/, '');
+    } catch {
+      return fail('not-found', 'Not found');
+    }
+    if ((BLOCKED_AUTH_PATHS as readonly string[]).some((p) => path === `${basePath}${p}`)) return fail('not-found', 'Not found');
+    return handler(request, context);
+  };
+}

@@ -21,6 +21,7 @@ describe('server-api', () => {
     const as = api.as('session-token');
     await api.signIn('root@example.test', 'pw');
     await as.overview();
+    await as.signOut();
     await as.listUsers('ada', 'cur');
     await as.getUser('u1');
     await as.revokeSessions('u1');
@@ -29,7 +30,7 @@ describe('server-api', () => {
     await as.overrideSubscription('t1', { planId: 'pro', status: 'active', statusReason: 'comp' });
     await as.listSubscriptions({ plan: 'pro' });
     await as.listAudit({ action: 'subscription.override' });
-    expect(calls).toHaveLength(10);
+    expect(calls).toHaveLength(11);
     for (const { url, init } of calls) {
       expect(header(init, 'x-midnite-client'), url).toBe('admin');
       expect(header(init, 'authorization'), url).toBe(`Admin-App ${SECRET}`);
