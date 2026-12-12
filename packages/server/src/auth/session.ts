@@ -17,6 +17,8 @@ export interface SessionUser {
   /** The session's own token — what `DELETE /api/v1/me` and revoke act on. Never log it. */
   sessionToken: string;
   expiresAt: Date;
+  /** When this session was issued: `DELETE /api/v1/me` wants a recent one. */
+  sessionCreatedAt: Date;
 }
 
 /** Resolves a request to its signed-in user, or null. Handlers take one of these, so tests pass a fake. */
@@ -38,6 +40,7 @@ export function makeResolveSession(auth: () => Auth, audience: SessionAudience =
       audience,
       sessionToken: found.session.token,
       expiresAt: new Date(found.session.expiresAt),
+      sessionCreatedAt: new Date(found.session.createdAt),
     };
   };
 }

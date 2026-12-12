@@ -1,7 +1,14 @@
 import type { AccountSummary } from '@midnite/studio-shared/account';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DESKTOP_CODE_TTL_MS, makeAuthorizeHandler, makeCompleteHandler, makeRevokeHandler, makeTokenHandler } from './desktop';
+import {
+  DESKTOP_CODE_TTL_MS,
+  makeAuthorizeHandler,
+  makeCompleteHandler,
+  makeCompletePageHandler,
+  makeRevokeHandler,
+  makeTokenHandler,
+} from './desktop';
 import { createMemoryDesktopAuthStore } from './desktop-store';
 import { s256 } from './pkce';
 import type { SessionUser } from './session';
@@ -31,6 +38,7 @@ const SIGNED_IN: SessionUser = {
   audience: 'app',
   sessionToken: 'browser-session',
   expiresAt: new Date('2027-01-01T00:00:00Z'),
+  sessionCreatedAt: new Date('2026-12-12T09:59:00Z'),
 };
 
 function authorizeUrl(overrides: Record<string, string | null> = {}) {
@@ -47,6 +55,19 @@ function authorizeUrl(overrides: Record<string, string | null> = {}) {
   return url.toString();
 }
 
+/** The consent button's POST, as the browser sends it from our own page. */
+function confirm(id: string | null, origin: string | null = ORIGIN) {
+  const body = new URLSearchParams();
+  if (id) body.set('request', id);
+  return new Request(`${ORIGIN}/desktop/complete`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', ...(origin ? { origin } : {}) },
+    body,
+  });
+}
+
+const page = (id: string | null) => new Request(`${ORIGIN}/desktop/complete?request=${id}`);
+
 function harness() {
   let clock = new Date('2026-12-12T10:00:00Z');
   const store = createMemoryDesktopAuthStore();
@@ -54,6 +75,7 @@ function harness() {
   const createSession = vi.fn(async () => ({ token: 'desktop-session', expiresAt: new Date('2027-01-11T10:00:00Z') }));
   const authorize = makeAuthorizeHandler({ store, now });
   const complete = makeCompleteHandler({ store, resolveSession: async () => SIGNED_IN, now });
+  const consent = makeCompletePageHandler({ store, resolveSession: async () => SIGNED_IN, now });
   const token = makeTokenHandler({ store, createSession, loadSummary: async () => ACCOUNT, now });
   const tick = (ms: number) => {
     clock = new Date(clock.getTime() + ms);
@@ -62,18 +84,20 @@ function harness() {
   async function codeFor(): Promise<string> {
     const started = await authorize(new Request(authorizeUrl()), undefined);
     const id = new URL(started.headers.get('location')!).searchParams.get('desktop')!;
-    const done = await complete(new Request(`${ORIGIN}/desktop/complete?request=${id}`), undefined);
+    const done = await complete(confirm(id), undefined);
     return new URL(done.headers.get('location')!).searchParams.get('code')!;
   }
-  const exchange = (code: string, verifier = VERIFIER) =>
+  const exchange = (code: string, verifier = VERIFIER, client = 'studio') =>
     token(
       new Request(`${ORIGIN}/api/v1/auth/desktop/token`, {
         method: 'POST',
-        body: JSON.stringify({ code, code_verifier: verifier }),
+        body: JSON.stringify({ code, code_verifier: verifier, client }),
       }),
       undefined,
     );
-  return { store, authorize, complete, token, createSession, tick, codeFor, exchange };
+  const requestId = async () =>
+    new URL((await authorize(new Request(authorizeUrl()), undefined)).headers.get('location')!).searchParams.get('desktop');
+  return { store, authorize, complete, consent, token, createSession, tick, codeFor, exchange, requestId };
 }
 
 describe('GET /desktop/authorize', () => {
@@ -111,36 +135,57 @@ describe('GET /desktop/authorize', () => {
   });
 });
 
-describe('GET /desktop/complete', () => {
+describe('/desktop/complete', () => {
   it('sends a signed-out browser to log in first, keeping the request', async () => {
     const store = createMemoryDesktopAuthStore();
     const authorize = makeAuthorizeHandler({ store });
-    const complete = makeCompleteHandler({ store, resolveSession: async () => null });
+    const consent = makeCompletePageHandler({ store, resolveSession: async () => null });
     const id = new URL((await authorize(new Request(authorizeUrl()), undefined)).headers.get('location')!).searchParams.get('desktop');
-    const response = await complete(new Request(`${ORIGIN}/desktop/complete?request=${id}`), undefined);
+    const response = await consent(page(id), undefined);
     expect(new URL(response.headers.get('location')!).pathname).toBe('/login');
     expect(store.sizes()).toEqual({ requests: 1, codes: 0 });
   });
 
-  it('redirects to the loopback with a one-time code and the same state, once', async () => {
-    const { authorize, complete } = harness();
-    const id = new URL((await authorize(new Request(authorizeUrl()), undefined)).headers.get('location')!).searchParams.get('desktop');
-    const first = await complete(new Request(`${ORIGIN}/desktop/complete?request=${id}`), undefined);
+  it('asks for consent on GET, naming the app and the account, and mints nothing', async () => {
+    const { consent, requestId, store } = harness();
+    const id = await requestId();
+    const response = await consent(page(id), undefined);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-frame-options')).toBe('DENY');
+    const html = await response.text();
+    expect(html).toContain('Midnyte Studio');
+    expect(html).toContain('ada@example.test');
+    expect(html).toContain('method="post"');
+    expect(store.sizes()).toEqual({ requests: 1, codes: 0 });
+  });
+
+  it('on the consent POST, redirects to the loopback with a one-time code and the same state, once', async () => {
+    const { complete, requestId } = harness();
+    const id = await requestId();
+    const first = await complete(confirm(id), undefined);
+    expect(first.status).toBe(303);
     const target = new URL(first.headers.get('location')!);
     expect(`${target.origin}${target.pathname}`).toBe(REDIRECT);
     expect(target.searchParams.get('state')).toBe(STATE);
     expect(target.searchParams.get('code')).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
-    const again = await complete(new Request(`${ORIGIN}/desktop/complete?request=${id}`), undefined);
+    const again = await complete(confirm(id), undefined);
     expect(again.status).toBe(400);
   });
 
+  it('refuses a consent POST from another origin, or with no origin at all', async () => {
+    const { complete, requestId, store } = harness();
+    const id = await requestId();
+    expect((await complete(confirm(id, 'https://evil.example.test'), undefined)).status).toBe(403);
+    expect((await complete(confirm(id, null), undefined)).status).toBe(403);
+    expect(store.sizes()).toEqual({ requests: 1, codes: 0 });
+  });
+
   it('refuses an expired request', async () => {
-    const { authorize, complete, tick } = harness();
-    const id = new URL((await authorize(new Request(authorizeUrl()), undefined)).headers.get('location')!).searchParams.get('desktop');
+    const { complete, tick, requestId } = harness();
+    const id = await requestId();
     tick(10 * 60 * 1000 + 1);
-    const response = await complete(new Request(`${ORIGIN}/desktop/complete?request=${id}`), undefined);
-    expect(response.status).toBe(400);
+    expect((await complete(confirm(id), undefined)).status).toBe(400);
   });
 });
 
@@ -180,6 +225,12 @@ describe('POST /api/v1/auth/desktop/token', () => {
     const code = await codeFor();
     tick(DESKTOP_CODE_TTL_MS);
     expect((await exchange(code)).status).toBe(400);
+  });
+
+  it('rejects a code redeemed by another app', async () => {
+    const { codeFor, exchange } = harness();
+    const code = await codeFor();
+    expect((await exchange(code, VERIFIER, 'launcher')).status).toBe(400);
   });
 
   it('rejects a malformed body', async () => {

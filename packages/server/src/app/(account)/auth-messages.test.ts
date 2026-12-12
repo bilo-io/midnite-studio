@@ -18,6 +18,6 @@ describe('desktop continuation', () => {
     expect(desktopRequestId('javascript:alert(1)')).toBeNull();
     expect(desktopRequestId(undefined)).toBeNull();
     expect(afterSignIn(id)).toBe(`/desktop/complete?request=${id}`);
-    expect(afterSignIn(null)).toBe('/account');
+    expect(afterSignIn(null)).toBe('/');
   });
 });

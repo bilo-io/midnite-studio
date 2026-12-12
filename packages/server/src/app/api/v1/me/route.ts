@@ -1,4 +1,4 @@
-import { deleteAccount, personalTenantIds } from '../../../../account/delete';
+import { deleteAccount, personalTenantIds, soleAdminTeamIds } from '../../../../account/delete';
 import { loadAccountSummary, resolveAppSession } from '../../../../auth/deps';
 import { getDb } from '../../../../db/client';
 import { limiter } from '../../../../lib/limiter';
@@ -19,6 +19,7 @@ export const DELETE = withRateLimit(
   makeDeleteMeHandler({
     resolveSession: resolveAppSession,
     personalTenantIds: (userId) => personalTenantIds(getDb(), userId),
-    deleteAccount: (userId, tenantIds) => deleteAccount(getDb(), userId, tenantIds),
+    soleAdminTeamIds: (userId) => soleAdminTeamIds(getDb(), userId),
+    deleteAccount: (userId, email, tenantIds) => deleteAccount(getDb(), userId, email, tenantIds),
   }),
 );

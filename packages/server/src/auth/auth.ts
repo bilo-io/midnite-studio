@@ -66,7 +66,10 @@ export function createAuth({ db, env, provision }: AuthDeps) {
       additionalFields: {
         // `app` for every session Better Auth or the desktop exchange makes; the
         // admin app (Theme G) issues `admin`, and each side refuses the other's.
-        audience: { type: 'string', required: false, defaultValue: 'app', input: false },
+        // No `defaultValue` on purpose: Better Auth applies a field default AFTER
+        // `createSession`'s override, so `{ audience: 'admin' }` would be silently
+        // rewritten to `app`. The column's own default (`'app'`) fills an omission.
+        audience: { type: 'string', required: false, input: false },
       },
     },
     user: {

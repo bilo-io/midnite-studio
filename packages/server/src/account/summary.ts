@@ -41,13 +41,35 @@ async function readSummary(db: Db, userId: string): Promise<AccountSummary | nul
   };
 }
 
+/** The user's personal tenant, if they still hold a membership of it. */
+async function personalTenantWithMembership(db: Db, userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ id: tenants.id })
+    .from(tenants)
+    .innerJoin(memberships, and(eq(memberships.tenantId, tenants.id), eq(memberships.userId, userId)))
+    .where(and(eq(tenants.createdBy, userId), eq(tenants.kind, 'personal')))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/**
+ * Reads the summary, repairing a user with no usable default tenant first: one
+ * whose provisioning never ran, or whose default points at a tenant they are no
+ * longer a member of. The repair falls back to their personal tenant, making it
+ * if it is missing.
+ */
 export function makeLoadAccountSummary(db: () => Db, adminEmails: () => readonly string[]): LoadAccountSummary {
   return async (userId) => {
     const first = await readSummary(db(), userId);
     if (first !== 'unprovisioned') return first;
-    const [row] = await db().select({ email: user.email, name: user.name }).from(user).where(eq(user.id, userId)).limit(1);
-    if (!row) return null;
-    await provisionPersonalTenant(db(), { id: userId, email: row.email, name: row.name }, { adminEmails: adminEmails() });
+    const personal = await personalTenantWithMembership(db(), userId);
+    if (personal) {
+      await db().update(user).set({ defaultTenantId: personal }).where(eq(user.id, userId));
+    } else {
+      const [row] = await db().select({ email: user.email, name: user.name }).from(user).where(eq(user.id, userId)).limit(1);
+      if (!row) return null;
+      await provisionPersonalTenant(db(), { id: userId, email: row.email, name: row.name }, { adminEmails: adminEmails() });
+    }
     const second = await readSummary(db(), userId);
     return second === 'unprovisioned' ? null : second;
   };

@@ -27,7 +27,6 @@ describe('the user-create hook', () => {
     expect(subscription!.params).toEqual(expect.arrayContaining([TENANT, 'free', 'active', 'admin']));
     expect(pointer!.sql).toMatch(/^update "user" set "default_tenant_id" = \$1/);
     expect(pointer!.sql).not.toContain('is_platform_admin');
-    expect(pointer!.sql).toContain('"default_tenant_id" is null');
   });
 
   it('sets is_platform_admin when the email is in MIDNITE_ADMIN_EMAILS', () => {
@@ -69,7 +68,9 @@ describe('Better Auth options', () => {
     expect(SESSION_EXPIRES_IN_S).toBe(30 * 86_400);
     expect(SESSION_UPDATE_AGE_S).toBe(7 * 86_400);
     expect(options.plugins.map((p) => p.id)).toEqual(['bearer']);
-    expect(options.session.additionalFields.audience).toMatchObject({ defaultValue: 'app', input: false });
+    expect(options.session.additionalFields.audience).toMatchObject({ input: false });
+    // A field default would override `createSession(…, { audience: 'admin' })`.
+    expect(options.session.additionalFields.audience).not.toHaveProperty('defaultValue');
     expect(options.user.additionalFields.isPlatformAdmin).toMatchObject({ input: false });
   });
 

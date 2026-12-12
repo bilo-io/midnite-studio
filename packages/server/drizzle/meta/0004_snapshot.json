@@ -1,5 +1,5 @@
 {
-  "id": "23e25082-b9b9-435d-b12f-7c96b970ab51",
+  "id": "876c7cef-b69d-4d1f-9f24-e94390f41150",
   "prevId": "b944b285-0ce8-4cba-8bf9-d17c306ec3fe",
   "version": "7",
   "dialect": "postgresql",
@@ -1288,7 +1288,24 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "tenants_one_personal_per_user": {
+          "name": "tenants_one_personal_per_user",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"tenants\".\"kind\" = 'personal'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "tenants_created_by_user_id_fk": {
           "name": "tenants_created_by_user_id_fk",
