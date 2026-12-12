@@ -1,0 +1,176 @@
+import { readFileSync } from 'node:fs';
+import { get } from 'node:http';
+import { join } from 'node:path';
+
+import type { AccountSummary } from '@midnite/studio-shared/account';
+import { describe, expect, it, vi } from 'vitest';
+
+import { createAccountService, type AccountSessionStore } from './account-service';
+
+const ORIGIN = 'https://account.example.test';
+const ACCOUNT: AccountSummary = {
+  userId: 'u1',
+  email: 'ada@example.test',
+  name: 'Ada',
+  tenantId: '00000000-0000-4000-8000-000000000001',
+  tenantName: "Ada's workspace",
+  role: 'admin',
+  isPlatformAdmin: false,
+};
+const EXPIRES = '2027-01-11T10:00:00.000Z';
+
+function memoryStore(initial: string | null = null): AccountSessionStore & { value: string | null } {
+  const store = {
+    value: initial,
+    read: async () => store.value,
+    write: async (v: string) => {
+      store.value = v;
+    },
+    clear: async () => {
+      store.value = null;
+    },
+  };
+  return store;
+}
+
+/** GET a loopback URL the way the browser would follow the server's redirect. */
+function visit(url: string): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    get(url, (res) => {
+      let body = '';
+      res.on('data', (chunk) => (body += chunk));
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+    }).on('error', reject);
+  });
+}
+
+/** A fake server: `/desktop/authorize` is "opened", the browser lands on the loopback with a code. */
+function fakeServer(options: { tamperState?: boolean; neverCallBack?: boolean } = {}) {
+  const exchanges: unknown[] = [];
+  let authorizeUrl: URL | null = null;
+  let page: Promise<{ status: number; body: string }> | null = null;
+  const openExternal = vi.fn(async (url: string) => {
+    authorizeUrl = new URL(url);
+    if (options.neverCallBack) return;
+    const redirect = authorizeUrl.searchParams.get('redirect_uri')!;
+    const state = authorizeUrl.searchParams.get('state')!;
+    page = visit(`${redirect}?code=one-time-code&state=${options.tamperState ? 'x' + state.slice(1) : state}`);
+  });
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === `${ORIGIN}/api/v1/auth/desktop/token`) {
+      const body = JSON.parse(String(init?.body)) as { code: string; code_verifier: string };
+      exchanges.push(body);
+      return Response.json({ ok: true, data: { token: 'session-token', expiresAt: EXPIRES, account: ACCOUNT } });
+    }
+    if (url === `${ORIGIN}/api/v1/auth/desktop/revoke`) return Response.json({ ok: true, data: null });
+    return new Response('not found', { status: 404 });
+  });
+  return { openExternal, fetch, exchanges, authorizeUrl: () => authorizeUrl, page: () => page };
+}
+
+const at = () => new Date('2026-12-12T10:00:00Z');
+
+describe('account service', () => {
+  it('signs in through the loopback with PKCE and stores the session', async () => {
+    const server = fakeServer();
+    const store = memoryStore();
+    const onChanged = vi.fn();
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, store, onChanged, now: at, ...server });
+
+    expect(await service.signIn()).toEqual({ ok: true, value: ACCOUNT });
+
+    const url = server.authorizeUrl()!;
+    expect(`${url.origin}${url.pathname}`).toBe(`${ORIGIN}/desktop/authorize`);
+    expect(url.searchParams.get('redirect_uri')).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/callback$/);
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(url.searchParams.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(url.searchParams.get('client')).toBe('studio');
+    expect(url.searchParams.get('state')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    const [exchange] = server.exchanges as { code: string; code_verifier: string }[];
+    expect(exchange!.code).toBe('one-time-code');
+    expect(exchange!.code_verifier).toMatch(/^[A-Za-z0-9_-]{86}$/);
+
+    const page = await server.page()!;
+    expect(page.status).toBe(200);
+    expect(page.body).toContain('You can close this tab');
+
+    expect(JSON.parse(store.value!)).toEqual({ token: 'session-token', expiresAt: EXPIRES, account: ACCOUNT });
+    expect(onChanged).toHaveBeenCalledWith(ACCOUNT);
+    expect(await service.current()).toEqual(ACCOUNT);
+    expect(await service.authHeader()).toEqual({ Authorization: 'Bearer session-token' });
+  });
+
+  it('lands sign-up on /signup', async () => {
+    const server = fakeServer();
+    const service = createAccountService({ client: 'launcher', origin: ORIGIN, store: memoryStore(), now: at, ...server });
+    await service.signUp();
+    expect(server.authorizeUrl()!.searchParams.get('screen')).toBe('signup');
+    expect(server.authorizeUrl()!.searchParams.get('client')).toBe('launcher');
+  });
+
+  it('refuses a callback whose state does not match, and exchanges nothing', async () => {
+    const server = fakeServer({ tamperState: true });
+    const store = memoryStore();
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, store, now: at, ...server });
+    expect(await service.signIn()).toEqual({ ok: false, kind: 'error', message: 'state mismatch' });
+    expect((await server.page()!).status).toBe(400);
+    expect(server.exchanges).toEqual([]);
+    expect(store.value).toBeNull();
+  });
+
+  it('times out when the browser never comes back, and stops listening', async () => {
+    const server = fakeServer({ neverCallBack: true });
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, store: memoryStore(), timeoutMs: 50, now: at, ...server });
+    expect(await service.signIn()).toEqual({ ok: false, kind: 'error', message: 'timed out' });
+    const redirect = server.authorizeUrl()!.searchParams.get('redirect_uri')!;
+    await expect(visit(`${redirect}?code=x&state=y`)).rejects.toThrow();
+  });
+
+  it('signs out: revokes on the server and clears the vault', async () => {
+    const server = fakeServer();
+    const store = memoryStore(JSON.stringify({ token: 'session-token', expiresAt: EXPIRES, account: ACCOUNT }));
+    const onChanged = vi.fn();
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, store, onChanged, now: at, ...server });
+    expect(await service.signOut()).toEqual({ ok: true });
+    expect(server.fetch).toHaveBeenCalledWith(`${ORIGIN}/api/v1/auth/desktop/revoke`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer session-token' },
+    });
+    expect(store.value).toBeNull();
+    expect(onChanged).toHaveBeenCalledWith(null);
+    expect(await service.current()).toBeNull();
+  });
+
+  it('still clears the vault when the server cannot be reached', async () => {
+    const store = memoryStore(JSON.stringify({ token: 't', expiresAt: EXPIRES, account: ACCOUNT }));
+    const service = createAccountService({
+      client: 'studio',
+      origin: ORIGIN,
+      store,
+      now: at,
+      openExternal: async () => {},
+      fetch: async () => {
+        throw new Error('offline');
+      },
+    });
+    expect(await service.signOut()).toEqual({ ok: true });
+    expect(store.value).toBeNull();
+  });
+
+  it('treats an expired or corrupt session as signed out', async () => {
+    const expired = memoryStore(JSON.stringify({ token: 't', expiresAt: '2026-01-01T00:00:00.000Z', account: ACCOUNT }));
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, store: expired, now: at, openExternal: async () => {}, fetch: async () => new Response() });
+    expect(await service.current()).toBeNull();
+    expect(expired.value).toBeNull();
+    const corrupt = memoryStore('{not json');
+    const other = createAccountService({ client: 'studio', origin: ORIGIN, store: corrupt, now: at, openExternal: async () => {}, fetch: async () => new Response() });
+    expect(await other.authHeader()).toBeNull();
+  });
+
+  it('imports nothing from the runtime, so the launcher can bundle it by path', () => {
+    const source = readFileSync(join(__dirname, 'account-service.ts'), 'utf8');
+    const imports = [...source.matchAll(/^import[^'"]*['"]([^'"]+)['"]/gm)].map((m) => m[1]);
+    expect(imports.sort()).toEqual(['@midnite/studio-shared/account', 'node:crypto', 'node:http', 'node:net']);
+  });
+});
