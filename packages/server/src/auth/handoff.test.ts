@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DESKTOP_CODE_TTL_MS, makeTokenHandler } from './desktop';
 import { createMemoryDesktopAuthStore } from './desktop-store';
-import { HANDOFF_CHALLENGE, makeHandoffHandler, makeHandoffRedeemHandler } from './handoff';
+import { makeHandoffHandler, makeHandoffRedeemHandler } from './handoff';
 import { s256, sha256Hex } from './pkce';
 import type { SessionUser } from './session';
 
 const ORIGIN = 'https://account.example.test';
+const VERIFIER = 'h'.repeat(20) + '-._~' + 'B2'.repeat(20);
+const CHALLENGE = s256(VERIFIER);
 
 const ACCOUNT: AccountSummary = {
   userId: 'user-1',
@@ -42,11 +44,11 @@ function harness(signedIn: SessionUser | null = LAUNCHER_SESSION) {
   const post = (path: string, body?: unknown) =>
     new Request(`${ORIGIN}${path}`, { method: 'POST', ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   async function codeFor(): Promise<string> {
-    const response = await mint(post('/api/v1/auth/desktop/handoff'), undefined);
+    const response = await mint(post('/api/v1/auth/desktop/handoff', { code_challenge: CHALLENGE }), undefined);
     return ((await response.json()) as { data: { code: string } }).data.code;
   }
-  const redeemCode = (code: string, client = 'studio') =>
-    redeem(post('/api/v1/auth/desktop/handoff/redeem', { code, client }), undefined);
+  const redeemCode = (code: string, client = 'studio', verifier = VERIFIER) =>
+    redeem(post('/api/v1/auth/desktop/handoff/redeem', { code, code_verifier: verifier, client }), undefined);
   const tick = (ms: number) => {
     clock = new Date(clock.getTime() + ms);
   };
@@ -56,7 +58,7 @@ function harness(signedIn: SessionUser | null = LAUNCHER_SESSION) {
 describe('POST /api/v1/auth/desktop/handoff', () => {
   it('mints a one-time code for the bearer, uncached', async () => {
     const { mint, post, store } = harness();
-    const response = await mint(post('/api/v1/auth/desktop/handoff'), undefined);
+    const response = await mint(post('/api/v1/auth/desktop/handoff', { code_challenge: CHALLENGE }), undefined);
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     const body = (await response.json()) as { ok: true; data: { code: string } };
@@ -64,10 +66,12 @@ describe('POST /api/v1/auth/desktop/handoff', () => {
     expect(store.sizes().codes).toBe(1);
   });
 
-  it('refuses a signed-out caller', async () => {
-    const { mint, post, store } = harness(null);
-    const response = await mint(post('/api/v1/auth/desktop/handoff'), undefined);
-    expect(response.status).toBe(401);
+  it('refuses a signed-out caller, and a missing or malformed challenge', async () => {
+    const signedOut = harness(null);
+    expect((await signedOut.mint(signedOut.post('/api/v1/auth/desktop/handoff', { code_challenge: CHALLENGE }), undefined)).status).toBe(401);
+    const { mint, post, store } = harness();
+    expect((await mint(post('/api/v1/auth/desktop/handoff'), undefined)).status).toBe(400);
+    expect((await mint(post('/api/v1/auth/desktop/handoff', { code_challenge: 'short' }), undefined)).status).toBe(400);
     expect(store.sizes().codes).toBe(0);
   });
 });
@@ -82,6 +86,14 @@ describe('POST /api/v1/auth/desktop/handoff/redeem', () => {
       data: { token: 'studio-session', expiresAt: '2027-01-11T10:00:00.000Z', account: ACCOUNT },
     });
     expect(createSession).toHaveBeenCalledWith('user-1');
+  });
+
+  it('refuses the code without its verifier — a link alone signs nobody in — and burns it', async () => {
+    const { codeFor, redeemCode, createSession } = harness();
+    const code = await codeFor();
+    expect((await redeemCode(code, 'studio', 'w'.repeat(64))).status).toBe(400);
+    expect((await redeemCode(code)).status).toBe(400);
+    expect(createSession).not.toHaveBeenCalled();
   });
 
   it('accepts a code once', async () => {
@@ -105,7 +117,7 @@ describe('POST /api/v1/auth/desktop/handoff/redeem', () => {
     const { codeFor, redeemCode, post, store, createSession } = harness();
     expect((await redeemCode(await codeFor(), 'launcher')).status).toBe(400);
     const redeem = makeHandoffRedeemHandler({ store, createSession, loadSummary: async () => ACCOUNT });
-    expect((await redeem(post('/x', { code: 1 }), undefined)).status).toBe(400);
+    expect((await redeem(post('/x', { code: 1, code_verifier: VERIFIER, client: 'studio' }), undefined)).status).toBe(400);
     expect((await redeem(new Request(`${ORIGIN}/x`, { method: 'POST', body: 'nope' }), undefined)).status).toBe(400);
   });
 
@@ -127,7 +139,7 @@ describe('POST /api/v1/auth/desktop/handoff/redeem', () => {
     const { codeFor, token, post, createSession } = harness();
     const code = await codeFor();
     const response = await token(
-      post('/api/v1/auth/desktop/token', { code, code_verifier: HANDOFF_CHALLENGE, client: 'studio' }),
+      post('/api/v1/auth/desktop/token', { code, code_verifier: VERIFIER, client: 'studio' }),
       undefined,
     );
     expect(response.status).toBe(400);

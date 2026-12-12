@@ -224,6 +224,7 @@ const bridge: Pick<
     signIn: () => call(ACCOUNT_CHANNELS.signIn),
     signUp: () => call(ACCOUNT_CHANNELS.signUp),
     signOut: () => call(ACCOUNT_CHANNELS.signOut),
+    cancel: () => call(ACCOUNT_CHANNELS.cancel),
     onChanged: (listener) => subscribe(ACCOUNT_CHANNELS.changed, listener),
   },
   tenants: {

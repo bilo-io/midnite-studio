@@ -2249,6 +2249,7 @@ export function buildMockBridge(data: MockFixtures) {
       signIn: async () => ({ ok: false as const, kind: 'error' as const, message: 'not implemented in the mock bridge' }),
       signUp: async () => ({ ok: false as const, kind: 'error' as const, message: 'not implemented in the mock bridge' }),
       signOut: async () => ({ ok: true as const }),
+      cancel: async () => ({ ok: true as const }),
       onChanged: () => () => {},
     },
     // Midnyte Account tenants (Phase 156 Theme F): signed out, so every call is unauthorized.

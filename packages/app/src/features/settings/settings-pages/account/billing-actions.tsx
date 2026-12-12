@@ -30,8 +30,8 @@ export function useEntitlementsTick(): number {
 
 /**
  * The Plan section's buttons (Phase 156 Theme E's checkout and portal): **Upgrade** on the free plan,
- * **Manage billing** for a paid plan — and only for a role that may manage billing (`billing.manage`,
- * Admin), hidden otherwise. Main opens Stripe in the browser; a refusal comes back as a line of text.
+ * **Manage billing** on a paid one — both only for a role that may manage billing (`billing.manage`,
+ * Admin), since either changes billing for the whole workspace; hidden otherwise. Main opens Stripe in the browser; a refusal comes back as a line of text.
  */
 export function BillingActions({ planId, role }: { planId: PlanId; role: Role }) {
   const [error, setError] = useState<string | null>(null);
@@ -52,8 +52,9 @@ export function BillingActions({ planId, role }: { planId: PlanId; role: Role })
     }
   };
 
-  const upgrade = planId === 'free';
-  const manage = planId !== 'free' && can(role, 'billing.manage');
+  const admin = can(role, 'billing.manage');
+  const upgrade = planId === 'free' && admin;
+  const manage = planId !== 'free' && admin;
   if (!upgrade && !manage) return null;
 
   return (

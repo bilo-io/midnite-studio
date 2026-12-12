@@ -31,10 +31,10 @@ describe('launcher account menu (Phase 156 Theme D)', () => {
     const signIn = vi.spyOn(bridge.account, 'signIn');
     const signUp = vi.spyOn(bridge.account, 'signUp');
     await openMenu(/^Midnyte Account$/);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(signIn).toHaveBeenCalledTimes(1);
     await openMenu(/^Midnyte Account$/);
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Create a Midnyte Account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create a Midnyte Account' }));
     expect(signUp).toHaveBeenCalledTimes(1);
   });
 
@@ -47,10 +47,10 @@ describe('launcher account menu (Phase 156 Theme D)', () => {
     fireEvent.click(avatar);
     expect(screen.getByText('ada@example.com')).toBeDefined();
     expect(await screen.findByText('Pro')).toBeDefined();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Manage account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage account' }));
     expect(manage).toHaveBeenCalledTimes(1);
     fireEvent.click(avatar);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole('button', { name: /^Midnyte Account$/ })).toBeDefined();
   });
@@ -61,15 +61,27 @@ describe('launcher account menu (Phase 156 Theme D)', () => {
       b.account.signIn = () => new Promise((resolve) => (finish = resolve));
     });
     const signOut = vi.spyOn(bridge.account, 'signOut');
+    const cancel = vi.spyOn(bridge.account, 'cancel');
     await openMenu(/^Midnyte Account$/);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await openMenu(/^Midnyte Account$/);
     expect(await screen.findByText('Finish signing in in your browser…')).toBeDefined();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel' }));
-    expect(signOut).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(signOut).not.toHaveBeenCalled();
     finish({ ok: false, kind: 'error', message: 'cancelled' });
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Sign in' })).toBeDefined());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sign in' })).toBeDefined());
     expect(screen.queryByText('cancelled')).toBeNull();
+  });
+
+  it('moves focus into the panel on open, and Escape closes it back onto the avatar', async () => {
+    mount();
+    const avatar = await screen.findByRole('button', { name: /^Midnyte Account$/ });
+    fireEvent.click(avatar);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sign in' })));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(document.activeElement).toBe(avatar);
   });
 
   it('spells initials from the name, else the email', () => {

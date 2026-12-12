@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { LuCreditCard, LuLogIn, LuLogOut, LuUserRound } from 'react-icons/lu';
 
 import type { PlanId } from '@midnite/studio-shared/account';
@@ -15,30 +15,45 @@ export function initialsOf(name: string | null, email: string): string {
 }
 
 /**
- * The account button at the top-right (Phase 156 Theme D). Signed out: a placeholder avatar whose menu
- * offers Sign in and Create a Midnyte Account. Signed in: the initials, and a menu with the email, the
- * plan badge, Manage account and Sign out. While the browser flow is open the menu says so, with Cancel.
+ * The account button at the top-right (Phase 156 Theme D). Signed out: a placeholder avatar whose panel
+ * offers Sign in and Create a Midnyte Account. Signed in: the initials, and a panel with the email, the
+ * plan badge, Manage account and Sign out. While the browser flow is open the panel says so, with Cancel.
+ *
+ * A disclosure (button + panel of buttons), not an ARIA menu: the panel also carries a status line and the
+ * identity row, which a `role="menu"` may not hold. Opening moves focus to the first button, Escape closes
+ * it and returns focus to the avatar, and focus leaving the panel closes it.
  */
 export function AccountMenu({ account }: { account: AccountControls }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const panelId = useId();
   const { state } = account;
 
   useEffect(() => {
     if (!open) return;
+    panel.current?.querySelector<HTMLButtonElement>('button')?.focus();
     const onDown = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    const onFocus = (event: FocusEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
+    document.addEventListener('focusin', onFocus);
     return () => {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('focusin', onFocus);
     };
-  }, [open]);
+  }, [open, state.status]);
 
   const signedIn = state.status === 'signed-in' ? state : null;
   const label = signedIn ? `Midnyte Account: ${signedIn.account.email}` : 'Midnyte Account';
@@ -50,11 +65,12 @@ export function AccountMenu({ account }: { account: AccountControls }) {
   return (
     <div className="menu-root account-menu" ref={root}>
       <button
+        ref={trigger}
         type="button"
         className={`btn btn-icon account-avatar${signedIn ? ' account-avatar-signed-in' : ''}`}
         aria-label={label}
         title={label}
-        aria-haspopup="menu"
+        aria-controls={panelId}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
@@ -65,28 +81,29 @@ export function AccountMenu({ account }: { account: AccountControls }) {
         )}
       </button>
       {open && (
-        <div className="menu menu-down" role="menu" aria-label="Midnyte Account">
+        <div className="menu menu-down" id={panelId} ref={panel} role="group" aria-label="Midnyte Account">
           {state.status === 'pending' && (
             <>
               <p className="menu-note" role="status">
                 Finish signing in in your browser…
               </p>
-              <button type="button" role="menuitem" className="menu-item" onClick={() => void account.cancel()}>
+              <button type="button" className="menu-item" onClick={() => void account.cancel()}>
                 Cancel
               </button>
             </>
           )}
-          {(state.status === 'signed-out' || state.status === 'loading') && (
+          {state.status === 'loading' && <p className="menu-note">Checking your account…</p>}
+          {state.status === 'signed-out' && (
             <>
-              {state.status === 'signed-out' && state.error !== null && (
+              {state.error !== null && (
                 <p className="menu-note menu-note-error" role="alert">
                   {state.error}
                 </p>
               )}
-              <button type="button" role="menuitem" className="menu-item menu-item-icon" onClick={run(account.signIn)}>
+              <button type="button" className="menu-item menu-item-icon" onClick={run(account.signIn)}>
                 <LuLogIn size={14} aria-hidden="true" /> Sign in
               </button>
-              <button type="button" role="menuitem" className="menu-item menu-item-icon" onClick={run(account.signUp)}>
+              <button type="button" className="menu-item menu-item-icon" onClick={run(account.signUp)}>
                 <LuUserRound size={14} aria-hidden="true" /> Create a Midnyte Account
               </button>
             </>
@@ -101,10 +118,10 @@ export function AccountMenu({ account }: { account: AccountControls }) {
                   </span>
                 )}
               </div>
-              <button type="button" role="menuitem" className="menu-item menu-item-icon" onClick={run(account.manage)}>
+              <button type="button" className="menu-item menu-item-icon" onClick={run(account.manage)}>
                 <LuCreditCard size={14} aria-hidden="true" /> Manage account
               </button>
-              <button type="button" role="menuitem" className="menu-item menu-item-icon" onClick={run(account.signOut)}>
+              <button type="button" className="menu-item menu-item-icon" onClick={run(account.signOut)}>
                 <LuLogOut size={14} aria-hidden="true" /> Sign out
               </button>
             </>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AccountSummary } from '@midnite/studio-shared';
 
@@ -17,6 +17,8 @@ const bridge = () => (typeof window === 'undefined' ? undefined : window.midnite
  */
 export function useMidnyteAccount() {
   const [state, setState] = useState<MidnyteAccountState>({ status: 'loading' });
+  /** Each sign-in run's token: a cancelled or superseded run never writes its outcome. */
+  const run = useRef(0);
 
   useEffect(() => {
     const account = bridge();
@@ -48,12 +50,19 @@ export function useMidnyteAccount() {
   const start = useCallback(async (screen: 'login' | 'signup') => {
     const account = bridge();
     if (!account) return;
+    const token = ++run.current;
     setState({ status: 'pending' });
-    const result = await (screen === 'login' ? account.signIn() : account.signUp());
-    setState((current) => {
-      if (result.ok) return { status: 'signed-in', account: result.value };
-      return current.status === 'pending' ? { status: 'signed-out', error: result.message } : current;
-    });
+    const result = await (screen === 'login' ? account.signIn() : account.signUp()).catch(
+      (error: unknown) => ({ ok: false as const, kind: 'error' as const, message: error instanceof Error ? error.message : 'Sign-in failed' }),
+    );
+    if (token !== run.current) return;
+    setState(result.ok ? { status: 'signed-in', account: result.value } : { status: 'signed-out', error: result.message });
+  }, []);
+
+  const cancel = useCallback(async () => {
+    run.current += 1;
+    setState({ status: 'signed-out', error: null });
+    await bridge()?.cancel?.();
   }, []);
 
   const signOut = useCallback(async () => {
@@ -63,5 +72,5 @@ export function useMidnyteAccount() {
     setState(result.ok ? { status: 'signed-out', error: null } : (current) => current);
   }, []);
 
-  return { state, signIn: () => start('login'), signUp: () => start('signup'), signOut };
+  return { state, signIn: () => start('login'), signUp: () => start('signup'), signOut, cancel };
 }

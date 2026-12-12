@@ -55,6 +55,7 @@ function mount(signedIn: AccountSummary | null, tenants = tenantsBridge(signedIn
     signIn: vi.fn(async () => ({ ok: true as const, value: account() })),
     signUp: vi.fn(async () => ({ ok: false as const, kind: 'error' as const, message: 'timed out' })),
     signOut: vi.fn(async () => ({ ok: true as const })),
+    cancel: vi.fn(async () => ({ ok: true as const })),
     onChanged: vi.fn(() => () => {}),
   };
   (window as unknown as { midniteStudio: Partial<MidniteStudioBridge> }).midniteStudio = { account: accountBridge, tenants };
@@ -110,6 +111,59 @@ describe('Settings ▸ Account (Phase 156 Theme D)', () => {
 
     fireEvent.change(screen.getByLabelText('Workspace'), { target: { value: PERSONAL_ID } });
     await waitFor(() => expect(tenants.setDefault).toHaveBeenCalledWith({ tenantId: PERSONAL_ID }));
+    // Plan follows the new default tenant.
+    await waitFor(() => expect(tenants.subscription).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps the workspace when switching fails', async () => {
+    const tenants = tenantsBridge('admin', {
+      setDefault: vi.fn(async () => ({ ok: false as const, kind: 'forbidden' as const, message: 'Not a member' })),
+    });
+    mount(account(), tenants);
+    await screen.findByRole('list', { name: 'Members' });
+    fireEvent.change(screen.getByLabelText('Workspace'), { target: { value: PERSONAL_ID } });
+    expect(await screen.findByText('Not a member')).toBeDefined();
+    expect((screen.getByLabelText('Workspace') as HTMLSelectElement).value).toBe(TEAM_ID);
+    expect(tenants.members).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a slow members answer for a workspace that is no longer shown", async () => {
+    let releaseTeam: () => void = () => {};
+    const team: TenantMembers = {
+      tenantId: TEAM_ID,
+      kind: 'team',
+      seats: 5,
+      members: [{ userId: 'u-stale', email: 'stale@example.com', name: null, role: 'editor', joinedAt: '2026-12-01T00:00:00.000Z' }],
+    };
+    const personal: TenantMembers = {
+      tenantId: PERSONAL_ID,
+      kind: 'personal',
+      seats: null,
+      members: [{ userId: 'u-ada', email: 'ada@example.com', name: 'Ada', role: 'admin', joinedAt: '2026-12-01T00:00:00.000Z' }],
+    };
+    const tenants = tenantsBridge('admin', {
+      members: vi.fn(({ tenantId }: { tenantId: string }) =>
+        tenantId === TEAM_ID
+          ? new Promise((resolve) => (releaseTeam = () => resolve({ ok: true as const, value: team })))
+          : Promise.resolve({ ok: true as const, value: personal }),
+      ) as never,
+    });
+    mount(account(), tenants);
+    fireEvent.change(await screen.findByLabelText('Workspace'), { target: { value: PERSONAL_ID } });
+    await screen.findByRole('list', { name: 'Members' });
+    releaseTeam();
+    await waitFor(() => expect(tenants.members).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('stale@example.com')).toBeNull();
+  });
+
+  it('cancels a pending sign-in without signing out', async () => {
+    const { accountBridge } = mount(null);
+    accountBridge.signIn.mockImplementationOnce(() => new Promise(() => {}));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(accountBridge.cancel).toHaveBeenCalledTimes(1);
+    expect(accountBridge.signOut).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toHaveProperty('disabled', false);
   });
 
   it('Team, as a viewer: roles as text, no invite field', async () => {
@@ -164,6 +218,12 @@ describe('Settings ▸ Account ▸ Plan', () => {
     mount(account(), withSub(sub({ cancelAtPeriodEnd: true })));
     expect(await planRow('Status')).toBe(`Cancels on ${formatPlanDate('2027-01-01T00:00:00.000Z')}`);
     expect(screen.queryByText('Renews', { selector: 'dt' })).toBeNull();
+  });
+
+  it('an unreadable plan shows only the reason — never Free with an Upgrade button', async () => {
+    mount(account(), tenantsBridge('admin', { subscription: vi.fn(async () => ({ ok: false as const, kind: 'error' as const, message: 'Could not reach Midnyte Account' })) }));
+    expect(await screen.findByText('Could not reach Midnyte Account')).toBeDefined();
+    expect(screen.queryByText('Plan', { selector: 'dt' })).toBeNull();
   });
 
   it('a failed payment reads Past due', async () => {

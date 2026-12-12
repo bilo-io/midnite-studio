@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { LuLogIn, LuLogOut, LuUserRound } from 'react-icons/lu';
 
-import type { Role } from '@midnite/studio-shared';
+import type { Role, TenantSummary } from '@midnite/studio-shared';
 
 import { SettingsAccordion } from '../../settings-section';
 import { BUTTON, PRIMARY_BUTTON } from './account-styles';
@@ -26,7 +27,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  * it shows who and where — email, workspace, role — with Sign out, then the Plan and Team sections.
  */
 export function AccountPage() {
-  const { state, signIn, signUp, signOut } = useMidnyteAccount();
+  const { state, signIn, signUp, signOut, cancel } = useMidnyteAccount();
+  /** The workspace the Team section has switched to; until then, the account's own. */
+  const [workspace, setWorkspace] = useState<Pick<TenantSummary, 'id' | 'role'> | null>(null);
   const entitlementsTick = useEntitlementsTick();
 
   if (state.status === 'loading') return null;
@@ -49,9 +52,14 @@ export function AccountPage() {
               </button>
             </div>
             {pending && (
-              <p role="status" className="text-muted-foreground">
-                Finish signing in in your browser…
-              </p>
+              <div className="flex items-center gap-2">
+                <p role="status" className="text-muted-foreground">
+                  Finish signing in in your browser…
+                </p>
+                <button type="button" className={BUTTON} onClick={() => void cancel()}>
+                  Cancel
+                </button>
+              </div>
             )}
             {state.status === 'signed-out' && state.error && (
               <p role="alert" className="text-destructive">
@@ -65,6 +73,9 @@ export function AccountPage() {
   }
 
   const { account } = state;
+  // A switch in the Team section changes the default tenant: Plan and the billing role follow it.
+  const tenantId = workspace?.id ?? account.tenantId;
+  const role = workspace?.role ?? account.role;
   return (
     <div className="flex flex-col gap-3">
       <SettingsAccordion title="Midnyte Account" icon={<LuUserRound className="h-4 w-4" />} defaultOpen>
@@ -82,10 +93,10 @@ export function AccountPage() {
         </div>
       </SettingsAccordion>
       <PlanSection
-        reloadKey={`${account.userId}:${account.tenantId}:${entitlementsTick}`}
-        actions={(planId) => <BillingActions planId={planId} role={account.role} />}
+        reloadKey={`${account.userId}:${tenantId}:${entitlementsTick}`}
+        actions={(planId) => <BillingActions planId={planId} role={role} />}
       />
-      <TeamSection userId={account.userId} />
+      <TeamSection key={account.userId} userId={account.userId} onWorkspaceChange={setWorkspace} />
     </div>
   );
 }

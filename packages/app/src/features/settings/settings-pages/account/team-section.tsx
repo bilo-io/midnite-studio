@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LuUsers } from 'react-icons/lu';
 
 import { can, ROLES, type Role, type TenantMembers, type TenantSummary } from '@midnite/studio-shared';
@@ -18,7 +18,14 @@ const tenantsBridge = () => (typeof window === 'undefined' ? undefined : window.
  * switcher appears once the user belongs to more than one. The controls follow `can(role, action)`;
  * the server decides either way (`rbac.ts`), and its refusals come back as a line of text.
  */
-export function TeamSection({ userId }: { userId: string }) {
+export function TeamSection({
+  userId,
+  onWorkspaceChange,
+}: {
+  userId: string;
+  /** Told when a switch has changed the default tenant (so Plan can follow it). */
+  onWorkspaceChange?: (tenant: Pick<TenantSummary, 'id' | 'role'>) => void;
+}) {
   const [tenants, setTenants] = useState<TenantSummary[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [members, setMembers] = useState<TenantMembers | null>(null);
@@ -27,6 +34,9 @@ export function TeamSection({ userId }: { userId: string }) {
   const [inviteRole, setInviteRole] = useState<Role>('viewer');
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [teamName, setTeamName] = useState('');
+  /** The tenant whose members may land: an answer for any other (a slow one, after a switch) is dropped. */
+  const shown = useRef<string | null>(null);
+  shown.current = selected;
 
   const loadTenants = useCallback(async () => {
     const bridge = tenantsBridge();
@@ -48,6 +58,7 @@ export function TeamSection({ userId }: { userId: string }) {
     const bridge = tenantsBridge();
     if (!bridge) return;
     const result = await bridge.members({ tenantId });
+    if (shown.current !== tenantId) return;
     if (result.ok) setMembers(result.value);
     else setError(result.message);
   }, []);
@@ -67,12 +78,19 @@ export function TeamSection({ userId }: { userId: string }) {
   const canSetRole = tenant?.kind === 'team' && can(role, 'members.updateRole');
 
   const switchTo = async (tenantId: string) => {
+    const bridge = tenantsBridge();
+    const next = tenants?.find((t) => t.id === tenantId);
+    if (!bridge || !next) return;
+    setError(null);
+    const result = await bridge.setDefault({ tenantId });
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
     setSelected(tenantId);
     setMembers(null);
     setInviteLink(null);
-    setError(null);
-    const result = await tenantsBridge()?.setDefault({ tenantId });
-    if (result && !result.ok) setError(result.message);
+    onWorkspaceChange?.({ id: next.id, role: next.role });
   };
 
   const invite = async () => {

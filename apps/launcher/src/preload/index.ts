@@ -14,6 +14,7 @@ const bridge: LauncherBridge = {
     signIn: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signIn),
     signUp: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signUp),
     signOut: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signOut),
+    cancel: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.cancel),
     onChanged: (listener) => {
       const handler = (_event: unknown, account: Parameters<typeof listener>[0]) => listener(account);
       ipcRenderer.on(ACCOUNT_CHANNELS.changed, handler);

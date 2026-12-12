@@ -1,5 +1,7 @@
 import { app, ipcMain, safeStorage, shell, type BrowserWindow } from 'electron';
-import { createAccountService } from '@midnite/studio-runtime/account/account-service';
+import { tmpdir } from 'node:os';
+
+import { createAccountService, writeHandoffVerifier } from '@midnite/studio-runtime/account/account-service';
 import {
   ACCOUNT_CHANNELS,
   AccountRequestSchema,
@@ -40,6 +42,7 @@ export function registerAccountIpc(getWindow: () => BrowserWindow | null): Pick<
     service,
     origin,
     fetch: (url, init) => globalThis.fetch(url, init),
+    writeVerifier: (code, verifier) => writeHandoffVerifier(tmpdir(), code, verifier),
     // No log seam in the launcher's main: a skipped handoff is silent (Studio can still sign in itself).
   });
   const marking = async (run: () => Promise<AccountSignInResponse>) => {
@@ -51,6 +54,10 @@ export function registerAccountIpc(getWindow: () => BrowserWindow | null): Pick<
   guarded(ACCOUNT_CHANNELS.get, async (): Promise<AccountGetResponse> => ({ ok: true, value: await service.current() }));
   guarded(ACCOUNT_CHANNELS.signIn, () => marking(() => service.signIn()));
   guarded(ACCOUNT_CHANNELS.signUp, () => marking(() => service.signUp()));
+  guarded(ACCOUNT_CHANNELS.cancel, async () => {
+    service.cancel();
+    return { ok: true as const };
+  });
   guarded(ACCOUNT_CHANNELS.signOut, () => {
     ops.signedOut();
     return service.signOut();

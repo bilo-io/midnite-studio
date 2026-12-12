@@ -11,8 +11,11 @@ import { studioAccountLink } from '@midnite/studio-shared/studio-link';
  * - **manageUrl** — `${origin}/account`, opened in the browser by "Manage account".
  * - **studioHandoffLink** — the launcher → Studio handoff. A sign-in here marks a handoff due; the next
  *   Open that lands in Studio mints a code (`POST /api/v1/auth/desktop/handoff`) and gets
- *   `midnite-studio://account?handoff=<code>` to open first. The code is minted at open time, not at
- *   sign-in, because it lives 60 s. One handoff per sign-in: due is cleared whatever the outcome.
+ *   `midnite-studio://account?handoff=<code>` to open after the app's own link. The code is minted at open
+ *   time, not at sign-in, because it lives 60 s, and it is bound to a verifier that goes to Studio through
+ *   a user-only temp file (`writeVerifier`), never the link — so a link alone signs nobody in. One handoff
+ *   per sign-in: due is cleared whatever the outcome. If Studio already holds a session it refuses the
+ *   code (harmless: single-use, 60 s).
  */
 export interface LauncherAccountOps {
   signedIn(): void;
@@ -25,6 +28,8 @@ export interface LauncherAccountOps {
 export interface LauncherAccountOpsDeps {
   service: Pick<AccountService, 'authHeader' | 'createHandoff'>;
   origin: string;
+  /** Leaves the verifier for Studio (`writeHandoffVerifier(tmpdir(), …)`). */
+  writeVerifier: (code: string, verifier: string) => Promise<void>;
   fetch: (url: string, init?: RequestInit) => Promise<Response>;
   log?: (line: string) => void;
 }
@@ -32,7 +37,7 @@ export interface LauncherAccountOpsDeps {
 const PLAN_TIMEOUT_MS = 10_000;
 const EntitlementsResponseSchema = ApiResultSchema(EntitlementsSchema);
 
-export function createLauncherAccountOps({ service, origin, fetch, log = () => {} }: LauncherAccountOpsDeps): LauncherAccountOps {
+export function createLauncherAccountOps({ service, origin, fetch, writeVerifier, log = () => {} }: LauncherAccountOpsDeps): LauncherAccountOps {
   let handoffDue = false;
   return {
     signedIn() {
@@ -65,7 +70,13 @@ export function createLauncherAccountOps({ service, origin, fetch, log = () => {
         log(`[account] Studio handoff skipped: ${minted.message}`);
         return null;
       }
-      return studioAccountLink(minted.value);
+      try {
+        await writeVerifier(minted.value.code, minted.value.verifier);
+      } catch {
+        log('[account] Studio handoff skipped: could not leave the verifier');
+        return null;
+      }
+      return studioAccountLink(minted.value.code);
     },
   };
 }

@@ -35,7 +35,7 @@ export function AccountPrompt({ version, onCreate }: { version: string; onCreate
           Create account
         </button>
         <button type="button" className="btn btn-icon" aria-label="Dismiss" onClick={dismiss}>
-          <LuX size={14} />
+          <LuX size={14} aria-hidden="true" />
         </button>
       </div>
     </div>

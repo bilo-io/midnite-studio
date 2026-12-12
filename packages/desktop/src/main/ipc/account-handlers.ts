@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+
 import { shell } from 'electron';
 
 import { guardedFetchFor, type VaultClient } from '@midnite/studio-runtime';
@@ -5,6 +7,7 @@ import {
   ACCOUNT_VAULT_KEY,
   ACCOUNT_VAULT_NAMESPACE,
   createAccountService,
+  takeHandoffVerifier,
   type AccountService,
 } from '@midnite/studio-runtime/account/account-service';
 // By subpath, like the account service itself: the bundle aliases `shared/account` to source, and one
@@ -14,6 +17,7 @@ import {
   AccountRequestSchema,
   type AccountGetResponse,
   type AccountOpFailure,
+  type AccountSignOutResponse,
   type AccountSummary,
 } from '@midnite/studio-shared/account';
 import { resolveServerOrigin } from '@midnite/studio-shared/server-origin';
@@ -80,10 +84,25 @@ export function registerAccountHandlers(vault: VaultClient): void {
   handle(ACCOUNT_CHANNELS.signIn, AccountRequestSchema, () => created.signIn(), invalid);
   handle(ACCOUNT_CHANNELS.signUp, AccountRequestSchema, () => created.signUp(), invalid);
   handle(ACCOUNT_CHANNELS.signOut, AccountRequestSchema, () => created.signOut(), invalid);
+  handle(
+    ACCOUNT_CHANNELS.cancel,
+    AccountRequestSchema,
+    async (): Promise<AccountSignOutResponse> => {
+      created.cancel();
+      return { ok: true };
+    },
+    invalid,
+  );
 }
 
 async function redeem(target: AccountService, code: string, log: (line: string) => void): Promise<void> {
-  const result = await target.redeemHandoff(code);
+  // The verifier comes through the launcher's user-only temp file, never the link: a link alone signs nobody in.
+  const verifier = await takeHandoffVerifier(tmpdir(), code);
+  if (verifier === null) {
+    log('[account] launcher handoff ignored: no verifier for this code');
+    return;
+  }
+  const result = await target.redeemHandoff(code, verifier);
   // Silent by design (Theme D): a failed or expired code costs the user nothing — they can still sign in.
   if (!result.ok) log(`[account] launcher handoff ignored: ${result.message}`);
 }

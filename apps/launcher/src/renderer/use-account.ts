@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AccountSummary, PlanId } from '@midnite/studio-shared/account';
 
@@ -13,11 +13,12 @@ export type AccountState =
 
 /**
  * The launcher's Midnyte Account (Phase 156 Theme D): the account bridge's state plus the plan badge.
- * Cancel ends a pending browser sign-in through `signOut`, which supersedes it in main (there is no
- * session yet to revoke). A failure the user caused by cancelling is not shown as an error.
+ * Cancel abandons a pending browser sign-in (`account.cancel`, which touches no session). Each sign-in
+ * run carries a token, so a run that was cancelled or superseded never writes its outcome over a newer one.
  */
 export function useAccount(bridge: Pick<LauncherBridge, 'account' | 'accountExtras'>) {
   const [state, setState] = useState<AccountState>({ status: 'loading' });
+  const run = useRef(0);
 
   const settle = useCallback(
     async (account: AccountSummary | null, error: string | null = null) => {
@@ -51,10 +52,14 @@ export function useAccount(bridge: Pick<LauncherBridge, 'account' | 'accountExtr
 
   const start = useCallback(
     async (screen: 'login' | 'signup') => {
+      const token = ++run.current;
       setState({ status: 'pending', screen });
-      const result = await (screen === 'login' ? bridge.account.signIn() : bridge.account.signUp());
+      const result = await (screen === 'login' ? bridge.account.signIn() : bridge.account.signUp()).catch(
+        (error: unknown) => ({ ok: false as const, kind: 'error' as const, message: error instanceof Error ? error.message : 'Sign-in failed' }),
+      );
+      if (token !== run.current) return;
       if (result.ok) await settle(result.value);
-      else setState((current) => (current.status === 'pending' ? { status: 'signed-out', error: result.message } : current));
+      else setState({ status: 'signed-out', error: result.message });
     },
     [bridge, settle],
   );
@@ -64,8 +69,9 @@ export function useAccount(bridge: Pick<LauncherBridge, 'account' | 'accountExtr
     signIn: () => start('login'),
     signUp: () => start('signup'),
     cancel: async () => {
+      run.current += 1;
       setState({ status: 'signed-out', error: null });
-      await bridge.account.signOut();
+      await bridge.account.cancel();
     },
     signOut: async () => {
       await bridge.account.signOut();

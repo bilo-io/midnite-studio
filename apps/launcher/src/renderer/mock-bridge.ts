@@ -62,6 +62,7 @@ export function createMockBridge(mode: string | null, accountMode: string | null
       signIn: async () => ({ ok: false as const, kind: 'error' as const, message: 'not available in the mock' }),
       signUp: async () => ({ ok: false as const, kind: 'error' as const, message: 'not available in the mock' }),
       signOut: ok,
+      cancel: ok,
       onChanged: () => () => {},
     },
     accountExtras: {

@@ -13,16 +13,21 @@ const ENTITLEMENTS = {
   fetchedAt: '2026-12-12T10:00:00.000Z',
 };
 
-function ops(options: { signedIn?: boolean; handoff?: 'ok' | 'fail' } = {}) {
+function ops(options: { signedIn?: boolean; handoff?: 'ok' | 'fail'; write?: 'fail' } = {}) {
   const service = {
     authHeader: vi.fn(async () => (options.signedIn === false ? null : { Authorization: 'Bearer t' })),
     createHandoff: vi.fn(async () =>
-      options.handoff === 'fail' ? ({ ok: false, kind: 'error', message: 'Not signed in' } as const) : ({ ok: true, value: CODE } as const),
+      options.handoff === 'fail'
+        ? ({ ok: false, kind: 'error', message: 'Not signed in' } as const)
+        : ({ ok: true, value: { code: CODE, verifier: 'the-verifier' } } as const),
     ),
   };
   const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ok: true, data: ENTITLEMENTS }));
   const log = vi.fn();
-  return { service, fetch, log, ops: createLauncherAccountOps({ service, origin: ORIGIN, fetch, log }) };
+  const writeVerifier = vi.fn(async (_code: string, _verifier: string) => {
+    if (options.write === 'fail') throw new Error('disk full');
+  });
+  return { service, fetch, log, writeVerifier, ops: createLauncherAccountOps({ service, origin: ORIGIN, fetch, writeVerifier, log }) };
 }
 
 describe('launcher account ops (Phase 156 Theme D)', () => {
@@ -47,11 +52,13 @@ describe('launcher account ops (Phase 156 Theme D)', () => {
   });
 
   it('hands off to Studio once per sign-in, minting the code at open time', async () => {
-    const { ops: account, service } = ops();
+    const { ops: account, service, writeVerifier } = ops();
     expect(await account.studioHandoffLink()).toBeNull();
     expect(service.createHandoff).not.toHaveBeenCalled();
     account.signedIn();
     expect(await account.studioHandoffLink()).toBe(`midnite-studio://account?handoff=${CODE}`);
+    // The verifier goes to Studio beside the link, never in it.
+    expect(writeVerifier).toHaveBeenCalledWith(CODE, 'the-verifier');
     expect(await account.studioHandoffLink()).toBeNull();
     expect(service.createHandoff).toHaveBeenCalledTimes(1);
   });
@@ -68,6 +75,13 @@ describe('launcher account ops (Phase 156 Theme D)', () => {
     expect(failing.log).toHaveBeenCalledWith('[account] Studio handoff skipped: Not signed in');
     expect(await failing.ops.studioHandoffLink()).toBeNull();
     expect(failing.service.createHandoff).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the handoff when the verifier cannot be left for Studio', async () => {
+    const failing = ops({ write: 'fail' });
+    failing.ops.signedIn();
+    expect(await failing.ops.studioHandoffLink()).toBeNull();
+    expect(failing.log).toHaveBeenCalledWith('[account] Studio handoff skipped: could not leave the verifier');
   });
 
   it('manages the account on the server', () => {

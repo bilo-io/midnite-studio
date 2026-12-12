@@ -67,13 +67,27 @@ export function PlanSection({ reloadKey, actions }: { reloadKey: string; actions
           setError(result.message);
         }
       })
-      .catch(() => live && setSub(null));
+      .catch(() => {
+        if (!live) return;
+        setSub(null);
+        setError('Could not read the plan');
+      });
     return () => {
       live = false;
     };
   }, [reloadKey]);
 
   if (sub === undefined) return null;
+  if (error) {
+    // Never a guess: an unreadable plan is not shown as Free (with an Upgrade button) — just the reason.
+    return (
+      <SettingsAccordion title="Plan" icon={<LuCreditCard className="h-4 w-4" />} defaultOpen>
+        <p role="alert" className="p-3 text-xs text-destructive">
+          {error}
+        </p>
+      </SettingsAccordion>
+    );
+  }
   const planId: PlanId = sub?.planId ?? 'free';
   const renewal = sub ? renewalDate(sub) : null;
 
@@ -86,11 +100,6 @@ export function PlanSection({ reloadKey, actions }: { reloadKey: string; actions
           {renewal && <Row label="Renews">{renewal}</Row>}
         </dl>
         {actions?.(planId)}
-        {error && (
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
-        )}
       </div>
     </SettingsAccordion>
   );

@@ -45,6 +45,7 @@ function mount(role: AccountSummary['role'], subscription: SubscriptionSummary |
       signIn: vi.fn(),
       signUp: vi.fn(),
       signOut: vi.fn(),
+      cancel: vi.fn(),
       onChanged: () => () => {},
     },
     tenants: {
@@ -83,6 +84,12 @@ describe('Settings ▸ Account billing (Phase 156 Theme E hand-off)', () => {
     mount('viewer', paid('team'));
     expect(await screen.findByText('Team', { selector: 'dd' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Manage billing' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Upgrade' })).toBeNull();
+  });
+
+  it('free, as a viewer: no Upgrade — checkout changes billing for the whole workspace', async () => {
+    mount('viewer', null);
+    expect(await screen.findByText('Free', { selector: 'dd' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Upgrade' })).toBeNull();
   });
 

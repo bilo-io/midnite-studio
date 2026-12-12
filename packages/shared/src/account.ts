@@ -155,6 +155,8 @@ export const ACCOUNT_CHANNELS = {
   signIn: 'account:signIn',
   signUp: 'account:signUp',
   signOut: 'account:signOut',
+  /** Phase 156 Theme D: abandons an in-flight browser sign-in; touches no session. */
+  cancel: 'account:cancel',
   changed: 'account:changed',
 } as const;
 
@@ -195,6 +197,8 @@ export interface AccountBridge {
   /** The same flow, landing on `/signup`. */
   signUp(): Promise<AccountSignInResponse>;
   signOut(): Promise<AccountSignOutResponse>;
+  /** Abandons a pending `signIn`/`signUp` (it resolves `cancelled`). Never revokes or clears a session. */
+  cancel(): Promise<AccountSignOutResponse>;
   /** Pushed on every sign-in, sign-out and expiry; returns the unsubscribe. */
   onChanged(listener: (account: AccountSummary | null) => void): () => void;
 }

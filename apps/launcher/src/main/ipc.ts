@@ -145,10 +145,13 @@ export function registerIpc(
     if (!studioHosts(app)) return failure(`Midnyte ${app.name} is not released yet.`);
     if ((await findStudio()) === null) return failure('Install Midnyte Studio first — every app runs in it for now.');
     try {
-      // A sign-in here signs Studio in too: the handoff link goes first, then the app's own.
-      const handoff = await account.studioHandoffLink();
-      if (handoff !== null) await shell.openExternal(handoff);
       await shell.openExternal(appLink(parsed.data.id, parsed.data.featureId));
+      // A sign-in here signs Studio in too — after the app's own link and unawaited, so an offline mint
+      // never delays the Open (Studio queues a handoff that lands before its account service is up).
+      void account
+        .studioHandoffLink()
+        .then((handoff) => (handoff === null ? undefined : shell.openExternal(handoff)))
+        .catch(() => {});
       return { ok: true };
     } catch (error) {
       return failure(error instanceof Error ? error.message : String(error));
