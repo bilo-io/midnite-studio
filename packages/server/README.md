@@ -15,7 +15,7 @@ directions; `scripts/layer-boundaries.test.mjs` proves it.
 | Path | What |
 |---|---|
 | `src/env.ts` | The env contract, parsed lazily per group: `getEnv('db' \| 'auth' \| 'stripe' \| 'admin')`. Throws naming the missing keys. |
-| `src/db/schema.ts` | The Drizzle schema (Theme A: `rate_limits`; Theme B appends the account tables). |
+| `src/db/schema.ts` | The Drizzle schema: `rate_limits` (Theme A) and the account tables (Theme B). `src/db/plans.ts` holds the plan catalogue and `seedPlanPrices`. |
 | `src/db/client.ts` | `getDb()` — Drizzle over Neon's HTTP driver, built on first use — and `pingDb()`. |
 | `drizzle/` | Generated SQL migrations. Commit them with the schema change that produced them. |
 | `src/lib/respond.ts` | The `/api/v1` envelope: `ok(data)`, `fail(kind, message, status?)`, and `route(handler)`, which turns a throw into `500 { ok: false, kind: 'error' }` with no stack. |
@@ -42,6 +42,12 @@ first needs it. `/api/v1/health` answers `db: 'down'` until `DATABASE_URL` is se
 moon run server:db-generate    # schema.ts → drizzle/000N_<name>.sql (offline)
 DATABASE_URL=… moon run server:db-migrate   # apply to a Neon branch — never from CI
 ```
+
+A change that drizzle-kit cannot express (an extension, a trigger, seed rows) is a custom migration:
+`pnpm exec drizzle-kit generate --custom --name <name>` writes an empty SQL file to fill in. `0001`
+creates `citext`, and `0003` inserts the plans `free`, `pro` and `team` (with no Stripe price ids,
+since a migration cannot read the environment: `seedPlanPrices(getDb(), getEnv('stripe'))` fills
+them) and the trigger that keeps `audit_log` append-only.
 
 ## Vercel — one-time setup
 

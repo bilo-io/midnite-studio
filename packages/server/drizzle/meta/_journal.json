@@ -8,6 +8,27 @@
       "when": 1797064094601,
       "tag": "0000_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797065522968,
+      "tag": "0001_citext",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797065527727,
+      "tag": "0002_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797065536597,
+      "tag": "0003_seed_plans_audit_append_only",
+      "breakpoints": true
     }
   ]
 }
