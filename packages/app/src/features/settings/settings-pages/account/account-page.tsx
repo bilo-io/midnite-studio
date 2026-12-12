@@ -4,6 +4,7 @@ import type { Role } from '@midnite/studio-shared';
 
 import { SettingsAccordion } from '../../settings-section';
 import { BUTTON, PRIMARY_BUTTON } from './account-styles';
+import { BillingActions, useEntitlementsTick } from './billing-actions';
 import { PlanSection } from './plan-section';
 import { TeamSection } from './team-section';
 import { useMidnyteAccount } from './use-midnyte-account';
@@ -26,6 +27,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
  */
 export function AccountPage() {
   const { state, signIn, signUp, signOut } = useMidnyteAccount();
+  const entitlementsTick = useEntitlementsTick();
 
   if (state.status === 'loading') return null;
 
@@ -79,7 +81,10 @@ export function AccountPage() {
           </div>
         </div>
       </SettingsAccordion>
-      <PlanSection reloadKey={`${account.userId}:${account.tenantId}`} />
+      <PlanSection
+        reloadKey={`${account.userId}:${account.tenantId}:${entitlementsTick}`}
+        actions={(planId) => <BillingActions planId={planId} role={account.role} />}
+      />
       <TeamSection userId={account.userId} />
     </div>
   );
