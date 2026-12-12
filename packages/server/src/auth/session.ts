@@ -26,7 +26,13 @@ export type ResolveSession = (request: Request) => Promise<SessionUser | null>;
 
 export function makeResolveSession(auth: () => Auth, audience: SessionAudience = 'app'): ResolveSession {
   return async (request) => {
-    const found = await auth().api.getSession({ headers: request.headers });
+    // An admin session is 12 hours and never slides (Theme G). Better Auth's refresh
+    // rule (`expiresAt - expiresIn + updateAge <= now`) would otherwise read a 12-hour
+    // session against the 30-day `expiresIn` and extend it to 30 days on first use.
+    const found = await auth().api.getSession({
+      headers: request.headers,
+      ...(audience === 'admin' ? { query: { disableRefresh: true } } : {}),
+    });
     if (!found) return null;
     const sessionAudience = (found.session as { audience?: string }).audience ?? 'app';
     if (sessionAudience !== audience) return null;
