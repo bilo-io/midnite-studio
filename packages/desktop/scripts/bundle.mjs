@@ -96,6 +96,9 @@ const alias = {
   '@midnite/studio-runtime/account/account-service': resolve(root, '../runtime/src/account/account-service.ts'),
   '@midnite/studio-shared/account': resolve(root, '../shared/src/account.ts'),
   '@midnite/studio-shared/server-origin': resolve(root, '../shared/src/server-origin.ts'),
+  // Phase 156 Theme F: the tenants client and its shared contract.
+  '@midnite/studio-runtime/account/tenants-client': resolve(root, '../runtime/src/account/tenants-client.ts'),
+  '@midnite/studio-shared/tenants': resolve(root, '../shared/src/tenants.ts'),
 };
 
 const common = {
