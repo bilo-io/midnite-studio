@@ -54,6 +54,7 @@ export function registerEntitlementsHandlers(): void {
     origin,
     fetch,
     authHeader,
+    accountId: async () => (await accountService()?.current())?.userId ?? null,
     store: createFileEntitlementsStore(join(app.getPath('userData'), ENTITLEMENTS_FILE)),
     onChanged: (entitlements) => broadcastToAllWindows(ENTITLEMENTS_CHANNELS.changed, entitlements),
   });
@@ -71,7 +72,7 @@ export function registerEntitlementsHandlers(): void {
   handle(BILLING_CHANNELS.checkout, BillingCheckoutRequestSchema, (request) => billing.checkout(request), invalid);
   handle(BILLING_CHANNELS.portal, BillingPortalRequestSchema, () => billing.portal(), invalid);
 
-  onAccountChanged(() => void created.refresh());
+  onAccountChanged(() => void created.accountChanged());
   app.on('browser-window-focus', () => void created.onFocus());
   void created.refresh();
 }

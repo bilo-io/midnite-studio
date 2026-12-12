@@ -40,7 +40,8 @@ export function startEntitlementsSync(api: EntitlementsBridge | undefined = brid
   void api
     .get()
     .then((answer) => {
-      if (answer.ok) setEntitlements(answer.value);
+      // A push that landed first is newer than this answer.
+      if (answer.ok && !useEntitlementsStore.getState().loaded) setEntitlements(answer.value);
     })
     .catch(() => undefined);
   stop = () => {
