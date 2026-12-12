@@ -4,6 +4,9 @@
   "private": true,
   "description": "Midnyte Accounts server (Phase 156): a Next.js App Router project on Vercel + Neon Postgres via Drizzle. Off the Studio graph: imports @midnite/studio-shared and nothing else from the workspace.",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev -p 4100",
     "build": "next build",
