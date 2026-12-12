@@ -1,3 +1,4 @@
+import type { AccountBridge } from '@midnite/studio-shared/account';
 import type { ChangelogAppId } from '@midnite/studio-shared/release';
 
 import type { AppId, BundleAppId } from './catalog';
@@ -129,6 +130,8 @@ export type LauncherPrivacy = {
 export type StatusOptions = { manual?: boolean };
 
 export type LauncherBridge = {
+  /** Midnyte Account (Phase 156 Theme C) — the same shape as `window.midniteStudio.account`, over `ACCOUNT_CHANNELS`. */
+  account: AccountBridge;
   launcherVersion: string;
   platform: { os: string; arch: string };
   studio: {
