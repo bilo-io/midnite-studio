@@ -15,7 +15,16 @@ export async function ensureStripeCustomer(
 ): Promise<string> {
   const existing = await deps.store.customerForTenant(tenant.tenantId);
   if (existing) return existing;
-  const created = await deps.stripe.createCustomer(tenant, `tenant-customer:${tenant.tenantId}`);
+  let created: string;
+  try {
+    created = await deps.stripe.createCustomer(tenant, `tenant-customer:${tenant.tenantId}`);
+  } catch (error) {
+    // A concurrent create under the same key (409 `idempotency_key_in_use`), or a
+    // key reused with another admin's email: whoever won has linked by now.
+    const winner = await deps.store.customerForTenant(tenant.tenantId);
+    if (winner) return winner;
+    throw error;
+  }
   const winner = await deps.store.linkCustomer(tenant.tenantId, created);
   if (winner !== created) await deps.stripe.deleteCustomer(created);
   if (!winner) throw new Error('tenant not found');

@@ -18,19 +18,27 @@ import { invoiceRowFromStripe, mergeSubscription, paymentMethodRowFromStripe, su
 // mirrors what it says into `subscriptions`, `invoices` and `payment_methods`.
 //
 // - Unsigned or badly signed: 400, and nothing is read.
-// - Idempotent: each event id is claimed in `stripe_events` first; a replay is
-//   answered 200 and not applied again. A claim whose processing throws is
-//   released, and the 500 makes Stripe retry it.
-// - Out-of-order safe: see `mergeSubscription` and `invoiceUpdateAllowed`.
+// - Idempotent: an event id already in `stripe_events` is answered 200 and not
+//   applied again. The id is recorded only *after* the event applied, so a crash
+//   or timeout mid-apply leaves it unrecorded and Stripe's retry applies it;
+//   two concurrent deliveries may both apply, which every write tolerates.
+// - Out-of-order safe: subscription events re-read the subscription from Stripe
+//   (its current state, not the event's snapshot) and go through
+//   `mergeSubscription`; invoices through `invoiceUpdateAllowed`.
 
 export interface WebhookDeps {
-  stripe: Pick<StripePort, 'constructEvent' | 'retrieveSubscription'>;
+  stripe: Pick<StripePort, 'constructEvent' | 'retrieveSubscription' | 'retrieveDefaultPaymentMethod'>;
   store: BillingStore;
   /** The plan a Stripe price id stands for (from `planPriceIds(env)`), or null. */
   planForPrice: () => (priceId: string) => PlanId | null;
 }
 
 const received = (extra: Record<string, unknown> = {}) => Response.json({ received: true, ...extra }, { status: 200 });
+
+/** The SDK's signature failure; anything else (a missing secret, say) is a 500, not a 400. */
+function isSignatureError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { type?: unknown }).type === 'StripeSignatureVerificationError';
+}
 
 export function makeStripeWebhookHandler(deps: WebhookDeps) {
   return route(async (request) => {
@@ -40,16 +48,13 @@ export function makeStripeWebhookHandler(deps: WebhookDeps) {
     let event: StripeEventLike;
     try {
       event = await deps.stripe.constructEvent(rawBody, signature);
-    } catch {
-      return fail('invalid', 'Invalid signature');
-    }
-    if (!(await deps.store.claimEvent(event.id, event.type))) return received({ duplicate: true });
-    try {
-      await applyEvent(deps, event);
     } catch (error) {
-      await deps.store.releaseEvent(event.id);
+      if (isSignatureError(error)) return fail('invalid', 'Invalid signature');
       throw error;
     }
+    if (await deps.store.hasEvent(event.id)) return received({ duplicate: true });
+    await applyEvent(deps, event);
+    await deps.store.recordEvent(event.id, event.type);
     return received();
   });
 }
@@ -64,16 +69,16 @@ export async function applyEvent(deps: WebhookDeps, event: StripeEventLike): Pro
       if (session.mode !== 'subscription') return;
       const customerId = refId(session.customer);
       if (session.client_reference_id && customerId) await deps.store.linkCustomer(session.client_reference_id, customerId);
-      const subscriptionId = refId(session.subscription);
       // The subscription events normally carry this too; reading it here means a
       // lost `customer.subscription.created` still leaves the tenant on its plan.
-      if (subscriptionId) await applySubscription(deps, await deps.stripe.retrieveSubscription(subscriptionId), eventAt);
+      const subscriptionId = refId(session.subscription);
+      if (subscriptionId) await applySubscription(deps, subscriptionId, eventAt);
       return;
     }
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted':
-      await applySubscription(deps, object as StripeSubscriptionLike, eventAt);
+      await applySubscription(deps, (object as StripeSubscriptionLike).id, eventAt);
       return;
     case 'invoice.created':
     case 'invoice.finalized':
@@ -87,8 +92,12 @@ export async function applyEvent(deps: WebhookDeps, event: StripeEventLike): Pro
     }
     case 'payment_method.attached': {
       const pm = object as StripePaymentMethodLike;
-      const tenantId = await tenantOf(deps, pm.customer);
-      if (tenantId) await deps.store.writePaymentMethod(paymentMethodRowFromStripe(pm, tenantId));
+      const customerId = refId(pm.customer);
+      const tenantId = customerId ? await deps.store.tenantForCustomer(customerId) : null;
+      if (!customerId || !tenantId) return;
+      await deps.store.writePaymentMethod(paymentMethodRowFromStripe(pm, tenantId));
+      // `customer.updated` may have arrived first and found no row to mark.
+      await deps.store.setDefaultPaymentMethod(tenantId, await deps.stripe.retrieveDefaultPaymentMethod(customerId));
       return;
     }
     case 'payment_method.detached':
@@ -110,7 +119,14 @@ async function tenantOf(deps: WebhookDeps, customer: StripeInvoiceLike['customer
   return customerId ? deps.store.tenantForCustomer(customerId) : null;
 }
 
-async function applySubscription(deps: WebhookDeps, sub: StripeSubscriptionLike, eventAt: Date): Promise<void> {
+/**
+ * Re-reads the subscription and applies Stripe's current state, stamped with the
+ * event's time. Events created in the same second (Checkout's `created` and
+ * `updated` often are) then both write the current state, whichever order they
+ * land in; a strictly older event is skipped.
+ */
+async function applySubscription(deps: WebhookDeps, subscriptionId: string, eventAt: Date): Promise<void> {
+  const sub = await deps.stripe.retrieveSubscription(subscriptionId);
   const customerId = refId(sub.customer);
   if (!customerId) return;
   let tenantId = await deps.store.tenantForCustomer(customerId);
@@ -119,8 +135,13 @@ async function applySubscription(deps: WebhookDeps, sub: StripeSubscriptionLike,
   const claimed = sub.metadata?.tenantId;
   if (!tenantId && claimed && (await deps.store.linkCustomer(claimed, customerId)) === customerId) tenantId = claimed;
   if (!tenantId) return;
+  const existing = await deps.store.readSubscription(tenantId);
+  if (existing?.stripeSyncedAt && eventAt < existing.stripeSyncedAt) return;
   const incoming = subscriptionRowFromStripe(sub, { tenantId, planForPrice: deps.planForPrice(), eventAt });
   if (!incoming) return;
-  const merged = mergeSubscription(await deps.store.readSubscription(tenantId), incoming);
+  const merged = mergeSubscription(existing, incoming);
   if (merged) await deps.store.writeSubscription(merged);
+  // Subscription-mode Checkout puts the card on the subscription, not the customer.
+  const defaultPm = refId(sub.default_payment_method);
+  if (merged && defaultPm && merged.status !== 'canceled') await deps.store.setDefaultPaymentMethod(tenantId, defaultPm);
 }

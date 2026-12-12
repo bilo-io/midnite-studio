@@ -153,6 +153,18 @@ describe('ensureStripeCustomer', () => {
   });
 });
 
+describe('ensureStripeCustomer — a create refused under a busy idempotency key', () => {
+  it('uses the customer the concurrent request linked', async () => {
+    const store = createMemoryBillingStore([TENANT]);
+    const stripe = fakeStripe();
+    stripe.createCustomer.mockImplementationOnce(async () => {
+      store.state.customers.set(TENANT, 'cus_concurrent');
+      throw Object.assign(new Error('idempotency_key_in_use'), { statusCode: 409 });
+    });
+    expect(await ensureStripeCustomer({ store, stripe }, { tenantId: TENANT, email: 'a@b.test', name: null })).toBe('cus_concurrent');
+  });
+});
+
 describe('cancelBilling', () => {
   it('cancels the live subscription and deletes the customer; no Stripe call for a tenant that never reached it', async () => {
     const other = '00000000-0000-4000-8000-0000000000bb';

@@ -12,10 +12,10 @@ import type { InvoiceRow, PaymentMethodRow, SubscriptionRow } from './sync';
 // a single statement whose guard makes it safe to race (see each method).
 
 export interface BillingStore {
-  /** Records the event; false if it was already there (a replay). */
-  claimEvent(id: string, type: string): Promise<boolean>;
-  /** Forgets a claim whose processing failed, so Stripe's retry is applied. */
-  releaseEvent(id: string): Promise<void>;
+  /** Whether this event id has already been applied. */
+  hasEvent(id: string): Promise<boolean>;
+  /** Records an applied event (a no-op if a concurrent delivery recorded it first). */
+  recordEvent(id: string, type: string): Promise<void>;
   tenantForCustomer(customerId: string): Promise<string | null>;
   customerForTenant(tenantId: string): Promise<string | null>;
   /** Sets the tenant's customer id if it has none; answers whichever id the tenant ends up with (null: no such tenant). */
@@ -33,15 +33,51 @@ export interface BillingStore {
   billingFor(tenantIds: readonly string[]): Promise<{ tenantId: string; customerId: string | null; subscriptionId: string | null }[]>;
 }
 
+/**
+ * The subscription upsert, unexecuted (`store.test.ts` reads its SQL). Atomically:
+ * a row synced from a newer event is left alone (`mergeSubscription`'s staleness
+ * rule), and for the same Stripe subscription `end_date` never moves backwards.
+ */
+export function subscriptionUpsert(db: Db, row: SubscriptionRow) {
+  const { tenantId: _tenantId, ...rest } = row;
+  const set = {
+    ...rest,
+    endDate: sql`case when ${subscriptions.stripeSubscriptionId} = excluded.stripe_subscription_id
+    then greatest(${subscriptions.endDate}, excluded.end_date) else excluded.end_date end`,
+  };
+  return db
+    .insert(subscriptions)
+    .values(row)
+    .onConflictDoUpdate({
+      target: subscriptions.tenantId,
+      set,
+      setWhere: or(isNull(subscriptions.stripeSyncedAt), sql`${subscriptions.stripeSyncedAt} <= excluded.stripe_synced_at`),
+    });
+}
+
+/** The invoice upsert, unexecuted: `invoiceUpdateAllowed` in SQL — `PAID`/`VOID` never go back to `UNPAID`. */
+export function invoiceUpsert(db: Db, row: InvoiceRow) {
+  const set: Partial<InvoiceRow> = { ...row };
+  delete set.stripeInvoiceId;
+  return db
+    .insert(invoices)
+    .values(row)
+    .onConflictDoUpdate({
+      target: invoices.stripeInvoiceId,
+      set,
+      setWhere: or(eq(invoices.status, 'UNPAID'), sql`${invoices.status} = excluded.status`),
+    });
+}
+
 export function createPostgresBillingStore(getDb: () => Db): BillingStore {
   return {
-    async claimEvent(id, type) {
-      const rows = await getDb().insert(stripeEvents).values({ id, type }).onConflictDoNothing().returning({ id: stripeEvents.id });
+    async hasEvent(id) {
+      const rows = await getDb().select({ id: stripeEvents.id }).from(stripeEvents).where(eq(stripeEvents.id, id)).limit(1);
       return rows.length > 0;
     },
 
-    async releaseEvent(id) {
-      await getDb().delete(stripeEvents).where(eq(stripeEvents.id, id));
+    async recordEvent(id, type) {
+      await getDb().insert(stripeEvents).values({ id, type }).onConflictDoNothing();
     },
 
     async tenantForCustomer(customerId) {
@@ -87,31 +123,11 @@ export function createPostgresBillingStore(getDb: () => Db): BillingStore {
     },
 
     async writeSubscription(row) {
-      const set: Partial<SubscriptionRow> = { ...row };
-      delete set.tenantId;
-      await getDb()
-        .insert(subscriptions)
-        .values(row)
-        .onConflictDoUpdate({
-          target: subscriptions.tenantId,
-          set,
-          // `mergeSubscription`'s staleness rule, atomically.
-          setWhere: or(isNull(subscriptions.stripeSyncedAt), sql`${subscriptions.stripeSyncedAt} <= excluded.stripe_synced_at`),
-        });
+      await subscriptionUpsert(getDb(), row);
     },
 
     async writeInvoice(row) {
-      const set: Partial<InvoiceRow> = { ...row };
-      delete set.stripeInvoiceId;
-      await getDb()
-        .insert(invoices)
-        .values(row)
-        .onConflictDoUpdate({
-          target: invoices.stripeInvoiceId,
-          set,
-          // `invoiceUpdateAllowed`, atomically.
-          setWhere: or(eq(invoices.status, 'UNPAID'), sql`${invoices.status} = excluded.status`),
-        });
+      await invoiceUpsert(getDb(), row);
     },
 
     async writePaymentMethod(row) {
@@ -140,7 +156,8 @@ export function createPostgresBillingStore(getDb: () => Db): BillingStore {
         .select()
         .from(invoices)
         .where(eq(invoices.tenantId, tenantId))
-        .orderBy(desc(invoices.periodStart), desc(invoices.createdAt))
+        // Insert order is Stripe's creation order; a subscription invoice's period is the window it bills for.
+        .orderBy(desc(invoices.createdAt), desc(invoices.periodEnd))
         .limit(limit);
       return rows.map((r) => ({
         id: r.id,
