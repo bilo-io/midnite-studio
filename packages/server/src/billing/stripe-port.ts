@@ -22,7 +22,10 @@ export interface StripePort {
   createCheckoutSession(input: CheckoutInput): Promise<string>;
   /** The Customer Portal session's URL. */
   createPortalSession(input: { customerId: string; returnUrl: string }): Promise<string>;
+  /** Stripe's current state of the subscription (the webhook applies this, not the event's snapshot). */
   retrieveSubscription(subscriptionId: string): Promise<StripeSubscriptionLike>;
+  /** The customer's default payment method id (`invoice_settings.default_payment_method`), or null. */
+  retrieveDefaultPaymentMethod(customerId: string): Promise<string | null>;
   /** Verifies the `Stripe-Signature` header over the raw body; rejects when it does not match. */
   constructEvent(rawBody: string, signature: string): Promise<StripeEventLike>;
 }
@@ -35,10 +38,10 @@ function isMissing(error: unknown): boolean {
 export function stripePort(stripe: () => Stripe, webhookSecret: () => string): StripePort {
   return {
     async createCustomer({ tenantId, email, name }, idempotencyKey) {
-      const customer = await stripe().customers.create(
-        { email, ...(name ? { name } : {}), metadata: { tenantId } },
-        { idempotencyKey },
-      );
+      // Params carry only what is stable per tenant attempt, so a retry under the same key sends the same
+      // body (Stripe refuses a reused key with different params). The name is set by the Portal later.
+      void name;
+      const customer = await stripe().customers.create({ email, metadata: { tenantId } }, { idempotencyKey });
       return customer.id;
     },
 
@@ -79,6 +82,13 @@ export function stripePort(stripe: () => Stripe, webhookSecret: () => string): S
 
     async retrieveSubscription(subscriptionId) {
       return (await stripe().subscriptions.retrieve(subscriptionId)) as unknown as StripeSubscriptionLike;
+    },
+
+    async retrieveDefaultPaymentMethod(customerId) {
+      const customer = await stripe().customers.retrieve(customerId);
+      if (customer.deleted) return null;
+      const ref = customer.invoice_settings?.default_payment_method;
+      return typeof ref === 'string' ? ref : (ref?.id ?? null);
     },
 
     async constructEvent(rawBody, signature) {

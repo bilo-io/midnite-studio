@@ -5,8 +5,9 @@ import { fromUnix, refId, type StripeInvoiceLike, type StripePaymentMethodLike, 
 
 // Stripe objects → our rows, and the rule for whether a subscription row may be
 // overwritten. Pure; the webhook (`billing/webhook.ts`) reads, decides here, and
-// writes through `BillingStore`, whose Postgres upsert repeats the guard in SQL
-// so two deliveries racing each other still cannot move a row backwards.
+// writes through `BillingStore`. The Postgres upsert re-checks the two rules that
+// matter under a race — staleness and `end_date` never moving backwards — in SQL
+// (`subscriptionUpsert` in `store.ts`); the cross-subscription rule is read-then-write.
 
 export interface SubscriptionRow {
   tenantId: string;
@@ -79,10 +80,12 @@ export function subscriptionRowFromStripe(
 /**
  * What to write given the row already there, or `null` to write nothing.
  *
- * - An event older than the one the row was last written from changes nothing.
+ * - An event older than the one the row was last written from changes nothing
+ *   (a tie is applied: the webhook re-reads the subscription from Stripe, so the
+ *   later write carries Stripe's current state).
  * - For the same subscription, `end_date` never moves backwards.
- * - A cancellation of some *other* subscription never overrides a live paid one
- *   (a tenant that re-subscribed keeps its new plan when the old one's end arrives).
+ * - Some *other* subscription that is not entitled (canceled, an abandoned
+ *   second Checkout left `incomplete`, paused) never overrides a live paid one.
  */
 export function mergeSubscription(existing: SubscriptionRow | null, incoming: SubscriptionRow): SubscriptionRow | null {
   if (!existing) return incoming;
@@ -90,10 +93,11 @@ export function mergeSubscription(existing: SubscriptionRow | null, incoming: Su
   const sameSubscription = existing.stripeSubscriptionId !== null && existing.stripeSubscriptionId === incoming.stripeSubscriptionId;
   if (
     !sameSubscription &&
-    incoming.planId === 'free' &&
     existing.source === 'stripe' &&
+    existing.stripeSubscriptionId !== null &&
     existing.planId !== 'free' &&
-    ENTITLED_STATUSES.includes(existing.status)
+    ENTITLED_STATUSES.includes(existing.status) &&
+    !ENTITLED_STATUSES.includes(incoming.status)
   ) {
     return null;
   }

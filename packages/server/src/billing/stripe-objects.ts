@@ -27,6 +27,7 @@ export interface StripeSubscriptionLike {
   start_date: number;
   cancel_at_period_end: boolean;
   ended_at?: number | null;
+  default_payment_method?: Ref;
   metadata?: Record<string, string> | null;
   items: {
     data: Array<{

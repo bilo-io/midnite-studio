@@ -11,7 +11,7 @@ export interface MemoryBillingState {
   events: Map<string, string>;
   customers: Map<string, string | null>;
   subscriptions: Map<string, SubscriptionRow>;
-  invoices: Map<string, InvoiceRow & { id: string }>;
+  invoices: Map<string, InvoiceRow & { id: string; seq: number }>;
   paymentMethods: Map<string, PaymentMethodRow & { isDefault: boolean }>;
 }
 
@@ -26,13 +26,11 @@ export function createMemoryBillingStore(tenantIds: readonly string[] = []): Bil
   let invoiceSeq = 0;
   return {
     state,
-    async claimEvent(id, type) {
-      if (state.events.has(id)) return false;
-      state.events.set(id, type);
-      return true;
+    async hasEvent(id) {
+      return state.events.has(id);
     },
-    async releaseEvent(id) {
-      state.events.delete(id);
+    async recordEvent(id, type) {
+      if (!state.events.has(id)) state.events.set(id, type);
     },
     async tenantForCustomer(customerId) {
       for (const [tenantId, c] of state.customers) if (c === customerId) return tenantId;
@@ -52,12 +50,16 @@ export function createMemoryBillingStore(tenantIds: readonly string[] = []): Bil
     async writeSubscription(row) {
       const existing = state.subscriptions.get(row.tenantId);
       if (existing?.stripeSyncedAt && row.stripeSyncedAt && existing.stripeSyncedAt > row.stripeSyncedAt) return;
-      state.subscriptions.set(row.tenantId, row);
+      const keepEnd =
+        existing?.stripeSubscriptionId && existing.stripeSubscriptionId === row.stripeSubscriptionId && existing.endDate &&
+        (!row.endDate || row.endDate < existing.endDate);
+      state.subscriptions.set(row.tenantId, keepEnd ? { ...row, endDate: existing.endDate } : row);
     },
     async writeInvoice(row) {
       const existing = state.invoices.get(row.stripeInvoiceId);
       if (!invoiceUpdateAllowed(existing?.status ?? null, row.status)) return;
-      state.invoices.set(row.stripeInvoiceId, { ...row, id: existing?.id ?? `00000000-0000-4000-8000-${String(++invoiceSeq).padStart(12, '0')}` });
+      const seq = existing?.seq ?? ++invoiceSeq;
+      state.invoices.set(row.stripeInvoiceId, { ...row, seq, id: existing?.id ?? `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}` });
     },
     async writePaymentMethod(row) {
       const existing = state.paymentMethods.get(row.stripePaymentMethodId);
@@ -72,7 +74,7 @@ export function createMemoryBillingStore(tenantIds: readonly string[] = []): Bil
     async listInvoices(tenantId, limit): Promise<InvoiceSummary[]> {
       return [...state.invoices.values()]
         .filter((i) => i.tenantId === tenantId)
-        .sort((a, b) => b.periodStart.getTime() - a.periodStart.getTime())
+        .sort((a, b) => b.seq - a.seq)
         .slice(0, limit)
         .map((i) => ({ id: i.id, dueDate: i.dueDate?.toISOString() ?? null, amountDue: i.amountDue, currency: i.currency, status: i.status, hostedInvoiceUrl: i.hostedInvoiceUrl }));
     },
