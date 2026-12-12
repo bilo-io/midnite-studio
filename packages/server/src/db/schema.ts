@@ -1,4 +1,10 @@
-import { ACCOUNT_INVOICE_STATUSES, PLAN_IDS, ROLES, SUBSCRIPTION_STATUSES } from '@midnite/studio-shared/account';
+import {
+  ACCOUNT_INVOICE_STATUSES,
+  DESKTOP_AUTH_CLIENTS,
+  PLAN_IDS,
+  ROLES,
+  SUBSCRIPTION_STATUSES,
+} from '@midnite/studio-shared/account';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -343,7 +349,7 @@ export const verification = pgTable(
 // is deleted by the exchange that redeems it, right or wrong. Only the code's
 // sha-256 is stored, so a leaked row cannot be redeemed.
 
-export const DESKTOP_CLIENTS = ['studio', 'launcher'] as const;
+export const DESKTOP_CLIENTS = DESKTOP_AUTH_CLIENTS;
 export type DesktopClient = (typeof DESKTOP_CLIENTS)[number];
 
 export const desktopAuthRequests = pgTable(

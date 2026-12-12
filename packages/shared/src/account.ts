@@ -117,3 +117,81 @@ export const ApiFailSchema = z.object({
 export function ApiResultSchema<T extends z.ZodType>(data: T) {
   return z.discriminatedUnion('ok', [z.object({ ok: z.literal(true), data }), ApiFailSchema]);
 }
+
+// ── Desktop sign-in and the account IPC (Theme C) ───────────────────────────
+
+/**
+ * Whether an app must be signed in to be used. `false` for the alpha: nothing in
+ * Studio or the launcher waits on `account:get` returning an account. Phase 157
+ * moves this to its remote flag table as `auth.required`; until then it is this constant.
+ */
+export const AUTH_REQUIRED = false;
+
+/** Which desktop app is signing in (`client=` on `/desktop/authorize`). */
+export const DESKTOP_AUTH_CLIENTS = ['studio', 'launcher'] as const;
+export const DesktopAuthClientSchema = z.enum(DESKTOP_AUTH_CLIENTS);
+export type DesktopAuthClient = z.infer<typeof DesktopAuthClientSchema>;
+
+/** A desktop session: the bearer token, when it lapses, and who it is for. */
+export const AccountSessionSchema = z.object({
+  token: z.string().min(1),
+  expiresAt: isoDateTime,
+  account: AccountSummarySchema,
+});
+export type AccountSession = z.infer<typeof AccountSessionSchema>;
+
+/** `POST /api/v1/auth/desktop/token { code, code_verifier }`'s answer. */
+export const DesktopTokenResponseSchema = ApiResultSchema(AccountSessionSchema);
+
+/**
+ * The account channels, shared by Studio and the launcher so both preloads expose
+ * the same `account` shape. Request/response over `invoke`; `changed` is a push.
+ */
+export const ACCOUNT_CHANNELS = {
+  get: 'account:get',
+  signIn: 'account:signIn',
+  signUp: 'account:signUp',
+  signOut: 'account:signOut',
+  changed: 'account:changed',
+} as const;
+
+/** The failure arm, `GitOpResult`-style: an expected outcome the UI renders, never a throw. */
+export const AccountOpFailureSchema = z.object({
+  ok: z.literal(false),
+  kind: z.literal('error'),
+  message: z.string(),
+});
+export type AccountOpFailure = z.infer<typeof AccountOpFailureSchema>;
+
+/** `account:get` — the signed-in account, or `null` (signed out is a value, not a failure). */
+export const AccountGetResponseSchema = z.union([
+  z.object({ ok: z.literal(true), value: AccountSummarySchema.nullable() }),
+  AccountOpFailureSchema,
+]);
+export type AccountGetResponse = z.infer<typeof AccountGetResponseSchema>;
+
+/** `account:signIn` / `account:signUp` — the account once the browser round trip completes. */
+export const AccountSignInResponseSchema = z.union([
+  z.object({ ok: z.literal(true), value: AccountSummarySchema }),
+  AccountOpFailureSchema,
+]);
+export type AccountSignInResponse = z.infer<typeof AccountSignInResponseSchema>;
+
+/** `account:signOut`. */
+export const AccountSignOutResponseSchema = z.union([z.object({ ok: z.literal(true) }), AccountOpFailureSchema]);
+export type AccountSignOutResponse = z.infer<typeof AccountSignOutResponseSchema>;
+
+/** The account channels take no payload: the app (`client`) is fixed by main, never chosen by a renderer. */
+export const AccountRequestSchema = z.undefined();
+
+/** `window.midniteStudio.account` and `window.midniteLauncher.account` — the same shape in both. */
+export interface AccountBridge {
+  get(): Promise<AccountGetResponse>;
+  /** Opens the system browser on `/login`; resolves once the app holds a session (or it failed / timed out). */
+  signIn(): Promise<AccountSignInResponse>;
+  /** The same flow, landing on `/signup`. */
+  signUp(): Promise<AccountSignInResponse>;
+  signOut(): Promise<AccountSignOutResponse>;
+  /** Pushed on every sign-in, sign-out and expiry; returns the unsubscribe. */
+  onChanged(listener: (account: AccountSummary | null) => void): () => void;
+}

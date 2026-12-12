@@ -127,3 +127,40 @@ describe('account wire contract', () => {
     });
   });
 });
+
+describe('account IPC contract (Theme C)', () => {
+  it('keeps sign-in optional for the alpha', async () => {
+    const { AUTH_REQUIRED } = await import('./account');
+    expect(AUTH_REQUIRED).toBe(false);
+  });
+
+  it('names the channels both apps expose', async () => {
+    const { ACCOUNT_CHANNELS } = await import('./account');
+    expect(ACCOUNT_CHANNELS).toEqual({
+      get: 'account:get',
+      signIn: 'account:signIn',
+      signUp: 'account:signUp',
+      signOut: 'account:signOut',
+      changed: 'account:changed',
+    });
+  });
+
+  it('parses a desktop token answer and refuses one without a token', async () => {
+    const { DesktopTokenResponseSchema, AccountGetResponseSchema } = await import('./account');
+    const account = {
+      userId: 'u1',
+      email: 'ada@example.test',
+      name: null,
+      tenantId: '00000000-0000-4000-8000-000000000001',
+      tenantName: "Ada's workspace",
+      role: 'admin',
+      isPlatformAdmin: false,
+    };
+    expect(
+      DesktopTokenResponseSchema.safeParse({ ok: true, data: { token: 't', expiresAt: '2027-01-01T00:00:00.000Z', account } }).success,
+    ).toBe(true);
+    expect(DesktopTokenResponseSchema.safeParse({ ok: true, data: { expiresAt: '2027-01-01T00:00:00.000Z', account } }).success).toBe(false);
+    expect(AccountGetResponseSchema.parse({ ok: true, value: null })).toEqual({ ok: true, value: null });
+    expect(AccountGetResponseSchema.safeParse({ ok: false, kind: 'error', message: 'timed out' }).success).toBe(true);
+  });
+});
