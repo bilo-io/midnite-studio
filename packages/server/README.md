@@ -49,6 +49,31 @@ creates `citext`, and `0003` inserts the plans `free`, `pro` and `team` (with no
 since a migration cannot read the environment: `seedPlanPrices(getDb(), getEnv('stripe'))` fills
 them) and the trigger that keeps `audit_log` append-only.
 
+## Auth (Theme C)
+
+Better Auth (`src/auth/auth.ts`) at `/api/auth/*`: email + password (10+ characters,
+verification off for the alpha), GitHub and Google (each offered only once its client
+id and secret are set), and the `bearer` plugin. Sessions last 30 days and slide after 7;
+every session carries an `audience` (`app`, or `admin` for the admin app), and
+`getSessionUser(request, audience)` (`src/auth/session.ts`) treats any other audience as
+signed out.
+
+- Hosted pages: `/login` and `/signup` (`src/app/(account)/`). With `?desktop=<id>`
+  they finish the desktop flow instead of going to `/account`.
+- Desktop sign-in (`src/auth/desktop.ts`): RFC 8252 loopback + PKCE S256.
+  `GET /desktop/authorize` accepts only `http://127.0.0.1:<1024–65535>/callback`, keeps
+  the request 10 minutes, and sends the browser to `/login?desktop=<id>`;
+  `GET /desktop/complete` mints a 60-second, single-use code (stored as its sha-256)
+  and redirects to the loopback; `POST /api/v1/auth/desktop/token` redeems it for an
+  `app` session; `POST /api/v1/auth/desktop/revoke` ends it.
+- `GET /api/v1/me` answers `AccountSummary`; `DELETE /api/v1/me` deletes the user, their
+  personal tenant and every session, and writes an `audit_log` row.
+- Every new user gets a personal tenant, an admin membership and a free subscription
+  (`src/auth/provision.ts`), plus platform admin if their email is in `MIDNITE_ADMIN_EMAILS`.
+
+OAuth callback URLs to register: `<BETTER_AUTH_URL>/api/auth/callback/github` and
+`<BETTER_AUTH_URL>/api/auth/callback/google`.
+
 ## Vercel — one-time setup
 
 `vercel.json` in this folder carries the install, build and ignore commands. The rest is
