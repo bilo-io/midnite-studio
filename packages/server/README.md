@@ -67,6 +67,10 @@ signed out.
   `GET /desktop/complete` mints a 60-second, single-use code (stored as its sha-256)
   and redirects to the loopback; `POST /api/v1/auth/desktop/token` redeems it for an
   `app` session; `POST /api/v1/auth/desktop/revoke` ends it.
+- Launcher → Studio handoff (Theme D): `POST /api/v1/auth/desktop/handoff` (bearer) mints a
+  60-second, single-use code for Studio in the same `desktop_auth_codes` table (marked by a
+  `code_challenge` no S256 challenge can equal), and `POST /api/v1/auth/desktop/handoff/redeem
+  { code, client: 'studio' }` spends it for a fresh `app` session.
 - `GET /api/v1/me` answers `AccountSummary`; `DELETE /api/v1/me` deletes the user, their
   personal tenant and every session, and writes an `audit_log` row.
 - Every new user gets a personal tenant, an admin membership and a free subscription
