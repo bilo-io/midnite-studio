@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MIDNITE_SERVER_HOST, MIDNITE_SERVER_ORIGIN, resolveServerOrigin } from './server-origin';
+import { MIDNITE_SERVER_HOST, MIDNITE_SERVER_ORIGIN, resolveLauncherServerOrigin, resolveServerOrigin } from './server-origin';
 import { findEgressEntry } from './egress';
 
 describe('resolveServerOrigin', () => {
@@ -23,5 +23,13 @@ describe('resolveServerOrigin', () => {
 
   it('is registered in the egress list for the account owner', () => {
     expect(findEgressEntry(`${MIDNITE_SERVER_ORIGIN}/api/v1/me`, 'account')).toMatchObject({ host: MIDNITE_SERVER_HOST, owner: 'account' });
+  });
+});
+
+describe('resolveLauncherServerOrigin', () => {
+  it('honours only the production host or loopback', () => {
+    expect(resolveLauncherServerOrigin('https://preview.example.test')).toBe(MIDNITE_SERVER_ORIGIN);
+    expect(resolveLauncherServerOrigin('http://127.0.0.1:4100')).toBe('http://127.0.0.1:4100');
+    expect(resolveLauncherServerOrigin(undefined)).toBe(MIDNITE_SERVER_ORIGIN);
   });
 });

@@ -33,6 +33,8 @@ import {
  */
 
 export const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
+/** How long one request to the server may take. */
+export const REQUEST_TIMEOUT_MS = 15_000;
 
 /** Where the session JSON lives. Studio: the vault's `midnite-account` namespace, key `session`. */
 export interface AccountSessionStore {
@@ -93,8 +95,10 @@ const PAGE = (title: string, body: string) =>
 type Callback = { code: string } | { error: string };
 
 /**
- * A loopback server that answers exactly one `GET /callback?code&state` with a
- * matching `state`, then stops listening. Anything else gets a 404 and is ignored.
+ * A loopback server that settles on the first `GET /callback?code&state` whose
+ * `state` matches. A callback with the wrong state is answered 400 and ignored —
+ * it does not end the sign-in, or any page that found the port could cancel it
+ * with one request. Anything else gets a 404.
  */
 async function listenForCallback(expectedState: string): Promise<{ server: Server; port: number; result: Promise<Callback> }> {
   let settle!: (value: Callback) => void;
@@ -117,7 +121,7 @@ async function listenForCallback(expectedState: string): Promise<{ server: Serve
           ? PAGE('Signed in', 'You can close this tab and return to the app.')
           : PAGE('Sign-in failed', 'This sign-in did not match the one the app started. Close this tab and try again from the app.'),
       );
-    settle(ok ? { code } : { error: 'state mismatch' });
+    if (ok) settle({ code });
   });
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
@@ -161,7 +165,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       response = await deps.fetch(`${deps.origin}/api/v1/auth/desktop/token`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code, code_verifier: verifier }),
+        body: JSON.stringify({ code, code_verifier: verifier, client: deps.client }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
       return failure('Could not reach the Midnyte Account server');
@@ -189,11 +194,13 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     }
     const { server, port, result } = listening;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel!: () => void;
     const outcome = new Promise<Callback>((resolve) => {
       timer = setTimeout(() => resolve({ error: 'timed out' }), timeoutMs);
-      cancelPending = () => resolve({ error: 'cancelled by a newer sign-in' });
+      cancel = () => resolve({ error: 'cancelled' });
       void result.then(resolve);
     });
+    cancelPending = cancel;
     try {
       const url = new URL('/desktop/authorize', deps.origin);
       url.searchParams.set('redirect_uri', `http://127.0.0.1:${port}/callback`);
@@ -220,7 +227,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       return { ok: true, value: session.account };
     } finally {
       clearTimeout(timer);
-      cancelPending = null;
+      // Only our own canceller: a newer run may already have replaced it.
+      if (cancelPending === cancel) cancelPending = null;
       server.close();
       server.closeAllConnections?.();
     }
@@ -230,12 +238,14 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     signIn: () => run('login'),
     signUp: () => run('signup'),
     async signOut() {
+      cancelPending?.();
       const session = await readSession();
       if (session) {
         try {
           await deps.fetch(`${deps.origin}/api/v1/auth/desktop/revoke`, {
             method: 'POST',
             headers: { authorization: `Bearer ${session.token}` },
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           });
         } catch {
           // Best effort: the session still ends here, and expires on the server in 30 days at most.

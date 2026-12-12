@@ -95,6 +95,7 @@ const alias = {
   // Phase 156 Theme C: the account service and the one shared file it takes (the launcher bundles both by path too).
   '@midnite/studio-runtime/account/account-service': resolve(root, '../runtime/src/account/account-service.ts'),
   '@midnite/studio-shared/account': resolve(root, '../shared/src/account.ts'),
+  '@midnite/studio-shared/server-origin': resolve(root, '../shared/src/server-origin.ts'),
 };
 
 const common = {

@@ -795,7 +795,8 @@ export default tseslint.config(
   // midnite-apps feed, never through a workspace import. From `shared` it takes
   // single source files by path (`@midnite/studio-shared/studio-link`, and
   // type-only `domain/view` / `media`) — never the barrel, which would bundle
-  // every zod schema in the wire contract into a launcher that needs none.
+  // every zod schema in the wire contract into a launcher that needs none. From
+  // the runtime it takes exactly one self-contained file, the account service.
   {
     files: ['apps/launcher/src/**/*.{ts,tsx}'],
     rules: deny([
@@ -818,6 +819,13 @@ export default tseslint.config(
       {
         regex: '^@midnite/studio-shared$',
         message: 'Import the one shared file you need by path (@midnite/studio-shared/studio-link), not the barrel.',
+      },
+      {
+        // Phase 156 Theme C: the account service is one self-contained file (node builtins + `shared/account`,
+        // pinned by its own test), bundled here by path so both apps sign in the same way. Nothing else.
+        regex: '^@midnite/studio-runtime(?!/account/account-service$)',
+        message:
+          'The launcher shares no runtime with Studio. The one exception is @midnite/studio-runtime/account/account-service.',
       },
       {
         group: ['lucide-react', 'lucide-react/*'],

@@ -3,9 +3,11 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 language: 'typescript'
 
 # Midnite Apps — the launcher. Its own Electron app, off the Studio graph: it
-# imports no workspace package bar ONE file of `shared` (`studio-link.ts`, by
-# source alias), and talks to Studio only through `midnite-studio://` links and
-# the public bilo-io/midnite-apps feed. See eslint.config.mjs's launcher block.
+# imports no workspace package bar single files of `shared` (`studio-link.ts`,
+# `suite-apps.ts`, `account.ts`, `server-origin.ts`, by source alias) and ONE
+# runtime file, the self-contained account service (Phase 156 Theme C), and talks
+# to Studio only through `midnite-studio://` links and the public
+# bilo-io/midnite-apps feed. See eslint.config.mjs's launcher block.
 
 tasks:
   # Vite builds the renderer, esbuild bundles main + preload. `mergeArgs:
@@ -24,6 +26,9 @@ tasks:
       - 'package.json'
       - '/packages/shared/src/studio-link.ts'
       - '/packages/shared/src/suite-apps.ts'
+      - '/packages/shared/src/account.ts'
+      - '/packages/shared/src/server-origin.ts'
+      - '/packages/runtime/src/account/account-service.ts'
     outputs:
       - 'dist'
 
@@ -33,6 +38,9 @@ tasks:
       - '@group(configs)'
       - '/packages/shared/src/studio-link.ts'
       - '/packages/shared/src/suite-apps.ts'
+      - '/packages/shared/src/account.ts'
+      - '/packages/shared/src/server-origin.ts'
+      - '/packages/runtime/src/account/account-service.ts'
       - '/packages/shared/src/domain/view.ts'
       - '/packages/shared/src/media.ts'
 
@@ -43,6 +51,9 @@ tasks:
       - 'package.json'
       - '/packages/shared/src/studio-link.ts'
       - '/packages/shared/src/suite-apps.ts'
+      - '/packages/shared/src/account.ts'
+      - '/packages/shared/src/server-origin.ts'
+      - '/packages/runtime/src/account/account-service.ts'
 
   # Build, then run the built launcher in Electron.
   start:

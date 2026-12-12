@@ -109,14 +109,50 @@ describe('account service', () => {
     expect(server.authorizeUrl()!.searchParams.get('client')).toBe('launcher');
   });
 
-  it('refuses a callback whose state does not match, and exchanges nothing', async () => {
+  it('refuses a callback whose state does not match, exchanges nothing, and keeps waiting for the real one', async () => {
     const server = fakeServer({ tamperState: true });
     const store = memoryStore();
-    const service = createAccountService({ client: 'studio', origin: ORIGIN, store, now: at, ...server });
-    expect(await service.signIn()).toEqual({ ok: false, kind: 'error', message: 'state mismatch' });
-    expect((await server.page()!).status).toBe(400);
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, store, timeoutMs: 2_000, now: at, ...server });
+    const pending = service.signIn();
+    await vi.waitFor(() => expect(server.page()).not.toBeNull());
+    const wrong = await server.page()!;
+    expect(wrong.status).toBe(400);
+    expect(wrong.body).toContain('did not match');
+    expect(server.exchanges).toEqual([]);
+
+    // The forged hit did not end the flow: the browser's real redirect still lands.
+    const url = server.authorizeUrl()!;
+    const real = await visit(`${url.searchParams.get('redirect_uri')}?code=one-time-code&state=${url.searchParams.get('state')}`);
+    expect(real.status).toBe(200);
+    expect(await pending).toEqual({ ok: true, value: ACCOUNT });
+  });
+
+  it('a wrong state alone ends in a timeout, with nothing stored', async () => {
+    const server = fakeServer({ tamperState: true });
+    const store = memoryStore();
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, store, timeoutMs: 100, now: at, ...server });
+    expect(await service.signIn()).toEqual({ ok: false, kind: 'error', message: 'timed out' });
     expect(server.exchanges).toEqual([]);
     expect(store.value).toBeNull();
+  });
+
+  it('sends its client with the code exchange', async () => {
+    const server = fakeServer();
+    const service = createAccountService({ client: 'launcher', origin: ORIGIN, store: memoryStore(), now: at, ...server });
+    await service.signIn();
+    expect(server.exchanges[0]).toMatchObject({ client: 'launcher' });
+  });
+
+  it('a newer sign-in cancels the one in flight', async () => {
+    const server = fakeServer({ neverCallBack: true });
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, store: memoryStore(), timeoutMs: 2_000, now: at, ...server });
+    const first = service.signIn();
+    await vi.waitFor(() => expect(server.openExternal).toHaveBeenCalledTimes(1));
+    const second = service.signIn();
+    expect(await first).toEqual({ ok: false, kind: 'error', message: 'cancelled' });
+    await vi.waitFor(() => expect(server.openExternal).toHaveBeenCalledTimes(2));
+    await service.signOut();
+    expect(await second).toEqual({ ok: false, kind: 'error', message: 'cancelled' });
   });
 
   it('times out when the browser never comes back, and stops listening', async () => {
@@ -133,10 +169,10 @@ describe('account service', () => {
     const onChanged = vi.fn();
     const service = createAccountService({ client: 'studio', origin: ORIGIN, store, onChanged, now: at, ...server });
     expect(await service.signOut()).toEqual({ ok: true });
-    expect(server.fetch).toHaveBeenCalledWith(`${ORIGIN}/api/v1/auth/desktop/revoke`, {
-      method: 'POST',
-      headers: { authorization: 'Bearer session-token' },
-    });
+    expect(server.fetch).toHaveBeenCalledWith(
+      `${ORIGIN}/api/v1/auth/desktop/revoke`,
+      expect.objectContaining({ method: 'POST', headers: { authorization: 'Bearer session-token' } }),
+    );
     expect(store.value).toBeNull();
     expect(onChanged).toHaveBeenCalledWith(null);
     expect(await service.current()).toBeNull();
