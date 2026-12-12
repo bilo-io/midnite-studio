@@ -15,6 +15,7 @@ import { identityForApp, productionBundleDeps } from './bundles/production';
 import { updateInstalledBundles } from './bundles/updates';
 import { fetchCatalog } from './feed';
 import { applyDevIdentity, pinDataDir } from './identity';
+import { registerAccountIpc } from './account';
 import { registerIpc, takePendingApp, type SelfIpc } from './ipc';
 import { handleMidniteLink, linkFromArgv } from './router';
 import { automaticAllowed, launcherPrivacyView, privacyFile, readLauncherSettings, writeLauncherSettings } from './privacy';
@@ -232,6 +233,7 @@ if (!app.requestSingleInstanceLock()) {
         return launcherPrivacyView(await readLauncherSettings(privacyFile(app.getPath('userData'))));
       },
     });
+    registerAccountIpc(() => mainWindow);
     createWindow();
     ready = true;
     const first = pendingLink ?? linkFromArgv(process.argv);

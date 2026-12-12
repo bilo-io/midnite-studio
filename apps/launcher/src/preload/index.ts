@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
+import { ACCOUNT_CHANNELS } from '@midnite/studio-shared/account';
+
 import type { AppId } from '../common/catalog';
 import { LAUNCHER_CHANNELS, type AppInstallProgress, type InstallProgress, type LauncherBridge } from '../common/bridge';
 
@@ -7,6 +9,17 @@ import { LAUNCHER_CHANNELS, type AppInstallProgress, type InstallProgress, type 
 const versionArg = process.argv.find((arg) => arg.startsWith('--launcher-version='));
 
 const bridge: LauncherBridge = {
+  account: {
+    get: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.get),
+    signIn: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signIn),
+    signUp: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signUp),
+    signOut: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signOut),
+    onChanged: (listener) => {
+      const handler = (_event: unknown, account: Parameters<typeof listener>[0]) => listener(account);
+      ipcRenderer.on(ACCOUNT_CHANNELS.changed, handler);
+      return () => ipcRenderer.removeListener(ACCOUNT_CHANNELS.changed, handler);
+    },
+  },
   launcherVersion: versionArg?.slice('--launcher-version='.length) ?? '0.0.0',
   platform: { os: process.platform, arch: process.arch },
   studio: {
