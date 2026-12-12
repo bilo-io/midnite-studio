@@ -1,5 +1,5 @@
 {
-  "id": "1fb09092-12f7-4ca8-ba97-8f743f321c31",
+  "id": "8ce1c8c5-7195-421c-b0fa-af4f2ea9ad2b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -16,7 +16,7 @@
         },
         "tokens": {
           "name": "tokens",
-          "type": "real",
+          "type": "double precision",
           "primaryKey": false,
           "notNull": true
         },

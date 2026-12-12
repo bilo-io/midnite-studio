@@ -97,7 +97,8 @@ export interface SqlExecutor {
  * is available, so a denied request writes nothing and returns no row. The
  * conflict path locks the row, which is what keeps two instances from both
  * spending the last token. `now` comes from the app's clock (not `now()`),
- * matching the memory store and the tests.
+ * matching the memory store and the tests; `refilled_at` never moves backwards,
+ * so an instance with a lagging clock cannot hand out refill twice.
  */
 export function takeTokenQuery(key: string, policy: RateLimitPolicy, now: Date): SQL {
   const at = now.toISOString();
@@ -105,7 +106,7 @@ export function takeTokenQuery(key: string, policy: RateLimitPolicy, now: Date):
   const refilled = sql`least(${policy.capacity}::float8, "rate_limits"."tokens" + greatest(0, extract(epoch from (${at}::timestamptz - "rate_limits"."refilled_at")))::float8 * ${perSecond}::float8)`;
   return sql`insert into "rate_limits" ("key", "tokens", "refilled_at")
 values (${key}, ${policy.capacity - 1}, ${at}::timestamptz)
-on conflict ("key") do update set "tokens" = ${refilled} - 1, "refilled_at" = ${at}::timestamptz
+on conflict ("key") do update set "tokens" = ${refilled} - 1, "refilled_at" = greatest("rate_limits"."refilled_at", ${at}::timestamptz)
 where ${refilled} >= 1
 returning "tokens"`;
 }

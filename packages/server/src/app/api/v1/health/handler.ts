@@ -1,3 +1,4 @@
+import { logError, type Logger } from '../../../../lib/log';
 import { route } from '../../../../lib/respond';
 
 export type HealthBody =
@@ -10,6 +11,9 @@ export interface HealthDeps {
   version: () => string;
   /** How long the ping may take before the database counts as down. */
   timeoutMs?: number;
+  /** Where the reason for `db: 'down'` goes (default: the server log), so a missing
+   * `DATABASE_URL` and a Neon outage are told apart in the logs, not the response. */
+  log?: Logger;
 }
 
 export const HEALTH_DB_TIMEOUT_MS = 2_000;
@@ -23,9 +27,11 @@ export const HEALTH_DB_TIMEOUT_MS = 2_000;
  *
  * Never throws: a slow or failing database is `503 db: 'down'`.
  */
-export function makeHealthHandler({ ping, version, timeoutMs = HEALTH_DB_TIMEOUT_MS }: HealthDeps) {
+export function makeHealthHandler({ ping, version, timeoutMs = HEALTH_DB_TIMEOUT_MS, log = logError }: HealthDeps) {
   return route(async () => {
-    const up = await withTimeout(ping, timeoutMs);
+    const outcome = await withTimeout(ping, timeoutMs);
+    const up = outcome === 'up';
+    if (!up) log('health: database down', { reason: outcome });
     const headers = { 'cache-control': 'no-store' };
     if (up) return Response.json({ ok: true, db: 'up', version: version() } satisfies HealthBody, { headers });
     return Response.json(
@@ -35,19 +41,22 @@ export function makeHealthHandler({ ping, version, timeoutMs = HEALTH_DB_TIMEOUT
   });
 }
 
-/** True when `run` resolves within `ms`; false when it rejects, throws or is late. */
-async function withTimeout(run: () => Promise<unknown>, ms: number): Promise<boolean> {
+/**
+ * `'up'` when `run` resolves within `ms`; `'timeout'` when it is late; otherwise the
+ * error's name and message (an `EnvError` names keys only, never values).
+ */
+async function withTimeout(run: () => Promise<unknown>, ms: number): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), ms);
+  const late = new Promise<string>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), ms);
   });
   try {
     return await Promise.race([
       Promise.resolve()
         .then(run)
         .then(
-          () => true,
-          () => false,
+          () => 'up',
+          (error: unknown) => (error instanceof Error ? `${error.name}: ${error.message}` : 'error'),
         ),
       late,
     ]);

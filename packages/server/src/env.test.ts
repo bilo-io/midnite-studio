@@ -39,6 +39,11 @@ describe('parseEnvGroup', () => {
     expect(() => parseEnvGroup('auth', { ...fullAuth, BETTER_AUTH_URL: 'not a url hunter2' })).not.toThrow(/hunter2/);
   });
 
+  it('accepts only an http(s) BETTER_AUTH_URL', () => {
+    expect(() => parseEnvGroup('auth', { ...fullAuth, BETTER_AUTH_URL: 'javascript:alert(1)' })).toThrow(/BETTER_AUTH_URL/);
+    expect(parseEnvGroup('auth', { ...fullAuth, BETTER_AUTH_URL: 'http://localhost:4100' }).BETTER_AUTH_URL).toBe('http://localhost:4100');
+  });
+
   it('splits MIDNITE_ADMIN_EMAILS into a lower-cased list, empty when absent', () => {
     expect(parseEnvGroup('auth', fullAuth).MIDNITE_ADMIN_EMAILS).toEqual([]);
     expect(parseEnvGroup('auth', { ...fullAuth, MIDNITE_ADMIN_EMAILS: ' A@x.io, ,b@y.io ' }).MIDNITE_ADMIN_EMAILS).toEqual([

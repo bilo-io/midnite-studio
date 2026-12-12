@@ -63,11 +63,24 @@ export function route<C = unknown>(
       log('route handler threw', {
         method: request.method,
         path: safePath(request.url),
-        error: error instanceof Error ? (error.stack ?? error.message) : String(error),
+        ...describeError(error),
       });
       return fail('error', 'Internal error');
     }
   };
+}
+
+/**
+ * The error's type and stack frames, without its message: a driver error's message
+ * can quote the offending row (a constraint violation names the key's value).
+ */
+function describeError(error: unknown): { error: string; frames?: string } {
+  if (!(error instanceof Error)) return { error: typeof error };
+  const frames = error.stack
+    ?.split('\n')
+    .filter((line) => line.trimStart().startsWith('at '))
+    .join('\n');
+  return { error: error.name, ...(frames ? { frames } : {}) };
 }
 
 /** The path alone — a query string can carry a token. */

@@ -48,6 +48,8 @@ describe('route', () => {
     const [, detail] = log.mock.calls[0]!;
     expect(detail).toMatchObject({ method: 'GET', path: '/api/v1/thing' });
     expect(JSON.stringify(detail)).not.toContain('token=secret');
+    expect(detail).toMatchObject({ error: 'Error' });
+    expect(JSON.stringify(detail)).not.toContain('postgres://');
   });
 
   it('catches a non-Error throw too', async () => {

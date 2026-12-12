@@ -32,7 +32,7 @@ export const ENV_GROUPS = {
   }),
   auth: z.object({
     BETTER_AUTH_SECRET: required,
-    BETTER_AUTH_URL: z.url(),
+    BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
     GITHUB_CLIENT_ID: required,
     GITHUB_CLIENT_SECRET: required,
     GOOGLE_CLIENT_ID: required,

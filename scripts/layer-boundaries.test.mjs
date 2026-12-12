@@ -265,6 +265,7 @@ const REJECTED = [
   ['the server reaches into another package by path', SERVER, '../../../../../../runtime/src/index', SERVER_OFF_GRAPH],
   ['the server reaches into a feature by path', SERVER, '../../../../../../features/forge/main/index', SERVER_OFF_GRAPH],
   ['the server imports electron', SERVER, 'electron', 'no Electron'],
+  ['the server imports lucide-react', SERVER, 'lucide-react', 'react-icons is the only icon family'],
   ['the app imports the server', APP, '@midnite/server', SERVER_OFF_GRAPH],
   ['a feature imports a server subpath', FEATURE_MAIN, '@midnite/server/lib/respond', SERVER_OFF_GRAPH],
   ['the website imports the server by path', 'packages/website/src/main.tsx', '../../server/src/lib/respond', SERVER_OFF_GRAPH],
@@ -330,6 +331,10 @@ const ALLOWED = [
   ['the server imports a shared subpath', SERVER, '@midnite/studio-shared/install-command'],
   ['the server imports its own files', SERVER, '../../../../lib/respond'],
   ['the server imports drizzle', SERVER, 'drizzle-orm'],
+  ['the server imports a next subpath', SERVER, 'next/server'],
+  ["the server imports its own apps/ route by path", SERVER, '../apps/handler'],
+  ["the server imports its own folder named like a layer", SERVER, './main/handler'],
+  ['the server imports through its @/ alias', SERVER, '@/app/api/v1/apps/handler'],
 ];
 
 describe('eslint layer boundaries (Phase 113 Theme C)', () => {

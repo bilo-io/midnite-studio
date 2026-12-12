@@ -56,6 +56,8 @@ dashboard state; nothing here deploys on its own.
    - `GITHUB_PACKAGES_TOKEN` — a `read:packages` token for the `@bilo-io` registry. pnpm 10
      ignores env-expanded auth in the repo's `.npmrc`, so `installCommand` writes it to the build
      machine's `~/.npmrc` first, exactly as CI does.
+   - `ENABLE_EXPERIMENTAL_COREPACK=1` — so Vercel uses the root `packageManager` pnpm
+     (10.34.9) rather than guessing one from the lockfile.
    - Every key in [`.env.example`](.env.example). `DATABASE_URL` comes from the Neon integration
      (next step) — do not set it by hand. Groups not yet used (auth, stripe, admin) can wait until
      their theme lands.
@@ -66,8 +68,9 @@ dashboard state; nothing here deploys on its own.
    to a preview branch when a PR adds one.
 7. Check: a preview deploy's `/api/v1/health` returns `{ "ok": true, "db": "up", "version": "…" }`.
 
-`ignoreCommand` skips a build when nothing under `packages/server`, `packages/shared` or the
-lockfile changed.
+`ignoreCommand` skips a build when nothing it depends on changed since the last deployed commit
+(`VERCEL_GIT_PREVIOUS_SHA`): `packages/server`, `packages/shared`, the lockfile, the root
+`package.json`, `tsconfig.base.json` and `.npmrc`.
 
 The custom domain (proposed `account.<site domain>`) is an open decision on the phase issue;
 settle it before Theme C registers the OAuth apps.

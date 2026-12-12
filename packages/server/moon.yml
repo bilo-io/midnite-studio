@@ -20,6 +20,8 @@ tasks:
     command: 'pnpm exec next build'
     options:
       mergeArgs: 'replace'
+      # …and `mergeOutputs`, or the inherited `dist` (which next never writes) stays an output.
+      mergeOutputs: 'replace'
     deps:
       - 'root:install'
     inputs:

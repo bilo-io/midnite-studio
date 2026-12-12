@@ -747,14 +747,21 @@ export default tseslint.config(
         message: SERVER_OFF_GRAPH,
       },
       {
-        // A relative path into another package always crosses its `src/` (or a feature's
-        // `main/`/`renderer/`); the server's own imports stay inside its `src/` and never name it.
-        group: ['**/packages/**', '**/apps/**', '**/src/**', '**/main/**', '**/renderer/**'],
+        // A relative path that climbs out into a sibling package. Matched by the sibling's name,
+        // not by any segment, so the server's own folders (`src/app`, a future `apps/` route)
+        // stay importable. `app` is left out because the server has its own `src/app`; the
+        // studio app is still caught by name above (`@midnite/*`).
+        regex:
+          '^(\\.\\./)+((features|modules)/[^/]+|shared|runtime|frame|desktop|git-engine|db-engine|knowledge|website|tasks-core|forge-github-core|launcher|mobile)(/|$)',
         message: SERVER_OFF_GRAPH,
       },
       {
         group: ['electron', 'electron/*', 'node-pty'],
         message: 'packages/server runs on Vercel. It has no Electron and no pty.',
+      },
+      {
+        group: ['lucide-react', 'lucide-react/*', 'react-icons'],
+        message: 'react-icons is the only icon family, imported per set (react-icons/lu), never the root barrel.',
       },
     ]),
   },

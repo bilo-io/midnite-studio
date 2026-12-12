@@ -1,4 +1,4 @@
-import { pgTable, real, text, timestamp } from 'drizzle-orm/pg-core';
+import { doublePrecision, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 // The server's Drizzle schema. Theme A creates only `rate_limits`; Theme B
 // appends the account tables (users, tenants, memberships, plans, …) to this
@@ -12,6 +12,7 @@ import { pgTable, real, text, timestamp } from 'drizzle-orm/pg-core';
  */
 export const rateLimits = pgTable('rate_limits', {
   key: text('key').primaryKey(),
-  tokens: real('tokens').notNull(),
+  // float8, matching the arithmetic in the upsert and the memory store's JS numbers.
+  tokens: doublePrecision('tokens').notNull(),
   refilledAt: timestamp('refilled_at', { withTimezone: true, mode: 'date' }).notNull(),
 });

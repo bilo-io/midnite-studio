@@ -1,6 +1,6 @@
 // The server's one logging seam. Vercel captures stdout/stderr per invocation,
-// so a structured line on stderr is the whole story; nothing here ever logs a
-// request body, a header or a secret.
+// so a structured line on stderr is the whole story. Callers pass what is safe
+// to keep: never a request body, a header, or an error message that may quote data.
 
 export type Logger = (message: string, detail?: Record<string, unknown>) => void;
 
