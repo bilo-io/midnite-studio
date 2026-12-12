@@ -178,6 +178,12 @@ export const subscriptions = pgTable(
     cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
     seats: integer('seats').notNull().default(1),
     stripeSubscriptionId: text('stripe_subscription_id').unique(),
+    /**
+     * The `created` time of the Stripe event this row was last written from
+     * (Theme E). The webhook applies an event only when it is not older than
+     * this, so a late-delivered `customer.subscription.updated` cannot undo a newer one.
+     */
+    stripeSyncedAt: timestamp('stripe_synced_at', { withTimezone: true, mode: 'date' }),
     source: text('source', { enum: SUBSCRIPTION_SOURCES }).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -240,6 +246,17 @@ export const invoices = pgTable(
     check('invoices_status_check', sql`${t.status} in (${inList(ACCOUNT_INVOICE_STATUSES)})`),
   ],
 );
+
+/**
+ * Every Stripe webhook event the server has taken on (Theme E). The id is
+ * Stripe's `evt_…`; an event already here is answered 200 without being
+ * applied again, which is what makes Stripe's at-least-once delivery safe.
+ */
+export const stripeEvents = pgTable('stripe_events', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(),
+  processedAt: timestamp('processed_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+});
 
 /**
  * Append-only: nothing in `src/` updates or deletes a row (`schema.test.ts`
