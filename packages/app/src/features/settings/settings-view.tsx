@@ -17,6 +17,7 @@ import { ForgejoSettingsView } from '@midnite/studio-feature-forge-host/renderer
 import { VanguardSettingsPage } from '@midnite/studio-feature-vanguard/renderer';
 
 
+import { AccountPage } from './settings-pages/account/account-page';
 import { AccountsPage } from './settings-pages/accounts-page';
 import { ActivityPage } from './settings-pages/activity-page';
 import { AgentPage } from './settings-pages/agent-page';
@@ -92,6 +93,8 @@ const PAGE_CONTENT: Record<SettingsPageId, () => React.ReactNode> = {
   browser: () => <BrowserPage />,
   'web-apps': () => <WebAppsPage />,
   accounts: () => <AccountsPage />,
+  // Phase 156 Theme D: the Midnyte Account (sign-in, plan, team) — not to be confused with forge Accounts above.
+  account: () => <AccountPage />,
   vanguard: () => <VanguardSettingsPage />,
   // Phase 119: the local forge's start mode, shared with Midnite Git's own Settings.
   midniteGit: () => <ForgejoSettingsView />,
