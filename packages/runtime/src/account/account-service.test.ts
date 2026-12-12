@@ -54,7 +54,9 @@ function fakeServer(options: { tamperState?: boolean; neverCallBack?: boolean } 
     if (options.neverCallBack) return;
     const redirect = authorizeUrl.searchParams.get('redirect_uri')!;
     const state = authorizeUrl.searchParams.get('state')!;
-    page = visit(`${redirect}?code=one-time-code&state=${options.tamperState ? 'x' + state.slice(1) : state}`);
+    // Flip the first character: a fixed `'x' + rest` matched the real state whenever it began with `x` (1 in 64).
+    const tampered = (state.startsWith('x') ? 'y' : 'x') + state.slice(1);
+    page = visit(`${redirect}?code=one-time-code&state=${options.tamperState ? tampered : state}`);
   });
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === `${ORIGIN}/api/v1/auth/desktop/token`) {
