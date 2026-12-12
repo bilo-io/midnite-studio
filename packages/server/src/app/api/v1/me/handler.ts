@@ -9,8 +9,8 @@ export interface MeDeps {
   /** The user's personal tenant ids (what billing cancels and the delete removes). */
   personalTenantIds: (userId: string) => Promise<string[]>;
   /**
-   * Cancels any Stripe subscription on those tenants before they are deleted.
-   * Theme E supplies it; until then there is nothing at Stripe to cancel.
+   * Cancels any Stripe subscription on those tenants (and deletes their Stripe
+   * customers) before they are deleted: `billing/cancel.ts`.
    */
   cancelBilling?: (tenantIds: readonly string[]) => Promise<void>;
   /** Teams where the user is the only admin; a non-empty answer refuses the delete. */

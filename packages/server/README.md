@@ -20,6 +20,7 @@ directions; `scripts/layer-boundaries.test.mjs` proves it.
 | `drizzle/` | Generated SQL migrations. Commit them with the schema change that produced them. |
 | `src/lib/respond.ts` | The `/api/v1` envelope: `ok(data)`, `fail(kind, message, status?)`, and `route(handler)`, which turns a throw into `500 { ok: false, kind: 'error' }` with no stack. |
 | `src/lib/rate-limit.ts` | Per-IP, per-route token bucket (auth 10/min, else 120/min) over a memory or Postgres store. |
+| `src/lib/stripe.ts`, `src/billing/` | Stripe (Theme E), pinned to `STRIPE_API_VERSION`: Checkout, Customer Portal, the signed idempotent webhook, `GET /api/v1/me/entitlements` and invoices. Handlers take a `BillingStore` and a `StripePort`, so tests need no key. |
 | `src/app/api/v1/health/` | `GET /api/v1/health` → `{ ok: true, db: 'up', version }`, or `503` with `db: 'down'`. |
 
 Route handlers are **factories with injected dependencies** (`makeHealthHandler({ ping, version })`);
@@ -73,6 +74,19 @@ signed out.
 
 OAuth callback URLs to register: `<BETTER_AUTH_URL>/api/auth/callback/github` and
 `<BETTER_AUTH_URL>/api/auth/callback/google`.
+
+### Stripe
+
+Every Stripe key is in the `stripe` env group, read on the first billing call; nothing else needs it,
+and account deletion only calls Stripe for a tenant that has a Stripe customer.
+
+- Create the **Pro** and **Team** monthly prices (Team per seat) and set `STRIPE_PRICE_PRO_MONTHLY` /
+  `STRIPE_PRICE_TEAM_MONTHLY`. The first checkout writes them into `plans` (`seedPlanPrices`).
+- Add a webhook endpoint at `<origin>/api/stripe/webhook` for `checkout.session.completed`,
+  `customer.subscription.created|updated|deleted`, `invoice.created|finalized|paid|payment_failed|voided`,
+  `payment_method.attached|detached` and `customer.updated`; its signing secret is `STRIPE_WEBHOOK_SECRET`.
+  Locally: `stripe listen --forward-to localhost:4100/api/stripe/webhook`.
+- Enable the Customer Portal (plan changes, cancellation, payment methods) in the dashboard.
 
 ## Vercel — one-time setup
 
