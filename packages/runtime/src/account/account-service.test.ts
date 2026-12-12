@@ -206,6 +206,48 @@ describe('account service', () => {
     expect(await other.authHeader()).toBeNull();
   });
 
+  it('mints a handoff code with the bearer, and refuses when signed out (Phase 156 D)', async () => {
+    const session = JSON.stringify({ token: 'launcher-token', expiresAt: EXPIRES, account: ACCOUNT });
+    const fetch = vi.fn(async () => Response.json({ ok: true, data: { code: 'c'.repeat(43) } }));
+    const deps = { client: 'launcher' as const, origin: ORIGIN, openExternal: vi.fn(), fetch, now: at };
+    const signedIn = createAccountService({ ...deps, store: memoryStore(session) });
+    expect(await signedIn.createHandoff()).toEqual({ ok: true, value: 'c'.repeat(43) });
+    expect(fetch).toHaveBeenCalledWith(
+      `${ORIGIN}/api/v1/auth/desktop/handoff`,
+      expect.objectContaining({ method: 'POST', headers: { authorization: 'Bearer launcher-token' } }),
+    );
+    const signedOut = createAccountService({ ...deps, store: memoryStore() });
+    expect(await signedOut.createHandoff()).toMatchObject({ ok: false, message: 'Not signed in' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('redeems a handoff code into its own session, only while signed out', async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+      Response.json({ ok: true, data: { token: 'studio-token', expiresAt: EXPIRES, account: ACCOUNT } }),
+    );
+    const store = memoryStore();
+    const onChanged = vi.fn();
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, openExternal: vi.fn(), fetch, store, onChanged, now: at });
+    expect(await service.redeemHandoff('h'.repeat(43))).toEqual({ ok: true, value: ACCOUNT });
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({
+      code: 'h'.repeat(43),
+      client: 'studio',
+    });
+    expect(JSON.parse(store.value!)).toMatchObject({ token: 'studio-token' });
+    expect(onChanged).toHaveBeenCalledWith(ACCOUNT);
+    // Already signed in: no request, no swap.
+    expect(await service.redeemHandoff('i'.repeat(43))).toMatchObject({ ok: false, message: 'Already signed in' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a refused handoff code without storing anything', async () => {
+    const fetch = vi.fn(async () => Response.json({ ok: false, kind: 'invalid', message: 'Invalid or expired code' }, { status: 400 }));
+    const store = memoryStore();
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, openExternal: vi.fn(), fetch, store, now: at });
+    expect(await service.redeemHandoff('h'.repeat(43))).toEqual({ ok: false, kind: 'error', message: 'Invalid or expired code' });
+    expect(store.value).toBeNull();
+  });
+
   it('imports nothing from the runtime, so the launcher can bundle it by path', () => {
     const source = readFileSync(join(__dirname, 'account-service.ts'), 'utf8');
     const imports = [...source.matchAll(/^import[^'"]*['"]([^'"]+)['"]/gm)].map((m) => m[1]);

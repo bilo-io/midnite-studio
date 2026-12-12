@@ -32,6 +32,8 @@ import { handle } from './handle';
 const invalid = (message: string): AccountOpFailure => ({ ok: false, kind: 'error', message });
 
 let service: AccountService | null = null;
+/** A handoff code that arrived before the service existed (a cold start from the launcher's link). */
+let pendingHandoff: { code: string; log: (line: string) => void } | null = null;
 
 const accountListeners = new Set<(account: AccountSummary | null) => void>();
 
@@ -63,6 +65,11 @@ export function registerAccountHandlers(vault: VaultClient): void {
     },
   });
   service = created;
+  if (pendingHandoff) {
+    const { code, log } = pendingHandoff;
+    pendingHandoff = null;
+    void redeem(created, code, log);
+  }
 
   handle(
     ACCOUNT_CHANNELS.get,
@@ -73,4 +80,24 @@ export function registerAccountHandlers(vault: VaultClient): void {
   handle(ACCOUNT_CHANNELS.signIn, AccountRequestSchema, () => created.signIn(), invalid);
   handle(ACCOUNT_CHANNELS.signUp, AccountRequestSchema, () => created.signUp(), invalid);
   handle(ACCOUNT_CHANNELS.signOut, AccountRequestSchema, () => created.signOut(), invalid);
+}
+
+async function redeem(target: AccountService, code: string, log: (line: string) => void): Promise<void> {
+  const result = await target.redeemHandoff(code);
+  // Silent by design (Theme D): a failed or expired code costs the user nothing — they can still sign in.
+  if (!result.ok) log(`[account] launcher handoff ignored: ${result.message}`);
+}
+
+/**
+ * `midnite-studio://account?handoff=<code>` (Phase 156 Theme D): the launcher signing Studio in. Redeemed
+ * here in main — the renderer never sees the code — and only while Studio holds no session. A malformed
+ * code (`null`) is dropped; one that arrives before the account service exists waits for it.
+ */
+export function handleAccountHandoff(code: string | null, log: (line: string) => void): void {
+  if (code === null) {
+    log('[account] launcher handoff ignored: malformed code');
+    return;
+  }
+  if (service) void redeem(service, code, log);
+  else pendingHandoff = { code, log };
 }

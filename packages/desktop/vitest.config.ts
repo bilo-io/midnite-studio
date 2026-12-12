@@ -13,6 +13,10 @@ export default defineConfig({
       '@midnite/studio-module-startup/main': at('../modules/startup/main/index.ts'),
       '@midnite/studio-shared/ipc/channels': at('../shared/src/ipc/channels.ts'),
       '@midnite/studio-runtime/app-main/bridge-slice': at('../runtime/src/app-main/bridge-slice.ts'),
+      // Midnyte Account (Phase 156): main imports these by subpath, as the bundle aliases them.
+      '@midnite/studio-shared/account': at('../shared/src/account.ts'),
+      '@midnite/studio-shared/server-origin': at('../shared/src/server-origin.ts'),
+      '@midnite/studio-runtime/account/account-service': at('../runtime/src/account/account-service.ts'),
     },
   },
   test: {

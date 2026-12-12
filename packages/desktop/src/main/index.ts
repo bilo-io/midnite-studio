@@ -101,7 +101,7 @@ import { createSttCredentials } from '@midnite/studio-feature-companion/main/stt
 import { configureUiBridge } from '@midnite/studio-feature-companion/main/ui-bridge';
 import { registerCompanionHandlers } from './ipc/companion-handlers';
 import { registerPermissionsHandlers } from './ipc/permissions-handlers';
-import { registerAccountHandlers } from './ipc/account-handlers';
+import { handleAccountHandoff, registerAccountHandlers } from './ipc/account-handlers';
 import { registerTenantsHandlers } from './ipc/tenants-handlers';
 import { registerEntitlementsHandlers } from './ipc/entitlements-handlers';
 import { configurePrivacy, registerPrivacyHandlers } from './ipc/privacy-handlers';
@@ -413,6 +413,11 @@ export const startStudioMain: StartStudioMain = () => {
   async function handleDeepLinkUrl(rawUrl: string, origin?: string): Promise<void> {
     const parsed = parseDeepLink(rawUrl);
     if (!parsed) return;
+    // The launcher's account handoff is main's alone: it needs no window and never reaches the renderer.
+    if (parsed.kind === 'account') {
+      if (origin === undefined) handleAccountHandoff(parsed.handoff, defaultLogger);
+      return;
+    }
     if (origin !== undefined && isActingPageLinkKind(parsed.kind) && !pageLinkLimiter.allow(origin)) {
       defaultLogger(`[deep-link] dropped a ${parsed.kind} link from ${origin || 'a page'}: one per 10 s per site`);
       return;

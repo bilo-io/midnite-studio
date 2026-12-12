@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 import {
   AccountSessionSchema,
+  DesktopHandoffResponseSchema,
   DesktopTokenResponseSchema,
   type AccountOpFailure,
   type AccountSession,
@@ -68,6 +69,16 @@ export interface AccountService {
   current(): Promise<AccountSummary | null>;
   /** `{ Authorization: 'Bearer …' }` for a call to the server, or null when signed out. */
   authHeader(): Promise<{ Authorization: string } | null>;
+  /**
+   * Phase 156 Theme D, launcher side: a one-time code (60 s) that signs Studio in as this account
+   * (`POST /api/v1/auth/desktop/handoff`). Fails when signed out.
+   */
+  createHandoff(): Promise<{ ok: true; value: string } | AccountOpFailure>;
+  /**
+   * Studio side: redeems a launcher's code for this app's own session. Refused without a request when
+   * a session is already held, so a stray link can never swap the signed-in account.
+   */
+  redeemHandoff(code: string): Promise<AccountSignInResponse>;
 }
 
 const failure = (message: string): AccountOpFailure => ({ ok: false, kind: 'error', message });
@@ -159,28 +170,43 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     return parsed;
   }
 
-  async function exchange(code: string, verifier: string): Promise<AccountSession | AccountOpFailure> {
+  /** POSTs `body` to `path` and reads a `{ token, expiresAt, account }` session out of the answer. */
+  async function postForSession(path: string, body: unknown): Promise<AccountSession | AccountOpFailure> {
     let response: Response;
     try {
-      response = await deps.fetch(`${deps.origin}/api/v1/auth/desktop/token`, {
+      response = await deps.fetch(`${deps.origin}${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code, code_verifier: verifier, client: deps.client }),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
       return failure('Could not reach the Midnyte Account server');
     }
-    let body: unknown;
+    let json: unknown;
     try {
-      body = await response.json();
+      json = await response.json();
     } catch {
       return failure(`The server answered ${response.status}`);
     }
-    const parsed = DesktopTokenResponseSchema.safeParse(body);
+    const parsed = DesktopTokenResponseSchema.safeParse(json);
     if (!parsed.success) return failure('The server sent an unexpected answer');
     if (!parsed.data.ok) return failure(parsed.data.message);
     return parsed.data.data;
+  }
+
+  const exchange = (code: string, verifier: string) =>
+    postForSession('/api/v1/auth/desktop/token', { code, code_verifier: verifier, client: deps.client });
+
+  /** Stores a new session and announces it. */
+  async function keep(session: AccountSession): Promise<AccountSignInResponse> {
+    try {
+      await deps.store.write(JSON.stringify(session));
+    } catch {
+      return failure('Could not save the session');
+    }
+    deps.onChanged?.(session.account);
+    return { ok: true, value: session.account };
   }
 
   async function run(screen: 'login' | 'signup'): Promise<AccountSignInResponse> {
@@ -218,13 +244,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       if ('error' in callback) return failure(callback.error);
       const session = await exchange(callback.code, verifier);
       if ('ok' in session) return session;
-      try {
-        await deps.store.write(JSON.stringify(session));
-      } catch {
-        return failure('Could not save the session');
-      }
-      deps.onChanged?.(session.account);
-      return { ok: true, value: session.account };
+      return keep(session);
     } finally {
       clearTimeout(timer);
       // Only our own canceller: a newer run may already have replaced it.
@@ -265,6 +285,36 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     async authHeader() {
       const session = await readSession();
       return session ? { Authorization: `Bearer ${session.token}` } : null;
+    },
+    async createHandoff() {
+      const session = await readSession();
+      if (!session) return failure('Not signed in');
+      let response: Response;
+      try {
+        response = await deps.fetch(`${deps.origin}/api/v1/auth/desktop/handoff`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${session.token}` },
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+      } catch {
+        return failure('Could not reach the Midnyte Account server');
+      }
+      let json: unknown;
+      try {
+        json = await response.json();
+      } catch {
+        return failure(`The server answered ${response.status}`);
+      }
+      const parsed = DesktopHandoffResponseSchema.safeParse(json);
+      if (!parsed.success) return failure('The server sent an unexpected answer');
+      if (!parsed.data.ok) return failure(parsed.data.message);
+      return { ok: true, value: parsed.data.data.code };
+    },
+    async redeemHandoff(code) {
+      if (await readSession()) return failure('Already signed in');
+      const session = await postForSession('/api/v1/auth/desktop/handoff/redeem', { code, client: deps.client });
+      if ('ok' in session) return session;
+      return keep(session);
     },
   };
 }
