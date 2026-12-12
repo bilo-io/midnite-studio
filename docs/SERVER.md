@@ -72,7 +72,7 @@ the two in step.
 | `stripe` | `STRIPE_WEBHOOK_SECRET` | yes | The webhook endpoint's signing secret |
 | `stripe` | `STRIPE_PRICE_PRO_MONTHLY` | yes | Stripe price id for Pro |
 | `stripe` | `STRIPE_PRICE_TEAM_MONTHLY` | yes | Stripe price id for Team (per seat) |
-| `admin` | `ADMIN_APP_SECRET` | yes | Shared with `packages/admin`'s server side only; never with any Midnite app |
+| `admin` | `ADMIN_APP_SECRET` | yes | Shared with `packages/admin`'s server side only; never with any Midnite app. At least 32 characters (the admin app enforces it) |
 
 The admin app parses its own three keys (`getAdminEnv()` in `packages/admin/src/env.ts`, listed in
 `packages/admin/.env.example`). None is browser-exposed.
@@ -83,7 +83,9 @@ The admin app parses its own three keys (`getAdminEnv()` in `packages/admin/src/
 | `ADMIN_APP_SECRET` | The same value as the server's; at least 32 characters |
 | `ADMIN_SESSION_SECRET` | Its own; at least 32 characters. Seals the admin session cookie (AES-256-GCM) |
 
-Desktop apps read one optional variable in their main process: `MIDNITE_SERVER_ORIGIN` (§1).
+Desktop apps read one optional variable in their main process: `MIDNITE_SERVER_ORIGIN` (§1). For a local
+server use `http://127.0.0.1:4100`, not `localhost`: Studio's `guardedFetch` refuses a host that is not in
+`EGRESS_ENTRIES`, and `127.0.0.1` is registered while `localhost` is not.
 
 ## 3. Neon and Vercel setup
 
@@ -129,7 +131,7 @@ drizzle-kit cannot express (an extension, a trigger, seed rows) is a custom migr
 ## 4. Stripe
 
 Stripe is the source of truth for money; our tables mirror it. No card number, CVC or full PAN ever
-touches our database: `payment_methods` holds provider ids, brand and last4 only.
+touches our database: `payment_methods` holds provider ids, type, brand, last4 and expiry only.
 
 1. Create the **Pro** and **Team** monthly prices (Team per seat) and set `STRIPE_PRICE_PRO_MONTHLY` /
    `STRIPE_PRICE_TEAM_MONTHLY`. Migration `0003` seeds the plan rows with no price ids (a migration cannot
@@ -150,8 +152,9 @@ touches our database: `payment_methods` holds provider ids, brand and last4 only
 The webhook verifies the signature, records each event id in `stripe_events` so a redelivery is a no-op,
 and re-reads the subscription from Stripe rather than trusting the event body's order. Billing routes are
 `POST /api/v1/billing/checkout { planId: 'pro' | 'team', seats? }` → `{ url }`,
-`POST /api/v1/billing/portal` → `{ url }` and `GET /api/v1/billing/invoices`; each needs the
-`billing.manage` permission on the tenant. Desktop apps open the returned Stripe URL in the system
+`POST /api/v1/billing/portal` → `{ url }` and `GET /api/v1/billing/invoices`. Each acts on the caller's **default tenant** and needs the
+`billing.manage` permission there; Team needs `seats` of at least 2, and a checkout over an existing Stripe
+subscription is a 409 (plan changes go through the portal). Desktop apps open the returned Stripe URL in the system
 browser (Stripe hosts only). Deleting an account cancels its Stripe subscriptions first.
 
 ## 5. The admin console and its two-key model
@@ -166,7 +169,8 @@ browser (Stripe hosts only). Deleting an account cancels its Stripe subscription
    the app credential; 5/min per IP; 10 failures lock an email for 15 minutes via
    `admin_sign_in_attempts`), last **12 hours** and never slide.
 
-Every route is built by `adminRoute` (`src/lib/admin-client.ts`), which runs `requireAdminClient`; any
+Every route except `POST /api/admin/auth/sign-in` (the app credential alone) is built by `adminRoute`
+(`src/lib/admin-client.ts`), which runs `requireAdminClient`; any
 failure is the same **404**, and `src/proxy.ts` 404s any `/api/admin/*` request without the app credential
 before routing. The audiences do not cross: `app`-audience sessions (desktop and hosted pages) never reach
 an admin route, so a platform admin signed in to Studio still gets 404 there; and `/api/auth/*` refuses an
@@ -226,7 +230,7 @@ All tables live in `packages/server/src/db/schema.ts`.
 | `invites` | B | Hashed 7-day invite tokens for a team |
 | `plans` | B | `free`, `pro`, `team` (seeded); a new tier is a row, not code |
 | `subscriptions` | B | One per tenant: plan, status, period, seats, `source` (`stripe` or `admin`) |
-| `payment_methods` | B | Stripe ids, card brand and last4 only |
+| `payment_methods` | B | Stripe ids, type, card brand, last4 and expiry only |
 | `invoices` | B | Mirrored Stripe invoices (`PAID` / `UNPAID` / `VOID`) |
 | `audit_log` | B | Append-only record of every change; triggers refuse UPDATE, DELETE and TRUNCATE |
 | `user`, `session`, `account`, `verification` | C | Better Auth's tables, plus `user.is_platform_admin`, `user.default_tenant_id` and `session.audience` (`app` / `admin`) |
@@ -276,9 +280,13 @@ repository data, file paths or prompts.
 ## 9. Tests
 
 - `moon run server:test server:typecheck server:lint` and `moon run admin:test admin:typecheck admin:lint`
-  run in CI's `gate-node`, with fakes and no secrets.
+  run locally; CI's `gate-node` covers both projects through `root:typecheck-node root:lint-all
+  root:test-node`, with fakes and no secrets.
 - `packages/server/src/db/neon-branch.test.ts` creates a throwaway Neon branch, applies every migration,
   checks the tables, the seeded plans and the append-only audit log, and deletes the branch. It runs only
   when `NEON_API_KEY` and `NEON_PROJECT_ID` are both set (CI passes them from repository secrets of the same
-  names) and skips itself otherwise.
+  names) and skips itself otherwise. Give it a **dedicated, empty Neon project**, never production: a branch
+  forks its parent, so a migrated parent would prove nothing (the test fails if the parent had tables) and a
+  production one would copy real users. `NEON_PARENT_BRANCH_ID` optionally names the empty parent branch.
+  Leftover `server-test-*` branches older than an hour are deleted at the start of each run.
 - `scripts/layer-boundaries.test.mjs` carries the off-graph cases for both packages.

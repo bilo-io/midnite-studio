@@ -114,11 +114,13 @@ Signing in is optional, and every free feature works the same signed out. **Sign
 account server**: the app's entitlements are the anonymous free tier, worked out on this Mac without a request.
 
 Once you sign in (in your browser, from the Launcher or Settings ▸ Account), the account server holds your
-**email, your name and your plan** (with your teams and their members' roles), and the app sends the one-time
+**email, your name and your plan** (with your teams and their members' roles), a hash of your password (or
+the link to the GitHub or Google account you signed in with), and the IP address and browser of each sign-in
+session. The app sends the one-time
 sign-in code, then your session token with each account, entitlements, billing or team request. It never sends
 repository data, file paths, prompts or anything else from your work. Payments go to Stripe in your browser: no
-card number or security code reaches the app or the account server, which keeps only the card's brand and last
-four digits. The session token is kept in the macOS Keychain (section 2), and the last entitlements answer in a
+card number or security code reaches the app or the account server, which keeps only the card's brand, last four
+digits and expiry date. The session token is kept in the macOS Keychain (section 2), and the last entitlements answer in a
 file in your user data folder, so the plan keeps working offline for up to seven days.
 
 The Launcher is a separate app. Its update and catalog checks are listed above under their switches, and it reads
