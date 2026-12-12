@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 
 import { getAuth } from '../auth/auth';
 import { makeResolveSession } from '../auth/session';
+import { billingStripe, cancelBilling } from '../billing/deps';
 import { getDb } from '../db/client';
 import { account, auditLog, user } from '../db/schema';
 import { getEnv } from '../env';
@@ -23,13 +24,15 @@ export const requireAdminClient = makeRequireAdminClient({
 });
 
 /**
- * `cancelStripeSubscription` and `cancelBilling` are left unwired on purpose:
- * Stripe is Theme E's, and the orchestrator wires them once it has merged.
- * Until then an override over a live Stripe subscription is refused (409).
+ * Stripe comes from Theme E's billing module: an override with `cancelStripe: true`
+ * cancels the live subscription, and deleting a user cancels billing on their
+ * personal tenants first. Both are lazy, so no Stripe key is read at import.
  */
 export const adminHandlers = makeAdminHandlers({
   requireAdminClient,
   store: createPostgresAdminStore(getDb),
+  cancelStripeSubscription: (stripeSubscriptionId) => billingStripe.cancelSubscription(stripeSubscriptionId),
+  cancelBilling,
 });
 
 /** An `admin`-audience session: 12 hours, fixed (`overrideAll` lets `expiresAt` through; refresh is off in `getSessionUser`). */
