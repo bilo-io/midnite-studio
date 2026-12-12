@@ -1,0 +1,76 @@
+# @midnite/server — Midnyte Accounts
+
+The server behind Midnyte Accounts (Phase 156): a Next.js App Router project on
+**Vercel**, against **Neon Postgres** through **Drizzle**. It holds the versioned
+API (`/api/v1/*`), and later the hosted `/signup` + `/login` pages and the Stripe
+webhook.
+
+It is **off the Studio graph**, like `packages/website`: it imports
+`@midnite/studio-shared` (zod-only) and nothing else from the workspace, and
+nothing in the workspace imports it. `eslint.config.mjs` enforces both
+directions; `scripts/layer-boundaries.test.mjs` proves it.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/env.ts` | The env contract, parsed lazily per group: `getEnv('db' \| 'auth' \| 'stripe' \| 'admin')`. Throws naming the missing keys. |
+| `src/db/schema.ts` | The Drizzle schema (Theme A: `rate_limits`; Theme B appends the account tables). |
+| `src/db/client.ts` | `getDb()` — Drizzle over Neon's HTTP driver, built on first use — and `pingDb()`. |
+| `drizzle/` | Generated SQL migrations. Commit them with the schema change that produced them. |
+| `src/lib/respond.ts` | The `/api/v1` envelope: `ok(data)`, `fail(kind, message, status?)`, and `route(handler)`, which turns a throw into `500 { ok: false, kind: 'error' }` with no stack. |
+| `src/lib/rate-limit.ts` | Per-IP, per-route token bucket (auth 10/min, else 120/min) over a memory or Postgres store. |
+| `src/app/api/v1/health/` | `GET /api/v1/health` → `{ ok: true, db: 'up', version }`, or `503` with `db: 'down'`. |
+
+Route handlers are **factories with injected dependencies** (`makeHealthHandler({ ping, version })`);
+`route.ts` wires the real database. Tests use fakes and never reach Neon.
+
+## Local development
+
+```sh
+cp packages/server/.env.example packages/server/.env.local   # git-ignored; fill in what you need
+moon run server:dev            # http://localhost:4100
+moon run server:test server:typecheck server:lint
+```
+
+`next build` and the tests need **no** secrets: a group of env vars is parsed only when a request
+first needs it. `/api/v1/health` answers `db: 'down'` until `DATABASE_URL` is set.
+
+### Migrations
+
+```sh
+moon run server:db-generate    # schema.ts → drizzle/000N_<name>.sql (offline)
+DATABASE_URL=… moon run server:db-migrate   # apply to a Neon branch — never from CI
+```
+
+## Vercel — one-time setup
+
+`vercel.json` in this folder carries the install, build and ignore commands. The rest is
+dashboard state; nothing here deploys on its own.
+
+1. **New Project** → import `bilo-io/midnite-studio`.
+2. **Root Directory**: `packages/server`. Leave *Include files outside the root directory* on
+   (the install runs from the monorepo root and builds `shared` from source).
+3. **Framework**: Next.js (from `vercel.json`). **Node.js version**: 24.x (also `engines.node`).
+4. **Environment variables** (Production + Preview):
+   - `GITHUB_PACKAGES_TOKEN` — a `read:packages` token for the `@bilo-io` registry. pnpm 10
+     ignores env-expanded auth in the repo's `.npmrc`, so `installCommand` writes it to the build
+     machine's `~/.npmrc` first, exactly as CI does.
+   - `ENABLE_EXPERIMENTAL_COREPACK=1` — so Vercel uses the root `packageManager` pnpm
+     (10.34.9) rather than guessing one from the lockfile.
+   - Every key in [`.env.example`](.env.example). `DATABASE_URL` comes from the Neon integration
+     (next step) — do not set it by hand. Groups not yet used (auth, stripe, admin) can wait until
+     their theme lands.
+5. **Neon integration**: Vercel Marketplace → *Neon* → connect it to this project, with
+   **Create a branch for each preview deployment** on. Production uses the main branch; each
+   preview gets its own copy-on-write branch and its own `DATABASE_URL`, deleted with the preview.
+6. Apply migrations to the production branch once (`moon run server:db-migrate` with its URL), and
+   to a preview branch when a PR adds one.
+7. Check: a preview deploy's `/api/v1/health` returns `{ "ok": true, "db": "up", "version": "…" }`.
+
+`ignoreCommand` skips a build when nothing it depends on changed since the last deployed commit
+(`VERCEL_GIT_PREVIOUS_SHA`): `packages/server`, `packages/shared`, the lockfile, the root
+`package.json`, `tsconfig.base.json` and `.npmrc`.
+
+The custom domain (proposed `account.<site domain>`) is an open decision on the phase issue;
+settle it before Theme C registers the OAuth apps.

@@ -1,0 +1,27 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    // Next owns the build; nothing project-references this package, so the
+    // base's `composite` (which requires emit) is off, as in packages/website.
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "allowJs": false,
+    "incremental": false,
+    "types": ["node"],
+    "plugins": [{ "name": "next" }],
+    // Overrides the base map on purpose: the server may resolve `shared` and
+    // nothing else in the workspace (the eslint block in eslint.config.mjs is
+    // the enforcement; this keeps the compiler from even finding the rest).
+    "paths": {
+      "@/*": ["./src/*"],
+      "@midnite/studio-shared": ["../shared/src/index.ts"],
+      "@midnite/studio-shared/*": ["../shared/src/*"]
+    }
+  },
+  "include": ["next-env.d.ts", "src/**/*", "next.config.ts", "drizzle.config.ts", "vitest.config.ts", ".next/types/**/*.ts"],
+  "exclude": ["node_modules", ".next"]
+}
