@@ -20,12 +20,13 @@ export function makeCreateInviteHandler({ authz, store, origin, now = () => new 
     const tenant = await store.getTenant(id);
     if (!tenant) return fail('not-found', 'Tenant not found');
     const at = now();
+    const email = body.email.trim().toLowerCase();
+    // A pending invite to the same address is replaced, so it does not hold a second seat.
     const [members, pendingInvites, seats] = await Promise.all([
       store.listMembers(id),
-      store.pendingInviteCount(id, at),
+      store.pendingInviteCount(id, at, email),
       store.seats(id),
     ]);
-    const email = body.email.trim().toLowerCase();
     if (members.some((m) => m.email.toLowerCase() === email)) return fail('conflict', 'Already a member of this tenant');
     const violation = checkInvite({ kind: tenant.kind, memberCount: members.length, pendingInvites, seats });
     if (violation) return fail(violation.kind, violation.message);

@@ -18,9 +18,10 @@ export function makeSetRoleHandler({ authz, store }: Pick<TenantRouteDeps, 'auth
     const members = await store.listMembers(id);
     const violation = checkRoleChange(members, userId, body.role);
     if (violation) return fail(violation.kind, violation.message);
-    const previousRole = members.find((m) => m.userId === userId)!.role;
+    const previousRole = members.find((m) => m.userId === userId)?.role ?? body.role;
     if (previousRole !== body.role) {
-      await store.setRole({ tenantId: id, userId, role: body.role, previousRole, actorUserId: gate.user.userId });
+      const changed = await store.setRole({ tenantId: id, userId, role: body.role, previousRole, actorUserId: gate.user.userId });
+      if (!changed) return fail('conflict', 'A tenant needs at least one admin');
     }
     return ok(null, noStore);
   });
@@ -43,7 +44,8 @@ export function makeRemoveMemberHandler({ authz, store }: Pick<TenantRouteDeps, 
     if (!tenant) return fail('not-found', 'Tenant not found');
     const violation = checkRemoval(tenant.kind, await store.listMembers(id), userId);
     if (violation) return fail(violation.kind, violation.message);
-    await store.removeMember({ tenantId: id, userId, actorUserId: gate.user.userId });
+    const removed = await store.removeMember({ tenantId: id, userId, actorUserId: gate.user.userId });
+    if (!removed) return fail('conflict', 'A tenant needs at least one admin');
     return ok(null, noStore);
   });
 }
