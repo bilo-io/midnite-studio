@@ -1,21 +1,14 @@
+import type { ApiFailKind } from '@midnite/studio-shared/account';
+
 import { logError, type Logger } from './log';
 
 // One response envelope for every `/api/v1` route, mirroring the desktop's
 // `GitOpResult`: a failure is a normal, typed outcome the client renders, not
-// an exception. Theme B may lift the wire schema into `@midnite/studio-shared`
-// so the apps parse it with zod; these helpers stay the server's only writers.
+// an exception. The wire schema (`ApiResultSchema`) and the kind list live in
+// `@midnite/studio-shared/account` so the apps parse it with zod; these helpers
+// stay the server's only writers.
 
-export const API_FAIL_KINDS = [
-  'unauthorized',
-  'forbidden',
-  'not-found',
-  'invalid',
-  'conflict',
-  'rate-limited',
-  'error',
-] as const;
-
-export type ApiFailKind = (typeof API_FAIL_KINDS)[number];
+export { API_FAIL_KINDS, type ApiFailKind } from '@midnite/studio-shared/account';
 
 export type ApiOk<T> = { ok: true; data: T };
 export type ApiFail = { ok: false; kind: ApiFailKind; message: string };
