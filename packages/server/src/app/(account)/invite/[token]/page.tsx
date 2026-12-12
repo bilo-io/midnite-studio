@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { resolveAppSession } from '../../../../auth/deps';
 import { acceptInvite, type AcceptResult } from '../../../../tenants/accept';
 import { tenantStore } from '../../../../tenants/deps';
+import { hashInviteToken } from '../../../../tenants/invite-token';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Join a team · Midnyte Account' };
@@ -50,7 +51,9 @@ export default async function InvitePage({
   }
 
   if (typeof result === 'string') {
-    const joined = result === 'joined';
+    // "joined" is only believed when it is true: the query string alone proves nothing.
+    const invite = result === 'joined' ? await tenantStore.findInviteByHash(hashInviteToken(token)) : null;
+    const joined = invite !== null && (await tenantStore.findMembership(invite.tenantId, user.userId)) !== null;
     return (
       <main style={shell}>
         <h1>{joined ? 'You have joined the team' : 'Could not join'}</h1>

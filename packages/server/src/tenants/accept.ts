@@ -36,6 +36,9 @@ export async function acceptInvite(
   const [members, seats] = await Promise.all([store.listMembers(tenant.id), store.seats(tenant.id)]);
   const violation = checkAccept({ kind: tenant.kind, memberCount: members.length, seats });
   if (violation) return { ok: false, ...violation };
-  await store.acceptInvite({ invite, userId: caller.userId, now });
+  // Re-checked inside the write: a concurrent accept or a filled seat answers the same conflicts.
+  if (!(await store.acceptInvite({ invite, userId: caller.userId, now }))) {
+    return { ok: false, kind: 'conflict', message: 'Invite already used, or the tenant has no seat left' };
+  }
   return { ok: true, value: { tenantId: invite.tenantId, role: invite.role } };
 }

@@ -18,6 +18,7 @@ let counter = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`;
 
 export function createMemoryTenantStore(): MemoryTenantStore {
+  const adminCount = (tenantId: string) => store.members.filter((m) => m.tenantId === tenantId && m.role === 'admin').length;
   const store: MemoryTenantStore = {
     tenants: [],
     members: [],
@@ -47,8 +48,10 @@ export function createMemoryTenantStore(): MemoryTenantStore {
     async seats(tenantId) {
       return store.seatsByTenant.get(tenantId) ?? null;
     },
-    async pendingInviteCount(tenantId, now) {
-      return store.invites.filter((i) => i.tenantId === tenantId && !i.acceptedAt && i.expiresAt > now).length;
+    async pendingInviteCount(tenantId, now, exceptEmail) {
+      return store.invites.filter(
+        (i) => i.tenantId === tenantId && !i.acceptedAt && i.expiresAt > now && i.email.toLowerCase() !== exceptEmail?.toLowerCase(),
+      ).length;
     },
     async createTeamTenant({ name, userId, now }) {
       const tenant: TenantRow = { id: uuid(), name, kind: 'team' };
@@ -64,6 +67,9 @@ export function createMemoryTenantStore(): MemoryTenantStore {
     },
     async createInvite(input) {
       const id = uuid();
+      for (const i of store.invites) {
+        if (i.tenantId === input.tenantId && i.email.toLowerCase() === input.email.toLowerCase() && !i.acceptedAt) i.expiresAt = new Date(0);
+      }
       store.invites.push({ id, acceptedAt: null, ...input });
       store.audit.push({ actorUserId: input.invitedBy, tenantId: input.tenantId, action: AUDIT_ACTIONS.inviteCreated, target: `invite:${id}`, meta: { role: input.role } });
       return { id };
@@ -75,15 +81,23 @@ export function createMemoryTenantStore(): MemoryTenantStore {
       return row;
     },
     async acceptInvite({ invite, userId, now }) {
-      store.invites.find((i) => i.id === invite.id)!.acceptedAt = now;
+      const row = store.invites.find((i) => i.id === invite.id)!;
+      const occupied = store.members.filter((m) => m.tenantId === invite.tenantId).length;
+      if (row.acceptedAt || occupied >= (store.seatsByTenant.get(invite.tenantId) ?? 1)) return false;
+      row.acceptedAt = now;
       store.members.push({ tenantId: invite.tenantId, userId, email: invite.email, name: null, role: invite.role, joinedAt: now });
       store.audit.push({ actorUserId: userId, tenantId: invite.tenantId, action: AUDIT_ACTIONS.inviteAccepted, target: `user:${userId}`, meta: { inviteId: invite.id, role: invite.role } });
+      return true;
     },
     async setRole({ tenantId, userId, role, previousRole, actorUserId }) {
+      if (role !== 'admin' && previousRole === 'admin' && adminCount(tenantId) <= 1) return false;
       store.members.find((m) => m.tenantId === tenantId && m.userId === userId)!.role = role;
       store.audit.push({ actorUserId, tenantId, action: AUDIT_ACTIONS.roleChanged, target: `user:${userId}`, meta: { from: previousRole, to: role } });
+      return true;
     },
     async removeMember({ tenantId, userId, actorUserId }) {
+      const target = store.members.find((m) => m.tenantId === tenantId && m.userId === userId);
+      if (!target || (target.role === 'admin' && adminCount(tenantId) <= 1)) return false;
       store.members = store.members.filter((m) => !(m.tenantId === tenantId && m.userId === userId));
       if (store.defaults.get(userId) === tenantId) {
         const personal = store.members.find((m) => m.userId === userId && store.tenants.find((t) => t.id === m.tenantId)?.kind === 'personal');
@@ -91,6 +105,7 @@ export function createMemoryTenantStore(): MemoryTenantStore {
         else store.defaults.delete(userId);
       }
       store.audit.push({ actorUserId, tenantId, action: AUDIT_ACTIONS.memberRemoved, target: `user:${userId}`, meta: {} });
+      return true;
     },
     async setDefaultTenant(userId, tenantId) {
       store.defaults.set(userId, tenantId);

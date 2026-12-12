@@ -92,6 +92,10 @@ describe('PATCH /api/v1/tenants/:id', () => {
     expect((await store.getTenant(TEAM))?.name).toBe('Renamed');
   });
 
+  it('is 403 for a viewer', async () => {
+    expect((await makeUpdateTenantHandler(deps())(req('viewer', 'PATCH', { name: 'X' }), ctx({ id: TEAM }))).status).toBe(403);
+  });
+
   it('is 403 for an editor', async () => {
     const r = await makeUpdateTenantHandler(deps())(req('editor', 'PATCH', { name: 'X' }), ctx({ id: TEAM }));
     expect(r.status).toBe(403);
@@ -147,6 +151,17 @@ describe('POST /api/v1/tenants/:id/invites', () => {
     const { status, body } = await json(await invite('admin', { email: 'b@example.test', role: 'viewer' }));
     expect(status).toBe(409);
     expect(body).toEqual({ ok: false, kind: 'conflict', message: 'seat limit' });
+  });
+
+  it('a fresh invite to the same address replaces the pending one and holds no extra seat', async () => {
+    const first = await json(await invite('admin', { email: 'a@example.test', role: 'viewer' }));
+    const again = await json(await invite('admin', { email: 'A@example.test', role: 'editor' }));
+    expect(again.status).toBe(201);
+    emails.set('a', 'a@example.test');
+    const accept = (link: string) =>
+      makeAcceptInviteHandler(deps())(req('a', 'POST', { token: link.split('/').at(-1) }), undefined);
+    expect((await accept(first.body.data.link)).status).toBe(409);
+    expect(await json(await accept(again.body.data.link))).toMatchObject({ status: 200, body: { data: { role: 'editor' } } });
   });
 
   it('refuses inviting an existing member', async () => {
@@ -212,6 +227,10 @@ describe('PATCH /api/v1/tenants/:id/members/:userId', () => {
   it('changes a role for an admin and logs it', async () => {
     expect((await setRole('admin', 'viewer', 'editor')).status).toBe(200);
     expect(store.audit.at(-1)).toMatchObject({ action: AUDIT_ACTIONS.roleChanged, meta: { from: 'viewer', to: 'editor' } });
+  });
+
+  it('is 403 for a viewer changing roles', async () => {
+    expect((await setRole('viewer', 'editor', 'viewer')).status).toBe(403);
   });
 
   it('is 403 for an editor changing roles', async () => {
