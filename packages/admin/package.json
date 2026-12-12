@@ -1,0 +1,31 @@
+{
+  "name": "@midnite/admin",
+  "version": "0.0.7",
+  "private": true,
+  "description": "Midnyte admin console (Phase 156 Theme G): a Next.js App Router app on its own Vercel project. Reaches data only through packages/server's /api/admin/* API, from its server side. Off the Studio graph: imports @midnite/studio-shared and nothing else from the workspace. No database access.",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev -p 4200",
+    "build": "next build",
+    "start": "next start -p 4200",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@midnite/studio-shared": "workspace:*",
+    "next": "16.5.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.6.3",
+    "vitest": "^4.0.0"
+  }
+}

@@ -25,6 +25,13 @@ export const ADMIN_HEADERS = {
 export const ADMIN_CLIENT_ID = 'admin';
 export const ADMIN_APP_SCHEME = 'Admin-App';
 
+/**
+ * The message of the gate's 404 (`requireAdminClient`): every refusal reads the
+ * same. A handler's own not-found names its thing ("User not found"), so the
+ * admin app can tell "your session is gone" from "no such user".
+ */
+export const ADMIN_GATE_REFUSAL = 'Not found';
+
 /** Admin sessions last 12 hours and never slide. */
 export const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 
-import { ADMIN_APP_SCHEME, ADMIN_CLIENT_ID, ADMIN_HEADERS } from '@midnite/studio-shared/admin';
+import { ADMIN_APP_SCHEME, ADMIN_CLIENT_ID, ADMIN_GATE_REFUSAL, ADMIN_HEADERS } from '@midnite/studio-shared/admin';
 
 import type { SessionUser } from '../auth/session';
 import { fail, route } from './respond';
@@ -29,7 +29,7 @@ export interface AdminClientDeps {
 /** The caller is a platform admin, through the admin app. */
 export type AdminCaller = SessionUser;
 
-export const notFound = () => fail('not-found', 'Not found');
+export const notFound = () => fail('not-found', ADMIN_GATE_REFUSAL);
 
 /** Constant-time string equality: unequal lengths compare a buffer against itself so the timing does not leak the length. */
 export function safeEqual(given: string, expected: string): boolean {
