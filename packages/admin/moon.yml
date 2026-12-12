@@ -1,0 +1,53 @@
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+# Phase 156 Theme G — the Midnyte admin console: a Next.js App Router app on its
+# own Vercel project (root directory packages/admin, Deployment Protection on).
+# It has NO database access: it reaches data only through packages/server's
+# `/api/admin/*`, from its server side, with the admin-app credential. Off the
+# Studio graph like the server: it takes `shared` (zod-only) and nothing else from
+# the workspace, never imports the server, and nothing imports it
+# (eslint.config.mjs, scripts/layer-boundaries.test.mjs).
+#
+# typecheck / lint / test are inherited and run in CI's ubuntu `gate-node`.
+# `build` (next build) is Vercel's job, not CI's.
+language: 'typescript'
+
+dependsOn:
+  - 'shared'
+
+tasks:
+  build:
+    command: 'pnpm exec next build'
+    options:
+      mergeArgs: 'replace'
+      mergeOutputs: 'replace'
+    deps:
+      - 'root:install'
+    inputs:
+      - 'src/**/*'
+      - 'next.config.ts'
+      - 'tsconfig.json'
+      - 'package.json'
+      - '/packages/shared/src/**/*'
+    outputs:
+      - '.next'
+
+  # Port 4200, clear of the server (4100), the renderer (5173) and the website (5174).
+  dev:
+    command: 'pnpm exec next dev -p 4200'
+    preset: 'server'
+
+  typecheck:
+    inputs:
+      - 'src/**/*'
+      - 'tsconfig.json'
+      - 'package.json'
+      - '*.ts'
+      - '/packages/shared/src/**/*'
+
+  test:
+    inputs:
+      - 'src/**/*'
+      - 'vitest.config.ts'
+      - 'package.json'
+      - '/packages/shared/src/**/*'

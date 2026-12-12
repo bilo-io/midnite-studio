@@ -1,0 +1,77 @@
+import { ADMIN_SESSION_TTL_MS, type AdminIdentity } from '@midnite/studio-shared/admin';
+import { and, eq } from 'drizzle-orm';
+
+import { getAuth } from '../auth/auth';
+import { makeResolveSession } from '../auth/session';
+import { getDb } from '../db/client';
+import { account, auditLog, user } from '../db/schema';
+import { getEnv } from '../env';
+import { bearerRequest, makeRequireAdminApp, makeRequireAdminClient } from '../lib/admin-client';
+import { limiter } from '../lib/limiter';
+import { makeAdminHandlers, makeAdminSignInHandler } from './handlers';
+import { createPostgresLockoutStore } from './lockout';
+import { createPostgresAdminStore } from './store';
+
+// The real dependencies behind `/api/admin/*`. Lazy like `auth/deps.ts`: nothing
+// here reads the environment or opens the database at import.
+
+const resolveAdmin = makeResolveSession(getAuth, 'admin');
+
+export const requireAdminClient = makeRequireAdminClient({
+  appSecret: () => getEnv('admin').ADMIN_APP_SECRET,
+  resolveAdminSession: (token) => resolveAdmin(bearerRequest(token)),
+});
+
+/**
+ * `cancelStripeSubscription` and `cancelBilling` are left unwired on purpose:
+ * Stripe is Theme E's, and the orchestrator wires them once it has merged.
+ * Until then an override over a live Stripe subscription is refused (409).
+ */
+export const adminHandlers = makeAdminHandlers({
+  requireAdminClient,
+  store: createPostgresAdminStore(getDb),
+});
+
+/** An `admin`-audience session: 12 hours, fixed (`overrideAll` lets `expiresAt` through; refresh is off in `getSessionUser`). */
+export async function createAdminSession(userId: string, now = new Date()): Promise<{ token: string; expiresAt: Date }> {
+  const ctx = await getAuth().$context;
+  const expiresAt = new Date(now.getTime() + ADMIN_SESSION_TTL_MS);
+  const created = await ctx.internalAdapter.createSession(userId, false, { audience: 'admin', expiresAt }, true);
+  if (!created) throw new Error('admin session not created');
+  return { token: created.token, expiresAt: new Date(created.expiresAt) };
+}
+
+let dummyHash: Promise<string> | undefined;
+
+/**
+ * Email + password against the user's `credential` account, and only for a
+ * platform admin. A missing user or account still verifies against a dummy hash,
+ * so the response time does not say whether the email exists.
+ */
+export async function verifyAdminCredentials(email: string, password: string): Promise<AdminIdentity | null> {
+  const ctx = await getAuth().$context;
+  const [row] = await getDb()
+    .select({ id: user.id, email: user.email, name: user.name, isPlatformAdmin: user.isPlatformAdmin, hash: account.password })
+    .from(user)
+    .leftJoin(account, and(eq(account.userId, user.id), eq(account.providerId, 'credential')))
+    .where(eq(user.email, email));
+  if (!row?.hash) {
+    dummyHash ??= ctx.password.hash('midnite-admin-timing-pad');
+    await ctx.password.verify({ hash: await dummyHash, password });
+    return null;
+  }
+  const valid = await ctx.password.verify({ hash: row.hash, password });
+  if (!valid || !row.isPlatformAdmin) return null;
+  return { userId: row.id, email: row.email, name: row.name || null };
+}
+
+export const adminSignInHandler = makeAdminSignInHandler({
+  requireAdminApp: makeRequireAdminApp({ appSecret: () => getEnv('admin').ADMIN_APP_SECRET }),
+  rateLimit: (request) => limiter.check(request, { scope: 'adminSignIn', route: 'admin-sign-in' }),
+  lockout: createPostgresLockoutStore(getDb),
+  verifyAdminCredentials,
+  createAdminSession: (userId) => createAdminSession(userId),
+  recordSignIn: async (userId) => {
+    await getDb().insert(auditLog).values({ actorUserId: userId, action: 'admin.signed_in', target: `user:${userId}`, meta: {} });
+  },
+});

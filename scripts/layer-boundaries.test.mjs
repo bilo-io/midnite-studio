@@ -45,6 +45,9 @@ async function restrictedImports(file, specifier) {
 // Phase 156 Theme A: packages/server is off the graph — it takes shared, nothing else, and nothing takes it.
 const SERVER = 'packages/server/src/app/api/v1/health/route.ts';
 const SERVER_OFF_GRAPH = 'packages/server is off the Studio graph';
+// Phase 156 Theme G: packages/admin likewise — shared only, no database, and never the server.
+const ADMIN = 'packages/admin/src/app/users/page.tsx';
+const ADMIN_OFF_GRAPH = 'packages/admin is off the Studio graph';
 
 // Representative files, one per layer.
 const FEATURE_RENDERER = 'packages/features/optimizer/renderer/optimizer-view.tsx';
@@ -271,6 +274,20 @@ const REJECTED = [
   ['the website imports the server by path', 'packages/website/src/main.tsx', '../../server/src/lib/respond', SERVER_OFF_GRAPH],
   ['shared imports the server', 'packages/shared/src/index.ts', '@midnite/server', SERVER_OFF_GRAPH],
   ['the launcher imports the server', 'apps/launcher/src/main/index.ts', '@midnite/server', SERVER_OFF_GRAPH],
+  // --- Phase 156 Theme G: packages/admin is off the graph, holds no database, and never meets the server ---
+  ['the admin app imports the server', ADMIN, '@midnite/server', ADMIN_OFF_GRAPH],
+  ['the admin app imports a server subpath', ADMIN, '@midnite/server/lib/respond', ADMIN_OFF_GRAPH],
+  ['the admin app reaches into the server by path', ADMIN, '../../../../server/src/lib/respond', ADMIN_OFF_GRAPH],
+  ['the server imports the admin app', SERVER, '@midnite/admin', ADMIN_OFF_GRAPH],
+  ['the server reaches into the admin app by path', SERVER, '../../../../../../admin/src/lib/server-api', ADMIN_OFF_GRAPH],
+  ['the admin app imports drizzle', ADMIN, 'drizzle-orm', 'no database access'],
+  ['the admin app imports the Neon driver', ADMIN, '@neondatabase/serverless', 'no database access'],
+  ['the admin app imports the runtime', ADMIN, '@midnite/studio-runtime', ADMIN_OFF_GRAPH],
+  ['the admin app imports the design system', ADMIN, '@bilo-io/ui', ADMIN_OFF_GRAPH],
+  ['the admin app imports electron', ADMIN, 'electron', 'no Electron'],
+  ['the app imports the admin app', APP, '@midnite/admin', ADMIN_OFF_GRAPH],
+  ['the website imports the admin app by path', 'packages/website/src/main.tsx', '../../admin/src/lib/server-api', ADMIN_OFF_GRAPH],
+  ['shared imports the admin app', 'packages/shared/src/index.ts', '@midnite/admin', ADMIN_OFF_GRAPH],
   // Phase 156 Theme C: the launcher takes one runtime file, the account service, and nothing else.
   ['the launcher imports the runtime barrel', 'apps/launcher/src/main/account.ts', '@midnite/studio-runtime', 'shares no runtime with Studio'],
   ['the launcher imports another runtime file', 'apps/launcher/src/main/account.ts', '@midnite/studio-runtime/vault/vault-service', 'shares no runtime with Studio'],
@@ -334,6 +351,11 @@ const ALLOWED = [
   ['the server imports shared', SERVER, '@midnite/studio-shared'],
   ['the server imports a shared subpath', SERVER, '@midnite/studio-shared/install-command'],
   ['the server imports its own files', SERVER, '../../../../lib/respond'],
+  // Phase 156 Theme G: the admin app's one workspace dependency, and its own files.
+  ['the admin app imports a shared subpath', ADMIN, '@midnite/studio-shared/admin'],
+  ['the admin app imports its own files', ADMIN, '../../lib/server-api'],
+  ['the admin app imports next', ADMIN, 'next/navigation'],
+  ["the server imports its own src/admin folder", SERVER, '../../../../admin/deps'],
   ['the server imports drizzle', SERVER, 'drizzle-orm'],
   ['the server imports a next subpath', SERVER, 'next/server'],
   ["the server imports its own apps/ route by path", SERVER, '../apps/handler'],

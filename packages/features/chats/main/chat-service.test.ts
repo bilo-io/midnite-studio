@@ -1287,7 +1287,10 @@ describe('chat service: ephemeral chats (Prompt Lab comparison run)', () => {
 
     await service.send({ chatId: chat.id, text: 'Compare me' });
     await service.idle();
-    await sleep(0);
+    // The removal runs after the turn settles and awaits real fs work (the scratch
+    // dir `rm`), so one macrotask is not always enough on a loaded CI runner: wait
+    // for the event itself rather than a fixed tick.
+    await vi.waitFor(() => expect(events.some((e) => e.kind === 'removed' && e.chatId === chat.id)).toBe(true));
 
     expect(events.some((e) => e.kind === 'chat' && e.chatId === chat.id)).toBe(false);
     expect(events.filter((e) => e.kind === 'delta').map((e) => (e as { text: string }).text)).toEqual(['Answer']);

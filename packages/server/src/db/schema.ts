@@ -393,3 +393,19 @@ export const desktopAuthCodes = pgTable(
     check('desktop_auth_codes_client_check', sql`${t.client} in (${inList(DESKTOP_CLIENTS)})`),
   ],
 );
+
+// ── Admin console (Theme G) ─────────────────────────────────────────────────
+
+/**
+ * Failed admin sign-ins per email, for the lockout in `src/admin/lockout.ts`:
+ * ten failures inside a fifteen-minute window lock that email's admin sign-in
+ * for fifteen minutes. One row per email (lower-cased); a success deletes it.
+ * Nothing here is a credential, and the row says nothing about whether the
+ * email belongs to anyone.
+ */
+export const adminSignInAttempts = pgTable('admin_sign_in_attempts', {
+  email: text('email').primaryKey(),
+  failures: integer('failures').notNull(),
+  windowStartedAt: timestamp('window_started_at', { withTimezone: true, mode: 'date' }).notNull(),
+  lockedUntil: timestamp('locked_until', { withTimezone: true, mode: 'date' }),
+});

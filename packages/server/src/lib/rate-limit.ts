@@ -18,9 +18,10 @@ export interface RateLimitPolicy {
   refillPerMinute: number;
 }
 
-/** auth 10/min, every other public route 120/min (Phase 156 Theme A). */
+/** auth 10/min, admin sign-in 5/min (Theme G), every other public route 120/min (Phase 156 Theme A). */
 export const RATE_LIMITS = {
   auth: { capacity: 10, refillPerMinute: 10 },
+  adminSignIn: { capacity: 5, refillPerMinute: 5 },
   default: { capacity: 120, refillPerMinute: 120 },
 } as const satisfies Record<string, RateLimitPolicy>;
 

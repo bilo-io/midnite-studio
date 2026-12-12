@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 
 import type { Db } from '../db/client';
-import { memberships, subscriptions, tenants, user } from '../db/schema';
+import { auditLog, memberships, subscriptions, tenants, user } from '../db/schema';
 
 // What every new user gets, made in Better Auth's `user.create.after` hook:
 // a `personal` tenant named after them, an `admin` membership of it, a `free`
@@ -42,6 +42,7 @@ export function provisionQueries(
 ) {
   const tenantId = options.tenantId ?? randomUUID();
   const now = options.now ?? new Date();
+  const grantsAdmin = isPlatformAdminEmail(newUser.email, options.adminEmails);
   return [
     db.insert(tenants).values({ id: tenantId, name: personalTenantName(newUser), kind: 'personal', createdBy: newUser.id }),
     db.insert(memberships).values({ tenantId, userId: newUser.id, role: 'admin' }),
@@ -50,9 +51,20 @@ export function provisionQueries(
       .update(user)
       .set({
         defaultTenantId: tenantId,
-        ...(isPlatformAdminEmail(newUser.email, options.adminEmails) ? { isPlatformAdmin: true } : {}),
+        ...(grantsAdmin ? { isPlatformAdmin: true } : {}),
       })
       .where(eq(user.id, newUser.id)),
+    // Theme G: every grant of platform admin is audited, the allowlist's included.
+    ...(grantsAdmin
+      ? [
+          db.insert(auditLog).values({
+            actorUserId: null,
+            action: 'admin.granted',
+            target: `user:${newUser.id}`,
+            meta: { email: newUser.email.trim().toLowerCase(), via: 'allowlist' },
+          }),
+        ]
+      : []),
   ] as const;
 }
 
