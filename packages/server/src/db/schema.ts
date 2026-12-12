@@ -53,7 +53,7 @@ const updatedAt = () =>
   timestamp('updated_at', { withTimezone: true, mode: 'date' })
     .notNull()
     .defaultNow()
-    .$onUpdate(() => new Date());
+    .$onUpdate(() => sql`now()`);
 
 /** Case-insensitive text (Postgres `citext`; the extension is created in migration 0001). */
 const citext = customType<{ data: string }>({ dataType: () => 'citext' });
@@ -127,7 +127,8 @@ export const invites = pgTable(
 /**
  * The plan catalogue: exactly `free`, `pro`, `team`, inserted by migration
  * 0003. `stripe_price_id` is null there and filled from the environment by
- * `seedPlanPrices` (`db/seed.ts`); it stays null for `free`.
+ * `seedPlanPrices` (`db/plans.ts`); it stays null for `free`. `plans_id_check`
+ * pins the ids to `PLAN_IDS`: a new plan is a migration that widens it, by design.
  */
 export const plans = pgTable(
   'plans',
@@ -229,8 +230,8 @@ export const invoices = pgTable(
 
 /**
  * Append-only: nothing in `src/` updates or deletes a row (`schema.test.ts`
- * greps for it), and migration 0003 adds a trigger that refuses both in
- * Postgres. No `updated_at`, and no FKs — an entry outlives its tenant and user.
+ * greps for it), and migration 0003 adds triggers that refuse UPDATE, DELETE
+ * and TRUNCATE in Postgres. No `updated_at`, and no FKs — an entry outlives its tenant and user.
  */
 export const auditLog = pgTable(
   'audit_log',

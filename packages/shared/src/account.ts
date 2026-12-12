@@ -74,7 +74,7 @@ export const ANONYMOUS_ENTITLEMENTS: Readonly<Entitlements> = Object.freeze({
   planId: 'free',
   status: 'inactive',
   anonymous: true,
-  features: [],
+  features: Object.freeze([]) as unknown as string[],
   validUntil: '1970-01-01T00:00:00.000Z',
   fetchedAt: '1970-01-01T00:00:00.000Z',
 });

@@ -91,7 +91,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 /** A Drizzle or raw-SQL update/delete of audit_log. */
-const MUTATES_AUDIT_LOG = /\.(?:update|delete)\(\s*auditLog\b|\b(?:update|delete\s+from)\s+"?audit_log\b/i;
+const MUTATES_AUDIT_LOG = /\.(?:update|delete)\(\s*(?:\w+\.)?auditLog\b|\b(?:update|delete\s+from)\s+"?audit_log\b/i;
 
 describe('audit_log', () => {
   it('is named audit_log', () => {
@@ -101,6 +101,7 @@ describe('audit_log', () => {
   it('the guard catches both forms', () => {
     expect(MUTATES_AUDIT_LOG.test('db.update(auditLog).set({})')).toBe(true);
     expect(MUTATES_AUDIT_LOG.test('db.delete( auditLog )')).toBe(true);
+    expect(MUTATES_AUDIT_LOG.test('db.update(schema.auditLog)')).toBe(true);
     expect(MUTATES_AUDIT_LOG.test('sql`DELETE FROM "audit_log"`')).toBe(true);
     expect(MUTATES_AUDIT_LOG.test('sql`update audit_log set`')).toBe(true);
     expect(MUTATES_AUDIT_LOG.test('db.insert(auditLog).values({})')).toBe(false);

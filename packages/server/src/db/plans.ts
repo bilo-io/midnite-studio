@@ -23,6 +23,7 @@ export function planPriceIds(env: Pick<Env<'stripe'>, 'STRIPE_PRICE_PRO_MONTHLY'
 /**
  * Upserts the catalogue with the environment's price ids. Idempotent, so it is
  * safe to run after every `db-migrate` against a branch whose Stripe prices changed.
+ * No caller yet: Theme E (Stripe) wires it into its setup path.
  */
 export async function seedPlanPrices(db: Db, env: Parameters<typeof planPriceIds>[0]): Promise<void> {
   const prices = planPriceIds(env);
