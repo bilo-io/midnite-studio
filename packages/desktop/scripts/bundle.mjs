@@ -92,6 +92,9 @@ const alias = {
   'jsonc-parser': jsoncParserEsm,
   '@midnite/studio-shared/ipc/channels': resolve(root, '../shared/src/ipc/channels.ts'),
   '@midnite/studio-runtime/app-main/bridge-slice': resolve(root, '../runtime/src/app-main/bridge-slice.ts'),
+  // Phase 156 Theme C: the account service and the one shared file it takes (the launcher bundles both by path too).
+  '@midnite/studio-runtime/account/account-service': resolve(root, '../runtime/src/account/account-service.ts'),
+  '@midnite/studio-shared/account': resolve(root, '../shared/src/account.ts'),
 };
 
 const common = {
