@@ -19,6 +19,7 @@
   "dependencies": {
     "@midnite/studio-shared": "workspace:*",
     "@neondatabase/serverless": "^1.2.2",
+    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.1",
     "react": "^19.0.0",
