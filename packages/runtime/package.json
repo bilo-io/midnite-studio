@@ -33,6 +33,10 @@
     "./agent-run/*": {
       "types": "./dist/agent-run/*.d.ts",
       "default": "./dist/agent-run/*.js"
+    },
+    "./account/*": {
+      "types": "./dist/account/*.d.ts",
+      "default": "./dist/account/*.js"
     }
   },
   "files": [
