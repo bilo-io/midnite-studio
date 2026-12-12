@@ -279,6 +279,11 @@ jobs:
         run: pnpm exec moon run root:typecheck-node root:lint-all root:test-node
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Phase 156 Theme H: server's neon-branch.test.ts applies every migration to a
+          # throwaway Neon branch when both are set, and skips itself when they are not
+          # (forks, and this repo until the secrets are added).
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
 
   # Phase 82 Theme H — `app:test` sharded out of `gate-node` into its own
   # matrix job, the same fix Phase 56 applied to Playwright
