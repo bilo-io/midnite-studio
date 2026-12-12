@@ -157,8 +157,12 @@ export const SETTINGS_SECTIONS: Record<SettingsPageId, readonly SettingsSection[
   'web-apps': [
     section('Third-party apps'),
   ],
-  // Phase 156 Theme D: the Midnyte Account page (Plan arrives with Theme E's billing).
-  account: [section('Midnyte Account', 'sign in', 'sign out', 'email'), section('Team', 'members', 'invite', 'role')],
+  // Phase 156 Theme D: the Midnyte Account page.
+  account: [
+    section('Midnyte Account', 'sign in', 'sign out', 'email'),
+    section('Plan', 'subscription', 'billing', 'renewal'),
+    section('Team', 'members', 'invite', 'role'),
+  ],
   accounts: [
     section('Accounts'),
     section('Add an account'),

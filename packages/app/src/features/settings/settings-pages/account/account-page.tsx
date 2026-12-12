@@ -4,6 +4,7 @@ import type { Role } from '@midnite/studio-shared';
 
 import { SettingsAccordion } from '../../settings-section';
 import { BUTTON, PRIMARY_BUTTON } from './account-styles';
+import { PlanSection } from './plan-section';
 import { TeamSection } from './team-section';
 import { useMidnyteAccount } from './use-midnyte-account';
 
@@ -21,7 +22,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 /**
  * Settings ▸ Account (Phase 156 Theme D): the Midnyte Account. Signed out, it explains that signing in is
  * optional during the alpha and offers Sign in and Create account (the system browser flow). Signed in,
- * it shows who and where — email, workspace, role — with Sign out, and the Team section below.
+ * it shows who and where — email, workspace, role — with Sign out, then the Plan and Team sections.
  */
 export function AccountPage() {
   const { state, signIn, signUp, signOut } = useMidnyteAccount();
@@ -78,6 +79,7 @@ export function AccountPage() {
           </div>
         </div>
       </SettingsAccordion>
+      <PlanSection reloadKey={`${account.userId}:${account.tenantId}`} />
       <TeamSection userId={account.userId} />
     </div>
   );

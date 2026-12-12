@@ -1,8 +1,9 @@
-import type { AccountSummary, MidniteStudioBridge, TenantMembers, TenantSummary } from '@midnite/studio-shared';
+import type { AccountSummary, MidniteStudioBridge, SubscriptionSummary, TenantMembers, TenantSummary } from '@midnite/studio-shared';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountPage } from './account-page';
+import { formatPlanDate } from './plan-section';
 
 const TEAM_ID = '00000000-0000-4000-8000-000000000002';
 const PERSONAL_ID = '00000000-0000-4000-8000-000000000001';
@@ -43,6 +44,7 @@ function tenantsBridge(role: TenantSummary['role'], extra: Partial<MidniteStudio
     setRole: vi.fn(async () => ({ ok: true as const, value: null })),
     removeMember: vi.fn(),
     setDefault: vi.fn(async () => ({ ok: true as const, value: null })),
+    subscription: vi.fn(async () => ({ ok: true as const, value: null })),
     ...extra,
   } as unknown as MidniteStudioBridge['tenants'];
 }
@@ -125,5 +127,48 @@ describe('Settings ▸ Account (Phase 156 Theme D)', () => {
     mount(account(), tenants);
     fireEvent.change(await screen.findByLabelText('Role for charles@example.com'), { target: { value: 'viewer' } });
     expect(await screen.findByText('A team needs at least one admin')).toBeDefined();
+  });
+});
+
+const sub = (overrides: Partial<SubscriptionSummary> = {}): SubscriptionSummary => ({
+  planId: 'pro',
+  status: 'active',
+  statusReason: null,
+  startDate: '2026-12-01T00:00:00.000Z',
+  endDate: '2027-01-01T00:00:00.000Z',
+  cancelAtPeriodEnd: false,
+  ...overrides,
+});
+
+const withSub = (value: SubscriptionSummary | null, role: TenantSummary['role'] = 'admin') =>
+  tenantsBridge(role, { subscription: vi.fn(async () => ({ ok: true as const, value })) });
+
+const planRow = (label: string) => screen.findByText(label, { selector: 'dt' }).then((dt) => dt.nextElementSibling?.textContent);
+
+describe('Settings ▸ Account ▸ Plan', () => {
+  it('a workspace with no subscription reads as Free and Active, with no renewal', async () => {
+    mount(account(), withSub(null));
+    expect(await planRow('Plan')).toBe('Free');
+    expect(await planRow('Status')).toBe('Active');
+    expect(screen.queryByText('Renews', { selector: 'dt' })).toBeNull();
+  });
+
+  it('a renewing Pro plan shows Active and the renewal date', async () => {
+    mount(account(), withSub(sub()));
+    expect(await planRow('Plan')).toBe('Pro');
+    expect(await planRow('Status')).toBe('Active');
+    expect(await planRow('Renews')).toBe(formatPlanDate('2027-01-01T00:00:00.000Z'));
+  });
+
+  it('a plan set to cancel says when, and does not renew', async () => {
+    mount(account(), withSub(sub({ cancelAtPeriodEnd: true })));
+    expect(await planRow('Status')).toBe(`Cancels on ${formatPlanDate('2027-01-01T00:00:00.000Z')}`);
+    expect(screen.queryByText('Renews', { selector: 'dt' })).toBeNull();
+  });
+
+  it('a failed payment reads Past due', async () => {
+    mount(account({ role: 'viewer' }), withSub(sub({ planId: 'team', status: 'past_due' }), 'viewer'));
+    expect(await planRow('Plan')).toBe('Team');
+    expect(await planRow('Status')).toBe('Past due');
   });
 });
