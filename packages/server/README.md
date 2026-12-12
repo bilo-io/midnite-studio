@@ -53,8 +53,9 @@ dashboard state; nothing here deploys on its own.
    (the install runs from the monorepo root and builds `shared` from source).
 3. **Framework**: Next.js (from `vercel.json`). **Node.js version**: 24.x (also `engines.node`).
 4. **Environment variables** (Production + Preview):
-   - `GITHUB_PACKAGES_TOKEN` — a `read:packages` token. The repo's `.npmrc` reads it for the
-     `@bilo-io` registry; without it the install warns or fails.
+   - `GITHUB_PACKAGES_TOKEN` — a `read:packages` token for the `@bilo-io` registry. pnpm 10
+     ignores env-expanded auth in the repo's `.npmrc`, so `installCommand` writes it to the build
+     machine's `~/.npmrc` first, exactly as CI does.
    - Every key in [`.env.example`](.env.example). `DATABASE_URL` comes from the Neon integration
      (next step) — do not set it by hand. Groups not yet used (auth, stripe, admin) can wait until
      their theme lands.
