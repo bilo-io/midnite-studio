@@ -234,6 +234,7 @@ const bridge: Pick<
     setRole: (request) => call(TENANT_CHANNELS.setRole, request),
     removeMember: (request) => call(TENANT_CHANNELS.removeMember, request),
     setDefault: (request) => call(TENANT_CHANNELS.setDefault, request),
+    subscription: () => call(TENANT_CHANNELS.subscription),
   },
   entitlements: {
     get: () => call(ENTITLEMENTS_CHANNELS.get),

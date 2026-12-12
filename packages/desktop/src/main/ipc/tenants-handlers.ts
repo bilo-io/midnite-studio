@@ -9,6 +9,7 @@ import {
   TenantsRemoveMemberRequestSchema,
   TenantsSetDefaultRequestSchema,
   TenantsSetRoleRequestSchema,
+  TenantsSubscriptionRequestSchema,
   resolveServerOrigin,
   type TenantOpFailure,
 } from '@midnite/studio-shared';
@@ -40,4 +41,5 @@ export function registerTenantsHandlers(): void {
   handle(TENANT_CHANNELS.setRole, TenantsSetRoleRequestSchema, (p) => client.setRole(p), invalid);
   handle(TENANT_CHANNELS.removeMember, TenantsRemoveMemberRequestSchema, (p) => client.removeMember(p), invalid);
   handle(TENANT_CHANNELS.setDefault, TenantsSetDefaultRequestSchema, (p) => client.setDefault(p), invalid);
+  handle(TENANT_CHANNELS.subscription, TenantsSubscriptionRequestSchema, () => client.subscription(), invalid);
 }
