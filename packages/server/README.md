@@ -113,11 +113,14 @@ is built by `adminRoute` (`src/lib/admin-client.ts`), which runs `requireAdminCl
 the `Authorization: Admin-App <ADMIN_APP_SECRET>` credential (constant-time compare)
 plus `X-Midnite-Client: admin`, an `admin`-audience session token in
 `X-Midnite-Admin-Session`, and the user still `is_platform_admin` — any failure is the
-same `404`. `src/admin/admin-routes.test.ts` fails on a route that skips it.
+same `404`. `src/admin/admin-routes.test.ts` fails on a route that skips it. `src/proxy.ts`
+answers 404 to any `/api/admin/*` request without the app credential before routing, so even a
+405 for an unexported method never confirms a route exists.
 
 | Route | |
 |---|---|
 | `POST /api/admin/auth/sign-in` | credential only; 5/min per IP; 10 failures lock an email for 15 min (`admin_sign_in_attempts`). Mints a 12-hour, non-sliding `admin` session. |
+| `POST /api/admin/auth/sign-out` | ends the caller's admin session (audited) |
 | `GET /api/admin/overview` | counts |
 | `GET /api/admin/users?q&cursor`, `GET /api/admin/users/:id` | 50 a page |
 | `POST /api/admin/users/:id/revoke-sessions`, `DELETE /api/admin/users/:id { confirmEmail }` | audited |
@@ -125,6 +128,9 @@ same `404`. `src/admin/admin-routes.test.ts` fails on a route that skips it.
 | `GET /api/admin/subscriptions?plan&status`, `GET /api/admin/audit?action&actor&cursor` | |
 
 Admin-audience tokens open nothing else: `getSessionUser(req)` (audience `app`) ignores
-them, and `/api/auth/*` refuses an admin bearer (`src/auth/audience-gate.ts`).
+them — and never slides them: Better Auth's own refresh is off in `makeResolveSession`, which
+slides only `app` sessions itself — and `/api/auth/*` refuses an admin bearer and 404s the
+session-management endpoints (`list-sessions`, `revoke-*`) that would reach admin sessions
+(`src/auth/audience-gate.ts`).
 Grant or revoke platform admin with `pnpm --filter @midnite/server admin:grant <email>` /
 `admin:revoke <email>` (needs `DATABASE_URL`; each writes `audit_log`) — no API does it.
