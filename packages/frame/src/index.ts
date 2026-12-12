@@ -590,6 +590,12 @@ export {
 export { useMonitorPrefsStore, type MonitorPrefsState } from './prefs/monitor-prefs-store';
 export { useFeatureFlag, useFeatureFlagsStore, type FeatureFlagsState } from './prefs/feature-flags-store';
 export {
+  startEntitlementsSync,
+  useEntitlements,
+  useEntitlementsStore,
+  type EntitlementsState,
+} from './prefs/entitlements-store';
+export {
   useDisabledFeatures,
   useFeatureOn,
   useFeatureTogglesStore,

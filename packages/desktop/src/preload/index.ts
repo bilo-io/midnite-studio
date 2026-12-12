@@ -10,6 +10,8 @@ import { createWindowChromeBridge } from '@midnite/studio-runtime/app-main/windo
 import {
   ACCOUNT_CHANNELS,
   TENANT_CHANNELS,
+  BILLING_CHANNELS,
+  ENTITLEMENTS_CHANNELS,
   APP_VERSION_ARG,
   CHANNELS,
   EVENT_CHANNELS,
@@ -110,6 +112,8 @@ const bridge: Pick<
   MidniteStudioBridge,
   | 'account'
   | 'tenants'
+  | 'billing'
+  | 'entitlements'
   | 'guardSweepNow'
   | 'guardClearBrowserHistory'
   | 'homeDir'
@@ -230,6 +234,14 @@ const bridge: Pick<
     setRole: (request) => call(TENANT_CHANNELS.setRole, request),
     removeMember: (request) => call(TENANT_CHANNELS.removeMember, request),
     setDefault: (request) => call(TENANT_CHANNELS.setDefault, request),
+  },
+  entitlements: {
+    get: () => call(ENTITLEMENTS_CHANNELS.get),
+    onChanged: (listener) => subscribe(ENTITLEMENTS_CHANNELS.changed, listener),
+  },
+  billing: {
+    checkout: (request) => call(BILLING_CHANNELS.checkout, request),
+    portal: () => call(BILLING_CHANNELS.portal),
   },
   /*
     A plain value, not a channel: it never changes for the life of the process,
