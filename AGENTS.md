@@ -161,7 +161,17 @@ map, the module layer and a guide to extracting the next feature are in [`docs/A
   else from the workspace, and nothing imports it (eslint, both directions;
   `scripts/layer-boundaries.test.mjs`). Env is parsed lazily per group (`getEnv('db')`…), so `next build`
   and its tests need no secrets; handlers are factories with injected deps and tests never reach Neon.
-  `next build` is Vercel's job, not CI's. See [`packages/server/README.md`](packages/server/README.md).
+  `next build` is Vercel's job, not CI's. The system — architecture, env keys, Neon/Vercel and Stripe
+  setup, desktop sign-in, the data model, entitlements — is in [`docs/SERVER.md`](docs/SERVER.md); the
+  layout is in [`packages/server/README.md`](packages/server/README.md).
+- **`packages/admin`** — the Midnyte admin console (Phase 156 Theme G): a separate Next.js app on its own
+  Vercel project and domain, **off the graph with no database access** — it imports
+  `@midnite/studio-shared` and nothing else from the workspace, never the server, and no drizzle or Neon
+  driver (eslint; `scripts/layer-boundaries.test.mjs`). It reaches data only through the server's
+  `/api/admin/*`, from its server side, and every call needs **two keys**: the `Admin-App <ADMIN_APP_SECRET>`
+  app credential, which no Midnite app or the website holds, and an `admin`-audience session of a platform
+  admin — an `app`-audience session from a desktop app gets a 404. Platform admin is granted only by
+  `admin:grant` or `MIDNITE_ADMIN_EMAILS`, never by an API. See [`docs/SERVER.md`](docs/SERVER.md).
 - **`apps/studio`** — Studio's composition (above); the suite apps are Agents, Media, GameDev, Vanguard, Mind, Money, Browser and the launcher (Science is catalog-only so far). Coder, Creator, Cleaner, Vault, Monitor and Capture are no longer apps: they are modules (`packages/modules/*`) that Agents, Media, GameDev, Vanguard and Mind mount.
 - **`apps/mobile`** — Midnite Mobile, the Expo companion app ([`docs/MOBILE.md`](docs/MOBILE.md)). **Expo Go
   only** (no custom native code, no dev client) and, like the launcher and the website, **off the Studio
