@@ -182,4 +182,6 @@ export * from './invoice-math';
 export * from './contract-dates';
 export * from './guard-fix-prompt';
 export * from './account';
+export * from './rbac';
+export * from './tenants';
 export * from './server-origin';

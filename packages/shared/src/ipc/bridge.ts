@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 
 import type { AccountBridge } from '../account';
+import type { TenantsBridge } from '../tenants';
 import type { ActLogEvent, ActRunResult, ActStatus, ActWorkflow } from '../act';
 
 import type {
@@ -335,6 +336,13 @@ export type MidniteStudioBridge = {
    * Channels are `ACCOUNT_CHANNELS`; the launcher exposes the same shape.
    */
   account: AccountBridge;
+  /**
+   * Midnyte Account tenants (Phase 156 Theme F): the caller's tenants, members,
+   * invites, role changes and default tenant, over `TENANT_CHANNELS`. Each call
+   * answers a `TenantOpResult` (`unauthorized` when signed out); the server
+   * decides who may do what (`rbac.ts`).
+   */
+  tenants: TenantsBridge;
   /**
    * The user's home directory, as an absolute path.
    *
