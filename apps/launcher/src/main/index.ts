@@ -211,6 +211,7 @@ if (!app.requestSingleInstanceLock()) {
           onFailed: (message) => mainWindow?.webContents.send(LAUNCHER_CHANNELS.selfUpdateFailed, message),
         }),
     };
+    const account = registerAccountIpc(() => mainWindow);
     registerIpc(() => mainWindow, {
       ops: createAppsOps({
         runtimeVersion: app.getVersion(),
@@ -232,8 +233,7 @@ if (!app.requestSingleInstanceLock()) {
         await writeLauncherSettings(privacyFile(app.getPath('userData')), next);
         return launcherPrivacyView(await readLauncherSettings(privacyFile(app.getPath('userData'))));
       },
-    });
-    registerAccountIpc(() => mainWindow);
+    }, account);
     createWindow();
     ready = true;
     const first = pendingLink ?? linkFromArgv(process.argv);

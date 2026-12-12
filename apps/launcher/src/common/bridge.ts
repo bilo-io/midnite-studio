@@ -1,4 +1,4 @@
-import type { AccountBridge } from '@midnite/studio-shared/account';
+import type { AccountBridge, PlanId } from '@midnite/studio-shared/account';
 import type { ChangelogAppId } from '@midnite/studio-shared/release';
 
 import type { AppId, BundleAppId } from './catalog';
@@ -48,6 +48,10 @@ export const LAUNCHER_CHANNELS = {
   changelogOpen: 'launcher:changelog:open',
   themeSet: 'launcher:theme:set',
   changelogGet: 'launcher:changelog:get',
+  /** Phase 156 Theme D: the signed-in account's plan for the menu badge (`PlanId | null`). */
+  accountPlan: 'launcher:account:plan',
+  /** Opens `${MIDNITE_SERVER_ORIGIN}/account` in the browser. */
+  accountManage: 'launcher:account:manage',
 } as const;
 
 /** An installed copy of Midnite Studio. `version` is `null` when its Info.plist would not say. */
@@ -132,6 +136,13 @@ export type StatusOptions = { manual?: boolean };
 export type LauncherBridge = {
   /** Midnyte Account (Phase 156 Theme C) — the same shape as `window.midniteStudio.account`, over `ACCOUNT_CHANNELS`. */
   account: AccountBridge;
+  /** The launcher's account extras (Phase 156 Theme D). */
+  accountExtras: {
+    /** The plan for the menu badge; `null` when signed out or the server cannot say. Never throws. */
+    plan(): Promise<PlanId | null>;
+    /** "Manage account": the server's account page in the browser. */
+    manage(): Promise<LauncherResult>;
+  };
   launcherVersion: string;
   platform: { os: string; arch: string };
   studio: {

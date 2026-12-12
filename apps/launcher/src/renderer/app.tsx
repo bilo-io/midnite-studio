@@ -8,6 +8,8 @@ import { APPS, SECTION_LABELS, appById, type AppId, type LauncherApp } from '../
 import { compareVersions } from '../common/version';
 import { getBridge } from './bridge';
 import { PrivacyDialog } from './components/privacy-dialog';
+import { AccountMenu } from './components/account-menu';
+import { AccountPrompt } from './components/account-prompt';
 import { AppDetail } from './components/app-detail';
 import type { MenuItem } from './components/app-menu';
 import { ChangelogList, changelogAppOf, useChangelog } from './components/changelog';
@@ -26,6 +28,7 @@ import {
   type SortKey,
 } from './model';
 import { applyTheme, readTheme } from './theme';
+import { useAccount } from './use-account';
 import { useApps } from './use-apps';
 import { useSuiteChangelog } from './use-changelog';
 
@@ -66,6 +69,7 @@ export function App() {
   const apps = useApps();
   const { studio } = apps;
   const bridge = getBridge();
+  const account = useAccount(bridge);
   const [layout, setLayoutState] = useState<Layout>(readLayout);
   const [theme, setThemeState] = useState<ThemeSource>(readTheme);
   const setTheme = (next: ThemeSource) => {
@@ -345,6 +349,7 @@ export function App() {
           >
             <LuTrash2 size={15} />
           </button>
+          <AccountMenu account={account} />
         </div>
       </header>
 
@@ -444,6 +449,9 @@ export function App() {
                 )}
               </section>
             ))}
+            {account.state.status === 'signed-out' && (
+              <AccountPrompt version={bridge.launcherVersion} onCreate={() => void account.signUp()} />
+            )}
           </>
         )}
       </main>

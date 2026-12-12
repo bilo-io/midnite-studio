@@ -20,6 +20,10 @@ const bridge: LauncherBridge = {
       return () => ipcRenderer.removeListener(ACCOUNT_CHANNELS.changed, handler);
     },
   },
+  accountExtras: {
+    plan: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.accountPlan),
+    manage: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.accountManage),
+  },
   launcherVersion: versionArg?.slice('--launcher-version='.length) ?? '0.0.0',
   platform: { os: process.platform, arch: process.arch },
   studio: {
