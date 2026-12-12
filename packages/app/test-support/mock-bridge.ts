@@ -2249,6 +2249,26 @@ export function buildMockBridge(data: MockFixtures) {
       signOut: async () => ({ ok: true as const }),
       onChanged: () => () => {},
     },
+    // Phase 156 Theme E: anonymous entitlements; billing needs a signed-in account the mock never has.
+    entitlements: {
+      // `ANONYMOUS_ENTITLEMENTS`, inlined: this function is serialised into the page and can import nothing.
+      get: async () => ({
+        ok: true as const,
+        value: {
+          planId: 'free' as const,
+          status: 'inactive' as const,
+          anonymous: true,
+          features: [] as string[],
+          validUntil: '1970-01-01T00:00:00.000Z',
+          fetchedAt: '1970-01-01T00:00:00.000Z',
+        },
+      }),
+      onChanged: () => () => {},
+    },
+    billing: {
+      checkout: async () => ({ ok: false as const, kind: 'unauthorized' as const, message: 'Sign in to manage billing' }),
+      portal: async () => ({ ok: false as const, kind: 'unauthorized' as const, message: 'Sign in to manage billing' }),
+    },
     forgeAccounts: {
       list: async () => data.forgeAccounts ?? [],
       add: async () => ({ ok: false as const, error: 'not implemented in the mock bridge' }),

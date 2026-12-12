@@ -102,6 +102,7 @@ import { configureUiBridge } from '@midnite/studio-feature-companion/main/ui-bri
 import { registerCompanionHandlers } from './ipc/companion-handlers';
 import { registerPermissionsHandlers } from './ipc/permissions-handlers';
 import { registerAccountHandlers } from './ipc/account-handlers';
+import { registerEntitlementsHandlers } from './ipc/entitlements-handlers';
 import { configurePrivacy, registerPrivacyHandlers } from './ipc/privacy-handlers';
 import { registerFeatureDataHandlers } from './ipc/feature-data-handlers';
 import { configureSessions, registerSessionsHandlers } from './ipc/sessions-handlers';
@@ -1135,6 +1136,8 @@ export const startStudioMain: StartStudioMain = () => {
       configureSecrets(createSecretsVault(studioVault));
       // Phase 156 Theme C: Midnyte Account sign-in; the session lives in the vault's `midnite-account` namespace.
       registerAccountHandlers(studioVault);
+      // Phase 156 Theme E: plan entitlements (offline grace cache) and the Stripe Checkout / Portal openers.
+      registerEntitlementsHandlers();
       // Phase 121 Theme D: every outbound prompt is scrubbed against the vault's values, and two canaries are planted.
       const outboundSource = createOutboundSecretSource({ vault: studioVault, ttlMs: 0 });
       configureOutboundSecrets(createOutboundSecretSource({ vault: studioVault }));

@@ -9,6 +9,8 @@ import { createWindowChromeBridge } from '@midnite/studio-runtime/app-main/windo
 
 import {
   ACCOUNT_CHANNELS,
+  BILLING_CHANNELS,
+  ENTITLEMENTS_CHANNELS,
   APP_VERSION_ARG,
   CHANNELS,
   EVENT_CHANNELS,
@@ -108,6 +110,8 @@ const windowChrome: WindowChromeBridge = createWindowChromeBridge(
 const bridge: Pick<
   MidniteStudioBridge,
   | 'account'
+  | 'billing'
+  | 'entitlements'
   | 'guardSweepNow'
   | 'guardClearBrowserHistory'
   | 'homeDir'
@@ -219,6 +223,14 @@ const bridge: Pick<
     signUp: () => call(ACCOUNT_CHANNELS.signUp),
     signOut: () => call(ACCOUNT_CHANNELS.signOut),
     onChanged: (listener) => subscribe(ACCOUNT_CHANNELS.changed, listener),
+  },
+  entitlements: {
+    get: () => call(ENTITLEMENTS_CHANNELS.get),
+    onChanged: (listener) => subscribe(ENTITLEMENTS_CHANNELS.changed, listener),
+  },
+  billing: {
+    checkout: (request) => call(BILLING_CHANNELS.checkout, request),
+    portal: () => call(BILLING_CHANNELS.portal),
   },
   /*
     A plain value, not a channel: it never changes for the life of the process,

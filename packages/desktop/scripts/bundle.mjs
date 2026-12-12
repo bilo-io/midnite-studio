@@ -94,6 +94,9 @@ const alias = {
   '@midnite/studio-runtime/app-main/bridge-slice': resolve(root, '../runtime/src/app-main/bridge-slice.ts'),
   // Phase 156 Theme C: the account service and the one shared file it takes (the launcher bundles both by path too).
   '@midnite/studio-runtime/account/account-service': resolve(root, '../runtime/src/account/account-service.ts'),
+  // Phase 156 Theme E: the entitlements cache and the billing client, source-only like the account service.
+  '@midnite/studio-runtime/account/entitlements': resolve(root, '../runtime/src/account/entitlements.ts'),
+  '@midnite/studio-runtime/account/billing-client': resolve(root, '../runtime/src/account/billing-client.ts'),
   '@midnite/studio-shared/account': resolve(root, '../shared/src/account.ts'),
   '@midnite/studio-shared/server-origin': resolve(root, '../shared/src/server-origin.ts'),
 };

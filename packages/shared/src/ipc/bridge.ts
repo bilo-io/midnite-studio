@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import type { AccountBridge } from '../account';
+import type { AccountBridge, BillingBridge, EntitlementsBridge } from '../account';
 import type { ActLogEvent, ActRunResult, ActStatus, ActWorkflow } from '../act';
 
 import type {
@@ -335,6 +335,13 @@ export type MidniteStudioBridge = {
    * Channels are `ACCOUNT_CHANNELS`; the launcher exposes the same shape.
    */
   account: AccountBridge;
+  /**
+   * What the signed-in plan unlocks (Phase 156 Theme E), cached by main with an
+   * offline grace until `validUntil`. Signed out is `ANONYMOUS_ENTITLEMENTS`.
+   */
+  entitlements: EntitlementsBridge;
+  /** Opens Stripe Checkout / the Customer Portal in the system browser (Phase 156 Theme E). */
+  billing: BillingBridge;
   /**
    * The user's home directory, as an absolute path.
    *
