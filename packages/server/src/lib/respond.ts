@@ -51,7 +51,10 @@ export type RouteHandler<C = unknown> = (request: Request, context: C) => Respon
  * `500 { ok: false, kind: 'error', message: 'Internal error' }` — never a stack,
  * never the thrown message, which may carry a query or a secret.
  */
-export function route<C = unknown>(handler: RouteHandler<C>, options: { log?: Logger } = {}): RouteHandler<C> {
+export function route<C = unknown>(
+  handler: RouteHandler<C>,
+  options: { log?: Logger } = {},
+): (request: Request, context: C) => Promise<Response> {
   const log = options.log ?? logError;
   return async (request, context) => {
     try {
