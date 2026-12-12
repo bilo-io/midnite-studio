@@ -1,0 +1,33 @@
+{
+  "name": "@midnite/server",
+  "version": "0.0.7",
+  "private": true,
+  "description": "Midnyte Accounts server (Phase 156): a Next.js App Router project on Vercel + Neon Postgres via Drizzle. Off the Studio graph: imports @midnite/studio-shared and nothing else from the workspace.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 4100",
+    "build": "next build",
+    "start": "next start -p 4100",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
+  },
+  "dependencies": {
+    "@midnite/studio-shared": "workspace:*",
+    "@neondatabase/serverless": "^1.2.2",
+    "drizzle-orm": "^0.45.4",
+    "next": "16.5.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5.6.3",
+    "vitest": "^4.0.0"
+  }
+}
