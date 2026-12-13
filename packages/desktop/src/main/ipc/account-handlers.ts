@@ -14,6 +14,7 @@ import {
   AccountRequestSchema,
   type AccountGetResponse,
   type AccountOpFailure,
+  type AccountSummary,
 } from '@midnite/studio-shared/account';
 import { resolveServerOrigin } from '@midnite/studio-shared/server-origin';
 
@@ -32,6 +33,14 @@ const invalid = (message: string): AccountOpFailure => ({ ok: false, kind: 'erro
 
 let service: AccountService | null = null;
 
+const accountListeners = new Set<(account: AccountSummary | null) => void>();
+
+/** Runs `listener` after every sign-in, sign-out and expiry (Theme E refreshes entitlements on it). */
+export function onAccountChanged(listener: (account: AccountSummary | null) => void): () => void {
+  accountListeners.add(listener);
+  return () => accountListeners.delete(listener);
+}
+
 /** The account service, once `registerAccountHandlers` has run (Themes D–H read `authHeader()` from it). */
 export function accountService(): AccountService | null {
   return service;
@@ -48,7 +57,10 @@ export function registerAccountHandlers(vault: VaultClient): void {
       write: (value) => vault.set(ACCOUNT_VAULT_NAMESPACE, ACCOUNT_VAULT_KEY, value),
       clear: () => vault.delete(ACCOUNT_VAULT_NAMESPACE, ACCOUNT_VAULT_KEY),
     },
-    onChanged: (account) => broadcastToAllWindows(ACCOUNT_CHANNELS.changed, account),
+    onChanged: (account) => {
+      broadcastToAllWindows(ACCOUNT_CHANNELS.changed, account);
+      for (const listener of accountListeners) listener(account);
+    },
   });
   service = created;
 

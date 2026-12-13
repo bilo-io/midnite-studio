@@ -195,3 +195,62 @@ export interface AccountBridge {
   /** Pushed on every sign-in, sign-out and expiry; returns the unsubscribe. */
   onChanged(listener: (account: AccountSummary | null) => void): () => void;
 }
+
+// ── Entitlements and billing on the desktop (Phase 156 Theme E) ─────────────
+
+/**
+ * Studio's entitlements channels. `get` answers what main holds now (last-good
+ * until its `validUntil`, then `ANONYMOUS_ENTITLEMENTS`); `changed` is a push.
+ */
+export const ENTITLEMENTS_CHANNELS = {
+  get: 'entitlements:get',
+  changed: 'entitlements:changed',
+} as const;
+
+/** `entitlements:get`. */
+export const EntitlementsGetResponseSchema = z.union([
+  z.object({ ok: z.literal(true), value: EntitlementsSchema }),
+  AccountOpFailureSchema,
+]);
+export type EntitlementsGetResponse = z.infer<typeof EntitlementsGetResponseSchema>;
+
+/** `window.midniteStudio.entitlements`. */
+export interface EntitlementsBridge {
+  get(): Promise<EntitlementsGetResponse>;
+  /** Pushed whenever the effective entitlements change; returns the unsubscribe. */
+  onChanged(listener: (entitlements: Entitlements) => void): () => void;
+}
+
+/**
+ * Studio's billing channels: main asks the server for a Checkout or Customer
+ * Portal session with the signed-in bearer and opens it in the system browser.
+ * The renderer never sees the token or the URL.
+ */
+export const BILLING_CHANNELS = {
+  checkout: 'billing:checkout',
+  portal: 'billing:portal',
+} as const;
+
+/** `billing:checkout`'s payload — what `POST /api/v1/billing/checkout` takes. */
+export const BillingCheckoutRequestSchema = z.object({
+  planId: z.enum(['pro', 'team']),
+  seats: z.number().int().min(1).max(1000).optional(),
+});
+export type BillingCheckoutRequest = z.infer<typeof BillingCheckoutRequestSchema>;
+
+/** `billing:portal` takes no payload. */
+export const BillingPortalRequestSchema = z.undefined();
+
+/**
+ * `billing:checkout` / `billing:portal`: `{ ok: true }` once the browser is open,
+ * or the server's failure kind (`unauthorized` when signed out, `forbidden` for a
+ * non-admin, `conflict` when already subscribed…) for the UI to render.
+ */
+export const BillingOpenResponseSchema = z.union([z.object({ ok: z.literal(true) }), ApiFailSchema]);
+export type BillingOpenResponse = z.infer<typeof BillingOpenResponseSchema>;
+
+/** `window.midniteStudio.billing`. */
+export interface BillingBridge {
+  checkout(request: BillingCheckoutRequest): Promise<BillingOpenResponse>;
+  portal(): Promise<BillingOpenResponse>;
+}

@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import type { AccountBridge } from '../account';
+import type { AccountBridge, BillingBridge, EntitlementsBridge } from '../account';
 import type { TenantsBridge } from '../tenants';
 import type { ActLogEvent, ActRunResult, ActStatus, ActWorkflow } from '../act';
 
@@ -343,6 +343,13 @@ export type MidniteStudioBridge = {
    * decides who may do what (`rbac.ts`).
    */
   tenants: TenantsBridge;
+  /**
+   * What the signed-in plan unlocks (Phase 156 Theme E), cached by main with an
+   * offline grace until `validUntil`. Signed out is `ANONYMOUS_ENTITLEMENTS`.
+   */
+  entitlements: EntitlementsBridge;
+  /** Opens Stripe Checkout / the Customer Portal in the system browser (Phase 156 Theme E). */
+  billing: BillingBridge;
   /**
    * The user's home directory, as an absolute path.
    *
