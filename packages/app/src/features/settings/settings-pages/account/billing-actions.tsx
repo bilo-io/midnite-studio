@@ -1,25 +1,15 @@
 import { useEffect, useState } from 'react';
 import { LuCreditCard } from 'react-icons/lu';
 
-import { can, type PlanId, type Role } from '@midnite/studio-shared';
+import { can, type BillingOpenResponse, type MidniteStudioBridge, type PlanId, type Role } from '@midnite/studio-shared';
 
 import { BUTTON, PRIMARY_BUTTON } from './account-styles';
 
-/*
-  STAND-IN until Theme E (#1946) merges: its `BillingBridge` / `EntitlementsBridge` and the
-  `billing` / `entitlements` members of `MidniteStudioBridge`. Structural copies of E's names, read
-  optionally so the page renders without them; replaced by E's exports on the rebase.
-*/
-type BillingOpenResult = { ok: true } | { ok: false; kind: string; message: string };
-type BillingBridgeStandIn = {
-  checkout(request: { planId: 'pro' | 'team'; seats?: number }): Promise<BillingOpenResult>;
-  portal(): Promise<BillingOpenResult>;
-};
-type EntitlementsBridgeStandIn = { onChanged(listener: (entitlements: unknown) => void): () => void };
-type WithBilling = { billing?: BillingBridgeStandIn; entitlements?: EntitlementsBridgeStandIn };
+type BillingOpenResult = BillingOpenResponse;
 
-const studio = (): WithBilling | undefined =>
-  typeof window === 'undefined' ? undefined : (window.midniteStudio as WithBilling | undefined);
+/** Studio's bridge, read optionally: a plain browser (or an older preload) has neither billing nor entitlements. */
+const studio = (): Partial<Pick<MidniteStudioBridge, 'billing' | 'entitlements'>> | undefined =>
+  typeof window === 'undefined' ? undefined : window.midniteStudio;
 
 /** Bumps on every entitlements push, so the Plan section re-reads after a checkout or a portal change. */
 export function useEntitlementsTick(): number {
