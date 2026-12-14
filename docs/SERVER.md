@@ -187,7 +187,12 @@ DATABASE_URL=… pnpm --filter @midnite/server admin:grant <email>    # the user
 DATABASE_URL=… pnpm --filter @midnite/server admin:revoke <email>
 ```
 
-Each writes an `audit_log` row. Or list the email in `MIDNITE_ADMIN_EMAILS` before the user signs up:
+Each writes an `audit_log` row.
+
+A manual plan override from the console (`POST /api/admin/tenants/:id/subscription-override`, with a
+required reason) is refused with 409 over a live Stripe subscription unless `cancelStripe: true`, which
+cancels it at Stripe first (`cancelStripeSubscription` in `src/admin/deps.ts`); deleting a user from the
+console cancels their billing the same way (`cancelBilling`). Or list the email in `MIDNITE_ADMIN_EMAILS` before the user signs up:
 provisioning grants it at sign-up and audits it as `admin.granted`. Removing an email from the list later
 revokes nothing — use `admin:revoke`.
 
@@ -217,6 +222,21 @@ The link alone signs nobody in.
 
 `GET /api/v1/me` answers the `AccountSummary`; `DELETE /api/v1/me` deletes the account (it needs a session
 under 15 minutes old, and refuses while the user is the sole admin of a team).
+`GET /api/v1/me/subscription` answers the default tenant's `SubscriptionSummary` (or `null`) to any member
+(`tenant.read`).
+
+### Account screens
+
+- **Launcher** — an account menu in its top bar: sign in, create account, the plan, manage billing and sign
+  out (`launcher:account:plan` / `launcher:account:manage`, beside the `account:*` channels). Signing in
+  from the launcher hands the session on to Studio (above).
+- **Studio** — **Settings ▸ Account** (`packages/app/src/features/settings/settings-pages/account/`): the
+  account, the plan with its status and renewal date, Upgrade / Manage billing (`billing:*`), a Team section
+  (`tenants:*`: create a team from a personal tenant; on a team, members with invite and role controls
+  that follow `can(role, …)`), and sign-out. A
+  `midnite-studio://account?handoff=<code>` link lands on this page.
+- **Website** — header links to `/login` and `/signup` on the account server, and the pricing page's
+  buttons go to `/signup?plan=pro|team` (`packages/website/src/account-origin.ts`).
 
 ## 7. Data model
 

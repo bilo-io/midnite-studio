@@ -48,6 +48,7 @@ const TABLES = [
   'plans',
   'rate_limits',
   'session',
+  'stripe_events',
   'subscriptions',
   'tenants',
   'user',
