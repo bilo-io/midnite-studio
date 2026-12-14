@@ -122,6 +122,9 @@ export default defineConfig({
       '@midnite/studio-shared/install-command': fileURLToPath(
         new URL('../shared/src/install-command.ts', import.meta.url),
       ),
+      // Phase 156 Theme D: the Midnyte Account origin the header's Sign in / Create account links point at.
+      // Dependency-free, like `install-command.ts`.
+      '@midnite/studio-shared/server-origin': fileURLToPath(new URL('../shared/src/server-origin.ts', import.meta.url)),
     },
   },
   server: {

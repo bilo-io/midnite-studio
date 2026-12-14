@@ -1,9 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 
 import {
   AccountSessionSchema,
+  DesktopHandoffResponseSchema,
   DesktopTokenResponseSchema,
   type AccountOpFailure,
   type AccountSession,
@@ -64,10 +67,23 @@ export interface AccountService {
   signUp(): Promise<AccountSignInResponse>;
   /** Best-effort server revoke, then the stored session is deleted. */
   signOut(): Promise<AccountSignOutResponse>;
+  /** Abandons an in-flight browser sign-in (its `signIn`/`signUp` resolves `cancelled`); touches no session. */
+  cancel(): void;
   /** The signed-in account, or null when there is none or it has expired. */
   current(): Promise<AccountSummary | null>;
   /** `{ Authorization: 'Bearer …' }` for a call to the server, or null when signed out. */
   authHeader(): Promise<{ Authorization: string } | null>;
+  /**
+   * Phase 156 Theme D, launcher side: a one-time code (60 s) that signs Studio in as this account
+   * (`POST /api/v1/auth/desktop/handoff`), bound to a fresh PKCE verifier the caller hands Studio out of
+   * band ({@link writeHandoffVerifier}) — never in the link. Fails when signed out.
+   */
+  createHandoff(): Promise<{ ok: true; value: { code: string; verifier: string } } | AccountOpFailure>;
+  /**
+   * Studio side: redeems a launcher's code and its verifier for this app's own session. Refused without
+   * a request when a session is already held, so a stray link can never swap the signed-in account.
+   */
+  redeemHandoff(code: string, verifier: string): Promise<AccountSignInResponse>;
 }
 
 const failure = (message: string): AccountOpFailure => ({ ok: false, kind: 'error', message });
@@ -159,28 +175,43 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     return parsed;
   }
 
-  async function exchange(code: string, verifier: string): Promise<AccountSession | AccountOpFailure> {
+  /** POSTs `body` to `path` and reads a `{ token, expiresAt, account }` session out of the answer. */
+  async function postForSession(path: string, body: unknown): Promise<AccountSession | AccountOpFailure> {
     let response: Response;
     try {
-      response = await deps.fetch(`${deps.origin}/api/v1/auth/desktop/token`, {
+      response = await deps.fetch(`${deps.origin}${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code, code_verifier: verifier, client: deps.client }),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
       return failure('Could not reach the Midnyte Account server');
     }
-    let body: unknown;
+    let json: unknown;
     try {
-      body = await response.json();
+      json = await response.json();
     } catch {
       return failure(`The server answered ${response.status}`);
     }
-    const parsed = DesktopTokenResponseSchema.safeParse(body);
+    const parsed = DesktopTokenResponseSchema.safeParse(json);
     if (!parsed.success) return failure('The server sent an unexpected answer');
     if (!parsed.data.ok) return failure(parsed.data.message);
     return parsed.data.data;
+  }
+
+  const exchange = (code: string, verifier: string) =>
+    postForSession('/api/v1/auth/desktop/token', { code, code_verifier: verifier, client: deps.client });
+
+  /** Stores a new session and announces it. */
+  async function keep(session: AccountSession): Promise<AccountSignInResponse> {
+    try {
+      await deps.store.write(JSON.stringify(session));
+    } catch {
+      return failure('Could not save the session');
+    }
+    deps.onChanged?.(session.account);
+    return { ok: true, value: session.account };
   }
 
   async function run(screen: 'login' | 'signup'): Promise<AccountSignInResponse> {
@@ -218,13 +249,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       if ('error' in callback) return failure(callback.error);
       const session = await exchange(callback.code, verifier);
       if ('ok' in session) return session;
-      try {
-        await deps.store.write(JSON.stringify(session));
-      } catch {
-        return failure('Could not save the session');
-      }
-      deps.onChanged?.(session.account);
-      return { ok: true, value: session.account };
+      return keep(session);
     } finally {
       clearTimeout(timer);
       // Only our own canceller: a newer run may already have replaced it.
@@ -237,6 +262,9 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   return {
     signIn: () => run('login'),
     signUp: () => run('signup'),
+    cancel() {
+      cancelPending?.();
+    },
     async signOut() {
       cancelPending?.();
       const session = await readSession();
@@ -266,9 +294,73 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       const session = await readSession();
       return session ? { Authorization: `Bearer ${session.token}` } : null;
     },
+    async createHandoff() {
+      const session = await readSession();
+      if (!session) return failure('Not signed in');
+      const { verifier, challenge } = createPkce();
+      let response: Response;
+      try {
+        response = await deps.fetch(`${deps.origin}/api/v1/auth/desktop/handoff`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${session.token}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ code_challenge: challenge }),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+      } catch {
+        return failure('Could not reach the Midnyte Account server');
+      }
+      let json: unknown;
+      try {
+        json = await response.json();
+      } catch {
+        return failure(`The server answered ${response.status}`);
+      }
+      const parsed = DesktopHandoffResponseSchema.safeParse(json);
+      if (!parsed.success) return failure('The server sent an unexpected answer');
+      if (!parsed.data.ok) return failure(parsed.data.message);
+      return { ok: true, value: { code: parsed.data.data.code, verifier } };
+    },
+    async redeemHandoff(code, verifier) {
+      if (await readSession()) return failure('Already signed in');
+      const session = await postForSession('/api/v1/auth/desktop/handoff/redeem', {
+        code,
+        code_verifier: verifier,
+        client: deps.client,
+      });
+      if ('ok' in session) return session;
+      return keep(session);
+    },
   };
 }
 
 /** The runtime vault key the session lives under, in the `midnite-account` namespace. */
 export const ACCOUNT_VAULT_NAMESPACE = 'midnite-account';
 export const ACCOUNT_VAULT_KEY = 'session';
+
+// ── The handoff verifier's side channel (Phase 156 Theme D) ─────────────────
+
+/**
+ * Where a handoff verifier waits for Studio: one file per code in the user's temp directory (`$TMPDIR` on
+ * macOS is per-user and 0700), named by the code's hash so the code itself is not on disk.
+ */
+export function handoffVerifierPath(dir: string, code: string): string {
+  return join(dir, `midnyte-handoff-${createHash('sha256').update(code).digest('hex').slice(0, 32)}`);
+}
+
+/** Launcher side: leaves the verifier for Studio, readable by this user only. */
+export async function writeHandoffVerifier(dir: string, code: string, verifier: string): Promise<void> {
+  await writeFile(handoffVerifierPath(dir, code), verifier, { mode: 0o600 });
+}
+
+/** Studio side: reads and deletes the verifier left for `code`, or null when there is none. */
+export async function takeHandoffVerifier(dir: string, code: string): Promise<string | null> {
+  const path = handoffVerifierPath(dir, code);
+  try {
+    const verifier = (await readFile(path, 'utf8')).trim();
+    return verifier || null;
+  } catch {
+    return null;
+  } finally {
+    await rm(path, { force: true }).catch(() => {});
+  }
+}

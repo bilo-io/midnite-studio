@@ -1,4 +1,4 @@
-import { ApiResultSchema, type Role } from '@midnite/studio-shared/account';
+import { ApiResultSchema, SubscriptionSummarySchema, type Role, type SubscriptionSummary } from '@midnite/studio-shared/account';
 import {
   InviteCreatedSchema,
   TenantListSchema,
@@ -39,6 +39,7 @@ export interface TenantsClient {
   setRole(input: { tenantId: string; userId: string; role: Role }): Promise<TenantOpResult<null>>;
   removeMember(input: { tenantId: string; userId: string }): Promise<TenantOpResult<null>>;
   setDefault(input: { tenantId: string }): Promise<TenantOpResult<null>>;
+  subscription(): Promise<TenantOpResult<SubscriptionSummary | null>>;
 }
 
 const enc = encodeURIComponent;
@@ -75,5 +76,6 @@ export function createTenantsClient(deps: TenantsClientDeps): TenantsClient {
       call('PATCH', `/api/v1/tenants/${enc(tenantId)}/members/${enc(userId)}`, Null, { role }),
     removeMember: ({ tenantId, userId }) => call('DELETE', `/api/v1/tenants/${enc(tenantId)}/members/${enc(userId)}`, Null),
     setDefault: ({ tenantId }) => call('POST', '/api/v1/me/default-tenant', Null, { tenantId }),
+    subscription: () => call('GET', '/api/v1/me/subscription', SubscriptionSummarySchema.nullable()),
   };
 }

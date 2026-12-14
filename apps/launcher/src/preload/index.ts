@@ -14,11 +14,16 @@ const bridge: LauncherBridge = {
     signIn: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signIn),
     signUp: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signUp),
     signOut: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signOut),
+    cancel: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.cancel),
     onChanged: (listener) => {
       const handler = (_event: unknown, account: Parameters<typeof listener>[0]) => listener(account);
       ipcRenderer.on(ACCOUNT_CHANNELS.changed, handler);
       return () => ipcRenderer.removeListener(ACCOUNT_CHANNELS.changed, handler);
     },
+  },
+  accountExtras: {
+    plan: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.accountPlan),
+    manage: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.accountManage),
   },
   launcherVersion: versionArg?.slice('--launcher-version='.length) ?? '0.0.0',
   platform: { os: process.platform, arch: process.arch },

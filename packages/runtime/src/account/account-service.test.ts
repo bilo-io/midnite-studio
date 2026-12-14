@@ -1,11 +1,19 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { get } from 'node:http';
 import { join } from 'node:path';
 
 import type { AccountSummary } from '@midnite/studio-shared/account';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createAccountService, type AccountSessionStore } from './account-service';
+import {
+  createAccountService,
+  handoffVerifierPath,
+  takeHandoffVerifier,
+  writeHandoffVerifier,
+  type AccountSessionStore,
+} from './account-service';
 
 const ORIGIN = 'https://account.example.test';
 const ACCOUNT: AccountSummary = {
@@ -206,9 +214,84 @@ describe('account service', () => {
     expect(await other.authHeader()).toBeNull();
   });
 
+  it('mints a handoff code with the bearer, and refuses when signed out (Phase 156 D)', async () => {
+    const session = JSON.stringify({ token: 'launcher-token', expiresAt: EXPIRES, account: ACCOUNT });
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ok: true, data: { code: 'c'.repeat(43) } }));
+    const deps = { client: 'launcher' as const, origin: ORIGIN, openExternal: vi.fn(), fetch, now: at };
+    const signedIn = createAccountService({ ...deps, store: memoryStore(session) });
+    const minted = await signedIn.createHandoff();
+    if (!minted.ok) throw new Error('expected a code');
+    expect(minted.value.code).toBe('c'.repeat(43));
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe(`${ORIGIN}/api/v1/auth/desktop/handoff`);
+    expect(init).toMatchObject({ method: 'POST', headers: { authorization: 'Bearer launcher-token' } });
+    // The challenge goes to the server; the verifier stays with the caller.
+    const { code_challenge } = JSON.parse(String(init?.body)) as { code_challenge: string };
+    expect(code_challenge).toBe(createHash('sha256').update(minted.value.verifier).digest('base64url'));
+    const signedOut = createAccountService({ ...deps, store: memoryStore() });
+    expect(await signedOut.createHandoff()).toMatchObject({ ok: false, message: 'Not signed in' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('redeems a handoff code into its own session, only while signed out', async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+      Response.json({ ok: true, data: { token: 'studio-token', expiresAt: EXPIRES, account: ACCOUNT } }),
+    );
+    const store = memoryStore();
+    const onChanged = vi.fn();
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, openExternal: vi.fn(), fetch, store, onChanged, now: at });
+    expect(await service.redeemHandoff('h'.repeat(43), 'v'.repeat(64))).toEqual({ ok: true, value: ACCOUNT });
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body))).toEqual({
+      code: 'h'.repeat(43),
+      code_verifier: 'v'.repeat(64),
+      client: 'studio',
+    });
+    expect(JSON.parse(store.value!)).toMatchObject({ token: 'studio-token' });
+    expect(onChanged).toHaveBeenCalledWith(ACCOUNT);
+    // Already signed in: no request, no swap.
+    expect(await service.redeemHandoff('i'.repeat(43), 'v'.repeat(64))).toMatchObject({ ok: false, message: 'Already signed in' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a refused handoff code without storing anything', async () => {
+    const fetch = vi.fn(async () => Response.json({ ok: false, kind: 'invalid', message: 'Invalid or expired code' }, { status: 400 }));
+    const store = memoryStore();
+    const service = createAccountService({ client: 'studio', origin: ORIGIN, openExternal: vi.fn(), fetch, store, now: at });
+    expect(await service.redeemHandoff('h'.repeat(43), 'v'.repeat(64))).toEqual({ ok: false, kind: 'error', message: 'Invalid or expired code' });
+    expect(store.value).toBeNull();
+  });
+
+  it('passes the handoff verifier through a user-only file, read once', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'handoff-'));
+    await writeHandoffVerifier(dir, 'code-1', 'secret-verifier');
+    expect(statSync(handoffVerifierPath(dir, 'code-1')).mode & 0o777).toBe(0o600);
+    expect(handoffVerifierPath(dir, 'code-1')).not.toContain('code-1');
+    expect(await takeHandoffVerifier(dir, 'code-1')).toBe('secret-verifier');
+    expect(await takeHandoffVerifier(dir, 'code-1')).toBeNull();
+    expect(await takeHandoffVerifier(dir, 'other')).toBeNull();
+  });
+
+  it('cancel abandons a pending sign-in without touching the session', async () => {
+    const server = fakeServer({ neverCallBack: true });
+    const store = memoryStore('kept');
+    const service = createAccountService({ client: 'launcher', origin: ORIGIN, store, now: at, ...server });
+    const pending = service.signIn();
+    await vi.waitFor(() => expect(server.openExternal).toHaveBeenCalled());
+    service.cancel();
+    expect(await pending).toEqual({ ok: false, kind: 'error', message: 'cancelled' });
+    expect(store.value).toBe('kept');
+  });
+
   it('imports nothing from the runtime, so the launcher can bundle it by path', () => {
     const source = readFileSync(join(__dirname, 'account-service.ts'), 'utf8');
     const imports = [...source.matchAll(/^import[^'"]*['"]([^'"]+)['"]/gm)].map((m) => m[1]);
-    expect(imports.sort()).toEqual(['@midnite/studio-shared/account', 'node:crypto', 'node:http', 'node:net']);
+    expect(imports.sort()).toEqual([
+      '@midnite/studio-shared/account',
+      'node:crypto',
+      'node:fs/promises',
+      'node:http',
+      'node:net',
+      'node:path',
+    ]);
   });
 });

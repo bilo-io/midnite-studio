@@ -87,12 +87,13 @@ export const FEATURE_VIEWS = {
  * - `agent` owns `mcp` — MCP tool management goes to the Agents app
  *   (Phase 113 Theme N).
  * - `settings` (the frame) owns `privacy`, `permissions`, `cli` and `features` (Phase 135): frame-wide policy and a
- *   runtime service, neither of which belongs to one app.
+ *   runtime service, neither of which belongs to one app — and `account` (Phase 156 Theme D), the Midnyte Account
+ *   every app signs in to.
  */
 export const FEATURE_SETTINGS_PAGES = {
   themes: ['appearance'],
   activity: ['activity'],
-  settings: ['privacy', 'permissions', 'cli', 'features'],
+  settings: ['privacy', 'permissions', 'cli', 'features', 'account'],
   graph: ['graph', 'gitSafety'],
   diff: ['diff'],
   repos: ['sidebar'],
@@ -213,6 +214,8 @@ export const STUDIO_SETTINGS_PAGE_ORDER = [
   'vanguard',
   'git-host',
   'startup',
+  // Phase 156 Theme D: Settings ▸ Account (appended, so no persisted id moves).
+  'settings',
 ] as const satisfies readonly (keyof typeof FEATURE_SETTINGS_PAGES)[];
 
 /**

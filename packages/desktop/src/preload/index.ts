@@ -224,6 +224,7 @@ const bridge: Pick<
     signIn: () => call(ACCOUNT_CHANNELS.signIn),
     signUp: () => call(ACCOUNT_CHANNELS.signUp),
     signOut: () => call(ACCOUNT_CHANNELS.signOut),
+    cancel: () => call(ACCOUNT_CHANNELS.cancel),
     onChanged: (listener) => subscribe(ACCOUNT_CHANNELS.changed, listener),
   },
   tenants: {
@@ -234,6 +235,7 @@ const bridge: Pick<
     setRole: (request) => call(TENANT_CHANNELS.setRole, request),
     removeMember: (request) => call(TENANT_CHANNELS.removeMember, request),
     setDefault: (request) => call(TENANT_CHANNELS.setDefault, request),
+    subscription: () => call(TENANT_CHANNELS.subscription),
   },
   entitlements: {
     get: () => call(ENTITLEMENTS_CHANNELS.get),

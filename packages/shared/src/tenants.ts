@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ApiFailKindSchema, RoleSchema, type Role } from './account';
+import { ApiFailKindSchema, RoleSchema, type Role, type SubscriptionSummary } from './account';
 
 /**
  * Phase 156 Theme F — tenants, members and invites on the wire.
@@ -103,6 +103,8 @@ export const TENANT_CHANNELS = {
   setRole: 'tenants:setRole',
   removeMember: 'tenants:removeMember',
   setDefault: 'tenants:setDefault',
+  /** Phase 156 Theme D: the default tenant's subscription (`GET /api/v1/me/subscription`). */
+  subscription: 'tenants:subscription',
 } as const;
 
 export const TenantsListRequestSchema = z.undefined();
@@ -112,6 +114,7 @@ export const TenantsInviteRequestSchema = CreateInviteRequestSchema.extend({ ten
 export const TenantsSetRoleRequestSchema = z.object({ tenantId: z.uuid(), userId: z.string().min(1), role: RoleSchema });
 export const TenantsRemoveMemberRequestSchema = z.object({ tenantId: z.uuid(), userId: z.string().min(1) });
 export const TenantsSetDefaultRequestSchema = SetDefaultTenantRequestSchema;
+export const TenantsSubscriptionRequestSchema = z.undefined();
 
 /**
  * A `tenants:*` failure: the server's own kind (`forbidden`, `conflict`, …) so the
@@ -139,4 +142,6 @@ export interface TenantsBridge {
   setRole(request: { tenantId: string; userId: string; role: Role }): Promise<TenantOpResult<null>>;
   removeMember(request: { tenantId: string; userId: string }): Promise<TenantOpResult<null>>;
   setDefault(request: { tenantId: string }): Promise<TenantOpResult<null>>;
+  /** The default tenant's subscription — status, period end, cancel-at-period-end — or `null` (Phase 156 Theme D). */
+  subscription(): Promise<TenantOpResult<SubscriptionSummary | null>>;
 }

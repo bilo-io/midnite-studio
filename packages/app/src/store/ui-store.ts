@@ -290,6 +290,7 @@ import type { SettingsGroupId } from '@midnite/studio-frame';
  * before — every consumer that wants the flat list still gets it.
  */
 export const SETTINGS_PAGES: { id: SettingsPageId; label: string; group: SettingsGroupId }[] = [
+  { id: 'account', label: 'Midnyte Account', group: 'general' },
   { id: 'appearance', label: 'Appearance', group: 'general' },
   { id: 'features', label: 'Features', group: 'general' },
   { id: 'activity', label: 'Activity', group: 'general' },

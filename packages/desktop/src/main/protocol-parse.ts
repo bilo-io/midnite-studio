@@ -30,7 +30,9 @@ export type DeepLink =
   | { kind: 'view'; view: ViewId; tab?: MediaTab | GameEngineTab | VanguardTab | StartupTab; page?: SettingsPageId }
   | { kind: 'capture'; id: string | null }
   /** Midnite Git's views (Phase 119 Theme F); an unknown view is `null`, which lands on the front door. */
-  | { kind: 'git'; view: GitLinkView | null };
+  | { kind: 'git'; view: GitLinkView | null }
+  /** The launcher's account handoff (Phase 156 Theme D); a malformed code is `null`, which main ignores. */
+  | { kind: 'account'; handoff: string | null };
 
 /**
  * Pure deep-link URL parser (Phase 33 Theme C).
@@ -53,6 +55,10 @@ export type DeepLink =
  *   Studio" (`studioCaptureLink`). Only the id travels; one that fails `CaptureIdSchema` yields
  *   `id: null`, which the renderer refuses with a toast. A valid one is still only a proposal — the
  *   renderer confirms before main copies that capture out of Midnite Capture's own directory.
+ *
+ * - midnite-studio://account?handoff=<code> (Phase 156 Theme D) — `studioAccountLink`, the launcher signing
+ *   Studio in. Main redeems the code itself; the renderer never sees it. A code that is not 43 base64url
+ *   characters yields `handoff: null`.
  *
  * Returns `null` on any malformed input, invalid scheme/host, non-absolute repo path,
  * path with NUL bytes, or clone URL scheme other than https/ssh/git.
@@ -132,8 +138,16 @@ export function parseDeepLink(raw: string): DeepLink | null {
       return { kind: 'capture', id: id.success ? id.data : null };
     }
 
+    if (action === 'account') {
+      const code = parsed.searchParams.get('handoff');
+      return { kind: 'account', handoff: code !== null && HANDOFF_CODE.test(code) ? code : null };
+    }
+
     return null;
   } catch {
     return null;
   }
 }
+
+/** A handoff code's shape: 32 random bytes, base64url (the server's `OPAQUE_ID`). */
+const HANDOFF_CODE = /^[A-Za-z0-9_-]{43}$/;

@@ -34,6 +34,18 @@ describe('PricingPage', () => {
     vi.restoreAllMocks();
   });
 
+  it('points each card at sign-up, preselecting the paid plan (Phase 156 Theme D)', () => {
+    render(<PricingPage />);
+    const columns = screen.getByTestId('pricing-columns');
+    expect(within(columns).getByRole('link', { name: 'Create a free account' }).getAttribute('href')).toBe(
+      'https://account.midnyte.studio/signup',
+    );
+    expect(within(columns).getAllByRole('link', { name: 'Create account' }).map((a) => a.getAttribute('href'))).toEqual([
+      'https://account.midnyte.studio/signup?plan=pro',
+      'https://account.midnyte.studio/signup?plan=team',
+    ]);
+  });
+
   it('renders three tier columns with their names and subtitles', () => {
     render(<PricingPage />);
     const columns = screen.getByTestId('pricing-columns');

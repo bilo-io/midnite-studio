@@ -47,6 +47,7 @@ import {
   LuStethoscope,
   LuTerminal,
   LuTrash2,
+  LuUserRound,
 } from 'react-icons/lu';
 import { MdOutlineEditNote } from 'react-icons/md';
 
@@ -197,6 +198,7 @@ export const SETTINGS_PAGE_ICON: Record<SettingsPageId, IconType> = {
   // `LuUser`, so it reads as an identity/account glyph rather than the
   // generic person mark a "your profile" link elsewhere might reuse.
   accounts: LuCircleUserRound,
+  account: LuUserRound,
   monitor: LuActivity,
   optimizer: LuGauge,
   browser: GoGlobe,

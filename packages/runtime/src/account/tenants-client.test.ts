@@ -37,6 +37,21 @@ describe('tenants client', () => {
     expect(init).toMatchObject({ method: 'PATCH', body: JSON.stringify({ role: 'editor' }) });
   });
 
+  it("reads the default tenant's subscription, or null (Phase 156 D)", async () => {
+    const sub = {
+      planId: 'pro',
+      status: 'active',
+      statusReason: null,
+      startDate: '2026-12-01T00:00:00.000Z',
+      endDate: '2027-01-01T00:00:00.000Z',
+      cancelAtPeriodEnd: false,
+    };
+    const { tenants, fetch } = client({ ok: true, data: sub });
+    expect(await tenants.subscription()).toEqual({ ok: true, value: sub });
+    expect(fetch.mock.calls[0]![0]).toBe(`${ORIGIN}/api/v1/me/subscription`);
+    expect(await client({ ok: true, data: null }).tenants.subscription()).toEqual({ ok: true, value: null });
+  });
+
   it("passes the server's failure kind through", async () => {
     const { tenants } = client({ ok: false, kind: 'conflict', message: 'seat limit' });
     expect(await tenants.invite({ tenantId: TENANT, email: 'a@b.co', role: 'viewer' })).toEqual({

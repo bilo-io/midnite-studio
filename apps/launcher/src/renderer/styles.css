@@ -1716,3 +1716,66 @@ button:disabled {
   width: 32px;
   min-width: 0;
 }
+
+/* ── Midnyte Account (Phase 156 Theme D) ───────────────────────────────── */
+
+.menu-down {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+.menu-note {
+  margin: 0;
+  padding: 9px 12px;
+  color: var(--fg-subtle);
+  font-size: 12px;
+}
+
+.menu-note-error {
+  color: var(--danger);
+}
+
+.menu-item-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-avatar {
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.account-avatar-signed-in {
+  background: linear-gradient(135deg, hsl(217 95% 58%), hsl(258 90% 66%));
+  color: #fff;
+}
+
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+}
+
+.account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill[data-plan='free'] {
+  color: var(--fg-subtle);
+}
+
+.pill[data-plan='pro'],
+.pill[data-plan='team'] {
+  color: hsl(258 90% 72%);
+}
+
+.account-prompt {
+  margin: 24px 0 0;
+}

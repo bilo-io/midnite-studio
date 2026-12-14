@@ -59,7 +59,16 @@ export type PrivacyIpc = {
   set(next: LauncherPrivacy): Promise<LauncherPrivacy>;
 };
 
-export function registerIpc(getWindow: () => BrowserWindow | null, apps: AppsIpc, self: SelfIpc, privacy: PrivacyIpc): void {
+/** Phase 156 Theme D: the account handoff an Open into Studio carries first (`account-ops.ts`). */
+export type AccountIpc = { studioHandoffLink(): Promise<string | null> };
+
+export function registerIpc(
+  getWindow: () => BrowserWindow | null,
+  apps: AppsIpc,
+  self: SelfIpc,
+  privacy: PrivacyIpc,
+  account: AccountIpc = { studioHandoffLink: async () => null },
+): void {
   ipcMain.handle(LAUNCHER_CHANNELS.appsStatus, async (_event, raw: unknown) =>
     apps.ops.status({ catalogOff: !isManual(raw) && !(await privacy.allowed('launcher-catalog')) }),
   );
@@ -137,6 +146,12 @@ export function registerIpc(getWindow: () => BrowserWindow | null, apps: AppsIpc
     if ((await findStudio()) === null) return failure('Install Midnyte Studio first — every app runs in it for now.');
     try {
       await shell.openExternal(appLink(parsed.data.id, parsed.data.featureId));
+      // A sign-in here signs Studio in too — after the app's own link and unawaited, so an offline mint
+      // never delays the Open (Studio queues a handoff that lands before its account service is up).
+      void account
+        .studioHandoffLink()
+        .then((handoff) => (handoff === null ? undefined : shell.openExternal(handoff)))
+        .catch(() => {});
       return { ok: true };
     } catch (error) {
       return failure(error instanceof Error ? error.message : String(error));
