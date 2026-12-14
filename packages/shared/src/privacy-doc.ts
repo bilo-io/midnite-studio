@@ -36,7 +36,7 @@ export function renderPrivacyDoc(entries: readonly EgressHost[] = EGRESS_ENTRIES
 
 # Privacy
 
-Midnite Studio is a desktop app that runs on your Mac and needs no account with us. This page answers three
+Midnite Studio is a desktop app that runs on your Mac and needs no account with us: a Midnyte Account is optional. This page answers three
 questions: what leaves your Mac, what stays on it and how it is kept, and who can reach in.
 
 ## 1. What leaves this Mac
@@ -65,6 +65,21 @@ ${table(headSwitch, rows(feeds, true))}
 These happen because you started something: a search, a download, a request you composed.
 
 ${table(head, rows(user, false))}
+
+### Midnyte Account
+
+Signing in is optional, and every free feature works the same signed out. **Signed out, nothing is sent to the
+account server**: the app's entitlements are the anonymous free tier, worked out on this Mac without a request.
+
+Once you sign in (in your browser, from the Launcher or Settings ▸ Account), the account server holds your
+**email, your name and your plan** (with your teams and their members' roles), a hash of your password (or
+the link to the GitHub or Google account you signed in with), and the IP address and browser of each sign-in
+session. The app sends the one-time
+sign-in code, then your session token with each account, entitlements, billing or team request. It never sends
+repository data, file paths, prompts or anything else from your work. Payments go to Stripe in your browser: no
+card number or security code reaches the app or the account server, which keeps only the card's brand, last four
+digits and expiry date. The session token is kept in the macOS Keychain (section 2), and the last entitlements answer in a
+file in your user data folder, so the plan keeps working offline for up to seven days.
 
 The Launcher is a separate app. Its update and catalog checks are listed above under their switches, and it reads
 them from its own Privacy dialog (the shield in its top bar): with a switch off, or with "Turn off all automatic
