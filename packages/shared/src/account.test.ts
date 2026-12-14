@@ -141,6 +141,8 @@ describe('account IPC contract (Theme C)', () => {
       signIn: 'account:signIn',
       signUp: 'account:signUp',
       signOut: 'account:signOut',
+      // Phase 156 Theme D: abandon a pending browser sign-in without touching a session.
+      cancel: 'account:cancel',
       changed: 'account:changed',
     });
   });
