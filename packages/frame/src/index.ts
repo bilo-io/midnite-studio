@@ -601,6 +601,13 @@ export {
   useRemoteConfigStore,
   type RemoteConfigState,
 } from './prefs/remote-config-store';
+export { useBannersStore, useDismissedBanners, type BannersState } from './prefs/banners-store';
+export {
+  MarketingBanner,
+  MarketingBannerSlot,
+  type MarketingBannerProps,
+  type MarketingBannerSlotProps,
+} from './banners/banner';
 export {
   useDisabledFeatures,
   useFeatureOn,
