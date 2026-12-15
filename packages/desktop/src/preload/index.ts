@@ -12,6 +12,7 @@ import {
   TENANT_CHANNELS,
   BILLING_CHANNELS,
   ENTITLEMENTS_CHANNELS,
+  REMOTE_CONFIG_CHANNELS,
   APP_VERSION_ARG,
   CHANNELS,
   EVENT_CHANNELS,
@@ -114,6 +115,7 @@ const bridge: Pick<
   | 'tenants'
   | 'billing'
   | 'entitlements'
+  | 'remoteConfig'
   | 'guardSweepNow'
   | 'guardClearBrowserHistory'
   | 'homeDir'
@@ -244,6 +246,10 @@ const bridge: Pick<
   billing: {
     checkout: (request) => call(BILLING_CHANNELS.checkout, request),
     portal: () => call(BILLING_CHANNELS.portal),
+  },
+  remoteConfig: {
+    get: () => call(REMOTE_CONFIG_CHANNELS.get),
+    onChanged: (listener) => subscribe(REMOTE_CONFIG_CHANNELS.changed, listener),
   },
   /*
     A plain value, not a channel: it never changes for the life of the process,

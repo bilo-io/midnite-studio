@@ -37,6 +37,10 @@
     "./account/*": {
       "types": "./dist/account/*.d.ts",
       "default": "./dist/account/*.js"
+    },
+    "./remote-config/*": {
+      "types": "./dist/remote-config/*.d.ts",
+      "default": "./dist/remote-config/*.js"
     }
   },
   "files": [

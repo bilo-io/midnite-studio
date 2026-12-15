@@ -40,6 +40,7 @@ The app makes these on its own, without you asking, while the feature is in use.
 | `urlhaus.abuse.ch` | guard | nothing about the user — a plain GET of the public online-URL list (CC0), matched on this Mac | Guard vulnerability feeds (OSV, CISA KEV, NVD, npm, PyPI, URLhaus, Apple software updates) (on by default) |
 | `swscan.apple.com` | guard | nothing chosen by Midnite: the Mac’s own `softwareupdate -l` asks Apple which updates are pending, as macOS does itself | Guard vulnerability feeds (OSV, CISA KEV, NVD, npm, PyPI, URLhaus, Apple software updates) (on by default) |
 | `midnite-apps.vercel.app` | launcher | GET only: the app catalog, no identifiers | Launcher: refresh the app catalog at start (on by default) |
+| `account.midnyte.studio` | remote-config | GET only: feature flags, banners and ad cadence, no identifiers | Remote config (feature flags, banners and ad cadence) (on by default) |
 | `raw.githubusercontent.com` | launcher | GET only: the Studio update feed and each app’s public changelog, no identifiers | Launcher: check for Studio updates at start (on by default) |
 | `gravatar.com` | avatars | a hash of a commit author’s email address, to look up their picture | Author avatars (Gravatar, GitHub) (on by default) |
 | `github.com` | avatars | GET only: a GitHub login’s public avatar image | Author avatars (Gravatar, GitHub) (on by default) |
