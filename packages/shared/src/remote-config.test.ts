@@ -52,4 +52,61 @@ describe('remote-config', () => {
     expect(parseRemoteConfig('not-json')).toBeNull();
     expect(parseRemoteConfig({})).toBeNull();
   });
+
+  it('validates AdCadence bounds and server-origin creative imageUrl', () => {
+    const valid = {
+      ...DEFAULT_REMOTE_CONFIG,
+      ads: {
+        enabled: true,
+        everyActiveMinutes: 15,
+        maxPerDay: 5,
+        skipAfterSeconds: 5,
+        graceFirstSessionMinutes: 10,
+        audience: { anonymous: true },
+        creatives: [
+          {
+            id: 'pro-launch',
+            title: 'Go Pro',
+            body: 'Unlock everything.',
+            imageUrl: 'https://account.midnyte.studio/ads/pro.png',
+            cta: { label: 'Upgrade', href: 'midnite-studio://upgrade' },
+            weight: 50,
+          },
+          {
+            id: 'pro-rel',
+            title: 'Go Pro',
+            body: 'Unlock everything.',
+            imageUrl: '/ads/pro.png',
+            cta: { label: 'Upgrade', href: 'midnite-studio://upgrade' },
+            weight: 25,
+          },
+        ],
+      },
+    };
+    expect(parseRemoteConfig(valid)).toEqual(valid);
+
+    const thirdPartyImg = {
+      ...valid,
+      ads: {
+        ...valid.ads,
+        creatives: [{ ...valid.ads.creatives[0], imageUrl: 'https://evil.example/ad.png' }],
+      },
+    };
+    expect(parseRemoteConfig(thirdPartyImg)).toBeNull();
+
+    const protocolRelativeImg = {
+      ...valid,
+      ads: {
+        ...valid.ads,
+        creatives: [{ ...valid.ads.creatives[0], imageUrl: '//evil.example/ad.png' }],
+      },
+    };
+    expect(parseRemoteConfig(protocolRelativeImg)).toBeNull();
+
+    const outOfRange = {
+      ...valid,
+      ads: { ...valid.ads, everyActiveMinutes: 4 },
+    };
+    expect(parseRemoteConfig(outOfRange)).toBeNull();
+  });
 });
