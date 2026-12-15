@@ -102,6 +102,9 @@ const alias = {
   // Phase 156 Theme F: the tenants client and its shared contract.
   '@midnite/studio-runtime/account/tenants-client': resolve(root, '../runtime/src/account/tenants-client.ts'),
   '@midnite/studio-shared/tenants': resolve(root, '../shared/src/tenants.ts'),
+  // Phase 157 Theme E: house-ad cadence service and provider seam.
+  '@midnite/studio-runtime/ads/ad-cadence-service': resolve(root, '../runtime/src/ads/ad-cadence-service.ts'),
+  '@midnite/studio-runtime/ads/provider': resolve(root, '../runtime/src/ads/provider.ts'),
 };
 
 const common = {

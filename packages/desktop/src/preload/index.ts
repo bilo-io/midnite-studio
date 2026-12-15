@@ -13,6 +13,7 @@ import {
   BILLING_CHANNELS,
   ENTITLEMENTS_CHANNELS,
   REMOTE_CONFIG_CHANNELS,
+  ADS_CHANNELS,
   APP_VERSION_ARG,
   CHANNELS,
   EVENT_CHANNELS,
@@ -116,6 +117,7 @@ const bridge: Pick<
   | 'billing'
   | 'entitlements'
   | 'remoteConfig'
+  | 'ads'
   | 'guardSweepNow'
   | 'guardClearBrowserHistory'
   | 'homeDir'
@@ -250,6 +252,12 @@ const bridge: Pick<
   remoteConfig: {
     get: () => call(REMOTE_CONFIG_CHANNELS.get),
     onChanged: (listener) => subscribe(REMOTE_CONFIG_CHANNELS.changed, listener),
+  },
+  ads: {
+    onShow: (listener) => subscribe(ADS_CHANNELS.show, listener),
+    dismissed: (creativeId) => call(ADS_CHANNELS.dismissed, { creativeId }),
+    reportActivity: (kind) => call(ADS_CHANNELS.reportActivity, { kind }),
+    setGateOpen: (open) => call(ADS_CHANNELS.setGateOpen, { open }),
   },
   /*
     A plain value, not a channel: it never changes for the life of the process,
