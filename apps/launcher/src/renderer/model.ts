@@ -44,9 +44,13 @@ export function matchesQuery(app: LauncherApp, query: string): boolean {
   return q.split(/\s+/).every((word) => haystack.includes(word));
 }
 
-export function filterCounts(stateOf: (app: LauncherApp) => AppInstallState): Record<Filter, number> {
+export function filterCounts(
+  stateOf: (app: LauncherApp) => AppInstallState,
+  isVisible: (app: LauncherApp) => boolean = () => true,
+): Record<Filter, number> {
   const counts = { all: 0, installed: 0, updates: 0, 'not-installed': 0 };
   for (const app of APPS) {
+    if (!isVisible(app)) continue;
     for (const filter of FILTERS) if (matchesFilter(filter, stateOf(app))) counts[filter]++;
   }
   return counts;
@@ -65,10 +69,16 @@ export function visibleSections(opts: {
   query: string;
   sort: SortKey;
   stateOf: (app: LauncherApp) => AppInstallState;
+  isVisible?: (app: LauncherApp) => boolean;
 }): SectionGroup[] {
+  const visible = opts.isVisible ?? (() => true);
   return SECTION_ORDER.map((section) => {
     const apps = APPS.filter(
-      (app) => app.section === section && matchesFilter(opts.filter, opts.stateOf(app)) && matchesQuery(app, opts.query),
+      (app) =>
+        app.section === section &&
+        visible(app) &&
+        matchesFilter(opts.filter, opts.stateOf(app)) &&
+        matchesQuery(app, opts.query),
     );
     if (opts.sort === 'name') apps.sort((a, b) => a.name.localeCompare(b.name));
     return { section, apps };
