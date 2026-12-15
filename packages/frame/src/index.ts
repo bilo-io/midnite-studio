@@ -601,6 +601,7 @@ export {
   useRemoteConfigStore,
   type RemoteConfigState,
 } from './prefs/remote-config-store';
+export { useAccess } from './prefs/use-access';
 export {
   useDisabledFeatures,
   useFeatureOn,
