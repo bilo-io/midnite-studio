@@ -100,6 +100,9 @@ network" on, nothing is requested at start, and its Check again button still ask
 - **Claude and Codex.** The app reads the local history those tools keep, for usage totals and conversation
   lookup, and says so in Settings ▸ Privacy. You can switch that off. It never writes to their settings, your
   \`.mcp.json\` or \`~/.codex/config.toml\`, and a test fails on any code that tries.
+- **House-ad cadence.** When house ads are enabled, the app counts active minutes and daily impressions locally in
+  \`ad-state.json\` in your user data folder to enforce the daily cap and first-session grace window. No ad
+  impression or click is sent to the server.
 
 ## 3. Who can reach in
 
