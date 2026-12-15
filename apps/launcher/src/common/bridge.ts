@@ -53,6 +53,11 @@ export const LAUNCHER_CHANNELS = {
   accountPlan: 'launcher:account:plan',
   /** Opens `${MIDNITE_SERVER_ORIGIN}/account` in the browser. */
   accountManage: 'launcher:account:manage',
+  /** Phase 157 Theme D: marketing banner dismissals (suite-prefs) and CTA links. */
+  bannersDismissed: 'launcher:banners:dismissed',
+  bannersDismiss: 'launcher:banners:dismiss',
+  bannersChanged: 'launcher:banners:changed',
+  bannersOpenHref: 'launcher:banners:open-href',
 } as const;
 
 /** An installed copy of Midnite Studio. `version` is `null` when its Info.plist would not say. */
@@ -146,6 +151,13 @@ export type LauncherBridge = {
   };
   /** Remote config: flags, banners, ad cadence (Phase 157 Theme A). */
   remoteConfig: RemoteConfigBridge;
+  /** Marketing banner dismissals (suite-prefs `banners.dismissed`) and CTA links (Phase 157 Theme D). */
+  banners: {
+    dismissed(): Promise<string[]>;
+    dismiss(id: string): Promise<string[]>;
+    onChanged(listener: (dismissed: string[]) => void): () => void;
+    openHref(href: string): Promise<LauncherResult>;
+  };
   launcherVersion: string;
   platform: { os: string; arch: string };
   studio: {

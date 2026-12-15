@@ -16,6 +16,7 @@ import { updateInstalledBundles } from './bundles/updates';
 import { fetchCatalog } from './feed';
 import { applyDevIdentity, pinDataDir } from './identity';
 import { registerAccountIpc } from './account';
+import { registerBannersIpc } from './banners';
 import { registerRemoteConfigIpc } from './remote-config';
 import { registerIpc, takePendingApp, type SelfIpc } from './ipc';
 import { handleMidniteLink, linkFromArgv } from './router';
@@ -214,6 +215,7 @@ if (!app.requestSingleInstanceLock()) {
     };
     const account = registerAccountIpc(() => mainWindow);
     registerRemoteConfigIpc(() => mainWindow);
+    registerBannersIpc(() => mainWindow);
     registerIpc(() => mainWindow, {
       ops: createAppsOps({
         runtimeVersion: app.getVersion(),
