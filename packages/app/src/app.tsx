@@ -18,7 +18,7 @@ import {
 import { featureForView, pickForgeRemote } from '@midnite/studio-shared';
 import { CiPower } from 'react-icons/ci';
 import './services/avatar-privacy';
-import { LuSettings } from 'react-icons/lu';
+import { LuLock, LuSettings } from 'react-icons/lu';
 
 import { Brand, BrandHomeButton, BrandMark } from './components/brand';
 import { TerminalSwitcherOverlay } from './features/terminal/terminal-switcher-overlay';
@@ -34,7 +34,7 @@ import {
 } from '@midnite/studio-feature-browser/renderer';
 // The frame (Phase 113 Theme C): the chrome every app wears. The layout
 // pieces below are the first to leave this file for it.
-import { AppShell, DelayedFallback, FrameChromeProvider, NavLockToggle, TitleBarBattery, TitleBarStatus, ToolApprovalHost, useDisabledFeatures, useKnowledgeGraphExists } from '@midnite/studio-frame';
+import { AppShell, DelayedFallback, FrameChromeProvider, NavLockToggle, TitleBarBattery, TitleBarStatus, ToolApprovalHost, useDisabledFeatures, useEntitlements, useKnowledgeGraphExists, useRemoteConfig } from '@midnite/studio-frame';
 import { DialogHost } from './components/dialog-host';
 import { FullRecoveryHost } from './features/monitor/full-recovery-dialog';
 import { MigrateGroupsDialog } from './features/repos/migrate-groups-dialog';
@@ -68,6 +68,9 @@ import { useStartupUi } from './features/startup/startup-ui-store';
 import { useKeptAliveView } from './components/view-keep-alive';
 import { navChord } from './components/nav-chords';
 import { FeatureOffState } from './components/feature-off-state';
+import { accessForRailItem } from './components/module-access';
+import { ModuleUnavailableState, ModuleUpgradeGate, StudioAuthGate } from './components/module-gate-states';
+import { useMidnyteAccount } from './features/settings/settings-pages/account/use-midnyte-account';
 import {
   effectiveNavVisibility,
   isNavViewVisible,
@@ -449,6 +452,9 @@ function Shell() {
   // for — so both live here rather than inside <FabPanel>.
   useLoopAttention();
   useLoopDriverHost();
+  const remoteConfig = useRemoteConfig();
+  const entitlements = useEntitlements();
+  const midnyteAccount = useMidnyteAccount();
   const loopsRunning = useAnyLoopRunning();
   // The FLIP entrance for the big FAB reappearing after the statusbar's mini
   // version closed the panel — see `fab-morph.ts`.
@@ -948,6 +954,12 @@ function Shell() {
   const activeViewFeature = featureForView(activeView);
   const activeFeatureOff =
     activeViewFeature !== undefined && disabledFeatures.includes(activeViewFeature) ? activeViewFeature : undefined;
+  const activeModuleAccess = accessForRailItem(
+    { view: activeView, mediaTab: activeView === 'media' ? mediaTab : undefined },
+    remoteConfig,
+    entitlements,
+  );
+  const effectiveKeepAlive = activeKeepAlive && activeModuleAccess.state === 'open';
 
   /*
     Phase 84 Theme G: the single view left behind most recently that opted
@@ -968,7 +980,7 @@ function Shell() {
     appears here; it stays on the ordinary swap-by-key path below unchanged.
   */
   const keepAliveViewIds: ViewId[] = [];
-  if (activeKeepAlive) keepAliveViewIds.push(activeView);
+  if (effectiveKeepAlive) keepAliveViewIds.push(activeView);
   if (keptView !== null && keptView.viewId !== activeView) keepAliveViewIds.push(keptView.viewId);
 
   /*
@@ -1062,14 +1074,23 @@ function Shell() {
   */
   const knowledgeDim = selectedRepoId !== null && knowledgeGraphExists === false;
   const navItem = useCallback(
-    (item: NavItem) => ({
-      href: railItemHref(item),
-      label: item.label,
-      icon: (
-        <item.icon aria-hidden className={`h-4 w-4 ${item.view === 'knowledge' && knowledgeDim ? 'opacity-40' : ''}`} />
-      ),
-    }),
-    [knowledgeDim],
+    (item: NavItem) => {
+      const access = accessForRailItem(item, remoteConfig, entitlements);
+      const locked = access.state === 'locked';
+      return {
+        href: railItemHref(item),
+        label: item.label,
+        icon: locked ? (
+          <span className="inline-flex items-center gap-1">
+            <item.icon aria-hidden className={`h-4 w-4 ${item.view === 'knowledge' && knowledgeDim ? 'opacity-40' : ''}`} />
+            <LuLock aria-label="Locked" className="h-3 w-3 shrink-0 text-muted-foreground" />
+          </span>
+        ) : (
+          <item.icon aria-hidden className={`h-4 w-4 ${item.view === 'knowledge' && knowledgeDim ? 'opacity-40' : ''}`} />
+        ),
+      };
+    },
+    [knowledgeDim, remoteConfig, entitlements],
   );
 
   const filterNavItems = useCallback(
@@ -1079,10 +1100,11 @@ function Shell() {
           (item) =>
             isNavViewVisible(railVisibility, item.view) &&
             (!FORGE_GATED_VIEWS.includes(item.view) || isForgeViewAvailable(item.view)) &&
-            !isOptimizerGatedOff(item.view, optimizerEnabled),
+            !isOptimizerGatedOff(item.view, optimizerEnabled) &&
+            accessForRailItem(item, remoteConfig, entitlements).state !== 'hidden',
         )
         .map(navItem),
-    [navItem, railVisibility, isForgeViewAvailable, optimizerEnabled],
+    [navItem, railVisibility, isForgeViewAvailable, optimizerEnabled, remoteConfig, entitlements],
   );
 
   const nav: NavConfig = useMemo(
@@ -1351,6 +1373,10 @@ function Shell() {
     </>
   );
 
+  if (remoteConfig.flags['auth.required']?.enabled === true && midnyteAccount.state.status !== 'signed-in') {
+    return <StudioAuthGate account={midnyteAccount} />;
+  }
+
   return (
     <AppShell
       app="studio"
@@ -1493,7 +1519,7 @@ function Shell() {
                 own stable slot below instead, which is what lets it survive
                 being switched away from. Every other view is unchanged.
               */}
-              {activeKeepAlive ? null : (
+              {effectiveKeepAlive ? null : (
                 <ErrorBoundary resetKey={activeView} label={viewLabel}>
                   <Suspense
                     fallback={
@@ -1516,7 +1542,11 @@ function Shell() {
                   window — the fallthrough that quietly caught `sessions` for
                   four phases no longer exists to catch anything.
                 */}
-                      {activeFeatureOff !== undefined ? (
+                      {activeModuleAccess.state === 'hidden' ? (
+                        <ModuleUnavailableState />
+                      ) : activeModuleAccess.state === 'locked' ? (
+                        <ModuleUpgradeGate minTier={activeModuleAccess.minTier} label={viewLabel ?? 'This module'} />
+                      ) : activeFeatureOff !== undefined ? (
                         <FeatureOffState feature={activeFeatureOff} />
                       ) : viewIsGlobal || selectedRepoId ? (
                         <Component />
