@@ -1779,3 +1779,63 @@ button:disabled {
 .account-prompt {
   margin: 24px 0 0;
 }
+
+/* ── Remote flags & auth gate (Phase 157 Theme B) ──────────────────────── */
+
+.chip-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.auth-gate-shell {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+
+.auth-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 380px;
+  padding: 32px;
+  border: 1px solid var(--line);
+  background: var(--bg-elevated);
+  text-align: center;
+}
+
+.auth-gate-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.auth-gate-copy {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+.auth-gate-actions,
+.auth-gate-pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-gate-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LuLayoutGrid, LuMonitor, LuMoon, LuRefreshCw, LuSearch, LuShield, LuSun, LuTable, LuTrash2, LuX } from 'react-icons/lu';
 
+import { resolveAccess, type AccessEntitlements } from '@midnite/studio-shared/access';
+import { ANONYMOUS_ENTITLEMENTS } from '@midnite/studio-shared/account';
 import type { ChangelogAppId } from '@midnite/studio-shared/release';
 
 import type { LauncherResult, LauncherSelfStatus, ThemeSource } from '../common/bridge';
@@ -10,6 +12,7 @@ import { getBridge } from './bridge';
 import { PrivacyDialog } from './components/privacy-dialog';
 import { AccountMenu } from './components/account-menu';
 import { AccountPrompt } from './components/account-prompt';
+import { AuthGate } from './components/auth-gate';
 import { AppDetail } from './components/app-detail';
 import type { MenuItem } from './components/app-menu';
 import { ChangelogList, changelogAppOf, useChangelog } from './components/changelog';
@@ -31,6 +34,7 @@ import { applyTheme, readTheme } from './theme';
 import { useAccount } from './use-account';
 import { useApps } from './use-apps';
 import { useSuiteChangelog } from './use-changelog';
+import { useRemoteConfig } from './use-remote-config';
 
 type Layout = 'grid' | 'table';
 const STUDIO_APP = appById('studio');
@@ -70,6 +74,8 @@ export function App() {
   const { studio } = apps;
   const bridge = getBridge();
   const account = useAccount(bridge);
+  const remoteConfig = useRemoteConfig(bridge);
+  const [upgradeGate, setUpgradeGate] = useState<{ app: LauncherApp; minTier: 'pro' | 'team' } | null>(null);
   const [layout, setLayoutState] = useState<Layout>(readLayout);
   const [theme, setThemeState] = useState<ThemeSource>(readTheme);
   const setTheme = (next: ThemeSource) => {
@@ -143,9 +149,31 @@ export function App() {
   };
 
   const { viewOf } = apps;
+  const entitlements = useMemo<AccessEntitlements>(
+    () =>
+      account.state.status === 'signed-in' && account.state.plan !== null
+        ? { planId: account.state.plan, status: 'active' }
+        : ANONYMOUS_ENTITLEMENTS,
+    [account.state],
+  );
+  const accessOf = useCallback(
+    (app: LauncherApp) => resolveAccess(`app:${app.id}`, remoteConfig, entitlements),
+    [remoteConfig, entitlements],
+  );
+  const lockedTierOf = useCallback(
+    (app: LauncherApp): 'pro' | 'team' | undefined => {
+      const access = accessOf(app);
+      return access.state === 'locked' && access.minTier !== 'free' ? access.minTier : undefined;
+    },
+    [accessOf],
+  );
+  const isAppVisible = useCallback((app: LauncherApp) => accessOf(app).state !== 'hidden', [accessOf]);
   const stateOf = useCallback((app: LauncherApp) => viewOf(app).state, [viewOf]);
-  const counts = useMemo(() => filterCounts(stateOf), [stateOf]);
-  const sections = useMemo(() => visibleSections({ filter, query, sort, stateOf }), [filter, query, sort, stateOf]);
+  const counts = useMemo(() => filterCounts(stateOf, isAppVisible), [stateOf, isAppVisible]);
+  const sections = useMemo(
+    () => visibleSections({ filter, query, sort, stateOf, isVisible: isAppVisible }),
+    [filter, query, sort, stateOf, isAppVisible],
+  );
 
   const report = (result: { ok: boolean; message?: string }, success?: string) => {
     if (!result.ok) setToast({ message: result.message ?? 'Something went wrong.', tone: 'error' });
@@ -154,6 +182,11 @@ export function App() {
 
   const handlers = {
     onOpen: (app: LauncherApp, featureId?: string) => {
+      const tier = lockedTierOf(app);
+      if (tier) {
+        setUpgradeGate({ app, minTier: tier });
+        return;
+      }
       void bridge.apps.open(app.id, featureId).then((r) => report(r));
     },
     onInstall: (app: LauncherApp) => {
@@ -247,6 +280,10 @@ export function App() {
 
   const studioView = viewOf(STUDIO_APP);
   const showBanner = studioView.state === 'update' && !bannerDismissed && studio.status?.latest;
+
+  if (remoteConfig.flags['auth.required']?.enabled === true && account.state.status !== 'signed-in') {
+    return <AuthGate account={account} />;
+  }
 
   return (
     <div className="shell">
@@ -441,11 +478,24 @@ export function App() {
                 {layout === 'grid' ? (
                   <div className="grid">
                     {group.apps.map((app) => (
-                      <AppTile key={app.id} app={app} view={viewOf(app)} handlers={handlers} menuItems={menuItemsFor(app)} />
+                      <AppTile
+                        key={app.id}
+                        app={app}
+                        view={viewOf(app)}
+                        lockedTier={lockedTierOf(app)}
+                        handlers={handlers}
+                        menuItems={menuItemsFor(app)}
+                      />
                     ))}
                   </div>
                 ) : (
-                  <AppTable apps={group.apps} viewOf={viewOf} handlers={handlers} menuItemsFor={menuItemsFor} />
+                  <AppTable
+                    apps={group.apps}
+                    viewOf={viewOf}
+                    lockedTierOf={lockedTierOf}
+                    handlers={handlers}
+                    menuItemsFor={menuItemsFor}
+                  />
                 )}
               </section>
             ))}
@@ -505,6 +555,7 @@ export function App() {
         <AppDetail
           app={detail}
           view={viewOf(detail)}
+          lockedTier={lockedTierOf(detail)}
           handlers={handlers}
           changelogSummary={changelogFeed.summaryForApp(detail.id)}
           onViewInChangelog={(appId) => {
@@ -596,6 +647,34 @@ export function App() {
                 }}
               >
                 Move all to Trash
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {upgradeGate && (
+        <div className="sheet-backdrop sheet-backdrop-center" onMouseDown={(e) => e.target === e.currentTarget && setUpgradeGate(null)}>
+          <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="upgrade-gate-title">
+            <h2 id="upgrade-gate-title" className="dialog-title">
+              Midnyte {upgradeGate.app.name} requires {upgradeGate.minTier === 'team' ? 'Team' : 'Pro'}
+            </h2>
+            <p className="dialog-body">
+              Upgrade your Midnyte plan to unlock Midnyte {upgradeGate.app.name}.
+            </p>
+            <div className="dialog-actions">
+              <button type="button" className="btn" onClick={() => setUpgradeGate(null)} autoFocus>
+                Not now
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setUpgradeGate(null);
+                  void bridge.accountExtras.manage();
+                }}
+              >
+                Upgrade
               </button>
             </div>
           </div>
