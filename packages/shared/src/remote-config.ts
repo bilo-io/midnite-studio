@@ -271,3 +271,18 @@ export interface AdsBridge {
   reportActivity(kind: AdsActivityKind): Promise<void>;
   setGateOpen(open: boolean): Promise<void>;
 }
+
+/** Up to 3 bullet benefits per plan tier for the upgrade gate (Phase 157 Theme C). */
+export const UPGRADE_BENEFITS: Readonly<Record<Tier, readonly string[]>> = {
+  free: [],
+  pro: [
+    'Unlock all Pro apps, modules, and 6-member councils',
+    'Remove house ads and upgrade prompts across the suite',
+    'Cloud sync and full workspace history',
+  ],
+  team: [
+    'Everything in Pro for every seat in your workspace',
+    'Shared team tenants, roles, and access controls',
+    'Centralized billing and invoice management',
+  ],
+} as const;
