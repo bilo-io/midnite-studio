@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 
 import type { AccountBridge, BillingBridge, EntitlementsBridge } from '../account';
-import type { RemoteConfigBridge } from '../remote-config';
+import type { AdsBridge, RemoteConfigBridge } from '../remote-config';
 import type { TenantsBridge } from '../tenants';
 import type { ActLogEvent, ActRunResult, ActStatus, ActWorkflow } from '../act';
 
@@ -353,6 +353,7 @@ export type MidniteStudioBridge = {
   billing: BillingBridge;
   /** Remote config: flags, banners, ad cadence (Phase 157 Theme A). */
   remoteConfig: RemoteConfigBridge;
+  ads: AdsBridge;
   /**
    * The user's home directory, as an absolute path.
    *

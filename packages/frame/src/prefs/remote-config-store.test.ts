@@ -17,7 +17,7 @@ describe('remote-config-store', () => {
       publishedAt: '2026-12-11T00:00:00.000Z',
       flags: { 'feature:councils.pro': { enabled: true, minTier: 'pro' } },
       banners: [],
-      ads: { enabled: true, intervalActiveMinutes: 12, dailyCap: 2, skipAfterSeconds: 5, quietFirstSession: true },
+      ads: { enabled: true, everyActiveMinutes: 12, maxPerDay: 2, skipAfterSeconds: 5, graceFirstSessionMinutes: 15, audience: { anonymous: true }, creatives: [] },
     };
     const pushed: RemoteConfig = {
       schemaVersion: 1,
@@ -25,7 +25,7 @@ describe('remote-config-store', () => {
       publishedAt: '2026-12-11T01:00:00.000Z',
       flags: { 'feature:councils.pro': { enabled: false, minTier: 'free' } },
       banners: [],
-      ads: { enabled: false, intervalActiveMinutes: 6, dailyCap: 4, skipAfterSeconds: 5, quietFirstSession: true },
+      ads: { enabled: false, everyActiveMinutes: 6, maxPerDay: 4, skipAfterSeconds: 5, graceFirstSessionMinutes: 15, audience: { anonymous: true }, creatives: [] },
     };
 
     let listener: ((config: RemoteConfig) => void) | null = null;
@@ -57,7 +57,7 @@ describe('remote-config-store', () => {
       publishedAt: '2026-12-11T02:00:00.000Z',
       flags: {},
       banners: [],
-      ads: { enabled: true, intervalActiveMinutes: 8, dailyCap: 3, skipAfterSeconds: 5, quietFirstSession: true },
+      ads: { enabled: true, everyActiveMinutes: 8, maxPerDay: 3, skipAfterSeconds: 5, graceFirstSessionMinutes: 15, audience: { anonymous: true }, creatives: [] },
     };
     const stale: RemoteConfig = {
       schemaVersion: 1,
@@ -65,7 +65,7 @@ describe('remote-config-store', () => {
       publishedAt: '2026-12-11T00:00:00.000Z',
       flags: {},
       banners: [],
-      ads: { enabled: false, intervalActiveMinutes: 24, dailyCap: 1, skipAfterSeconds: 5, quietFirstSession: true },
+      ads: { enabled: false, everyActiveMinutes: 24, maxPerDay: 1, skipAfterSeconds: 5, graceFirstSessionMinutes: 15, audience: { anonymous: true }, creatives: [] },
     };
 
     let resolveGet!: (c: RemoteConfig) => void;
