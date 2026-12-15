@@ -41,6 +41,10 @@
     "./remote-config/*": {
       "types": "./dist/remote-config/*.d.ts",
       "default": "./dist/remote-config/*.js"
+    },
+    "./ads/*": {
+      "types": "./dist/ads/*.d.ts",
+      "default": "./dist/ads/*.js"
     }
   },
   "files": [

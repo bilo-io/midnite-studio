@@ -36,6 +36,7 @@
       "@midnite/studio-runtime/agent-run/*": ["./packages/runtime/src/agent-run/*"],
       "@midnite/studio-runtime/account/*": ["./packages/runtime/src/account/*"],
       "@midnite/studio-runtime/remote-config/*": ["./packages/runtime/src/remote-config/*"],
+      "@midnite/studio-runtime/ads/*": ["./packages/runtime/src/ads/*"],
       "@midnite/studio-module-vanguard/main": ["./packages/modules/vanguard/main/index.ts"],
       "@midnite/studio-module-vanguard/bridge": ["./packages/modules/vanguard/main/bridge.ts"],
       "@midnite/studio-module-money/main": ["./packages/modules/money/main/index.ts"],
