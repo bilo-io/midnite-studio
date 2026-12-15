@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LuSparkles, LuTrash2 } from 'react-icons/lu';
 
-import { RingSpinner as Spinner, useFeatureFlag, useFocusTrap } from '@midnite/studio-frame';
+import { RingSpinner as Spinner, useFocusTrap } from '@midnite/studio-frame';
 import {
   councilMemberCap,
   modelsForAgent,
@@ -15,6 +15,7 @@ import { DEFAULT_MODEL_ID, seatModelOptions, useCouncilProviders, type CouncilSe
 import { useCouncilsHost } from './host';
 import { IconButton } from './ui';
 import { useCreateCouncil, useRecommendCouncil } from './use-council';
+import { useCouncilsPro } from './use-councils-pro';
 
 /** What Create hands back: a name, and the panel the user accepted from a recommendation, if any. */
 export type NewCouncilInput = {
@@ -69,7 +70,7 @@ export function CouncilCreateDialog({
   const synthNotice = seatNotice(synth, 'synthesizer');
   const { ProviderModelPicker } = useCouncilsHost();
   const recommend = useRecommendCouncil();
-  const cap = councilMemberCap(useFeatureFlag('councils.pro'));
+  const cap = councilMemberCap(useCouncilsPro());
 
   const trimmedName = name.trim();
   const accepted = (members ?? []).filter((m) => m.name.trim().length > 0 && m.role.trim().length > 0);
