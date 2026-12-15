@@ -105,6 +105,7 @@ import { handleAccountHandoff, registerAccountHandlers } from './ipc/account-han
 import { registerTenantsHandlers } from './ipc/tenants-handlers';
 import { registerEntitlementsHandlers } from './ipc/entitlements-handlers';
 import { registerRemoteConfigHandlers } from './ipc/remote-config-handlers';
+import { registerAdsHandlers } from './ipc/ads-handlers';
 import { configurePrivacy, registerPrivacyHandlers } from './ipc/privacy-handlers';
 import { registerFeatureDataHandlers } from './ipc/feature-data-handlers';
 import { configureSessions, registerSessionsHandlers } from './ipc/sessions-handlers';
@@ -1149,6 +1150,8 @@ export const startStudioMain: StartStudioMain = () => {
       registerEntitlementsHandlers();
       // Phase 157 Theme A: remote feature flags, banners and ad cadence.
       registerRemoteConfigHandlers();
+      // Phase 157 Theme E: house-ad interstitial cadence in main (never in the launcher).
+      registerAdsHandlers();
       // Phase 121 Theme D: every outbound prompt is scrubbed against the vault's values, and two canaries are planted.
       const outboundSource = createOutboundSecretSource({ vault: studioVault, ttlMs: 0 });
       configureOutboundSecrets(createOutboundSecretSource({ vault: studioVault }));
