@@ -615,6 +615,7 @@ export {
   type AdInterstitialHostProps,
   type AdInterstitialProps,
 } from './ads/ad-interstitial';
+export { useAccess } from './prefs/use-access';
 export {
   useDisabledFeatures,
   useFeatureOn,
