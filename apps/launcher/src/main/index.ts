@@ -16,6 +16,7 @@ import { updateInstalledBundles } from './bundles/updates';
 import { fetchCatalog } from './feed';
 import { applyDevIdentity, pinDataDir } from './identity';
 import { registerAccountIpc } from './account';
+import { registerRemoteConfigIpc } from './remote-config';
 import { registerIpc, takePendingApp, type SelfIpc } from './ipc';
 import { handleMidniteLink, linkFromArgv } from './router';
 import { automaticAllowed, launcherPrivacyView, privacyFile, readLauncherSettings, writeLauncherSettings } from './privacy';
@@ -212,6 +213,7 @@ if (!app.requestSingleInstanceLock()) {
         }),
     };
     const account = registerAccountIpc(() => mainWindow);
+    registerRemoteConfigIpc(() => mainWindow);
     registerIpc(() => mainWindow, {
       ops: createAppsOps({
         runtimeVersion: app.getVersion(),

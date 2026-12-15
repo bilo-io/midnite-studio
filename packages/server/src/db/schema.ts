@@ -19,6 +19,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  serial,
   text,
   timestamp,
   uuid,
@@ -425,4 +426,20 @@ export const adminSignInAttempts = pgTable('admin_sign_in_attempts', {
   failures: integer('failures').notNull(),
   windowStartedAt: timestamp('window_started_at', { withTimezone: true, mode: 'date' }).notNull(),
   lockedUntil: timestamp('locked_until', { withTimezone: true, mode: 'date' }),
+});
+
+// ── Remote config (Phase 157 Theme A) ───────────────────────────────────────
+
+export const configDrafts = pgTable('config_drafts', {
+  id: text('id').primaryKey(),
+  body: jsonb('body').notNull(),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: updatedAt(),
+});
+
+export const configVersions = pgTable('config_versions', {
+  version: serial('version').primaryKey(),
+  body: jsonb('body').notNull(),
+  publishedBy: text('published_by').notNull(),
+  publishedAt: createdAt(),
 });

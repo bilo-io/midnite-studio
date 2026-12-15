@@ -2283,6 +2283,24 @@ export function buildMockBridge(data: MockFixtures) {
       checkout: async () => ({ ok: false as const, kind: 'unauthorized' as const, message: 'Sign in to manage billing' }),
       portal: async () => ({ ok: false as const, kind: 'unauthorized' as const, message: 'Sign in to manage billing' }),
     },
+    remoteConfig: {
+      // `DEFAULT_REMOTE_CONFIG`, inlined: this function is serialised into the page and can import nothing.
+      get: async () => ({
+        schemaVersion: 1 as const,
+        version: 0,
+        publishedAt: '2026-12-11T00:00:00.000Z',
+        flags: {},
+        banners: [],
+        ads: {
+          enabled: false,
+          intervalActiveMinutes: 30,
+          dailyCap: 3,
+          skipAfterSeconds: 5,
+          quietFirstSession: true,
+        },
+      }),
+      onChanged: () => () => {},
+    },
     forgeAccounts: {
       list: async () => data.forgeAccounts ?? [],
       add: async () => ({ ok: false as const, error: 'not implemented in the mock bridge' }),

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 import { ACCOUNT_CHANNELS } from '@midnite/studio-shared/account';
+import { REMOTE_CONFIG_CHANNELS } from '@midnite/studio-shared/remote-config';
 
 import type { AppId } from '../common/catalog';
 import { LAUNCHER_CHANNELS, type AppInstallProgress, type InstallProgress, type LauncherBridge } from '../common/bridge';
@@ -24,6 +25,14 @@ const bridge: LauncherBridge = {
   accountExtras: {
     plan: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.accountPlan),
     manage: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.accountManage),
+  },
+  remoteConfig: {
+    get: () => ipcRenderer.invoke(REMOTE_CONFIG_CHANNELS.get),
+    onChanged: (listener) => {
+      const handler = (_event: unknown, config: Parameters<typeof listener>[0]) => listener(config);
+      ipcRenderer.on(REMOTE_CONFIG_CHANNELS.changed, handler);
+      return () => ipcRenderer.removeListener(REMOTE_CONFIG_CHANNELS.changed, handler);
+    },
   },
   launcherVersion: versionArg?.slice('--launcher-version='.length) ?? '0.0.0',
   platform: { os: process.platform, arch: process.arch },

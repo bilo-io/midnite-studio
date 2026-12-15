@@ -871,11 +871,11 @@ export default tseslint.config(
         message: 'Import the one shared file you need by path (@midnite/studio-shared/studio-link), not the barrel.',
       },
       {
-        // Phase 156 Theme C: the account service is one self-contained file (node builtins + `shared/account`,
-        // pinned by its own test), bundled here by path so both apps sign in the same way. Nothing else.
-        regex: '^@midnite/studio-runtime(?!/account/account-service$)',
+        // Phase 156 Theme C / 157 Theme A: self-contained services (node builtins + one `shared` file),
+        // bundled here by path so both apps share them. Nothing else.
+        regex: '^@midnite/studio-runtime(?!/account/account-service$|/remote-config/remote-config-service$)',
         message:
-          'The launcher shares no runtime with Studio. The one exception is @midnite/studio-runtime/account/account-service.',
+          'The launcher shares no runtime with Studio. Only @midnite/studio-runtime/account/account-service and @midnite/studio-runtime/remote-config/remote-config-service are allowed.',
       },
       {
         group: ['lucide-react', 'lucide-react/*'],

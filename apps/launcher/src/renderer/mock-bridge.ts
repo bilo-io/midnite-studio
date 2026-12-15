@@ -69,6 +69,23 @@ export function createMockBridge(mode: string | null, accountMode: string | null
       plan: async () => (mockAccount ? (accountMode as PlanId) : null),
       manage: ok,
     },
+    remoteConfig: {
+      get: async () => ({
+        schemaVersion: 1 as const,
+        version: 0,
+        publishedAt: '2026-12-11T00:00:00.000Z',
+        flags: {},
+        banners: [],
+        ads: {
+          enabled: false,
+          intervalActiveMinutes: 30,
+          dailyCap: 3,
+          skipAfterSeconds: 5,
+          quietFirstSession: true,
+        },
+      }),
+      onChanged: () => () => {},
+    },
     launcherVersion: '0.0.1',
     platform: { os: 'darwin', arch: 'arm64' },
     studio: {

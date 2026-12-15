@@ -24,6 +24,7 @@ export const PRIVACY_SWITCHES = {
   'launcher-catalog': 'Launcher: refresh the app catalog at start',
   'reputation-urlhaus': 'Browser reputation feed: URLhaus',
   'reputation-openphish': 'Browser reputation feed: OpenPhish',
+  'remote-config': 'Remote config (feature flags, banners and ad cadence)',
 } as const;
 
 export type PrivacySwitchId = keyof typeof PRIVACY_SWITCHES;
@@ -84,6 +85,7 @@ export const EGRESS_ENTRIES: readonly EgressHost[] = [
   entry({ host: 'swscan.apple.com', owner: 'guard', sends: 'nothing chosen by Midnite: the Mac’s own `softwareupdate -l` asks Apple which updates are pending, as macOS does itself', trigger: 'automatic', switch: 'guard-feeds' }),
   entry({ host: 'cdn.jsdelivr.net', owner: 'media-video', sends: 'GET only: a pinned animation library, loaded by a video render the user started, no identifiers', trigger: 'user' }),
   entry({ host: 'midnite-apps.vercel.app', owner: 'launcher', sends: 'GET only: the app catalog, no identifiers', trigger: 'automatic', switch: 'launcher-catalog' }),
+  entry({ host: MIDNITE_SERVER_HOST, owner: 'remote-config', sends: 'GET only: feature flags, banners and ad cadence, no identifiers', trigger: 'automatic', switch: 'remote-config' }),
   entry({ host: 'raw.githubusercontent.com', owner: 'launcher', sends: 'GET only: the Studio update feed and each app’s public changelog, no identifiers', trigger: 'automatic', switch: 'launcher-updates' }),
   // ── scheduled feeds (Phase 117 Theme C: pulled whole, matched on this Mac, off by default) ──
   entry({ host: 'urlhaus.abuse.ch', owner: 'browser', sends: 'nothing about the user — a plain GET of the public online-URL list (CC0)', trigger: 'feed', switch: 'reputation-urlhaus', description: 'URLhaus malware URL feed for the Browser app' }),
@@ -210,6 +212,7 @@ export const PRIVACY_SWITCH_DEFAULTS: Record<PrivacySwitchId, boolean> = {
   'launcher-catalog': true,
   'reputation-urlhaus': false,
   'reputation-openphish': false,
+  'remote-config': true,
 };
 
 export function privacySwitchOn(settings: EgressSettings | undefined, id: PrivacySwitchId): boolean {

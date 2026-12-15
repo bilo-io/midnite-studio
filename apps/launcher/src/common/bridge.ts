@@ -1,5 +1,6 @@
 import type { AccountBridge, PlanId } from '@midnite/studio-shared/account';
 import type { ChangelogAppId } from '@midnite/studio-shared/release';
+import type { RemoteConfigBridge } from '@midnite/studio-shared/remote-config';
 
 import type { AppId, BundleAppId } from './catalog';
 import type { ChangelogPayload } from './changelog';
@@ -143,6 +144,8 @@ export type LauncherBridge = {
     /** "Manage account": the server's account page in the browser. */
     manage(): Promise<LauncherResult>;
   };
+  /** Remote config: flags, banners, ad cadence (Phase 157 Theme A). */
+  remoteConfig: RemoteConfigBridge;
   launcherVersion: string;
   platform: { os: string; arch: string };
   studio: {

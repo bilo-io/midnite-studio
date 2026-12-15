@@ -596,6 +596,12 @@ export {
   type EntitlementsState,
 } from './prefs/entitlements-store';
 export {
+  startRemoteConfigSync,
+  useRemoteConfig,
+  useRemoteConfigStore,
+  type RemoteConfigState,
+} from './prefs/remote-config-store';
+export {
   useDisabledFeatures,
   useFeatureOn,
   useFeatureTogglesStore,
