@@ -39,7 +39,7 @@ const PersistedAdStateSchema = z.object({
 export interface AdCadenceServiceDeps {
   dataDir: string;
   getCadence: () => AdCadence;
-  getEntitlements: () => Entitlements;
+  getEntitlements: () => Entitlements | Promise<Entitlements>;
   isWindowFocused: () => boolean;
   provider?: AdProvider;
   onShow: (payload: AdsShowPayload) => void;
@@ -140,7 +140,7 @@ export function createAdCadenceService(deps: AdCadenceServiceDeps): AdCadenceSer
       dirty = true;
     }
 
-    const entitlements = deps.getEntitlements();
+    const entitlements = await deps.getEntitlements();
     const cadence = deps.getCadence();
 
     const eligibleUser =
