@@ -602,6 +602,13 @@ export {
   type RemoteConfigState,
 } from './prefs/remote-config-store';
 export {
+  AdInterstitial,
+  AdInterstitialHost,
+  resolveAdImageUrl,
+  type AdInterstitialHostProps,
+  type AdInterstitialProps,
+} from './ads/ad-interstitial';
+export {
   useDisabledFeatures,
   useFeatureOn,
   useFeatureTogglesStore,
