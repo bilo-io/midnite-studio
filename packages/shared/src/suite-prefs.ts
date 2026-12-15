@@ -171,6 +171,20 @@ export const MonitorPrefsSchema = z.object({
 });
 export type MonitorPrefs = z.infer<typeof MonitorPrefsSchema>;
 
+export const BANNERS_DISMISSED_CAP = 200;
+
+export const BannersPrefsSchema = z.object({
+  /** Phase 157 Theme D: dismissed marketing banner ids across all suite apps, capped at 200 newest. */
+  dismissed: z.array(z.string().min(1)).max(BANNERS_DISMISSED_CAP).default([]),
+});
+export type BannersPrefs = z.infer<typeof BannersPrefsSchema>;
+
+/** Append a dismissed banner id, deduplicating and retaining the 200 newest ids. */
+export function appendDismissedBanner(dismissed: readonly string[], id: string): string[] {
+  if (!id) return [...dismissed].slice(-BANNERS_DISMISSED_CAP);
+  return [...dismissed.filter((entry) => entry !== id), id].slice(-BANNERS_DISMISSED_CAP);
+}
+
 // ── the file ──────────────────────────────────────────────────────────────────
 
 /** Every group, by its top-level key. The one table the schemas below derive from. */
@@ -186,6 +200,8 @@ export const SUITE_PREFS_GROUPS = {
   featureFlags: FeatureFlagsPrefsSchema,
   /** Phase 135: which of Studio's features are switched off (`feature-toggles.ts`). Only Studio applies it. */
   studioFeatures: StudioFeaturesPrefsSchema,
+  /** Phase 157 Theme D: dismissed marketing banner ids across suite apps. */
+  banners: BannersPrefsSchema,
 } as const;
 
 export type SuitePrefsKey = keyof typeof SUITE_PREFS_GROUPS;
@@ -205,6 +221,7 @@ export const SuitePrefsSchema = z
     monitor: MonitorPrefsSchema,
     featureFlags: FeatureFlagsPrefsSchema,
     studioFeatures: StudioFeaturesPrefsSchema,
+    banners: BannersPrefsSchema,
   })
   .partial();
 export type SuitePrefsFile = z.infer<typeof SuitePrefsSchema>;
