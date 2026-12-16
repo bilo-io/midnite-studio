@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LuLayoutGrid, LuMonitor, LuMoon, LuRefreshCw, LuSearch, LuShield, LuSun, LuTable, LuTrash2, LuX } from 'react-icons/lu';
 
 import type { ChangelogAppId } from '@midnite/studio-shared/release';
+import { selectBanner, type RemoteConfig } from '@midnite/studio-shared/remote-config';
 
 import type { LauncherResult, LauncherSelfStatus, ThemeSource } from '../common/bridge';
 import { APPS, SECTION_LABELS, appById, type AppId, type LauncherApp } from '../common/catalog';
@@ -16,6 +17,7 @@ import { ChangelogList, changelogAppOf, useChangelog } from './components/change
 import { AppTable } from './components/app-table';
 import { AppTile } from './components/app-tile';
 import { ChangelogView } from './components/changelog-view';
+import { LauncherMarketingBanner } from './components/marketing-banner';
 import { LauncherWordmark } from './components/wordmark';
 import {
   FILTER_LABELS,
@@ -101,6 +103,43 @@ export function App() {
   /** The version whose banner was dismissed — a newer one found by Check again shows again. */
   const [selfBannerDismissed, setSelfBannerDismissed] = useState<string | null>(null);
   const [selfUpdating, setSelfUpdating] = useState(false);
+  const [remoteConfig, setRemoteConfig] = useState<RemoteConfig | null>(null);
+  const [dismissedBanners, setDismissedBanners] = useState<string[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    void bridge.remoteConfig?.get().then((cfg) => {
+      if (live) setRemoteConfig(cfg);
+    }, () => undefined);
+    const offConfig = bridge.remoteConfig?.onChanged((cfg) => {
+      if (live) setRemoteConfig(cfg);
+    });
+    void bridge.banners?.dismissed().then((ids) => {
+      if (live) setDismissedBanners(ids);
+    }, () => undefined);
+    const offBanners = bridge.banners?.onChanged((ids) => {
+      if (live) setDismissedBanners(ids);
+    });
+    return () => {
+      live = false;
+      offConfig?.();
+      offBanners?.();
+    };
+  }, [bridge]);
+
+  const marketingBanner = useMemo(() => {
+    if (remoteConfig === null) return null;
+    const entitlements =
+      account.state.status === 'signed-in'
+        ? { planId: account.state.plan ?? ('free' as const), anonymous: false }
+        : { planId: 'free' as const, anonymous: true };
+    return selectBanner(remoteConfig.banners, {
+      now: new Date(),
+      app: 'launcher',
+      entitlements,
+      dismissedIds: dismissedBanners,
+    });
+  }, [remoteConfig, account.state, dismissedBanners]);
 
   const checkSelf = useCallback(
     (manual = false) => {
@@ -397,6 +436,18 @@ export function App() {
           />
         ) : (
           <>
+            {marketingBanner !== null ? (
+              <LauncherMarketingBanner
+                banner={marketingBanner}
+                onDismiss={(id) => {
+                  setDismissedBanners((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                  void bridge.banners?.dismiss(id).then(setDismissedBanners, () => undefined);
+                }}
+                onCtaClick={(href) => {
+                  void bridge.banners?.openHref(href).then((r) => report(r));
+                }}
+              />
+            ) : null}
             <div className="toolbar">
               <div className="filters" role="group" aria-label="Filter apps">
                 {FILTERS.map((f) => (

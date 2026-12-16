@@ -88,6 +88,16 @@ const bridge: LauncherBridge = {
   theme: {
     set: (source) => ipcRenderer.send(LAUNCHER_CHANNELS.themeSet, source),
   },
+  banners: {
+    dismissed: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.bannersDismissed),
+    dismiss: (id) => ipcRenderer.invoke(LAUNCHER_CHANNELS.bannersDismiss, id),
+    onChanged: (listener) => {
+      const handler = (_event: unknown, dismissed: string[]) => listener(dismissed);
+      ipcRenderer.on(LAUNCHER_CHANNELS.bannersChanged, handler);
+      return () => ipcRenderer.removeListener(LAUNCHER_CHANNELS.bannersChanged, handler);
+    },
+    openHref: (href) => ipcRenderer.invoke(LAUNCHER_CHANNELS.bannersOpenHref, href),
+  },
 };
 
 contextBridge.exposeInMainWorld('midniteLauncher', bridge);

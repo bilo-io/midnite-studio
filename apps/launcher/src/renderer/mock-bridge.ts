@@ -86,6 +86,12 @@ export function createMockBridge(mode: string | null, accountMode: string | null
       }),
       onChanged: () => () => {},
     },
+    banners: {
+      dismissed: async () => [],
+      dismiss: async () => [],
+      onChanged: () => () => {},
+      openHref: ok,
+    },
     launcherVersion: '0.0.1',
     platform: { os: 'darwin', arch: 'arm64' },
     studio: {
