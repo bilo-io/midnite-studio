@@ -5,6 +5,7 @@ import type { SuiteAppId } from '@midnite/studio-shared';
 import { QueryClient } from '@tanstack/react-query';
 import { LuSettings } from 'react-icons/lu';
 
+import { MarketingBannerSlot } from '../banners/banner';
 import { bridge } from '../bridge';
 import { CONTENT_BOX } from '../layout/content-box';
 import { appLogoUrl } from './app-logo';
@@ -256,6 +257,7 @@ function AppShellFrame({
               {rightCluster}
             </div>
           ) : null}
+          {app === 'studio' ? <MarketingBannerSlot app="studio" onNavigate={navigate} /> : null}
           {bare ? children : (
           <div className="relative flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
