@@ -136,12 +136,45 @@ export function selectBanner(banners: readonly Banner[], context: SelectBannerCo
   return best;
 }
 
+function isServerOriginImageUrl(value: string): boolean {
+  if (value.startsWith('/') && !value.startsWith('//')) return true;
+  try {
+    const url = new URL(value);
+    return url.origin === MIDNITE_SERVER_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
+export const AdCreativeCtaSchema = z.object({
+  label: z.string().min(1),
+  href: z.string().min(1),
+});
+export type AdCreativeCta = z.infer<typeof AdCreativeCtaSchema>;
+
+export const AdCreativeSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  body: z.string().default(''),
+  imageUrl: z
+    .string()
+    .min(1)
+    .refine(isServerOriginImageUrl, 'imageUrl must be on the Midnyte server origin or a root-relative path'),
+  cta: AdCreativeCtaSchema,
+  weight: z.number().int().min(1).max(100),
+});
+export type AdCreative = z.infer<typeof AdCreativeSchema>;
+
 export const AdCadenceSchema = z.object({
   enabled: z.boolean(),
-  intervalActiveMinutes: z.number().positive(),
-  dailyCap: z.number().int().nonnegative(),
-  skipAfterSeconds: z.number().nonnegative(),
-  quietFirstSession: z.boolean(),
+  everyActiveMinutes: z.number().int().min(5).max(240),
+  maxPerDay: z.number().int().min(0).max(20),
+  skipAfterSeconds: z.number().int().min(0).max(30),
+  graceFirstSessionMinutes: z.number().int().min(0).max(120),
+  audience: z.object({
+    anonymous: z.boolean(),
+  }),
+  creatives: z.array(AdCreativeSchema),
 });
 export type AdCadence = z.infer<typeof AdCadenceSchema>;
 
@@ -194,10 +227,12 @@ export function defaultRemoteConfig(options: { appIds?: readonly string[] } = {}
     banners: [],
     ads: {
       enabled: false,
-      intervalActiveMinutes: 30,
-      dailyCap: 3,
+      everyActiveMinutes: 30,
+      maxPerDay: 3,
       skipAfterSeconds: 5,
-      quietFirstSession: true,
+      graceFirstSessionMinutes: 15,
+      audience: { anonymous: true },
+      creatives: [],
     },
   };
 }
@@ -213,4 +248,26 @@ export const REMOTE_CONFIG_CHANNELS = {
 export interface RemoteConfigBridge {
   get(): Promise<RemoteConfig>;
   onChanged(listener: (config: RemoteConfig) => void): () => void;
+}
+
+/** IPC channel constants for house-ad interstitials (Studio and suite apps only; never the launcher). */
+export const ADS_CHANNELS = {
+  show: 'mstudio:ads:show',
+  dismissed: 'mstudio:ads:dismissed',
+  reportActivity: 'mstudio:ads:report-activity',
+  setGateOpen: 'mstudio:ads:set-gate-open',
+} as const;
+
+export type AdsActivityKind = 'window' | 'terminal' | 'agent';
+
+export interface AdsShowPayload {
+  creative: AdCreative;
+  skipAfterSeconds: number;
+}
+
+export interface AdsBridge {
+  onShow(listener: (payload: AdsShowPayload) => void): () => void;
+  dismissed(creativeId: string): Promise<void>;
+  reportActivity(kind: AdsActivityKind): Promise<void>;
+  setGateOpen(open: boolean): Promise<void>;
 }

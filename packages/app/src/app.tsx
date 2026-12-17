@@ -34,7 +34,7 @@ import {
 } from '@midnite/studio-feature-browser/renderer';
 // The frame (Phase 113 Theme C): the chrome every app wears. The layout
 // pieces below are the first to leave this file for it.
-import { AppShell, DelayedFallback, FrameChromeProvider, NavLockToggle, TitleBarBattery, TitleBarStatus, ToolApprovalHost, useDisabledFeatures, useKnowledgeGraphExists } from '@midnite/studio-frame';
+import { AdInterstitialHost, AppShell, DelayedFallback, FrameChromeProvider, NavLockToggle, TitleBarBattery, TitleBarStatus, ToolApprovalHost, useDisabledFeatures, useKnowledgeGraphExists } from '@midnite/studio-frame';
 import { DialogHost } from './components/dialog-host';
 import { FullRecoveryHost } from './features/monitor/full-recovery-dialog';
 import { MigrateGroupsDialog } from './features/repos/migrate-groups-dialog';
@@ -1921,6 +1921,8 @@ export function App() {
               <Shell />
               {/* Phase 121 Theme B: a call the tool-call policy holds for a human, one card at a time. */}
               <ToolApprovalHost />
+              {/* Phase 157 Theme E: skippable house-ad interstitials for eligible free/anonymous users. */}
+              <AdInterstitialHost />
               {/* Phase 120 Theme G: an agent paused by a critical finding asks resume or kill, whichever view is up. */}
               <AgentPauseModal />
               {/* Phase 148 Theme D: the Full recovery summary, from the palette or the monitor flyout. */}

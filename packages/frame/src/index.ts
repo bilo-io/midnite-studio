@@ -609,6 +609,13 @@ export {
   type MarketingBannerSlotProps,
 } from './banners/banner';
 export {
+  AdInterstitial,
+  AdInterstitialHost,
+  resolveAdImageUrl,
+  type AdInterstitialHostProps,
+  type AdInterstitialProps,
+} from './ads/ad-interstitial';
+export {
   useDisabledFeatures,
   useFeatureOn,
   useFeatureTogglesStore,
