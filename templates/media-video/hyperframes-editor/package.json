@@ -6,7 +6,7 @@
   "type": "module",
   "license": "UNLICENSED",
   "devDependencies": {
-    "hyperframes": "0.8.222"
+    "hyperframes": "0.10.33"
   },
   "scripts": {
     "assets": "node ../scripts/sync-assets.mjs",
