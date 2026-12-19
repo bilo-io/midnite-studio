@@ -4,7 +4,7 @@ import { LuLayoutGrid, LuMonitor, LuMoon, LuRefreshCw, LuSearch, LuShield, LuSun
 import { resolveAccess, type AccessEntitlements } from '@midnite/studio-shared/access';
 import { ANONYMOUS_ENTITLEMENTS } from '@midnite/studio-shared/account';
 import type { ChangelogAppId } from '@midnite/studio-shared/release';
-import { selectBanner, type RemoteConfig } from '@midnite/studio-shared/remote-config';
+import { selectBanner } from '@midnite/studio-shared/remote-config';
 
 import type { LauncherResult, LauncherSelfStatus, ThemeSource } from '../common/bridge';
 import { APPS, SECTION_LABELS, appById, type AppId, type LauncherApp } from '../common/catalog';
@@ -109,17 +109,10 @@ export function App() {
   /** The version whose banner was dismissed — a newer one found by Check again shows again. */
   const [selfBannerDismissed, setSelfBannerDismissed] = useState<string | null>(null);
   const [selfUpdating, setSelfUpdating] = useState(false);
-  const [remoteConfig, setRemoteConfig] = useState<RemoteConfig | null>(null);
   const [dismissedBanners, setDismissedBanners] = useState<string[]>([]);
 
   useEffect(() => {
     let live = true;
-    void bridge.remoteConfig?.get().then((cfg) => {
-      if (live) setRemoteConfig(cfg);
-    }, () => undefined);
-    const offConfig = bridge.remoteConfig?.onChanged((cfg) => {
-      if (live) setRemoteConfig(cfg);
-    });
     void bridge.banners?.dismissed().then((ids) => {
       if (live) setDismissedBanners(ids);
     }, () => undefined);
@@ -128,7 +121,6 @@ export function App() {
     });
     return () => {
       live = false;
-      offConfig?.();
       offBanners?.();
     };
   }, [bridge]);
