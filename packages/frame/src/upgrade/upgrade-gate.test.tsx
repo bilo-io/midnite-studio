@@ -13,7 +13,7 @@ import {
 
 import { useEntitlementsStore } from '../prefs/entitlements-store';
 import { useRemoteConfigStore } from '../prefs/remote-config-store';
-import { UpgradeGate, UpgradeGateHost, useUpgradeGate, useUpgradeGateStore } from './upgrade-gate';
+import { UpgradeGate, UpgradeGateHost, lockedTier, useUpgradeGate, useUpgradeGateStore } from './upgrade-gate';
 
 const ADMIN_ACCOUNT: AccountSummary = {
   userId: 'user-1',
@@ -156,7 +156,7 @@ describe('UpgradeGate', () => {
     await waitFor(() => expect(checkout).toHaveBeenCalledWith({ planId: 'pro' }));
   });
 
-  it('auto-closes when useAccess(key) becomes open', async () => {
+  it('auto-closes once the key is no longer locked', async () => {
     installBridge({ account: ADMIN_ACCOUNT });
     const onClose = vi.fn();
     render(<UpgradeGate flagKey="feature:councils.pro" minTier="pro" onClose={onClose} />);
@@ -195,5 +195,32 @@ describe('useUpgradeGate & UpgradeGateHost', () => {
     render(<UpgradeGateHost />);
     expect(screen.getByRole('dialog')).toBeDefined();
     expect(screen.getByText('Councils Pro')).toBeDefined();
+  });
+});
+
+describe('lockedTier', () => {
+  const config = {
+    flags: {
+      'feature:councils.pro': { enabled: true, minTier: 'pro' as const },
+      'module:vanguard': { enabled: true, minTier: 'team' as const },
+      'module:coder': { enabled: true, minTier: 'free' as const },
+      'module:media': { enabled: false, minTier: 'pro' as const },
+    },
+  };
+  const free = { planId: 'free' as const, status: 'inactive' as const };
+  const pro = { planId: 'pro' as const, status: 'active' as const };
+
+  it('locks paid flags below the required tier and returns that tier', () => {
+    expect(lockedTier('feature:councils.pro', config, free)).toBe('pro');
+    expect(lockedTier('module:vanguard', config, pro)).toBe('team');
+    expect(lockedTier('feature:councils.pro', config, { planId: 'pro', status: 'canceled' })).toBe('pro');
+  });
+
+  it('never locks unknown, hidden, free or already-entitled keys', () => {
+    expect(lockedTier('module:unknown', config, free)).toBeNull();
+    expect(lockedTier('module:media', config, free)).toBeNull();
+    expect(lockedTier('module:coder', config, free)).toBeNull();
+    expect(lockedTier('feature:councils.pro', config, pro)).toBeNull();
+    expect(lockedTier('feature:councils.pro', config, { planId: 'team', status: 'trialing' })).toBeNull();
   });
 });
