@@ -1,14 +1,18 @@
 import { ADMIN_SESSION_TTL_MS, type AdminIdentity } from '@midnite/studio-shared/admin';
+import { put } from '@vercel/blob';
 import { and, eq } from 'drizzle-orm';
+import { revalidatePath } from 'next/cache';
 
 import { getAuth } from '../auth/auth';
 import { makeResolveSession } from '../auth/session';
 import { billingStripe, cancelBilling } from '../billing/deps';
 import { getDb } from '../db/client';
 import { account, auditLog, user } from '../db/schema';
-import { getEnv } from '../env';
+import { EnvError, getEnv } from '../env';
 import { bearerRequest, makeRequireAdminApp, makeRequireAdminClient } from '../lib/admin-client';
 import { limiter } from '../lib/limiter';
+import { makeConfigHandlers, UploadNotConfiguredError, type PutImage } from './config-handlers';
+import { createPostgresConfigStore } from './config-store';
 import { makeAdminHandlers, makeAdminSignInHandler } from './handlers';
 import { createPostgresLockoutStore } from './lockout';
 import { createPostgresAdminStore } from './store';
@@ -23,17 +27,44 @@ export const requireAdminClient = makeRequireAdminClient({
   resolveAdminSession: (token) => resolveAdmin(bearerRequest(token)),
 });
 
+/** Vercel Blob, with the token read on first upload (a deploy without the `blob` group answers that upload with a conflict). */
+const putImage: PutImage = async (pathname, bytes, contentType) => {
+  let token: string;
+  try {
+    token = getEnv('blob').BLOB_READ_WRITE_TOKEN;
+  } catch (error) {
+    if (error instanceof EnvError) throw new UploadNotConfiguredError();
+    throw error;
+  }
+  await put(pathname, Buffer.from(bytes), {
+    access: 'public',
+    token,
+    contentType,
+    addRandomSuffix: false,
+    cacheControlMaxAge: 60 * 60 * 24 * 365,
+  });
+};
+
 /**
  * Stripe comes from Theme E's billing module: an override with `cancelStripe: true`
  * cancels the live subscription, and deleting a user cancels billing on their
  * personal tenants first. Both are lazy, so no Stripe key is read at import.
  */
-export const adminHandlers = makeAdminHandlers({
-  requireAdminClient,
-  store: createPostgresAdminStore(getDb),
-  cancelStripeSubscription: (stripeSubscriptionId) => billingStripe.cancelSubscription(stripeSubscriptionId),
-  cancelBilling,
-});
+export const adminHandlers = {
+  ...makeAdminHandlers({
+    requireAdminClient,
+    store: createPostgresAdminStore(getDb),
+    cancelStripeSubscription: (stripeSubscriptionId) => billingStripe.cancelSubscription(stripeSubscriptionId),
+    cancelBilling,
+  }),
+  // Phase 157 Theme F — the remote-config editor's API, every member an adminRoute too.
+  ...makeConfigHandlers({
+    requireAdminClient,
+    store: createPostgresConfigStore(getDb),
+    putImage,
+    revalidateConfig: () => revalidatePath('/api/v1/config'),
+  }),
+};
 
 /** An `admin`-audience session: 12 hours, fixed (`overrideAll` lets `expiresAt` through; refresh is off in `getSessionUser`). */
 export async function createAdminSession(userId: string, now = new Date()): Promise<{ token: string; expiresAt: Date }> {
