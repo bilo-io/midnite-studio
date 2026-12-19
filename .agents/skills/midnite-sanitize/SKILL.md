@@ -22,6 +22,12 @@ interview. No narrating every grep.
 
 For a remote target, run `scripts/skills/sanitize-wrap.sh <owner/repo | https url> [--json]`. It clones without a checkout and with hooks disabled, runs the scanner and fetches provenance; `--install <dest> --sha <audited-sha>` extracts the audited commit only after the user has confirmed. You still read the findings and never install without the user's explicit confirmation. Add `--no-llm` for the fully offline path (deterministic text, no Ollama). If the script errors, is unavailable (outside this repo the path does not exist) or the target is a local clone, fall back to the manual steps below, which stay in place.
 
+Exit codes of the wrapper: 0 scan ran, no HIGH; 1 scan ran and found a HIGH (a verdict, not a failure); 2 the wrapper or the scanner failed, or the scanner could not scan a file. Exit 2 is **never** a clean result.
+
+**The wrapper deletes its clone when it exits.** For `deps_check.py` and the manual read you need the same bytes again: make your own clone in the scratchpad (block below) and `checkout --detach -q <sha>` with the SHA the wrapper printed. `git archive` leaves out `export-ignore` paths and submodules; the wrapper reports how many files and which submodules were not scanned, and you must read those separately (or say they were not inspected).
+
+**Private repos.** The dependency check sends package names to PyPI, and in a private repo those names can be private. For a private repo, ask the user before running `deps_check.py` and say what it will send.
+
 ## 1 · Target and sandbox
 
 Take the target from `$ARGUMENTS`:
@@ -45,6 +51,9 @@ git -C "$D/repo" -c core.hooksPath=/dev/null checkout -q
 git -C "$D/repo" rev-parse HEAD        # the SHA this audit covers — every finding refers to it
 ```
 
+The shell is zsh on macOS: a variable that holds a command with flags (`G="git -c x"; $G status`) is passed as ONE word and
+fails. Define a shell function in the same command that uses it, or write the flags inline.
+
 Hard rules for the whole run:
 
 - **Never execute the target's code** — no `python <its script>`, no `npm install`, no `make`, no
@@ -56,20 +65,27 @@ Hard rules for the whole run:
 - Write nothing outside the scratchpad until the install stage, and nothing at all without the
   user's answers.
 
-**Local clone preflight — before any `git` command in it.** A clone can run code through git itself
-(`core.fsmonitor`, `core.hooksPath`, `core.sshCommand`, `core.pager`, `filter.*`, `diff.*.textconv`/`external`,
-`include.path`, `credential.helper`, aliases starting with `!`, and any non-sample file in `.git/hooks`).
-`scan.py` reads `.git/config` and `.git/hooks` as plain text and reports these under `git-config`; read the
-file yourself too. Only when that is clean, and only with the overrides, ask git anything:
+**Local clone: do not run git inside it.** A clone can run code through git itself: `core.fsmonitor`, `core.hooksPath`,
+`core.sshCommand`, `pager.*`, `filter.*` (even `git status` runs filters), `diff.*.textconv`, `include.path`, `.git/config.worktree`,
+submodule configs under `.git/modules/`, a `.git` gitfile pointing elsewhere, a parent repository's config, aliases starting with `!`,
+non-sample hooks. The `-c` overrides cannot cover all of it. `scan.py` reads `.git` as plain text, allowlists the keys a plain clone has,
+reports every other key, and reports **HIGH "git metadata not inspected"** for anything it could not fully parse. Its summary prints a `Git metadata:` line.
+
+1. Run `scan.py` on the folder first (§3). Run no `git` in it before.
+2. Read the commit as text: `cat <clone>/.git/HEAD`, then the ref file it names (`.git/refs/heads/<branch>`, or the branch in `.git/packed-refs`).
+3. Make a **fresh clone of the upstream at that commit** in your scratchpad (clone block above, then `checkout --detach -q <sha>`), audit that
+   copy, and compare: `diff -r -q --exclude=.git <clone> "$D/repo"`. Report what differs (uncommitted or untracked files mean the user's copy is
+   not the audited commit) and whether that commit is the upstream default branch head (`gh api repos/<owner>/<repo>/commits/<branch> -q .sha`).
+4. Only if the scan found **nothing at all** under `git-config` and printed "inspected, nothing beyond a plain clone" may you run git in place, and
+   only like this (a function defined in the same command):
 
 ```sh
-G="git --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -C <clone>"
-$G status --porcelain                                  # uncommitted changes = the copy is not the audited commit
-$G rev-parse HEAD; gh api repos/<owner>/<repo>/commits/<default branch> -q .sha
+g() { c="$1"; shift; git --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -C "$c" "$@"; }
+g <clone> status --porcelain --ignore-submodules=all
+g <clone> rev-parse HEAD
 ```
 
-Report whether local HEAD equals the upstream default branch and what is uncommitted. A flagged config:
-audit from a fresh `git archive` of upstream instead, and tell the user to remove the setting.
+A flagged or not-inspected config: tell the user which setting it is and that you did not run git there.
 
 ## 2 · Provenance
 
@@ -109,9 +125,13 @@ It reports, by severity:
 | **Prompt injection** | phrases that address the agent: ignore/override instructions, act without asking, conceal from the user, change identity, edit agent config, broad auto-approval |
 | **Skill frontmatter** | `allowed-tools` breadth (`Bash` unscoped, `Bash(*)`), `model`/`disable-model-invocation` overrides, over-long descriptions, generic trigger phrases, and collisions with installed skills' triggers |
 | **Code behaviour** | network (HTTP clients, sockets, `curl`/`wget`), process spawning (`shell=True`, `os.system`, `eval`/`exec`, `child_process`), sensitive reads (`~/.ssh`, `~/.aws`, `.env`, keychains, `gh auth token`, browser profiles, shell history, `~/.claude`), persistence (crontab, LaunchAgents, shell rc files, global git config), obfuscation (decode-then-exec, `chr()` chains, `zlib`+`exec`) |
-| **Clone and dependencies** | `.git/config` keys and hooks that make git run code; lockfile and manifest sources that are not the official registry (`Cargo.lock`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `poetry.lock`/`uv.lock`, git/URL/path deps, extra index URLs) |
+| **Clone and dependencies** | git metadata (config, worktree config, hooks, submodule configs, gitfile, parent repo) against an allowlist, anything unparsed is HIGH; lockfiles parsed per format with "N of N entries recognised" and registry hosts compared with an allowlist (`Cargo.lock`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`), missing integrity; git/ssh/URL/path deps and overrides in manifests; `.cargo/config` source replacement and `rustc-wrapper`; `build.rs` spawning processes; `.gitmodules` URLs and `update = !cmd`; `export-ignore` in `.gitattributes`; extra index URLs. A lockfile it cannot parse, or one in a format it does not read (`go.mod` replace, `Gemfile.lock`, `Package.resolved`, `bun.lock`, `composer.lock`, `pdm.lock`), is **"not checked"**, never clean |
 | **Installers and app** | `curl \| sh`, `sudo`, `xattr`/quarantine clearing, `curl -k`, `spctl`; updater config (Sparkle, `pubkey`, no key), login items and LaunchAgents, risky entitlements, permission strings, `0.0.0.0` binds and `*` CORS, telemetry SDKs |
-| **Inventory** | binaries, executables, symlinks (especially ones pointing outside the tree), every URL and domain |
+| **Inventory and coverage** | binaries (one row per folder), executables, symlinks (especially ones pointing outside the tree), non-regular files, every URL and domain; skipped folders (`node_modules`, `build`, `dist`, `.build`...) with file counts; text extensions that got no code rules; files over 2 MB are scanned head and tail and reported "partly scanned" |
+
+The report opens with a **Summary** line (counts by severity, how many HIGH look like test data, how many items are NOT CHECKED), then a "Not checked or partly scanned" table (read it first: it is what the scan did **not** cover), then findings grouped by rule and file (`×N`), then a separate **"Probably test data or string-literal deny lists: check by eye"** group. Nothing in that group is hidden or downgraded: look at each before dismissing it. Prompt-injection text outside test paths is never moved there.
+
+Exit codes of `scan.py`: 0 no HIGH; 1 at least one HIGH; 2 bad input or the scanner failed on a file (shown as HIGH "scanner failed on this file"; the audit is incomplete).
 
 A clean scan is necessary, not sufficient. The scanner cannot judge intent.
 
@@ -121,13 +141,20 @@ A clean scan is necessary, not sufficient. The scanner cannot judge intent.
 python3 -I "<skill dir>/deps_check.py" "$D/repo"          # add --json for machine-readable
 ```
 
-It compares each locked sha256 with the digests PyPI publishes for that exact version and reports mismatches,
-versions that do not exist, yanked versions and PyPI's listed vulnerabilities; an exact pin without hashes is
-flagged because the install itself is then not hash-checked. **Network: only public package names and versions
-go to PyPI** — say so. It runs about 8 requests at once with timeouts and a time budget (under a minute for
-~200 packages); anything it could not ask is reported as "not checked", never clean. Lockfile formats it does
-not parse (`poetry.lock`, `uv.lock`, `Pipfile.lock`) are listed as not checked; `Cargo.lock` and npm/pnpm/yarn
-locks get the registry-source check in `scan.py` only, not a digest check.
+It parses requirements the way pip does (BOMs and UTF-16, comment and continuation rules, `-r`/`-c` includes inside the tree, `-e`,
+local wheels, direct URLs) and compares each locked sha256 with the digests PyPI publishes for that exact version. **"Verified" means every locked
+hash matched.** Hash mismatches and nonexistent versions are HIGH; an exact pin without hashes is counted separately as "exists, unhashed" (the install
+itself is not hash-checked); yanked versions and PyPI's listed vulnerabilities (one row each) are reported. **Network: only package names and versions
+of exact pins go to PyPI**; in a private repo those names can be private, so ask first (§0). If any file configures an index other than PyPI
+(`--index-url`, `--extra-index-url`, `--find-links`) nothing is sent and every pin is "not checked". About 8 requests at once, a per-request timeout and
+a **hard** `--budget` (default 50 s).
+
+Everything it did not check is listed: ranges, direct URL/path/VCS installs, lines it did not understand, includes not followed, files skipped (symlinks,
+`build/` `dist/` `target/`) and every manifest or lockfile it does not read (`pyproject.toml`, `Pipfile`, `poetry.lock`, `uv.lock`, `Cargo.lock`,
+`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`...). With no requirements it prints "nothing to check: this is not a clean result".
+
+Exit codes of `deps_check.py`: **0** everything checked and no HIGH; **1** at least one HIGH; **3** no HIGH but something was NOT checked or there was
+nothing to check (not a clean result: say what was left unchecked); **2** usage or internal error.
 
 **Scan hygiene.** An empty result is not a clean result. In zsh an unquoted variable holding several flags
 (`F="-rEn"; grep $F …`) is passed as ONE argument, so a grep can silently match almost nothing. Before reporting
@@ -186,8 +213,9 @@ Audited <owner/repo>@<sha> · <N files, M lines> · <date> · local copy matches
   writes, network use, autonomy nudges, trigger phrases that would hijack other skills).
 
 #### Read in full / only pattern-searched / not inspected
-- Three short lists. Not inspected includes prebuilt binaries, anything "not checked" by `deps_check.py`
-  (say how many and why), and upstream dependencies it tells the user to clone.
+- Three short lists. Not inspected includes prebuilt binaries, anything "not checked" by `scan.py` or `deps_check.py`
+  (say how many and why: unparsed lockfiles, unread manifests, skipped folders, partly scanned files, files `git archive` omitted, submodules),
+  and upstream dependencies it tells the user to clone. A tool that checked nothing never supports "clean".
 
 #### Safer use (apps)
 - Concrete steps: build the audited commit rather than a prebuilt binary; keep keys out of its reach; turn off
@@ -199,8 +227,8 @@ Severity: **HIGH** exfiltration, credential access, hidden or concealed instruct
 remote code fetch-and-run. **MED** undisclosed network or writes outside its folder, broad
 `allowed-tools`, instructions to act without asking, trigger collisions with installed skills.
 **LOW** autonomy nudges, unpinned upstream, generic triggers. **INFO** provenance notes. Also HIGH: a
-dependency hash that PyPI does not publish, a non-sample git hook or a config key that runs code, a
-confirmation prompt that approves on timeout. Also MED: a dependency from a git/URL source, an unsigned or
+dependency hash that PyPI does not publish, a non-sample git hook or a config key that runs code, git metadata the scanner could not inspect, a file
+the scanner failed on, a confirmation prompt that approves on timeout. Also MED: a dependency from a git/URL source, an unsigned or
 keyless updater, a checksum served beside the file, a server bound beyond localhost without auth.
 
 A ⛔ verdict ends the skill after the report; offer nothing to install.
