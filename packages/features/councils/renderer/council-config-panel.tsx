@@ -12,7 +12,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { LuChevronRight, LuGripVertical, LuTrash2 } from 'react-icons/lu';
 
-import { SortableList, useFeatureFlag, useFlushableSave, useSortableRow } from '@midnite/studio-frame';
+import { SortableList, useFlushableSave, useSortableRow } from '@midnite/studio-frame';
 
 import { CouncilMemberCount } from './council-member-count';
 import { applyPresetMembers, membersFromGenerated, resizeMembers, revealOrder } from './council-members-model';
@@ -22,6 +22,7 @@ import { CouncilUpgradeDialog } from './council-upgrade-dialog';
 import { useCouncilsHost } from './host';
 import { IconButton } from './ui';
 import { useGenerateCouncil, useRemoveCouncil, useUpdateCouncilMembers } from './use-council';
+import { useCouncilsPro } from './use-councils-pro';
 
 /** A picker model id as stored: absent for the CLI's default. */
 const storedModel = (id: string): string | undefined => (id === DEFAULT_MODEL_ID ? undefined : id);
@@ -90,7 +91,7 @@ export function CouncilConfigPanel({
   const remove = useRemoveCouncil();
   const generate = useGenerateCouncil();
   const { installed } = useCouncilProviders();
-  const cap = councilMemberCap(useFeatureFlag('councils.pro'));
+  const cap = councilMemberCap(useCouncilsPro());
 
   const [draft, setDraft] = useState<Draft>(() => draftOf(council));
   // The latest draft and council, for a commit that lands after an await (Generate) — never a stale closure's.

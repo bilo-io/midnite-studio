@@ -3,12 +3,20 @@ import { z } from 'zod';
 import { MIDNITE_SITE_ORIGIN } from './install-command';
 
 /**
- * Feature flags (Phase 134 Theme D) — switches for product surfaces that are
- * not on for everyone. One table: the suite-prefs `featureFlags` group, the
- * frame's store and the Settings testing toggle all derive from it.
+ * Feature flags (Phase 134 Theme D, updated Phase 157 Theme B) — switches for
+ * product surfaces that are not on for everyone. One table: the suite-prefs
+ * `featureFlags` group, the frame's store and the Settings testing toggle all
+ * derive from it.
  *
- * A flag here is a local switch, not an entitlement: nothing checks an account
- * or a licence. `councils.pro` lifts the councils member cap from 3 to 6.
+ * Pattern for paid features (Phase 157 Theme B):
+ * - In **packaged builds** (`!import.meta.env.DEV`), gate the surface with
+ *   `useAccess('feature:<id>').state === 'open'` so the remote config's
+ *   `minTier` and the signed-in user's entitlements decide access.
+ * - In **dev builds** (`import.meta.env.DEV`), honour either the local Settings
+ *   toggle (`useFeatureFlag('<id>')`) OR `useAccess('feature:<id>').state === 'open'`
+ *   so local testing toggles keep working without an account.
+ *
+ * `councils.pro` lifts the councils member cap from 3 to 6.
  */
 export const FEATURE_FLAGS = {
   'councils.pro': {
