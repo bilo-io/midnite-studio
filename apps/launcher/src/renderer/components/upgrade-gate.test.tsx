@@ -73,8 +73,8 @@ describe('LauncherUpgradeGate', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Offline');
   });
 
-  it('closes itself once access is open', () => {
-    const { onClose } = renderGate({ accessState: 'open' });
+  it.each(['open', 'hidden'] as const)('closes itself once access is %s', (accessState) => {
+    const { onClose } = renderGate({ accessState });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

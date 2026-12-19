@@ -41,7 +41,8 @@ export function LauncherUpgradeGate({
   }, [account]);
 
   useEffect(() => {
-    if (accessState === 'open') {
+    // Open (upgraded) or hidden (flag switched off) both mean there is nothing left to sell.
+    if (accessState !== 'locked') {
       onClose();
     }
   }, [accessState, onClose]);

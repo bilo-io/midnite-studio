@@ -18,6 +18,8 @@ import { useFocusTrap } from '../lib/use-focus-trap';
 import { useEntitlements, useEntitlementsStore } from '../prefs/entitlements-store';
 import { useRemoteConfig, useRemoteConfigStore } from '../prefs/remote-config-store';
 
+const TIER_ORDER: Readonly<Record<Tier, number>> = { free: 0, pro: 1, team: 2 };
+
 /**
  * Whether `key` is locked behind a paid tier for these entitlements, and which tier unlocks it.
  *
@@ -25,8 +27,6 @@ import { useRemoteConfig, useRemoteConfigStore } from '../prefs/remote-config-st
  * land before B does. Once both are on main, replace this with `resolveAccess`/`useAccess`.
  * Unknown keys, disabled (hidden) flags and `free` flags are never locked.
  */
-const TIER_ORDER: Readonly<Record<Tier, number>> = { free: 0, pro: 1, team: 2 };
-
 export function lockedTier(
   key: string,
   config: Pick<RemoteConfig, 'flags'>,
