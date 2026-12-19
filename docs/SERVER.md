@@ -31,7 +31,7 @@ request.
   (`/desktop/authorize`, `/desktop/complete`), the Stripe webhook and the admin API (`/api/admin/*`).
   Route handlers are factories with injected dependencies (`makeHealthHandler({ ping, version })`);
   `route.ts` files wire the real database, so the tests use fakes and never reach Neon — except the one
-  opt-in migration smoke test (§9).
+  opt-in migration smoke test (§10).
 - **`packages/admin`** — a **separate** Next.js app on its own Vercel project and domain, with **no
   database access**: no `DATABASE_URL`, no drizzle or Neon dependency (eslint refuses both). It reaches
   data only through the server's `/api/admin/*`, from its server side, through one client
@@ -73,6 +73,8 @@ the two in step.
 | `stripe` | `STRIPE_PRICE_PRO_MONTHLY` | yes | Stripe price id for Pro |
 | `stripe` | `STRIPE_PRICE_TEAM_MONTHLY` | yes | Stripe price id for Team (per seat) |
 | `admin` | `ADMIN_APP_SECRET` | yes | Shared with `packages/admin`'s server side only; never with any Midnite app. At least 32 characters (the admin app enforces it) |
+| `blob` | `BLOB_READ_WRITE_TOKEN` | for uploads | Vercel Blob token (the Blob store integration sets it). Read on the first image upload only; never leaves the server |
+| `blob` | `BLOB_PUBLIC_BASE_URL` | for uploads | The Blob store's public `https://` origin. `next.config.ts` rewrites `/media/config/*` to it **at build time** (§9) |
 
 The admin app parses its own three keys (`getAdminEnv()` in `packages/admin/src/env.ts`, listed in
 `packages/admin/.env.example`). None is browser-exposed.
@@ -297,7 +299,68 @@ What leaves the Mac is in [`docs/PRIVACY.md`](PRIVACY.md) (generated from the eg
 account holds email, name and plan; the apps send the sign-in code and then the session token, and never
 repository data, file paths or prompts.
 
-## 9. Tests
+## 9. Remote config
+
+One **remote config document** (Phase 157) carries feature flags, marketing banners and the house-ad
+cadence. It narrows or widens what each app's built-in defaults already say; it never ships code.
+
+**The schema** is `RemoteConfigSchema` in `packages/shared/src/remote-config.ts` (zod, shared by the
+server, the admin app, the runtime and every app):
+
+| Section | Shape |
+|---|---|
+| `flags` | `Record<key, { enabled, minTier }>`. Keys are `app:<AppId>`, `module:<ModuleId>`, `feature:<FeatureFlagId>` or `auth.required`; `minTier` is the cheapest plan (`free`/`pro`/`team`) that unlocks the surface |
+| `banners` | `BannerSchema[]`: id, one of four presets (`announcement`, `feature-spotlight`, `promo`, `notice`), title ≤ 60, body ≤ 140, optional CTA (`https://` or `midnite-studio://`), optional image **on the server origin**, `startsAt`/`endsAt` (ISO, UTC), audience (apps, tiers, signed-out), priority, dismissible |
+| `ads` | `AdCadenceSchema`: enabled, every N active minutes (5–240), at most M a day (0–20), skippable after S seconds (0–30), first-session grace, signed-out audience, weighted creatives |
+
+Plus `schemaVersion: 1`, `version` and `publishedAt`, which Publish stamps. The editor's wire contract
+(draft, versions, upload) is `packages/shared/src/admin-config.ts`, a subpath outside the barrel like
+`admin.ts`.
+
+**Storage.** `config_drafts` holds one row (`id = 'current'`), the shared draft. `config_versions` holds
+every published version, immutable, numbered 1, 2, 3… Apps never see the draft: `GET /api/v1/config`
+reads only the latest `config_versions` row.
+
+**Serving and cache timings.** `GET /api/v1/config` is public and answers the latest published version
+(or the built-in `DEFAULT_REMOTE_CONFIG` when nothing is published) with
+`Cache-Control: public, s-maxage=300, stale-while-revalidate=3600` and a strong ETag (`"v<version>"`,
+`If-None-Match` → `304`). Apps fetch it through the runtime's remote-config service: on start, on window
+focus at most every 15 minutes, and every hour. So a publish reaches a running app within about 5 minutes
+of its next fetch (the edge's `s-maxage`), and within about an hour at worst for an app left unfocused.
+
+**The offline-default rule.** Every app must behave correctly with no network. The built-in defaults
+(`defaultRemoteConfig()`) are the floor; the last good remote config, validated with zod, is cached on
+disk (`remote-config.json` in the app's data directory) and sits above them. A failed fetch, a timeout or
+a body that fails the schema changes nothing: the app keeps what it had.
+
+**Publishing** (admin app, **Config**):
+
+1. Edit the **Flags**, **Banners** or **Ads** tab. Every edit is validated live with the shared schemas,
+   with the error under its field; banner start and end are picked in UTC, with your local time beside them,
+   and the banner preview renders the chosen preset.
+2. **Save draft** — `PUT /api/admin/config/draft`, validated again on the server; writes a
+   `config.draft_saved` audit row with what changed. Nothing is served yet.
+3. **Publish** — `POST /api/admin/config/publish` inserts `config_versions` (latest + 1) and its
+   `config.publish` audit row (the diff summary in `meta`) in one statement, then calls
+   `revalidatePath('/api/v1/config')`. Publishing a draft identical to what is live is refused.
+
+**Rolling back** (the **Versions** tab, which shows each version's publisher and time): **Roll back to vN**
+calls `POST /api/admin/config/rollback { version }`, which copies that version into the draft and writes
+`config.rollback`. Review it, then **Publish** as usual — the rollback becomes a new version; history is
+never rewritten.
+
+**Images** for banners and ad creatives: the admin app posts the file to `POST /api/admin/config/upload`
+(multipart `file`). The server checks it is at most 512 KB and is PNG, JPEG or WebP **by its bytes**, stores
+it in Vercel Blob as `config/<uuid>.<ext>` and answers `https://account.midnyte.studio/media/config/<uuid>.<ext>`,
+a URL on the server origin (the `/media/config/*` rewrite to `BLOB_PUBLIC_BASE_URL`), so apps' egress and
+CSP lists keep one host. Without the `blob` keys the upload answers a conflict and the rest of the editor
+still works. Each upload writes `config.upload`.
+
+Every `/api/admin/config/*` route is an `adminRoute` (app credential plus an admin-audience session,
+§5); a desktop or hosted-page session gets a 404. No renderer window may load a script from a third-party
+origin (`scripts/no-third-party-scripts.mjs`, run over every renderer's HTML by the node gate).
+
+## 10. Tests
 
 - `moon run server:test server:typecheck server:lint` and `moon run admin:test admin:typecheck admin:lint`
   run locally; CI's `gate-node` covers both projects through `root:typecheck-node root:lint-all
