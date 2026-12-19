@@ -11,7 +11,7 @@
 #
 # Exit codes: 0 scan ran and found no HIGH, 1 scan ran and found a HIGH finding (a verdict, not a
 # failure), 2 this wrapper or the scanner failed (the audit is incomplete: never treat it as clean).
-# The clone is deleted on exit: to read or run deps_check.py on the same commit afterwards, make a new
+# The clone is deleted on exit: to read or run deps_check.py on the same commit afterwards, create a new
 # clone in your own scratch folder and `git checkout --detach <sha>` (the report prints the sha).
 # `git archive` omits export-ignore paths and submodules; the report says how many.
 set -euo pipefail
