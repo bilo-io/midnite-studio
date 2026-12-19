@@ -15,6 +15,14 @@ import {
   AdminUserPageSchema,
   type SubscriptionOverrideRequest,
 } from '@midnite/studio-shared/admin';
+import {
+  AdminConfigDraftSchema,
+  AdminConfigVersionListSchema,
+  AdminPublishResultSchema,
+  AdminUploadResultSchema,
+  CONFIG_UPLOAD_FIELD,
+  type RemoteConfigDraft,
+} from '@midnite/studio-shared/admin-config';
 import { z } from 'zod';
 
 // The admin app's ONE client for packages/server (Phase 156 Theme G). Only the
@@ -63,16 +71,18 @@ export function createServerApi(config: ServerApiConfig) {
   async function call<S extends z.ZodType>(
     path: string,
     schema: S,
-    options: { method?: string; body?: unknown; session?: string } = {},
+    options: { method?: string; body?: unknown; form?: FormData; session?: string } = {},
   ): Promise<ApiResult<z.output<S>>> {
     const headers = adminRequestHeaders(config.appSecret, options.session);
     if (options.body !== undefined) headers.set('content-type', 'application/json');
+    // A FormData body sets its own multipart content-type, boundary included.
+    const body = options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body));
     let response: Response;
     try {
       response = await doFetch(`${config.origin}${path}`, {
         method: options.method ?? 'GET',
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body,
         cache: 'no-store',
         redirect: 'error',
       });
@@ -114,6 +124,21 @@ export function createServerApi(config: ServerApiConfig) {
           call(`/api/admin/subscriptions${query(filter)}`, AdminSubscriptionListSchema, { session }),
         listAudit: (filter: { action?: string; actor?: string; cursor?: string }) =>
           call(`/api/admin/audit${query(filter)}`, AdminAuditPageSchema, { session }),
+
+        // Remote config (Phase 157 Theme F).
+        getConfigDraft: () => call('/api/admin/config/draft', AdminConfigDraftSchema, { session }),
+        saveConfigDraft: (draft: RemoteConfigDraft) =>
+          call('/api/admin/config/draft', z.null(), { method: 'PUT', body: { draft }, session }),
+        publishConfig: () => call('/api/admin/config/publish', AdminPublishResultSchema, { method: 'POST', session }),
+        listConfigVersions: () => call('/api/admin/config/versions', AdminConfigVersionListSchema, { session }),
+        rollbackConfig: (version: number) =>
+          call('/api/admin/config/rollback', z.null(), { method: 'POST', body: { version }, session }),
+        /** Forwards an image to the server, which stores it in Blob: the Blob token never reaches this app. */
+        uploadConfigImage: (file: Blob, filename: string) => {
+          const form = new FormData();
+          form.set(CONFIG_UPLOAD_FIELD, file, filename);
+          return call('/api/admin/config/upload', AdminUploadResultSchema, { method: 'POST', form, session });
+        },
       };
     },
   };
