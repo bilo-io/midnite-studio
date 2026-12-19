@@ -8,6 +8,7 @@ import {
   defaultRemoteConfig,
   parseRemoteConfig,
   selectBanner,
+  UPGRADE_BENEFITS,
   type Banner,
 } from './remote-config';
 import { MIDNITE_SERVER_ORIGIN } from './server-origin';
@@ -270,5 +271,15 @@ describe('suite-prefs banners', () => {
     expect(next[0]).toBe('b-1');
     expect(next.at(-1)).toBe('b-new');
     expect(appendDismissedBanner(['a', 'b'], 'a')).toEqual(['b', 'a']);
+  });
+});
+
+describe('UPGRADE_BENEFITS', () => {
+  it('defines up to 3 upgrade benefits for pro and team tiers', () => {
+    expect(UPGRADE_BENEFITS.free).toEqual([]);
+    expect(UPGRADE_BENEFITS.pro.length).toBeGreaterThan(0);
+    expect(UPGRADE_BENEFITS.pro.length).toBeLessThanOrEqual(3);
+    expect(UPGRADE_BENEFITS.team.length).toBeGreaterThan(0);
+    expect(UPGRADE_BENEFITS.team.length).toBeLessThanOrEqual(3);
   });
 });
