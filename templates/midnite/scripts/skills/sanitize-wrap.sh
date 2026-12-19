@@ -8,6 +8,12 @@
 #
 #   sanitize-wrap.sh <owner/repo | https url> [--json] [--no-llm]
 #   sanitize-wrap.sh <owner/repo | url> --install <dest> --sha <audited-sha> [--path <dir>]...
+#
+# Exit codes: 0 scan ran and found no HIGH, 1 scan ran and found a HIGH finding (a verdict, not a
+# failure), 2 this wrapper or the scanner failed (the audit is incomplete: never treat it as clean).
+# The clone is deleted on exit: to read or run deps_check.py on the same commit afterwards, create a new
+# clone in your own scratch folder and `git checkout --detach <sha>` (the report prints the sha).
+# `git archive` omits export-ignore paths and submodules; the report says how many.
 set -euo pipefail
 
 SCAN="${SANITIZE_SCAN:-$(cd "$(dirname "$0")/../.." && pwd)/.agents/skills/midnite-sanitize/scan.py}"
@@ -39,7 +45,7 @@ while [ $# -gt 0 ]; do
     --install) INSTALL="${2:?--install needs a destination}"; shift ;;
     --sha) SHA="${2:?--sha needs a commit}"; shift ;;
     --path) PATHS+=("${2:?--path needs a dir}"); shift ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     -*) die "unknown flag $1" ;;
     *) [ -z "$TARGET" ] || die "one target only"; TARGET="$1" ;;
   esac
@@ -81,7 +87,29 @@ SCAN_OUT="$WORK/scan.json"
 rc=0
 python3 -I "$SCAN" "$TREE" --json > "$SCAN_OUT" || rc=$?
 # scan.py exits 1 when it found a HIGH finding: that is a verdict, not a failure of this wrapper.
-[ "$rc" -le 1 ] || die "scanner failed (exit $rc)"
+# Exit 2 means it failed or could not scan a file: the report is still shown below, then we exit 2.
+[ "$rc" -le 2 ] && [ -s "$SCAN_OUT" ] || die "scanner failed (exit $rc, no report)"
+
+# What `git archive` left out: export-ignore paths and submodules. A scan of the tree is a scan of the archive.
+ARCHIVE="$(python3 -I - "$REPO" "$audited" "$TREE" <<'PY'
+import json, os, subprocess, sys
+repo, sha, tree = sys.argv[1:4]
+out = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "-z", "--full-tree", sha], capture_output=True, check=True).stdout
+files, subs, missing = 0, [], []
+for rec in out.split(b"\0"):
+    if not rec:
+        continue
+    meta, _, path = rec.partition(b"\t")
+    p = path.decode("utf-8", "replace")
+    if meta.startswith(b"160000"):
+        subs.append(p)
+    else:
+        files += 1
+        if not os.path.lexists(os.path.join(tree, p)):
+            missing.append(p)
+print(json.dumps({"files_in_commit": files, "missing_from_archive": len(missing), "missing_examples": missing[:10], "submodules": subs[:20], "submodule_count": len(subs)}))
+PY
+)"
 
 PROV="{}"
 if command -v gh >/dev/null; then
@@ -108,15 +136,29 @@ PY
 fi
 
 if [ "$JSON" = "1" ]; then
-  python3 -I - "$SLUG" "$audited" "$SCAN_OUT" "$PROV" "$INTENT" <<'PY'
+  python3 -I - "$SLUG" "$audited" "$SCAN_OUT" "$PROV" "$INTENT" "$ARCHIVE" <<'PY'
 import json, sys
-slug, sha, scan_path, prov, intent = sys.argv[1:6]
+slug, sha, scan_path, prov, intent, archive = sys.argv[1:7]
 print(json.dumps({"repo": slug, "sha": sha, "scan": json.load(open(scan_path)),
-                  "provenance": json.loads(prov or "{}"), "intent": intent or None}, indent=2))
+                  "provenance": json.loads(prov or "{}"), "archive": json.loads(archive or "{}"),
+                  "intent": intent or None}, indent=2))
 PY
 else
   echo "== $SLUG @ $audited"
   echo "-- provenance: $PROV"
+  python3 -I - "$ARCHIVE" <<'PY'
+import json, sys
+a = json.loads(sys.argv[1] or "{}")
+if a.get("missing_from_archive") or a.get("submodule_count"):
+    print("-- NOT IN THE ARCHIVE (so not scanned): %d of %d files omitted by export-ignore%s; %d submodule(s)%s: read or clone them separately" % (
+        a.get("missing_from_archive", 0), a.get("files_in_commit", 0), (" e.g. " + ", ".join(a["missing_examples"][:5])) if a.get("missing_examples") else "",
+        a.get("submodule_count", 0), (" " + ", ".join(a["submodules"][:5])) if a.get("submodules") else ""))
+else:
+    print("-- archive: all %d files of the commit were scanned, no submodules" % a.get("files_in_commit", 0))
+PY
   [ -z "$INTENT" ] || echo "-- model intent read (advisory): $INTENT"
-  python3 -I "$SCAN" "$TREE" || [ "$?" -le 1 ]
+  rc=0; python3 -I "$SCAN" "$TREE" || rc=$?
+  if [ "$rc" -ge 2 ]; then echo "sanitize-wrap: scanner failed or could not scan a file (exit $rc): the audit is INCOMPLETE" >&2; exit 2; fi
 fi
+[ "$rc" -le 1 ] || exit 2
+exit "$rc"

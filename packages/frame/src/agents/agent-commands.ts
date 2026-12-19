@@ -238,7 +238,7 @@ export const AGENT_COMMANDS: readonly AgentCommand[] = [
     label: 'Sanitize',
     icon: LuShieldAlert,
     category: 'reviews',
-    hint: 'Security-audit a skill, plugin or repo before you install it: hidden prompts, exfiltration, backdoors.',
+    hint: 'Security-audit a skill, plugin, app or repo before you install, build or run it: hidden prompts, malicious code, tampered deps.',
   },
   {
     id: 'releasePrep',
