@@ -48,7 +48,7 @@
                 "health"
               ]
             },
-            "description": "Pings the database (2 s timeout). `200 { \"ok\": true, \"db\": \"up\", \"version\" }`, or `503 { \"ok\": false, \"kind\": \"error\", \"db\": \"down\", \"version\" }` when `DATABASE_URL` is unset or Neon is unreachable. No auth, not rate-limited."
+            "description": "Pings the database (2 s timeout). `200 { \"ok\": true, \"db\": \"up\", \"version\" }`, or `503 { \"ok\": false, \"kind\": \"error\", \"message\", \"db\": \"down\", \"version\" }` when `DATABASE_URL` is unset or Neon is unreachable. No auth, not rate-limited."
           },
           "response": []
         }
@@ -56,7 +56,7 @@
     },
     {
       "name": "Auth",
-      "description": "Better Auth email sign-up and sign-in at `/api/auth/*` (bearer plugin on, so the session token works as `Authorization: Bearer`), plus the desktop PKCE flow and the launcher-to-Studio handoff under `/api/v1/auth/desktop/*`. Auth writes share a 10 requests/min per-IP bucket.",
+      "description": "Better Auth email sign-up and sign-in at `/api/auth/*` (bearer plugin on, so the session token works as `Authorization: Bearer`), plus the desktop PKCE flow and the launcher-to-Studio handoff under `/api/v1/auth/desktop/*`. Auth writes are limited to 10 requests/min per IP per route (the Better Auth POSTs share one bucket). The Better Auth POSTs send `Origin: {{baseUrl}}`, which its origin check needs in clients that keep cookies (desktop Postman).",
       "item": [
         {
           "name": "Sign up (email)",
@@ -69,7 +69,8 @@
                   "pm.test('status is 200', function () {",
                   "  pm.expect(pm.response.code).to.equal(200);",
                   "});",
-                  "const body = pm.response.json();",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
                   "const token = body.token || pm.response.headers.get('set-auth-token');",
                   "pm.test('returned a session token', function () {",
                   "  pm.expect(token).to.be.a('string');",
@@ -83,6 +84,11 @@
           "request": {
             "method": "POST",
             "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}",
+                "type": "text"
+              },
               {
                 "key": "Content-Type",
                 "value": "application/json",
@@ -125,7 +131,8 @@
                   "pm.test('status is 200', function () {",
                   "  pm.expect(pm.response.code).to.equal(200);",
                   "});",
-                  "const body = pm.response.json();",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
                   "const token = body.token || pm.response.headers.get('set-auth-token');",
                   "pm.test('returned a session token', function () {",
                   "  pm.expect(token).to.be.a('string');",
@@ -139,6 +146,11 @@
           "request": {
             "method": "POST",
             "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}",
+                "type": "text"
+              },
               {
                 "key": "Content-Type",
                 "value": "application/json",
@@ -238,6 +250,11 @@
                 "type": "text"
               },
               {
+                "key": "Origin",
+                "value": "{{baseUrl}}",
+                "type": "text"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
@@ -319,7 +336,8 @@
                   "pm.test('status is 200', function () {",
                   "  pm.expect(pm.response.code).to.equal(200);",
                   "});",
-                  "const body = pm.response.json();",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
                   "if (body.ok) pm.environment.set('desktopToken', body.data.token);"
                 ]
               }
@@ -371,7 +389,8 @@
                   "pm.test('status is 200', function () {",
                   "  pm.expect(pm.response.code).to.equal(200);",
                   "});",
-                  "const body = pm.response.json();",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
                   "if (body.ok) pm.environment.set('handoffCode', body.data.code);"
                 ]
               }
@@ -428,7 +447,8 @@
                   "pm.test('status is 200', function () {",
                   "  pm.expect(pm.response.code).to.equal(200);",
                   "});",
-                  "const body = pm.response.json();",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
                   "if (body.ok) pm.environment.set('desktopToken', body.data.token);"
                 ]
               }
@@ -529,10 +549,11 @@
                   "pm.test('status is 200', function () {",
                   "  pm.expect(pm.response.code).to.equal(200);",
                   "});",
-                  "const body = pm.response.json();",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
                   "if (body.ok) {",
                   "  pm.environment.set('userId', body.data.userId);",
-                  "  pm.environment.set('personalTenantId', body.data.tenantId);",
+                  "  pm.environment.set('defaultTenantId', body.data.tenantId);",
                   "}"
                 ]
               }
@@ -563,7 +584,7 @@
                 "me"
               ]
             },
-            "description": "The caller's `AccountSummary`: `{ userId, email, name, tenantId, tenantName, role, isPlatformAdmin }` for their default tenant. The test script stores `{{userId}}` and `{{personalTenantId}}`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+            "description": "The caller's `AccountSummary`: `{ userId, email, name, tenantId, tenantName, role, isPlatformAdmin }` for their default tenant. The test script stores `{{userId}}` and `{{defaultTenantId}}` (the default tenant). Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
           },
           "response": []
         },
@@ -733,7 +754,7 @@
                 "me"
               ]
             },
-            "description": "**Deletes the account**: cancels billing for the personal tenant, then deletes the user, their personal tenant and every session, and writes an `audit_log` row. Refused with `403 forbidden` on a session older than the re-auth window (sign in again first) and `409 conflict` while the user is the only admin of a team. No body. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+            "description": "**Deletes the account**: cancels billing for the personal tenant, then deletes the user, their personal tenant and every session, and writes an `audit_log` row. Refused with `403 forbidden` on a session older than 15 minutes (sign in again first) and `409 conflict` while the user is the only admin of a team. No body. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
           },
           "response": []
         }
@@ -798,7 +819,8 @@
                   "pm.test('status is 201', function () {",
                   "  pm.expect(pm.response.code).to.equal(201);",
                   "});",
-                  "const body = pm.response.json();",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
                   "if (body.ok) pm.environment.set('tenantId', body.data.id);"
                 ]
               }
@@ -953,7 +975,8 @@
                   "pm.test('status is 201', function () {",
                   "  pm.expect(pm.response.code).to.equal(201);",
                   "});",
-                  "const body = pm.response.json();",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
                   "if (body.ok) {",
                   "  const parts = body.data.link.split('/invite/');",
                   "  pm.environment.set('inviteToken', decodeURIComponent(parts[parts.length - 1]));",
@@ -989,7 +1012,7 @@
                 "invites"
               ]
             },
-            "description": "Invites an email to `{{tenantId}}` (needs `members.invite`). Answers `201 { inviteId, tenantId, email, role, link, expiresAt }`, where `link` is `<BETTER_AUTH_URL>/invite/<token>`; the test script stores the token as `{{inviteToken}}`. `409` when the email is already a member, for a personal tenant, or when the tenant is out of seats: a team tenant without a subscription has **1 seat**, so a fresh **Create tenant** answers `409 seat limit` here until its subscription has 2+ seats (**Billing ▸ Create checkout session** with `planId: \"team\"`). Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "description": "Invites an email to `{{tenantId}}` (needs `members.invite`). Answers `201 { inviteId, tenantId, email, role, link, expiresAt }`, where `link` is `<BETTER_AUTH_URL>/invite/<token>`; the test script stores the token as `{{inviteToken}}`. `409` when the email is already a member, for a personal tenant, or when the tenant is out of seats: a new team tenant's free subscription has **1 seat**, so a fresh **Create tenant** answers `409 seat limit` here until it has 2+ seats. Billing acts on the default tenant, so run **Me ▸ Set default tenant** with `{{tenantId}}` first, then **Billing ▸ Create checkout session** with `planId: \"team\"`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{inviteEmail}}\",\n  \"role\": \"editor\"\n}",
@@ -1158,7 +1181,7 @@
     },
     {
       "name": "Billing",
-      "description": "Stripe-backed billing for the caller's **default** tenant (needs `billing.manage`, i.e. admin). Needs `Authorization: Bearer {{sessionToken}}` (run **Auth ▸ Sign in (email)** first). Needs the `stripe` env group set on the server.",
+      "description": "Stripe-backed billing for the caller's **default** tenant (needs `billing.manage`, i.e. admin). Needs `Authorization: Bearer {{sessionToken}}` (run **Auth ▸ Sign in (email)** first). Checkout and portal need the `stripe` env group set on the server.",
       "item": [
         {
           "name": "Create checkout session",
@@ -1353,9 +1376,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', function () {",
-                  "  pm.expect(pm.response.code).to.equal(200);",
-                  "});"
+                  "pm.test('status is 200 or 304', function () {",
+                  "  pm.expect(pm.response.code === 200 || pm.response.code === 304).to.be.true;",
+                  "});",
+                  "const etag = pm.response.headers.get('etag');",
+                  "if (etag) pm.environment.set('configEtag', etag);"
                 ]
               }
             }
@@ -1370,7 +1395,7 @@
               },
               {
                 "key": "If-None-Match",
-                "value": "\"v1\"",
+                "value": "{{configEtag}}",
                 "type": "text",
                 "disabled": true
               }
@@ -1386,7 +1411,7 @@
                 "config"
               ]
             },
-            "description": "The latest published remote config (or the built-in default when none is published), as the bare `RemoteConfig` JSON, not the envelope. Carries `ETag: \"v<version>\"` and `Cache-Control: public, s-maxage=300`. Enable the `If-None-Match` header with that ETag to get `304 Not Modified`."
+            "description": "The latest published remote config (or the built-in default when none is published), as the bare `RemoteConfig` JSON, not the envelope. Carries `ETag: \"v<version>\"` (`\"v0\"` while nothing is published) and `Cache-Control: public, s-maxage=300, stale-while-revalidate=3600`. The test script stores the ETag as `{{configEtag}}`; enable the `If-None-Match` header and send again to get `304 Not Modified`."
           },
           "response": []
         }
@@ -1407,7 +1432,8 @@
                   "pm.test('status is 200', function () {",
                   "  pm.expect(pm.response.code).to.equal(200);",
                   "});",
-                  "const body = pm.response.json();",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
                   "if (body.ok) pm.environment.set('adminSessionToken', body.data.token);"
                 ]
               }

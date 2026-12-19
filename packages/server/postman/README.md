@@ -22,7 +22,8 @@ cp packages/server/postman/midnyte-server.postman_collection.json .midnite/api/c
 cp packages/server/postman/midnyte-server.local.postman_environment.json .midnite/api/environments/
 ```
 
-Leave those copies uncommitted. Studio rewrites the environment file whenever a script captures a
+Leave those copies uncommitted: only `*.local.json` under `.midnite/api/` is git-ignored, so a
+`git add -A` would pick them up. Studio rewrites the environment file whenever a script captures a
 value. Secret values go to a git-ignored `*.local.json` file beside it.
 
 1. Open the repository in Studio and go to **API Client**. **Midnyte Server API** appears in the tree.
@@ -38,14 +39,16 @@ value. Secret values go to a git-ignored `*.local.json` file beside it.
    `{{sessionToken}}`, and the signed-in requests send it as `Authorization: Bearer {{sessionToken}}`.
    Then run **Tenants ▸ Create tenant**, which stores `{{tenantId}}` for the rest of that folder.
 
-Other captured values: **Me ▸ Get me** stores `userId`/`personalTenantId`, **Create invite** stores
+Other captured values: **Me ▸ Get me** stores `userId`/`defaultTenantId`, **Config ▸ Get remote config** stores `configEtag`, **Create invite** stores
 `inviteToken`, **Desktop handoff** stores `handoffCode`, **Desktop token** and **Desktop handoff
 redeem** store `desktopToken`, and **Admin sign-in** stores `adminSessionToken`. You type in the rest
 yourself: `memberUserId` (from **List members**), `targetUserId` and `targetUserEmail` (for the
 admin user actions), and `desktopCode` (see below).
 
 Studio's API client does not apply a Postman `auth` block. That is why every credential in the
-collection is a plain header. The same files work in Postman too.
+collection is a plain header. The same files work in Postman too: the Better Auth POSTs send
+`Origin: {{baseUrl}}`, because Postman keeps the session cookie and Better Auth checks the origin of
+any request that carries one.
 
 ### Desktop PKCE sign-in
 
@@ -72,14 +75,14 @@ pnpm --filter @midnite/server dev                             # http://localhost
 
 | Group | Keys | Needed for |
 |---|---|---|
-| `db` | `DATABASE_URL` | every route. Even the rate limiter on each request reads the database |
+| `db` | `DATABASE_URL` | every route except the admin gate's 404 |
 | `auth` | `BETTER_AUTH_SECRET` (any long random string), `BETTER_AUTH_URL=http://localhost:4100` | Auth, Me, Tenants, Billing |
 | `admin` | `ADMIN_APP_SECRET` (32+ characters) | the Admin folder. Put the same value in `adminAppSecret` |
 | `stripe` | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_TEAM_MONTHLY` (test mode) | Billing checkout, portal and the webhook only |
 
 `MIDNITE_ADMIN_EMAILS` (optional) makes an email a platform admin when it signs up. For an
-existing account, run `pnpm --filter @midnite/server admin:grant <email>`. Keep `BETTER_AUTH_URL`
-on the same host as `baseUrl`: invite links are built from it.
+existing account, run `DATABASE_URL='<neon url>' pnpm --filter @midnite/server admin:grant <email>`. Set `BETTER_AUTH_URL`
+to exactly `baseUrl`: Better Auth trusts only that origin, and invite links are built from it.
 
 ### The database has to be Neon
 

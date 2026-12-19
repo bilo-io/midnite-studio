@@ -38,6 +38,9 @@ const BODY_FREE: ReadonlySet<string> = new Set([
   'DELETE /api/v1/tenants/[id]/members/[userId]',
 ]);
 
+/** Better Auth's own endpoints the collection calls under the `/api/auth/[...all]` catch-all, which would otherwise accept any path. */
+const BETTER_AUTH_PATHS: ReadonlySet<string> = new Set(['sign-up/email', 'sign-in/email', 'get-session', 'sign-out']);
+
 const EXPORT = /export\s+(?:const|function|async\s+function)\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g;
 
 interface Route {
@@ -101,7 +104,9 @@ const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'
 
 const collection = PostmanCollectionSchema.parse(readJson(COLLECTION));
 const environment = PostmanEnvironmentSchema.parse(readJson(ENVIRONMENT));
-const routes = loadRoutes();
+// A static route wins over a dynamic sibling (`/x/new` before `/x/[id]`), as in Next.
+const dynamicCount = (r: Route) => r.segments.filter((seg) => seg.startsWith('[')).length;
+const routes = loadRoutes().sort((a, b) => dynamicCount(a) - dynamicCount(b));
 const requests = leaves(collection.item);
 
 describe('postman collection', () => {
@@ -130,9 +135,15 @@ describe('postman collection', () => {
     expect(route, `no route file serves ${draft.url}`).toBeDefined();
     expect(route!.methods, `${route!.pattern} exports no ${draft.method}`).toContain(draft.method);
 
+    if (route!.pattern === '/api/auth/[...all]') {
+      expect(BETTER_AUTH_PATHS, `${draft.url} is a Better Auth endpoint`).toContain(segments.slice(2).join('/'));
+    }
+
     // The url object a real Postman reads agrees with the raw one Studio sends.
-    const url = item.request!.url as { raw: string; path?: string[] };
+    const url = item.request!.url as { raw: string; path?: string[]; query?: { key: string; value: string }[] };
     expect(url.path).toEqual(segments);
+    const rawQuery = draft.url.split('?')[1];
+    expect((url.query ?? []).map((q) => `${q.key}=${q.value}`).join('&') || undefined).toBe(rawQuery);
 
     expect(String(item.request!['description'] ?? '').length, 'has a description').toBeGreaterThan(40);
 
@@ -143,6 +154,11 @@ describe('postman collection', () => {
       expect(draft.bodyMode, `${key} carries an example JSON body`).toBe('json');
       expect(() => JSON.parse(draft.bodies.json ?? '')).not.toThrow();
     }
+  });
+
+  it('lists no exception for a route method that no longer exists', () => {
+    const exported = new Set(routes.flatMap((r) => r.methods.map((m) => `${m} ${r.pattern}`)));
+    expect([...Object.keys(NOT_IN_COLLECTION), ...BODY_FREE].filter((key) => !exported.has(key))).toEqual([]);
   });
 
   it('covers every route method, bar the documented exceptions', () => {
@@ -167,7 +183,11 @@ describe('postman collection', () => {
         expect(auth, trail.join(' ▸ ')).toBe('Admin-App {{adminAppSecret}}');
         expect(draft.headers.find((h) => h.key === 'X-Midnite-Client')?.value).toBe('admin');
       }
-      if (['Me', 'Tenants, members and invites'].includes(trail[0]!)) {
+      const signedInRequest =
+        ['Me', 'Tenants, members and invites'].includes(trail[0]!) ||
+        (trail[0] === 'Billing' && !draft.url.includes('/api/stripe/')) ||
+        draft.url.endsWith('/api/v1/auth/desktop/handoff');
+      if (signedInRequest) {
         expect(auth, trail.join(' ▸ ')).toBe('Bearer {{sessionToken}}');
       }
     }
