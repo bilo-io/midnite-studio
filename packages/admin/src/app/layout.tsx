@@ -20,6 +20,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <a href="/users">Users</a>
             <a href="/subscriptions">Subscriptions</a>
             <a href="/audit">Audit</a>
+            <a href="/config">Config</a>
             <span className="muted">{session.admin.email}</span>
             <form action="/logout" method="post">
               <button type="submit">Sign out</button>
