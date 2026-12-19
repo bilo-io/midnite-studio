@@ -19,8 +19,8 @@
   },
   "dependencies": {
     "@bilo-io/ui": "0.2.0",
-    "@midnite/studio-feature-chats": "workspace:*",
     "@midnite/studio-feature-agent-profiles": "workspace:*",
+    "@midnite/studio-feature-chats": "workspace:*",
     "@midnite/studio-feature-councils": "workspace:*",
     "@midnite/studio-feature-mcp-tools": "workspace:*",
     "@midnite/studio-feature-media-audio": "workspace:*",
@@ -56,7 +56,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "typescript": "^5.6.3",
-    "vite": "^6.0.5",
+    "vite": "^6.4.6",
     "vitest": "^4.0.0"
   }
 }
