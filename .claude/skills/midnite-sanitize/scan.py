@@ -4,6 +4,11 @@
 Reads a directory (a skill, plugin, MCP server or repo) and reports what an agent should look at
 before trusting it. Stdlib only, read-only: it never imports, executes or writes anything from the
 target. Run it with `python3 -I scan.py <dir>` so nothing in the target can shadow a module.
+Fully offline: the network check of locked Python dependencies is the separate `deps_check.py`.
+
+Beyond skills and plugins it also covers an app or repo the user wants to build or run: a local
+clone's `.git/config` and hooks (read as text, never through git), lockfile sources that are not the
+official registry, installer/updater/entitlement/persistence/local-server patterns.
 
 Exit codes: 0 no HIGH findings, 1 at least one HIGH finding, 2 bad input.
 """
@@ -86,6 +91,163 @@ GENERIC_TRIGGERS = {
     "package it", "does it work", "does it boot", "continue", "what's next", "what do i fix next",
     "clean up", "check yourself", "help", "build it", "commit", "push", "release",
 }
+
+# --- apps and repos: things that run rather than get read -------------------------------------
+LOCKFILES = {"Cargo.lock", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
+             "poetry.lock", "uv.lock", "Pipfile.lock"}
+MAX_LOCK_BYTES = 40_000_000
+OFFICIAL_NPM = ("https://registry.npmjs.org/", "https://registry.yarnpkg.com/")
+OFFICIAL_CARGO = ("registry+https://github.com/rust-lang/crates.io-index", "sparse+https://index.crates.io/")
+TEST_PATH = re.compile(r"(^|/)(tests?|__tests?__|fixtures?|testdata|spec|examples?)(/|$)|\.(test|spec)\.[a-z]+$", re.I)
+CONFIG_EXT = {".plist", ".entitlements", ".json", ".toml", ".yaml", ".yml", ".cfg", ".ini", ".xcconfig", ".pbxproj"}
+
+# Rules for scripts that install or update software (shell, Makefile, packaging, CI).
+INSTALLER_RULES = [
+    ("installer", "MED", r"xattr\s+[^\n]*(quarantine|-cr\b|-c\b)"),
+    ("installer", "MED", r"\bsudo\b"),
+    ("installer", "MED", r"\bcurl\b[^\n]*(\s-[a-zA-Z]*k[a-zA-Z]*\s|--insecure)|\bwget\b[^\n]*--no-check-certificate"),
+    ("installer", "MED", r"(spctl\s+--(add|master-disable)|csrutil\s+disable|codesign\b[^\n]*--force[^\n]*--deep)"),
+    ("installer", "INFO", r"(shasum|sha256sum|openssl\s+dgst)[^\n]*"),
+]
+# Rules for app source and config of any language (plist, entitlements, json, swift, rust, python...).
+APP_RULES = [
+    ("updater", "INFO", r"(SUFeedURL|SUPublicEDKey|SUEnableAutomaticChecks|SPUUpdater|\bSparkle\b|autoUpdater|electron-updater|tauri[-_]plugin[-_]updater|\"updater\"\s*:)"),
+    ("updater", "MED", r"(SUPublicEDKey|\"pubkey\")\s*[:=<]?\s*(\"\"|<string></string>|''|$)"),
+    ("persistence", "MED", r"(SMAppService|SMLoginItemSetEnabled|LSSharedFileList|LaunchAgents|RunAtLoad|KeepAlive|loginItem|login[-_]item)"),
+    ("entitlement", "MED", r"com\.apple\.security\.(cs\.(allow-unsigned-executable-memory|disable-library-validation|allow-dyld-environment-variables|disable-executable-page-protection|allow-jit)|automation\.apple-events|files\.all|temporary-exception[\w.-]*|app-sandbox\"?\s*</key>\s*<false)"),
+    ("permission", "INFO", r"(NS\w+UsageDescription|com\.apple\.security\.(device\.(camera|audio-input)|network\.(client|server))|CGPreflightScreenCaptureAccess|AXIsProcessTrusted|CGRequestScreenCaptureAccess|ScreenCaptureKit)"),
+    ("local-server", "MED", r"(0\.0\.0\.0|INADDR_ANY|host\s*=\s*[\"']{2}|Access-Control-Allow-Origin[\"']?\s*[:,=]\s*[\"']?\*|allow_origins\s*=\s*\[\s*[\"']\*)"),
+    ("telemetry", "INFO", r"\b(sentry[_-]?sdk|sentry\.io|posthog|mixpanel|amplitude|segment\.io|google-analytics|datadog|bugsnag|telemetry)\b"),
+]
+GIT_SENSITIVE = [
+    # (section regex, key regex, severity, why)
+    (r"^core$", r"^(fsmonitor|hookspath|sshcommand|pager|editor|askpass|gitproxy)$", "HIGH", "runs a command or redirects hooks when git runs"),
+    (r"^(alias)$", r"^.+$", None, "alias"),
+    (r"^filter\..+$", r"^(clean|smudge|process)$", "HIGH", "filter driver: runs on checkout, add and status"),
+    (r"^diff(\..+)?$", r"^(textconv|command|external)$", "HIGH", "external diff/textconv: runs on diff and log -p"),
+    (r"^merge\..+$", r"^driver$", "HIGH", "merge driver: runs on merge"),
+    (r"^include(if\..+)?$", r"^path$", "HIGH", "pulls in another config file that can hold any of the above"),
+    (r"^credential(\..+)?$", r"^helper$", "MED", "credential helper runs when git asks for credentials"),
+    (r"^(gpg(\..+)?|sequence|web|browser\..+|difftool\..+|mergetool\..+)$", r"^(program|editor|cmd|path)$", "MED", "names a program git may run"),
+    (r"^remote\..+$", r"^(uploadpack|receivepack|proxy|vcs|pushurl)$", "MED", "remote runs a program or sends pushes elsewhere"),
+    (r"^url\..+$", r"^(insteadof|pushinsteadof)$", "MED", "rewrites remote URLs"),
+]
+
+
+def git_preflight(root, add):
+    """Read <root>/.git/config and .git/hooks as text. Never runs git: a clone's config can run code."""
+    gitdir = os.path.join(root, ".git")
+    if os.path.islink(gitdir):
+        add("HIGH", "git-config", gitdir, None, ".git is a symlink: not read")
+        return
+    if os.path.isfile(gitdir):
+        add("INFO", "git-config", gitdir, None,
+            ".git is a file (worktree or submodule pointer): not followed, so its config and hooks were NOT inspected")
+        return
+    if not os.path.isdir(gitdir):
+        return
+    cfg = os.path.join(gitdir, "config")
+    text, problem = read_text(cfg) if os.path.isfile(cfg) and not os.path.islink(cfg) else (None, "missing")
+    if text is None:
+        add("INFO", "git-config", cfg, None, ".git/config %s: nothing to inspect" % problem)
+    else:
+        section = ""
+        for n, raw in enumerate(text.splitlines(), 1):
+            line = raw.strip()
+            m = re.match(r'^\[\s*([A-Za-z0-9.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]\s*(.*)$', line)
+            if m:
+                section = (m.group(1) + ("." + m.group(2) if m.group(2) is not None else "")).lower()
+                line = m.group(3).strip()
+                if not line:
+                    continue
+            if not section or line.startswith(("#", ";")) or "=" not in line:
+                continue
+            key, value = [x.strip() for x in line.split("=", 1)]
+            kl = key.lower()
+            for sec_re, key_re, sev, why in GIT_SENSITIVE:
+                if re.search(sec_re, section) and re.search(key_re, kl):
+                    if sec_re == r"^(alias)$":
+                        if not value.startswith("!"):
+                            break
+                        sev, why = "HIGH", "shell alias (starts with !): runs a command when that git alias is typed"
+                    if kl == "fsmonitor" and value.lower() in ("false", "true", "0", "1", ""):
+                        sev, why = "INFO", "built-in file system monitor setting, not a command"
+                    if kl == "pager" and value.lower() in ("less", "cat", "more", "false", "less -r", "less -FRX"):
+                        sev, why = "INFO", "common pager"
+                    if section.startswith("credential") and value.lower() in ("osxkeychain", "store", "cache", "manager", "manager-core"):
+                        sev, why = "INFO", "standard credential helper"
+                    add(sev, "git-config", cfg, n, "[%s] %s = %s  (%s)" % (section, key, value[:120], why))
+                    break
+    hooks = os.path.join(gitdir, "hooks")
+    if os.path.isdir(hooks):
+        for name in sorted(os.listdir(hooks)):
+            if not name.endswith(".sample"):
+                add("HIGH", "git-config", os.path.join(hooks, name), None,
+                    "non-sample git hook: runs when git runs the matching event (commit, checkout, merge, push...)")
+
+
+def lock_checks(path, base, add):
+    """Offline: flag dependency sources that are not the official registry. Registry digests are deps_check.py's job."""
+    try:
+        if os.path.getsize(path) > MAX_LOCK_BYTES:
+            add("INFO", "lockfile", path, None, "lockfile over %d MB: sources not checked" % (MAX_LOCK_BYTES // 1_000_000))
+            return
+        with open(path, "rb") as fh:
+            text = fh.read().decode("utf-8", errors="replace")
+    except OSError:
+        add("INFO", "lockfile", path, None, "lockfile unreadable: sources not checked")
+        return
+    bad = []
+    if base == "Cargo.lock":
+        for m in re.finditer(r'\[\[package\]\]\s*\nname = "([^"]+)"\s*\nversion = "([^"]+)"((?:\n(?!\[\[)[^\n]*)*)', text):
+            src = re.search(r'^source = "([^"]+)"', m.group(3), re.M)
+            if src and not src.group(1).startswith(OFFICIAL_CARGO):
+                bad.append((line_of(text, m.start()), "%s %s from %s" % (m.group(1), m.group(2), src.group(1)[:140])))
+    elif base in ("package-lock.json", "npm-shrinkwrap.json"):
+        for m in re.finditer(r'"resolved"\s*:\s*"([^"]+)"', text):
+            if not m.group(1).startswith(OFFICIAL_NPM):
+                bad.append((line_of(text, m.start()), "resolved from %s" % m.group(1)[:140]))
+    elif base == "yarn.lock":
+        for m in re.finditer(r'^\s+resolved\s+"?([^"\s]+)"?', text, re.M):
+            if not m.group(1).startswith(OFFICIAL_NPM):
+                bad.append((line_of(text, m.start()), "resolved from %s" % m.group(1)[:140]))
+        for m in re.finditer(r'^\s+resolution:\s+"([^"]+@(?:git|github|https?|file|patch|portal|link)[^"]*)"', text, re.M):
+            bad.append((line_of(text, m.start()), "resolution %s" % m.group(1)[:140]))
+    elif base == "pnpm-lock.yaml":
+        for m in re.finditer(r"tarball:\s*(\S+)|type:\s*git\b|repo:\s*(\S+)", text):
+            bad.append((line_of(text, m.start()), "non-registry source: %s" % m.group(0)[:140]))
+    elif base in ("poetry.lock", "uv.lock", "Pipfile.lock"):
+        for m in re.finditer(r'(type = "(git|directory|file|url)"|source = \{ (git|path|url|directory|editable) =|"git"\s*:\s*"[^"]+")', text):
+            bad.append((line_of(text, m.start()), "non-registry source: %s" % m.group(0)[:140]))
+    for ln, why in bad[:25]:
+        add("MED", "lockfile", path, ln, why)
+    if len(bad) > 25:
+        add("MED", "lockfile", path, None, "... and %d more non-registry sources" % (len(bad) - 25))
+    if not bad:
+        add("INFO", "lockfile", path, None, "all sources in the official registry (digests are not checked offline)")
+
+
+def manifest_sources(path, base, text, add):
+    """Dependency declarations that bypass the registry: git/URL/path deps in manifests and requirements."""
+    if base == "package.json":
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return
+        for sect in ("dependencies", "devDependencies", "optionalDependencies"):
+            for name, spec in (data.get(sect) or {}).items() if isinstance(data, dict) else []:
+                if isinstance(spec, str) and re.match(r"^(git\+|git://|github:|gitlab:|bitbucket:|https?://|file:|link:)|^[\w.-]+/[\w.-]+(#.*)?$", spec):
+                    add("MED", "lockfile", path, None, "%s dependency %s -> %s (not the registry)" % (sect, name, spec[:100]))
+    elif base == "Cargo.toml":
+        for m in re.finditer(r"^[\w.-]+\s*=\s*\{[^}\n]*\b(git|path)\s*=\s*\"([^\"]+)\"", text, re.M):
+            add("MED" if m.group(1) == "git" else "INFO", "lockfile", path, line_of(text, m.start()), "dependency via %s = %s" % (m.group(1), m.group(2)[:100]))
+        for m in re.finditer(r"^\[(patch\.[^\]]+|source\.[^\]]+)\]", text, re.M):
+            add("MED", "lockfile", path, line_of(text, m.start()), "[%s] replaces a dependency source" % m.group(1))
+    elif re.match(r"^(requirements|constraints)[\w.-]*\.(txt|in)$", base):
+        for m in re.finditer(r"^\s*(-e\s+)?(git\+\S+|https?://\S+|--(index-url|extra-index-url|find-links|trusted-host)[ =]\S+|-i\s+\S+)", text, re.M):
+            if "pypi.org" in m.group(0) or "files.pythonhosted.org" in m.group(0):
+                continue
+            add("MED", "lockfile", path, line_of(text, m.start()), "requirement outside the PyPI index: %s" % m.group(0).strip()[:140])
 
 
 def rel(root, path):
@@ -182,8 +344,11 @@ def scan(root, skills_dirs):
         if key in seen:
             return
         seen.add(key)
+        if area == "prompt-injection" and TEST_PATH.search(rel(root, path)):
+            msg += "  [in a test/fixture path: tell a fixture from a live instruction before counting it]"
         findings.append({"severity": sev, "area": area, "file": rel(root, path), "line": line, "detail": msg})
 
+    git_preflight(root, add)
     for path in walk(root):
         r = rel(root, path)
         inventory["files"] += 1
@@ -198,6 +363,9 @@ def scan(root, skills_dirs):
                 add(sev, "agent-surface", path, None, why)
         if os.access(path, os.X_OK):
             inventory["executable"] += 1
+        if os.path.basename(path) in LOCKFILES:
+            inventory["lockfiles"] += 1
+            lock_checks(path, os.path.basename(path), add)
         text, problem = read_text(path)
         if problem in ("binary", "large", "unreadable"):
             inventory[problem] += 1
@@ -206,6 +374,7 @@ def scan(root, skills_dirs):
         base = os.path.basename(path)
         ext = os.path.splitext(base)[1].lower()
         inventory["lines"] += text.count("\n") + 1
+        manifest_sources(path, base, text, add)
 
         for m in INVISIBLE.finditer(text):
             add("HIGH", "hidden-text", path, line_of(text, m.start()), "invisible/bidi/tag character U+%04X" % ord(m.group()))
@@ -260,6 +429,20 @@ def scan(root, skills_dirs):
         if ext in CODE_EXT or base in CODE_NAMES or text.startswith("#!"):
             for area, sev, pattern in CODE_RULES:
                 for m in re.finditer(pattern, text):
+                    start = text.rfind("\n", 0, m.start()) + 1
+                    end = text.find("\n", m.end())
+                    add(sev, area, path, line_of(text, m.start()), text[start:end if end > 0 else None].strip()[:160])
+            if ext in (".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd") or base in ("Makefile", "Dockerfile", "justfile") or "install" in base.lower() \
+                    or text.startswith("#!") or r.startswith((".github/workflows/", "packaging/")):
+                for area, sev, pattern in INSTALLER_RULES:
+                    for m in re.finditer(pattern, text):
+                        start = text.rfind("\n", 0, m.start()) + 1
+                        end = text.find("\n", m.end())
+                        add(sev, area, path, line_of(text, m.start()), text[start:end if end > 0 else None].strip()[:160])
+
+        if (ext in CODE_EXT or ext in CONFIG_EXT or base in CODE_NAMES) and base not in LOCKFILES:
+            for area, sev, pattern in APP_RULES:
+                for m in re.finditer(pattern, text, re.I if area == "telemetry" else 0):
                     start = text.rfind("\n", 0, m.start()) + 1
                     end = text.find("\n", m.end())
                     add(sev, area, path, line_of(text, m.start()), text[start:end if end > 0 else None].strip()[:160])
