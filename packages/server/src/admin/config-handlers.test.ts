@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import * as schema from '../db/schema';
 import { makeRequireAdminClient } from '../lib/admin-client';
-import { makeConfigHandlers, type ConfigApiDeps } from './config-handlers';
+import { makeConfigHandlers, UploadNotConfiguredError, type ConfigApiDeps } from './config-handlers';
 import { CONFIG_AUDIT, createPostgresConfigStore, type ConfigStore, type StoredDraft, type StoredVersion } from './config-store';
 import { adminHeaders, SECRET, sessionUser } from './test-support';
 
@@ -215,6 +215,12 @@ describe('POST /api/admin/config/upload', () => {
   it('is a conflict when Blob is not configured', async () => {
     const { store } = memoryStore();
     expect((await handlers({ store }).uploadConfigImage(upload(PNG), {})).status).toBe(409);
+    const unconfigured = vi.fn(async () => {
+      throw new UploadNotConfiguredError();
+    });
+    const response = await handlers({ store, putImage: unconfigured }).uploadConfigImage(upload(PNG), {});
+    expect(response.status).toBe(409);
+    expect(store.recordUpload).not.toHaveBeenCalled();
   });
 });
 

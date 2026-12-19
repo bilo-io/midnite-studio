@@ -2,8 +2,10 @@
 // vitest: it reads HTML files, no browser capability needed.
 //
 // Always: every renderer's source HTML (`git ls-files`), which is what Vite builds from. When a
-// built `dist` is on disk (CI's e2e job builds the renderers; a local `moon run app:build` does
-// too), its HTML is scanned as well — the built HTML is where an injected tag would actually land.
+// built `dist` is on disk (after a local `moon run app:build`), its HTML is scanned as well. In CI
+// this test runs in gate-node, which builds nothing; the built Studio renderer is checked by the
+// CLI in ci.yml's `perf-report` job instead. Script tags only: a runtime `createElement('script')`
+// in bundled JS is not detected here.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';

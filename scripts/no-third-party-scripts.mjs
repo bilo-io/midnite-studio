@@ -8,7 +8,9 @@
 // `findThirdPartyScripts(html)` is pure; `scanDir(dir)` walks a BUILT renderer directory for every
 // `.html` file. The CLI exits 1 on a hit: `node scripts/no-third-party-scripts.mjs <dist-dir>…`.
 // `no-third-party-scripts.test.mjs` runs it over every renderer's source HTML always, and over each
-// built `dist` when one is on disk (CI builds them before e2e; a local run may not have them).
+// built `dist` when one is on disk; ci.yml's `perf-report` job runs the CLI over the built Studio
+// renderer. The tag regex is deliberately conservative: `<script src=` text inside an inline script
+// or a comment counts too.
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -51,7 +51,7 @@ export function AdsTab({ draft, onChange, errors }: { draft: RemoteConfigDraft; 
       {ads.creatives.map((creative, i) => {
         const e = errorsUnder(errors, `creatives.${i}`);
         return (
-          <fieldset key={`${creative.id}-${i}`} className="stack">
+          <fieldset key={i} className="stack">
             <legend>{creative.title || '(untitled)'} · {weightShare(ads.creatives, i)}% of impressions</legend>
             <div className="row">
               <label>

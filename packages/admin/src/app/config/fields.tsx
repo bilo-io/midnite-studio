@@ -1,7 +1,7 @@
 'use client';
 
 import { CONFIG_UPLOAD_MAX_BYTES, CONFIG_UPLOAD_TYPES } from '@midnite/studio-shared/admin-config';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 
 import { uploadImageAction } from './actions';
 import { isoToUtcInput, utcInputToIso } from './editor-model';
@@ -11,6 +11,11 @@ import { FieldError } from './field-error';
 export function UtcDateTime({ label, value, onChange, error }: { label: string; value: string; onChange: (iso: string) => void; error?: string }) {
   const [raw, setRaw] = useState(() => isoToUtcInput(value));
   const [bad, setBad] = useState(false);
+  // Follow the value when it moves from outside (Discard, a save or a roll back), not while typing.
+  useEffect(() => {
+    setRaw((current) => (utcInputToIso(current) === value ? current : isoToUtcInput(value)));
+    setBad(false);
+  }, [value]);
   const local = Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
   return (
     <label>

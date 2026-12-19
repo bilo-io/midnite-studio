@@ -80,3 +80,4 @@ tr.selected td { background: color-mix(in srgb, var(--accent) 10%, transparent);
 .bp-cta { border: 1px solid var(--line); border-radius: 6px; padding: 0.2rem 0.6rem; white-space: nowrap; }
 .bp-cta-solid { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
 .bp-close { color: var(--muted); font-size: 1rem; }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
