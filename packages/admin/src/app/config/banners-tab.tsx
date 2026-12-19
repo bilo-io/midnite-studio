@@ -38,7 +38,7 @@ export function BannersTab({ draft, onChange, errors }: { draft: RemoteConfigDra
           <thead><tr><th>Banner</th><th>Preset</th><th>Status</th></tr></thead>
           <tbody>
             {banners.map((b, i) => (
-              <tr key={`${b.id}-${i}`} className={i === index ? 'selected' : ''} onClick={() => setSelected(i)}>
+              <tr key={i} className={i === index ? 'selected' : ''}>
                 <td>
                   <button type="button" className="link" onClick={() => setSelected(i)}>{b.title || '(untitled)'}</button>
                   {Object.keys(errorsUnder(errors, String(i))).length > 0 ? <span className="badge danger">!</span> : null}
@@ -63,7 +63,7 @@ export function BannersTab({ draft, onChange, errors }: { draft: RemoteConfigDra
 
       {banner ? (
         <BannerForm
-          key={`${index}-${banner.id}`}
+          key={index}
           banner={banner}
           errors={errorsUnder(errors, String(index))}
           onChange={update}

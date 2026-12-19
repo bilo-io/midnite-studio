@@ -8,10 +8,10 @@ import { makeResolveSession } from '../auth/session';
 import { billingStripe, cancelBilling } from '../billing/deps';
 import { getDb } from '../db/client';
 import { account, auditLog, user } from '../db/schema';
-import { getEnv } from '../env';
+import { EnvError, getEnv } from '../env';
 import { bearerRequest, makeRequireAdminApp, makeRequireAdminClient } from '../lib/admin-client';
 import { limiter } from '../lib/limiter';
-import { makeConfigHandlers, type PutImage } from './config-handlers';
+import { makeConfigHandlers, UploadNotConfiguredError, type PutImage } from './config-handlers';
 import { createPostgresConfigStore } from './config-store';
 import { makeAdminHandlers, makeAdminSignInHandler } from './handlers';
 import { createPostgresLockoutStore } from './lockout';
@@ -27,22 +27,29 @@ export const requireAdminClient = makeRequireAdminClient({
   resolveAdminSession: (token) => resolveAdmin(bearerRequest(token)),
 });
 
-/**
- * Stripe comes from Theme E's billing module: an override with `cancelStripe: true`
- * cancels the live subscription, and deleting a user cancels billing on their
- * personal tenants first. Both are lazy, so no Stripe key is read at import.
- */
-/** Vercel Blob, with the token read on first upload (a deploy without the `blob` group answers that upload with an error). */
+/** Vercel Blob, with the token read on first upload (a deploy without the `blob` group answers that upload with a conflict). */
 const putImage: PutImage = async (pathname, bytes, contentType) => {
+  let token: string;
+  try {
+    token = getEnv('blob').BLOB_READ_WRITE_TOKEN;
+  } catch (error) {
+    if (error instanceof EnvError) throw new UploadNotConfiguredError();
+    throw error;
+  }
   await put(pathname, Buffer.from(bytes), {
     access: 'public',
-    token: getEnv('blob').BLOB_READ_WRITE_TOKEN,
+    token,
     contentType,
     addRandomSuffix: false,
     cacheControlMaxAge: 60 * 60 * 24 * 365,
   });
 };
 
+/**
+ * Stripe comes from Theme E's billing module: an override with `cancelStripe: true`
+ * cancels the live subscription, and deleting a user cancels billing on their
+ * personal tenants first. Both are lazy, so no Stripe key is read at import.
+ */
 export const adminHandlers = {
   ...makeAdminHandlers({
     requireAdminClient,

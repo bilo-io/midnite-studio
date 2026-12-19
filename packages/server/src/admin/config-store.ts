@@ -101,6 +101,8 @@ export function createPostgresConfigStore(getDb: () => Db): ConfigStore {
     async publish(actorUserId, body, meta, now) {
       // One statement: the next version number, the stamped body, and the audit
       // row only if the insert won (a concurrent publish loses on the primary key).
+      // `version` is always written explicitly here, so the column's serial
+      // sequence is never used; nothing may insert a version without one.
       const result = await getDb().execute(sql`
         with next as (
           select coalesce(max(${configVersions.version}), 0) + 1 as n from ${configVersions}

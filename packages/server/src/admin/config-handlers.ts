@@ -34,6 +34,14 @@ import { CONFIG_AUDIT, type ConfigStore } from './config-store';
 
 const noStore = { headers: { 'cache-control': 'no-store' } };
 
+/** Thrown by a {@link PutImage} when this deploy has no Blob store configured; the upload answers a conflict. */
+export class UploadNotConfiguredError extends Error {
+  constructor() {
+    super('Image upload is not configured on this server');
+    this.name = 'UploadNotConfiguredError';
+  }
+}
+
 /** Writes an image to Blob storage at `pathname` (public, no random suffix — the name is already random). */
 export type PutImage = (pathname: string, bytes: Uint8Array, contentType: ConfigUploadType) => Promise<void>;
 
@@ -154,7 +162,13 @@ export function makeConfigHandlers(deps: ConfigApiDeps) {
       const contentType = sniffImageType(bytes);
       if (!contentType) return fail('invalid', 'Only PNG, JPEG and WebP images are accepted');
       const pathname = `config/${randomUUID()}.${EXTENSION[contentType]}`;
-      await deps.putImage(pathname, bytes, contentType);
+      try {
+        await deps.putImage(pathname, bytes, contentType);
+      } catch (error) {
+        if (error instanceof UploadNotConfiguredError) return fail('conflict', error.message);
+        throw error;
+      }
+      // If this audit insert fails the blob stays behind, unreferenced: harmless, and cheaper than a delete-on-failure path.
       const url = `${MIDNITE_SERVER_ORIGIN}${CONFIG_MEDIA_PATH}/${pathname}`;
       await store.recordUpload(caller.userId, { url, contentType, size: bytes.length });
       return ok({ url, contentType, size: bytes.length } satisfies AdminUploadResult, noStore);

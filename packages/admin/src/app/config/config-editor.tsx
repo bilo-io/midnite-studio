@@ -93,6 +93,7 @@ export function ConfigEditor({ initial, versions, versionsError }: ConfigEditorP
         ))}
       </nav>
 
+      <fieldset className="plain" disabled={pending}>
       {tab === 'flags' ? <FlagsTab draft={draft} onChange={setDraft} errors={errorsUnder(errors, 'flags')} /> : null}
       {tab === 'banners' ? <BannersTab draft={draft} onChange={setDraft} errors={errorsUnder(errors, 'banners')} /> : null}
       {tab === 'ads' ? <AdsTab draft={draft} onChange={setDraft} errors={errorsUnder(errors, 'ads')} /> : null}
@@ -108,6 +109,7 @@ export function ConfigEditor({ initial, versions, versionsError }: ConfigEditorP
           }}
         />
       ) : null}
+      </fieldset>
     </div>
   );
 }

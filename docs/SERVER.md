@@ -354,11 +354,14 @@ never rewritten.
 it in Vercel Blob as `config/<uuid>.<ext>` and answers `https://account.midnyte.studio/media/config/<uuid>.<ext>`,
 a URL on the server origin (the `/media/config/*` rewrite to `BLOB_PUBLIC_BASE_URL`), so apps' egress and
 CSP lists keep one host. Without the `blob` keys the upload answers a conflict and the rest of the editor
-still works. Each upload writes `config.upload`.
+still works. Each upload writes `config.upload`. The URL is always on the production origin (the schema
+accepts no other), so an image uploaded from a preview deploy is served by production's rewrite: give
+previews the production Blob store, or test images against production.
 
 Every `/api/admin/config/*` route is an `adminRoute` (app credential plus an admin-audience session,
 §5); a desktop or hosted-page session gets a 404. No renderer window may load a script from a third-party
-origin (`scripts/no-third-party-scripts.mjs`, run over every renderer's HTML by the node gate).
+origin: `scripts/no-third-party-scripts.mjs` checks every renderer's source HTML in the node gate and the
+built Studio renderer in CI's `perf-report` job (script tags only, not scripts injected at runtime).
 
 ## 10. Tests
 
