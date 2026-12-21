@@ -2,7 +2,7 @@
   "name": "@midnite/app-agents",
   "version": "0.0.7",
   "private": true,
-  "description": "Midnite Agents \u2014 chats with your agent CLIs, councils that answer together and local models, as their own app over the chats, councils and models features.",
+  "description": "Midnite Agents — chats with your agent CLIs, councils that answer together and local models, as their own app over the chats, councils and models features.",
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
@@ -31,11 +31,11 @@
     "@midnite/studio-feature-media-terrain": "workspace:*",
     "@midnite/studio-feature-media-video": "workspace:*",
     "@midnite/studio-feature-models": "workspace:*",
+    "@midnite/studio-feature-monitor": "workspace:*",
     "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-feature-sessions": "workspace:*",
     "@midnite/studio-feature-tests": "workspace:*",
     "@midnite/studio-feature-workflows": "workspace:*",
-    "@midnite/studio-feature-monitor": "workspace:*",
     "@midnite/studio-frame": "workspace:*",
     "@midnite/studio-git-engine": "workspace:*",
     "@midnite/studio-module-agents": "workspace:*",
@@ -65,7 +65,7 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.6.3",
-    "vite": "^6.0.5",
+    "vite": "^6.4.6",
     "vitest": "^4.0.0"
   }
 }
