@@ -19,8 +19,8 @@
     "@midnite/studio-feature-media-images": "workspace:*",
     "@midnite/studio-feature-media-library": "workspace:*",
     "@midnite/studio-feature-media-video": "workspace:*",
-    "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-feature-monitor": "workspace:*",
+    "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-frame": "workspace:*",
     "@midnite/studio-module-creator": "workspace:*",
     "@midnite/studio-module-media": "workspace:*",
@@ -46,7 +46,7 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.6.3",
-    "vite": "^6.0.5",
+    "vite": "^6.4.6",
     "vitest": "^4.0.0"
   }
 }

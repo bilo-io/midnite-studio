@@ -15,8 +15,8 @@
     "@bilo-io/ui": "0.2.0",
     "@midnite/studio-feature-finance": "workspace:*",
     "@midnite/studio-feature-ledger": "workspace:*",
-    "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-feature-monitor": "workspace:*",
+    "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-frame": "workspace:*",
     "@midnite/studio-module-accountant": "workspace:*",
     "@midnite/studio-module-money": "workspace:*",
@@ -42,7 +42,7 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.6.3",
-    "vite": "^6.0.5",
+    "vite": "^6.4.6",
     "vitest": "^4.0.0"
   }
 }
