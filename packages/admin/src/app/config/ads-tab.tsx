@@ -1,7 +1,7 @@
 'use client';
 
 import type { RemoteConfigDraft } from '@midnite/studio-shared/admin-config';
-import type { AdCadence, AdCreative } from '@midnite/studio-shared/remote-config';
+import { AD_EVERY_ACTIVE_MINUTES_MAX, AD_EVERY_ACTIVE_MINUTES_MIN, type AdCadence, type AdCreative } from '@midnite/studio-shared/remote-config';
 
 import { errorsUnder, newCreative, removeAt, replaceAt, weightShare } from './editor-model';
 import { FieldError } from './field-error';
@@ -9,11 +9,11 @@ import { ImageField } from './fields';
 
 type NumberKey = 'everyActiveMinutes' | 'maxPerDay' | 'skipAfterSeconds' | 'graceFirstSessionMinutes';
 
-const CADENCE: { key: NumberKey; label: string; hint: string }[] = [
-  { key: 'everyActiveMinutes', label: 'Every N active minutes', hint: '5–240' },
-  { key: 'maxPerDay', label: 'At most M a day', hint: '0–20' },
-  { key: 'skipAfterSeconds', label: 'Skippable after S seconds', hint: '0–30' },
-  { key: 'graceFirstSessionMinutes', label: 'Grace on first session (minutes)', hint: '0–120' },
+const CADENCE: { key: NumberKey; label: string; min: number; max: number }[] = [
+  { key: 'everyActiveMinutes', label: 'Every N active minutes', min: AD_EVERY_ACTIVE_MINUTES_MIN, max: AD_EVERY_ACTIVE_MINUTES_MAX },
+  { key: 'maxPerDay', label: 'At most M a day', min: 0, max: 20 },
+  { key: 'skipAfterSeconds', label: 'Skippable after S seconds', min: 0, max: 30 },
+  { key: 'graceFirstSessionMinutes', label: 'Grace on first session (minutes)', min: 0, max: 120 },
 ];
 
 /** House-ad cadence and creatives. Paid users never see an advert, whatever is set here. */
@@ -36,11 +36,11 @@ export function AdsTab({ draft, onChange, errors }: { draft: RemoteConfigDraft; 
         </label>
       </div>
       <div className="row">
-        {CADENCE.map(({ key, label, hint }) => (
+        {CADENCE.map(({ key, label, min, max }) => (
           <label key={key}>
             {label}
-            <input type="number" step={1} value={Number.isFinite(ads[key]) ? ads[key] : ''} onChange={(e) => set({ [key]: e.target.value === '' ? Number.NaN : Number(e.target.value) })} />
-            <span className="muted small">{hint}</span>
+            <input type="number" step={1} min={min} max={max} value={Number.isFinite(ads[key]) ? ads[key] : ''} onChange={(e) => set({ [key]: e.target.value === '' ? Number.NaN : Number(e.target.value) })} />
+            <span className="muted small">{min}–{max}</span>
             <FieldError message={errors[key]} />
           </label>
         ))}

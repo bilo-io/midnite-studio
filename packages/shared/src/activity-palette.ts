@@ -125,7 +125,7 @@ const gradient = (stops: string[], speed = 4, intensity = 0.5): ActivityStatusSt
  * the one other place a caller legitimately wants this exact ring, not a
  * reason to duplicate the array.
  */
-export const METAL_RING = ['#f5f5f5', '#9ca3af', '#e5e7eb', '#6b7280', '#f5f5f5'];
+export const METAL_RING = ['#d4d4d8', '#3f3f46', '#18181b', '#71717a', '#27272a', '#d4d4d8'];
 
 /**
  * The app's one amber literal — `waiting` in every preset below, plus the

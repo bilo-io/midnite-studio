@@ -32,11 +32,11 @@ export function GemmaIcon({ className, style }: MarkProps) {
         </linearGradient>
       </defs>
       {/* Outer arcs flatter than the inner ones, through the same four tips:
-          the band is widest mid-side and tapers to a point at each tip. */}
+          the band is widest mid-side (~3.3 units) and tapers to a point at each tip. */}
       <path
         fill={`url(#${id})`}
         fillRule="evenodd"
-        d="M12 1A16 16 0 0 0 23 12A16 16 0 0 0 12 23A16 16 0 0 0 1 12A16 16 0 0 0 12 1Z M12 1A9 9 0 0 0 23 12A9 9 0 0 0 12 23A9 9 0 0 0 1 12A9 9 0 0 0 12 1Z"
+        d="M12 1A18 18 0 0 0 23 12A18 18 0 0 0 12 23A18 18 0 0 0 1 12A18 18 0 0 0 12 1Z M12 1A8.5 8.5 0 0 0 23 12A8.5 8.5 0 0 0 12 23A8.5 8.5 0 0 0 1 12A8.5 8.5 0 0 0 12 1Z"
       />
     </svg>
   );

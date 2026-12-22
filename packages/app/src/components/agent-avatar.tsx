@@ -71,7 +71,7 @@ export function AgentAvatar({
       {...(isAgent ? { 'data-agent-icon': 'true' } : {})}
       data-testid="session-icon-glow"
       className={`activity-glow flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-        isAgent ? 'terminal-agent-glow' : ''
+        isAgent ? 'terminal-agent-glow' : activityStatus === 'shell' ? 'terminal-shell-glow' : ''
       }`}
       style={
         isAgent

@@ -10,6 +10,11 @@ import { useUiStore } from '../../../store/ui-store';
 import { useToastStore } from '../../../store/toast-store';
 import { useTerminalStore } from '../../terminal/terminal-store';
 
+const openLinkFromEvent = vi.fn();
+vi.mock('../../../services/open-in-midnite', () => ({
+  openLinkFromEvent: (...args: unknown[]) => openLinkFromEvent(...args),
+}));
+
 afterEach(cleanup);
 
 const agentList = vi.fn(async () => ({
@@ -76,6 +81,7 @@ const liveSession = (): TerminalSession => ({
 
 describe('CardComposer', () => {
   beforeEach(() => {
+    openLinkFromEvent.mockReset();
     useTerminalStore.setState({
       sessions: [],
       activeId: null,
@@ -89,9 +95,13 @@ describe('CardComposer', () => {
   it('seeds the prompt from the card as the issue link for GitHub issues and shows the composed command above Start', () => {
     renderComposer();
 
+    const descriptionView = screen.getByTestId('card-description-view');
+    expect(descriptionView.textContent).toBe('https://github.com/acme/widgets/issues/42');
+    expect(descriptionView.textContent).not.toContain('Steps to reproduce…');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
     const textarea = screen.getByLabelText('Prompt') as HTMLTextAreaElement;
     expect(textarea.value).toBe('https://github.com/acme/widgets/issues/42');
-    expect(textarea.value).not.toContain('Steps to reproduce…');
 
     // Theme B (Phase 50) wraps Start alongside a conditional "Launch and
     // run" button in its own row div, so the composed-command preview is no
@@ -121,12 +131,89 @@ describe('CardComposer', () => {
   it('editing the prompt before Start changes what gets queued', () => {
     renderComposer();
 
+    fireEvent.click(screen.getByTestId('card-description-view'));
     const textarea = screen.getByLabelText('Prompt');
     fireEvent.change(textarea, { target: { value: 'A hand-edited prompt' } });
+    fireEvent.blur(textarea);
+    expect(screen.getByTestId('card-description-view').textContent).toBe('A hand-edited prompt');
     fireEvent.click(screen.getByTestId('card-start'));
 
     const created = useTerminalStore.getState().sessions[0]!;
     expect(useTerminalStore.getState().pendingInput[created.id]).toContain('A hand-edited prompt');
+  });
+
+  describe('Description links and editing', () => {
+    it('renders the seeded issue URL as a clickable link that opens via openLinkFromEvent without entering edit mode', () => {
+      renderComposer();
+
+      const link = screen.getByRole('link', { name: 'https://github.com/acme/widgets/issues/42' });
+      expect(link.getAttribute('href')).toBe('https://github.com/acme/widgets/issues/42');
+
+      fireEvent.click(link);
+      expect(openLinkFromEvent).toHaveBeenCalledTimes(1);
+      expect(openLinkFromEvent).toHaveBeenCalledWith(
+        'https://github.com/acme/widgets/issues/42',
+        expect.anything(),
+        { preferInAppRoute: true },
+      );
+      expect(screen.queryByLabelText('Prompt')).toBeNull();
+    });
+
+    it('linkifies http and https URLs and leaves unsafe schemes like javascript: as plain text', () => {
+      renderComposer();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
+      const textarea = screen.getByLabelText('Prompt');
+      fireEvent.change(textarea, {
+        target: {
+          value: 'See http://example.com/a and https://example.org/docs. Ignore javascript:alert(1)',
+        },
+      });
+      fireEvent.keyDown(textarea, { key: 'Escape' });
+
+      expect(screen.getByRole('link', { name: 'http://example.com/a' }).getAttribute('href')).toBe(
+        'http://example.com/a',
+      );
+      expect(screen.getByRole('link', { name: 'https://example.org/docs' }).getAttribute('href')).toBe(
+        'https://example.org/docs',
+      );
+      expect(screen.getByTestId('card-description-view').textContent).toContain('javascript:alert(1)');
+      expect(screen.queryByRole('link', { name: /javascript:/ })).toBeNull();
+    });
+
+    it('exits edit mode when clicking Done', () => {
+      renderComposer();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit description' }));
+      const textarea = screen.getByLabelText('Prompt');
+      fireEvent.change(textarea, { target: { value: 'Updated text' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(screen.queryByLabelText('Prompt')).toBeNull();
+      expect(screen.getByTestId('card-description-view').textContent).toBe('Updated text');
+    });
+  });
+
+  describe('Start button rainbow styling', () => {
+    it('wears the rainbow gradient border and hover glow when enabled', () => {
+      renderComposer();
+
+      const start = screen.getByTestId('card-start');
+      expect(start.className).toContain('gradient-border');
+      expect(start.className).toContain('gradient-border--always');
+      expect(start.className).toContain('gradient-border--hover');
+      expect(start.className).toContain('hover:shadow-[');
+    });
+
+    it('drops the rainbow gradient border and hover glow when disabled', () => {
+      renderComposer([{ repo: '', number: 199 }]);
+
+      const start = screen.getByTestId('card-start');
+      expect(start).toHaveProperty('disabled', true);
+      expect(start.className).not.toContain('gradient-border');
+      expect(start.className).not.toContain('hover:shadow-[');
+      expect(start.className).toContain('border-border');
+    });
   });
 
   it('a live session (found via findCardSession) hides the form and shows Stop instead of a second Start', () => {

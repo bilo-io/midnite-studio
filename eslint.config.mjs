@@ -747,7 +747,7 @@ export default tseslint.config(
     files: ['packages/server/src/**/*.{ts,tsx}'],
     rules: deny([
       {
-        group: ['@midnite/*', '!@midnite/studio-shared', '!@midnite/studio-shared/*', '@bilo-io/*'],
+        group: ['@midnite/*', '!@midnite/studio-shared', '!@midnite/studio-shared/*', '@bilo-io/*', '!@bilo-io/ui', '!@bilo-io/ui/*'],
         message: SERVER_OFF_GRAPH,
       },
       {
@@ -816,7 +816,7 @@ export default tseslint.config(
     files: ['packages/admin/src/**/*.{ts,tsx}'],
     rules: deny([
       {
-        group: ['@midnite/*', '!@midnite/studio-shared', '!@midnite/studio-shared/*', '@bilo-io/*'],
+        group: ['@midnite/*', '!@midnite/studio-shared', '!@midnite/studio-shared/*', '@bilo-io/*', '!@bilo-io/ui', '!@bilo-io/ui/*'],
         message: ADMIN_OFF_GRAPH,
       },
       {
