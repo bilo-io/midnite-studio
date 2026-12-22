@@ -4,6 +4,8 @@ import type { ClipboardEvent, DragEvent, KeyboardEvent } from 'react';
 import { filterSpecs, matchFence, matchShortcut, type BlockSpec } from './block-specs';
 import { BlockList, type DropIndicator } from './block-row';
 import { parseMarkdown, serializeBlocks } from './markdown';
+import { mediaFiles, NoteMediaContext, registerMediaAtoms, type NoteMediaPort } from './media-atoms';
+import { mediaProps, registerMediaBlocks } from './media-blocks';
 import { canHaveChildren, convertBlock, createBlock, isAtom, LIST_TYPES, type Block, type BlockDoc } from './model';
 import {
   canDrop,
@@ -21,6 +23,10 @@ import {
   type DropPosition,
 } from './tree';
 
+// Image and video blocks (unit C). Called, not side-effect imported: the package is `sideEffects: false`.
+registerMediaBlocks();
+registerMediaAtoms();
+
 export interface NoteBlockEditorProps {
   /** The note body, as markdown. */
   value: string;
@@ -28,6 +34,11 @@ export interface NoteBlockEditorProps {
   onChange: (markdown: string) => void;
   /** Focus the first block on mount. */
   autoFocus?: boolean;
+  /**
+   * Saves pasted, dropped and picked images/videos as note assets (unit C). Absent:
+   * file paste/drop is ignored and the media placeholders cannot upload.
+   */
+  media?: NoteMediaPort;
 }
 
 /** The drag payload type; nothing outside this editor reads it. */
@@ -57,7 +68,7 @@ function load(value: string): BlockDoc {
  * markdown back through `onChange`; a `value` that differs from what it last
  * wrote (an edit in the code view, another window) is re-parsed.
  */
-export function NoteBlockEditor({ value, onChange, autoFocus }: NoteBlockEditorProps) {
+export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlockEditorProps) {
   const [doc, setDoc] = useState<BlockDoc>(() => load(value));
   const docRef = useRef(doc);
   const lastEmitted = useRef(value);
@@ -66,6 +77,7 @@ export function NoteBlockEditor({ value, onChange, autoFocus }: NoteBlockEditorP
   const [slash, setSlash] = useState<SlashState | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<DropIndicator | null>(null);
+  const [mediaStatus, setMediaStatus] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -367,8 +379,47 @@ export function NoteBlockEditor({ value, onChange, autoFocus }: NoteBlockEditorP
     [commit, neighbour],
   );
 
+  /**
+   * Upload `files` in order and put each after `afterId` as an image/video block
+   * (replacing `afterId` when it is an empty paragraph). The tree is re-read after
+   * every upload, so typing while a file uploads is kept.
+   */
+  const insertMedia = useCallback(
+    async (afterId: string | null, files: readonly File[]) => {
+      if (!media || files.length === 0) return;
+      setMediaStatus({ busy: true, error: null });
+      let anchor = afterId;
+      let error: string | null = null;
+      for (const file of files) {
+        const r = await media.upload(file);
+        if (!r.ok) {
+          error = r.message;
+          continue;
+        }
+        const fresh = createBlock(r.media, '', { props: mediaProps(r.ref) });
+        const tree = docRef.current.blocks;
+        const at = anchor ? findBlock(tree, anchor) : null;
+        let next: Block[];
+        if (!at) next = [...tree, fresh];
+        else if (at.type === 'paragraph' && at.text === '') next = removeBlock(insertAfter(tree, at.id, [fresh]), at.id);
+        else next = insertAfter(tree, at.id, [fresh]);
+        commit(next, { id: fresh.id });
+        anchor = fresh.id;
+      }
+      setMediaStatus({ busy: false, error });
+    },
+    [commit, media],
+  );
+
   const onPaste = useCallback(
     (e: ClipboardEvent<HTMLTextAreaElement>, b: Block) => {
+      const files = media && b.type !== 'code' ? mediaFiles(e.clipboardData.files) : [];
+      if (files.length > 0) {
+        e.preventDefault();
+        setSlash(null);
+        void insertMedia(b.id, files);
+        return;
+      }
       const text = e.clipboardData.getData('text/plain');
       if (b.type === 'code' || !text.includes('\n')) return;
       const pasted = parseMarkdown(text).blocks;
@@ -381,7 +432,7 @@ export function NoteBlockEditor({ value, onChange, autoFocus }: NoteBlockEditorP
       const next = b.text === '' && b.type === 'paragraph' ? removeBlock(insertAfter(tree, b.id, pasted), b.id) : insertAfter(tree, b.id, pasted);
       commit(next, { id: lastFocusable.id });
     },
-    [commit],
+    [commit, insertMedia, media],
   );
 
   // ── drag and drop ──────────────────────────────────────────────────────────
@@ -423,12 +474,22 @@ export function NoteBlockEditor({ value, onChange, autoFocus }: NoteBlockEditorP
     (e: DragEvent<HTMLElement>) => {
       e.preventDefault();
       e.stopPropagation();
+      if (!dragId) {
+        const files = media ? mediaFiles(e.dataTransfer.files) : [];
+        if (files.length > 0) {
+          // Dropped on a row: after that block. On the empty area: at the end.
+          const row = (e.target as HTMLElement).closest?.('[data-block-row]');
+          void insertMedia(row?.getAttribute('data-block-row') ?? null, files);
+          setDrop(null);
+          return;
+        }
+      }
       const id = dragId ?? e.dataTransfer.getData(BLOCK_DRAG_MIME);
       if (id && drop) commit(dropBlock(docRef.current.blocks, id, drop.id, drop.position));
       setDragId(null);
       setDrop(null);
     },
-    [commit, dragId, drop],
+    [commit, dragId, drop, insertMedia, media],
   );
 
   const onDragEnd = useCallback(() => {
@@ -475,13 +536,24 @@ export function NoteBlockEditor({ value, onChange, autoFocus }: NoteBlockEditorP
       data-block-count={order.length}
       className="min-h-0 flex-1 overflow-y-auto px-4 py-6"
       onDragOver={(e) => {
-        if (dragId) e.preventDefault();
+        // A block being moved, or files from outside (unit C) when there is somewhere to save them.
+        if (dragId || (media && Array.from(e.dataTransfer.types).includes('Files'))) e.preventDefault();
       }}
       onDrop={onDrop}
     >
-      <div className="mx-auto max-w-3xl">
-        <BlockList blocks={blocks} api={api} slash={slash} slashItems={slashItems} drop={drop} dragId={dragId} />
-      </div>
+      <NoteMediaContext.Provider value={media ?? null}>
+        <div className="mx-auto max-w-3xl">
+          {(mediaStatus.busy || mediaStatus.error) && (
+            <p
+              role={mediaStatus.error ? 'alert' : 'status'}
+              className={`mb-2 text-xs ${mediaStatus.error ? 'text-destructive' : 'text-muted-foreground'}`}
+            >
+              {mediaStatus.error ?? 'Uploading…'}
+            </p>
+          )}
+          <BlockList blocks={blocks} api={api} slash={slash} slashItems={slashItems} drop={drop} dragId={dragId} />
+        </div>
+      </NoteMediaContext.Provider>
     </div>
   );
 }

@@ -32,6 +32,11 @@ export interface MarkdownBlockExtension {
   parse(lines: readonly string[], start: number): { block: Omit<Block, 'id' | 'meta'> & Partial<Pick<Block, 'meta'>>; next: number } | null;
   /** The block's source lines, without its region indent. */
   serialize(block: Block): string[];
+  /**
+   * Whether this block has nothing to write yet (e.g. an image placeholder before
+   * a file is chosen). An empty block is skipped on write, like an empty paragraph.
+   */
+  isEmpty?(block: Block): boolean;
 }
 
 /** Registered markdown block extensions (unit C appends image/video here). */
@@ -299,9 +304,10 @@ export function numberRuns(blocks: readonly Block[]): Map<string, number> {
   return nums;
 }
 
-/** Empty paragraphs are editor spacing, which markdown has no form for. */
+/** Empty paragraphs are editor spacing, which markdown has no form for; extensions say when theirs are empty. */
 function isSkipped(b: Block): boolean {
-  return b.type === 'paragraph' && b.text === '';
+  if (b.type === 'paragraph') return b.text === '';
+  return BLOCK_EXTENSIONS.find((e) => e.type === b.type)?.isEmpty?.(b) ?? false;
 }
 
 function quoteLines(lines: readonly string[], tight: boolean | undefined): string[] {
