@@ -224,7 +224,7 @@ describe('NotesView', () => {
     await waitFor(() => expect(getByTestId('monaco-editor')).not.toBeNull());
 
     // Toggle to preview
-    fireEvent.click(getByLabelText('Show preview'));
+    fireEvent.click(getByLabelText('Preview'));
     await waitFor(() => {
       expect(queryByTestId('monaco-editor')).toBeNull();
       // MarkdownPreview renders a div with the content
@@ -232,7 +232,7 @@ describe('NotesView', () => {
     });
 
     // Toggle back to editor
-    fireEvent.click(getByLabelText('Show editor'));
+    fireEvent.click(getByLabelText('Code editor'));
     await waitFor(() => expect(getByTestId('monaco-editor')).not.toBeNull());
   });
 
