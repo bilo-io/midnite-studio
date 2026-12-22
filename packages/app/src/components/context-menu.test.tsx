@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ContextMenu, type MenuItem } from './context-menu';
+import { ContextMenu, filterMenuItems, type MenuItem } from './context-menu';
 import { useUiStore } from '../store/ui-store';
 
 /**
@@ -298,5 +298,34 @@ describe('ContextMenu filterable', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('filterMenuItems', () => {
+  const noop = () => {};
+  const items: MenuItem[] = [
+    { type: 'header', label: 'Favourites' },
+    { label: 'alpha', onSelect: noop },
+    { type: 'header', label: 'Platform' },
+    { label: 'beta', onSelect: noop },
+    { label: 'gamma', keywords: '/src/alphabet', onSelect: noop },
+    { type: 'separator' },
+    { label: 'Add a repository…', onSelect: noop },
+  ];
+  const labels = (needle: string) => filterMenuItems(items, needle).map((i) => ('label' in i ? i.label : '—'));
+
+  it('keeps a header only while a row under it matches', () => {
+    expect(labels('alpha')).toEqual(['Favourites', 'alpha', 'Platform', 'gamma']);
+    expect(labels('beta')).toEqual(['Platform', 'beta']);
+  });
+
+  it('never carries a header past a separator', () => {
+    expect(labels('add')).toEqual(['Add a repository…']);
+  });
+
+  it('renders headers as non-interactive rows', () => {
+    render(<ContextMenu position={{ x: 0, y: 0 }} items={items} onClose={() => {}} />);
+    expect(screen.getByText('Favourites').closest('[data-menu-header]')).not.toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Favourites' })).toBeNull();
   });
 });
