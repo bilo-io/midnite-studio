@@ -7,6 +7,7 @@ import {
   type KnownSkill,
   type LoopDefinition,
 } from '@midnite/studio-shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -74,7 +75,15 @@ function renderComposer(overrides: Partial<Parameters<typeof LoopComposer>[0]> =
     onStart: vi.fn(),
     ...overrides,
   };
-  return { props, ...render(<LoopComposer {...props} />) };
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return {
+    props,
+    ...render(<LoopComposer {...props} />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    }),
+  };
 }
 
 describe('LoopComposer — idle', () => {

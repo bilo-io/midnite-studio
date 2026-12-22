@@ -59,6 +59,7 @@ export function AgentModelPicker({
   onModelChange,
   ollamaModel,
   onOllamaModelChange,
+  allowLocal = true,
   testId,
 }: {
   agents: readonly PickerAgent[];
@@ -71,6 +72,8 @@ export function AgentModelPicker({
   ollamaModel?: string | null;
   /** Called when the user picks an Ollama model tag. */
   onOllamaModelChange?: (model: string) => void;
+  /** When false, hides the Local/Ollama option (e.g. terminal-only PTY composers). */
+  allowLocal?: boolean;
   testId: string;
 }) {
   const ollamaModelsQuery = useOllamaModels();
@@ -78,7 +81,7 @@ export function AgentModelPicker({
   const ollamaNames = (ollamaModelsQuery.data ?? []).map((m) => m.name);
   const ollamaReachable = ollamaStatusQuery.data?.reachable ?? false;
 
-  const isOllama = agentId === 'ollama';
+  const isOllama = allowLocal && agentId === 'ollama';
   const models: PickerModel[] = isOllama
     ? ollamaNames.map((name, i) => ({ id: name, label: name, ...(i === 0 ? { recommended: true } : {}) }))
     : loopModelsFor(agentId).map((m) => ({
@@ -98,14 +101,15 @@ export function AgentModelPicker({
   return (
     <ProviderModelPicker
       testId={testId}
-      providers={agentPickerProviders(agents, primaryAgentId, {
-        reachable: ollamaReachable,
-        modelCount: ollamaNames.length,
-      })}
+      providers={agentPickerProviders(
+        agents,
+        primaryAgentId,
+        allowLocal ? { reachable: ollamaReachable, modelCount: ollamaNames.length } : undefined,
+      )}
       provider={agentId}
       onProviderChange={(id) => {
         onAgentChange(id);
-        if (id === 'ollama' && ollamaNames.length > 0 && !ollamaModel) {
+        if (id === 'ollama' && ollamaNames.length > 0 && (!ollamaModel || !ollamaNames.includes(ollamaModel))) {
           onOllamaModelChange?.(ollamaNames[0]!);
         }
       }}

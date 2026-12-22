@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -61,6 +62,12 @@ export function TitleBarPrimaryAgent() {
   const activeProfile = companionProfileId ? (profiles.find((p) => p.id === companionProfileId) ?? null) : null;
   const allAgents = useMemo(() => [...agents, ...LOCAL_AGENTS], [agents]);
   const activeAgent = allAgents.find((a) => a.id === primaryAgent) ?? agents[0];
+  const handleDefaultModel = useCallback(
+    (agentId: string, modelId: string) => {
+      setPrimaryModel(agentId, modelId);
+    },
+    [setPrimaryModel],
+  );
   const profileBase = activeProfile ? agents.find((a) => a.id === activeProfile.baseAgentId) : undefined;
   const ActiveIcon = activeProfile
     ? profileIcon(activeProfile)
@@ -125,9 +132,7 @@ export function TitleBarPrimaryAgent() {
             setPrimaryModel(primaryAgent, isDefaultModel(modelId) ? null : modelId);
             setOpen(false);
           }}
-          onDefaultModel={(agentId, modelId) => {
-            setPrimaryModel(agentId, modelId);
-          }}
+          onDefaultModel={handleDefaultModel}
           onSelect={(agentId, keepOpen) => {
             setPrimaryAgent(agentId);
             if (!keepOpen) setOpen(false);

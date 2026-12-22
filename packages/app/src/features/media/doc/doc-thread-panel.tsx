@@ -94,7 +94,13 @@ export function DocThreadPanel({
         markdown: getMarkdown(),
         selection,
         agentId,
-        ...(models.some((m) => m.id === model) && model !== 'default' ? { model } : {}),
+        ...(agentId === 'ollama'
+          ? ollamaModel
+            ? { ollamaModel }
+            : {}
+          : models.some((m) => m.id === model) && model !== 'default'
+            ? { model }
+            : {}),
       },
       { onSettled: onClearSelection },
     );

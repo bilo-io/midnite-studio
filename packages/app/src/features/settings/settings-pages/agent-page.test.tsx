@@ -355,6 +355,22 @@ describe('AgentPage - Ollama backend (Phase 96 Theme H)', () => {
       });
     });
   });
+
+  it('replaces a stale removed Ollama model with the first installed model', async () => {
+    useUiStore.setState({
+      agentBackends: { claude: { backend: 'ollama', model: 'removed:model' } },
+    });
+    renderView(<AgentPage />, {
+      fixtures: { ...fixtures, ollamaModels: [{ name: 'qwen3:14b' }, { name: 'llama3.1' }] },
+    });
+
+    await waitFor(() => {
+      expect(useUiStore.getState().agentBackends['claude']).toEqual({
+        backend: 'ollama',
+        model: 'qwen3:14b',
+      });
+    });
+  });
 });
 
 describe('AgentPage - Ollama fit-for-agents warning (Phase 96 Theme G)', () => {

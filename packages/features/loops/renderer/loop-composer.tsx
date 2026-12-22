@@ -116,6 +116,7 @@ export function LoopComposer({
   agentProfileId,
   profileNotice,
   model,
+  ollamaModel,
   effort = 'default',
   schedule,
   extras,
@@ -133,6 +134,7 @@ export function LoopComposer({
   onChoice,
   onAgent,
   onModel,
+  onOllamaModel,
   onEffort,
   onSchedule,
   onExtras,
@@ -157,6 +159,8 @@ export function LoopComposer({
   /** Why the loop is not running as the custom agent it was set to (it was deleted). */
   profileNotice?: string;
   model: LoopModel;
+  /** Selected Ollama model tag when `agentId === 'ollama'`. Kept separate from `LoopModel`. */
+  ollamaModel?: string | null;
   /** `claude --effort`; absent reads as `'default'`. */
   effort?: LoopEffort;
   schedule: LoopSchedule;
@@ -183,6 +187,8 @@ export function LoopComposer({
   onChoice: (choiceId: string, optionId: string) => void;
   onAgent: (agentId: string) => void;
   onModel: (model: LoopModel) => void;
+  /** Called when an installed Ollama model tag is picked or auto-defaulted. */
+  onOllamaModel?: (model: string) => void;
   /** Omitted, the row shows no effort select. */
   onEffort?: (effort: LoopEffort) => void;
   onSchedule: (schedule: LoopSchedule) => void;
@@ -221,7 +227,7 @@ export function LoopComposer({
 
   const agent = agents.find((entry) => entry.id === agentId);
   const agentLabel = agentId === 'ollama' ? 'Ollama' : (agent?.label ?? agentId);
-  const modelLabel = agentId === 'ollama' ? model : (LOOP_MODELS.find((entry) => entry.id === model)?.label ?? 'Default');
+  const modelLabel = agentId === 'ollama' ? (ollamaModel ?? '') : (LOOP_MODELS.find((entry) => entry.id === model)?.label ?? 'Default');
   /*
     The heading says provider first, then model — and drops the model when it
     is the neutral one, which is not a model but the absence of a `--model`
@@ -231,8 +237,8 @@ export function LoopComposer({
   const providerMeta = customName
     ? customName
     : agentId === 'ollama'
-      ? model && model !== 'default'
-        ? `Ollama · ${modelLabel}`
+      ? ollamaModel
+        ? `Ollama · ${ollamaModel}`
         : 'Ollama'
       : model === 'default' || loopModelsFor(agentId).length === 1
         ? agentLabel
@@ -314,9 +320,11 @@ export function LoopComposer({
             profiles={profiles}
             {...(agentProfileId === undefined ? {} : { agentProfileId })}
             model={model}
+            ollamaModel={ollamaModel}
             effort={effort}
             onAgent={onAgent}
             onModel={onModel}
+            {...(onOllamaModel ? { onOllamaModel } : {})}
             {...(onEffort ? { onEffort } : {})}
           />
           {profileNotice ? (
@@ -785,9 +793,11 @@ function ProviderModelRow({
   profiles,
   agentProfileId,
   model,
+  ollamaModel,
   effort,
   onAgent,
   onModel,
+  onOllamaModel,
   onEffort,
 }: {
   agents: readonly AgentDefinition[];
@@ -795,10 +805,12 @@ function ProviderModelRow({
   profiles: readonly LoopsAgentProfile[];
   agentProfileId?: string;
   model: LoopModel;
+  ollamaModel?: string | null | undefined;
   effort: LoopEffort;
   /** A roster id, or a custom agent's id. */
   onAgent: (agentId: string) => void;
   onModel: (model: LoopModel) => void;
+  onOllamaModel?: (model: string) => void;
   onEffort?: (effort: LoopEffort) => void;
 }) {
   const { resolveAgentIcon, useLocalModels = useNoLocalModels } = useLoopsHost();
@@ -834,8 +846,8 @@ function ProviderModelRow({
     is kept — switch back to Claude and the model you chose is still there.
   */
   const shown = isOllama
-    ? local.models.includes(model)
-      ? model
+    ? ollamaModel && local.models.includes(ollamaModel)
+      ? ollamaModel
       : (local.models[0] ?? 'default')
     : models.some((entry) => entry.id === model)
       ? model
@@ -884,8 +896,8 @@ function ProviderModelRow({
           value={agentProfileId ?? agentId}
           onChange={(id) => {
             onAgent(id);
-            if (id === 'ollama' && local.models.length > 0 && !local.models.includes(model)) {
-              onModel(local.models[0] as LoopModel);
+            if (id === 'ollama' && local.models.length > 0 && (!ollamaModel || !local.models.includes(ollamaModel))) {
+              onOllamaModel?.(local.models[0]!);
             }
           }}
         />
@@ -897,7 +909,13 @@ function ProviderModelRow({
           options={modelOptions}
           value={custom ? 'default' : shown}
           isDisabled={custom || (isOllama ? ollamaOptions.length === 0 : modelOptions.length === 1)}
-          onChange={(id) => onModel(id as LoopModel)}
+          onChange={(id) => {
+            if (isOllama) {
+              onOllamaModel?.(id);
+            } else {
+              onModel(id as LoopModel);
+            }
+          }}
         />
       </div>
       {onEffort ? (
