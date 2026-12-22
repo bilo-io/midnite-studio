@@ -19,6 +19,7 @@ import {
   useResizable,
 } from '@midnite/studio-frame';
 
+import { NoteBlockEditor } from './block-editor';
 import { useNotesHost } from './host';
 import { notesForRepo, useNotesStore, type Note } from './notes-store';
 import { NoteRow, NEXT_STATUS, STATUS_CLASSES } from './note-row';
@@ -45,21 +46,6 @@ function ToolbarGroup({ label, children }: { label: string; children: React.Reac
       className="flex items-center gap-0.5 rounded-md border border-border/70 bg-muted/30 p-0.5"
     >
       {children}
-    </div>
-  );
-}
-
-/**
- * Placeholder for the block editor pane. Unit B swaps this for
- * `<NoteBlockEditor value={markdown} onChange={...} />` in one line.
- */
-function BlocksSlot(_props: { markdown: string; onChange: (markdown: string) => void }) {
-  return (
-    <div
-      data-testid="notes-blocks-slot"
-      className="flex h-full items-center justify-center text-xs text-muted-foreground"
-    >
-      Block editor coming soon
     </div>
   );
 }
@@ -459,7 +445,20 @@ export function NotesView() {
               {displayMode === 'view' ? (
                 <Preview content={selectedNote.body} />
               ) : displayMode === 'blocks' ? (
-                <BlocksSlot markdown={selectedNote.body} onChange={handleEditorChange} />
+                /*
+                  The block editor is its own lazy chunk (`block-editor/index.ts`),
+                  loaded the first time this mode opens. Keyed by note so each
+                  note gets a fresh tree; markdown stays the stored format.
+                */
+                <Suspense
+                  fallback={
+                    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                      Loading editor…
+                    </div>
+                  }
+                >
+                  <NoteBlockEditor key={selectedNote.id} value={selectedNote.body} onChange={handleEditorChange} />
+                </Suspense>
               ) : (
                 /*
                   `key={selectedNote.id}` force-remounts CodeEditor each time
