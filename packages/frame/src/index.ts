@@ -677,3 +677,14 @@ export {
   scrollToBottom,
   threadMotionReduced,
 } from './chat';
+
+// Upgrade gate (Phase 157 Theme C).
+export {
+  UpgradeGate,
+  UpgradeGateHost,
+  describeUpgradeSurface,
+  useUpgradeGate,
+  useUpgradeGateStore,
+  type UpgradeGateProps,
+  type UpgradeGateSurface,
+} from './upgrade/upgrade-gate';

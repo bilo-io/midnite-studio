@@ -34,6 +34,9 @@ moon run server:dev            # http://localhost:4100
 moon run server:test server:typecheck server:lint
 ```
 
+[`postman/`](postman/README.md) holds a Postman collection and environment for every route, ready for
+Midnite Studio's API client.
+
 `next build` and the tests need **no** secrets: a group of env vars is parsed only when a request
 first needs it. `/api/v1/health` answers `db: 'down'` until `DATABASE_URL` is set.
 
