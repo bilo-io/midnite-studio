@@ -1,3 +1,5 @@
+import { LuLock } from 'react-icons/lu';
+
 import type { LauncherApp } from '../../common/catalog';
 import { replacesLine } from '../../common/migration';
 import { appNumber } from '../model';
@@ -12,6 +14,7 @@ import { AppWordmark } from './wordmark';
 export type TileProps = {
   app: LauncherApp;
   view: AppView;
+  lockedTier?: 'pro' | 'team';
   handlers: ActionHandlers & { onDetails: (app: LauncherApp) => void };
   menuItems: readonly MenuItem[];
 };
@@ -26,7 +29,7 @@ export function versionLine(view: AppView): string {
     : `Version ${version}`;
 }
 
-export function AppTile({ app, view, handlers, menuItems }: TileProps) {
+export function AppTile({ app, view, lockedTier, handlers, menuItems }: TileProps) {
   return (
     <article
       className="tile"
@@ -38,6 +41,12 @@ export function AppTile({ app, view, handlers, menuItems }: TileProps) {
       <header className="tile-head">
         <span className="chip-number" data-brand={app.gradient === 'brand' || undefined}>{appNumber(app)}</span>
         <div className="tile-head-links">
+          {lockedTier && (
+            <span className="chip-tier" data-tier={lockedTier} aria-label={`${lockedTier === 'team' ? 'Team' : 'Pro'} plan required`}>
+              <LuLock size={11} aria-hidden="true" />
+              {lockedTier === 'team' ? 'Team' : 'Pro'}
+            </span>
+          )}
           {app.runsIn === 'studio' && app.id !== 'studio' && view.source === 'studio' && !app.comingSoon && <span className="caption">Runs in Studio</span>}
           <button type="button" className="link" onClick={() => handlers.onDetails(app)}>
             Details ↗

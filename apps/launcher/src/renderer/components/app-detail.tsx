@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { IconType } from 'react-icons';
-import { LuArrowUpRight, LuHistory, LuX } from 'react-icons/lu';
+import { LuArrowUpRight, LuHistory, LuLock, LuX } from 'react-icons/lu';
 
 import { FRAME_PARTS, MODULE_FEATURE_PREFIX, type AppFeature, type LauncherApp, type LegacyBundleAppId } from '../../common/catalog';
 import type { ChangelogItem } from '../../common/changelog';
@@ -52,6 +52,7 @@ export function featureGroups(app: LauncherApp): FeatureGroup[] {
 export function AppDetail({
   app,
   view,
+  lockedTier,
   handlers,
   changelogSummary,
   onViewInChangelog,
@@ -60,6 +61,7 @@ export function AppDetail({
 }: {
   app: LauncherApp;
   view: AppView;
+  lockedTier?: 'pro' | 'team';
   handlers: ActionHandlers;
   changelogSummary?: {
     latestVersion: string | null;
@@ -117,6 +119,12 @@ export function AppDetail({
 
         <div className="sheet-actions">
           <StatusPill state={view.state} installing={view.installing} />
+          {lockedTier && (
+            <span className="chip-tier" data-tier={lockedTier} aria-label={`${lockedTier === 'team' ? 'Team' : 'Pro'} plan required`}>
+              <LuLock size={11} aria-hidden="true" />
+              {lockedTier === 'team' ? 'Team' : 'Pro'}
+            </span>
+          )}
           <PrimaryAction app={app} view={view} handlers={handlers} />
         </div>
 

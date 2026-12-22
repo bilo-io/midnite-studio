@@ -1,3 +1,5 @@
+import { LuLock } from 'react-icons/lu';
+
 import type { LauncherApp } from '../../common/catalog';
 import { appNumber } from '../model';
 import type { AppView } from '../use-apps';
@@ -11,11 +13,13 @@ import { AppWordmark } from './wordmark';
 export function AppTable({
   apps,
   viewOf,
+  lockedTierOf,
   handlers,
   menuItemsFor,
 }: {
   apps: readonly LauncherApp[];
   viewOf: (app: LauncherApp) => AppView;
+  lockedTierOf?: (app: LauncherApp) => 'pro' | 'team' | undefined;
   handlers: ActionHandlers & { onDetails: (app: LauncherApp) => void };
   menuItemsFor: (app: LauncherApp) => readonly MenuItem[];
 }) {
@@ -37,6 +41,7 @@ export function AppTable({
         <tbody>
           {apps.map((app) => {
             const view = viewOf(app);
+            const lockedTier = lockedTierOf?.(app);
             return (
               <tr
                 key={app.id}
@@ -58,6 +63,12 @@ export function AppTable({
                     <AppIcon app={app} size={32} />
                     <span>
                       <AppWordmark app={app} />
+                      {lockedTier && (
+                        <span className="chip-tier" data-tier={lockedTier} aria-label={`${lockedTier === 'team' ? 'Team' : 'Pro'} plan required`}>
+                          <LuLock size={11} aria-hidden="true" />
+                          {lockedTier === 'team' ? 'Team' : 'Pro'}
+                        </span>
+                      )}
                       <span className="table-tagline">{app.tagline}</span>
                     </span>
                   </button>
