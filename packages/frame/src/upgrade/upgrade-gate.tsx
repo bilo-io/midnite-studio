@@ -6,42 +6,22 @@ import { create } from 'zustand';
 import {
   FEATURE_FLAGS,
   UPGRADE_BENEFITS,
+  resolveAccess,
+  type AccessResult,
   type AccountSummary,
-  type Entitlements,
   type FeatureFlagId,
-  type RemoteConfig,
   type Tier,
 } from '@midnite/studio-shared';
 
 import { bridge } from '../bridge';
 import { useFocusTrap } from '../lib/use-focus-trap';
-import { useEntitlements, useEntitlementsStore } from '../prefs/entitlements-store';
-import { useRemoteConfig, useRemoteConfigStore } from '../prefs/remote-config-store';
+import { useEntitlementsStore } from '../prefs/entitlements-store';
+import { useRemoteConfigStore } from '../prefs/remote-config-store';
+import { useAccess } from '../prefs/use-access';
 
-const TIER_ORDER: Readonly<Record<Tier, number>> = { free: 0, pro: 1, team: 2 };
-
-/**
- * Whether `key` is locked behind a paid tier for these entitlements, and which tier unlocks it.
- *
- * A deliberately private copy of the "locked" branch of Theme B's `resolveAccess`, so the gate can
- * land before B does. Once both are on main, replace this with `resolveAccess`/`useAccess`.
- * Unknown keys, disabled (hidden) flags and `free` flags are never locked.
- */
-export function lockedTier(
-  key: string,
-  config: Pick<RemoteConfig, 'flags'>,
-  entitlements: Pick<Entitlements, 'planId' | 'status'>,
-): Tier | null {
-  if (!Object.hasOwn(config.flags, key)) return null;
-  const flag = config.flags[key]!;
-  if (!flag.enabled || flag.minTier === 'free') return null;
-  const active = entitlements.status === 'active' || entitlements.status === 'trialing';
-  if (active && TIER_ORDER[entitlements.planId] >= TIER_ORDER[flag.minTier]) return null;
-  return flag.minTier;
-}
-
-function useLockedTier(key: string): Tier | null {
-  return lockedTier(key, useRemoteConfig(), useEntitlements());
+/** The tier that unlocks `access`, or `null` when it is open or hidden (nothing to sell). */
+function lockedTierOf(access: AccessResult): Tier | null {
+  return access.state === 'locked' ? access.minTier : null;
 }
 
 export interface UpgradeGateSurface {
@@ -127,7 +107,7 @@ export function useUpgradeGate() {
     (key: string, meta?: { name?: string; description?: string }) => {
       const config = useRemoteConfigStore.getState().config;
       const entitlements = useEntitlementsStore.getState().entitlements;
-      if (lockedTier(key, config, entitlements) === null) return;
+      if (resolveAccess(key, config, entitlements).state !== 'locked') return;
       open({ key, name: meta?.name, description: meta?.description });
     },
     [open],
@@ -159,7 +139,7 @@ export function UpgradeGate({ flagKey, minTier, name, description, onClose }: Up
   const titleId = useId();
   const descId = useId();
 
-  const locked = useLockedTier(flagKey) !== null;
+  const locked = useAccess(flagKey).state === 'locked';
   useEffect(() => {
     if (!locked) {
       onClose();
@@ -330,7 +310,7 @@ export function UpgradeGate({ flagKey, minTier, name, description, onClose }: Up
 export function UpgradeGateHost() {
   const active = useUpgradeGateStore((s) => s.active);
   const close = useUpgradeGateStore((s) => s.close);
-  const minTier = useLockedTier(active?.key ?? '');
+  const minTier = lockedTierOf(useAccess(active?.key ?? ''));
 
   if (!active || minTier === null) return null;
 

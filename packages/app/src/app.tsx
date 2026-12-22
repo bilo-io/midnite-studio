@@ -46,6 +46,7 @@ import {
   useDisabledFeatures,
   useEntitlements,
   useKnowledgeGraphExists,
+  UpgradeGateHost,
   useRemoteConfig,
 } from '@midnite/studio-frame';
 import { DialogHost } from './components/dialog-host';
@@ -81,7 +82,7 @@ import { useStartupUi } from './features/startup/startup-ui-store';
 import { useKeptAliveView } from './components/view-keep-alive';
 import { navChord } from './components/nav-chords';
 import { FeatureOffState } from './components/feature-off-state';
-import { accessForRailItem } from './components/module-access';
+import { accessForRailItem, moduleForView } from './components/module-access';
 import { ModuleUnavailableState, ModuleUpgradeGate, StudioAuthGate } from './components/module-gate-states';
 import { useMidnyteAccount } from './features/settings/settings-pages/account/use-midnyte-account';
 import {
@@ -1558,7 +1559,11 @@ function Shell() {
                       {activeModuleAccess.state === 'hidden' ? (
                         <ModuleUnavailableState />
                       ) : activeModuleAccess.state === 'locked' ? (
-                        <ModuleUpgradeGate minTier={activeModuleAccess.minTier} label={viewLabel ?? 'This module'} />
+                        <ModuleUpgradeGate
+                          flagKey={`module:${moduleForView(activeView, activeView === 'media' ? mediaTab : undefined)}`}
+                          minTier={activeModuleAccess.minTier}
+                          label={viewLabel ?? 'This module'}
+                        />
                       ) : activeFeatureOff !== undefined ? (
                         <FeatureOffState feature={activeFeatureOff} />
                       ) : viewIsGlobal || selectedRepoId ? (
@@ -1966,6 +1971,8 @@ export function App() {
               <ToolApprovalHost />
               {/* Phase 157 Theme E: skippable house-ad interstitials for eligible free/anonymous users. */}
               <AdInterstitialHost />
+              {/* Phase 157 Themes B/C: the one full-screen upgrade gate a locked module or paid feature opens. */}
+              <UpgradeGateHost />
               {/* Phase 120 Theme G: an agent paused by a critical finding asks resume or kill, whichever view is up. */}
               <AgentPauseModal />
               {/* Phase 148 Theme D: the Full recovery summary, from the palette or the monitor flyout. */}

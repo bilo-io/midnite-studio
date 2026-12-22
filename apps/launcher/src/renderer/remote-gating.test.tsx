@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { defaultRemoteConfig, type RemoteConfig } from '@midnite/studio-shared/remote-config';
@@ -54,8 +54,11 @@ describe('launcher remote flags & auth.required', () => {
 
     fireEvent.click(screen.getByLabelText('Open Midnyte Agents'));
     expect(open).not.toHaveBeenCalled();
-    expect(await screen.findByRole('dialog')).toBeDefined();
-    expect(screen.getByText('Midnyte Agents requires Pro')).toBeDefined();
+    const dialog = await screen.findByRole('dialog', { name: 'Midnyte Agents' });
+    expect(within(dialog).getByTestId('launcher-upgrade-tier-chip').textContent).toBe('Pro');
+    expect(within(dialog).getByRole('button', { name: 'Upgrade to Pro' })).toBeDefined();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog', { name: 'Midnyte Agents' })).toBeNull();
   });
 
   it('shows a blocking sign-in screen when auth.required is enabled and the user is signed out', async () => {

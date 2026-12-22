@@ -1,8 +1,10 @@
-import { MIDNITE_PRICING_URL, type Tier } from '@midnite/studio-shared';
+import { useEffect } from 'react';
 import { LuBan, LuLock, LuLogIn } from 'react-icons/lu';
 
+import { useUpgradeGate } from '@midnite/studio-frame';
+import type { Tier } from '@midnite/studio-shared';
+
 import type { useMidnyteAccount } from '../features/settings/settings-pages/account/use-midnyte-account';
-import { bridge } from '../services/bridge';
 import { useUiStore } from '../store/ui-store';
 
 /**
@@ -32,11 +34,16 @@ export function ModuleUnavailableState() {
 }
 
 /**
- * Upgrade gate placeholder shown when a `locked` module is opened (Phase 157 Theme B;
- * Theme C will replace this with the full upgrade gate).
+ * What a `locked` module's view shows (Phase 157 Theme B): it opens Theme C's full-screen upgrade
+ * gate on arrival, and stays behind it as the pane's empty state so closing the gate leaves the
+ * user somewhere — with a way to reopen it or go back.
  */
-export function ModuleUpgradeGate({ minTier, label }: { minTier: Tier; label: string }) {
+export function ModuleUpgradeGate({ flagKey, minTier, label }: { flagKey: string; minTier: Tier; label: string }) {
+  const { openGate } = useUpgradeGate();
   const tierLabel = minTier === 'team' ? 'Team' : 'Pro';
+  useEffect(() => {
+    openGate(flagKey, { name: label });
+  }, [openGate, flagKey, label]);
   return (
     <div
       data-testid="module-upgrade-gate"
@@ -52,7 +59,7 @@ export function ModuleUpgradeGate({ minTier, label }: { minTier: Tier; label: st
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => void bridge()?.shell.openExternal({ url: MIDNITE_PRICING_URL })}
+          onClick={() => openGate(flagKey, { name: label })}
           className="h-7 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
         >
           Upgrade

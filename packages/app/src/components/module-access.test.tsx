@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -8,6 +8,7 @@ import {
   type Entitlements,
   type RemoteConfig,
 } from '@midnite/studio-shared';
+import { useEntitlementsStore, useRemoteConfigStore, useUpgradeGateStore } from '@midnite/studio-frame';
 
 import { useUiStore } from '../store/ui-store';
 import { accessForRailItem, moduleForView } from './module-access';
@@ -71,10 +72,20 @@ describe('Studio module & auth gate states', () => {
     expect(useUiStore.getState().activeView).toBe('dashboard');
   });
 
-  it('renders the upgrade gate placeholder for locked modules', () => {
+  it('opens the upgrade gate for a locked module on arrival, reopens it from Upgrade, and Not now leaves', () => {
+    useRemoteConfigStore.setState({ config: makeConfig({ 'module:vanguard': { enabled: true, minTier: 'pro' } }) });
+    useEntitlementsStore.setState({ entitlements: makeEntitlements() });
+    useUpgradeGateStore.setState({ active: null });
     useUiStore.setState({ activeView: 'vanguard' });
-    render(<ModuleUpgradeGate minTier="pro" label="Guardian" />);
+    render(<ModuleUpgradeGate flagKey="module:vanguard" minTier="pro" label="Guardian" />);
     expect(screen.getByText('Guardian requires Pro')).toBeDefined();
+    expect(useUpgradeGateStore.getState().active).toEqual({ key: 'module:vanguard', name: 'Guardian', description: undefined });
+
+    act(() => useUpgradeGateStore.getState().close());
+    fireEvent.click(screen.getByRole('button', { name: 'Upgrade' }));
+    expect(useUpgradeGateStore.getState().active?.key).toBe('module:vanguard');
+
+    act(() => useUpgradeGateStore.getState().close());
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
     expect(useUiStore.getState().activeView).toBe('dashboard');
   });

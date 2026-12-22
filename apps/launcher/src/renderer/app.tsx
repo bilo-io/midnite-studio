@@ -14,6 +14,7 @@ import { PrivacyDialog } from './components/privacy-dialog';
 import { AccountMenu } from './components/account-menu';
 import { AccountPrompt } from './components/account-prompt';
 import { AuthGate } from './components/auth-gate';
+import { LauncherUpgradeGate } from './components/upgrade-gate';
 import { AppDetail } from './components/app-detail';
 import type { MenuItem } from './components/app-menu';
 import { ChangelogList, changelogAppOf, useChangelog } from './components/changelog';
@@ -198,6 +199,7 @@ export function App() {
     },
     [accessOf],
   );
+  const closeUpgradeGate = useCallback(() => setUpgradeGate(null), []);
   const isAppVisible = useCallback((app: LauncherApp) => accessOf(app).state !== 'hidden', [accessOf]);
   const stateOf = useCallback((app: LauncherApp) => viewOf(app).state, [viewOf]);
   const counts = useMemo(() => filterCounts(stateOf, isAppVisible), [stateOf, isAppVisible]);
@@ -697,31 +699,15 @@ export function App() {
       )}
 
       {upgradeGate && (
-        <div className="sheet-backdrop sheet-backdrop-center" onMouseDown={(e) => e.target === e.currentTarget && setUpgradeGate(null)}>
-          <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="upgrade-gate-title">
-            <h2 id="upgrade-gate-title" className="dialog-title">
-              Midnyte {upgradeGate.app.name} requires {upgradeGate.minTier === 'team' ? 'Team' : 'Pro'}
-            </h2>
-            <p className="dialog-body">
-              Upgrade your Midnyte plan to unlock Midnyte {upgradeGate.app.name}.
-            </p>
-            <div className="dialog-actions">
-              <button type="button" className="btn" onClick={() => setUpgradeGate(null)} autoFocus>
-                Not now
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  setUpgradeGate(null);
-                  void bridge.accountExtras.manage();
-                }}
-              >
-                Upgrade
-              </button>
-            </div>
-          </div>
-        </div>
+        <LauncherUpgradeGate
+          app={upgradeGate.app}
+          minTier={upgradeGate.minTier}
+          accessState={accessOf(upgradeGate.app).state}
+          account={account.state.status === 'signed-in' ? account.state.account : null}
+          onSignUp={() => bridge.account.signUp()}
+          onManage={() => bridge.accountExtras.manage()}
+          onClose={closeUpgradeGate}
+        />
       )}
 
       {privacyOpen && <PrivacyDialog bridge={bridge} onClose={() => setPrivacyOpen(false)} />}

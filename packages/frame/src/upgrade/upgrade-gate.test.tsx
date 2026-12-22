@@ -13,7 +13,7 @@ import {
 
 import { useEntitlementsStore } from '../prefs/entitlements-store';
 import { useRemoteConfigStore } from '../prefs/remote-config-store';
-import { UpgradeGate, UpgradeGateHost, lockedTier, useUpgradeGate, useUpgradeGateStore } from './upgrade-gate';
+import { UpgradeGate, UpgradeGateHost, useUpgradeGate, useUpgradeGateStore } from './upgrade-gate';
 
 const ADMIN_ACCOUNT: AccountSummary = {
   userId: 'user-1',
@@ -198,29 +198,34 @@ describe('useUpgradeGate & UpgradeGateHost', () => {
   });
 });
 
-describe('lockedTier', () => {
-  const config = {
-    flags: {
-      'feature:councils.pro': { enabled: true, minTier: 'pro' as const },
-      'module:vanguard': { enabled: true, minTier: 'team' as const },
-      'module:coder': { enabled: true, minTier: 'free' as const },
-      'module:media': { enabled: false, minTier: 'pro' as const },
-    },
+describe('openGate resolves through resolveAccess', () => {
+  const flags = {
+    'feature:councils.pro': { enabled: true, minTier: 'pro' as const },
+    'module:vanguard': { enabled: true, minTier: 'team' as const },
+    'module:coder': { enabled: true, minTier: 'free' as const },
+    'module:media': { enabled: false, minTier: 'pro' as const },
   };
-  const free = { planId: 'free' as const, status: 'inactive' as const };
-  const pro = { planId: 'pro' as const, status: 'active' as const };
+  const tryOpen = (key: string, planId: 'free' | 'pro' | 'team', status: 'inactive' | 'active' | 'trialing' | 'canceled') => {
+    useUpgradeGateStore.setState({ active: null });
+    useRemoteConfigStore.setState({ config: { ...DEFAULT_REMOTE_CONFIG, flags } });
+    useEntitlementsStore.setState({ entitlements: { ...ANONYMOUS_ENTITLEMENTS, planId, status } });
+    const { result, unmount } = renderHook(() => useUpgradeGate());
+    act(() => result.current.openGate(key));
+    unmount();
+    return useUpgradeGateStore.getState().active?.key ?? null;
+  };
 
-  it('locks paid flags below the required tier and returns that tier', () => {
-    expect(lockedTier('feature:councils.pro', config, free)).toBe('pro');
-    expect(lockedTier('module:vanguard', config, pro)).toBe('team');
-    expect(lockedTier('feature:councils.pro', config, { planId: 'pro', status: 'canceled' })).toBe('pro');
+  it('opens for paid flags below the required tier, or with a lapsed subscription', () => {
+    expect(tryOpen('feature:councils.pro', 'free', 'inactive')).toBe('feature:councils.pro');
+    expect(tryOpen('module:vanguard', 'pro', 'active')).toBe('module:vanguard');
+    expect(tryOpen('feature:councils.pro', 'pro', 'canceled')).toBe('feature:councils.pro');
   });
 
-  it('never locks unknown, hidden, free or already-entitled keys', () => {
-    expect(lockedTier('module:unknown', config, free)).toBeNull();
-    expect(lockedTier('module:media', config, free)).toBeNull();
-    expect(lockedTier('module:coder', config, free)).toBeNull();
-    expect(lockedTier('feature:councils.pro', config, pro)).toBeNull();
-    expect(lockedTier('feature:councils.pro', config, { planId: 'team', status: 'trialing' })).toBeNull();
+  it('stays shut for unknown, hidden, free or already-entitled keys', () => {
+    expect(tryOpen('module:unknown', 'free', 'inactive')).toBeNull();
+    expect(tryOpen('module:media', 'free', 'inactive')).toBeNull();
+    expect(tryOpen('module:coder', 'free', 'inactive')).toBeNull();
+    expect(tryOpen('feature:councils.pro', 'pro', 'active')).toBeNull();
+    expect(tryOpen('feature:councils.pro', 'team', 'trialing')).toBeNull();
   });
 });
