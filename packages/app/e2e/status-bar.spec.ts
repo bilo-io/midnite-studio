@@ -6,6 +6,25 @@ import { installMockBridge } from '../test-support/mock-bridge';
 import { animationsSettled, resizeViewport } from './conditions';
 
 /**
+ * Every right-side item is opt-in since the footer's right zone became preferences (#1974), and the
+ * narrowing test needs the zone full so it has something to collapse. The mock bridge has no
+ * `suitePrefs`, so the status-bar prefs store reads its localStorage fallback, seeded here.
+ */
+async function showAllRightItems(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'midnite.status-bar-prefs',
+      JSON.stringify({
+        state: {
+          rightItems: { finance: true, 'test-verdict': true, 'checks-verdict': true, liveness: true },
+        },
+        version: 1,
+      }),
+    );
+  });
+}
+
+/**
  * Narrows the window from `from` down toward `to` in `step`-px strides,
  * stopping the instant `bar`'s own `data-density` first reports `target` —
  * used instead of a written-down pixel width because density is decided from
@@ -185,6 +204,7 @@ test(
   'narrowing drives compact then collapsed, and a collapsed segment still acts',
   async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 800 });
+    await showAllRightItems(page);
     await installMockBridge(page, {
       ...fixtures,
       remotes: [GITHUB_REMOTE],
