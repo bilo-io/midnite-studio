@@ -275,6 +275,8 @@ export type LoopsHost = {
    * in an app with no custom agents.
    */
   useAgentProfiles?: () => readonly LoopsAgentProfile[] | undefined;
+  /** Local Ollama daemon reachability and installed model names, for the "Local" provider group. */
+  useLocalModels?: () => { reachable: boolean; models: readonly string[] };
   useRepos: () => { data: readonly RepoDescriptor[] | undefined };
   useKnownSkills: (repoId: string | null, enabled: boolean) => { data: readonly KnownSkill[] | undefined };
   useContributors: (repoId: string | null, enabled: boolean) => { data: readonly ContributorStat[] | undefined };
