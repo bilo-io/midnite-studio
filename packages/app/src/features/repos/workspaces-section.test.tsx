@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { LuFolderPlus, LuLayers } from 'react-icons/lu';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { WorkspaceDescriptor } from '@midnite/studio-shared';
@@ -9,6 +10,7 @@ import {
   MissingWorkspaceMemberRow,
   RepoFavouritesSection,
   WorkspaceHeader,
+  WorkspaceMenuButton,
 } from './workspaces-section';
 import {
   orderWorkspaces,
@@ -362,5 +364,22 @@ describe('workspaces — RepoFavouritesSection component', () => {
     const deactivate = await screen.findByRole('menuitem', { name: 'Deactivate' });
     fireEvent.click(deactivate);
     expect(useUiStore.getState().activeWorkspaceId).toBeNull();
+  });
+});
+
+describe('workspaces — WorkspaceMenuButton component', () => {
+  it('uses the LuFolderPlus icon rather than the redundant LuLayers icon', () => {
+    const { container } = render(
+      <DialogHost>
+        <WorkspaceMenuButton />
+      </DialogHost>,
+    );
+    const expected = render(<LuFolderPlus />).container.querySelector('svg')?.innerHTML;
+    const redundant = render(<LuLayers />).container.querySelector('svg')?.innerHTML;
+    const buttonSvg = container.querySelector('button[aria-label="Workspaces…"] svg')?.innerHTML;
+
+    expect(buttonSvg).toBeDefined();
+    expect(buttonSvg).toBe(expected);
+    expect(buttonSvg).not.toBe(redundant);
   });
 });
