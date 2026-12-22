@@ -1983,6 +1983,354 @@
           "response": []
         },
         {
+          "name": "Get config draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "draft"
+              ]
+            },
+            "description": "The remote-config editor's shared draft (Phase 157 Theme F): `{ draft: { flags, banners, ads }, updatedBy, updatedAt, publishedVersion, unpublished }`. Until someone saves, the draft is seeded from the latest published version, or from the built-in defaults. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Save config draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "draft"
+              ]
+            },
+            "description": "Replaces the shared draft (audited as `config.draft_saved`). Validated with `RemoteConfigDraftSchema` plus a duplicate-id check; `400 invalid` names the first bad field. Nothing is served to apps until Publish. The example is a minimal draft: a real one carries every flag key. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"draft\": {\n    \"flags\": {\n      \"module:capture\": {\n        \"enabled\": false,\n        \"minTier\": \"free\"\n      },\n      \"auth.required\": {\n        \"enabled\": false,\n        \"minTier\": \"free\"\n      }\n    },\n    \"banners\": [],\n    \"ads\": {\n      \"enabled\": false,\n      \"everyActiveMinutes\": 30,\n      \"maxPerDay\": 3,\n      \"skipAfterSeconds\": 5,\n      \"graceFirstSessionMinutes\": 15,\n      \"audience\": {\n        \"anonymous\": true\n      },\n      \"creatives\": []\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Publish config",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "publish"
+              ]
+            },
+            "description": "Publishes the saved draft as `config_versions` latest + 1 and writes `config.publish` with a diff summary; `GET /api/v1/config` serves it from then on. No body. `409 conflict` when there is no saved draft, when it matches what is live, or when another publish won the race. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "List config versions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "versions"
+              ]
+            },
+            "description": "Every published remote-config version, newest first (at most 50), each with `version`, `publishedBy`, `publishedByEmail` and `publishedAt`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Roll back config",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/rollback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "rollback"
+              ]
+            },
+            "description": "Copies published `version` into the draft (audited as `config.rollback`); Publish it to serve it as a new version. `404` for an unknown version, `409` when that version no longer passes today's schema. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upload config image",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "upload"
+              ]
+            },
+            "description": "Uploads one banner or ad-creative image as multipart field `file`: PNG, JPEG or WebP (checked by its bytes), at most 512 KB. Stored in Vercel Blob; answers `{ url, contentType, size }` with the URL on the server origin (`/media/config/<uuid>.<ext>`). `409` when this server has no Blob store configured. Pick a file for `file` before sending. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Admin sign-out",
           "event": [
             {
