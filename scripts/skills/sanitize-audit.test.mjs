@@ -562,3 +562,37 @@ describe('deps_check.py: parses like pip, never reassures', () => {
     expect(JSON.stringify(report).includes('\u001b')).toBe(false);
   });
 });
+
+describe('deps_check.py round 2: requirement files with other names', () => {
+  it('W5 checks or lists reqs/prod.txt, requirements-prod.lock and files named by pip install -r; exit 0 only when every file found was checked', async () => {
+    const dir = fixture({
+      'reqs/prod.txt': `good==1.0.0 --hash=sha256:${H1}\n`,
+      'requirements-prod.lock': `good==1.0.0 \\\n    --hash=sha256:${H1}\n`,
+      'deploy/pins.cfg': `good==1.0.0 --hash=sha256:${H1}\n`,
+      'Dockerfile': 'FROM python\nRUN pip install --no-cache-dir -r deploy/pins.cfg\n',
+      '.github/workflows/ci.yml': 'jobs:\n  t:\n    steps:\n      - run: python -m pip install --requirement ci/missing.txt\n',
+      'Makefile': 'deps:\n\tpip install -r $(REQ)\n',
+    });
+    const { code, report } = await deps(dir);
+    expect(report.files_checked).toEqual(expect.arrayContaining(['reqs/prod.txt', 'requirements-prod.lock', 'deploy/pins.cfg']));
+    expect(report.stats.verified).toBe(1); // one pair asked, three files read
+    const sk = report.skipped.join('\n');
+    expect(sk).toMatch(/ci\.yml: passes `-r ci\/missing\.txt` to pip but no such file/);
+    expect(sk).toMatch(/Makefile: passes `-r \$\(REQ\)` to pip through a variable/);
+    expect(code).toBe(3);
+    const ok = fixture({ 'reqs/prod.txt': `good==1.0.0 --hash=sha256:${H1}\n`, 'README.md': 'x == y\n' });
+    const o = await deps(ok);
+    expect(o.code).toBe(0);
+    expect(o.report.files_checked).toEqual(['reqs/prod.txt']);
+    const txt = spawnSync('python3', ['-I', DEPS, ok, '--index-url', base], { encoding: 'utf8' }).stdout;
+    expect(txt).toMatch(/every file found was checked/);
+    expect(txt).toMatch(/Checked files \(1\): `reqs\/prod\.txt`/);
+  });
+
+  it('N2 does not claim names were sent when nothing was', () => {
+    const none = spawnSync('python3', ['-I', DEPS, fixture({ 'requirements.txt': 'loose>=1\n' }), '--index-url', base], { encoding: 'utf8' }).stdout;
+    expect(none).toMatch(/Network: nothing was sent\./);
+    expect(none).not.toMatch(/were sent, to/);
+  });
+});
+
