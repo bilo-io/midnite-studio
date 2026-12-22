@@ -482,6 +482,25 @@ function OllamaBackendRow({ agent }: { agent: AgentDefinition }) {
     enabled: hasBridge() && backend === 'ollama',
   });
 
+  const { data: ollamaSettings, isLoading: settingsLoading } = useQuery({
+    queryKey: ['ollama-settings'],
+    queryFn: async () => (await bridge()?.ollama?.settings?.get?.()) ?? { host: null, defaultModel: null },
+    enabled: hasBridge() && backend === 'ollama',
+  });
+
+  // When Backend is switched to Ollama with no valid model selected yet, wait for
+  // both queries to finish and default to the user's configured Ollama defaultModel
+  // (if installed) or the first installed model.
+  useEffect(() => {
+    if (backend !== 'ollama') return;
+    if (isLoading || settingsLoading) return;
+    if (!models || models.length === 0 || ollamaSettings === undefined) return;
+    if (selectedModel && models.some((m) => m.name === selectedModel)) return;
+    const preferred = ollamaSettings.defaultModel;
+    const next = preferred && models.some((m) => m.name === preferred) ? preferred : models[0]!.name;
+    setAgentBackend(agent.id, { backend: 'ollama', model: next });
+  }, [backend, isLoading, settingsLoading, selectedModel, models, ollamaSettings, agent.id, setAgentBackend]);
+
   const { data: selectedDetail } = useQuery({
     queryKey: ['ollama-model-detail', selectedModel],
     queryFn: async () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FEATURE_FLAG_IDS } from './feature-flags';
 import { MODULE_IDS } from './modules';
 import {
+  AD_EVERY_ACTIVE_MINUTES_MIN,
   BannerSchema,
   DEFAULT_REMOTE_CONFIG,
   defaultRemoteConfig,
@@ -135,6 +136,9 @@ describe('remote-config', () => {
       ads: { ...valid.ads, everyActiveMinutes: 4 },
     };
     expect(parseRemoteConfig(outOfRange)).toBeNull();
+
+    const atFloor = { ...valid, ads: { ...valid.ads, everyActiveMinutes: AD_EVERY_ACTIVE_MINUTES_MIN } };
+    expect(parseRemoteConfig(atFloor)?.ads.everyActiveMinutes).toBe(5);
   });
 });
 

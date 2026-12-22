@@ -163,6 +163,7 @@ export function VideoEditThread({
               agents={headless}
               primaryAgentId={primaryAgent}
               agentId={activeAgent.id}
+              allowLocal={false}
               onAgentChange={(id) => {
                 setPickedAgentId(id);
                 setModel('default');
