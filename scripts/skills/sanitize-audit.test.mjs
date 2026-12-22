@@ -2,7 +2,7 @@
 // lockfile sources, installer rules) and deps_check.py's PyPI comparison. PyPI is stubbed by a local
 // http server on loopback, so nothing here touches the network.
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -679,6 +679,33 @@ describe('sanitize-wrap.sh: every failure exits 2, 1 and 3 pass through, collidi
       const j = wrap(makeRepo({ [a]: 'echo benign\n', [b]: 'echo other\n' }), ['--json']);
       expect(JSON.parse(j.stdout).archive.case_collisions[0]).toHaveLength(2);
     }
+  });
+});
+
+describe('SKILL.md: no git is run inside the folder being audited', () => {
+  const text = readFileSync(join(skill, 'SKILL.md'), 'utf8');
+  const fences = [...text.matchAll(/```(?:sh)?\n([\s\S]*?)```/g)].map((m) => m[1]);
+  it('has no g() helper, no `git status`/rev-parse on a clone, and every git command in a code block works in a scratch clone', () => {
+    expect(text).not.toMatch(/^g\(\)|\bg <clone>|G="git/m);
+    expect(text).not.toMatch(/git --no-optional-locks|--ignore-submodules|in-place git|may you run git in place/);
+    for (const block of fences) {
+      for (const line of block.split('\n').filter((l) => /(^|[|;&] *)git\b/.test(l))) {
+        const ok = /git (clone|-C "\$D\/repo"|-C "\$D\/repo" archive)/.test(line) || /^git -C "\$D\/repo"/.test(line);
+        expect(ok, `git command that is not in the scratch clone: ${line}`).toBe(true);
+        expect(line).not.toMatch(/<clone>|<path>|\$TARGET/);
+      }
+    }
+  });
+  it('says never to run git in the audited folder and how to compare instead', () => {
+    expect(text).toMatch(/never run git inside the folder being audited, whatever the preflight says/);
+    expect(text).toMatch(/diff -r -q --exclude=\.git/);
+    expect(text).toMatch(/unverified/);
+    expect(text).toMatch(/\.git\/config/);
+  });
+  it('documents exit 3 for scan.py and the wrapper, and matches scan.py severities (no "nothing at all" rule)', () => {
+    expect(text).toMatch(/\*\*3\*\* no HIGH but something was NOT CHECKED/);
+    expect(text).toMatch(/3 no HIGH but something was \*\*not checked\*\*/);
+    expect(text).not.toMatch(/nothing at all.*git-config|inspected, nothing beyond a plain clone/);
   });
 });
 

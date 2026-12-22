@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """midnite-sanitize dependency integrity check for Python requirements files.
 
-Reads `requirements*.txt` / `constraints*.txt` (and any .txt carrying --hash pins) under a directory
+Reads `requirements*.txt` / `constraints*.txt`, any .txt/.in/.lock file that holds pip-style lines (`name==1.0`,
+`-r file`, `--hash`, `name @ url`) and every file a Dockerfile, Makefile, shell script or CI yml passes to
+`pip install -r`, under a directory
 as DATA (never imports or runs anything from it), parses them the way pip does, and asks PyPI about
 each exact pin:
 
@@ -20,7 +22,7 @@ Network: only package names and versions of exact pins are sent, to <index>/<nam
 Requests are concurrent (--workers), each has a timeout, and --budget is a hard limit on the fetch phase.
 
 Run as `python3 -I deps_check.py <dir>` so nothing in the target can shadow a module.
-Exit codes: 0 everything was checked and no HIGH finding; 1 at least one HIGH finding;
+Exit codes: 0 every file found was checked (the report lists them) and no HIGH finding; 1 at least one HIGH finding;
 3 no HIGH finding but something was NOT checked, or there was nothing to check (not a clean result);
 2 usage error or internal error.
 """
@@ -39,6 +41,11 @@ import urllib.request
 
 PRUNE_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "site-packages", ".tox", ".build"}
 LIST_DIRS = {"build", "dist", "target"}  # not searched as sources, but any requirements file in them is listed
+PIP_LINE = re.compile(rb"^[ \t]*(?:[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[^\]\n]*\])?[ \t]*(?:==|===)[ \t]*[A-Za-z0-9][\w.!+*-]*[ \t]*(?:;[^\n]*|\\)?[ \t]*$"
+                      rb"|(?:-r|--requirement|-c|--constraint)[ \t=]+\S+[ \t]*$|[^\n]*[ \t]--hash[=:][^\n]*|[A-Za-z0-9][\w.-]*[ \t]+@[ \t]+(?:https?|git\+\w*|file|ssh)://\S+[ \t]*$)",
+                      re.M)
+SCRIPT_NAME = re.compile(r"(^(Makefile|makefile|GNUmakefile|Dockerfile[\w.-]*)$|\.(sh|bash|zsh|yml|yaml|mk|dockerfile)$)")
+PIP_R = re.compile(r"(?:^|[\s\"'`(])(?:-r|--requirement)(?:[ \t=]+)([\"']?)([^\s\"';&|\\)]+)\1")
 REQ_NAME = re.compile(r"^(requirements|constraints)[\w.-]*\.(txt|in)$|^[\w.-]*-(requirements|constraints)\.(txt|in)$")
 NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 VERSION_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+!-]*$")
@@ -226,9 +233,18 @@ def parse_requirements(text):
     return entries, options
 
 
+def pip_install_refs(text):
+    """Files passed to `pip install -r <file>` on lines of a Dockerfile, Makefile, shell script or CI yml."""
+    refs = []
+    for line in text.split("\n"):
+        if "pip" in line and "install" in line:
+            refs += [m.group(2) for m in PIP_R.finditer(line)]
+    return refs
+
+
 def find_files(root):
     """-> (candidates, unread manifests, notes, pruned folders). Nothing is skipped without being listed."""
-    reqs, unread, notes, pruned = [], [], [], []
+    reqs, unread, notes, pruned, refs = [], [], [], [], []
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         reldir = os.path.relpath(dirpath, root)
         in_list = any(p in LIST_DIRS for p in reldir.split(os.sep))
@@ -246,13 +262,20 @@ def find_files(root):
             full = os.path.join(dirpath, name)
             rel = os.path.relpath(full, root)
             candidate = bool(REQ_NAME.match(name)) or (name.endswith((".txt", ".in")) and os.path.basename(dirpath) in ("requirements", "constraints"))
-            if not candidate and name.endswith(".txt") and not os.path.islink(full):
+            data = None
+            sniff = (name.endswith((".txt", ".in", ".lock")) and name not in UNREAD) or bool(SCRIPT_NAME.search(name))
+            if sniff and not os.path.islink(full) and os.path.isfile(full):
                 try:
                     if os.path.getsize(full) <= MAX_FILE:
                         with open(full, "rb") as fh:
-                            candidate = b"--hash" in fh.read()
+                            data = fh.read()
                 except OSError:
                     pass
+            if not candidate and data is not None and name.endswith((".txt", ".in", ".lock")):
+                candidate = PIP_LINE.search(data) is not None
+            if data is not None and SCRIPT_NAME.search(name) and not in_list:
+                for ref in pip_install_refs(data.decode("utf-8", "replace")):
+                    refs.append((dirpath, rel, ref))
             if candidate:
                 if os.path.islink(full):
                     notes.append("%s: symlink, not followed" % rel)
@@ -262,6 +285,20 @@ def find_files(root):
                     reqs.append(full)
             elif name in UNREAD and not in_list:
                 unread.append(rel)
+    known = {os.path.realpath(p) for p in reqs}
+    root_real = os.path.realpath(root)
+    for dirpath, rel, ref in refs:
+        if "$" in ref or "{{" in ref or "`" in ref:
+            notes.append("%s: passes `-r %s` to pip through a variable: that file was not resolved or read" % (rel, clean(ref)[:100]))
+            continue
+        found = [c for c in (os.path.join(dirpath, ref), os.path.join(root, ref)) if os.path.isfile(c) and not os.path.islink(c)]
+        if not found:
+            notes.append("%s: passes `-r %s` to pip but no such file is in the target: not read" % (rel, clean(ref)[:100]))
+        elif os.path.commonpath([os.path.realpath(found[0]), root_real]) != root_real:
+            notes.append("%s: `-r %s` is outside the target: not read" % (rel, clean(ref)[:100]))
+        elif os.path.realpath(found[0]) not in known:
+            known.add(os.path.realpath(found[0]))
+            reqs.append(found[0])
     return reqs, unread, notes, pruned
 
 
@@ -368,6 +405,7 @@ def run(root, index, workers=8, timeout=10.0, budget=50.0):
     entries, options_by_file = [], {}  # entries: (rel, entry)
     queue, visited = list(files), set()
     includes_checked = 0
+    checked_files = []
     while queue:
         path = queue.pop(0)
         real = os.path.realpath(path)
@@ -388,6 +426,7 @@ def run(root, index, workers=8, timeout=10.0, budget=50.0):
         if text is None:
             skipped.append("%s: could not be decoded (BOM/coding comment/UTF-8), not read" % rel)
             continue
+        checked_files.append(rel)
         ents, opts = parse_requirements(text)
         options_by_file[rel] = opts
         for e in ents:
@@ -499,7 +538,7 @@ def run(root, index, workers=8, timeout=10.0, budget=50.0):
     exit_code = 1 if high else (3 if (nothing or unchecked) else 0)
     return {"root": clean(os.path.abspath(root)), "index": index, "seconds": round(time.monotonic() - start, 1), "stats": stats,
             "skipped": [clean(s) for s in skipped], "not_read": [clean(u) for u in unread], "foreign_index": foreign,
-            "folders_not_searched": [clean(p) for p in pruned], "nothing_to_check": nothing, "exit": exit_code, "findings": findings}
+            "folders_not_searched": [clean(p) for p in pruned], "nothing_to_check": nothing, "files_checked": [clean(f) for f in checked_files], "exit": exit_code, "findings": findings}
 
 
 def render(rep):
@@ -513,9 +552,11 @@ def render(rep):
     elif rep["exit"] == 3:
         out.append("**Result: no HIGH finding, but part of the dependency surface was NOT checked (listed below). This is not a clean result.**")
     else:
-        out.append("**Result: everything found was checked and nothing is HIGH.**")
+        out.append("**Result: every file found was checked (listed below) and nothing is HIGH.**")
     out += ["",
-            "Network: only package names and versions of exact pins were sent, to `%s` (private names in a private repo would be sent too)." % clean(rep["index"]),
+            ("Network: only package names and versions of exact pins were sent, to `%s` (private names in a private repo would be sent too)." % clean(rep["index"])
+             if s["queried"] else "Network: nothing was sent."),
+            "Checked files (%d): %s" % (len(rep["files_checked"]), ", ".join("`%s`" % f for f in rep["files_checked"][:40]) or "none"),
             "Requirement files read %d (includes followed %d) · entries %d · exact pins %d (hash-locked %d)" % (
                 s["files"], s["includes_followed"], s["requirements"], s["pinned"], s["hash_locked"]),
             "Pins: **verified (all locked hashes matched PyPI) %d** · hash MISMATCH %d · version missing %d · exists, unhashed %d · NOT CHECKED %d  (asked PyPI about %d pairs in %ss)" % (
@@ -542,7 +583,7 @@ def render(rep):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 epilog="Exit codes: 0 everything checked, no HIGH; 1 at least one HIGH finding; "
+                                 epilog="Exit codes: 0 every file found was checked and no HIGH; 1 at least one HIGH finding; "
                                         "3 no HIGH but something NOT checked or nothing to check (not a clean result); "
                                         "2 usage or internal error.")
     ap.add_argument("target", help="directory containing requirements files")
