@@ -5,6 +5,7 @@ import {
   LuEllipsisVertical,
   LuEye,
   LuLightbulb,
+  LuPencilLine,
   LuTrash2,
   LuZap,
 } from 'react-icons/lu';
@@ -22,6 +23,46 @@ import { useNotesHost } from './host';
 import { notesForRepo, useNotesStore, type Note } from './notes-store';
 import { NoteRow, NEXT_STATUS, STATUS_CLASSES } from './note-row';
 import { spliceVisibleOrder } from './notes-reorder';
+
+/**
+ * How the content pane shows the open note: `code` is the Monaco editor,
+ * `view` the rendered markdown preview, `blocks` the Notion-like block editor.
+ */
+export type NoteDisplayMode = 'code' | 'view' | 'blocks';
+
+const DISPLAY_MODES: readonly { mode: NoteDisplayMode; icon: typeof LuCode; label: string }[] = [
+  { mode: 'code', icon: LuCode, label: 'Code editor' },
+  { mode: 'view', icon: LuEye, label: 'Preview' },
+  { mode: 'blocks', icon: LuPencilLine, label: 'Block editor' },
+];
+
+/** A bordered cluster of toolbar buttons, so related toggles read as one control. */
+function ToolbarGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex items-center gap-0.5 rounded-md border border-border/70 bg-muted/30 p-0.5"
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Placeholder for the block editor pane. Unit B swaps this for
+ * `<NoteBlockEditor value={markdown} onChange={...} />` in one line.
+ */
+function BlocksSlot(_props: { markdown: string; onChange: (markdown: string) => void }) {
+  return (
+    <div
+      data-testid="notes-blocks-slot"
+      className="flex h-full items-center justify-center text-xs text-muted-foreground"
+    >
+      Block editor coming soon
+    </div>
+  );
+}
 
 /** Composer line-height arithmetic, matching notes-modal.tsx. */
 const COMPOSER_LINE_HEIGHT = 20;
@@ -81,7 +122,7 @@ export function NotesView() {
   // ── content pane local state ───────────────────────────────────────────────
   const selectedNoteId = useNotesStore((s) => s.selectedNoteId);
   const setSelectedNoteId = useNotesStore((s) => s.selectNote);
-  const [showPreview, setShowPreview] = useState(false);
+  const [displayMode, setDisplayMode] = useState<NoteDisplayMode>('code');
 
   /**
    * Clear the selection when its note is gone (deleted) or belongs to another
@@ -113,7 +154,7 @@ export function NotesView() {
         const note = useNotesStore.getState().addNote(selectedRepoId, trimmed);
         setComposerText('');
         setSelectedNoteId(note.id);
-        setShowPreview(false);
+        setDisplayMode('code');
       }
     }
   };
@@ -356,33 +397,43 @@ export function NotesView() {
               {/* Spacer */}
               <div className="flex-1" />
 
-              {/* Preview toggle */}
-              <IconButton
-                icon={showPreview ? LuCode : LuEye}
-                label={showPreview ? 'Show editor' : 'Show preview'}
-                size="sm"
-                onClick={() => setShowPreview((p) => !p)}
-              />
+              {/* Display mode — mutually exclusive */}
+              <ToolbarGroup label="Display mode">
+                {DISPLAY_MODES.map(({ mode, icon, label }) => (
+                  <IconButton
+                    key={mode}
+                    icon={icon}
+                    label={label}
+                    size="sm"
+                    aria-pressed={displayMode === mode}
+                    className={displayMode === mode ? 'bg-accent text-foreground' : undefined}
+                    onClick={() => setDisplayMode(mode)}
+                  />
+                ))}
+              </ToolbarGroup>
 
-              {/* Ideate */}
-              <IconButton
-                icon={LuLightbulb}
-                label="Draft plan"
-                size="sm"
-                disabled={!activeRepo || !handoff}
-                disabledReason={!activeRepo ? 'No repository open' : !handoff ? 'No agents in this app' : undefined}
-                onClick={handleBrainstorm}
-              />
+              {/* AI actions */}
+              <ToolbarGroup label="AI actions">
+                {/* Ideate */}
+                <IconButton
+                  icon={LuLightbulb}
+                  label="Draft plan"
+                  size="sm"
+                  disabled={!activeRepo || !handoff}
+                  disabledReason={!activeRepo ? 'No repository open' : !handoff ? 'No agents in this app' : undefined}
+                  onClick={handleBrainstorm}
+                />
 
-              {/* Execute adhoc */}
-              <IconButton
-                icon={LuZap}
-                label="Adhoc task"
-                size="sm"
-                disabled={!activeRepo || !handoff}
-                disabledReason={!activeRepo ? 'No repository open' : !handoff ? 'No agents in this app' : undefined}
-                onClick={handleExecAdhoc}
-              />
+                {/* Execute adhoc */}
+                <IconButton
+                  icon={LuZap}
+                  label="Adhoc task"
+                  size="sm"
+                  disabled={!activeRepo || !handoff}
+                  disabledReason={!activeRepo ? 'No repository open' : !handoff ? 'No agents in this app' : undefined}
+                  onClick={handleExecAdhoc}
+                />
+              </ToolbarGroup>
 
               {/* Delete */}
               <IconButton
@@ -405,8 +456,10 @@ export function NotesView() {
               which is how the pane rendered as an ~8px sliver.
             */}
             <div data-testid="notes-content-pane" className="flex min-h-0 flex-1 flex-col">
-              {showPreview ? (
+              {displayMode === 'view' ? (
                 <Preview content={selectedNote.body} />
+              ) : displayMode === 'blocks' ? (
+                <BlocksSlot markdown={selectedNote.body} onChange={handleEditorChange} />
               ) : (
                 /*
                   `key={selectedNote.id}` force-remounts CodeEditor each time
