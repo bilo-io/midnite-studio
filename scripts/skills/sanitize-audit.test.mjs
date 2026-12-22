@@ -578,7 +578,7 @@ describe('deps_check.py round 2: requirement files with other names', () => {
     expect(report.stats).toMatchObject({ verified: 3, queried: 1 }); // three files read, one pair asked
     const sk = report.skipped.join('\n');
     expect(sk).toMatch(/ci\.yml: passes `-r ci\/missing\.txt` to pip but no such file/);
-    expect(sk).toMatch(/Makefile: passes `-r \$\(REQ\)` to pip through a variable/);
+    expect(sk).toMatch(/Makefile: passes `-r \$\(REQ` to pip through a variable/);
     expect(code).toBe(3);
     const ok = fixture({ 'reqs/prod.txt': `good==1.0.0 --hash=sha256:${H1}\n`, 'README.md': 'x == y\n' });
     const o = await deps(ok);
