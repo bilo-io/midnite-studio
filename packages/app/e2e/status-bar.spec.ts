@@ -6,6 +6,30 @@ import { installMockBridge } from '../test-support/mock-bridge';
 import { animationsSettled, resizeViewport } from './conditions';
 
 /**
+ * Every right-side item is opt-in since the footer's right zone became preferences (#1974), and the
+ * narrowing test needs the zone full so it has something to collapse. The mock bridge has no
+ * `suitePrefs`, so the status-bar prefs store reads its localStorage fallback, seeded here.
+ */
+async function showAllRightItems(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'midnite.status-bar-prefs',
+      JSON.stringify({
+        state: {
+          rightItems: {
+            finance: true,
+            'test-verdict': true,
+            'checks-verdict': true,
+            liveness: true,
+          },
+        },
+        version: 1,
+      }),
+    );
+  });
+}
+
+/**
  * Narrows the window from `from` down toward `to` in `step`-px strides,
  * stopping the instant `bar`'s own `data-density` first reports `target` —
  * used instead of a written-down pixel width because density is decided from
@@ -181,75 +205,75 @@ test("the bar's left edge does not move with the repositories panel", async ({ p
  * either lands regardless of what this fixture measures, so the bar's own
  * collapse is always what narrows it, never the shell's mobile chrome.
  */
-test(
-  'narrowing drives compact then collapsed, and a collapsed segment still acts',
-  async ({ page }) => {
-    await page.setViewportSize({ width: 1600, height: 800 });
-    await installMockBridge(page, {
-      ...fixtures,
-      remotes: [GITHUB_REMOTE],
-      diagnostics: {
-        candidates: [{ id: 'eslint', label: 'ESLint' }],
-        trust: { state: 'trusted', command: null, trustedAt: Date.now() },
-        result: { total: 3 },
-      },
-      metricsSamples: [{ at: Date.now(), cpu: 42, memory: 55, gpu: 30, disk: 72 }],
-      forge: { pulls: [FAILING_PR] },
-    });
-    await page.goto('/');
+test('narrowing drives compact then collapsed, and a collapsed segment still acts', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await showAllRightItems(page);
+  await installMockBridge(page, {
+    ...fixtures,
+    remotes: [GITHUB_REMOTE],
+    diagnostics: {
+      candidates: [{ id: 'eslint', label: 'ESLint' }],
+      trust: { state: 'trusted', command: null, trustedAt: Date.now() },
+      result: { total: 3 },
+    },
+    metricsSamples: [{ at: Date.now(), cpu: 42, memory: 55, gpu: 30, disk: 72 }],
+    forge: { pulls: [FAILING_PR] },
+  });
+  await page.goto('/');
 
-    // The rail's own zone, not the whole bar (Phase 87: density is measured
-    // per zone — see `use-overflow.ts`'s `useZoneDensities`). Left is
-    // measured against the bar's whole width, so it is the LAST of the two
-    // to give way, not the first: right (finance, monitor, verdicts, alerts)
-    // is measured against whatever is left once left's own claim is
-    // subtracted, so it degrades earlier. It can also *recover* right where
-    // left steps down a level — left giving up its claim hands right a
-    // sudden windfall — so reaching `collapsed` on the left is not proof
-    // right is still collapsed too; the second narrowing pass below checks
-    // right explicitly rather than assuming it.
-    const bar = page.getByTestId('status-bar-left');
-    const right = page.getByTestId('status-bar-right');
-    await expect(bar).toHaveAttribute('data-density', 'full');
-    await expect(page.getByTestId('status-segment-checks-verdict')).toBeVisible();
+  // The rail's own zone, not the whole bar (Phase 87: density is measured
+  // per zone — see `use-overflow.ts`'s `useZoneDensities`). Left is
+  // measured against the bar's whole width, so it is the LAST of the two
+  // to give way, not the first: right (finance, monitor, verdicts, alerts)
+  // is measured against whatever is left once left's own claim is
+  // subtracted, so it degrades earlier. It can also *recover* right where
+  // left steps down a level — left giving up its claim hands right a
+  // sudden windfall — so reaching `collapsed` on the left is not proof
+  // right is still collapsed too; the second narrowing pass below checks
+  // right explicitly rather than assuming it.
+  const bar = page.getByTestId('status-bar-left');
+  const right = page.getByTestId('status-bar-right');
+  await expect(bar).toHaveAttribute('data-density', 'full');
+  await expect(page.getByTestId('status-segment-checks-verdict')).toBeVisible();
 
-    // `@linux-red` used to live on this test: it jumped straight to three
-    // hard-coded viewport widths (1400/1080/900), tuned against macOS's own
-    // font metrics. See `narrowUntilDensity`'s own docblock for why walking
-    // down instead is what makes this hold on any runner's fonts.
-    const compactWidth = await narrowUntilDensity(page, bar, 'compact', { from: 1600 });
-    // Icon-only: the toggles' trailing labels are hidden, not removed.
-    await expect(page.getByRole('button', { name: 'Toggle Repositories' })).toBeVisible();
+  // `@linux-red` used to live on this test: it jumped straight to three
+  // hard-coded viewport widths (1400/1080/900), tuned against macOS's own
+  // font metrics. See `narrowUntilDensity`'s own docblock for why walking
+  // down instead is what makes this hold on any runner's fonts.
+  const compactWidth = await narrowUntilDensity(page, bar, 'compact', { from: 1600 });
+  // Icon-only: the toggles' trailing labels are hidden, not removed.
+  await expect(page.getByRole('button', { name: 'Toggle Repositories' })).toBeVisible();
 
-    const leftCollapsedWidth = await narrowUntilDensity(page, bar, 'collapsed', {
-      from: compactWidth - 20,
-    });
-    // Left recovering right's room (see above) means right can still be
-    // showing its segments here — keep narrowing until it, too, collapses.
-    await narrowUntilDensity(page, right, 'collapsed', { from: leftCollapsedWidth });
-    await expect(page.getByTestId('status-segment-checks-verdict')).toHaveCount(0);
+  const leftCollapsedWidth = await narrowUntilDensity(page, bar, 'collapsed', {
+    from: compactWidth - 20,
+  });
+  // Left recovering right's room (see above) means right can still be
+  // showing its segments here — keep narrowing until it, too, collapses.
+  await narrowUntilDensity(page, right, 'collapsed', { from: leftCollapsedWidth });
+  await expect(page.getByTestId('status-segment-checks-verdict')).toHaveCount(0);
 
-    const trigger = page.getByTestId('status-overflow');
-    await expect(trigger).toBeVisible();
-    // `collapseFor` moves every STATUS_SEGMENTS entry into the popover at `collapsed` density
-    await expect(trigger).toHaveAccessibleName(/\d+ more/);
-    // A window this narrow is well past `@bilo-io/shell`'s `md:` (768px)
-    // breakpoint, whose mobile bottom-nav overlay then sits on top of the
-    // footer — unrelated to what this test checks, so the trigger is
-    // dispatched to directly rather than clicked at a screen coordinate the
-    // overlay would intercept (`shortcut-rail.spec.ts` hits the same thing).
-    await trigger.dispatchEvent('click');
+  const trigger = page.getByTestId('status-overflow');
+  await expect(trigger).toBeVisible();
+  // `collapseFor` moves every STATUS_SEGMENTS entry into the popover at `collapsed` density
+  await expect(trigger).toHaveAccessibleName(/\d+ more/);
+  // A window this narrow is well past `@bilo-io/shell`'s `md:` (768px)
+  // breakpoint, whose mobile bottom-nav overlay then sits on top of the
+  // footer — unrelated to what this test checks, so the trigger is
+  // dispatched to directly rather than clicked at a screen coordinate the
+  // overlay would intercept (`shortcut-rail.spec.ts` hits the same thing).
+  await trigger.dispatchEvent('click');
 
-    const panel = page.getByTestId('status-overflow-panel');
-    await expect(panel).toBeVisible();
-    for (const name of ['Toggle Repositories', 'Toggle Terminal', 'Toggle Browser']) {
-      await expect(panel.getByRole('button', { name })).toBeVisible();
-    }
-    await expect(panel.getByTestId('status-segment-checks-verdict')).toBeVisible();
+  const panel = page.getByTestId('status-overflow-panel');
+  await expect(panel).toBeVisible();
+  for (const name of ['Toggle Repositories', 'Toggle Terminal', 'Toggle Browser']) {
+    await expect(panel.getByRole('button', { name })).toBeVisible();
+  }
+  await expect(panel.getByTestId('status-segment-checks-verdict')).toBeVisible();
 
-    // Click-through: a segment collapsed into the popover keeps its own click
-    // behaviour rather than becoming an inert label.
-    await panel.getByRole('button', { name: 'Toggle Terminal' }).click();
-    await expect(page.locator('[data-terminal-frame]')).toBeVisible();
-  },
-);
+  // Click-through: a segment collapsed into the popover keeps its own click
+  // behaviour rather than becoming an inert label.
+  await panel.getByRole('button', { name: 'Toggle Terminal' }).click();
+  await expect(page.locator('[data-terminal-frame]')).toBeVisible();
+});
