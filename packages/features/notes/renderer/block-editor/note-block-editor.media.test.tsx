@@ -55,6 +55,13 @@ describe('NoteBlockEditor media (unit C)', () => {
     expect(video.hasAttribute('controls')).toBe(true);
   });
 
+  it('never requests a relative, file: or remote-video src', () => {
+    const { container } = setup('![a](../../etc/x.png)\n\n![b](file:///etc/y.png)\n\n![c](https://x.test/c.mp4)\n');
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('video')).toBeNull();
+    expect(screen.getAllByText(/not shown/)).toHaveLength(3);
+  });
+
   it('uploads a pasted image and replaces the empty paragraph with it', async () => {
     const media = port();
     const { textareas, last, types } = setup('', media);

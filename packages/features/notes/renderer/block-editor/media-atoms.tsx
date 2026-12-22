@@ -43,6 +43,29 @@ export function checkMediaLink(kind: 'image' | 'video', raw: string): { ok: true
   return { ok: true, src };
 }
 
+/**
+ * Whether the editor may load `src`: a note asset of this kind, or (images only) an
+ * `https:` URL. A note body can hold any src — typed in the code view, or synced —
+ * and a relative or `file:` one would resolve against the app's own origin, so
+ * anything else is shown as text, never requested.
+ */
+export function canShowSrc(kind: 'image' | 'video', src: string): boolean {
+  const asset = parseNoteAssetUrl(src);
+  if (asset) return asset.media === kind;
+  return kind === 'image' && /^https:\/\//i.test(src);
+}
+
+function NotShown({ kind, src }: { kind: 'image' | 'video'; src: string }) {
+  return (
+    <div className="flex max-w-full items-center gap-2 rounded border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+      <LuImageOff className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="truncate">
+        {kind === 'image' ? 'Image' : 'Video'} not shown: <code>{src}</code>
+      </span>
+    </div>
+  );
+}
+
 /** Keys typed into an atom's own inputs stay there — the atom's Backspace/Enter handling is for the block. */
 const keepKeys = (e: KeyboardEvent<HTMLElement>) => e.stopPropagation();
 
@@ -70,7 +93,9 @@ function ImageAtom({ block, onProps }: AtomBlockProps) {
   if (!src) return <MediaPlaceholder kind="image" onProps={onProps} />;
   return (
     <Frame>
-      {failed === src ? (
+      {!canShowSrc('image', src) ? (
+        <NotShown kind="image" src={src} />
+      ) : failed === src ? (
         <div className="flex items-center gap-2 rounded border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
           <LuImageOff className="h-4 w-4" aria-hidden />
           <span>{alt || 'Image'} could not be loaded</span>
@@ -98,7 +123,11 @@ function VideoAtom({ block, onProps }: AtomBlockProps) {
   if (!src) return <MediaPlaceholder kind="video" onProps={onProps} />;
   return (
     <Frame>
-      <video src={src} controls preload="metadata" aria-label={alt || 'Video'} className="max-h-[480px] max-w-full rounded" />
+      {canShowSrc('video', src) ? (
+        <video src={src} controls preload="metadata" aria-label={alt || 'Video'} className="max-h-[480px] max-w-full rounded" />
+      ) : (
+        <NotShown kind="video" src={src} />
+      )}
       <Caption value={alt} onChange={(v) => onProps({ alt: v })} label="Video caption" />
     </Frame>
   );

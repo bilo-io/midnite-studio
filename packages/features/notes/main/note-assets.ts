@@ -83,7 +83,7 @@ export function createNoteAssetStore(directory: string): NoteAssetStore {
           () => false,
         );
         if (!exists) {
-          const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
+          const tmp = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
           try {
             await writeFile(tmp, bytes, { flag: 'wx' });
             await rename(tmp, target);
