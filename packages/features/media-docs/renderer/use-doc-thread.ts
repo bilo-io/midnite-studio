@@ -61,6 +61,7 @@ export function useDocThread(doc: DocRef | null) {
       selection?: string | undefined;
       agentId?: string | undefined;
       model?: LoopModel | undefined;
+      ollamaModel?: string | undefined;
     }) => {
       if (!doc) return;
       const scoped = input.selection !== undefined && input.selection.trim().length > 0;
@@ -81,6 +82,7 @@ export function useDocThread(doc: DocRef | null) {
           ...(scoped ? { selection: input.selection } : {}),
           ...(input.agentId ? { agentId: input.agentId } : {}),
           ...(input.model ? { model: input.model } : {}),
+          ...(input.ollamaModel ? { ollamaModel: input.ollamaModel } : {}),
         })) ?? noBridge<{ replacement: string }>();
       const reply: DocThreadMessage = result.ok
         ? {

@@ -7,6 +7,7 @@ import {
   type KnownSkill,
   type LoopDefinition,
 } from '@midnite/studio-shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -74,7 +75,15 @@ function renderComposer(overrides: Partial<Parameters<typeof LoopComposer>[0]> =
     onStart: vi.fn(),
     ...overrides,
   };
-  return { props, ...render(<LoopComposer {...props} />) };
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return {
+    props,
+    ...render(<LoopComposer {...props} />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    }),
+  };
 }
 
 describe('LoopComposer — idle', () => {
@@ -189,7 +198,9 @@ describe('LoopComposer — idle', () => {
   it('reports a provider by roster id, and offers every roster agent', () => {
     const { props } = renderComposer();
     fireEvent.mouseDown(combobox('Provider'));
-    expect(screen.getAllByRole('option')).toHaveLength(BUILTIN_AGENTS.length);
+    // Every built-in roster agent plus the Local "Ollama" entry.
+    expect(screen.getAllByRole('option')).toHaveLength(BUILTIN_AGENTS.length + 1);
+    expect(screen.getByRole('option', { name: 'Ollama' })).toBeTruthy();
 
     pickInSelect('Provider', 'Codex');
     expect(props.onAgent).toHaveBeenCalledWith('codex');

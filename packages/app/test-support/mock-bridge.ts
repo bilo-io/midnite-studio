@@ -131,6 +131,8 @@ export type MockFixtures = {
     contextLength?: number;
     numCtx?: number;
   }[];
+  /** Optional override for `ollama.status()` (defaults to reachable). */
+  ollamaStatus?: { reachable: boolean; version: string | null; host: string };
   /**
    * Overrides `update.releaseNotes`'s canned body (Phase 29 Theme F). Absent
    * falls back to the existing canned copy every spec before this fixture
@@ -3696,7 +3698,8 @@ export function buildMockBridge(data: MockFixtures) {
           })),
         },
       }),
-      status: async () => ({ reachable: true, version: '0.1.0', host: 'http://127.0.0.1:11434' }),
+      status: async () =>
+        data.ollamaStatus ?? { reachable: true, version: '0.1.0', host: 'http://127.0.0.1:11434' },
       // Theme G's fit-for-agents check on the Settings ▸ Agent picker
       // (`agent-page.tsx`'s `OllamaBackendRow`) is the only caller in specs
       // today — defaults to a fit model per the fixture's own doc comment.
