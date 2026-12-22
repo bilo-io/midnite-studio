@@ -37,7 +37,7 @@ test('the Notes content pane, editing in Monaco', async ({ page }) => {
 test('the Notes content pane, markdown preview', async ({ page }) => {
   await openNoteInEditor(page);
 
-  await page.getByRole('button', { name: 'Show preview' }).click();
+  await page.getByRole('button', { name: 'Preview' }).click();
   await expect(
     page.getByTestId('notes-content-pane').getByRole('heading', { name: 'Ship the write queue fix' }),
   ).toBeVisible();
