@@ -29,7 +29,9 @@ async function open(page: Page): Promise<void> {
 async function openSidebar(page: Page): Promise<void> {
   await installMockBridge(page, fixtures);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: `Git actions for ${REPO}` })).toBeVisible();
+  // Same ceiling as `open()`: the repos panel is only one region of a cold boot, and on a loaded
+  // runner it paints well past the default 5s.
+  await expect(page.getByRole('button', { name: `Git actions for ${REPO}` })).toBeVisible({ timeout: 30_000 });
 }
 
 /**
