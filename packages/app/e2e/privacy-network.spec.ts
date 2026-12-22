@@ -10,6 +10,21 @@ import { installMockBridge } from '../test-support/mock-bridge';
  *
  * Browser capability: real `page.on('request')` over a full page load.
  */
+/**
+ * The finance ticker is opt-in since the footer's right-side items became preferences (#1974), and
+ * these specs need it mounted: it is both their readiness signal and the poller whose requests the
+ * first spec proves never leave. The mock bridge has no `suitePrefs`, so the status-bar prefs store
+ * reads its localStorage fallback, seeded here.
+ */
+const showFinanceSegment = async (page: Page) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'midnite.status-bar-prefs',
+      JSON.stringify({ state: { rightItems: { finance: true } }, version: 1 }),
+    );
+  });
+};
+
 test.describe('privacy network defaults', () => {
   test('makes zero external requests before location consent', async ({ page }) => {
     const external: string[] = [];
@@ -21,6 +36,7 @@ test.describe('privacy network defaults', () => {
       external.push(url);
     });
 
+    await showFinanceSegment(page);
     await installMockBridge(page, { ...fixtures });
     await page.goto('/');
 
@@ -61,6 +77,7 @@ test.describe('privacy network defaults', () => {
     test.setTimeout(60_000);
     const external = watchExternal(page);
     await seedMaster(page, true);
+    await showFinanceSegment(page);
     await installMockBridge(page, { ...fixtures });
     await page.goto('/');
     await expect(page.getByTestId('finance-segment')).toBeVisible({ timeout: 15_000 });

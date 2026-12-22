@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { LuSparkles } from 'react-icons/lu';
 
+import { TextArea } from '@midnite/studio-frame';
 import { Modal, useDialogs, useTasksUi, WandField } from './ui';
 import { useActiveForgeCapability, useCreateProject, useDeleteProject, useEditProject } from './queries';
-import { PlanWithAiBar } from './plan/plan-with-ai-bar';
+import { PlanBlueprintSheet } from './plan/plan-blueprint-sheet';
 import { useTasksHost } from './host';
 
 /** Create, or edit an existing board. `itemCount` (edit only) is the
@@ -48,6 +50,8 @@ export function ProjectDialog({
 
   const [title, setTitle] = useState('');
   const [closed, setClosed] = useState(false);
+  const [planPrompt, setPlanPrompt] = useState('');
+  const [planSheetPrompt, setPlanSheetPrompt] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -56,11 +60,21 @@ export function ProjectDialog({
     del.reset();
     setTitle(isEdit ? mode.title : '');
     setClosed(isEdit ? mode.closed : false);
+    setPlanPrompt('');
+    setPlanSheetPrompt(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only keys on `open`
   }, [open]);
 
   const trimmedTitle = title.trim();
   const canSubmit = trimmedTitle.length > 0 && !create.isPending && !edit.isPending;
+  const canPlan = !isEdit && Boolean(capability?.ops.createIssue && planAvailable);
+  const trimmedPlanPrompt = planPrompt.trim();
+  const showPlanButton = canPlan && trimmedPlanPrompt.length > 0;
+
+  const openPlanSheet = () => {
+    if (!showPlanButton) return;
+    setPlanSheetPrompt(trimmedPlanPrompt);
+  };
 
   const submit = () => {
     if (!canSubmit) return;
@@ -150,17 +164,20 @@ export function ProjectDialog({
             />
             <span>Closed</span>
           </label>
-        ) : capability?.ops.createIssue && planAvailable ? (
+        ) : canPlan ? (
           <div className="flex flex-col gap-1 text-xs">
             <span className="text-muted-foreground">
               Or let AI draft the board and its tasks — opens on top of this dialog, which you can
               then cancel.
             </span>
-            <PlanWithAiBar
-              repoId={repoId}
-              repoName={repoName}
-              worktreePath={worktreePath}
-              origin={{ kind: 'project', capability, defaultProjectId: null }}
+            <TextArea
+              value={planPrompt}
+              onChange={setPlanPrompt}
+              label="Plan with AI prompt"
+              placeholder="Describe what to build…"
+              rows={3}
+              gradient
+              className="w-full"
             />
           </div>
         ) : null}
@@ -182,6 +199,16 @@ export function ProjectDialog({
               Delete
             </button>
           ) : null}
+          {showPlanButton ? (
+            <button
+              type="button"
+              onClick={openPlanSheet}
+              className="plan-ai-rainbow-btn inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium"
+            >
+              <LuSparkles className="h-3.5 w-3.5" />
+              Plan with AI
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onClose}
@@ -199,6 +226,19 @@ export function ProjectDialog({
           </button>
         </div>
       </div>
+
+      {planSheetPrompt !== null && canPlan && capability ? (
+        <PlanBlueprintSheet
+          open
+          onClose={() => setPlanSheetPrompt(null)}
+          repoId={repoId}
+          repoName={repoName}
+          worktreePath={worktreePath}
+          agentId={agentId}
+          initialPrompt={planSheetPrompt}
+          origin={{ kind: 'project', capability, defaultProjectId: null }}
+        />
+      ) : null}
     </Modal>
   );
 }

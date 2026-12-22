@@ -649,6 +649,19 @@ export {
   type SuiteSettingsPageId,
 } from './settings/settings-pages';
 export { SettingsView, type SettingsViewProps } from './settings/settings-view';
+// Settings sidebar search: the pure matcher and the registry-built index.
+export {
+  fold as foldSettingsSearchText,
+  highlightSegments,
+  matchEntry as matchSettingsSearchEntry,
+  searchSettings,
+  tokenize as tokenizeSettingsSearch,
+  type HighlightSegment,
+  type SettingsSearchEntry,
+  type SettingsSearchHit,
+  type SettingsSearchPageResult,
+} from './settings/settings-search';
+export { buildSettingsSearchIndex, SETTINGS_PAGE_KEYWORDS } from './settings/settings-search-index';
 export { SuiteAppearancePage } from './settings/suite-appearance-page';
 export {
   SUITE_STATUS_BAR_RIGHT_ITEMS,

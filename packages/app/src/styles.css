@@ -3998,7 +3998,26 @@ html[data-motion='reduced'] .task-glow.agent-run-glow.is-running::after {
     linear-gradient(hsl(var(--background)), hsl(var(--background))),
     conic-gradient(from var(--activity-angle), var(--activity-shell-ramp, var(--activity-shell)));
   animation: activity-glow-spin var(--activity-shell-speed, 4s) linear infinite paused;
-  box-shadow: 0 0 4px rgba(156, 163, 175, 0.35);
+  box-shadow: 0 0 4px rgba(107, 114, 128, 0.2);
+}
+
+/* Terminal-list round icon for plain shells: match `.terminal-agent-glow`'s
+ * `2px` border thickness with a darker, more translucent metallic rotation so
+ * it reads as brushed gunmetal alongside the coloured agent arcs. */
+.terminal-shell-glow[data-activity-status='shell'] {
+  border: 2px solid transparent !important;
+  background-image:
+    linear-gradient(hsl(var(--background)), hsl(var(--background))),
+    conic-gradient(
+      from var(--activity-angle),
+      rgba(212, 212, 216, 0.55) 0deg,
+      rgba(63, 63, 70, 0.35) 75deg,
+      rgba(24, 24, 27, 0.15) 145deg,
+      rgba(113, 113, 122, 0.48) 215deg,
+      rgba(39, 39, 42, 0.22) 290deg,
+      rgba(212, 212, 216, 0.55) 360deg
+    );
+  box-shadow: 0 0 3px rgba(113, 113, 122, 0.18);
 }
 
 /* `thinking` — the same ramp `agent` wears, held at a fixed angle (no spin)
@@ -6393,6 +6412,49 @@ html[data-motion='reduced'] .thinking-dots::after {
 .rainbow-btn:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Tasks — New board dialog "Plan with AI" footer button.
+ *
+ * A rainbow gradient border at rest using the shared `--rainbow-ramp` and the
+ * same two-layer background trick as `.rainbow-btn`. On hover (or keyboard
+ * focus) it stays dark inside with readable text while a multi-stop rainbow
+ * box-shadow blooms outward around the border.
+ * ------------------------------------------------------------------------- */
+.plan-ai-rainbow-btn {
+  border: 1.5px solid transparent;
+  color: hsl(var(--foreground));
+  background:
+    linear-gradient(hsl(var(--popover, var(--card))), hsl(var(--popover, var(--card)))) padding-box,
+    linear-gradient(90deg, var(--rainbow-ramp)) border-box;
+  transition: box-shadow 200ms ease;
+}
+
+.plan-ai-rainbow-btn:hover,
+.plan-ai-rainbow-btn:focus-visible {
+  box-shadow:
+    -6px 0 14px -4px rgb(244 63 94 / 0.5),
+    -2px -3px 14px -4px rgb(245 158 11 / 0.45),
+    2px 3px 14px -4px rgb(16 185 129 / 0.42),
+    4px -2px 16px -4px rgb(46 124 250 / 0.5),
+    6px 0 18px -4px rgb(139 92 246 / 0.5),
+    0 2px 20px -4px rgb(231 64 209 / 0.45);
+}
+
+.plan-ai-rainbow-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) .plan-ai-rainbow-btn {
+    transition: none;
+  }
+}
+
+html[data-motion='reduced'] .plan-ai-rainbow-btn {
+  transition: none;
 }
 
 /* ---------------------------------------------------------------------------

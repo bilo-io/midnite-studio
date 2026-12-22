@@ -400,9 +400,9 @@ export const BUILTIN_AGENTS: readonly AgentDefinition[] = [
     backends: ['ollama'],
     accent: '#6E40C9',
     icon: 'SiGithubcopilot',
-    install: 'npm i -g @github/copilot',
-    update: 'npm i -g @github/copilot',
-    uninstall: 'npm rm -g @github/copilot',
+    install: 'curl -fsSL https://gh.io/copilot-install | bash',
+    update: 'curl -fsSL https://gh.io/copilot-install | bash',
+    uninstall: 'rm -f ~/.local/bin/copilot',
     docsUrl: 'https://docs.github.com/en/copilot',
     apiKeyEnvVar: 'GITHUB_TOKEN',
     signatures: {
