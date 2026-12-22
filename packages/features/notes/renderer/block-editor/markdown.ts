@@ -279,8 +279,8 @@ function gapFor(prev: Block | null, b: Block, nested: boolean): number {
   return g === 0 && wouldMerge(prev, b) ? 1 : g;
 }
 
-/** The number each numbered item is written with, keyed by id. */
-function numberRuns(blocks: readonly Block[]): Map<string, number> {
+/** The number each numbered item is written (and shown) with, keyed by id. */
+export function numberRuns(blocks: readonly Block[]): Map<string, number> {
   const nums = new Map<string, number>();
   let run: Block[] = [];
   const flush = () => {
