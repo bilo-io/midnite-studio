@@ -31,6 +31,7 @@ export function createMindBridge(ipc: RendererIpc): MindBridge {
       reviewDue: (req) => call(CHANNELS.notesReviewDue, req),
       reviewGrade: (req) => call(CHANNELS.notesReviewGrade, req),
       capture: (req) => call(CHANNELS.notesCapture, req),
+      saveAsset: (req) => call(CHANNELS.notesSaveAsset, req),
     },
     knowledge: {
       getGraph: (req) => call(CHANNELS.knowledgeGetGraph, req),

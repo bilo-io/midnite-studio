@@ -553,6 +553,7 @@ const bridge: Pick<
     reviewDue: (req) => call(CHANNELS.notesReviewDue, req),
     reviewGrade: (req) => call(CHANNELS.notesReviewGrade, req),
     capture: (req) => call(CHANNELS.notesCapture, req),
+    saveAsset: (req) => call(CHANNELS.notesSaveAsset, req),
   },
   prompts: {
     list: (req) => call(CHANNELS.promptsList, req),

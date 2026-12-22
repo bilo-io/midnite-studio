@@ -39,6 +39,7 @@ export const notesManifest = defineFeatureManifest({
     CHANNELS.notesReviewDue,
     CHANNELS.notesReviewGrade,
     CHANNELS.notesCapture,
+    CHANNELS.notesSaveAsset,
   ],
   events: [],
   mcpTools: [],

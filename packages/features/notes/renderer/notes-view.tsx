@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { ClipboardEvent, DragEvent, KeyboardEvent } from 'react';
 import {
   LuCode,
   LuEllipsisVertical,
@@ -21,6 +21,7 @@ import {
 
 import { NoteBlockEditor } from './block-editor';
 import { useNotesHost } from './host';
+import { appendMediaLines, mediaFiles, mediaLine, noteMediaPort } from './note-media';
 import { notesForRepo, useNotesStore, type Note } from './notes-store';
 import { NoteRow, NEXT_STATUS, STATUS_CLASSES } from './note-row';
 import { spliceVisibleOrder } from './notes-reorder';
@@ -240,6 +241,51 @@ export function NotesView() {
     [selectedNote],
   );
 
+  /**
+   * Notes unit C: the upload port for the open note (block editor), and the code
+   * editor's file drop/paste, which saves each file and appends its markdown line
+   * (Monaco's caret is not ours to reach). Captured before Monaco sees the event.
+   */
+  const selectedId = selectedNote?.id;
+  const mediaPort = useMemo(() => (selectedId ? noteMediaPort(selectedId) : undefined), [selectedId]);
+  const [codeMediaError, setCodeMediaError] = useState<string | null>(null);
+  useEffect(() => setCodeMediaError(null), [selectedId]);
+  const addFilesToCode = useCallback(
+    async (files: File[]) => {
+      if (!selectedId || !mediaPort) return;
+      setCodeMediaError(null);
+      const lines: string[] = [];
+      for (const file of files) {
+        const r = await mediaPort.upload(file);
+        if (r.ok) lines.push(mediaLine(r.ref));
+        else setCodeMediaError(r.message);
+      }
+      const current = useNotesStore.getState().notes[selectedId];
+      if (current && lines.length > 0) useNotesStore.getState().setBody(selectedId, appendMediaLines(current.body, lines));
+    },
+    [mediaPort, selectedId],
+  );
+  const onCodeDrop = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      const files = mediaPort ? mediaFiles(e.dataTransfer.files) : [];
+      if (files.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void addFilesToCode(files);
+    },
+    [addFilesToCode, mediaPort],
+  );
+  const onCodePaste = useCallback(
+    (e: ClipboardEvent<HTMLElement>) => {
+      const files = mediaPort ? mediaFiles(e.clipboardData.files) : [];
+      if (files.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void addFilesToCode(files);
+    },
+    [addFilesToCode, mediaPort],
+  );
+
   // ── no-repo-open guard ─────────────────────────────────────────────────────
   if (!selectedRepoId) {
     return (
@@ -457,7 +503,12 @@ export function NotesView() {
                     </div>
                   }
                 >
-                  <NoteBlockEditor key={selectedNote.id} value={selectedNote.body} onChange={handleEditorChange} />
+                  <NoteBlockEditor
+                    key={selectedNote.id}
+                    value={selectedNote.body}
+                    onChange={handleEditorChange}
+                    media={mediaPort}
+                  />
                 </Suspense>
               ) : (
                 /*
@@ -478,13 +529,28 @@ export function NotesView() {
                     </div>
                   }
                 >
-                  <Editor
-                    key={selectedNote.id}
-                    fileName={`${selectedNote.id}.md`}
-                    value={selectedNote.body}
-                    onChange={handleEditorChange}
-                    autoFocus
-                  />
+                  <div
+                    data-testid="notes-code-drop"
+                    className="flex min-h-0 flex-1 flex-col"
+                    onDragOverCapture={(e) => {
+                      if (mediaPort && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault();
+                    }}
+                    onDropCapture={onCodeDrop}
+                    onPasteCapture={onCodePaste}
+                  >
+                    {codeMediaError && (
+                      <p role="alert" className="px-3 py-1 text-xs text-destructive">
+                        {codeMediaError}
+                      </p>
+                    )}
+                    <Editor
+                      key={selectedNote.id}
+                      fileName={`${selectedNote.id}.md`}
+                      value={selectedNote.body}
+                      onChange={handleEditorChange}
+                      autoFocus
+                    />
+                  </div>
                 </Suspense>
               )}
             </div>

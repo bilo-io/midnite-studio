@@ -29,7 +29,11 @@ export type BlockType =
   | 'quote'
   | 'callout'
   | 'code'
-  | 'divider';
+  | 'divider'
+  /** Unit C: `![alt](src "title")` on its own line — `props.src`/`alt`/`title`. */
+  | 'image'
+  /** Unit C: the same syntax with a video extension (`.mp4`, `.webm`, `.mov`). */
+  | 'video';
 
 export interface BlockMeta {
   /** Blank lines before this block in its region; `undefined` → the default rule. */
@@ -82,7 +86,7 @@ export interface BlockDoc {
 }
 
 /** Blocks that hold no editable text (rendered by an atom renderer). */
-export const ATOM_TYPES: ReadonlySet<BlockType> = new Set<BlockType>(['divider']);
+export const ATOM_TYPES: ReadonlySet<BlockType> = new Set<BlockType>(['divider', 'image', 'video']);
 
 /** List kinds — the only blocks markdown lets carry children. */
 export const LIST_TYPES: ReadonlySet<BlockType> = new Set<BlockType>(['bullet', 'numbered', 'todo']);
