@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "advisory": "GHSA-42h4-gpjh-8xhf",
+    "package": "domutils",
+    "reason": "Accepted 2026-12-23: domutils reaches the repo only through apps/mobile, as react-native-svg 15.16 -> css-select 5 -> domutils 3.2.2, where it parses SVGs the app ships itself. No path hands it an untrusted document, and the impact is CPU use, not data or code. The fix is domutils 4.1.0, which is ESM-only, so css-select 5 cannot load it, and the latest react-native-svg still depends on css-select 5. Revisit when react-native-svg moves to css-select 7 (domutils ^4). high: domutils removeSubsets() excessive CPU on deeply nested or wide documents",
+    "expires": "2027-01-22"
+  },
+  {
+    "advisory": "GHSA-67qx-9g9r-35qr",
+    "package": "domutils",
+    "reason": "Accepted 2026-12-23: same path and same fix as GHSA-42h4-gpjh-8xhf (apps/mobile only, via react-native-svg 15.16 -> css-select 5 -> domutils 3.2.2). The flaw is in getFeed(), the RSS/Atom feed reader, which css-select never calls; the app parses only SVGs it ships. The fix is the ESM-only domutils 4.1.0, which css-select 5 cannot load. Revisit when react-native-svg moves to css-select 7 (domutils ^4). high: domutils getFeed() nested feed items multiply media objects",
+    "expires": "2027-01-22"
+  }
+]
