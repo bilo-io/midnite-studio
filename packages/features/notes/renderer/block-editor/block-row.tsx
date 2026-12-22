@@ -40,7 +40,7 @@ const TEXT_CLASS: Partial<Record<BlockType, string>> = {
   heading1: 'text-2xl font-semibold leading-tight',
   heading2: 'text-xl font-semibold leading-tight',
   heading3: 'text-lg font-semibold leading-snug',
-  quote: 'text-sm italic text-muted-foreground',
+  quote: 'text-sm leading-relaxed italic text-muted-foreground',
   code: 'font-mono text-xs leading-relaxed',
 };
 
@@ -92,9 +92,11 @@ function BlockRow({ block: b, num, api, slash, slashItems, drop, dragId }: ListP
       onBlur={() => {
         if (slash?.blockId === b.id) api.closeSlash();
       }}
-      className={`block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/50 ${
+      // One font-size utility per element: two conflicting ones resolve by
+      // stylesheet order, not class order (text-sm beat text-2xl here).
+      className={`block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-foreground outline-none placeholder:text-muted-foreground/50 ${
         b.type === 'paragraph' ? 'placeholder:opacity-0 focus:placeholder:opacity-100' : ''
-      } ${TEXT_CLASS[b.type] ?? ''} ${b.type === 'todo' && b.checked ? 'text-muted-foreground line-through' : ''}`}
+      } ${TEXT_CLASS[b.type] ?? 'text-sm leading-relaxed'} ${b.type === 'todo' && b.checked ? 'text-muted-foreground line-through' : ''}`}
     />
   );
 

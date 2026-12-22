@@ -105,6 +105,14 @@ describe('NoteBlockEditor', () => {
     expect(document.activeElement).toBe(textareas()[1]);
   });
 
+  it('leaves Enter to an IME that is mid-composition', () => {
+    const { textareas, onChange } = setup('- ab\n');
+    textareas()[0]!.setSelectionRange(1, 1);
+    fireEvent.keyDown(textareas()[0]!, { key: 'Enter', isComposing: true });
+    expect(textareas()).toHaveLength(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('leaves a list on Enter in an empty item', () => {
     const { textareas } = setup('- a\n');
     key(textareas()[0]!, 'Enter', { caret: 1 });

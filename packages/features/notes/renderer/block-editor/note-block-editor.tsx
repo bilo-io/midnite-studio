@@ -207,6 +207,8 @@ export function NoteBlockEditor({ value, onChange, autoFocus }: NoteBlockEditorP
 
   const onKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>, b: Block) => {
+      // An IME is mid-composition: Enter/arrows belong to it, not to the editor.
+      if (e.nativeEvent.isComposing) return;
       const el = e.currentTarget;
       const caret = el.selectionStart;
       const collapsed = caret === el.selectionEnd;
