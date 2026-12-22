@@ -4,7 +4,9 @@ import {
   LOOP_SPECTRUM_HUES,
   type KnownSkill,
 } from '@midnite/studio-shared';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogHost } from '../../components/dialog-host';
@@ -15,6 +17,16 @@ import { loopSpectrumProps, spectrumStops } from './loop-spectrum';
 import '../../../test-support/install-companion-host';
 
 afterEach(cleanup);
+
+/** The composer's agent pickers read Ollama models through react-query, so every render needs a client. */
+function render(ui: ReactElement) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return rtlRender(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
+}
 
 /**
  * A composer fed by the store, the way `loop-tab.tsx` feeds it — so an edit
@@ -62,7 +74,12 @@ const loop = () => useUiStore.getState().customLoops[0]!;
 const ownOptions = () => loop().modifiers.filter((m) => m.section !== undefined);
 
 beforeEach(() => {
-  useUiStore.setState({ customLoops: [], customLoopEditing: null, customLoopFresh: null, activeFabTab: 'guard' });
+  useUiStore.setState({
+    customLoops: [],
+    customLoopEditing: null,
+    customLoopFresh: null,
+    activeFabTab: 'guard',
+  });
 });
 
 describe('custom loop composer', () => {
@@ -101,7 +118,9 @@ describe('custom loop composer', () => {
     fireEvent.change(names[1]!, { target: { value: 'Reviews' } });
     fireEvent.click(screen.getByRole('button', { name: 'Move Reviews up' }));
     expect(loop().sections.map((s) => s.label)).toEqual(['Reviews', 'Tasks']);
-    expect(screen.getByRole('button', { name: 'Move Reviews up' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Move Reviews up' }).hasAttribute('disabled')).toBe(
+      true,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Remove Tasks' }));
     expect(loop().sections.map((s) => s.label)).toEqual(['Reviews']);
   });
@@ -112,11 +131,21 @@ describe('custom loop composer', () => {
     render(<Harness onToggle={onToggle} />);
     fireEvent.click(screen.getByRole('button', { name: 'Add option to Tasks' }));
     expect(ownOptions()).toHaveLength(1);
-    const option = screen.getByTestId('custom-loop-sections').querySelector('[data-custom-option]') as HTMLElement;
-    fireEvent.change(within(option).getByLabelText('Option label'), { target: { value: 'Review PRs' } });
-    fireEvent.change(within(option).getByLabelText('Tooltip'), { target: { value: 'Reviews open PRs' } });
-    fireEvent.change(within(option).getByLabelText('Prompt fragment'), { target: { value: 'Review open PRs.' } });
-    fireEvent.change(within(option).getByLabelText('Default skill'), { target: { value: '/midnite-pr-review' } });
+    const option = screen
+      .getByTestId('custom-loop-sections')
+      .querySelector('[data-custom-option]') as HTMLElement;
+    fireEvent.change(within(option).getByLabelText('Option label'), {
+      target: { value: 'Review PRs' },
+    });
+    fireEvent.change(within(option).getByLabelText('Tooltip'), {
+      target: { value: 'Reviews open PRs' },
+    });
+    fireEvent.change(within(option).getByLabelText('Prompt fragment'), {
+      target: { value: 'Review open PRs.' },
+    });
+    fireEvent.change(within(option).getByLabelText('Default skill'), {
+      target: { value: '/midnite-pr-review' },
+    });
     fireEvent.click(within(option).getByRole('switch'));
     expect(ownOptions()[0]).toMatchObject({
       label: 'Review PRs',
@@ -150,7 +179,9 @@ describe('custom loop composer', () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Medic colour' }));
     expect(loop().hue).toBe(LOOP_SPECTRUM_HUES['medic']);
-    expect(screen.getByRole('button', { name: 'Medic colour' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Medic colour' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     fireEvent.change(screen.getByLabelText('Custom hue'), { target: { value: '200' } });
     expect(loop().hue).toBe(200);
     const host = screen.getByTestId('host');
