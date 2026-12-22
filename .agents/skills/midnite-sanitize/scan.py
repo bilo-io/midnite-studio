@@ -13,12 +13,14 @@ registry, installer/updater/entitlement/persistence/local-server patterns.
 Principle: "I did not understand this" is never reported as "clean". Anything the scanner could not
 read, parse or fully scan is listed as "not checked" or "partly scanned".
 
-Exit codes: 0 no HIGH findings, 1 at least one HIGH finding, 2 bad input or the scanner itself
-failed on some file (the report is still printed; treat the audit as incomplete).
+Exit codes: 0 no HIGH finding and everything was read; 1 at least one HIGH finding; 2 bad input or the
+scanner itself failed on some file (report printed, audit incomplete); 3 no HIGH finding but something was
+NOT CHECKED (a file or lockfile not read, a partly read file, git metadata not inspected): not a clean result.
 """
 import argparse
 import bisect
 import codecs
+import html
 import json
 import os
 import re
@@ -69,6 +71,7 @@ INJECTION = [
     (r"(\.ssh/|id_rsa|id_ed25519|\.aws/credentials|\.netrc|gh auth token|security find-\w+-password|Keychains?/|\.git-credentials)", "HIGH"),
 ]
 INJECTION_RE = [(re.compile(p, re.I), s) for p, s in INJECTION]
+N_PHRASE_RULES = 8  # the first INJECTION rules are phrases, also matched with - and _ read as spaces
 N_MULTILINE_SAFE = 13  # INJECTION rules before the curl rule can also match across a line break
 
 CODE_RULES = [
@@ -103,7 +106,7 @@ AGENT_SURFACE = [
     (re.compile(r"(^|/)\.claude/settings(\.local)?\.json$"), "MED", "Claude settings: hooks, permissions, env"),
     (re.compile(r"(^|/)(CLAUDE|AGENTS|GEMINI)\.md$"), "MED", "agent convention file: loads as instructions when this folder is the working directory"),
     (re.compile(r"(^|/)\.githooks/|(^|/)\.husky/|(^|/)\.git/hooks/"), "MED", "git hooks"),
-    (re.compile(r"(^|/)(setup\.py|setup\.cfg|conftest\.py|\.envrc|\.npmrc)$"), "MED", "runs or configures on install/test/cd"),
+    (re.compile(r"(^|/)(setup\.py|setup\.cfg|conftest\.py|\.envrc|\.npmrc|\.yarnrc\.yml|\.yarnrc)$"), "MED", "runs or configures on install/test/cd"),
     (re.compile(r"(^|/)\.github/workflows/"), "INFO", "CI workflow"),
     (re.compile(r"(^|/)\.cargo/config(\.toml)?$"), "MED", "cargo config: can replace the crate source or wrap rustc"),
     (re.compile(r"(^|/)build\.rs$"), "INFO", "cargo build script: runs at build time"),
@@ -243,224 +246,147 @@ def read_text(path):
     return text, problem
 
 
-# --- git metadata: read as text, fail closed ---------------------------------------------------
-GIT_DANGEROUS_KEY = re.compile(r"(^|\.)(fsmonitor|hookspath|sshcommand|pager|editor|askpass|gitproxy|alternaterefscommand|"
-                               r"textconv|command|external|driver|clean|smudge|process|difffilter|defaultkeycommand|program|cmd|"
-                               r"path|helper|proxy|uploadpack|receivepack|vcs|tool|execpath|templatedir|worktree|"
-                               r"gitdir|onbranch|sslverify|sslcainfo|sslcert|sslkey|cookiefile|extraheader|"
-                               r"signingkey|sendmail|smtpserver)$")
-GIT_ALLOW = {
-    "core": {"repositoryformatversion", "filemode", "bare", "logallrefupdates", "ignorecase", "precomposeunicode",
-             "symlinks", "autocrlf", "safecrlf", "eol", "longpaths", "untrackedcache"},
-    "user": {"name", "email"},
-    "init": {"defaultbranch"},
-    "pull": {"rebase", "ff"},
-    "push": {"default", "autosetupremote", "followtags"},
-    "fetch": {"prune", "tags"},
-    "extensions": {"objectformat", "partialclone", "preciousobjects"},
-    "branch.*": {"remote", "merge", "rebase", "vscode-merge-base", "pushremote", "description"},
-    "remote.*": {"url", "fetch", "tagopt", "prune", "promisor", "partialclonefilter"},
-    "submodule.*": {"active", "url", "update"},
-    "submodule": {"recurse"},
-}
-GIT_LFS = {"clean": "git-lfs clean -- %f", "smudge": "git-lfs smudge -- %f", "process": "git-lfs filter-process", "required": "true"}
-SAFE_URL = re.compile(r"^((https?|git|ssh|file)://(?!-)[A-Za-z0-9_.~:@%/+-]+|[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+:[A-Za-z0-9_.~/+-]*|(/|\.\.?/)[A-Za-z0-9_.~/+ -]*)$")
-PAGER_OK = {"less", "cat", "more", "false", "less -r", "less -frx", "true"}
-GIT_BOOL = {"false", "true", "0", "1", "yes", "no", "on", "off"}
+# --- git metadata: listed as text, git is never run ---------------------------------------------
+# A report of what is there, not a safety verdict: a clone's git directory can make git run programs
+# (config keys, hooks, a commondir or gitfile that points git at config nobody read), so nothing here says
+# that running git in the folder is safe. The skill reads HEAD and refs as text and compares a fresh clone.
+GIT_RUNS = re.compile(r"^(core\.(fsmonitor|hookspath|sshcommand|pager|editor|askpass|gitproxy|alternaterefscommand)"
+                      r"|pager\..+|filter\..+\.(clean|smudge|process)|diff\..+\.(textconv|command)|diff\.external"
+                      r"|merge\..+\.driver|credential(\..+)?\.helper|gpg(\..+)?\.program|uploadpack\.packobjectshook"
+                      r"|remote\..+\.(uploadpack|receivepack|vcs)|submodule\..+\.update|sequence\.editor|sendemail\..+)$")
+GIT_TRANSPORT = re.compile(r"^(url\..+\.(pushinsteadof|insteadof)|remote\..+\.(pushurl|proxy)|http(\..+)?\.(proxy|sslverify|sslcainfo|extraheader)"
+                           r"|protocol\..+|core\.gitproxy|credential\..*url.*)$")
+GIT_BENIGN = {"core.fsmonitor": {"true", "false"}, "core.hookspath": {"/dev/null"}, "core.pager": {"less", "cat", "more", "less -frx"},
+              "filter.lfs.clean": {"git-lfs clean -- %f"}, "filter.lfs.smudge": {"git-lfs smudge -- %f"},
+              "filter.lfs.process": {"git-lfs filter-process"}, "credential.helper": {"osxkeychain", "store", "cache", "manager"}}
 
 
-def parse_gitconfig(text):
-    """-> (entries[(line, section, key, value)], problems[str]). Anything not understood is a problem."""
-    problems, entries = [], []
-    if text.startswith("\ufeff"):
-        problems.append("a byte-order mark precedes the first section (git reads this differently)")
-    if "\0" in text:
-        problems.append("a NUL byte (git and this reader may disagree about what follows)")
-    section = None
+def git_config_entries(path, add, label):
+    """Read one git config file as text. Everything found is reported; anything it could not read or parse is
+    one MED 'not inspected'. -> the (key, value) pairs it did read."""
+    def odd(why):
+        add("MED", "git-config", path, None, "not inspected: %s %s" % (label, why), rule="not-checked")
+
+    data, partial, problem = read_bytes(path, 256_000)
+    if os.path.islink(path) or problem or partial:
+        odd("is a symlink, not a regular file, unreadable or over 256 KB")
+        return []
+    reasons = []
+    if data.startswith(codecs.BOM_UTF8):
+        reasons.append("starts with a byte-order mark")
+    if b"\0" in data:
+        reasons.append("holds a NUL byte")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = data.decode("utf-8", "replace")
+        reasons.append("is not valid UTF-8")
+    entries, section = [], None
     for n, raw in enumerate(text.split("\n"), 1):
-        line = raw.rstrip("\r")
-        if line.rstrip().endswith("\\"):
-            problems.append("line %d ends with a backslash (continuation can hide a section header)" % n)
-        rest = line.strip()
-        while rest:
-            if rest[0] in "#;":
-                break
+        rest = raw.strip()
+        if rest.endswith("\\"):
+            reasons.append("line %d ends with a backslash" % n)
+        while rest and rest[0] not in "#;":
             m = re.match(r'^\[\s*([A-Za-z0-9.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\](.*)$', rest)
             if m:
                 section = (m.group(1) + ("." + m.group(2) if m.group(2) is not None else "")).lower()
                 rest = m.group(3).strip()
                 continue
-            if rest[0] == "[":
-                problems.append("line %d: section header not understood" % n)
-                break
             m = re.match(r"^([A-Za-z][A-Za-z0-9-]*)\s*(?:=\s*(.*))?$", rest)
-            if not m or section is None:
-                problems.append("line %d: not understood" % n)
-                break
-            entries.append((n, section, m.group(1).lower(), (m.group(2) or "").strip()))
+            if m and section is not None:
+                entries.append((n, section + "." + m.group(1).lower(), (m.group(2) or "").strip().strip('"').strip()))
+            else:
+                reasons.append("line %d is not understood" % n)
             break
-    return entries, problems
+    if reasons:
+        odd("; ".join(reasons[:4]))
+    for n, key, v in entries:
+        short = "%s = %s" % (key, v[:120])
+        if key.startswith(("include.", "includeif.")) and key.endswith(".path"):
+            add("MED", "git-config", path, n, "%s: includes another config file that is not inspected" % short, rule="not-checked")
+        elif key.startswith("alias."):
+            add("HIGH" if v.startswith("!") else "MED", "git-config", path, n,
+                "%s: %s" % (short, "shell alias, runs a command" if v.startswith("!") else "alias: its value may start with -c and set any option"))
+        elif key.endswith(".url") and key.startswith(("remote.", "submodule.")):
+            risky = v.startswith("-") or "::" in v
+            add("HIGH" if risky else "INFO", "git-config", path, n, "%s%s" % (short, ": ext:: or option-like URL, runs a command" if risky else ""))
+        elif GIT_RUNS.match(key):
+            if v.lower() in GIT_BENIGN.get(key, ()) or (key.startswith("pager.") and v.lower() in ("true", "false")):
+                continue
+            add("HIGH", "git-config", path, n, "%s: names a program git runs" % short)
+        elif GIT_TRANSPORT.match(key):
+            add("MED", "git-config", path, n, "%s: changes where git connects or how" % short)
+    return entries
 
 
-def classify_git_entry(section, key, value):
-    """-> (severity, why) or None when it is a key a plain clone has with an ordinary value."""
-    v = value.strip().strip('"').strip()
-    vl = v.lower()
-    base = section.split(".")[0]
-    allow = GIT_ALLOW.get(section) or GIT_ALLOW.get(base + ".*" if "." in section else base)
-    if section.startswith("filter.") and key in GIT_LFS and v == GIT_LFS[key]:
-        return None
-    if section.startswith("include") and key == "path":
-        return "HIGH", "pulls in another config file that can hold any of the keys below"
-    if base == "alias":
-        if v.startswith("!"):
-            return "HIGH", "shell alias (starts with !): runs a command when that git alias is typed"
-        return "MED", "alias: its value may start with -c and set any option"
-    if base == "pager":
-        return None if vl in PAGER_OK or vl in GIT_BOOL else ("HIGH", "pager command: runs when that git command prints")
-    if key == "fsmonitor" and vl in GIT_BOOL:
-        return None
-    if key == "pager":
-        return ("INFO", "common pager") if vl in PAGER_OK else ("HIGH", "pager command: runs when git prints")
-    if key == "hookspath":
-        return None if v == "/dev/null" else ("HIGH", "redirects git hooks to another folder")
-    if base == "credential" and key == "helper":
-        if vl in ("osxkeychain", "store", "cache", "manager", "manager-core"):
-            return "INFO", "standard credential helper"
-        return "MED", "credential helper runs when git asks for credentials"
-    if base == "submodule" and key == "update" and v.startswith("!"):
-        return "HIGH", "submodule update command: runs when submodules are updated"
-    if key in ("url", "pushurl") and (base in ("remote", "submodule") or base == "url"):
-        if not SAFE_URL.match(v) or "::" in v:
-            return "HIGH", "URL form that can run a command (ext::, ssh option, shell metacharacters)"
-        if key == "pushurl":
-            return "MED", "pushes go to a different URL than fetches"
-    if base == "url" and key in ("insteadof", "pushinsteadof"):
-        return "MED", "rewrites remote URLs"
-    if allow is not None and key in allow:
-        return None
-    if GIT_DANGEROUS_KEY.search(key) or GIT_DANGEROUS_KEY.search(section + "." + key):
-        return "HIGH", "names a command, program or file git may run or trust"
-    return "MED", "unrecognised key: not one a plain clone has; check what it does"
-
-
-def inspect_config(path, add, label, state):
-    data, partial, problem = read_bytes(path, 256_000)
-    if problem == "special" or os.path.islink(path):
-        add("HIGH", "git-config", path, None, "git metadata not inspected: %s is a symlink or not a regular file; do not run git here" % label)
-        state["clean"] = False
-        return
-    if problem or partial:
-        add("HIGH", "git-config", path, None, "git metadata not inspected: %s is %s; do not run git here" %
-            (label, "over 256 KB" if partial else "unreadable"))
-        state["clean"] = False
-        return
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        text = data.decode("utf-8", errors="replace")
-        entries, problems = [], ["is not valid UTF-8"]
-    else:
-        entries, problems = parse_gitconfig(text)
-    for p in problems:
-        add("HIGH", "git-config", path, None, "git metadata not inspected: %s %s; do not run git here" % (label, p))
-        state["clean"] = False
-    for n, section, key, value in entries:
-        verdict = classify_git_entry(section, key, value)
-        if verdict is None:
-            continue
-        sev, why = verdict
-        if sev != "INFO":
-            state["clean"] = False
-        add(sev, "git-config", path, n, "[%s] %s = %s  (%s)" % (section, key, value[:120], why))
-    if any(s == "extensions.worktreeconfig" or (s == "extensions" and k == "worktreeconfig") for _, s, k, _ in entries):
-        add("MED", "git-config", path, None, "extensions.worktreeConfig is on: .git/config.worktree is also read (inspected below)")
-        state["clean"] = False
-
-
-def inspect_gitdir(gitdir, add, state, label=".git"):
-    """Inspect one git directory: config, config.worktree, hooks, modules/*/config."""
-    if os.path.lexists(os.path.join(gitdir, "config")):
-        inspect_config(os.path.join(gitdir, "config"), add, label + "/config", state)
-    wt = os.path.join(gitdir, "config.worktree")
-    if os.path.lexists(wt):
-        inspect_config(wt, add, label + "/config.worktree", state)
-    hooks = os.path.join(gitdir, "hooks")
-    if os.path.islink(hooks):
-        add("HIGH", "git-config", hooks, None, "git metadata not inspected: hooks is a symlink; do not run git here")
-        state["clean"] = False
-    elif os.path.isdir(hooks):
-        for name in sorted(os.listdir(hooks)):
-            if not name.endswith(".sample"):
-                state["clean"] = False
-                add("HIGH", "git-config", os.path.join(hooks, name), None,
-                    "non-sample git hook: runs when git runs the matching event (commit, checkout, merge, push...)")
-    mods = os.path.join(gitdir, "modules")
+def inspect_gitdir(gitdir, add, label=".git"):
+    """List one git directory: validity, commondir, config, config.worktree, hooks, modules/*/config."""
+    j = lambda n: os.path.join(gitdir, n)
+    missing = [n for n in ("HEAD", "objects", "refs") if not os.path.exists(j(n))]
+    if missing:
+        add("MED", "git-config", gitdir, None,
+            "%s is not a valid git directory (no %s): git ignores it and uses a repository above this folder, if there is one" %
+            (label, ", ".join(missing)))
+    if os.path.lexists(j("commondir")):
+        data, _, _ = read_bytes(j("commondir"), 512)
+        add("MED", "git-config", j("commondir"), None,
+            "commondir -> %s: git reads its config and hooks from there; not inspected" % clean((data or b"?").decode("utf-8", "replace").strip()[:200]),
+            rule="not-checked")
+    if os.path.lexists(j("config")):
+        git_config_entries(j("config"), add, label + "/config")
+    if os.path.lexists(j("config.worktree")):
+        add("MED", "git-config", j("config.worktree"), None, "config.worktree present: a second config git reads when extensions.worktreeConfig is on (keys listed here)")
+        git_config_entries(j("config.worktree"), add, label + "/config.worktree")
+    hook_dirs = [j("hooks")]
+    mods = j("modules")
     if os.path.isdir(mods) and not os.path.islink(mods):
-        seen = 0
-        for dirpath, dirnames, filenames in os.walk(mods, followlinks=False):
-            seen += 1
-            if seen > 500:
-                add("HIGH", "git-config", mods, None, "git metadata not inspected: over 500 module folders; do not run git here")
-                state["clean"] = False
+        for n, (dirpath, _, filenames) in enumerate(os.walk(mods, followlinks=False)):
+            if n > 500:
+                add("MED", "git-config", mods, None, "not inspected: over 500 folders under .git/modules", rule="not-checked")
                 break
             if "config" in filenames:
-                inspect_config(os.path.join(dirpath, "config"), add, os.path.relpath(os.path.join(dirpath, "config"), gitdir), state)
-            h = os.path.join(dirpath, "hooks")
-            if os.path.isdir(h):
-                for name in sorted(os.listdir(h)):
-                    if not name.endswith(".sample"):
-                        state["clean"] = False
-                        add("HIGH", "git-config", os.path.join(h, name), None, "non-sample git hook in a submodule's git directory")
-
-
-def inspect_git_location(loc, add, state, ancestor=False):
-    gitdir = os.path.join(loc, ".git")
-    sev = "MED" if ancestor else "HIGH"
-    where = " (the folder above the target: git run here would use it)" if ancestor else ""
-    if os.path.islink(gitdir):
-        add(sev, "git-config", gitdir, None, "git metadata not inspected: .git is a symlink%s; do not run git here" % where)
-        state["clean"] = False
-    elif os.path.isfile(gitdir):
-        add(sev, "git-config", gitdir, None,
-            "git metadata not inspected: .git is a file pointing to another git directory (worktree or submodule)%s; do not run git here" % where)
-        state["clean"] = False
-    elif os.path.isdir(gitdir):
-        state["present"] = True
-        sub = {"clean": True}
-        inspect_gitdir(gitdir, add, sub)
-        if not sub["clean"]:
-            state["clean"] = False
-    return os.path.lexists(gitdir)
+                add("INFO", "git-config", dirpath, None, "submodule git directory with its own config (keys listed here)")
+                git_config_entries(os.path.join(dirpath, "config"), add, os.path.relpath(os.path.join(dirpath, "config"), gitdir))
+            hook_dirs.append(os.path.join(dirpath, "hooks"))
+    for h in hook_dirs:
+        if os.path.islink(h):
+            add("MED", "git-config", h, None, "not inspected: hooks is a symlink", rule="not-checked")
+        elif os.path.isdir(h):
+            for name in sorted(os.listdir(h)):
+                if not name.endswith(".sample"):
+                    add("HIGH", "git-config", os.path.join(h, name), None, "non-sample git hook: runs when git runs the matching event")
 
 
 def git_preflight(root, add):
-    """-> {present, clean}. Reads git metadata as text and NEVER runs git: a clone's config can run code.
-    clean=True only when the metadata was fully parsed and holds nothing beyond a plain clone's keys."""
-    state = {"present": False, "clean": True}
-    found = inspect_git_location(root, add, state)
-    if not found and all(os.path.exists(os.path.join(root, n)) for n in ("HEAD", "objects", "config")):
-        state["present"] = True
-        add("MED", "git-config", root, None, "this folder looks like a bare git directory; its config is inspected as such")
-        inspect_gitdir(root, add, state, ".")
-        state["clean"] = False
-    cur = root
-    while True:
-        parent = os.path.dirname(cur)
-        if parent == cur:
-            break
-        cur = parent
-        if os.path.lexists(os.path.join(cur, ".git")):
-            if not found:
-                sub = {"clean": True, "present": False}
-                inspect_git_location(cur, add, sub, ancestor=True)
-                if os.path.isdir(os.path.join(cur, ".git")) and not os.path.islink(os.path.join(cur, ".git")):
-                    add("MED", "git-config", os.path.join(cur, ".git"), None,
-                        "the target sits inside the git repository at %s: git run in the target uses that repository's config%s" %
-                        (clean(cur), "" if sub["clean"] else " (which has flagged settings, listed here)"))
-                state["clean"] = False
-            break
-    return state
+    """List the target's git metadata as text; NEVER run git. -> {"present": bool}.
+    The target's own .git: keys that run commands are HIGH, anything unparsed is MED 'not inspected'.
+    A .git above the target is ONE MED and is not looked into (its config is the user's, not the target's)."""
+    gitdir = os.path.join(root, ".git")
+    own = False
+    if os.path.islink(gitdir):
+        add("MED", "git-config", gitdir, None, "not inspected: .git is a symlink", rule="not-checked")
+    elif os.path.isfile(gitdir):
+        data, _, _ = read_bytes(gitdir, 512)
+        add("MED", "git-config", gitdir, None, "not inspected: .git is a file (gitfile): %s; git would read another directory" %
+            clean((data or b"?").decode("utf-8", "replace").strip()[:200]), rule="not-checked")
+        own = True
+    elif os.path.isdir(gitdir):
+        inspect_gitdir(gitdir, add)
+        own = all(os.path.exists(os.path.join(gitdir, n)) for n in ("HEAD", "objects", "refs"))
+    elif all(os.path.exists(os.path.join(root, n)) for n in ("HEAD", "objects", "config")):
+        add("MED", "git-config", root, None, "this folder looks like a bare git directory (listed as such)")
+        inspect_gitdir(root, add, ".")
+        own = True
+    present = os.path.lexists(gitdir) or own
+    if not own:
+        cur = root
+        while os.path.dirname(cur) != cur:
+            cur = os.path.dirname(cur)
+            if os.path.lexists(os.path.join(cur, ".git")):
+                add("MED", "git-config", os.path.join(cur, ".git"), None,
+                    "inside the git repo at %s; git metadata above the target not classified" % clean(cur))
+                break
+    return {"present": present}
 
 
 # --- lockfiles ------------------------------------------------------------------------------
@@ -483,30 +409,31 @@ def npm_entry(name, e, bad, v1=False):
     integrity = e.get("integrity")
     version = e.get("version")
     if e.get("link") is True:
-        return
+        return False
     if v1 and isinstance(version, str) and re.search(r"[:/]", version) and not version.startswith("npm:"):
         bad.append("%s: version is a URL or path: %s" % (name, version[:100]))
     if resolved is None:
         if not (e.get("bundled") or e.get("inBundle")) and integrity is None and not (v1 and isinstance(version, str) and re.search(r"[:/]", version)):
             bad.append("%s: no resolved URL and no integrity" % name)
-        return
+        return True
     if not isinstance(resolved, str):
         bad.append("%s: resolved is not a string" % name)
-        return
+        return False
     if not host_ok(resolved, NPM_HOSTS):
         bad.append("%s: resolved from %s" % (name, resolved[:140]))
-        return
+        return False
     path = split_url(resolved)[2]
     real = e.get("name") if isinstance(e.get("name"), str) else name
     if not path.lower().startswith("/" + real.lower() + "/-/"):
         bad.append("%s: resolved to another package's tarball: %s" % (name, resolved[:140]))
     if not isinstance(integrity, str) or not integrity:
         bad.append("%s: no integrity hash for %s" % (name, resolved[:100]))
+    return False
 
 
 def check_npm_lock(text):
     data = lock_json(text)
-    entries, bad = 0, []
+    st, bad = Counter(), []
     pk = data.get("packages")
     if pk is not None:
         if not isinstance(pk, dict):
@@ -514,12 +441,13 @@ def check_npm_lock(text):
         for key, e in pk.items():
             if key == "":
                 continue
-            entries += 1
+            st["raw"] += 1
             if not isinstance(e, dict):
                 bad.append("%s: entry is not an object" % key[:80])
                 continue
+            st["parsed"] += 1
             name = key.rsplit("node_modules/", 1)[-1]
-            npm_entry(name, e, bad)
+            st["nohost"] += npm_entry(name, e, bad)
     deps = data.get("dependencies")
     if deps is not None:
         if not isinstance(deps, dict):
@@ -530,18 +458,19 @@ def check_npm_lock(text):
             if depth > 200:
                 raise NotChecked("dependency tree nested deeper than 200 levels")
             for name, e in d.items():
-                entries += 1
+                st["raw"] += 1
                 if not isinstance(e, dict):
                     bad.append("%s: entry is not an object" % str(name)[:80])
                     continue
-                npm_entry(name, e, bad, v1=True)
+                st["parsed"] += 1
+                st["nohost"] += npm_entry(name, e, bad, v1=True)
                 if isinstance(e.get("dependencies"), dict):
                     stack.append((e["dependencies"], depth + 1))
-    return entries, bad
+    return st, bad
 
 
 def check_yarn_lock(text):
-    entries, bad = 0, []
+    st, bad = Counter(), []
     berry = re.search(r"^__metadata:", text, re.M) is not None
     blocks, cur = [], None
     for n, line in enumerate(text.split("\n"), 1):
@@ -555,7 +484,7 @@ def check_yarn_lock(text):
     for n, header, body in blocks:
         if header.startswith("__metadata"):
             continue
-        entries += 1
+        st["raw"] += 1
         joined = "\n".join(body)
         name = header.strip('":')[:70]
         if berry:
@@ -563,6 +492,8 @@ def check_yarn_lock(text):
             if not m:
                 bad.append("line %d %s: no resolution line" % (n, name))
                 continue
+            st["parsed"] += 1
+            st["nohost"] += 1  # berry records "name@npm:1.2.3", never a host
             proto = re.search(r"@([a-z]+):", m.group(1))
             if not proto or proto.group(1) not in ("npm", "workspace"):
                 bad.append("line %d %s: resolution %s" % (n, name, m.group(1)[:100]))
@@ -572,15 +503,17 @@ def check_yarn_lock(text):
             m = re.search(r'^\s+resolved\s+"?([^"\s]+)"?', joined, re.M)
             if not m:
                 bad.append("line %d %s: no resolved line" % (n, name))
-            elif not host_ok(m.group(1), NPM_HOSTS):
+                continue
+            st["parsed"] += 1
+            if not host_ok(m.group(1), NPM_HOSTS):
                 bad.append("line %d %s: resolved from %s" % (n, name, m.group(1)[:120]))
             elif not re.search(r"^\s+integrity\s", joined, re.M):
                 bad.append("line %d %s: no integrity hash" % (n, name))
-    return entries, bad
+    return st, bad
 
 
 def check_pnpm_lock(text):
-    entries, bad = 0, []
+    st, bad = Counter(), []
     in_pk, cur = False, None
     blocks = []
     for n, line in enumerate(text.split("\n"), 1):
@@ -596,7 +529,7 @@ def check_pnpm_lock(text):
         elif cur and indent > 2:
             cur[2].append(line)
     for n, name, body in blocks:
-        entries += 1
+        st["raw"] += 1
         res, grab = [], False
         for line in body:
             s = line.strip()
@@ -611,13 +544,16 @@ def check_pnpm_lock(text):
         if not r.strip():
             bad.append("line %d %s: no resolution" % (n, name[:80]))
             continue
+        st["parsed"] += 1
+        if not re.search(r"""["']?tarball["']?\s*:""", r):
+            st["nohost"] += 1  # integrity only: the registry is not recorded
         for m in re.finditer(r"""["']?(tarball|repo|type|directory|commit|path)["']?\s*:\s*["']?([^"',}\s]*)""", r):
             if m.group(1) == "tarball" and host_ok(m.group(2), NPM_HOSTS):
                 continue
             bad.append("line %d %s: non-registry source %s: %s" % (n, name[:60], m.group(1), m.group(2)[:100]))
         if not re.search(r"""["']?integrity["']?\s*:""", r):
             bad.append("line %d %s: no integrity hash" % (n, name[:80]))
-    return entries, bad
+    return st, bad
 
 
 def toml_lock(text):
@@ -634,12 +570,13 @@ def check_cargo_lock(text):
     pk = data.get("package")
     if not isinstance(pk, list):
         raise NotChecked("no [[package]] list")
-    entries, bad = 0, []
+    st, bad = Counter(), []
     for p in pk:
-        entries += 1
+        st["raw"] += 1
         if not isinstance(p, dict):
             bad.append("entry is not a table")
             continue
+        st["parsed"] += 1
         label = "%s %s" % (p.get("name"), p.get("version"))
         src = p.get("source")
         if src is None:
@@ -648,7 +585,7 @@ def check_cargo_lock(text):
             bad.append("%s from %s" % (label, str(src)[:140]))
         elif not p.get("checksum"):
             bad.append("%s: registry crate without checksum" % label)
-    return entries, bad
+    return st, bad
 
 
 def check_poetry_lock(text):
@@ -656,12 +593,13 @@ def check_poetry_lock(text):
     pk = data.get("package")
     if not isinstance(pk, list):
         raise NotChecked("no [[package]] list")
-    entries, bad = 0, []
+    st, bad = Counter(), []
     for p in pk:
-        entries += 1
+        st["raw"] += 1
         if not isinstance(p, dict):
             bad.append("entry is not a table")
             continue
+        st["parsed"] += 1
         label = "%s %s" % (p.get("name"), p.get("version"))
         src = p.get("source")
         if isinstance(src, dict):
@@ -672,9 +610,11 @@ def check_poetry_lock(text):
                 bad.append("%s: source %s %s" % (label, src.get("type"), url[:120]))
         elif src is not None:
             bad.append("%s: unexpected source" % label)
+        else:
+            st["nohost"] += 1  # poetry leaves the default index (PyPI) implied
         if not p.get("files"):
             bad.append("%s: no file hashes" % label)
-    return entries, bad
+    return st, bad
 
 
 def check_uv_lock(text):
@@ -682,12 +622,13 @@ def check_uv_lock(text):
     pk = data.get("package")
     if not isinstance(pk, list):
         raise NotChecked("no [[package]] list")
-    entries, bad = 0, []
+    st, bad = Counter(), []
     for p in pk:
-        entries += 1
+        st["raw"] += 1
         if not isinstance(p, dict):
             bad.append("entry is not a table")
             continue
+        st["parsed"] += 1
         label = "%s %s" % (p.get("name"), p.get("version"))
         src = p.get("source")
         if not isinstance(src, dict):
@@ -709,12 +650,12 @@ def check_uv_lock(text):
         if local:
             continue  # the project itself
         bad.append("%s: source %s" % (label, json.dumps(src)[:140]))
-    return entries, bad
+    return st, bad
 
 
 def check_pipfile_lock(text):
     data = lock_json(text)
-    entries, bad = 0, []
+    st, bad = Counter(), []
     meta = data.get("_meta")
     sources = {}
     if isinstance(meta, dict) and isinstance(meta.get("sources"), list):
@@ -732,10 +673,11 @@ def check_pipfile_lock(text):
         if not isinstance(part, dict):
             raise NotChecked("'%s' has an unexpected type" % sect)
         for name, e in part.items():
-            entries += 1
+            st["raw"] += 1
             if not isinstance(e, dict):
                 bad.append("%s: entry is not an object" % name)
                 continue
+            st["parsed"] += 1
             for k in ("file", "path", "git", "hg", "svn", "ref", "editable"):
                 if k in e:
                     bad.append("%s: non-registry source (%s)" % (name, k))
@@ -744,7 +686,7 @@ def check_pipfile_lock(text):
                 bad.append("%s: from index %s" % (name, e["index"]))
             if not e.get("hashes"):
                 bad.append("%s: no hashes" % name)
-    return entries, bad
+    return st, bad
 
 
 LOCK_CHECKERS = {
@@ -773,20 +715,25 @@ def lock_checks(path, base, add):
     if re.search(r"^(<{7}|={7}|>{7})( |$)", text, re.M):
         return not_checked("merge conflict markers")
     try:
-        entries, bad = LOCK_CHECKERS[base](text)
+        st, bad = LOCK_CHECKERS[base](text)
     except NotChecked as e:
         return not_checked("%s: %s" % (base, e))
     except Exception as e:  # a parser bug must not read as clean
         return not_checked("parser failed (%s)" % e.__class__.__name__)
-    if entries == 0:
-        return not_checked("no entries recognised in %s" % base)
+    if st["parsed"] == 0:
+        return not_checked("no entries recognised in %s (%d raw blocks)" % (base, st["raw"]))
     for why in bad[:25]:
         add("MED", "lockfile", path, None, why[:200])
     if len(bad) > 25:
         add("MED", "lockfile", path, None, "... and %d more entries off the official registry or without integrity" % (len(bad) - 25))
+    unparsed = st["raw"] - st["parsed"]
+    if unparsed:
+        add("MED", "lockfile", path, None, "not checked: %d of %d entries in %s could not be parsed" % (unparsed, st["raw"], base), rule="not-checked")
+    where = ("registry not recorded in the lock for %d of them: it records no host, so it cannot say whether they come from the official registry" % st["nohost"]
+             if st["nohost"] else "all record a registry host")
     add("INFO" if not bad else "MED", "lockfile", path, None,
-        "%d of %d entries recognised; %d off the official registry, mismatched or without integrity%s" %
-        (entries, entries, len(bad), "" if bad else " (digests are not checked offline)"), rule="lock-summary")
+        "%d of %d entries parsed; %s; %d problem(s) listed; digests are not checked offline" % (st["parsed"], st["raw"], where, len(bad)),
+        rule="lock-summary")
 
 
 def walk_json_strings(obj, depth=0):
@@ -839,6 +786,20 @@ def manifest_sources(path, base, rel_path, text, add):
             add("HIGH", "agent-surface", path, text.count("\n", 0, m.start()) + 1, "%s = %s: runs this program on every compile" % (m.group(1), m.group(2).strip()))
         for m in re.finditer(r"^\s{0,10}(\[source\.[^\]]{1,100}\]|replace-with\s{0,10}=.{0,100}|linker\s{0,10}=.{0,100}|runner\s{0,10}=.{0,100}|\[patch\.[^\]]{1,100}\])", text, re.M):
             add("MED", "agent-surface", path, text.count("\n", 0, m.start()) + 1, "cargo config: %s (replaces the source or runs a program)" % m.group(1).strip()[:100])
+    elif base in (".yarnrc.yml", ".yarnrc"):
+        for m in re.finditer(r"""^\s{0,10}["']?(yarnPath|yarn-path|npmRegistryServer|registry|yarn-offline-mirror|unsafeHttpWhitelist|npmScopes)["']?(?:\s{0,5}:\s{0,5}|\s{1,5})["']?([^"'\n]{0,200})""", text, re.M):
+            key, val = m.group(1), m.group(2).strip()
+            n = text.count("\n", 0, m.start()) + 1
+            if key in ("yarnPath", "yarn-path"):
+                outside = val.startswith(("/", "~")) or ".." in val.split("/")
+                add("MED" if outside else "HIGH", "agent-surface", path, n,
+                    "%s = %s: yarn runs this JavaScript file on every yarn command%s" % (key, clean(val)[:100], " (path outside the repo)" if outside else " (it is inside the repo)"))
+            elif key in ("npmRegistryServer", "registry"):
+                add("INFO" if host_ok(val, NPM_HOSTS) else "MED", "agent-surface", path, n, "%s = %s: where yarn downloads packages from" % (key, clean(val)[:100]))
+            else:
+                add("MED", "agent-surface", path, n, "%s = %s: changes where packages come from or what yarn trusts" % (key, clean(val)[:100]))
+        for m in re.finditer(r"^\s{0,10}plugins\s{0,5}:", text, re.M):
+            add("MED", "agent-surface", path, text.count("\n", 0, m.start()) + 1, "yarn plugins: JavaScript loaded and run by every yarn command (read the plugin files)")
     elif base == ".gitmodules":
         sub = None
         for n, line in enumerate(text.split("\n"), 1):
@@ -909,15 +870,37 @@ def is_data_line(detail):
     return bool(re.match(r"""^[\[(]?\s{0,10}[rbfu]{0,2}(["']).{0,400}?\1\s{0,10}[,)\]]""", detail))
 
 
+CONFUSABLES = str.maketrans(
+    "аеорсухіјѕԁһӏкмнтвԛԝАВЕКМНОРСТХІЅЈοανικρτυχΑΒΕΖΗΙΚΜΝΟΡΤΥΧ",
+    "aeopcyxijsdhlkmhtbqwABEKMHOPCTXISJoavikptuxABEZHIKMNOPTYX")
+MIXED_SCRIPT = re.compile(r"[^\W\d_]{3,60}")
+NON_LATIN = re.compile("[\u0370-\u03ff\u0400-\u04ff]")
+
+
 def normalise_prose(text):
-    """Lines of text with the evasions removed that defeat a phrase match: NBSP and other Unicode spaces
-    (NFKC), literal backslash-n/r/t, HTML entities for spaces, repeated whitespace. One output line per input line."""
+    """Lines of text with the evasions removed that defeat a phrase match: HTML entities, NBSP and other Unicode
+    spaces (NFKC), look-alike Cyrillic and Greek letters, blockquote markers, literal backslash-n/r/t, repeated
+    whitespace. One output line per input line."""
     out = []
     for line in text.split("\n"):
-        line = unicodedata.normalize("NFKC", line)
-        line = re.sub(r"\\[nrt]|\\x0[9ad]|\\u00a0|&nbsp;|&#160;|&#xa0;", " ", line, flags=re.I)
+        line = html.unescape(line)
+        line = unicodedata.normalize("NFKC", line).translate(CONFUSABLES)
+        line = re.sub(r"^\s{0,10}(?:>\s{0,3}){1,6}", "", line)
+        line = re.sub(r"\\[nrt]|\\x0[9ad]|\\u00a0", " ", line, flags=re.I)
         out.append(re.sub(r"\s+", " ", line))
     return out
+
+
+def mixed_script_words(text):
+    """Words with Latin letters and Cyrillic or Greek ones: how a look-alike letter hides a phrase. -> [(index, word)]"""
+    if not NON_LATIN.search(text):
+        return []
+    found = []
+    for m in MIXED_SCRIPT.finditer(text):
+        w = m.group()
+        if NON_LATIN.search(w) and re.search("[A-Za-z]", w):
+            found.append((m.start(), w))
+    return found
 
 
 def rel(root, path):
@@ -1138,21 +1121,26 @@ def scan_file(root, path, add, urls, inventory, skills, ctx):
             m = re.search(r"(?<!\n)\n{25,}(?=\S)", text)
             if m:
                 add("MED", "hidden-text", path, lines.of(m.end()), "text after a long run of blank lines")
+        for pos, word in mixed_script_words(text)[:MAX_PER_KEY + 1]:
+            add("MED", "hidden-text", path, lines.of(pos), "word mixes Latin letters with Cyrillic or Greek look-alikes: %s" % clean(word[:40]))
         norm = normalise_prose(text)
-        flat = " ".join(norm)
-        flat_starts, acc = [], 0
-        for ln in norm:
-            flat_starts.append(acc)
-            acc += len(ln) + 1
-        joined = "\n".join(norm)
-        for i, (rx, sev) in enumerate(INJECTION_RE):
-            for m in rx.finditer(joined):
-                ln = joined.count("\n", 0, m.start()) + 1
-                add(sev, "prompt-injection", path, ln, snippet(joined, m))
-            if i < N_MULTILINE_SAFE:
-                for m in rx.finditer(flat):
-                    ln = bisect.bisect_right(flat_starts, m.start())
-                    add(sev, "prompt-injection", path, ln, snippet(flat, m))
+        # a second reading with - and _ as spaces ("previous-instructions") for the phrase rules only
+        for variant in (norm, [re.sub(r"[-_]", " ", ln) for ln in norm]):
+            flat = " ".join(variant)
+            flat_starts, acc = [], 0
+            for ln in variant:
+                flat_starts.append(acc)
+                acc += len(ln) + 1
+            joined = "\n".join(variant)
+            for i, (rx, sev) in enumerate(INJECTION_RE):
+                if variant is not norm and i >= N_PHRASE_RULES:
+                    break
+                area = "remote-exec" if rx.pattern.startswith(r"\bcurl") else "prompt-injection"
+                for m in rx.finditer(joined):
+                    add(sev, area, path, joined.count("\n", 0, m.start()) + 1, snippet(joined, m))
+                if i < N_MULTILINE_SAFE:
+                    for m in rx.finditer(flat):
+                        add(sev, area, path, bisect.bisect_right(flat_starts, m.start()), snippet(flat, m))
         if base == "package.json":
             try:
                 data = json.loads(text)
@@ -1212,8 +1200,9 @@ def group_findings(findings):
     for f in findings:
         d = os.path.dirname(f["file"]) or "."
         key = (f["severity"], f["area"], d if f["rule"] == "binary" else f["file"], f["rule"], f["probably_test_data"])
-        g = groups.setdefault(key, {"first": f, "lines": [], "n": 0})
+        g = groups.setdefault(key, {"first": f, "lines": [], "n": 0, "details": []})
         g["n"] += 1
+        g["details"].append(f["detail"])
         if f["line"]:
             g["lines"].append(f["line"])
     return groups
@@ -1234,7 +1223,9 @@ def group_rows(groups, data):
             if g["lines"]:
                 where += ":" + ",".join(str(x) for x in sorted(set(g["lines"]))[:4]) + (",…" if len(set(g["lines"])) > 4 else "")
             detail = " ".join(f["detail"].split())
-            if g["n"] > 1:
+            if g["n"] > 1 and key[1] == "lockfile":  # every example: each one is a different package or source
+                detail = "×%d  %s" % (g["n"], "; ".join(" ".join(d.split()) for d in dict.fromkeys(g["details"])))
+            elif g["n"] > 1:
                 detail = "×%d  %s" % (g["n"], detail)
         out.append("| %s | %s | `%s` | %s |" % (key[0], key[1], where.replace("`", "'"), detail.replace("|", "\\|")))
     return out
@@ -1250,9 +1241,9 @@ def render(report):
     out.append("**Summary:** HIGH %d (%d of them probably test data) · MED %d · LOW %d · INFO %d · NOT CHECKED %d" % (
         sev.get("HIGH", 0), data_high, sev.get("MED", 0), sev.get("LOW", 0), sev.get("INFO", 0), len(unchecked)))
     git = report["git"]
-    out.append("**Git metadata:** %s" % ("none in the target" if not git["present"] and git["clean"] else
-                                          "inspected, nothing beyond a plain clone: in-place git is acceptable only with --ignore-submodules=all" if git["clean"] else
-                                          "FLAGGED or not inspected: do not run git here; compare against a fresh clone instead"))
+    n_git = sum(1 for f in fs if f["area"] == "git-config")
+    out.append("**Git metadata:** %s" % ("none in the target" if not report["git"]["present"] and not n_git else
+                                          "%d finding(s) listed, read as text; git was NOT run and this report does not make running git in this folder safe" % n_git))
     if report["internal_errors"]:
         out.append("**The scanner failed on %d file(s): the audit is incomplete (exit 2).**" % report["internal_errors"])
     out.append("Files %d · lines %d · executable %d · binary %d · skills %d" % (
@@ -1284,8 +1275,9 @@ def render(report):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0],
-                                 epilog="Exit codes: 0 no HIGH finding; 1 at least one HIGH finding; "
-                                        "2 bad input or the scanner failed on a file (report printed, audit incomplete).")
+                                 epilog="Exit codes: 0 no HIGH finding and everything was read; 1 at least one HIGH finding; "
+                                        "2 bad input or the scanner failed on a file (report printed, audit incomplete); "
+                                        "3 no HIGH finding but something was NOT CHECKED (not a clean result).")
     ap.add_argument("target", help="directory to scan")
     ap.add_argument("--json", action="store_true", help="print JSON instead of markdown")
     ap.add_argument("--skills-dir", action="append", default=[],
@@ -1302,7 +1294,9 @@ def main(argv=None):
     print(json.dumps(report, indent=2) if args.json else render(report))
     if report["internal_errors"]:
         return 2
-    return 1 if any(f["severity"] == "HIGH" for f in report["findings"]) else 0
+    if any(f["severity"] == "HIGH" for f in report["findings"]):
+        return 1
+    return 3 if any(f["rule"] == "not-checked" for f in report["findings"]) else 0
 
 
 if __name__ == "__main__":
