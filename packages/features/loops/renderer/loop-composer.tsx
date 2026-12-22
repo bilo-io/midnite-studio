@@ -39,6 +39,7 @@ import {
   LuTarget,
   LuTimer,
 } from 'react-icons/lu';
+import { SiOllama } from 'react-icons/si';
 
 import { RadioRow, SwitchTrack, type IconComponent } from '@midnite/studio-frame';
 
@@ -219,7 +220,8 @@ export function LoopComposer({
     });
 
   const agent = agents.find((entry) => entry.id === agentId);
-  const modelLabel = LOOP_MODELS.find((entry) => entry.id === model)?.label ?? 'Default';
+  const agentLabel = agentId === 'ollama' ? 'Ollama' : (agent?.label ?? agentId);
+  const modelLabel = agentId === 'ollama' ? model : (LOOP_MODELS.find((entry) => entry.id === model)?.label ?? 'Default');
   /*
     The heading says provider first, then model — and drops the model when it
     is the neutral one, which is not a model but the absence of a `--model`
@@ -228,9 +230,13 @@ export function LoopComposer({
   const customName = agentProfileId ? profiles.find((entry) => entry.id === agentProfileId)?.name : undefined;
   const providerMeta = customName
     ? customName
-    : model === 'default' || loopModelsFor(agentId).length === 1
-      ? (agent?.label ?? agentId)
-      : `${agent?.label ?? agentId} · ${modelLabel}`;
+    : agentId === 'ollama'
+      ? model && model !== 'default'
+        ? `Ollama · ${modelLabel}`
+        : 'Ollama'
+      : model === 'default' || loopModelsFor(agentId).length === 1
+        ? agentLabel
+        : `${agentLabel} · ${modelLabel}`;
   const scheduleSummary = loopScheduleSummary(schedule);
   const rowProps: SettingsRowProps = {
     loopId: loop.id,
@@ -768,6 +774,11 @@ function ChoiceRow({
  * The disabled model select says the first part; the roster is what a user who
  * wants the second is reaching for anyway.
  */
+const EMPTY_LOCAL_MODELS = { reachable: false, models: [] as readonly string[] };
+function useNoLocalModels() {
+  return EMPTY_LOCAL_MODELS;
+}
+
 function ProviderModelRow({
   agents,
   agentId,
@@ -790,20 +801,45 @@ function ProviderModelRow({
   onModel: (model: LoopModel) => void;
   onEffort?: (effort: LoopEffort) => void;
 }) {
-  const { resolveAgentIcon } = useLoopsHost();
-  const models = loopModelsFor(agentId);
-  const modelOptions: IconSelectOption[] = models.map((entry) => ({
-    id: entry.id,
-    label: entry.label,
-    hint: entry.cliModel ?? "No --model flag — the CLI's own configuration decides.",
+  const { resolveAgentIcon, useLocalModels = useNoLocalModels } = useLoopsHost();
+  const local = useLocalModels();
+  const isOllama = agentId === 'ollama';
+  const ollamaOptions: IconSelectOption[] = local.models.map((name) => ({
+    id: name,
+    label: name,
+    hint: 'Local Ollama model.',
   }));
+  const models = loopModelsFor(agentId);
+  const modelOptions: IconSelectOption[] = isOllama
+    ? ollamaOptions.length > 0
+      ? ollamaOptions
+      : [
+          {
+            id: 'default',
+            label: local.reachable ? 'No models installed' : 'Ollama offline',
+            hint: local.reachable
+              ? 'Pull a model on the Models page.'
+              : 'Start Ollama to list installed local models.',
+          },
+        ]
+    : models.map((entry) => ({
+        id: entry.id,
+        label: entry.label,
+        hint: entry.cliModel ?? "No --model flag — the CLI's own configuration decides.",
+      }));
   /*
     A provider with one model has nothing to pick, and showing a stored
     `opus-5` under `codex` would claim a flag that is never passed. The value
     shown falls back to the neutral entry rather than the store's answer, which
     is kept — switch back to Claude and the model you chose is still there.
   */
-  const shown = models.some((entry) => entry.id === model) ? model : 'default';
+  const shown = isOllama
+    ? local.models.includes(model)
+      ? model
+      : (local.models[0] ?? 'default')
+    : models.some((entry) => entry.id === model)
+      ? model
+      : 'default';
   // A custom agent carries its own model; the loop's model and effort flags do not apply to it.
   const custom = agentProfileId !== undefined;
 
@@ -829,9 +865,29 @@ function ProviderModelRow({
               iconColor: agent.accent,
               ...(profiles.length > 0 ? { group: 'Agents' } : {}),
             })),
+            ...(useLocalModels !== useNoLocalModels
+              ? [
+                  {
+                    id: 'ollama',
+                    label: 'Ollama',
+                    icon: SiOllama,
+                    iconColor: '#F5F5F5',
+                    group: 'Local',
+                    isDisabled: !local.reachable || local.models.length === 0,
+                    disabledReason: local.reachable
+                      ? 'No Ollama models are installed — pull one on the Models page'
+                      : 'Ollama is not running',
+                  },
+                ]
+              : []),
           ]}
           value={agentProfileId ?? agentId}
-          onChange={onAgent}
+          onChange={(id) => {
+            onAgent(id);
+            if (id === 'ollama' && local.models.length > 0 && !local.models.includes(model)) {
+              onModel(local.models[0] as LoopModel);
+            }
+          }}
         />
       </div>
       <div className="min-w-0 flex-1">
@@ -840,7 +896,7 @@ function ProviderModelRow({
           menuInPortal
           options={modelOptions}
           value={custom ? 'default' : shown}
-          isDisabled={custom || modelOptions.length === 1}
+          isDisabled={custom || (isOllama ? ollamaOptions.length === 0 : modelOptions.length === 1)}
           onChange={(id) => onModel(id as LoopModel)}
         />
       </div>

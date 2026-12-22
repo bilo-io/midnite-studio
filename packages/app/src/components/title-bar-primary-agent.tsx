@@ -17,13 +17,22 @@ import { LuCheck, LuSearch } from 'react-icons/lu';
 import { useStudioAgentProfiles } from '../compose/profile-launch';
 import { agentInstallHint, isAgentUnconfigured } from '../features/agent/agent-install-status';
 import { PROPRIETARY_IDS } from '../features/terminal/new-session-menu';
-import { useOllamaModels } from '@midnite/studio-feature-models/renderer';
+import { useOllamaModels, useOllamaStatus } from '@midnite/studio-feature-models/renderer';
 import { useAgents } from '../features/terminal/use-agents';
 import { fuzzyMatch } from '../services/palette/fuzzy-match';
 import { useUiStore } from '../store/ui-store';
 import { resolveAgentIcon } from './icons';
 import { Popover } from './popover';
 import { Tooltip } from './tooltip';
+
+/**
+ * Local model backends shown in the global agents menu's "Local" section.
+ * Kept out of `BUILTIN_AGENTS` (`@midnite/studio-shared`) so the terminal CLI
+ * roster stays strictly command-line agents.
+ */
+export const LOCAL_AGENTS: readonly AgentDefinition[] = [
+  { id: 'ollama', label: 'Ollama', command: 'ollama', args: [], accent: '#F5F5F5', icon: 'SiOllama' },
+];
 
 /** An agent's own default is stored as `null`; the catalogue spells it `default` for Claude. */
 function isDefaultModel(modelId: string | null | undefined): boolean {
@@ -50,7 +59,8 @@ export function TitleBarPrimaryAgent() {
   // Phase 154 Theme H: a custom agent the companion thinks through. One deleted under the pill shows the
   // built-in again; the companion clears the choice (and says so) on its next ask.
   const activeProfile = companionProfileId ? (profiles.find((p) => p.id === companionProfileId) ?? null) : null;
-  const activeAgent = agents.find((a) => a.id === primaryAgent) ?? agents[0];
+  const allAgents = useMemo(() => [...agents, ...LOCAL_AGENTS], [agents]);
+  const activeAgent = allAgents.find((a) => a.id === primaryAgent) ?? agents[0];
   const profileBase = activeProfile ? agents.find((a) => a.id === activeProfile.baseAgentId) : undefined;
   const ActiveIcon = activeProfile
     ? profileIcon(activeProfile)
@@ -115,9 +125,12 @@ export function TitleBarPrimaryAgent() {
             setPrimaryModel(primaryAgent, isDefaultModel(modelId) ? null : modelId);
             setOpen(false);
           }}
-          onSelect={(agentId) => {
+          onDefaultModel={(agentId, modelId) => {
+            setPrimaryModel(agentId, modelId);
+          }}
+          onSelect={(agentId, keepOpen) => {
             setPrimaryAgent(agentId);
-            setOpen(false);
+            if (!keepOpen) setOpen(false);
           }}
           onConfigure={(agentId) => {
             focusAgentInSettings(agentId);
@@ -134,14 +147,18 @@ function profileIcon(profile: AgentProfile) {
   return resolveAgentIcon({ id: profile.baseAgentId, ...(profile.icon ? { icon: profile.icon } : {}) });
 }
 
-function matchesQuery(query: string, agent: AgentDefinition): boolean {
+function matchesQuery(query: string, agent: AgentDefinition, sectionLabel?: string): boolean {
   const trimmed = query.trim();
   if (!trimmed) return true;
-  return Boolean(fuzzyMatch(trimmed, agent.label) ?? fuzzyMatch(trimmed, agent.command));
+  return Boolean(
+    fuzzyMatch(trimmed, agent.label) ??
+      fuzzyMatch(trimmed, agent.command) ??
+      (sectionLabel ? fuzzyMatch(trimmed, sectionLabel) : null),
+  );
 }
 
 type AgentSection = {
-  id: 'proprietary' | 'open-source';
+  id: 'proprietary' | 'open-source' | 'local';
   label: string;
   agents: AgentDefinition[];
 };
@@ -155,6 +172,7 @@ function PrimaryAgentPickerPanel({
   primaryModel,
   onSelectProfile,
   onSelectModel,
+  onDefaultModel,
   onSelect,
   onConfigure,
 }: {
@@ -168,9 +186,11 @@ function PrimaryAgentPickerPanel({
   primaryModel: string | null;
   /** Makes a custom agent the companion's (the primary agent is left as it is). */
   onSelectProfile: (profileId: string) => void;
-  /** Picks a model for the current primary agent. */
+  /** Picks a model for the current primary agent and closes the popover. */
   onSelectModel: (modelId: string) => void;
-  onSelect: (agentId: string) => void;
+  /** Auto-selects the first installed model without closing the popover. */
+  onDefaultModel: (agentId: string, modelId: string) => void;
+  onSelect: (agentId: string, keepOpen?: boolean) => void;
   /** Called instead of `onSelect` for an unconfigured agent — routes to Settings ▸ Agents. */
   onConfigure: (agentId: string) => void;
 }) {
@@ -180,10 +200,27 @@ function PrimaryAgentPickerPanel({
   // Reported up from `ModelSection` so one ArrowUp/ArrowDown walk covers both.
   const [models, setModels] = useState<AgentModelInfo[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const ollama = useOllamaModels();
+  const ollamaStatus = useOllamaStatus();
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  const ollamaNames = useMemo(
+    () => (ollama.data ?? []).map((m) => m.name),
+    [ollama.data],
+  );
+
+  // When Ollama is the active primary agent, ensure a valid installed model is
+  // defaulted to the first one if none is set (or the saved one was removed).
+  useEffect(() => {
+    if (primaryAgent !== 'ollama') return;
+    if (ollamaNames.length === 0) return;
+    if (!primaryModel || !ollamaNames.includes(primaryModel)) {
+      onDefaultModel('ollama', ollamaNames[0]!);
+    }
+  }, [primaryAgent, primaryModel, ollamaNames, onDefaultModel]);
 
   const filteredSections = useMemo<AgentSection[]>(() => {
     const proprietary = agents.filter(
@@ -192,6 +229,7 @@ function PrimaryAgentPickerPanel({
     const openSource = agents.filter(
       (a) => !PROPRIETARY_IDS.has(a.id) && matchesQuery(query, a),
     );
+    const local = LOCAL_AGENTS.filter((a) => matchesQuery(query, a, 'Local'));
 
     const result: AgentSection[] = [];
     if (proprietary.length > 0) {
@@ -199,6 +237,9 @@ function PrimaryAgentPickerPanel({
     }
     if (openSource.length > 0) {
       result.push({ id: 'open-source', label: 'Open Source', agents: openSource });
+    }
+    if (local.length > 0) {
+      result.push({ id: 'local', label: 'Local', agents: local });
     }
     return result;
   }, [agents, query]);
@@ -266,8 +307,16 @@ function PrimaryAgentPickerPanel({
       }
       const target = flatAgents[highlighted - filteredProfiles.length];
       if (target) {
-        if (isAgentUnconfigured(target, status)) onConfigure(target.id);
-        else onSelect(target.id);
+        if (target.id === 'ollama') {
+          onSelect('ollama', true);
+          if (ollamaNames.length > 0 && (!primaryModel || !ollamaNames.includes(primaryModel))) {
+            onDefaultModel('ollama', ollamaNames[0]!);
+          }
+        } else if (isAgentUnconfigured(target, status)) {
+          onConfigure(target.id);
+        } else {
+          onSelect(target.id);
+        }
       }
     }
   };
@@ -371,7 +420,7 @@ function PrimaryAgentPickerPanel({
                 // button — clicking (or Enter) routes to Settings ▸ Agents
                 // instead of setting it primary. See `new-session-picker.tsx`
                 // for the same split in the terminal's `+` menu.
-                const unconfigured = isAgentUnconfigured(agent, status);
+                const unconfigured = agent.id !== 'ollama' && isAgentUnconfigured(agent, status);
 
                 return (
                   <button
@@ -385,7 +434,18 @@ function PrimaryAgentPickerPanel({
                     aria-disabled={unconfigured ? true : undefined}
                     title={unconfigured ? agentInstallHint(agent) : undefined}
                     data-testid={`primary-agent-item-${agent.id}`}
-                    onClick={() => (unconfigured ? onConfigure(agent.id) : onSelect(agent.id))}
+                    onClick={() => {
+                      if (agent.id === 'ollama') {
+                        onSelect('ollama', true);
+                        if (ollamaNames.length > 0 && (!primaryModel || !ollamaNames.includes(primaryModel))) {
+                          onDefaultModel('ollama', ollamaNames[0]!);
+                        }
+                      } else if (unconfigured) {
+                        onConfigure(agent.id);
+                      } else {
+                        onSelect(agent.id);
+                      }
+                    }}
                     onMouseEnter={() => setHighlighted(itemIndex)}
                     className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors ${
                       isHighlighted ? 'bg-accent text-foreground' : 'text-foreground'
@@ -413,10 +473,13 @@ function PrimaryAgentPickerPanel({
         )}
       </div>
       {query.trim() || activeProfileId ? null : (
-        <div className="hide-scrollbar max-h-44 overflow-auto border-t border-border p-1">
+        <div className={primaryAgent === 'ollama' || models.length > 0 ? 'hide-scrollbar max-h-44 overflow-auto border-t border-border p-1' : 'hidden'}>
           <ModelSection
             agentId={primaryAgent}
             selected={primaryModel}
+            ollamaNames={ollamaNames}
+            ollamaReachable={ollamaStatus.data?.reachable}
+            ollamaLoading={ollama.isPending || ollamaStatus.isPending}
             offset={rowCount}
             highlighted={highlighted}
             onHighlight={setHighlighted}
@@ -430,13 +493,16 @@ function PrimaryAgentPickerPanel({
 }
 
 /**
- * The primary agent's model list, under the agent rows. Rendered only for an
- * agent offering more than one model; Ollama's come from the daemon, so the
- * query lives here and runs only while the panel is open on Ollama.
+ * The primary agent's model list, under the agent rows. Rendered for agents
+ * offering more than one model, and always for Ollama (even with 1 model, or
+ * to explain when the daemon is offline / has no models installed).
  */
 function ModelSection({
   agentId,
   selected,
+  ollamaNames,
+  ollamaReachable,
+  ollamaLoading,
   offset,
   highlighted,
   onHighlight,
@@ -445,6 +511,9 @@ function ModelSection({
 }: {
   agentId: string;
   selected: string | null;
+  ollamaNames: string[];
+  ollamaReachable: boolean | undefined;
+  ollamaLoading: boolean;
   /** Index of the first model row in the panel's single keyboard walk. */
   offset: number;
   highlighted: number;
@@ -452,19 +521,37 @@ function ModelSection({
   onSelect: (modelId: string) => void;
   onModels: (models: AgentModelInfo[]) => void;
 }) {
-  const ollama = useOllamaModels();
+  const isOllama = agentId === 'ollama';
   const listed = useMemo(() => {
-    const models = modelsForAgent(agentId, agentId === 'ollama' ? ollama.data?.map((m) => m.name) : undefined);
+    const models = modelsForAgent(agentId, isOllama ? ollamaNames : undefined);
+    if (isOllama) return models;
     return models.length > 1 ? models : [];
-  }, [agentId, ollama.data]);
+  }, [agentId, isOllama, ollamaNames]);
 
   useEffect(() => {
     onModels(listed);
     return () => onModels([]);
   }, [listed, onModels]);
 
-  if (listed.length === 0) return null;
-  const current = selected ?? 'default';
+  if (listed.length === 0) {
+    if (!isOllama) return null;
+    const message = ollamaLoading
+      ? 'Checking installed models…'
+      : ollamaReachable === false
+        ? 'Ollama is not running.'
+        : 'No Ollama models installed.';
+    return (
+      <div data-testid="primary-model-section" role="group" aria-label="Model">
+        <div className="px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          Model
+        </div>
+        <p data-testid="primary-model-empty" className="px-2.5 py-2 text-xs text-muted-foreground">
+          {message}
+        </p>
+      </div>
+    );
+  }
+  const current = isOllama ? (selected && listed.some((m) => m.id === selected) ? selected : listed[0]!.id) : (selected ?? 'default');
 
   return (
     <div data-testid="primary-model-section" role="group" aria-label="Model">

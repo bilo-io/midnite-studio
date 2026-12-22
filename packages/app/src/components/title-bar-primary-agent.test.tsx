@@ -283,4 +283,107 @@ describe('TitleBarPrimaryAgent', () => {
       expect(screen.queryByTestId('primary-model-section')).toBeNull();
     });
   });
+
+  describe('Local category and Ollama', () => {
+    it('shows a Local section with Ollama after Open Source and matches searches for "local" and "ollama"', () => {
+      renderView(<TitleBarPrimaryAgent />);
+      fireEvent.click(screen.getByTestId('titlebar-primary-agent'));
+
+      expect(screen.getByText('Local')).toBeTruthy();
+      expect(screen.getByTestId('primary-agent-item-ollama')).toBeTruthy();
+
+      const input = screen.getByPlaceholderText('Find an agent…');
+      fireEvent.change(input, { target: { value: 'local' } });
+      expect(screen.getByText('Local')).toBeTruthy();
+      expect(screen.getByTestId('primary-agent-item-ollama')).toBeTruthy();
+      expect(screen.queryByText('Proprietary')).toBeNull();
+
+      fireEvent.change(input, { target: { value: 'ollama' } });
+      expect(screen.getByTestId('primary-agent-item-ollama')).toBeTruthy();
+    });
+
+    it('keeps the popover open when clicking Ollama, auto-selects the first installed model, and shows Ollama on the trigger', async () => {
+      renderView(<TitleBarPrimaryAgent />, {
+        fixtures: {
+          ...fixtures,
+          ollamaStatus: { reachable: true, version: '0.5.0', host: 'http://127.0.0.1:11434' },
+          ollamaModels: [{ name: 'qwen3:14b' }, { name: 'llama3.2:3b' }],
+        },
+      });
+
+      fireEvent.click(screen.getByTestId('titlebar-primary-agent'));
+      fireEvent.click(screen.getByTestId('primary-agent-item-ollama'));
+
+      // Popover stays open so the user can pick a specific installed model
+      expect(screen.getByPlaceholderText('Find an agent…')).toBeTruthy();
+      expect(useUiStore.getState().primaryAgent).toBe('ollama');
+
+      // Installed models appear and the first one is selected by default
+      expect(await screen.findByTestId('primary-model-item-qwen3:14b')).toBeTruthy();
+      expect(screen.getByTestId('primary-model-item-llama3.2:3b')).toBeTruthy();
+      await vi.waitFor(() => {
+        expect(useUiStore.getState().primaryModelByAgent['ollama']).toBe('qwen3:14b');
+      });
+
+      // Trigger reflects Ollama and the chosen model
+      const trigger = screen.getByTestId('titlebar-primary-agent');
+      expect(trigger.getAttribute('aria-label')).toBe('Primary agent: Ollama · qwen3:14b');
+
+      // Picking a specific model updates the store and closes the popover
+      fireEvent.click(screen.getByTestId('primary-model-item-llama3.2:3b'));
+      expect(useUiStore.getState().primaryModelByAgent['ollama']).toBe('llama3.2:3b');
+      expect(screen.queryByPlaceholderText('Find an agent…')).toBeNull();
+    });
+
+    it('still shows the model section when only one Ollama model is installed', async () => {
+      useUiStore.setState({ primaryAgent: 'ollama', primaryModelByAgent: {} });
+      renderView(<TitleBarPrimaryAgent />, {
+        fixtures: {
+          ...fixtures,
+          ollamaStatus: { reachable: true, version: '0.5.0', host: 'http://127.0.0.1:11434' },
+          ollamaModels: [{ name: 'phi4:mini' }],
+        },
+      });
+
+      fireEvent.click(screen.getByTestId('titlebar-primary-agent'));
+      expect(await screen.findByTestId('primary-model-item-phi4:mini')).toBeTruthy();
+      await vi.waitFor(() => {
+        expect(useUiStore.getState().primaryModelByAgent['ollama']).toBe('phi4:mini');
+      });
+    });
+
+    it('shows a non-crashing offline state when Ollama is unreachable', async () => {
+      useUiStore.setState({ primaryAgent: 'ollama', primaryModelByAgent: {} });
+      renderView(<TitleBarPrimaryAgent />, {
+        fixtures: {
+          ...fixtures,
+          ollamaStatus: { reachable: false, version: null, host: 'http://127.0.0.1:11434' },
+          ollamaModels: [],
+        },
+      });
+
+      fireEvent.click(screen.getByTestId('titlebar-primary-agent'));
+      const empty = await screen.findByTestId('primary-model-empty');
+      await vi.waitFor(() => {
+        expect(empty.textContent).toBe('Ollama is not running.');
+      });
+    });
+
+    it('shows a non-crashing empty state when Ollama is reachable with no models', async () => {
+      useUiStore.setState({ primaryAgent: 'ollama', primaryModelByAgent: {} });
+      renderView(<TitleBarPrimaryAgent />, {
+        fixtures: {
+          ...fixtures,
+          ollamaStatus: { reachable: true, version: '0.5.0', host: 'http://127.0.0.1:11434' },
+          ollamaModels: [],
+        },
+      });
+
+      fireEvent.click(screen.getByTestId('titlebar-primary-agent'));
+      const empty = await screen.findByTestId('primary-model-empty');
+      await vi.waitFor(() => {
+        expect(empty.textContent).toBe('No Ollama models installed.');
+      });
+    });
+  });
 });

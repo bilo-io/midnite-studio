@@ -1,4 +1,5 @@
-import type { ComponentType, ReactElement } from 'react';
+import { useContext, type ComponentType, type ReactElement } from 'react';
+import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query';
 
 import { FrameChromeProvider } from '@midnite/studio-frame';
 import {
@@ -16,6 +17,7 @@ import {
   useCompanionStore,
 } from '@midnite/studio-feature-companion/renderer';
 import { SuiteTrustPrompt } from '@midnite/studio-feature-tests/renderer';
+import { bridge } from '@midnite/studio-frame';
 
 import { AiComposer, useComposerMic } from '../components/ai-thread';
 import { resolveAgentIcon } from '../components/icons';
@@ -33,6 +35,36 @@ import { useKnownSkills, useRepoStats, useRepos } from '../services/queries';
 import { useUiStore } from '../store/ui-store';
 import { startStudioLoopProfileSession, useStudioAgentProfilesForPicker } from './profile-pickers';
 import { STUDIO_CHROME } from './studio-chrome';
+
+/** Only for a view rendered with no query provider (a bare component test): no retries, no shared cache. */
+const FALLBACK_QUERY_CLIENT = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function useStudioLocalModels(): { reachable: boolean; models: readonly string[] } {
+  const client = useContext(QueryClientContext) ?? FALLBACK_QUERY_CLIENT;
+  const status = useQuery(
+    {
+      queryKey: ['ollama-status'] as const,
+      queryFn: async () => (await bridge()?.ollama.status()) ?? { reachable: false, version: null, host: '' },
+      staleTime: 0,
+    },
+    client,
+  );
+  const models = useQuery(
+    {
+      queryKey: ['ollama-models'] as const,
+      queryFn: async () => {
+        const result = await bridge()?.ollama.list();
+        return result?.ok ? result.value.models : [];
+      },
+      staleTime: 0,
+    },
+    client,
+  );
+  return {
+    reachable: status.data?.reachable ?? false,
+    models: (models.data ?? []).map((m) => m.name),
+  };
+}
 
 function StudioExtrasComposer({ value, onChange, ...rest }: LoopsExtrasComposerProps) {
   const mic = useComposerMic({ onTranscript: (text) => onChange(appendDictation(value, text)) });
@@ -98,6 +130,7 @@ export const STUDIO_LOOPS_HOST = {
   },
   useAgents: () => useAgents(),
   useAgentProfiles: useStudioAgentProfilesForPicker,
+  useLocalModels: useStudioLocalModels,
   useRepos: () => useRepos(),
   useKnownSkills: (repoId, enabled) => useKnownSkills(repoId, enabled),
   useContributors: (repoId, enabled) => {

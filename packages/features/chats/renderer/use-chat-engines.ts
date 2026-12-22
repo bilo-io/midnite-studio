@@ -33,6 +33,8 @@ export type ChatEngine = {
   available: boolean;
   reason?: string;
   models: ChatEngineModel[];
+  /** Optional picker section header (e.g. "Local" for Ollama). */
+  group?: string;
   /** The model id meaning "the CLI's default" (agents) — mapped to `null` on the wire. */
   defaultModelId: string | null;
 };
@@ -95,6 +97,7 @@ export function ollamaEngine(opts: { reachable: boolean; models: readonly string
     id: CHAT_ENGINE_OLLAMA,
     label: 'Ollama (local)',
     kind: 'ollama',
+    group: 'Local',
     icon: SiOllama,
     available: opts.reachable && opts.models.length > 0,
     ...(opts.reachable

@@ -921,7 +921,10 @@ export function useCommitMessageAi() {
  * setting reroutes both without touching a dialog.
  */
 function withHeadlessAiModel<T extends object>(input: T): T & { ollamaModel?: string } {
-  const model = useUiStore.getState().headlessAiOllamaModel;
+  const state = useUiStore.getState();
+  const model =
+    state.headlessAiOllamaModel ??
+    (state.primaryAgent === 'ollama' ? (state.primaryModelByAgent['ollama'] ?? null) : null);
   return model ? { ...input, ollamaModel: model } : input;
 }
 

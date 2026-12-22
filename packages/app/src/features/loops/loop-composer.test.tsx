@@ -189,7 +189,9 @@ describe('LoopComposer — idle', () => {
   it('reports a provider by roster id, and offers every roster agent', () => {
     const { props } = renderComposer();
     fireEvent.mouseDown(combobox('Provider'));
-    expect(screen.getAllByRole('option')).toHaveLength(BUILTIN_AGENTS.length);
+    // Every built-in roster agent plus the Local "Ollama" entry.
+    expect(screen.getAllByRole('option')).toHaveLength(BUILTIN_AGENTS.length + 1);
+    expect(screen.getByRole('option', { name: 'Ollama' })).toBeTruthy();
 
     pickInSelect('Provider', 'Codex');
     expect(props.onAgent).toHaveBeenCalledWith('codex');
