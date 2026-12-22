@@ -36,6 +36,9 @@ except ImportError:  # Python < 3.11: TOML lockfiles are reported as "not checke
     tomllib = None
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".build"}
+# Build output folders: skipped when scanning a local folder (reported NOT CHECKED), but scanned in --archive mode, where
+# the tree holds only committed files, so a committed dist/cli.js is part of what the commit ships.
+BUILD_DIRS = {"dist", "build", ".build"}
 MAX_BYTES = 2_000_000
 HALF = 1_000_000  # head and tail read from a text file over MAX_BYTES
 PROSE_EXT = {".md", ".markdown", ".txt", ".mdx", ".rst", ".yaml", ".yml", ".json", ".toml"}
@@ -928,12 +931,16 @@ def count_files(path, cap=50_000):
     return str(n)
 
 
-def walk(root, skipped):
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+def walk(root, skipped, archive=False, unreadable=None):
+    def onerror(e):
+        if unreadable is not None:
+            unreadable.append((e.filename or root, e.__class__.__name__))
+    skip = SKIP_DIRS - BUILD_DIRS if archive else SKIP_DIRS
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=onerror):
         keep = []
         for d in dirnames:
             full = os.path.join(dirpath, d)
-            if d in SKIP_DIRS and not os.path.islink(full):
+            if d in skip and not os.path.islink(full):
                 skipped.append(full)
             elif os.path.realpath(full) == SELF_DIR:
                 skipped.append(full)
@@ -994,7 +1001,7 @@ def installed_triggers(dirs, exclude_root):
     return found
 
 
-def scan(root, skills_dirs):
+def scan(root, skills_dirs, archive=False):
     root = os.path.abspath(root)
     findings, urls, inventory = [], Counter(), Counter()
     skills = []
@@ -1024,7 +1031,8 @@ def scan(root, skills_dirs):
 
     git_state = git_preflight(root, add)
     skipped_dirs = []
-    for path in walk(root, skipped_dirs):
+    unreadable_dirs = []
+    for path in walk(root, skipped_dirs, archive, unreadable_dirs):
         try:
             scan_file(root, path, add, urls, inventory, skills, ctx)
         except Exception as e:  # one hostile file must not end the audit, and must not read as clean
@@ -1034,7 +1042,12 @@ def scan(root, skills_dirs):
     for d in skipped_dirs:
         if os.path.basename(d) == ".git":
             continue
-        add("INFO", "inventory", d, None, "folder skipped, %s files not scanned" % count_files(d), rule="skipped-dir")
+        if os.path.basename(d) in BUILD_DIRS:
+            add("MED", "inventory", d, None, "not checked: build output folder skipped, %s files not scanned (use --archive on a git archive of the commit to scan it)" % count_files(d), rule="not-checked")
+        else:
+            add("INFO", "inventory", d, None, "folder skipped, %s files not scanned" % count_files(d), rule="skipped-dir")
+    for d, why in unreadable_dirs:
+        add("MED", "inventory", d, None, "not checked: folder unreadable (%s), its files were not scanned" % why, rule="not-checked")
     if ctx["unscanned_ext"]:
         top = ", ".join("%s (%d)" % kv for kv in ctx["unscanned_ext"].most_common(15))
         add("INFO", "inventory", root, None, "text files with no code rules applied, by extension: %s" % top, rule="unscanned-ext")
@@ -1286,6 +1299,8 @@ def main(argv=None):
                                         "3 no HIGH finding but something was NOT CHECKED (not a clean result).")
     ap.add_argument("target", help="directory to scan")
     ap.add_argument("--json", action="store_true", help="print JSON instead of markdown")
+    ap.add_argument("--archive", action="store_true",
+                    help="the target is a `git archive` export (committed files only): scan dist/, build/ and .build/ too")
     ap.add_argument("--skills-dir", action="append", default=[],
                     help="a directory of installed skills to check trigger collisions against (repeatable)")
     args = ap.parse_args(argv)
@@ -1293,7 +1308,7 @@ def main(argv=None):
         print("not a directory: %s" % clean(args.target), file=sys.stderr)
         return 2
     try:
-        report = scan(args.target, args.skills_dir)
+        report = scan(args.target, args.skills_dir, args.archive)
     except Exception as e:
         print("scanner failed: %s: %s" % (e.__class__.__name__, clean(e)), file=sys.stderr)
         return 2

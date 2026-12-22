@@ -96,7 +96,7 @@ git -C "$REPO" archive "$audited" | tar -x -C "$TREE"
 SCAN_OUT="$WORK/scan.json"
 rc=0
 STEP="running the scanner"
-python3 -I "$SCAN" "$TREE" --json > "$SCAN_OUT" || rc=$?
+python3 -I "$SCAN" "$TREE" --archive --json > "$SCAN_OUT" || rc=$?
 # scan.py exits 1 when it found a HIGH finding (a verdict, not a failure of this wrapper) and 3 when it found no
 # HIGH but could not check something (passed through, never turned into 0 or 2). Exit 2 or anything else means
 # it failed or could not scan a file.
@@ -139,6 +139,10 @@ PY
 # Paths the archive could not hold are HIGH "not scanned": the verdict is at least 1.
 if [ "$(python3 -I -c 'import json,sys; a=json.loads(sys.argv[1]); print(1 if a["case_collision_groups"] or a["count_mismatch"] else 0)' "$ARCHIVE")" = 1 ]; then
   [ "$rc" = 1 ] || rc=1
+fi
+# Files hidden by export-ignore and submodules are not in the archive, so they were not scanned: no HIGH is then 3, not 0.
+if [ "$rc" = 0 ] && [ "$(python3 -I -c 'import json,sys; a=json.loads(sys.argv[1]); print(1 if a["missing_from_archive"] or a["submodule_count"] else 0)' "$ARCHIVE")" = 1 ]; then
+  rc=3
 fi
 
 PROV="{}"
@@ -189,11 +193,11 @@ if a.get("missing_from_archive") or a.get("submodule_count"):
         a.get("missing_from_archive", 0), a.get("files_in_commit", 0), (" e.g. " + ", ".join(a["missing_examples"][:5])) if a.get("missing_examples") else "",
         a.get("submodule_count", 0), (" " + ", ".join(a["submodules"][:5])) if a.get("submodules") else ""))
 elif not (a.get("case_collision_groups") or a.get("count_mismatch")):
-    print("-- archive: all %d files of the commit were scanned, no submodules" % a.get("files_in_commit", 0))
+    print("-- archive: all %d files of the commit were scanned, no submodules (dist/, build/ and .build/ included; node_modules/, venv/ and similar are skipped: see the scan report)" % a.get("files_in_commit", 0))
 PY
   [ -z "$INTENT" ] || echo "-- model intent read (advisory): $INTENT"
   STEP="printing the scanner report"
-  rc2=0; python3 -I "$SCAN" "$TREE" || rc2=$?
+  rc2=0; python3 -I "$SCAN" "$TREE" --archive || rc2=$?
   case "$rc2" in 0|1|3) ;; *) die "scanner failed or could not scan a file (exit $rc2): the audit is INCOMPLETE" ;; esac
 fi
 case "$rc" in
