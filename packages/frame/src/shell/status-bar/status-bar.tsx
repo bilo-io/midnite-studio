@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 import { collapseFor } from '../../lib/density';
+import { isRightStatusSegmentVisible, useStatusBarPrefsStore } from '../../prefs/status-bar-prefs-store';
 import { OverflowPopover } from './overflow-popover';
 import type { StatusSegment, StatusZone } from './segments';
 import {
@@ -205,9 +206,14 @@ export function StatusBar({ segments, fab = null, liveRegions = null }: StatusBa
   const overflow = useZoneDensities(footerRef, leftRef, centerRef, rightRef);
   remeasure.current = overflow.remeasure;
   const densityByZone = overflow.densities;
+  const rightItems = useStatusBarPrefsStore((s) => s.rightItems);
+
+  const visibleSegments = segments.filter(
+    (s) => s.zone !== 'right' || isRightStatusSegmentVisible(s.id, rightItems),
+  );
 
   const byZone = Object.fromEntries(
-    ZONES.map((zone) => [zone, collapseFor(zoneSegments(segments, zone), densityByZone[zone])]),
+    ZONES.map((zone) => [zone, collapseFor(zoneSegments(visibleSegments, zone), densityByZone[zone])]),
   ) as Record<StatusZone, CollapseResult>;
 
   // Concatenated in zone order rather than re-sorted globally: priority is
