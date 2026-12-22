@@ -575,7 +575,7 @@ describe('deps_check.py round 2: requirement files with other names', () => {
     });
     const { code, report } = await deps(dir);
     expect(report.files_checked).toEqual(expect.arrayContaining(['reqs/prod.txt', 'requirements-prod.lock', 'deploy/pins.cfg']));
-    expect(report.stats.verified).toBe(1); // one pair asked, three files read
+    expect(report.stats).toMatchObject({ verified: 3, queried: 1 }); // three files read, one pair asked
     const sk = report.skipped.join('\n');
     expect(sk).toMatch(/ci\.yml: passes `-r ci\/missing\.txt` to pip but no such file/);
     expect(sk).toMatch(/Makefile: passes `-r \$\(REQ\)` to pip through a variable/);
