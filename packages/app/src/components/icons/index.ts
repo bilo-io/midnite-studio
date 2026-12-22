@@ -4,11 +4,15 @@ import {
   SiAnthropic,
   SiCline,
   SiCursor,
+  SiDeepseek,
   SiGithubcopilot,
   SiGooglegemini,
+  SiMeta,
   SiMistralai,
+  SiNvidia,
   SiOllama,
   SiOpencode,
+  SiQwen,
 } from 'react-icons/si';
 
 import type { IconComponent } from '../icon-button';
@@ -71,11 +75,15 @@ const REACT_ICONS: Record<string, IconComponent> = {
   SiAnthropic,
   SiCline,
   SiCursor,
+  SiDeepseek,
   SiGithubcopilot,
   SiGooglegemini,
+  SiMeta,
   SiMistralai,
+  SiNvidia,
   SiOllama,
   SiOpencode,
+  SiQwen,
 };
 
 export const AGENT_ICONS: Readonly<Record<string, IconComponent>> = {
@@ -107,6 +115,7 @@ export function resolveAgentIcon(agent: { id: string; icon?: string }): IconComp
   return Object.hasOwn(AGENT_ICONS, key) ? (AGENT_ICONS[key] as IconComponent) : LuTerminal;
 }
 
+export { resolveLocalModelIcon, type LocalModelVisual } from './local-model-icon';
 export {
   AiderIcon,
   AntigravityIcon,

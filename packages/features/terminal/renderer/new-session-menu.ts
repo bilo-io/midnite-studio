@@ -4,6 +4,7 @@ import type { AgentDefinition, AgentProbeState, AgentProfile, AgentStatus } from
 
 import type { IconComponent } from '@midnite/studio-frame';
 import { agentInstallHint, isAgentUnconfigured } from '@midnite/studio-frame';
+import type { TerminalLocalModel } from './host';
 
 /**
  * The `+` menu's rows, as data.
@@ -96,7 +97,7 @@ export const BASE_CLI_NOT_FOUND = 'Base CLI not found';
 
 export type AgentSection =
   | { id: 'custom'; label: string; rows: ProfileRow[] }
-  | { id: 'proprietary' | 'open-source'; label: string; rows: AgentRow[] };
+  | { id: 'proprietary' | 'open-source' | 'local'; label: string; rows: AgentRow[] };
 
 export type BuildAgentSectionsInput = {
   agents: AgentDefinition[];
@@ -115,6 +116,12 @@ export type BuildAgentSectionsInput = {
   hasWorktree: boolean;
   /** Saved custom agents (Phase 154): a "Your agents" section first, sorted by name. None, no section. */
   profiles?: readonly AgentProfile[];
+  /**
+   * Installed local Ollama models (e.g. from Studio's `useLocalModels` host port).
+   * When defined (even empty), a "Local" section is appended with an Ollama row
+   * plus one row per installed model using its resolved icon (fallback: `SiOllama`).
+   */
+  localModels?: readonly TerminalLocalModel[];
 };
 
 /**
@@ -133,6 +140,7 @@ export function buildAgentSections({
   hasWorktree,
   resolveIcon,
   profiles = [],
+  localModels,
 }: BuildAgentSectionsInput): AgentSection[] {
   const toRow = (agent: AgentDefinition): AgentRow => {
     // The worktree reason wins: with nowhere to open a session, a row is
@@ -191,6 +199,44 @@ export function buildAgentSections({
   }
   if (openSource.length > 0) {
     sections.push({ id: 'open-source', label: 'Open Source', rows: openSource });
+  }
+  if (localModels !== undefined) {
+    const disabled = !hasWorktree;
+    const toLocalRow = (key: string, agent: AgentDefinition): AgentRow => ({
+      kind: 'agent',
+      key,
+      agent,
+      icon: resolveIcon(agent),
+      checking: false,
+      iconStyle: disabled ? undefined : { color: agent.accent },
+      disabled,
+      unconfigured: false,
+      disabledReason: disabled ? NO_WORKTREE : undefined,
+    });
+    const ollamaAgent: AgentDefinition = {
+      id: 'ollama',
+      label: 'Ollama',
+      command: 'ollama',
+      args: [],
+      accent: '#F5F5F5',
+      icon: 'SiOllama',
+    };
+    const localRows: AgentRow[] = [toLocalRow('ollama', ollamaAgent)];
+    for (const model of localModels) {
+      const icon = model.icon ?? 'SiOllama';
+      const accent = model.accent ?? '#F5F5F5';
+      localRows.push(
+        toLocalRow(`ollama:${model.name}`, {
+          id: 'ollama',
+          label: model.name,
+          command: 'ollama',
+          args: ['run', model.name],
+          accent,
+          icon,
+        }),
+      );
+    }
+    sections.push({ id: 'local', label: 'Local', rows: localRows });
   }
   return sections;
 }
