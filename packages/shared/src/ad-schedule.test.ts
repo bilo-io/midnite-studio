@@ -91,6 +91,18 @@ describe('nextAdDue', () => {
       expected: true,
     },
     {
+      name: 'floors everyActiveMinutes at 5 when a cadence bypassed the schema',
+      state: { activeMinutesSinceLast: 4, shownToday: 0, dayKey: today, firstSessionStartedAt: pastGrace },
+      cadence: baseCadence({ everyActiveMinutes: 2 }),
+      expected: false,
+    },
+    {
+      name: 'true at the 5-minute floor',
+      state: { activeMinutesSinceLast: 5, shownToday: 0, dayKey: today, firstSessionStartedAt: pastGrace },
+      cadence: baseCadence({ everyActiveMinutes: 2 }),
+      expected: true,
+    },
+    {
       name: 'false when daily cap is reached on the same local day',
       state: { activeMinutesSinceLast: 30, shownToday: 3, dayKey: today, firstSessionStartedAt: pastGrace },
       cadence: baseCadence({ maxPerDay: 3 }),

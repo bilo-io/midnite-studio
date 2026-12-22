@@ -24,11 +24,16 @@ export interface PickerModel {
   recommended?: boolean;
 }
 
-/** Case-insensitive substring filter over labels (and ids). */
-export function filterPickerItems<T extends { id: string; label: string }>(items: readonly T[], query: string): T[] {
+/** Case-insensitive substring filter over labels, ids, and group headers. */
+export function filterPickerItems<T extends { id: string; label: string; group?: string }>(items: readonly T[], query: string): T[] {
   const q = query.trim().toLowerCase();
   if (!q) return [...items];
-  return items.filter((i) => i.label.toLowerCase().includes(q) || i.id.toLowerCase().includes(q));
+  return items.filter(
+    (i) =>
+      i.label.toLowerCase().includes(q) ||
+      i.id.toLowerCase().includes(q) ||
+      (i.group !== undefined && i.group.toLowerCase().includes(q)),
+  );
 }
 
 function SearchList<
