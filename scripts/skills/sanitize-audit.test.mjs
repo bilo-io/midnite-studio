@@ -262,9 +262,9 @@ describe('scan.py: git metadata that is not parsed is MED "not inspected" (exit 
     expect(gitFindings(bare).some((f) => /filter\.x\.clean/.test(f.detail))).toBe(true);
   });
   it('reports keys the first version missed', () => {
-    const dir = fixture({ ...GITDIR, '.git/config': '[pager]\n log = evil\n[submodule "s"]\n update = !evil\n[remote "o"]\n url = ext::sh -c evil\n[core]\n alternateRefsCommand = evil\n[http]\n sslVerify = false\n' });
+    const dir = fixture({ ...GITDIR, '.git/config': '[pager]\n log = evil\n[submodule "s"]\n update = !evil\n[remote "o"]\n url = ext::sh -c evil\n[interactive]\n diffFilter = evil\n[core]\n alternateRefsCommand = evil\n[gpg "ssh"]\n defaultKeyCommand = evil\n[tar "z"]\n command = evil\n[http]\n sslVerify = false\n' });
     const text = gitFindings(dir).map((f) => `${f.severity} ${f.detail}`).join('\n');
-    for (const k of ['HIGH pager\\.log', 'HIGH submodule\\.s\\.update', 'HIGH remote\\.o\\.url = ext::', 'HIGH core\\.alternaterefscommand', 'MED http\\.sslverify']) expect(text).toMatch(new RegExp(k));
+    for (const k of ['HIGH pager\\.log', 'HIGH submodule\\.s\\.update', 'HIGH remote\\.o\\.url = ext::', 'HIGH core\\.alternaterefscommand', 'HIGH interactive\\.difffilter', 'HIGH gpg\\.ssh\\.defaultkeycommand', 'HIGH tar\\.z\\.command', 'MED http\\.sslverify']) expect(text).toMatch(new RegExp(k));
   });
   it('CRITICAL 1: reports .git/commondir (git would read config from elsewhere) and exits 3', () => {
     const dir = fixture({ ...GITDIR, '.git/config': '[core]\n\tbare = false\n', '.git/commondir': '../../elsewhere\n' });

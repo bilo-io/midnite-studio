@@ -250,15 +250,15 @@ def read_text(path):
 # A report of what is there, not a safety verdict: a clone's git directory can make git run programs
 # (config keys, hooks, a commondir or gitfile that points git at config nobody read), so nothing here says
 # that running git in the folder is safe. The skill reads HEAD and refs as text and compares a fresh clone.
-GIT_RUNS = re.compile(r"^(core\.(fsmonitor|hookspath|sshcommand|pager|editor|askpass|gitproxy|alternaterefscommand)"
-                      r"|pager\..+|filter\..+\.(clean|smudge|process)|diff\..+\.(textconv|command)|diff\.external"
-                      r"|merge\..+\.driver|credential(\..+)?\.helper|gpg(\..+)?\.program|uploadpack\.packobjectshook"
-                      r"|remote\..+\.(uploadpack|receivepack|vcs)|submodule\..+\.update|sequence\.editor|sendemail\..+)$")
+GIT_RUNS = re.compile(r"^(core\.(sshcommand|gitproxy|alternaterefscommand)|filter\..+\.(clean|smudge|process)|diff\.external|submodule\..+\.update"
+                      r"|remote\..+\.(uploadpack|receivepack|vcs)|uploadpack\.packobjectshook|sendemail\..+|pager\..+"
+                      r"|(.+\.)?(fsmonitor|hookspath|command|program|textconv|driver|helper|difffilter|defaultkeycommand|askpass|editor|pager|cmd))$")
 GIT_TRANSPORT = re.compile(r"^(url\..+\.(pushinsteadof|insteadof)|remote\..+\.(pushurl|proxy)|http(\..+)?\.(proxy|sslverify|sslcainfo|extraheader)"
                            r"|protocol\..+|core\.gitproxy|credential\..*url.*)$")
-GIT_BENIGN = {"core.fsmonitor": {"true", "false"}, "core.hookspath": {"/dev/null"}, "core.pager": {"less", "cat", "more", "less -frx"},
-              "filter.lfs.clean": {"git-lfs clean -- %f"}, "filter.lfs.smudge": {"git-lfs smudge -- %f"},
-              "filter.lfs.process": {"git-lfs filter-process"}, "credential.helper": {"osxkeychain", "store", "cache", "manager"}}
+# values a plain clone has for keys that otherwise name a program (by the last part of the key)
+GIT_BENIGN = {"fsmonitor": {"true", "false"}, "hookspath": {"/dev/null"}, "pager": {"less", "cat", "more", "less -frx", "true", "false"},
+              "helper": {"osxkeychain", "store", "cache", "manager", "manager-core"},
+              "clean": {"git-lfs clean -- %f"}, "smudge": {"git-lfs smudge -- %f"}, "process": {"git-lfs filter-process"}}
 
 
 def git_config_entries(path, add, label):
@@ -311,7 +311,7 @@ def git_config_entries(path, add, label):
             risky = v.startswith("-") or "::" in v
             add("HIGH" if risky else "INFO", "git-config", path, n, "%s%s" % (short, ": ext:: or option-like URL, runs a command" if risky else ""))
         elif GIT_RUNS.match(key):
-            if v.lower() in GIT_BENIGN.get(key, ()) or (key.startswith("pager.") and v.lower() in ("true", "false")):
+            if v.lower() in GIT_BENIGN.get(key.rsplit(".", 1)[-1], ()):
                 continue
             add("HIGH", "git-config", path, n, "%s: names a program git runs" % short)
         elif GIT_TRANSPORT.match(key):
