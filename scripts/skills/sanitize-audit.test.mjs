@@ -150,6 +150,12 @@ const deps = (dir, ...extra) => new Promise((resolve) => {
   p.stderr.on('data', (d) => { err += d; });
   p.on('close', (code) => resolve({ code, err, report: out ? JSON.parse(out) : null }));
 });
+const depsText = (dir) => new Promise((resolve) => {
+  const p = spawn('python3', ['-I', DEPS, dir, '--index-url', base, '--budget', '20']);
+  let out = '';
+  p.stdout.on('data', (d) => { out += d; });
+  p.on('close', () => resolve(out));
+});
 const kinds = (rep) => rep.findings.map((f) => f.kind);
 
 describe('deps_check.py (PyPI stubbed on loopback)', () => {
@@ -584,13 +590,13 @@ describe('deps_check.py round 2: requirement files with other names', () => {
     const o = await deps(ok);
     expect(o.code).toBe(0);
     expect(o.report.files_checked).toEqual(['reqs/prod.txt']);
-    const txt = spawnSync('python3', ['-I', DEPS, ok, '--index-url', base], { encoding: 'utf8' }).stdout;
+    const txt = await depsText(ok);
     expect(txt).toMatch(/every file found was checked/);
     expect(txt).toMatch(/Checked files \(1\): `reqs\/prod\.txt`/);
   });
 
-  it('N2 does not claim names were sent when nothing was', () => {
-    const none = spawnSync('python3', ['-I', DEPS, fixture({ 'requirements.txt': 'loose>=1\n' }), '--index-url', base], { encoding: 'utf8' }).stdout;
+  it('N2 does not claim names were sent when nothing was', async () => {
+    const none = await depsText(fixture({ 'requirements.txt': 'loose>=1\n' }));
     expect(none).toMatch(/Network: nothing was sent\./);
     expect(none).not.toMatch(/were sent, to/);
   });
