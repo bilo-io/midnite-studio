@@ -28,6 +28,7 @@ import stat
 import sys
 import unicodedata
 from collections import Counter, defaultdict
+from itertools import accumulate
 
 try:
     import tomllib
@@ -877,18 +878,26 @@ MIXED_SCRIPT = re.compile(r"[^\W\d_]{3,60}")
 NON_LATIN = re.compile("[\u0370-\u03ff\u0400-\u04ff]")
 
 
+ESCAPES = re.compile(r"\\[nrt]|\\x0[9ad]|\\u00a0", re.I)
+QUOTE_MARKS = re.compile(r"^[^\S\n]{0,10}(?:>[^\S\n]{0,3}){1,6}", re.M)
+SPACES = re.compile(r"[^\S\n]+")
+DASHES = {ord("-"): " ", ord("_"): " "}
+
+
 def normalise_prose(text):
     """Lines of text with the evasions removed that defeat a phrase match: HTML entities, NBSP and other Unicode
     spaces (NFKC), look-alike Cyrillic and Greek letters, blockquote markers, literal backslash-n/r/t, repeated
-    whitespace. One output line per input line."""
-    out = []
-    for line in text.split("\n"):
-        line = html.unescape(line)
-        line = unicodedata.normalize("NFKC", line).translate(CONFUSABLES)
-        line = re.sub(r"^\s{0,10}(?:>\s{0,3}){1,6}", "", line)
-        line = re.sub(r"\\[nrt]|\\x0[9ad]|\\u00a0", " ", line, flags=re.I)
-        out.append(re.sub(r"\s+", " ", line))
-    return out
+    whitespace. One output line per input line. Whole-text passes, each skipped when it cannot apply (megabytes of
+    plain ASCII cost almost nothing)."""
+    if "&" in text:
+        text = html.unescape(text)
+    if not text.isascii():
+        text = unicodedata.normalize("NFKC", text).translate(CONFUSABLES)
+    if ">" in text:
+        text = QUOTE_MARKS.sub("", text)
+    if "\\" in text:
+        text = ESCAPES.sub(" ", text)
+    return SPACES.sub(" ", text).split("\n")
 
 
 def mixed_script_words(text):
@@ -1099,7 +1108,7 @@ def scan_file(root, path, add, urls, inventory, skills, ctx):
             continue
         add("HIGH", "hidden-text", path, lines.of(m.start()), "invisible/bidi/tag character U+%04X" % ord(m.group()))
         break
-    for m in re.finditer(r"[A-Za-z0-9+/]{120,}={0,2}|(?<![0-9A-Za-z])[0-9a-fA-F]{160,}(?![0-9A-Za-z])", text):
+    for m in re.finditer(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{120,}={0,2}|(?<![0-9A-Za-z])[0-9a-fA-F]{160,}(?![0-9A-Za-z])", text):
         add("MED", "hidden-text", path, lines.of(m.start()), "long encoded blob (%d chars)" % len(m.group()))
     for m in re.finditer(r"data:[\w/+.-]{1,80};base64,", text):
         add("MED", "hidden-text", path, lines.of(m.start()), "data: URI")
@@ -1125,12 +1134,9 @@ def scan_file(root, path, add, urls, inventory, skills, ctx):
             add("MED", "hidden-text", path, lines.of(pos), "word mixes Latin letters with Cyrillic or Greek look-alikes: %s" % clean(word[:40]))
         norm = normalise_prose(text)
         # a second reading with - and _ as spaces ("previous-instructions") for the phrase rules only
-        for variant in (norm, [re.sub(r"[-_]", " ", ln) for ln in norm]):
+        for variant in (norm, "\n".join(norm).translate(DASHES).split("\n")):
             flat = " ".join(variant)
-            flat_starts, acc = [], 0
-            for ln in variant:
-                flat_starts.append(acc)
-                acc += len(ln) + 1
+            flat_starts = [0] + list(accumulate(len(ln) + 1 for ln in variant))
             joined = "\n".join(variant)
             for i, (rx, sev) in enumerate(INJECTION_RE):
                 if variant is not norm and i >= N_PHRASE_RULES:
