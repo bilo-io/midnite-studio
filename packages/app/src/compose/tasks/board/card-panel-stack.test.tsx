@@ -155,6 +155,8 @@ describe('CardPanelStack', () => {
   it('resets CardComposer state per card — a prompt edited on card A does not bleed into card B', () => {
     const { rerenderWith } = renderStack({ selectedItemId: cardA.id });
 
+    // The prompt is a read-only view until Edit is pressed (#1986).
+    fireEvent.click(screen.getByLabelText('Edit description'));
     const prompt = screen.getByLabelText('Prompt') as HTMLTextAreaElement;
     fireEvent.change(prompt, { target: { value: 'a note only relevant to card A' } });
     expect(prompt.value).toBe('a note only relevant to card A');
@@ -164,6 +166,7 @@ describe('CardPanelStack', () => {
     // `.at(-1)`: the transition briefly mounts both the outgoing and
     // incoming pane (see the sibling `.last()` note in `kanban.spec.ts`) —
     // the incoming one is the later sibling.
+    fireEvent.click(screen.getAllByLabelText('Edit description').at(-1)!);
     const promptForB = screen.getAllByLabelText('Prompt').at(-1) as HTMLTextAreaElement;
     expect(promptForB.value).not.toContain('a note only relevant to card A');
   });
