@@ -268,7 +268,7 @@ describe('NoteRow', () => {
       expect(onSelect).toHaveBeenCalledTimes(1);
     });
 
-    it('renders selected styling when selected is true', () => {
+    it('renders selected shimmer styling without card borders or padding when selected is true', () => {
       useNotesStore.setState({ notes: { [baseNote.id]: baseNote } });
 
       const { getByTestId } = render(
@@ -276,11 +276,13 @@ describe('NoteRow', () => {
       );
 
       const row = getByTestId(`note-row-${baseNote.id}`);
-      expect(row.className).toContain('border-primary/50');
-      expect(row.className).toContain('ring-1');
+      expect(row.className).toContain('note-row-shimmer');
+      expect(row.className).toContain('bg-accent/50');
+      expect(row.className).not.toContain('rounded-lg');
+      expect(row.className).not.toContain('ring-1');
     });
 
-    it('has consistent fixed card height and flex-col layout', () => {
+    it('has flush full-slot layout with no margin or padding', () => {
       useNotesStore.setState({ notes: { [baseNote.id]: baseNote } });
 
       const { getByTestId } = render(
@@ -289,8 +291,14 @@ describe('NoteRow', () => {
       const row = getByTestId(`note-row-${baseNote.id}`);
 
       expect(row.className).toContain('h-[96px]');
+      expect(row.className).toContain('w-full');
+      expect(row.className).toContain('m-0');
+      expect(row.className).toContain('p-0');
       expect(row.className).toContain('flex-col');
       expect(row.className).toContain('justify-between');
+      expect(row.className).not.toContain('rounded-lg');
+      expect(row.className).not.toContain('border-border/60');
+      expect(row.className).not.toContain('note-row-shimmer');
     });
 
     it('clamps the note body preview to 3 lines with ellipsis', () => {

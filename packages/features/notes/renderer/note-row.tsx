@@ -248,10 +248,10 @@ export function NoteRow({
         style={drag.style}
         data-testid={`note-row-${note.id}`}
         onClick={onSelect}
-        className={`group relative flex h-[96px] flex-col justify-between rounded-lg border p-2.5 transition-colors cursor-pointer ${
+        className={`group relative m-0 flex h-[96px] w-full flex-col justify-between overflow-hidden p-0 transition-colors cursor-pointer ${
           selected
-            ? 'border-primary/50 bg-accent/40 ring-1 ring-primary/50'
-            : 'border-border/60 bg-card/60 hover:bg-accent/30'
+            ? 'bg-accent/50 note-row-shimmer'
+            : 'bg-transparent hover:bg-accent/30'
         } ${drag.isDragging ? 'opacity-80' : ''}`}
       >
         <div className="flex shrink-0 items-center justify-between gap-1.5">
@@ -263,7 +263,7 @@ export function NoteRow({
           {actions}
         </div>
 
-        <div className="min-h-0 flex-1 pt-1.5">
+        <div className="min-h-0 flex-1">
           <div
             data-testid="note-body"
             className={`line-clamp-3 overflow-hidden text-xs leading-snug break-words text-ellipsis ${

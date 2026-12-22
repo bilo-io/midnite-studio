@@ -3,7 +3,6 @@ import type { ClipboardEvent, DragEvent, KeyboardEvent } from 'react';
 import {
   LuCode,
   LuEllipsisVertical,
-  LuEye,
   LuLightbulb,
   LuPencilLine,
   LuTrash2,
@@ -27,15 +26,19 @@ import { NoteRow, NEXT_STATUS, STATUS_CLASSES } from './note-row';
 import { spliceVisibleOrder } from './notes-reorder';
 
 /**
- * How the content pane shows the open note: `code` is the Monaco editor,
- * `view` the rendered markdown preview, `blocks` the Notion-like block editor.
+ * How the content pane shows the open note: `blocks` is the Notion-like
+ * WYSIWYG block editor (default), `code` is the raw Markdown editor.
  */
-export type NoteDisplayMode = 'code' | 'view' | 'blocks';
+export type NoteDisplayMode = 'blocks' | 'code';
+
+/** Coerce any persisted/legacy display mode (such as removed `'view'` / `'preview'`) back to `'blocks'`. */
+export function normalizeNoteDisplayMode(mode: unknown): NoteDisplayMode {
+  return mode === 'code' ? 'code' : 'blocks';
+}
 
 const DISPLAY_MODES: readonly { mode: NoteDisplayMode; icon: typeof LuCode; label: string }[] = [
-  { mode: 'code', icon: LuCode, label: 'Code editor' },
-  { mode: 'view', icon: LuEye, label: 'Preview' },
   { mode: 'blocks', icon: LuPencilLine, label: 'Block editor' },
+  { mode: 'code', icon: LuCode, label: 'Markdown' },
 ];
 
 /** A bordered cluster of toolbar buttons, so related toggles read as one control. */
@@ -71,7 +74,7 @@ const COMPOSER_MAX_HEIGHT = 10 * COMPOSER_LINE_HEIGHT + COMPOSER_PADDING;
  */
 export function NotesView() {
   const host = useNotesHost();
-  const { Editor, Preview } = host;
+  const { Editor } = host;
   const { IconButton, PageDetachMark, useDialogs } = useFrameChrome();
   // ── hydration ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -109,7 +112,7 @@ export function NotesView() {
   // ── content pane local state ───────────────────────────────────────────────
   const selectedNoteId = useNotesStore((s) => s.selectedNoteId);
   const setSelectedNoteId = useNotesStore((s) => s.selectNote);
-  const [displayMode, setDisplayMode] = useState<NoteDisplayMode>('code');
+  const [displayMode, setDisplayMode] = useState<NoteDisplayMode>('blocks');
 
   /**
    * Clear the selection when its note is gone (deleted) or belongs to another
@@ -141,7 +144,7 @@ export function NotesView() {
         const note = useNotesStore.getState().addNote(selectedRepoId, trimmed);
         setComposerText('');
         setSelectedNoteId(note.id);
-        setDisplayMode('code');
+        setDisplayMode('blocks');
       }
     }
   };
@@ -365,7 +368,7 @@ export function NotesView() {
               All completed notes are hidden.
             </div>
           ) : (
-            <div className="space-y-2 p-3">
+            <div className="flex flex-col divide-y divide-border/50">
               <SortableList ids={visibleNotes.map((note) => note.id)} onReorder={handleReorder}>
                 {visibleNotes.map((note) => (
                   <div
@@ -381,7 +384,7 @@ export function NotesView() {
                       }
                     }}
                     aria-pressed={selectedNoteId === note.id}
-                    className="cursor-pointer outline-none"
+                    className="m-0 w-full cursor-pointer p-0 outline-none"
                   >
                     <NoteRow
                       note={note}
@@ -488,12 +491,10 @@ export function NotesView() {
               which is how the pane rendered as an ~8px sliver.
             */}
             <div data-testid="notes-content-pane" className="flex min-h-0 flex-1 flex-col">
-              {displayMode === 'view' ? (
-                <Preview content={selectedNote.body} />
-              ) : displayMode === 'blocks' ? (
+              {displayMode !== 'code' ? (
                 /*
                   The block editor is its own lazy chunk (`block-editor/index.ts`),
-                  loaded the first time this mode opens. Keyed by note so each
+                  loaded by default when a note opens. Keyed by note so each
                   note gets a fresh tree; markdown stays the stored format.
                 */
                 <Suspense

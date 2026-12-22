@@ -261,4 +261,89 @@ describe('NoteBlockEditor', () => {
       expect(onChange).not.toHaveBeenCalled();
     });
   });
+
+  describe('drag handle element menu', () => {
+    it('opens the menu on click, marks the current type, and converts the block', () => {
+      const { textareas, last } = setup('Hello\n');
+      const handle = screen.getByTestId('block-drag-handle');
+      fireEvent.click(handle);
+
+      expect(screen.getByTestId('block-handle-menu')).toBeTruthy();
+      expect(screen.getByTestId('block-menu-item-paragraph').getAttribute('aria-checked')).toBe('true');
+
+      fireEvent.click(screen.getByTestId('block-menu-item-heading2'));
+      expect(screen.queryByTestId('block-handle-menu')).toBeNull();
+      expect(textareas()[0]!.dataset.blockType).toBe('heading2');
+      expect(last()).toBe('## Hello\n');
+    });
+
+    it('converts a block to a divider with a trailing paragraph', () => {
+      const { blocks } = setup('Hello\n');
+      fireEvent.click(screen.getByTestId('block-drag-handle'));
+      fireEvent.click(screen.getByTestId('block-menu-item-divider'));
+      expect(blocks().map((b) => b.dataset.blockType)).toEqual(['divider', 'paragraph']);
+    });
+
+    it('deletes a block from the menu and closes on Escape', () => {
+      const { textareas, last } = setup('first\n\nsecond\n');
+      const handles = screen.getAllByTestId('block-drag-handle');
+      fireEvent.click(handles[0]!);
+      expect(screen.getByTestId('block-handle-menu')).toBeTruthy();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByTestId('block-handle-menu')).toBeNull();
+
+      fireEvent.click(handles[0]!);
+      fireEvent.click(screen.getByTestId('block-menu-delete'));
+      expect(textareas().map((t) => t.value)).toEqual(['second']);
+      expect(last()).toContain('second');
+    });
+  });
+
+  describe('selection formatting toolbar', () => {
+    function selectRange(el: HTMLTextAreaElement, start: number, end: number) {
+      el.focus();
+      el.setSelectionRange(start, end);
+      fireEvent.select(el);
+    }
+
+    it('shows on non-empty text selection and applies inline formatting', () => {
+      const { textareas, last } = setup('hello world\n');
+      const ta = textareas()[0]!;
+      expect(screen.queryByTestId('block-selection-toolbar')).toBeNull();
+
+      selectRange(ta, 6, 11);
+      expect(screen.getByTestId('block-selection-toolbar')).toBeTruthy();
+
+      fireEvent.click(screen.getByTestId('selection-format-bold'));
+      expect(last()).toBe('hello **world**\n');
+
+      // Toggling bold again unwraps it.
+      fireEvent.click(screen.getByTestId('selection-format-bold'));
+      expect(last()).toBe('hello world\n');
+
+      fireEvent.click(screen.getByTestId('selection-format-italic'));
+      expect(last()).toBe('hello *world*\n');
+
+      // Keeps the inner text selected, so adding inline code nests inside italic.
+      fireEvent.click(screen.getByTestId('selection-format-code'));
+      expect(last()).toBe('hello *`world`*\n');
+    });
+
+    it('applies a hyperlink through the inline URL input', () => {
+      const { textareas, last } = setup('read docs\n');
+      selectRange(textareas()[0]!, 5, 9);
+      fireEvent.click(screen.getByTestId('selection-format-link'));
+
+      const input = screen.getByTestId('selection-link-input');
+      fireEvent.change(input, { target: { value: 'example.com' } });
+      fireEvent.click(screen.getByTestId('selection-link-apply'));
+      expect(last()).toBe('read [docs](https://example.com)\n');
+    });
+
+    it('does not show the formatting toolbar inside code blocks', () => {
+      const { textareas } = setup('```ts\nconst a = 1;\n```\n');
+      selectRange(textareas()[0]!, 0, 5);
+      expect(screen.queryByTestId('block-selection-toolbar')).toBeNull();
+    });
+  });
 });

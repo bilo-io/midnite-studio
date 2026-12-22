@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, DragEvent, KeyboardEvent } from 'react';
 
-import { filterSpecs, matchFence, matchShortcut, type BlockSpec } from './block-specs';
+import { BLOCK_SPECS, filterSpecs, matchFence, matchShortcut, type BlockSpec } from './block-specs';
 import { BlockList, type DropIndicator } from './block-row';
+import { applyMarkdownLink, removeMarkdownLink, toggleInlineFormat, type InlineFormatKind } from './inline-format';
 import { parseMarkdown, serializeBlocks } from './markdown';
 import { mediaFiles, NoteMediaContext, registerMediaAtoms, type NoteMediaPort } from './media-atoms';
 import { mediaProps, registerMediaBlocks } from './media-blocks';
 import { canHaveChildren, convertBlock, createBlock, isAtom, LIST_TYPES, type Block, type BlockDoc } from './model';
+import { measureTextareaSelection, SelectionToolbar, type SelectionState } from './selection-toolbar';
 import {
   canDrop,
   dropBlock,
@@ -73,8 +75,10 @@ export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlock
   const docRef = useRef(doc);
   const lastEmitted = useRef(value);
   const rootRef = useRef<HTMLDivElement>(null);
-  const pendingFocus = useRef<{ id: string; caret: Caret } | null>(null);
+  const pendingFocus = useRef<{ id: string; caret: Caret; selEnd?: number } | null>(null);
   const [slash, setSlash] = useState<SlashState | null>(null);
+  const [blockMenuId, setBlockMenuId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<SelectionState | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<DropIndicator | null>(null);
   const [mediaStatus, setMediaStatus] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
@@ -89,14 +93,16 @@ export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlock
     docRef.current = next;
     setDoc(next);
     setSlash(null);
+    setBlockMenuId(null);
+    setSelection(null);
   }, [value]);
 
   /** Apply a new tree: re-render, emit markdown, optionally move focus. */
-  const commit = useCallback((blocks: Block[], focus?: { id: string; caret?: Caret }) => {
+  const commit = useCallback((blocks: Block[], focus?: { id: string; caret?: Caret; selEnd?: number }) => {
     const next: BlockDoc = { ...docRef.current, blocks: blocks.length ? blocks : [createBlock('paragraph')] };
     docRef.current = next;
     setDoc(next);
-    if (focus) pendingFocus.current = { id: focus.id, caret: focus.caret ?? 'end' };
+    if (focus) pendingFocus.current = { id: focus.id, caret: focus.caret ?? 'end', selEnd: focus.selEnd };
     const md = serializeBlocks(next);
     if (md !== lastEmitted.current) {
       lastEmitted.current = md;
@@ -112,8 +118,9 @@ export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlock
     if (!el) return;
     el.focus();
     if (el instanceof HTMLTextAreaElement) {
-      const pos = want.caret === 'start' ? 0 : want.caret === 'end' ? el.value.length : want.caret;
-      el.setSelectionRange(pos, pos);
+      const start = want.caret === 'start' ? 0 : want.caret === 'end' ? el.value.length : want.caret;
+      const end = want.selEnd !== undefined ? want.selEnd : start;
+      el.setSelectionRange(start, end);
     }
   });
 
@@ -444,6 +451,8 @@ export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlock
     if (row && typeof e.dataTransfer.setDragImage === 'function') e.dataTransfer.setDragImage(row, 0, 0);
     setDragId(b.id);
     setSlash(null);
+    setBlockMenuId(null);
+    setSelection(null);
   }, []);
 
   const onDragOver = useCallback(
@@ -501,11 +510,134 @@ export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlock
   const onInsertBelow = useCallback(
     (b: Block) => {
       const fresh = createBlock('paragraph', '/');
+      setBlockMenuId(null);
+      setSelection(null);
       commit(insertAfter(docRef.current.blocks, b.id, [fresh]), { id: fresh.id, caret: 1 });
       setSlash({ blockId: fresh.id, start: 0, query: '', active: 0 });
     },
     [commit],
   );
+
+  // ── drag-handle block menu ─────────────────────────────────────────────────
+
+  const toggleBlockMenu = useCallback((id: string) => {
+    setSlash(null);
+    setSelection(null);
+    setBlockMenuId((cur) => (cur === id ? null : id));
+  }, []);
+
+  const closeBlockMenu = useCallback(() => setBlockMenuId(null), []);
+
+  const convertFromMenu = useCallback(
+    (b: Block, spec: BlockSpec) => {
+      setBlockMenuId(null);
+      const tree = docRef.current.blocks;
+      const converted = convertBlock(b, spec.type);
+      const next = updateBlock(tree, b.id, () => converted);
+      if (isAtom(converted.type)) {
+        const para = createBlock('paragraph');
+        commit(insertAfter(next, converted.id, [para]), { id: para.id, caret: 'start' });
+      } else {
+        commit(next, { id: converted.id, caret: 'end' });
+      }
+    },
+    [commit],
+  );
+
+  const deleteFromMenu = useCallback(
+    (b: Block) => {
+      setBlockMenuId(null);
+      setSelection(null);
+      const land = neighbour(b.id, -1) ?? neighbour(b.id, 1);
+      commit(removeBlock(docRef.current.blocks, b.id), land ? { id: land.id } : undefined);
+    },
+    [commit, neighbour],
+  );
+
+  // ── text selection formatting toolbar ──────────────────────────────────────
+
+  const onSelectionChange = useCallback((b: Block, el: HTMLTextAreaElement) => {
+    if (b.type === 'code') {
+      setSelection(null);
+      return;
+    }
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    if (start === end) {
+      setSelection((cur) => (cur?.blockId === b.id ? null : cur));
+      return;
+    }
+    const anchor = measureTextareaSelection(el, start, end);
+    setSelection({
+      blockId: b.id,
+      start: Math.min(start, end),
+      end: Math.max(start, end),
+      text: el.value,
+      anchor,
+    });
+  }, []);
+
+  const applyFormat = useCallback(
+    (kind: InlineFormatKind) => {
+      if (!selection) return;
+      const b = findBlock(docRef.current.blocks, selection.blockId);
+      if (!b || b.type === 'code') return;
+      const result = toggleInlineFormat(b.text, selection.start, selection.end, kind);
+      commit(updateBlock(docRef.current.blocks, b.id, (x) => ({ ...x, text: result.text })), {
+        id: b.id,
+        caret: result.start,
+        selEnd: result.end,
+      });
+      setSelection({
+        ...selection,
+        start: result.start,
+        end: result.end,
+        text: result.text,
+      });
+    },
+    [commit, selection],
+  );
+
+  const applyLink = useCallback(
+    (url: string) => {
+      if (!selection) return;
+      const b = findBlock(docRef.current.blocks, selection.blockId);
+      if (!b || b.type === 'code') return;
+      const result = applyMarkdownLink(b.text, selection.start, selection.end, url);
+      commit(updateBlock(docRef.current.blocks, b.id, (x) => ({ ...x, text: result.text })), {
+        id: b.id,
+        caret: result.start,
+        selEnd: result.end,
+      });
+      setSelection({
+        ...selection,
+        start: result.start,
+        end: result.end,
+        text: result.text,
+      });
+    },
+    [commit, selection],
+  );
+
+  const removeLink = useCallback(() => {
+    if (!selection) return;
+    const b = findBlock(docRef.current.blocks, selection.blockId);
+    if (!b || b.type === 'code') return;
+    const result = removeMarkdownLink(b.text, selection.start, selection.end);
+    commit(updateBlock(docRef.current.blocks, b.id, (x) => ({ ...x, text: result.text })), {
+      id: b.id,
+      caret: result.start,
+      selEnd: result.end,
+    });
+    setSelection({
+      ...selection,
+      start: result.start,
+      end: result.end,
+      text: result.text,
+    });
+  }, [commit, selection]);
+
+  const closeSelection = useCallback(() => setSelection(null), []);
 
   const api = useMemo(
     () => ({
@@ -518,6 +650,11 @@ export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlock
       onDrop,
       onDragEnd,
       onInsertBelow,
+      toggleBlockMenu,
+      closeBlockMenu,
+      convertFromMenu,
+      deleteFromMenu,
+      onSelectionChange,
       toggleTodo: (b: Block) => commit(updateBlock(docRef.current.blocks, b.id, (x) => ({ ...x, checked: !x.checked }))),
       setLang: (b: Block, lang: string) => commit(updateBlock(docRef.current.blocks, b.id, (x) => ({ ...x, lang }))),
       setProps: (b: Block, props: Record<string, string>) =>
@@ -526,7 +663,24 @@ export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlock
       pickSlash,
       hoverSlash: (active: number) => setSlash((s) => (s ? { ...s, active } : s)),
     }),
-    [changeText, commit, onAtomKeyDown, onDragEnd, onDragOver, onDragStart, onDrop, onInsertBelow, onKeyDown, onPaste, pickSlash],
+    [
+      changeText,
+      closeBlockMenu,
+      commit,
+      convertFromMenu,
+      deleteFromMenu,
+      onAtomKeyDown,
+      onDragEnd,
+      onDragOver,
+      onDragStart,
+      onDrop,
+      onInsertBelow,
+      onKeyDown,
+      onPaste,
+      onSelectionChange,
+      pickSlash,
+      toggleBlockMenu,
+    ],
   );
 
   return (
@@ -535,6 +689,7 @@ export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlock
       data-testid="note-block-editor"
       data-block-count={order.length}
       className="min-h-0 flex-1 overflow-y-auto px-4 py-6"
+      onScroll={() => setSelection(null)}
       onDragOver={(e) => {
         // A block being moved, or files from outside (unit C) when there is somewhere to save them.
         if (dragId || (media && Array.from(e.dataTransfer.types).includes('Files'))) e.preventDefault();
@@ -551,9 +706,27 @@ export function NoteBlockEditor({ value, onChange, autoFocus, media }: NoteBlock
               {mediaStatus.error ?? 'Uploading…'}
             </p>
           )}
-          <BlockList blocks={blocks} api={api} slash={slash} slashItems={slashItems} drop={drop} dragId={dragId} />
+          <BlockList
+            blocks={blocks}
+            api={api}
+            slash={slash}
+            slashItems={slashItems}
+            blockSpecs={BLOCK_SPECS}
+            blockMenuId={blockMenuId}
+            drop={drop}
+            dragId={dragId}
+          />
         </div>
       </NoteMediaContext.Provider>
+      {selection && (
+        <SelectionToolbar
+          selection={selection}
+          onFormat={applyFormat}
+          onApplyLink={applyLink}
+          onRemoveLink={removeLink}
+          onClose={closeSelection}
+        />
+      )}
     </div>
   );
 }
@@ -571,6 +744,11 @@ export type EditorApi = {
   onDrop: (e: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
   onInsertBelow: (b: Block) => void;
+  toggleBlockMenu: (id: string) => void;
+  closeBlockMenu: () => void;
+  convertFromMenu: (b: Block, spec: BlockSpec) => void;
+  deleteFromMenu: (b: Block) => void;
+  onSelectionChange: (b: Block, el: HTMLTextAreaElement) => void;
   toggleTodo: (b: Block) => void;
   setLang: (b: Block, lang: string) => void;
   setProps: (b: Block, props: Record<string, string>) => void;

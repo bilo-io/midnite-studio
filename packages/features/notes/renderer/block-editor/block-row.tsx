@@ -3,6 +3,7 @@ import type { TextareaHTMLAttributes } from 'react';
 import { LuGripVertical, LuInfo, LuPlus } from 'react-icons/lu';
 
 import { ATOM_RENDERERS } from './atom-blocks';
+import { BlockMenu } from './block-menu';
 import type { BlockSpec } from './block-specs';
 import { numberRuns } from './markdown';
 import { isAtom, type Block, type BlockType } from './model';
@@ -20,6 +21,8 @@ interface ListProps {
   api: EditorApi;
   slash: { blockId: string; active: number } | null;
   slashItems: readonly BlockSpec[];
+  blockSpecs: readonly BlockSpec[];
+  blockMenuId: string | null;
   drop: DropIndicator | null;
   dragId: string | null;
 }
@@ -74,9 +77,20 @@ function AutoTextarea(props: TextareaHTMLAttributes<HTMLTextAreaElement> & { val
   return <textarea ref={ref} rows={1} spellCheck {...props} />;
 }
 
-function BlockRow({ block: b, num, api, slash, slashItems, drop, dragId }: ListProps & { block: Block; num: number | undefined }) {
+function BlockRow({
+  block: b,
+  num,
+  api,
+  slash,
+  slashItems,
+  blockSpecs,
+  blockMenuId,
+  drop,
+  dragId,
+}: ListProps & { block: Block; num: number | undefined }) {
   const indicator = drop?.id === b.id ? drop.position : null;
   const dragging = dragId === b.id;
+  const menuOpen = blockMenuId === b.id;
   const Atom = isAtom(b.type) ? ATOM_RENDERERS[b.type] : undefined;
 
   const textarea = !isAtom(b.type) && (
@@ -86,7 +100,13 @@ function BlockRow({ block: b, num, api, slash, slashItems, drop, dragId }: ListP
       aria-label={`${PLACEHOLDER[b.type] ?? 'Text'} block`}
       value={b.text}
       placeholder={PLACEHOLDER[b.type] ?? "Type '/' for commands"}
-      onChange={(e) => api.changeText(b.id, e.target.value, e.target.selectionStart)}
+      onChange={(e) => {
+        api.changeText(b.id, e.target.value, e.target.selectionStart);
+        api.onSelectionChange(b, e.currentTarget);
+      }}
+      onSelect={(e) => api.onSelectionChange(b, e.currentTarget)}
+      onMouseUp={(e) => api.onSelectionChange(b, e.currentTarget)}
+      onKeyUp={(e) => api.onSelectionChange(b, e.currentTarget)}
       onKeyDown={(e) => api.onKeyDown(e, b)}
       onPaste={(e) => api.onPaste(e, b)}
       onBlur={() => {
@@ -109,7 +129,11 @@ function BlockRow({ block: b, num, api, slash, slashItems, drop, dragId }: ListP
         onDrop={api.onDrop}
       >
         {/* Gutter: insert + drag handle, shown on hover (Notion-style). */}
-        <div className="flex w-11 shrink-0 items-center justify-end gap-0.5 pt-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/line:opacity-100">
+        <div
+          className={`flex w-11 shrink-0 items-center justify-end gap-0.5 pt-0.5 transition-opacity focus-within:opacity-100 group-hover/line:opacity-100 ${
+            menuOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
           <button
             type="button"
             tabIndex={-1}
@@ -122,9 +146,22 @@ function BlockRow({ block: b, num, api, slash, slashItems, drop, dragId }: ListP
           <span
             role="button"
             tabIndex={-1}
-            aria-label="Drag to move block (Mod+Shift+Up/Down)"
+            aria-label="Drag to move block or click for menu (Mod+Shift+Up/Down)"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
             data-testid="block-drag-handle"
             draggable
+            onClick={(e) => {
+              e.stopPropagation();
+              api.toggleBlockMenu(b.id);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                api.toggleBlockMenu(b.id);
+              }
+            }}
             onDragStart={(e) => api.onDragStart(e, b)}
             onDragEnd={api.onDragEnd}
             className="flex h-5 w-4 cursor-grab items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground active:cursor-grabbing"
@@ -195,6 +232,16 @@ function BlockRow({ block: b, num, api, slash, slashItems, drop, dragId }: ListP
           <SlashMenu items={slashItems} activeIndex={slash.active} onPick={api.pickSlash} onHover={api.hoverSlash} />
         )}
 
+        {menuOpen && (
+          <BlockMenu
+            specs={blockSpecs}
+            currentType={b.type}
+            onConvert={(spec) => api.convertFromMenu(b, spec)}
+            onDelete={() => api.deleteFromMenu(b)}
+            onClose={api.closeBlockMenu}
+          />
+        )}
+
         {indicator && (
           <div
             aria-hidden
@@ -209,7 +256,16 @@ function BlockRow({ block: b, num, api, slash, slashItems, drop, dragId }: ListP
 
       {b.children.length > 0 && (
         <div className="pl-6">
-          <BlockList blocks={b.children} api={api} slash={slash} slashItems={slashItems} drop={drop} dragId={dragId} />
+          <BlockList
+            blocks={b.children}
+            api={api}
+            slash={slash}
+            slashItems={slashItems}
+            blockSpecs={blockSpecs}
+            blockMenuId={blockMenuId}
+            drop={drop}
+            dragId={dragId}
+          />
         </div>
       )}
     </div>

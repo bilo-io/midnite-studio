@@ -3,11 +3,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { clickRailLink, fixtures, installMockBridge, prepareForVisualCapture } from '../shots-helper';
 
 /**
- * Phase 86 Theme G/H — the Notes page's content pane, in both the states its
- * own toggle switches between: Monaco (lazy-loaded, per Theme G) and the
- * markdown preview. `notes-view.test.tsx` already proves the toggle flips
- * `showPreview` and which component renders; this crop is the one place that
- * proves Monaco itself actually painted real content, not a mocked stand-in.
+ * Phase 86 Theme G/H — the Notes page's content pane in Markdown (Monaco) mode.
+ * Notes now opens the Notion block editor by default and Preview mode has been
+ * removed, so this spec switches to Markdown before verifying Monaco paints
+ * real content.
  */
 async function openNoteInEditor(page: Page): Promise<void> {
   await installMockBridge(page, fixtures);
@@ -19,9 +18,11 @@ async function openNoteInEditor(page: Page): Promise<void> {
   await composer.fill('## Ship the write queue fix\n\nSerialise per repo, not per worktree.');
   await composer.press('Enter');
 
-  // The composer auto-selects the just-created note into the content pane in
-  // editor mode (`notes-view.tsx`'s `handleComposerKeyDown`), so Monaco's lazy
-  // chunk is already loading by the time this resolves.
+  // The composer auto-selects the just-created note into the block editor by default.
+  await expect(page.getByTestId('note-block-editor')).toBeVisible();
+
+  // Switch to Markdown (Monaco) mode to capture the editor baseline.
+  await page.getByRole('button', { name: 'Markdown' }).click();
   await expect(page.getByTestId('notes-content-pane').locator('.monaco-editor .view-lines')).toContainText(
     'Ship the write queue fix',
   );
@@ -32,16 +33,4 @@ test('the Notes content pane, editing in Monaco', async ({ page }) => {
   await prepareForVisualCapture(page);
 
   await expect(page.getByTestId('notes-content-pane')).toHaveScreenshot('notes-content-pane-edit.png');
-});
-
-test('the Notes content pane, markdown preview', async ({ page }) => {
-  await openNoteInEditor(page);
-
-  await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(
-    page.getByTestId('notes-content-pane').getByRole('heading', { name: 'Ship the write queue fix' }),
-  ).toBeVisible();
-  await prepareForVisualCapture(page);
-
-  await expect(page.getByTestId('notes-content-pane')).toHaveScreenshot('notes-content-pane-preview.png');
 });
