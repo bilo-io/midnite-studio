@@ -34,6 +34,7 @@ function renderView() {
   const composer = utils.getByTestId('notes-composer');
   fireEvent.change(composer, { target: { value: 'Body' } });
   fireEvent.keyDown(composer, { key: 'Enter' });
+  fireEvent.click(utils.getByLabelText('Markdown'));
   return utils;
 }
 

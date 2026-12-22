@@ -166,28 +166,27 @@ describe('NotesView', () => {
     expect(getByText(/select a note to edit it/i)).not.toBeNull();
   });
 
-  it('shows the Monaco editor with the note body when a note is selected', async () => {
+  it('opens the block editor by default when a note is selected', async () => {
     useUiStore.setState({ selectedRepoId: 'repo-1' });
-    const note = useNotesStore.getState().addNote('repo-1', 'Hello Monaco');
+    const note = useNotesStore.getState().addNote('repo-1', 'Hello Blocks');
 
     const { getByTestId } = render(withProviders(<NotesView />));
     fireEvent.click(getByTestId(`note-list-item-${note.id}`));
 
     await waitFor(() => {
-      const editor = getByTestId('monaco-editor');
+      const editor = getByTestId('note-block-editor');
       expect(editor).not.toBeNull();
-      // The note body appears in both the sidenav and the editor's <pre> mock —
-      // assert on the editor element directly rather than the shared text.
-      expect(editor.querySelector('pre')?.textContent).toBe('Hello Monaco');
+      expect(editor.querySelector('textarea')?.value).toBe('Hello Blocks');
     });
   });
 
-  it('passes fileName as <noteId>.md to CodeEditor', async () => {
+  it('passes fileName as <noteId>.md to CodeEditor in Markdown mode', async () => {
     useUiStore.setState({ selectedRepoId: 'repo-1' });
     const note = useNotesStore.getState().addNote('repo-1', 'Markdown file');
 
-    const { getByTestId } = render(withProviders(<NotesView />));
+    const { getByTestId, getByLabelText } = render(withProviders(<NotesView />));
     fireEvent.click(getByTestId(`note-list-item-${note.id}`));
+    fireEvent.click(getByLabelText('Markdown'));
 
     await waitFor(() => {
       const editor = getByTestId('monaco-editor');
@@ -200,8 +199,9 @@ describe('NotesView', () => {
     useUiStore.setState({ selectedRepoId: 'repo-1' });
     const note = useNotesStore.getState().addNote('repo-1', 'Original');
 
-    const { getByTestId } = render(withProviders(<NotesView />));
+    const { getByTestId, getByLabelText } = render(withProviders(<NotesView />));
     fireEvent.click(getByTestId(`note-list-item-${note.id}`));
+    fireEvent.click(getByLabelText('Markdown'));
 
     await waitFor(() => expect(getByTestId('mock-editor-change')).not.toBeNull());
     fireEvent.click(getByTestId('mock-editor-change'));
@@ -212,28 +212,28 @@ describe('NotesView', () => {
     });
   });
 
-  // ── markdown preview toggle ────────────────────────────────────────────────
-  it('switches to markdown preview and back', async () => {
+  // ── display mode toggle (no preview) ───────────────────────────────────────
+  it('switches between block editor and markdown with no preview button', async () => {
     useUiStore.setState({ selectedRepoId: 'repo-1' });
     const note = useNotesStore.getState().addNote('repo-1', '## Heading');
 
-    const { getByTestId, getByLabelText, queryByTestId } = render(withProviders(<NotesView />));
+    const { getByTestId, getByLabelText, queryByLabelText, queryByTestId } = render(withProviders(<NotesView />));
     fireEvent.click(getByTestId(`note-list-item-${note.id}`));
 
-    // Editor is shown first
-    await waitFor(() => expect(getByTestId('monaco-editor')).not.toBeNull());
+    // Block editor is shown first
+    await waitFor(() => expect(getByTestId('note-block-editor')).not.toBeNull());
+    expect(queryByLabelText('Preview')).toBeNull();
 
-    // Toggle to preview
-    fireEvent.click(getByLabelText('Preview'));
+    // Toggle to Markdown
+    fireEvent.click(getByLabelText('Markdown'));
     await waitFor(() => {
-      expect(queryByTestId('monaco-editor')).toBeNull();
-      // MarkdownPreview renders a div with the content
-      expect(document.body.textContent).toContain('Heading');
+      expect(queryByTestId('note-block-editor')).toBeNull();
+      expect(getByTestId('monaco-editor')).not.toBeNull();
     });
 
-    // Toggle back to editor
-    fireEvent.click(getByLabelText('Code editor'));
-    await waitFor(() => expect(getByTestId('monaco-editor')).not.toBeNull());
+    // Toggle back to Block editor
+    fireEvent.click(getByLabelText('Block editor'));
+    await waitFor(() => expect(getByTestId('note-block-editor')).not.toBeNull());
   });
 
   // ── content-pane status badge ──────────────────────────────────────────────
@@ -266,7 +266,7 @@ describe('NotesView', () => {
 
     const { getByTestId, getByText } = render(withProviders(<NotesView />));
     fireEvent.click(getByTestId(`note-list-item-${note.id}`));
-    await waitFor(() => expect(getByTestId('monaco-editor')).not.toBeNull());
+    await waitFor(() => expect(getByTestId('note-block-editor')).not.toBeNull());
 
     // Remove the note externally (simulates a delete from the modal)
     useNotesStore.getState().removeNote(note.id);
@@ -282,7 +282,7 @@ describe('NotesView', () => {
 
     const { getByTestId, getByText } = render(withProviders(<NotesView />));
     fireEvent.click(getByTestId(`note-list-item-${note.id}`));
-    await waitFor(() => expect(getByTestId('monaco-editor')).not.toBeNull());
+    await waitFor(() => expect(getByTestId('note-block-editor')).not.toBeNull());
 
     useUiStore.setState({ selectedRepoId: null });
     // No-repo guard takes over
@@ -290,7 +290,7 @@ describe('NotesView', () => {
   });
 
   // ── composer note creation selects & opens in right panel ─────────────────
-  it('selects and opens a newly created note from the composer in the right-panel editor', async () => {
+  it('selects and opens a newly created note from the composer in the block editor', async () => {
     useUiStore.setState({ selectedRepoId: 'repo-1' });
     const { getByTestId } = render(withProviders(<NotesView />));
 
@@ -299,9 +299,9 @@ describe('NotesView', () => {
     fireEvent.keyDown(composer, { key: 'Enter', shiftKey: false });
 
     await waitFor(() => {
-      const editor = getByTestId('monaco-editor');
+      const editor = getByTestId('note-block-editor');
       expect(editor).not.toBeNull();
-      expect(editor.querySelector('pre')?.textContent).toBe('Idea from composer');
+      expect(editor.querySelector('textarea')?.value).toBe('Idea from composer');
     });
   });
 
@@ -324,7 +324,7 @@ describe('NotesView', () => {
   });
 
   // ── left panel list items layout ──────────────────────────────────────────
-  it('renders left panel list items with fixed card height and clamped preview', async () => {
+  it('renders left panel list items flush with no margin or padding and clamped preview', async () => {
     useUiStore.setState({ selectedRepoId: 'repo-1' });
     const note = useNotesStore.getState().addNote('repo-1', 'Line 1\nLine 2\nLine 3\nLine 4');
 
@@ -332,8 +332,12 @@ describe('NotesView', () => {
 
     const row = getByTestId(`note-row-${note.id}`);
     expect(row.className).toContain('h-[96px]');
+    expect(row.className).toContain('w-full');
+    expect(row.className).toContain('m-0');
+    expect(row.className).toContain('p-0');
     expect(row.className).toContain('flex-col');
     expect(row.className).toContain('justify-between');
+    expect(row.className).not.toContain('rounded-lg');
 
     const body = getByTestId('note-body');
     expect(body.className).toContain('line-clamp-3');

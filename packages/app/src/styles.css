@@ -261,6 +261,46 @@
   }
 }
 
+@keyframes note-row-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.note-row-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    hsl(var(--primary) / 0.14) 50%,
+    transparent 100%
+  );
+  animation: note-row-shimmer 2.8s ease-in-out infinite paused;
+}
+
+html:not([data-window-focused='false']) .note-row-shimmer::after {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) .note-row-shimmer::after {
+    animation: none;
+    display: none;
+  }
+}
+
+html[data-motion='reduced'] .note-row-shimmer::after {
+  animation: none;
+  display: none;
+}
+
 .pill-shimmer {
   animation: pill-shimmer 2.4s ease-in-out infinite paused;
   animation-delay: calc((var(--pill-i, 0) - 2) * 0.4s);
