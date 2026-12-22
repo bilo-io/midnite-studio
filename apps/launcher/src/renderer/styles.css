@@ -1232,6 +1232,62 @@ button:disabled {
   gap: 10px;
 }
 
+/* Upgrade gate (Phase 157 Theme C): components/upgrade-gate.tsx. */
+.upgrade-gate-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.upgrade-gate-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--fg);
+}
+
+.upgrade-tier-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.upgrade-benefits {
+  margin: 14px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upgrade-benefit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+.upgrade-gate-error {
+  margin: 12px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
 .toast {
   position: fixed;
   right: 24px;
