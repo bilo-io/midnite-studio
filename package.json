@@ -47,7 +47,8 @@
       "dugite>tar": "^8.1.2",
       "cacheable-request>http-cache-semantics": "^4.3.0",
       "plist@3": "^6.0.1",
-      "jsdom>parse5": "^8.1.1"
+      "jsdom>parse5": "^8.1.1",
+      "@vercel/cli-config>zod": "^4.6.7"
     },
     "peerDependencyRules": {
       "ignoreMissing": [
