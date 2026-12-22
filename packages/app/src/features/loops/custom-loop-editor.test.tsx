@@ -4,17 +4,22 @@ import {
   LOOP_SPECTRUM_HUES,
   type KnownSkill,
 } from '@midnite/studio-shared';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DialogHost } from '../../components/dialog-host';
 import { useUiStore } from '../../store/ui-store';
+import { createTestQueryClient } from '../../../test-support/render';
 import { LoopComposer } from './loop-composer';
 import { loopsPanelElement } from './loops-panel-element';
 import { loopSpectrumProps, spectrumStops } from './loop-spectrum';
 import '../../../test-support/install-companion-host';
 
 afterEach(cleanup);
+
+// The studio loops host reads the installed Ollama models through react-query.
+const queryClient = createTestQueryClient();
 
 /**
  * A composer fed by the store, the way `loop-tab.tsx` feeds it — so an edit
@@ -24,37 +29,39 @@ function Harness({ onToggle = vi.fn() }: { onToggle?: (id: string, on: boolean) 
   const loop = useUiStore((s) => s.customLoops[0]);
   if (!loop) return null;
   return (
-    <DialogHost>
-      <div data-testid="host" className="relative" data-loops-panel {...loopSpectrumProps(loop)}>
-        <LoopComposer
-          loop={loop}
-          checked={{}}
-          choiceIds={{}}
-          agents={BUILTIN_AGENTS}
-          agentId="claude"
-          model="default"
-          schedule={DEFAULT_LOOP_SCHEDULE}
-          extras=""
-          skills={{}}
-          skillSuggestions={[] as readonly KnownSkill[]}
-          reviewUsers={[]}
-          contributorOptions={[]}
-          autoRotatePercent={30}
-          disabled={false}
-          disabledReason={undefined}
-          onToggle={onToggle}
-          onSkill={vi.fn()}
-          onReviewUsers={vi.fn()}
-          onAutoRotate={vi.fn()}
-          onChoice={vi.fn()}
-          onAgent={vi.fn()}
-          onModel={vi.fn()}
-          onSchedule={vi.fn()}
-          onExtras={vi.fn()}
-          onStart={vi.fn()}
-        />
-      </div>
-    </DialogHost>
+    <QueryClientProvider client={queryClient}>
+      <DialogHost>
+        <div data-testid="host" className="relative" data-loops-panel {...loopSpectrumProps(loop)}>
+          <LoopComposer
+            loop={loop}
+            checked={{}}
+            choiceIds={{}}
+            agents={BUILTIN_AGENTS}
+            agentId="claude"
+            model="default"
+            schedule={DEFAULT_LOOP_SCHEDULE}
+            extras=""
+            skills={{}}
+            skillSuggestions={[] as readonly KnownSkill[]}
+            reviewUsers={[]}
+            contributorOptions={[]}
+            autoRotatePercent={30}
+            disabled={false}
+            disabledReason={undefined}
+            onToggle={onToggle}
+            onSkill={vi.fn()}
+            onReviewUsers={vi.fn()}
+            onAutoRotate={vi.fn()}
+            onChoice={vi.fn()}
+            onAgent={vi.fn()}
+            onModel={vi.fn()}
+            onSchedule={vi.fn()}
+            onExtras={vi.fn()}
+            onStart={vi.fn()}
+          />
+        </div>
+      </DialogHost>
+    </QueryClientProvider>
   );
 }
 
