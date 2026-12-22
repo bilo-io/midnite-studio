@@ -4,6 +4,7 @@ import { LuImage, LuImageOff, LuLink, LuUpload, LuVideo } from 'react-icons/lu';
 
 import { NOTE_IMAGE_ACCEPT, NOTE_VIDEO_ACCEPT, isVideoSrc, parseNoteAssetUrl } from '@midnite/studio-shared';
 
+import type { NoteMediaPort } from '../note-media';
 import { ATOM_RENDERERS, type AtomBlockProps } from './atom-blocks';
 import { isWritableSrc } from './media-blocks';
 
@@ -17,19 +18,10 @@ import { isWritableSrc } from './media-blocks';
  * assets) the upload controls are disabled and paste/drop of files is ignored.
  */
 
-export type MediaUploadResult = { ok: true; ref: string; media: 'image' | 'video' } | { ok: false; message: string };
-
-export type NoteMediaPort = {
-  upload: (file: File) => Promise<MediaUploadResult>;
-};
+export type { MediaUploadResult, NoteMediaPort } from '../note-media';
+export { mediaFiles } from '../note-media';
 
 export const NoteMediaContext = createContext<NoteMediaPort | null>(null);
-
-/** Files a drop or paste carries that a note can embed, in order. */
-export function mediaFiles(list: FileList | readonly File[] | null | undefined): File[] {
-  if (!list) return [];
-  return Array.from(list).filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
-}
 
 /**
  * Where a link typed into a placeholder may point. An `https:` image loads under
