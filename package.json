@@ -44,7 +44,10 @@
       "source-map-js@1": "^1.2.2",
       "tar@7": "^8.1.2",
       "ws@8": "^8.23.0",
-      "dugite>tar": "^8.1.2"
+      "dugite>tar": "^8.1.2",
+      "cacheable-request>http-cache-semantics": "^4.3.0",
+      "plist@3": "^6.0.1",
+      "jsdom>parse5": "^8.1.1"
     },
     "peerDependencyRules": {
       "ignoreMissing": [
