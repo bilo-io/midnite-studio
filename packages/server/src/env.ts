@@ -57,6 +57,15 @@ export const ENV_GROUPS = {
   admin: z.object({
     ADMIN_APP_SECRET: required,
   }),
+  // Phase 157 Theme F: banner and ad-creative images in Vercel Blob. The token
+  // stays here — the admin app posts the file to `/api/admin/config/upload` and
+  // never holds it. The public base is the store's own origin, which
+  // `next.config.ts` rewrites `/media/*` to, so every image URL stays on this
+  // server's origin (one egress/CSP host).
+  blob: z.object({
+    BLOB_READ_WRITE_TOKEN: required,
+    BLOB_PUBLIC_BASE_URL: z.url({ protocol: /^https$/ }),
+  }),
 } as const;
 
 export type EnvGroup = keyof typeof ENV_GROUPS;

@@ -33,10 +33,14 @@ const BODY_FREE: ReadonlySet<string> = new Set([
   'POST /api/v1/auth/desktop/revoke',
   'POST /api/v1/billing/portal',
   'POST /api/admin/auth/sign-out',
+  'POST /api/admin/config/publish',
   'POST /api/admin/users/[id]/revoke-sessions',
   'DELETE /api/v1/me',
   'DELETE /api/v1/tenants/[id]/members/[userId]',
 ]);
+
+/** Route methods whose body is multipart form data (a file), not JSON. */
+const MULTIPART: ReadonlySet<string> = new Set(['POST /api/admin/config/upload']);
 
 /** Better Auth's own endpoints the collection calls under the `/api/auth/[...all]` catch-all, which would otherwise accept any path. */
 const BETTER_AUTH_PATHS: ReadonlySet<string> = new Set(['sign-up/email', 'sign-in/email', 'get-session', 'sign-out']);
@@ -150,6 +154,8 @@ describe('postman collection', () => {
     const key = `${draft.method} ${route!.pattern}`;
     if (draft.method === 'GET' || BODY_FREE.has(key)) {
       expect(draft.bodyMode, `${key} sends no body`).toBe('none');
+    } else if (MULTIPART.has(key)) {
+      expect(draft.bodyMode, `${key} sends form data`).toBe('form-data');
     } else {
       expect(draft.bodyMode, `${key} carries an example JSON body`).toBe('json');
       expect(() => JSON.parse(draft.bodies.json ?? '')).not.toThrow();
@@ -158,7 +164,7 @@ describe('postman collection', () => {
 
   it('lists no exception for a route method that no longer exists', () => {
     const exported = new Set(routes.flatMap((r) => r.methods.map((m) => `${m} ${r.pattern}`)));
-    expect([...Object.keys(NOT_IN_COLLECTION), ...BODY_FREE].filter((key) => !exported.has(key))).toEqual([]);
+    expect([...Object.keys(NOT_IN_COLLECTION), ...BODY_FREE, ...MULTIPART].filter((key) => !exported.has(key))).toEqual([]);
   });
 
   it('covers every route method, bar the documented exceptions', () => {

@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 const ADMIN_API = fileURLToPath(new URL('../app/api/admin', import.meta.url));
 const HANDLERS = fileURLToPath(new URL('./handlers.ts', import.meta.url));
+const CONFIG_HANDLERS = fileURLToPath(new URL('./config-handlers.ts', import.meta.url));
 
 function routeFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -46,6 +47,21 @@ describe('admin routes all go through requireAdminClient', () => {
     const body = source.slice(source.indexOf('export function makeAdminHandlers'), source.indexOf('// ── Sign-in'));
     const members = [...body.matchAll(/^\s{4}(\w+):\s*(\w+)/gm)];
     expect(members.length).toBeGreaterThanOrEqual(9);
+    for (const [, name, builder] of members) expect(builder, name).toBe('adminRoute');
+  });
+
+  it('every config handler (Phase 157 Theme F) is built by adminRoute', () => {
+    const source = readFileSync(CONFIG_HANDLERS, 'utf8');
+    const body = source.slice(source.indexOf('  return {', source.indexOf('export function makeConfigHandlers')));
+    const members = [...body.matchAll(/^\s{4}(\w+):\s*(\w+)/gm)];
+    expect(members.map(([, name]) => name)).toEqual([
+      'getConfigDraft',
+      'saveConfigDraft',
+      'publishConfig',
+      'listConfigVersions',
+      'rollbackConfig',
+      'uploadConfigImage',
+    ]);
     for (const [, name, builder] of members) expect(builder, name).toBe('adminRoute');
   });
 });
