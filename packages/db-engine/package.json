@@ -23,7 +23,7 @@
     "@midnite/studio-shared": "workspace:*",
     "better-sqlite3": "^13.0.3",
     "mariadb": "^3.4.0",
-    "mysql2": "^3.11.5",
+    "mysql2": "^3.25.0",
     "pg": "^8.13.1",
     "pg-cursor": "^2.12.0",
     "tedious": "^20.4.1",
