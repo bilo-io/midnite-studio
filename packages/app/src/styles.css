@@ -6396,6 +6396,49 @@ html[data-motion='reduced'] .thinking-dots::after {
 }
 
 /* ---------------------------------------------------------------------------
+ * Tasks — New board dialog "Plan with AI" footer button.
+ *
+ * A rainbow gradient border at rest using the shared `--rainbow-ramp` and the
+ * same two-layer background trick as `.rainbow-btn`. On hover (or keyboard
+ * focus) it stays dark inside with readable text while a multi-stop rainbow
+ * box-shadow blooms outward around the border.
+ * ------------------------------------------------------------------------- */
+.plan-ai-rainbow-btn {
+  border: 1.5px solid transparent;
+  color: hsl(var(--foreground));
+  background:
+    linear-gradient(hsl(var(--popover, var(--card))), hsl(var(--popover, var(--card)))) padding-box,
+    linear-gradient(90deg, var(--rainbow-ramp)) border-box;
+  transition: box-shadow 200ms ease;
+}
+
+.plan-ai-rainbow-btn:hover,
+.plan-ai-rainbow-btn:focus-visible {
+  box-shadow:
+    -6px 0 14px -4px rgb(244 63 94 / 0.5),
+    -2px -3px 14px -4px rgb(245 158 11 / 0.45),
+    2px 3px 14px -4px rgb(16 185 129 / 0.42),
+    4px -2px 16px -4px rgb(46 124 250 / 0.5),
+    6px 0 18px -4px rgb(139 92 246 / 0.5),
+    0 2px 20px -4px rgb(231 64 209 / 0.45);
+}
+
+.plan-ai-rainbow-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) .plan-ai-rainbow-btn {
+    transition: none;
+  }
+}
+
+html[data-motion='reduced'] .plan-ai-rainbow-btn {
+  transition: none;
+}
+
+/* ---------------------------------------------------------------------------
  * Chats' thinking ring (`features/chats/thinking-panel.tsx`).
  *
  * A rainbow border with a bright arc travelling round it while a turn is live.
