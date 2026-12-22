@@ -37,6 +37,7 @@ describe('AgentAvatar', () => {
     const ring = container.querySelector('[data-testid="session-icon-glow"]') as HTMLElement;
     expect(ring.getAttribute('data-activity-status')).toBe('shell');
     expect(ring.classList.contains('terminal-agent-glow')).toBe(false);
+    expect(ring.classList.contains('terminal-shell-glow')).toBe(true);
     expect(container.querySelector('[data-agent-avatar="shell"]')).not.toBeNull();
   });
 

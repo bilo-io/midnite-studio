@@ -3998,7 +3998,26 @@ html[data-motion='reduced'] .task-glow.agent-run-glow.is-running::after {
     linear-gradient(hsl(var(--background)), hsl(var(--background))),
     conic-gradient(from var(--activity-angle), var(--activity-shell-ramp, var(--activity-shell)));
   animation: activity-glow-spin var(--activity-shell-speed, 4s) linear infinite paused;
-  box-shadow: 0 0 4px rgba(156, 163, 175, 0.35);
+  box-shadow: 0 0 4px rgba(107, 114, 128, 0.2);
+}
+
+/* Terminal-list round icon for plain shells: match `.terminal-agent-glow`'s
+ * `2px` border thickness with a darker, more translucent metallic rotation so
+ * it reads as brushed gunmetal alongside the coloured agent arcs. */
+.terminal-shell-glow[data-activity-status='shell'] {
+  border: 2px solid transparent !important;
+  background-image:
+    linear-gradient(hsl(var(--background)), hsl(var(--background))),
+    conic-gradient(
+      from var(--activity-angle),
+      rgba(212, 212, 216, 0.55) 0deg,
+      rgba(63, 63, 70, 0.35) 75deg,
+      rgba(24, 24, 27, 0.15) 145deg,
+      rgba(113, 113, 122, 0.48) 215deg,
+      rgba(39, 39, 42, 0.22) 290deg,
+      rgba(212, 212, 216, 0.55) 360deg
+    );
+  box-shadow: 0 0 3px rgba(113, 113, 122, 0.18);
 }
 
 /* `thinking` — the same ramp `agent` wears, held at a fixed angle (no spin)
