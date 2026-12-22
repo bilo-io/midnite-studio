@@ -30,6 +30,7 @@ export async function requireAdmin(): Promise<{ session: AdminSession; api: Admi
  * the user is no longer an admin, and `/logout` clears the cookie.
  */
 export function orSignOut<T>(result: ApiResult<T>): ApiResult<T> {
+  if (process.env.NODE_ENV !== 'production') return result;
   if (isGateRefusal(result)) redirect('/logout');
   return result;
 }

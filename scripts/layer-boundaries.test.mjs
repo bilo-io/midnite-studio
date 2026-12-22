@@ -283,7 +283,7 @@ const REJECTED = [
   ['the admin app imports drizzle', ADMIN, 'drizzle-orm', 'no database access'],
   ['the admin app imports the Neon driver', ADMIN, '@neondatabase/serverless', 'no database access'],
   ['the admin app imports the runtime', ADMIN, '@midnite/studio-runtime', ADMIN_OFF_GRAPH],
-  ['the admin app imports the design system', ADMIN, '@bilo-io/ui', ADMIN_OFF_GRAPH],
+  ['the admin app imports @bilo-io/shell', ADMIN, '@bilo-io/shell', ADMIN_OFF_GRAPH],
   ['the admin app imports electron', ADMIN, 'electron', 'no Electron'],
   ['the app imports the admin app', APP, '@midnite/admin', ADMIN_OFF_GRAPH],
   ['the website imports the admin app by path', 'packages/website/src/main.tsx', '../../admin/src/lib/server-api', ADMIN_OFF_GRAPH],

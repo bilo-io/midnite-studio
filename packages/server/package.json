@@ -19,6 +19,7 @@
     "admin:revoke": "tsx scripts/admin-grant.ts revoke"
   },
   "dependencies": {
+    "@bilo-io/ui": "0.2.0",
     "@midnite/studio-shared": "workspace:*",
     "@neondatabase/serverless": "^1.2.2",
     "@vercel/blob": "^2.9.0",
