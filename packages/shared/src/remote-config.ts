@@ -165,9 +165,14 @@ export const AdCreativeSchema = z.object({
 });
 export type AdCreative = z.infer<typeof AdCreativeSchema>;
 
+/** The fewest active minutes allowed between two house ads. Nothing may configure ads more often. */
+export const AD_EVERY_ACTIVE_MINUTES_MIN = 5;
+/** The most active minutes the cadence may be set to. */
+export const AD_EVERY_ACTIVE_MINUTES_MAX = 240;
+
 export const AdCadenceSchema = z.object({
   enabled: z.boolean(),
-  everyActiveMinutes: z.number().int().min(5).max(240),
+  everyActiveMinutes: z.number().int().min(AD_EVERY_ACTIVE_MINUTES_MIN).max(AD_EVERY_ACTIVE_MINUTES_MAX),
   maxPerDay: z.number().int().min(0).max(20),
   skipAfterSeconds: z.number().int().min(0).max(30),
   graceFirstSessionMinutes: z.number().int().min(0).max(120),
