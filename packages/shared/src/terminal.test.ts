@@ -209,6 +209,13 @@ describe('AgentDefinitionSchema', () => {
     expect(agy?.update).toBe('curl -fsSL https://antigravity.google/cli/install.sh | bash');
   });
 
+  it('installs copilot with the official curl script', () => {
+    const copilot = BUILTIN_AGENTS.find((a) => a.id === 'copilot');
+    expect(copilot?.install).toBe('curl -fsSL https://gh.io/copilot-install | bash');
+    expect(copilot?.update).toBe('curl -fsSL https://gh.io/copilot-install | bash');
+    expect(copilot?.uninstall).toBe('rm -f ~/.local/bin/copilot');
+  });
+
   it('uses cursor-agent as the command for cursor CLI to prevent conflicts with other agents', () => {
     const cursor = BUILTIN_AGENTS.find((a) => a.id === 'cursor');
     expect(cursor?.command).toBe('cursor-agent');
