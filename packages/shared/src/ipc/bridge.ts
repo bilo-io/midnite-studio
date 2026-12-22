@@ -1150,6 +1150,8 @@ export type MidniteStudioBridge = {
     reviewDue: (req: In<typeof S.NotesReviewDueRequest>) => Promise<z.infer<typeof S.NotesReviewDueResponse>>;
     reviewGrade: (req: In<typeof S.NotesReviewGradeRequest>) => Promise<z.infer<typeof S.NotesReviewGradeResponse>>;
     capture: (req: In<typeof S.NotesCaptureRequest>) => Promise<z.infer<typeof S.NotesCaptureResponse>>;
+    /** Notes unit C: store a pasted/dropped/picked image or video; never throws, answers an envelope. */
+    saveAsset: (req: In<typeof S.NotesSaveAssetRequest>) => Promise<z.infer<typeof S.NotesSaveAssetResponse>>;
   };
 
   /**

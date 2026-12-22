@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NOTE_ASSET_ID_RE } from '../note-assets';
 
 import { SecretFindingSchema } from '../scan-secrets';
 import { STARTUP_TABS } from '../startup-tabs';
@@ -2359,6 +2360,26 @@ export const NotesCaptureResponse = z.object({
   target: NotesCaptureTargetSchema,
   noteId: z.string().optional(),
 });
+
+/**
+ * Save an image or video into a note (Notes unit C). The bytes cross once, as a
+ * structured-cloned `Uint8Array`; main sniffs their type (the `name` is a hint for
+ * messages only), caps the size, names the file by content hash and answers the
+ * `mstudio-file://notes/…` ref the note body embeds. Never a path.
+ */
+export const NotesSaveAssetRequest = z.object({
+  noteId: z.string().regex(NOTE_ASSET_ID_RE),
+  name: z.string().max(512).optional(),
+  bytes: z.instanceof(Uint8Array),
+});
+export const NotesSaveAssetResponse = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), ref: z.string(), media: z.enum(['image', 'video']) }),
+  z.object({
+    ok: z.literal(false),
+    kind: z.enum(['unsupported', 'too-large', 'invalid', 'error']),
+    message: z.string(),
+  }),
+]);
 
 // --- prompts (Phase 110 Theme A) --------------------------------------------
 

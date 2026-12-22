@@ -14,6 +14,7 @@ import {
   MSTUDIO_TILE_SCHEME,
   MSTUDIO_IMAGE_ONLY_PARAM,
   MSTUDIO_IMAGE_ONLY_VALUE,
+  NOTE_ASSET_HOST,
 } from '@midnite/studio-shared';
 
 import { confineToRoot, joinWithin, resolveScopeRoot, type FsScopeRequest } from './fs-scope';
@@ -199,6 +200,18 @@ export function setCaptureFileResolver(resolver: (rawUrl: string) => Promise<str
   captureResolver = resolver;
 }
 
+/**
+ * Notes unit C — the `notes` host (`mstudio-file://notes/<noteId>/<hash>.<ext>`) is the notes
+ * feature's: it answers only the exact asset URL shape `parseNoteAssetUrl` accepts, inside its own
+ * `userData/notes/assets/` directory (`createNoteAssetStore().resolveUrl`), injected from
+ * `ipc/notes-handlers.ts`. Unset, the host 404s.
+ */
+let noteAssetResolver: (rawUrl: string) => Promise<string | null> = async () => null;
+
+export function setNoteAssetResolver(resolver: (rawUrl: string) => Promise<string | null>): void {
+  noteAssetResolver = resolver;
+}
+
 /** Script-free policy for an SVG served off disk. Exported for the tests. */
 export const SVG_DOCUMENT_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
@@ -261,6 +274,8 @@ async function resolveConfinedPath(rawUrl: string): Promise<string | null> {
       return await libraryResolver(rawUrl);
     } else if (scope === CAPTURE_FILE_HOST) {
       return await captureResolver(rawUrl);
+    } else if (scope === NOTE_ASSET_HOST) {
+      return await noteAssetResolver(rawUrl);
     } else {
       return null;
     }

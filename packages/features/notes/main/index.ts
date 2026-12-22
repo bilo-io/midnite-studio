@@ -4,10 +4,12 @@ import { z } from 'zod';
 
 import { notesManifest } from '../manifest';
 import type { CaptureResult } from './capture';
+import type { NoteAssetStore } from './note-assets';
 import type { NotesStore } from './notes-store';
 import type { ReviewService } from './review/review-service';
 
 export { captureTarget, createCapture, mindNotebookFile, type CaptureResult, type CaptureTarget } from './capture';
+export { createNoteAssetStore, NOTE_ASSETS_DIR, type NoteAssetStore, type SaveAssetResult } from './note-assets';
 export { cardsFromNote, type DraftCard } from './review/cards';
 export { createReviewService, reviewFilePath, type ReviewService } from './review/review-service';
 export { schedule, isDue, type CardState } from './review/scheduler';
@@ -46,6 +48,11 @@ export type NotesMainServices = {
    * Studio passes `createCapture(...)`, which picks Mind's notebook when Mind is installed.
    */
   capture?: (body: string) => Promise<CaptureResult>;
+  /**
+   * Images and videos embedded in notes (Notes unit C), read lazily like `store`. Absent (or null) means
+   * this app stores none: `saveAsset` answers an error envelope, and a delete removes nothing extra.
+   */
+  assets?: () => NoteAssetStore | null;
   /** Where a malformed payload is reported (desktop's logger); dropped when absent. */
   warn?: (issue: string) => void;
 };
@@ -77,7 +84,11 @@ export const notesMain = defineFeatureMain<NotesMainServices>({
     ipc.send(
       CHANNELS.notesDelete,
       schemas.NotesDeleteRequest,
-      ({ id, repoId }) => void services.store().delete(id, repoId),
+      ({ id, repoId }) => {
+        void services.store().delete(id, repoId);
+        // A deleted note's images and videos go with it (there is no undo for a note delete).
+        void services.assets?.()?.removeNote(id);
+      },
       warn,
     );
     ipc.send(
@@ -87,6 +98,23 @@ export const notesMain = defineFeatureMain<NotesMainServices>({
       warn,
     );
 
+    ipc.handle(
+      CHANNELS.notesSaveAsset,
+      schemas.NotesSaveAssetRequest,
+      async ({ noteId, bytes }) => {
+        const assets = services.assets?.();
+        if (!assets) return { ok: false as const, kind: 'error' as const, message: 'Images and videos are unavailable here' };
+        try {
+          return await assets.save(noteId, bytes);
+        } catch (error) {
+          return { ok: false as const, kind: 'error' as const, message: (error as Error).message };
+        }
+      },
+      (issue) => {
+        warn(issue);
+        return { ok: false as const, kind: 'invalid' as const, message: 'Invalid request' };
+      },
+    );
     ipc.handle(
       CHANNELS.notesReviewDue,
       schemas.NotesReviewDueRequest,

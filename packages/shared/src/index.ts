@@ -56,6 +56,7 @@ export * from './remote-config';
 export * from './ad-schedule';
 export * from './macos-protected-paths';
 export * from './markdown-image';
+export * from './note-assets';
 export * from './markets';
 export * from './markets-portfolio';
 export * from './mcp';
