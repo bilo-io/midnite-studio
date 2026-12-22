@@ -26,9 +26,16 @@ async function poll<T>(find: () => T | null): Promise<T | null> {
   return null;
 }
 
+/** Each ringing element's pending removal, so a second ring within the window restarts it rather than being cut short. */
+const ringTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
 function ring(element: HTMLElement, className: string): void {
+  clearTimeout(ringTimers.get(element));
   element.classList.add(className);
-  setTimeout(() => element.classList.remove(className), SETTINGS_REVEAL_RING_MS);
+  ringTimers.set(
+    element,
+    setTimeout(() => element.classList.remove(className), SETTINGS_REVEAL_RING_MS),
+  );
 }
 
 const byAttr = (root: ParentNode, attr: string, value: string): HTMLElement | null => {

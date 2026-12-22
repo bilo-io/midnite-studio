@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Collapse } from '@bilo-io/ui';
 import { LuChevronDown } from 'react-icons/lu';
@@ -130,13 +130,30 @@ export function SettingsView(props: SettingsViewProps) {
   );
   const search = useSettingsSearch(searchIndex, query, pageOrder);
   const contentRef = useRef<HTMLDivElement>(null);
-  const keys = useSettingsSearchKeys(query, setQuery, search.rows, (row) => openRow(row));
+  const searchId = useId();
+  const keys = useSettingsSearchKeys(query, setQuery, search.rows, (row) => openRow(row), searchId);
+  /**
+   * The hit waiting for its page to render. Revealed from an effect, never from the click: section
+   * slugs repeat across pages (`memory`, `general`…), so a search of the DOM before React commits the
+   * new page would find — and open — the old page's section of the same name.
+   */
+  const [pendingReveal, setPendingReveal] = useState<{
+    page: SettingsPageKey;
+    anchor: NonNullable<NonNullable<(typeof search.rows)[number]['entry']>['anchor']>;
+  } | null>(null);
   function openRow(row: (typeof search.rows)[number]) {
     select(row.pageId);
-    if (row.entry?.anchor)
-      void revealSettingsAnchor(row.entry.anchor, contentRef.current ?? document);
+    if (row.entry?.anchor) setPendingReveal({ page: row.pageId, anchor: row.entry.anchor });
     else contentRef.current?.scrollTo?.({ top: 0 });
   }
+  useEffect(() => {
+    if (pendingReveal === null || pendingReveal.page !== page) return;
+    setPendingReveal(null);
+    const root = [
+      ...(contentRef.current?.querySelectorAll<HTMLElement>('[data-settings-page]') ?? []),
+    ].find((el) => el.dataset.settingsPage === page);
+    if (root) void revealSettingsAnchor(pendingReveal.anchor, root);
+  }, [page, pendingReveal]);
 
   return (
     <div className="flex h-full min-h-0">
@@ -152,7 +169,7 @@ export function SettingsView(props: SettingsViewProps) {
             onChange={setQuery}
             onKeyDown={keys.onKeyDown}
             activeDescendant={searching ? keys.activeDescendant : undefined}
-            expanded={searching}
+            controls={searching && search.results.length > 0 ? `${searchId}-list` : undefined}
           />
         </div>
         {searching ? (
@@ -164,6 +181,8 @@ export function SettingsView(props: SettingsViewProps) {
             activePage={page}
             onHover={keys.setActiveKey}
             onOpen={openRow}
+            listId={`${searchId}-list`}
+            optionId={keys.optionId}
           />
         ) : (
           <div className="flex flex-col gap-3 px-2">
@@ -224,7 +243,11 @@ export function SettingsView(props: SettingsViewProps) {
 
       <div ref={contentRef} className="min-w-0 flex-1 overflow-y-auto">
         {/* Keyed so switching page replays the entrance fade, like view switches. */}
-        <div key={page} className="mx-auto max-w-3xl animate-fade-in px-4 py-4">
+        <div
+          key={page}
+          data-settings-page={page}
+          className="mx-auto max-w-3xl animate-fade-in px-4 py-4"
+        >
           <div className="pb-3">
             {activeGroup && (
               <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">

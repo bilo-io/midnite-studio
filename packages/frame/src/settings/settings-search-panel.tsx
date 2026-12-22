@@ -47,9 +47,10 @@ export const SettingsSearchInput = forwardRef<
     onChange: (value: string) => void;
     onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
     activeDescendant?: string;
-    expanded: boolean;
+    /** The listbox's id, while one is rendered. */
+    controls?: string;
   }
->(function SettingsSearchInput({ value, onChange, onKeyDown, activeDescendant, expanded }, ref) {
+>(function SettingsSearchInput({ value, onChange, onKeyDown, activeDescendant, controls }, ref) {
   return (
     <div className="relative flex items-center">
       <LuSearch
@@ -61,8 +62,8 @@ export const SettingsSearchInput = forwardRef<
         type="search"
         role="combobox"
         aria-label="Search settings"
-        aria-expanded={expanded}
-        aria-controls="settings-search-results"
+        aria-expanded={controls !== undefined}
+        aria-controls={controls}
         aria-autocomplete="list"
         aria-activedescendant={activeDescendant}
         value={value}
@@ -115,14 +116,13 @@ export function useSettingsSearch(
   }, [index, query, pageOrder]);
 }
 
-const optionId = (key: string) => `settings-search-${key.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-
 /** Keyboard handling for the input: ↑/↓ move, Enter opens, Esc clears (or blurs when already empty). */
 export function useSettingsSearchKeys(
   query: string,
   setQuery: (value: string) => void,
   rows: readonly Row[],
   open: (row: Row) => void,
+  idPrefix: string,
 ) {
   const [active, setActive] = useState(0);
   useEffect(() => setActive(0), [query]);
@@ -136,7 +136,8 @@ export function useSettingsSearchKeys(
       else event.currentTarget.blur();
       return;
     }
-    if (rows.length === 0) return;
+    // Enter or an arrow that commits an IME composition is the input method's, not ours.
+    if (rows.length === 0 || event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setActive((i) => (i + 1) % rows.length);
@@ -148,9 +149,13 @@ export function useSettingsSearchKeys(
       open(current);
     }
   };
+  // Ids by row position: unique per view (the `useId` prefix) and never two keys folded into one.
+  const indexOf = new Map(rows.map((row, i) => [row.key, i]));
+  const optionId = (key: string) => `${idPrefix}-opt-${indexOf.get(key) ?? -1}`;
   return {
     active: current?.key,
     activeDescendant: current ? optionId(current.key) : undefined,
+    optionId,
     setActiveKey: (key: string) =>
       setActive(
         Math.max(
@@ -187,6 +192,8 @@ export function SettingsSearchResultsList({
   activePage,
   onHover,
   onOpen,
+  listId,
+  optionId,
 }: {
   query: string;
   results: SettingsSearchResults['results'];
@@ -195,6 +202,8 @@ export function SettingsSearchResultsList({
   activePage: SettingsPageKey | undefined;
   onHover: (key: string) => void;
   onOpen: (row: Row) => void;
+  listId: string;
+  optionId: (key: string) => string;
 }) {
   if (results.length === 0) {
     return (
@@ -212,7 +221,7 @@ export function SettingsSearchResultsList({
     }`;
   return (
     <ul
-      id="settings-search-results"
+      id={listId}
       role="listbox"
       aria-label="Settings search results"
       className="flex flex-col gap-1 px-2"
@@ -257,11 +266,7 @@ export function SettingsSearchResultsList({
                         id={optionId(key)}
                         role="option"
                         aria-selected={key === activeKey}
-                        aria-label={
-                          hit.entry.section
-                            ? `${hit.entry.section} › ${hit.entry.label}`
-                            : hit.entry.label
-                        }
+                        aria-label={entryName(hit.entry)}
                         data-settings-search-entry={key}
                         onMouseEnter={() => onHover(key)}
                         onMouseDown={(event) => event.preventDefault()}

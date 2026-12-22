@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { CHORDS_PAGE_ID, type SettingsPageDef } from './settings-pages';
 import { SettingsView } from './settings-view';
@@ -123,10 +123,55 @@ describe('Settings sidebar search', () => {
     expect(heading()).toBe('Terminal');
   });
 
+  it("rings the new page's section, not a same-named one on the page being left", async () => {
+    vi.useFakeTimers();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn();
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    const withMemory: SettingsPageDef[] = [
+      {
+        id: 'browser',
+        label: 'Browser',
+        group: 'tools',
+        scope: 'app',
+        Page: () => (
+          <div data-settings-section="memory" data-testid="browser-memory">
+            <button type="button" aria-expanded={false}>
+              Memory
+            </button>
+          </div>
+        ),
+      },
+      ...pages,
+    ];
+    render(<SettingsView pages={withMemory} searchSpecs={specs} />);
+    expect(heading()).toBe('Browser');
+    type('memory');
+    // A section-only hit: Terminal › Memory, while Browser (which also has a "memory" section) is open.
+    fireEvent.click(
+      document.querySelector(
+        '[data-settings-search-entry="section:terminal:memory"]',
+      ) as HTMLElement,
+    );
+    expect(heading()).toBe('Terminal');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    const section = document.querySelector('[data-settings-section="memory"]') as HTMLElement;
+    expect(screen.queryByTestId('browser-memory')).toBeNull();
+    expect(section.classList.contains('settings-section-highlight')).toBe(true);
+  });
+
   it('opens a hit on click, then scrolls to its control and rings it', async () => {
     vi.useFakeTimers();
     const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = scroll;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
     const onPageChange = vi.fn();
     const { rerender } = render(
       <SettingsView
