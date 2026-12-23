@@ -80,8 +80,8 @@ async function openGraph(page: Page) {
  * animation — a 200ms animation is over before a round trip that starts sampling after the click would
  * begin. It samples until the animation is over rather than for a fixed window, because on a loaded CI
  * runner the click's own round trip can outlast any fixed window and leave nothing but the end state:
- * `open` runs until the panel has had a non-zero height, unchanged, for 10 frames, `close` until it is gone.
- * Each is capped at 5s, so a panel that never settles still ends the sample. A number samples for that
+ * `open` runs until the panel has had a non-zero height, unchanged, for 10 frames with no
+ * animation left on it, `close` until it is gone. Each is capped at 15s, so a panel that never settles still ends the sample. A number samples for that
  * many milliseconds, for a check that nothing animates at all.
  */
 const armSampler = (page: Page, until: 'open' | 'close' | number) =>
@@ -102,9 +102,9 @@ const armSampler = (page: Page, until: 'open' | 'close' | number) =>
           typeof mode === 'number'
             ? elapsed >= mode
             : mode === 'open'
-              ? still >= 10
+              ? still >= 10 && el!.getAnimations().length === 0
               : h < 0 && heights.some((x) => x >= 0);
-        if (!done && elapsed < 5000) requestAnimationFrame(tick);
+        if (!done && elapsed < 15_000) requestAnimationFrame(tick);
         else resolve(heights);
       };
       requestAnimationFrame(tick);
@@ -112,6 +112,20 @@ const armSampler = (page: Page, until: 'open' | 'close' | number) =>
   }, until);
 const sampled = (page: Page) =>
   page.evaluate(() => (window as unknown as { __inlineHeights: Promise<number[]> }).__inlineHeights);
+
+/**
+ * Plays the panel's animations ten times slower. One frame on a loaded CI runner can take longer than the
+ * whole 200ms, which then goes from shut to open with nothing in between for the sampler to see.
+ */
+const slowPanelAnimations = (page: Page) =>
+  page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, ...args: Parameters<typeof animate>) {
+      const animation = animate.apply(this, args);
+      if (this.hasAttribute('data-graph-inline-state')) animation.playbackRate = 0.1;
+      return animation;
+    };
+  });
 
 /** The x of every lane line inside `selector`'s first match, rounded to the pixel. */
 const laneXs = (page: Page, selector: string) =>
@@ -127,6 +141,7 @@ const laneXs = (page: Page, selector: string) =>
 test('the panel animates open and shut, the rows below follow it, and the lanes run under it', async ({
   page,
 }) => {
+  await slowPanelAnimations(page);
   await openGraph(page);
   const rowTopBefore = (await row(page, 4).boundingBox())!.y;
 
