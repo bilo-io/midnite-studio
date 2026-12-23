@@ -53,7 +53,7 @@ import { closeSessionWithConfirm } from './close-session';
 import { LoopSessionLabel } from './loop-session-label';
 import { endSessionsWithConfirm, previousBuildSessions } from './end-sessions';
 import { NewSessionPicker } from './new-session-picker';
-import { LOCAL_AGENT_ID, openLocalModelSession } from './local-model-session';
+import { isLocalAgent, openLocalModelSession, useOpenUnchecked } from './local-model-session';
 import { launchProfileSession } from './profile-launch';
 import { resolveSessionAgent } from './session-agent';
 import { resolveRepoForPath } from './resolve-repo-for-path';
@@ -218,13 +218,15 @@ export function TerminalSessionList({
 
   const legacy = useTerminalStore((s) => s.legacy);
 
+  const guardLocalLaunch = (host.useLocalLaunchGuard ?? useOpenUnchecked)();
+
   const openInFolder = (
     group: { repoId: string; title: string; cwd: string; items: TerminalSession[] },
     agent?: AgentDefinition,
   ) => {
     if (!group.cwd) return;
     const repoId = group.items[0]?.repoId ?? group.repoId;
-    if (agent?.id === LOCAL_AGENT_ID) return openLocalModelSession(agent, { cwd: group.cwd, repoId });
+    if (isLocalAgent(agent)) return openLocalModelSession(agent, { cwd: group.cwd, repoId }, guardLocalLaunch);
     useTerminalStore.getState().openSession({
       kind: agent ? 'agent' : 'shell',
       ...(agent ? { agentId: agent.id } : {}),

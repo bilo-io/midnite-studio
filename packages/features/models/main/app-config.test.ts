@@ -61,12 +61,20 @@ beforeEach(async () => {
       running = true;
     },
     sleep: async () => {},
+    totalMemory: () => 24 * 1024 ** 3,
   };
 });
 
 afterEach(() => rm(home, { recursive: true, force: true }));
 
 describe('readOllamaAppState', () => {
+  it('gives the most Auto context can reach, only where the Mac is small enough to be sure', async () => {
+    await seedDatabase();
+    expect((await readOllamaAppState(deps)).autoContextCeiling).toBe(32768);
+    const large = await readOllamaAppState({ ...deps, totalMemory: () => 64 * 1024 ** 3 });
+    expect(large.autoContextCeiling).toBeUndefined();
+  });
+
   it('tells not installed, never opened and an unknown schema apart', async () => {
     expect(await readOllamaAppState({ ...deps, appPaths: [] })).toMatchObject({ installed: false, reason: 'not-installed' });
     expect(await readOllamaAppState(deps)).toMatchObject({ installed: true, config: null, reason: 'not-started' });

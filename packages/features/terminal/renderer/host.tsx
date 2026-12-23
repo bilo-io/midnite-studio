@@ -108,7 +108,17 @@ export type TerminalLocalModel = {
   accent?: string;
 };
 
-export type TerminalLocalLaunch = { cli: OllamaLaunchCli | null; defaultModel: string | null };
+export type TerminalLocalLaunch = {
+  cli: OllamaLaunchCli | null;
+  defaultModel: string | null;
+  /** The configured Ollama server; `null` or absent is this Mac's own. */
+  host?: string | null;
+};
+
+/** What a "Local" row is about to open. */
+export type LocalLaunchTarget = { model: string | null; cli: OllamaLaunchCli | null };
+/** Calls `open` now, after the user agrees to a warning, or never. */
+export type LocalLaunchGuard = (target: LocalLaunchTarget, open: () => void) => void;
 
 export type TerminalWorkspace = {
   id: string;
@@ -183,6 +193,8 @@ export type TerminalHost = {
   useLocalModels?: () => readonly TerminalLocalModel[] | undefined;
   /** How a "Local" row opens: the preferred coding CLI (`null` = Ollama's chat) and the bare Ollama row's model. */
   useLocalLaunch?: () => TerminalLocalLaunch;
+  /** Checks a "Local" row before it opens; absent, it always opens. */
+  useLocalLaunchGuard?: () => LocalLaunchGuard;
 };
 
 const TerminalHostContext = createContext<TerminalHost | null>(null);

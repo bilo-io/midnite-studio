@@ -373,6 +373,14 @@ describe('buildAgentSections — Local (Ollama)', () => {
     expect(argsFor({ cli: null, defaultModel: 'gemma4' })).toEqual([[], ['run', 'qwen3:14b']]);
   });
 
+  it('points every Local row at the configured Ollama host', () => {
+    const rows = (build({
+      localModels: [{ name: 'qwen3:14b' }],
+      localLaunch: { cli: 'claude', defaultModel: null, host: '10.0.0.5:11434' },
+    }).find((s) => s.id === 'local')?.rows ?? []) as AgentRow[];
+    expect(rows.map((r) => r.agent.command)).toEqual(Array(2).fill('OLLAMA_HOST=10.0.0.5:11434 ollama'));
+  });
+
   it('disables Local rows when no worktree is selected', () => {
     const sections = build({
       hasWorktree: false,

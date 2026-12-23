@@ -39,10 +39,16 @@ const DEFAULT_TIMEOUT_MS = 3000;
  * concatenate a path.
  */
 export function resolveOllamaBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const raw = env.OLLAMA_HOST?.trim();
-  if (!raw) return DEFAULT_HOST;
-  if (/^https?:\/\//i.test(raw)) return raw.replace(/\/+$/, '');
-  return `http://${raw.replace(/\/+$/, '')}`;
+  return toOllamaBaseUrl(env.OLLAMA_HOST) ?? DEFAULT_HOST;
+}
+
+/** A host as `OLLAMA_HOST` or Settings ▸ Ollama holds it → a base URL; `null` when blank. */
+export function toOllamaBaseUrl(host: string | null | undefined): string | null {
+  const value = host?.trim().replace(/\/+$/, '');
+  if (!value) return null;
+  if (/^https?:\/\//i.test(value)) return value;
+  // Without a scheme Ollama's own default port applies, not HTTP's.
+  return `http://${value}${/:\d+$/.test(value) ? '' : ':11434'}`;
 }
 
 async function fetchWithTimeout(
