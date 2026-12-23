@@ -123,7 +123,7 @@ Never mark ready or request review before completing the two-subagent self-revie
 4. Check that `SCRATCHPAD.md` is untracked and no commit carries a trailer: `scripts/skills/push.sh --check` (`--fix` untracks it).
 5. Nothing tracker-related is committed.
 6. Mark PR ready: `gh pr ready <n>`.
-7. Once CI checks pass green (`node scripts/skills/ci-watch.mjs <n> --rerun-flakes-once`), squash-merge PR, delete remote branch, and remove local worktree:
+7. Once CI checks pass green (`node scripts/skills/ci-watch.mjs <n> --rerun-flakes-once`; it stops at the first real failure and cancels the rest, so fix and push instead of waiting), squash-merge PR, delete remote branch, and remove local worktree:
    ```bash
    scripts/skills/worktree-lifecycle.sh remove <slice> --delete-branch   # no --force: it refuses a dirty tree, which is the safety
    git worktree prune

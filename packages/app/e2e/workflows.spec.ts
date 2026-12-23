@@ -41,8 +41,9 @@ async function open(page: Page, data: MockFixtures = fixtures): Promise<void> {
   // (reproduces identically on this link) — retry rather than chase the race.
   await expect(async () => {
     await clickRailLink(page, 'Graphs');
-    await expect(page.getByRole('button', { name: 'New graph' })).toBeVisible({ timeout: 500 });
-  }).toPass({ timeout: 5000 });
+    await expect(page.getByRole('button', { name: 'New graph' })).toBeVisible({ timeout: 2000 });
+    // Long enough for a loaded CI runner, which can take 20s over this; it passes in about 1s otherwise.
+  }).toPass({ timeout: 30_000 });
 }
 
 const canvas = (page: Page) => page.getByRole('application', { name: 'Graph canvas' });

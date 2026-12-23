@@ -58,8 +58,9 @@ async function openEditor(page: Page): Promise<Locator> {
     await clickRailLink(page, 'Assets');
     await page.getByRole('group', { name: 'Dimension' }).getByRole('button', { name: '3d', exact: true }).click();
     await page.getByRole('tab', { name: 'Subjects' }).click();
-    await expect(page.getByRole('tab', { name: 'Subjects', selected: true })).toBeVisible({ timeout: 500 });
-  }).toPass({ timeout: 5000 });
+    await expect(page.getByRole('tab', { name: 'Subjects', selected: true })).toBeVisible({ timeout: 2000 });
+    // Long enough for a loaded CI runner, which can take 20s over this; it passes in about 1s otherwise.
+  }).toPass({ timeout: 30_000 });
   const canvas = page.getByTestId('model-canvas');
   await expect(canvas).toBeVisible({ timeout: 30_000 });
   // Let the camera frame the model before anything is compared: two consecutive frames match.

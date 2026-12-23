@@ -56,6 +56,10 @@ owns the PR (a message), which fixes, pushes and ticks them off. At most **two**
 the orchestrator decides or asks. A PR is ready (`gh pr ready`) only once Review is clean for its
 current diff, and merges on green.
 
+**CI fails fast.** The Dev agent that owns a PR acts on its first real CI failure: cancel the rest of
+the run, fix, push (`/midnite-orchestrate` §4). It doesn't wait for the run to end, and CI fixes don't
+count towards the two rounds.
+
 ## 4 · Run settings
 
 Invoke `/midnite-orchestrate` §1 with the stage roster and §3's model column as the recommendation.

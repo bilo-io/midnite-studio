@@ -31,8 +31,9 @@ async function openModels(page: Page): Promise<void> {
     await clickRailLink(page, 'Assets');
     await page.getByRole('group', { name: 'Dimension' }).getByRole('button', { name: '3d', exact: true }).click();
     await page.getByRole('tab', { name: 'Subjects' }).click();
-    await expect(page.getByRole('tab', { name: 'Subjects', selected: true })).toBeVisible({ timeout: 500 });
-  }).toPass({ timeout: 5000 });
+    await expect(page.getByRole('tab', { name: 'Subjects', selected: true })).toBeVisible({ timeout: 2000 });
+    // Long enough for a loaded CI runner, which can take 20s over this; it passes in about 1s otherwise.
+  }).toPass({ timeout: 30_000 });
 }
 
 test('dragging a model folder onto another group moves it there', async ({ page }) => {
