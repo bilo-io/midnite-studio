@@ -44,4 +44,4 @@ Run `node scripts/skills/scoped-check.mjs --run` (focused vitest, `tsc --noEmit`
 
 ## 5 · Open PR & Merge
 1. Push branch and open draft PR with house description.
-2. Confirm checks green, mark ready (`gh pr ready <n>`), and squash-merge.
+2. Confirm checks green (`node scripts/skills/ci-watch.mjs <n> --rerun-flakes-once`; it stops at the first real failure and cancels the rest, so fix and push instead of waiting), mark ready (`gh pr ready <n>`), and squash-merge.

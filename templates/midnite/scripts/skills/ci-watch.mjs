@@ -1,25 +1,32 @@
 #!/usr/bin/env node
-// CI watcher (Phase 151 Theme H): polls a PR's checks until green/merged/closed, classifies failures
-// with pr-feedback's classifier, reruns a known flake ONCE, stops fast on a billing lock and prints
-// the failing job's `--log-failed` tail. Replaces the hand-run `until` loops in the PR skills.
+// CI watcher (Phase 151 Theme H): polls a PR's checks until green/merged/closed and fails fast. The first
+// real failure cancels what is left of that run and prints the failing job's log tail, so the fix starts
+// at once. With --rerun-flakes-once, a known flake or an outage (a 502, a lost runner) is restarted once,
+// and a job that never got a runner up to three times. Stops at once on a billing lock.
 //
 //   node scripts/skills/ci-watch.mjs <pr> [--until green|merged|closed] [--rerun-flakes-once]
-//        [--interval s] [--timeout m] [--json] [--no-llm]
+//        [--no-cancel] [--interval s] [--timeout m] [--json] [--no-llm]
 //
 // Exit codes: 0 reached target, 1 real failure, 2 usage, 3 timeout, 4 billing lock, 5 closed/merged
 // when waiting for green, 6 gh error. `--no-llm` is accepted and a no-op (no LLM use here).
 import { fileURLToPath } from 'node:url';
 import { defaultRun, ghJson, prView } from './lib/gh.mjs';
 import { REPO, arg, repoToken } from './lib/pr-common.mjs';
-import { classifyChecks } from './pr-feedback.mjs';
+import { classifyChecks, failureLines } from './pr-feedback.mjs';
 
 export const EXIT = { ok: 0, fail: 1, usage: 2, timeout: 3, billing: 4, closed: 5, error: 6 };
 export const LOG_TAIL_LINES = 80;
+/** Tries for a job no runner picked up; each costs GitHub's own 15-minute wait. */
+export const MAX_NO_RUNNER = 3;
 
 export const tail = (text, n = LOG_TAIL_LINES) => String(text).split('\n').slice(-n).join('\n');
 
-/** Pure decision for one poll: `{done, code?, reason, rerun[]}`. */
-export function decide({ view, checks, until = 'green', rerunFlakes = false, reran = new Set() }) {
+const isNoRunner = (item, checks) => item.kind === 'infra' && checks.some((c) => c.name === item.name && c.bucket === 'cancel');
+
+const runIdOf = (check) => /\/runs\/(\d+)/.exec(check.link ?? '')?.[1];
+
+/** Pure decision for one poll: `{done, code?, reason, failing[], rerun[]}`. */
+export function decide({ view, checks, until = 'green', rerunFlakes = false, reran = new Set(), logs = {}, noRunner = 0 }) {
   const state = view.state; // OPEN | MERGED | CLOSED
   if (until === 'merged') {
     if (state === 'MERGED') return { done: true, code: EXIT.ok, reason: 'merged' };
@@ -28,13 +35,23 @@ export function decide({ view, checks, until = 'green', rerunFlakes = false, rer
   }
   if (until === 'closed') return state === 'OPEN' ? { done: false, reason: 'still open' } : { done: true, code: EXIT.ok, reason: state.toLowerCase() };
   if (state !== 'OPEN') return { done: true, code: EXIT.closed, reason: `PR is ${state.toLowerCase()}` };
-  const cls = classifyChecks(checks);
+  const cls = classifyChecks(checks, { logs });
   if (cls.billing) return { done: true, code: EXIT.billing, reason: 'Actions billing lock: CI will not run; reruns will not help', cls };
   const pending = checks.filter((c) => c.bucket === 'pending');
-  const real = cls.items.filter((i) => i.kind === 'real');
-  const flakes = cls.items.filter((i) => i.kind === 'flake' && i.runId && !reran.has(i.runId));
-  if (rerunFlakes && flakes.length) return { done: false, reason: 'rerunning known flake', rerun: [...new Set(flakes.map((f) => f.runId))], cls };
-  if (real.length || (cls.items.length && pending.length === 0)) return { done: true, code: EXIT.fail, reason: `failing: ${cls.items.map((i) => `${i.kind}:${i.name}`).join(', ')}`, cls };
+  const never = cls.items.filter((i) => i.runId && isNoRunner(i, checks));
+  const ids = (items) => [...new Set(items.map((i) => i.runId))];
+  const retry = rerunFlakes ? cls.items.filter((i) => ['flake', 'infra'].includes(i.kind) && i.runId && !reran.has(i.runId) && !never.includes(i)) : [];
+  const failing = cls.items.filter((i) => i.kind !== 'cancelled' && !never.includes(i) && !retry.includes(i));
+  // A failure that needs a fix comes first: its push starts a new run, so restarting this one is wasted.
+  if (failing.length) return { done: true, code: EXIT.fail, reason: `failing: ${failing.map((i) => `${i.kind}:${i.name}`).join(', ')}`, failing };
+  if (retry.length) return { done: false, reason: `restarting after ${retry.map((i) => `${i.kind}:${i.name}`).join(', ')}`, rerun: ids(retry) };
+  if (cls.items.length && pending.length === 0) {
+    // Nothing to fix here, so jobs that did get a runner were left to finish first.
+    if (rerunFlakes && never.length && noRunner < MAX_NO_RUNNER) {
+      return { done: false, reason: `no runner for ${never.map((i) => i.name).join(', ')}, trying again`, rerun: ids(never), noRunner: true };
+    }
+    return { done: true, code: EXIT.fail, reason: `did not run: ${cls.items.map((i) => i.name).join(', ')}`, failing: [] };
+  }
   if (pending.length) return { done: false, reason: `${pending.length} pending` };
   if (checks.length === 0) return { done: false, reason: 'no checks yet' };
   return { done: true, code: EXIT.ok, reason: 'all checks green' };
@@ -60,9 +77,39 @@ export async function fetchChecks(n, { run, env, repo }) {
   }
 }
 
+/**
+ * A failed or cancelled job's own text: its log, else its annotations (all a job that never started has).
+ * `gh run view --log-failed` refuses until the whole run is over, which is what failing fast avoids.
+ */
+export async function fetchJobText(check, { run, env, repo }) {
+  const job = /\/job\/(\d+)/.exec(check.link ?? '')?.[1];
+  if (!job) return '';
+  const tryRun = (args) => run(args, { env }).then(String, () => '');
+  const logs = ['api', `repos/${repo}/actions/jobs/${job}/logs`];
+  const log =
+    check.bucket === 'cancel'
+      ? ''
+      : // Newer gh refuses a coloured log without the flag; older gh doesn't know it.
+        (await tryRun([...logs, '--allow-escape-sequences'])) || (await tryRun(logs));
+  // eslint-disable-next-line no-control-regex
+  if (log.trim()) return log.replace(/\u001b\[[0-9;]*m/g, '').replace(/^\S+Z /gm, '');
+  return tryRun(['api', `repos/${repo}/check-runs/${job}/annotations`, '-q', '.[].message']);
+}
+
+/** Cancel a run and wait until GitHub says it is over; only then can it be rerun. */
+async function stopRun(id, { run, env, repo, sleep }) {
+  await run(['run', 'cancel', id, '--repo', repo], { env }).catch(() => {});
+  for (let i = 0; i < 24; i += 1) {
+    const view = await ghJson(['run', 'view', id, '--json', 'status', '--repo', repo], { run, env });
+    if (view.ok && view.data?.status === 'completed') return true;
+    await sleep(5000);
+  }
+  return false;
+}
+
 export async function main(argv = process.argv.slice(2), deps = {}) {
   if (argv.includes('--help') || argv.includes('-h')) {
-    process.stdout.write('usage: ci-watch.mjs <pr> [--until green|merged|closed] [--rerun-flakes-once] [--interval s] [--timeout m] [--json] [--no-llm]\n');
+    process.stdout.write('usage: ci-watch.mjs <pr> [--until green|merged|closed] [--rerun-flakes-once] [--no-cancel] [--interval s] [--timeout m] [--json] [--no-llm]\n');
     return EXIT.ok;
   }
   const n = argv.find((a) => /^\d+$/.test(a));
@@ -72,7 +119,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     return EXIT.usage;
   }
   const interval = Number(arg(argv, '--interval') ?? 30) * 1000;
-  const timeout = Number(arg(argv, '--timeout') ?? 30) * 60_000;
+  const timeout = Number(arg(argv, '--timeout') ?? 90) * 60_000;
   const json = argv.includes('--json');
   const rerunFlakes = argv.includes('--rerun-flakes-once');
   const sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
@@ -81,7 +128,11 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   const run = deps.ghRun ?? defaultRun;
   const o = { repo: REPO, env: { GH_TOKEN: deps.token ?? repoToken() }, run };
   const start = now();
+  const cancel = !argv.includes('--no-cancel');
   const reran = new Set();
+  const texts = new Map(); // by job link, which is new for every attempt
+  const stale = new Set(); // links of the attempt a rerun replaced, which GitHub lists for a moment longer
+  let noRunner = 0;
   let last = null;
   for (;;) {
     const view = await prView(n, { ...o, fields: 'state,isDraft,headRefName,url' });
@@ -89,32 +140,47 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       log(`gh: ${view.kind}: ${view.message}`);
       return EXIT.error;
     }
-    const checks = await fetchChecks(n, o);
-    if (checks === null) {
+    const fetched = await fetchChecks(n, o);
+    if (fetched === null) {
       log('gh pr checks failed');
       return EXIT.error;
     }
-    const d = decide({ view: view.data, checks, until, rerunFlakes, reran });
+    const checks = fetched.map((c) => (stale.has(c.link) ? { ...c, bucket: 'pending' } : c));
+    const logs = {};
+    for (const c of until === 'green' ? checks : []) {
+      if (c.bucket !== 'fail' && c.bucket !== 'cancel') continue;
+      if (!texts.has(c.link)) texts.set(c.link, await fetchJobText(c, o));
+      // A cancelled job has only annotations, all of them about why.
+      logs[c.name] = c.bucket === 'cancel' ? texts.get(c.link) : failureLines(texts.get(c.link));
+    }
+    const pendingRuns = new Set(checks.filter((c) => c.bucket === 'pending').map(runIdOf));
+    const d = decide({ view: view.data, checks, until, rerunFlakes, reran, noRunner, logs });
     if (d.reason !== last) log(`pr #${n}: ${d.reason}`);
     last = d.reason;
     if (d.rerun) {
+      if (d.noRunner) noRunner += 1;
       for (const id of d.rerun) {
-        reran.add(id);
-        await ghJson(['run', 'rerun', id, '--failed', '--repo', REPO], { ...o, run: deps.rerun ?? run });
-      }
-    } else if (d.done) {
-      const failing = (d.cls?.items ?? []).filter((i) => i.kind === 'real' && i.runId);
-      const logs = [];
-      for (const f of failing.slice(0, 2)) {
-        try {
-          const out = await run(['run', 'view', f.runId, '--log-failed', '--repo', REPO], { env: o.env });
-          logs.push({ name: f.name, tail: tail(out) });
-        } catch (e) {
-          logs.push({ name: f.name, tail: `(could not fetch log: ${String(e?.message ?? e).slice(0, 200)})` });
+        if (!d.noRunner) reran.add(id);
+        for (const c of checks) if (runIdOf(c) === id && c.bucket !== 'pass' && c.bucket !== 'skipping') stale.add(c.link);
+        if (pendingRuns.has(id)) await stopRun(id, { ...o, sleep });
+        const r = await (deps.rerun ?? run)(['run', 'rerun', id, '--failed', '--repo', REPO], { env: o.env }).then(() => null, (e) => e);
+        if (r) {
+          log(`could not rerun ${id}: ${String(r.stderr || r.message).trim().slice(0, 200)}`);
+          return EXIT.error;
         }
       }
-      const result = { pr: Number(n), code: d.code, reason: d.reason, reran: [...reran], logs };
-      (deps.out ?? ((s) => process.stdout.write(s)))(json ? `${JSON.stringify(result, null, 2)}\n` : `${d.reason}\n${logs.map((l) => `--- ${l.name}\n${l.tail}`).join('\n')}${logs.length ? '\n' : ''}`);
+    } else if (d.done) {
+      const failing = (d.failing ?? []).filter((i) => i.runId);
+      const tails = failing.slice(0, 2).map((f) => ({ name: f.name, tail: tail(texts.get(checks.find((c) => c.name === f.name)?.link)?.trimEnd() || '(no log available)') }));
+      const cancelled = [];
+      for (const id of cancel ? new Set(failing.map((f) => f.runId)) : []) {
+        if (!pendingRuns.has(id)) continue;
+        const ok = await run(['run', 'cancel', id, '--repo', REPO], { env: o.env }).then(() => true, () => false);
+        if (ok) cancelled.push(id);
+        log(ok ? `cancelled the rest of run ${id}` : `could not cancel run ${id}`);
+      }
+      const result = { pr: Number(n), code: d.code, reason: d.reason, reran: [...reran], cancelled, logs: tails };
+      (deps.out ?? ((s) => process.stdout.write(s)))(json ? `${JSON.stringify(result, null, 2)}\n` : `${d.reason}\n${tails.map((l) => `--- ${l.name}\n${l.tail}`).join('\n')}${tails.length ? '\n' : ''}`);
       return d.code;
     }
     if (now() - start >= timeout) {

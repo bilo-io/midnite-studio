@@ -16,12 +16,30 @@ import { parseDiff } from './pr-review-lint.mjs';
 /** Names of tests/specs this repo treats as known flakes. */
 export const KNOWN_FLAKES = [/browser[- ]?pane/i, /fab-loops/i, /sdf-panel/i, /idle edge lift/i];
 
-const BILLING = /(budget|spending limit|payments? (have )?failed|not started because)/i;
+/**
+ * Failures of GitHub or the network, not of the code: a download answered 5xx, the registry unreachable,
+ * a runner that never arrived or died. Narrow on purpose, since a test's own log may mention a 502.
+ */
+export const INFRA = [
+  /Non-200 response returned from \S+ - \(5\d\d\)/,
+  /ERR_PNPM_(FETCH_5\d\d|META_FETCH_FAIL)/,
+  /not acquired by Runner/i,
+  /hosted runner (lost communication|encountered an error)/i,
+];
+
+const BILLING = /(Actions budget|spending limit|payments? (have )?failed|not started because)/i;
+
+/** The lines of a job log that say what went wrong: a passing spec's name or a script called `e2e-budget` must not classify it. */
+export const failureLines = (log) =>
+  String(log)
+    .split('\n')
+    .filter((l) => /^\s*(FAIL\b|✘|×|\d+\) \[)/.test(l) || INFRA.some((r) => r.test(l)))
+    .join('\n');
 const seconds = (c) => (c.startedAt && c.completedAt ? (Date.parse(c.completedAt) - Date.parse(c.startedAt)) / 1000 : null);
 
 /**
  * Classify failed checks. `checks` is `gh pr checks --json` rows; `logs` maps a check name to failure text.
- * Returns `{billing, items:[{name, kind:'billing'|'flake'|'cancelled'|'real', runId}]}`.
+ * Returns `{billing, items:[{name, kind:'billing'|'infra'|'flake'|'cancelled'|'real', runId}]}`.
  */
 export function classifyChecks(checks, { logs = {}, attempts = {} } = {}) {
   const failed = checks.filter((c) => c.bucket === 'fail' || c.bucket === 'cancel');
@@ -33,6 +51,7 @@ export function classifyChecks(checks, { logs = {}, attempts = {} } = {}) {
     const text = `${c.name}\n${logs[c.name] ?? ''}`;
     let kind = 'real';
     if (billing) kind = 'billing';
+    else if (INFRA.some((r) => r.test(logs[c.name] ?? ''))) kind = 'infra';
     else if (c.bucket === 'cancel') kind = 'cancelled';
     else if (KNOWN_FLAKES.some((r) => r.test(text)) && (attempts[runId(c)] ?? 1) <= 1) kind = 'flake';
     return { name: c.name, kind, runId: runId(c) };

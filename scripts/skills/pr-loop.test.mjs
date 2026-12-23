@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EXIT, decide, fetchChecks, main as ciWatch, tail } from './ci-watch.mjs';
+import { EXIT, MAX_NO_RUNNER, decide, fetchChecks, main as ciWatch, tail } from './ci-watch.mjs';
 import { main as prBody, sections, setSection } from './pr-body.mjs';
 import { assemble, main as prContext } from './pr-context.mjs';
 import { flatten, packageOf, plan, renderTable } from './scoped-check.mjs';
@@ -27,6 +27,25 @@ describe('ci-watch decide', () => {
     expect(d.rerun).toEqual(['77']);
     expect(decide({ view: open, checks, rerunFlakes: true, reran: new Set(['77']) }).code).toBeDefined();
   });
+  it('stops at the first real failure even while other jobs run', () => {
+    const checks = [chk('gate-node', 'fail'), chk('e2e browser-pane', 'fail'), chk('e2e (2)', 'pending')];
+    expect(decide({ view: open, checks, rerunFlakes: true })).toMatchObject({ done: true, code: EXIT.fail, failing: [{ name: 'gate-node' }] });
+  });
+  it('restarts an outage once, then calls it a failure', () => {
+    const checks = [chk('gate-node', 'fail'), chk('e2e (2)', 'pending')];
+    const logs = { 'gate-node': 'Non-200 response returned from https://github.com/x.tar.gz - (502)' };
+    expect(decide({ view: open, checks, logs, rerunFlakes: true })).toMatchObject({ done: false, rerun: ['77'] });
+    expect(decide({ view: open, checks, logs, rerunFlakes: true, reran: new Set(['77']) })).toMatchObject({ done: true, code: EXIT.fail });
+    expect(decide({ view: open, checks, logs })).toMatchObject({ done: true, code: EXIT.fail });
+  });
+  it('retries a job no runner took, after the others finish and only so often', () => {
+    const logs = { 'e2e (3)': 'The job was not acquired by Runner of type hosted even after multiple attempts' };
+    const never = chk('e2e (3)', 'cancel');
+    const at = (checks, noRunner = 0) => decide({ view: open, checks, logs, rerunFlakes: true, noRunner });
+    expect(at([never, chk('b', 'pending')])).toMatchObject({ done: false, reason: '1 pending' });
+    expect(at([never, chk('b', 'pass')])).toMatchObject({ done: false, rerun: ['77'], noRunner: true });
+    expect(at([never, chk('b', 'pass')], MAX_NO_RUNNER)).toMatchObject({ done: true, code: EXIT.fail });
+  });
   it('handles merged/closed targets', () => {
     expect(decide({ view: { state: 'MERGED' }, checks: [], until: 'merged' }).code).toBe(EXIT.ok);
     expect(decide({ view: { state: 'CLOSED' }, checks: [], until: 'merged' }).code).toBe(EXIT.closed);
@@ -40,13 +59,16 @@ describe('ci-watch decide', () => {
 });
 
 describe('ci-watch main', () => {
-  const mk = (script) => {
+  const longLog = Array.from({ length: 100 }, (_, k) => `log${k}`).join('\n');
+  const mk = (script, { log = longLog, calls = [] } = {}) => {
     let i = 0;
     return async (args) => {
       const a = args.join(' ');
+      calls.push(a);
       if (a.startsWith('pr view')) return JSON.stringify({ state: 'OPEN' });
       if (a.startsWith('pr checks')) return JSON.stringify(script[Math.min(i++, script.length - 1)]);
-      if (a.startsWith('run view')) return Array.from({ length: 100 }, (_, k) => `log${k}`).join('\n');
+      if (a.startsWith('api') && a.includes('/logs')) return log;
+      if (a.startsWith('run view')) return JSON.stringify({ status: 'completed' });
       return '';
     };
   };
@@ -60,6 +82,30 @@ describe('ci-watch main', () => {
     expect(code).toBe(EXIT.fail);
     expect(printed).toContain('log99');
     expect(printed).not.toContain('log10\n');
+  });
+  it('cancels the rest of the run on a real failure, unless told not to', async () => {
+    const script = [[chk('a', 'fail'), chk('b', 'pending')]];
+    const calls = [];
+    expect(await ciWatch(['5'], { ...base, out: () => {}, ghRun: mk(script, { calls }) })).toBe(EXIT.fail);
+    expect(calls.some((c) => c.startsWith('run cancel 77'))).toBe(true);
+    const kept = [];
+    await ciWatch(['5', '--no-cancel'], { ...base, out: () => {}, ghRun: mk(script, { calls: kept }) });
+    expect(kept.some((c) => c.startsWith('run cancel'))).toBe(false);
+  });
+  it('restarts an outage and ignores the replaced attempt until the new one shows', async () => {
+    const job = (n) => ({ link: `https://github.com/o/r/actions/runs/77/job/${n}` });
+    const failed = [chk('a', 'fail', job(1)), chk('b', 'pending', job(2))];
+    const fresh = [chk('a', 'pass', job(3)), chk('b', 'pass', job(4))];
+    const calls = [];
+    const ghRun = mk([failed, failed, fresh], { calls, log: 'x ERR_PNPM_FETCH_502 y' });
+    expect(await ciWatch(['5', '--rerun-flakes-once'], { ...base, out: () => {}, ghRun })).toBe(EXIT.ok);
+    expect(calls.filter((c) => /^run (cancel|rerun)/.test(c)).map((c) => c.split(' ')[1])).toEqual(['cancel', 'rerun']);
+  });
+  it('a passing flaky spec or a script named budget in the log does not excuse a failure', async () => {
+    const log = '✓ browser-pane opens\nchecking e2e-budget\nFAIL src/a.test.ts';
+    const calls = [];
+    expect(await ciWatch(['5', '--rerun-flakes-once'], { ...base, out: () => {}, ghRun: mk([[chk('a', 'fail')]], { log, calls }) })).toBe(EXIT.fail);
+    expect(calls.some((c) => c.startsWith('run rerun'))).toBe(false);
   });
   it('times out', async () => {
     let t = 0;
