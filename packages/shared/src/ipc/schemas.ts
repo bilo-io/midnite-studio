@@ -322,7 +322,10 @@ import {
 } from '../loop-driver';
 import { RunDetailSchema, RunFootprintSchema, RunsGetRequestSchema, RunsListRequestSchema, RunsListResultSchema } from '../runs';
 import { AgentProfileSchema } from '../agent-profiles';
+import { OLLAMA_LAUNCH_CLI_IDS } from '../ollama-launch-cli';
 import {
+  OllamaAppConfigSchema,
+  OllamaAppStateSchema,
   OllamaDaemonStatusSchema,
   OllamaModelDetailSchema,
   OllamaModelSchema,
@@ -3574,8 +3577,15 @@ export const OllamaSettingsGetResponse = OllamaSettingsSchema;
 export const OllamaSettingsSetRequest = z.object({
   host: z.string().nullable().optional(),
   defaultModel: z.string().nullable().optional(),
+  launchCli: z.enum(OLLAMA_LAUNCH_CLI_IDS).nullable().optional(),
 });
 export const OllamaSettingsSetResponse = GitOpResultOf(OllamaSettingsSchema);
+
+/** Plain: "not installed" and "never started" are ordinary states, not failures. */
+export const OllamaAppGetResponse = OllamaAppStateSchema;
+/** Partial. Applying quits a running Ollama app, writes, and reopens it. */
+export const OllamaAppSetRequest = OllamaAppConfigSchema.partial();
+export const OllamaAppSetResponse = GitOpResultOf(OllamaAppStateSchema);
 
 // --- ollama search + cloud (Phase 96 Themes D, F) ----------------------------
 

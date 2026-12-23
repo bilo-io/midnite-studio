@@ -3,6 +3,7 @@ import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query
 import { useShallow } from 'zustand/react/shallow';
 
 import { FrameChromeProvider } from '@midnite/studio-frame';
+import { EMPTY_OLLAMA_SETTINGS } from '@midnite/studio-shared';
 import { TerminalHostProvider, type TerminalHost } from '@midnite/studio-feature-terminal/renderer';
 
 import { AgentAvatar } from '../components/agent-avatar';
@@ -25,6 +26,23 @@ import { selectRepoForSessionOrChat } from './select-repo-for-item';
 import { STUDIO_CHROME } from './studio-chrome';
 
 const FALLBACK_QUERY_CLIENT = new QueryClient();
+
+/** Settings ▸ Ollama's preferred coding CLI and default model, for the picker's Local rows. */
+function useStudioLocalLaunch() {
+  const client = useContext(QueryClientContext);
+  const { data } = useQuery(
+    {
+      // The Models feature's own key, so a change in Settings reaches an open picker.
+      queryKey: ['ollama-settings'] as const,
+      queryFn: async () => (await window.midniteStudio?.ollama.settings.get()) ?? EMPTY_OLLAMA_SETTINGS,
+      enabled: Boolean(client),
+    },
+    client ?? FALLBACK_QUERY_CLIENT,
+  );
+  const cli = data?.launchCli ?? null;
+  const defaultModel = data?.defaultModel ?? null;
+  return useMemo(() => ({ cli, defaultModel }), [cli, defaultModel]);
+}
 
 function useStudioLocalModels() {
   const client = useContext(QueryClientContext);
@@ -133,6 +151,7 @@ export const STUDIO_TERMINAL_HOST = {
   useAgentProfiles: useStudioAgentProfiles,
   prepareProfileLaunch: studioPrepareProfileLaunch,
   useLocalModels: useStudioLocalModels,
+  useLocalLaunch: useStudioLocalLaunch,
   useWorkspaces: () => {
     const workspaces = useWorkspacesStore((s) => s.workspaces);
     const reposData = useRepos().data;

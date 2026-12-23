@@ -1321,6 +1321,10 @@ const bridge: Pick<
       get: () => call(CHANNELS.ollamaSettingsGet),
       set: (req) => call(CHANNELS.ollamaSettingsSet, req),
     },
+    app: {
+      get: () => call(CHANNELS.ollamaAppGet),
+      set: (req) => call(CHANNELS.ollamaAppSet, req),
+    },
     search: (req) => call(CHANNELS.ollamaSearch, req),
     cloudList: () => call(CHANNELS.ollamaCloudList),
     signInStatus: () => call(CHANNELS.ollamaSignInStatus),

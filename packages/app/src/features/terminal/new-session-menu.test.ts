@@ -360,6 +360,19 @@ describe('buildAgentSections — Local (Ollama)', () => {
     expect(rows[2]?.agent.icon).toBe('SiOllama');
   });
 
+  it('opens Local rows in the preferred coding CLI, on the row model or the default one', () => {
+    const argsFor = (localLaunch: { cli: 'claude' | null; defaultModel: string | null }) =>
+      ((build({ localModels: [{ name: 'qwen3:14b' }], localLaunch }).find((s) => s.id === 'local')?.rows ??
+        []) as AgentRow[]).map((r) => r.agent.args);
+    expect(argsFor({ cli: 'claude', defaultModel: 'gemma4' })).toEqual([
+      ['launch', 'claude', '--model', 'gemma4'],
+      ['launch', 'claude', '--model', 'qwen3:14b'],
+    ]);
+    // Without a default model Ollama asks for one; without a CLI the bare row stays Ollama's menu.
+    expect(argsFor({ cli: 'claude', defaultModel: null })[0]).toEqual(['launch', 'claude']);
+    expect(argsFor({ cli: null, defaultModel: 'gemma4' })).toEqual([[], ['run', 'qwen3:14b']]);
+  });
+
   it('disables Local rows when no worktree is selected', () => {
     const sections = build({
       hasWorktree: false,

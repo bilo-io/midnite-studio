@@ -492,6 +492,10 @@ export const CHANNELS = {
   /** Theme C — the persisted host override + default model; see `ollama/settings-store.ts`. */
   ollamaSettingsGet: 'mstudio:ollama:settings-get',
   ollamaSettingsSet: 'mstudio:ollama:settings-set',
+  /** The Ollama desktop app's own settings (network, model folder, context, cloud, updates). */
+  ollamaAppGet: 'mstudio:ollama:app-get',
+  /** Writes them, quitting and reopening the app around the write when it is running. */
+  ollamaAppSet: 'mstudio:ollama:app-set',
   /**
    * Ollama library search (Phase 96 Theme D) — scrapes `ollama.com/search`
    * (no official search API exists); see `ollama/library-search.ts`. Cached

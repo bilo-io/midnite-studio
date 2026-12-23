@@ -1,8 +1,11 @@
-import type {
-  OllamaModel,
-  OllamaModelDetail,
-  OllamaSearchResultItem,
-  OllamaSettings,
+import {
+  EMPTY_OLLAMA_SETTINGS,
+  type OllamaAppConfig,
+  type OllamaAppState,
+  type OllamaModel,
+  type OllamaModelDetail,
+  type OllamaSearchResultItem,
+  type OllamaSettings,
 } from '@midnite/studio-shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -31,6 +34,7 @@ const MODELS_KEYS = {
   running: ['ollama-running'] as const,
   detail: (model: string) => ['ollama-model-detail', model] as const,
   settings: ['ollama-settings'] as const,
+  app: ['ollama-app'] as const,
   search: (scope: string, query: string) => ['ollama-search', scope, query] as const,
   cloudList: ['ollama-cloud-list'] as const,
   signInStatus: ['ollama-sign-in-status'] as const,
@@ -161,7 +165,7 @@ export function useCreateModel() {
 export function useOllamaSettings() {
   return useQuery({
     queryKey: MODELS_KEYS.settings,
-    queryFn: async () => (await bridge()?.ollama.settings.get()) ?? { host: null, defaultModel: null },
+    queryFn: async () => (await bridge()?.ollama.settings.get()) ?? EMPTY_OLLAMA_SETTINGS,
   });
 }
 
@@ -173,6 +177,34 @@ export function useSetOllamaSettings() {
     onSuccess: (result) => {
       reportFailure(result);
       if (result.ok) client.setQueryData(MODELS_KEYS.settings, result.value);
+    },
+  });
+}
+
+/** The Ollama desktop app's own settings; re-read on focus, since its own screen can change them. */
+export function useOllamaApp() {
+  return useQuery({
+    queryKey: MODELS_KEYS.app,
+    queryFn: async (): Promise<OllamaAppState | null> => (await bridge()?.ollama.app?.get()) ?? null,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useSetOllamaApp() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<OllamaAppConfig>) =>
+      (await bridge()?.ollama.app?.set(patch)) ?? noBridge<OllamaAppState>(),
+    onSuccess: (result) => {
+      reportFailure(result);
+      if (result.ok) client.setQueryData(MODELS_KEYS.app, result.value);
+    },
+    // A failed apply may still have restarted the app, so everything is re-read either way.
+    onSettled: () => {
+      for (const queryKey of [MODELS_KEYS.app, MODELS_KEYS.status, MODELS_KEYS.models, MODELS_KEYS.running]) {
+        void client.invalidateQueries({ queryKey });
+      }
     },
   });
 }

@@ -15,6 +15,8 @@
  */
 import { z } from 'zod';
 
+import { OLLAMA_LAUNCH_CLI_IDS } from './ollama-launch-cli';
+
 // --- shared `details` sub-object (list / show / ps all carry one) ----------
 
 export const OllamaModelDetailsSchema = z.object({
@@ -180,8 +182,53 @@ export type OllamaSearchResultItem = z.infer<typeof OllamaSearchResultItemSchema
 export const OllamaSettingsSchema = z.object({
   host: z.string().nullable(),
   defaultModel: z.string().nullable(),
+  /** The coding CLI a local model opens in (`ollama launch <cli>`); `null` opens Ollama's own chat (`ollama run`). */
+  launchCli: z.enum(OLLAMA_LAUNCH_CLI_IDS).nullable().default(null),
 });
 export type OllamaSettings = z.infer<typeof OllamaSettingsSchema>;
+
+/** Nothing configured: this Mac's daemon, no default model, plain chat. */
+export const EMPTY_OLLAMA_SETTINGS: OllamaSettings = { host: null, defaultModel: null, launchCli: null };
+
+// --- the Ollama desktop app's own settings -----------------------------------
+
+/**
+ * The settings Ollama's desktop app offers in its own Settings screen. They
+ * are the app's, not ours: main reads and writes them where the app keeps
+ * them, so both screens always show the same values.
+ */
+export const OllamaAppConfigSchema = z.object({
+  /** Listen on every network interface instead of this Mac only. */
+  exposeToNetwork: z.boolean(),
+  /** Let any website's browser code call the server. */
+  allowBrowserOrigins: z.boolean(),
+  /** Absolute folder models are stored in; `null` is Ollama's default (`~/.ollama/models`). */
+  modelsDir: z.string().nullable(),
+  /** Tokens; `null` lets Ollama choose from this Mac's memory. */
+  contextLength: z.number().int().positive().nullable(),
+  /** No cloud models and no web search (`disable_ollama_cloud`). */
+  cloudDisabled: z.boolean(),
+  autoUpdate: z.boolean(),
+});
+export type OllamaAppConfig = z.infer<typeof OllamaAppConfigSchema>;
+
+/** The stops on the Ollama app's own context-length slider. */
+export const OLLAMA_CONTEXT_LENGTHS = [4096, 8192, 16384, 32768, 65536, 131072, 262144] as const;
+
+export const OllamaAppStateSchema = z.object({
+  /** Whether Ollama.app is in an Applications folder. A CLI-only install has none, and none of these settings. */
+  installed: z.boolean(),
+  running: z.boolean(),
+  /** `null` when the settings cannot be read; `reason` says why. */
+  config: OllamaAppConfigSchema.nullable(),
+  reason: z.enum(['not-installed', 'not-started', 'unsupported']).nullable(),
+});
+export type OllamaAppState = z.infer<typeof OllamaAppStateSchema>;
+
+/** The official ways to install the Ollama app on macOS. */
+export const OLLAMA_INSTALL_BREW_COMMAND = 'brew install --cask ollama-app';
+export const OLLAMA_INSTALL_SCRIPT_COMMAND = 'curl -fsSL https://ollama.com/install.sh | sh';
+export const OLLAMA_DOWNLOAD_URL = 'https://ollama.com/download/Ollama.dmg';
 
 // --- fitness (Theme G) --------------------------------------------------------
 

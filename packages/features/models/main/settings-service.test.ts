@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { OllamaSettings } from '@midnite/studio-shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -10,11 +11,11 @@ import {
 } from './settings-service';
 import type { OllamaSettingsStore } from './settings-store';
 
-function fakeStore(initial: { host: string | null; defaultModel: string | null }): OllamaSettingsStore & {
-  saved: { host: string | null; defaultModel: string | null }[];
+function fakeStore(initial: OllamaSettings): OllamaSettingsStore & {
+  saved: OllamaSettings[];
 } {
   let state = initial;
-  const saved: { host: string | null; defaultModel: string | null }[] = [];
+  const saved: OllamaSettings[] = [];
   return {
     load: async () => state,
     save: async (next) => {
@@ -31,33 +32,33 @@ beforeEach(() => {
 
 describe('getOllamaSettings / getConfiguredOllamaHost', () => {
   it('loads from the store once and caches', async () => {
-    const store = fakeStore({ host: '10.0.0.5:11434', defaultModel: null });
+    const store = fakeStore({ host: '10.0.0.5:11434', defaultModel: null, launchCli: null });
     configureOllamaSettings(store);
-    expect(await getOllamaSettings()).toEqual({ host: '10.0.0.5:11434', defaultModel: null });
+    expect(await getOllamaSettings()).toEqual({ host: '10.0.0.5:11434', defaultModel: null, launchCli: null });
     expect(await getConfiguredOllamaHost()).toBe('10.0.0.5:11434');
   });
 
   it('returns null host when nothing is configured — callers fall back to resolveOllamaBaseUrl()', async () => {
-    configureOllamaSettings(fakeStore({ host: null, defaultModel: null }));
+    configureOllamaSettings(fakeStore({ host: null, defaultModel: null, launchCli: null }));
     expect(await getConfiguredOllamaHost()).toBeNull();
   });
 });
 
 describe('setOllamaSettings', () => {
   it('changes only the fields present in the patch', async () => {
-    const store = fakeStore({ host: 'old-host', defaultModel: 'old-model' });
+    const store = fakeStore({ host: 'old-host', defaultModel: 'old-model', launchCli: 'codex' });
     configureOllamaSettings(store);
     await getOllamaSettings(); // prime the cache
 
     const next = await setOllamaSettings({ host: 'new-host' });
-    expect(next).toEqual({ host: 'new-host', defaultModel: 'old-model' });
-    expect(store.saved).toEqual([{ host: 'new-host', defaultModel: 'old-model' }]);
+    expect(next).toEqual({ host: 'new-host', defaultModel: 'old-model', launchCli: 'codex' });
+    expect(store.saved).toEqual([{ host: 'new-host', defaultModel: 'old-model', launchCli: 'codex' }]);
   });
 
   it('the cache reflects a write without re-loading from the store', async () => {
-    const store = fakeStore({ host: null, defaultModel: null });
+    const store = fakeStore({ host: null, defaultModel: null, launchCli: null });
     configureOllamaSettings(store);
-    await setOllamaSettings({ defaultModel: 'qwen3.5:14b' });
-    expect(await getOllamaSettings()).toEqual({ host: null, defaultModel: 'qwen3.5:14b' });
+    await setOllamaSettings({ defaultModel: 'qwen3.5:14b', launchCli: 'claude' });
+    expect(await getOllamaSettings()).toEqual({ host: null, defaultModel: 'qwen3.5:14b', launchCli: 'claude' });
   });
 });

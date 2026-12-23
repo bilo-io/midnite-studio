@@ -135,6 +135,7 @@ export * as map from './map';
 export * from './ollama';
 export * from './ollama-catalogue';
 export * from './ollama-launch';
+export * from './ollama-launch-cli';
 export * from './perf';
 export * from './process-env';
 export * from './redact';

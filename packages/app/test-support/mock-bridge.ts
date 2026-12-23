@@ -3724,6 +3724,17 @@ export function buildMockBridge(data: MockFixtures) {
       }),
       cloudList: async () => ({ ok: true as const, value: { models: [] } }),
       signInStatus: async () => ({ signedIn: false }),
+      settings: {
+        get: async () => ({ host: null, defaultModel: null, launchCli: null }),
+        set: async (req: Record<string, unknown>) => ({
+          ok: true as const,
+          value: { host: null, defaultModel: null, launchCli: null, ...req },
+        }),
+      },
+      app: {
+        get: async () => ({ installed: false, running: false, config: null, reason: 'not-installed' as const }),
+        set: async () => ({ ok: false as const, kind: 'error' as const, message: 'Not installed.' }),
+      },
     },
     video: {
       project: {

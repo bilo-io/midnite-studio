@@ -74,7 +74,7 @@ function installBridge(over: BridgeOverrides = {}) {
       list,
       onPullProgress: vi.fn(() => () => {}),
       settings: {
-        get: vi.fn().mockResolvedValue({ host: null, defaultModel: null }),
+        get: vi.fn().mockResolvedValue({ host: null, defaultModel: null, launchCli: null }),
         set: vi.fn(),
       },
       signInStatus,
