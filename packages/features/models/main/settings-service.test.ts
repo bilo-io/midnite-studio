@@ -35,7 +35,8 @@ describe('getOllamaSettings / getConfiguredOllamaHost', () => {
     const store = fakeStore({ host: '10.0.0.5:11434', defaultModel: null, launchCli: null });
     configureOllamaSettings(store);
     expect(await getOllamaSettings()).toEqual({ host: '10.0.0.5:11434', defaultModel: null, launchCli: null });
-    expect(await getConfiguredOllamaHost()).toBe('10.0.0.5:11434');
+    // The setting keeps what was typed; callers get a URL they can fetch.
+    expect(await getConfiguredOllamaHost()).toBe('http://10.0.0.5:11434');
   });
 
   it('returns null host when nothing is configured — callers fall back to resolveOllamaBaseUrl()', async () => {

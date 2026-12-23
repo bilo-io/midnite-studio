@@ -36,6 +36,7 @@ describe('useLocalLaunchGuard', () => {
     const open = await launch('claude');
     const dialog = await screen.findByRole('dialog', { name: 'Not enough context for Claude Code' });
     expect(dialog.textContent).toContain('at most 32k tokens');
+    expect(dialog.textContent).not.toContain('Checking what this affects');
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Open anyway' }));
     expect(open).toHaveBeenCalledOnce();

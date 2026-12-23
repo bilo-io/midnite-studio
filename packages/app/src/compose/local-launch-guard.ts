@@ -81,6 +81,8 @@ export function useLocalLaunchGuard(): LocalLaunchGuard {
         const { onSecondary, ...request } = shortContextRequest(short, model, cli);
         dialogs.confirm({
           ...request,
+          // Nothing is lost, so there is nothing to count.
+          blastRadius: null,
           onConfirm: open,
           // The host closes itself on Cancel and Confirm only.
           ...(onSecondary ? { onSecondary: () => (onSecondary(), dialogs.close()) } : {}),
