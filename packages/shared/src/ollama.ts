@@ -222,6 +222,8 @@ export const OllamaAppStateSchema = z.object({
   /** `null` when the settings cannot be read; `reason` says why. */
   config: OllamaAppConfigSchema.nullable(),
   reason: z.enum(['not-installed', 'not-started', 'unsupported']).nullable(),
+  /** The most context Ollama can pick by itself on this Mac when `contextLength` is `null`; absent when not known. */
+  autoContextCeiling: z.number().int().positive().optional(),
 });
 export type OllamaAppState = z.infer<typeof OllamaAppStateSchema>;
 

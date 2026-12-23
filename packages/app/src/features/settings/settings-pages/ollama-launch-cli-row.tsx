@@ -1,4 +1,4 @@
-import { OLLAMA_LAUNCH_CLI_IDS, OLLAMA_LAUNCH_CLI_LABELS, ollamaOpenArgs } from '@midnite/studio-shared';
+import { OLLAMA_LAUNCH_CLI_IDS, OLLAMA_LAUNCH_CLI_LABELS, ollamaCommand, ollamaOpenArgs } from '@midnite/studio-shared';
 import { useOllamaSettings, useSetOllamaSettings } from '@midnite/studio-feature-models/renderer';
 
 import { resolveAgentIcon } from '../../../components/icons';
@@ -20,7 +20,10 @@ export function OllamaLaunchCliRow() {
   const settings = useOllamaSettings();
   const setSettings = useSetOllamaSettings();
   const cli = settings.data?.launchCli ?? null;
-  const example = ['ollama', ...ollamaOpenArgs(settings.data?.defaultModel ?? 'qwen3:14b', cli)].join(' ');
+  const example = [
+    ollamaCommand(settings.data?.host ?? null),
+    ...ollamaOpenArgs(settings.data?.defaultModel ?? 'qwen3:14b', cli),
+  ].join(' ');
 
   return (
     <div className="space-y-1">

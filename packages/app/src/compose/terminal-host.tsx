@@ -20,6 +20,7 @@ import { WORKSPACE_COLORS } from '../features/repos/workspaces-section';
 import { openLinkFromEvent } from '../services/open-in-midnite';
 import { useRepoLogo, useRepos } from '../services/queries';
 import { DEFAULT_LAYOUT, LAYOUT_BOUNDS, useUiStore } from '../store/ui-store';
+import { useLocalLaunchGuard } from './local-launch-guard';
 import { StudioLoopMark } from './loop-mark';
 import { studioPrepareProfileLaunch, useStudioAgentProfiles } from './profile-launch';
 import { selectRepoForSessionOrChat } from './select-repo-for-item';
@@ -27,7 +28,7 @@ import { STUDIO_CHROME } from './studio-chrome';
 
 const FALLBACK_QUERY_CLIENT = new QueryClient();
 
-/** Settings ▸ Ollama's preferred coding CLI and default model, for the picker's Local rows. */
+/** Settings ▸ Ollama's preferred coding CLI, default model and host, for the picker's Local rows. */
 function useStudioLocalLaunch() {
   const client = useContext(QueryClientContext);
   const { data } = useQuery(
@@ -41,7 +42,8 @@ function useStudioLocalLaunch() {
   );
   const cli = data?.launchCli ?? null;
   const defaultModel = data?.defaultModel ?? null;
-  return useMemo(() => ({ cli, defaultModel }), [cli, defaultModel]);
+  const host = data?.host ?? null;
+  return useMemo(() => ({ cli, defaultModel, host }), [cli, defaultModel, host]);
 }
 
 function useStudioLocalModels() {
@@ -152,6 +154,7 @@ export const STUDIO_TERMINAL_HOST = {
   prepareProfileLaunch: studioPrepareProfileLaunch,
   useLocalModels: useStudioLocalModels,
   useLocalLaunch: useStudioLocalLaunch,
+  useLocalLaunchGuard,
   useWorkspaces: () => {
     const workspaces = useWorkspacesStore((s) => s.workspaces);
     const reposData = useRepos().data;

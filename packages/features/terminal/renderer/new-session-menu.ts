@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 
 import {
+  ollamaCommand,
   ollamaOpenArgs,
   type AgentDefinition,
   type AgentProbeState,
@@ -11,7 +12,7 @@ import {
 import type { IconComponent } from '@midnite/studio-frame';
 import { agentInstallHint, isAgentUnconfigured } from '@midnite/studio-frame';
 import type { TerminalLocalLaunch, TerminalLocalModel } from './host';
-import { LOCAL_AGENT_ID } from './local-model-session';
+import { LOCAL_AGENT_ID, type LocalAgentDefinition } from './local-model-session';
 
 /**
  * The `+` menu's rows, as data.
@@ -212,8 +213,9 @@ export function buildAgentSections({
   }
   if (localModels !== undefined) {
     const localCli = localLaunch?.cli ?? null;
+    const command = ollamaCommand(localLaunch?.host ?? null);
     const disabled = !hasWorktree;
-    const toLocalRow = (key: string, agent: AgentDefinition): AgentRow => ({
+    const toLocalRow = (key: string, agent: LocalAgentDefinition): AgentRow => ({
       kind: 'agent',
       key,
       agent,
@@ -224,12 +226,14 @@ export function buildAgentSections({
       unconfigured: false,
       disabledReason: disabled ? NO_WORKTREE : undefined,
     });
-    const ollamaAgent: AgentDefinition = {
+    // Chat keeps Ollama's own menu; a CLI needs a model, so it gets the default one.
+    const bareModel = localCli ? (localLaunch?.defaultModel ?? null) : null;
+    const ollamaAgent: LocalAgentDefinition = {
       id: LOCAL_AGENT_ID,
       label: 'Ollama',
-      command: 'ollama',
-      // Chat keeps Ollama's own menu; a CLI needs a model, so it gets the default one.
-      args: localCli ? ollamaOpenArgs(localLaunch?.defaultModel ?? null, localCli) : [],
+      command,
+      args: ollamaOpenArgs(bareModel, localCli),
+      local: { model: bareModel, cli: localCli },
       accent: '#F5F5F5',
       icon: 'SiOllama',
     };
@@ -241,8 +245,9 @@ export function buildAgentSections({
         toLocalRow(`ollama:${model.name}`, {
           id: LOCAL_AGENT_ID,
           label: model.name,
-          command: 'ollama',
+          command,
           args: ollamaOpenArgs(model.name, localCli),
+          local: { model: model.name, cli: localCli },
           accent,
           icon,
         }),

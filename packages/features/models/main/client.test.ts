@@ -51,6 +51,7 @@ describe('resolveOllamaBaseUrl', () => {
 
   it('accepts a bare host:port', () => {
     expect(resolveOllamaBaseUrl({ OLLAMA_HOST: '0.0.0.0:9999' })).toBe('http://0.0.0.0:9999');
+    expect(resolveOllamaBaseUrl({ OLLAMA_HOST: 'studio.local/' })).toBe('http://studio.local:11434');
   });
 
   it('leaves a full URL untouched', () => {

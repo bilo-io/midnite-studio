@@ -43,6 +43,15 @@ function shellWord(word: string): string {
 }
 
 /**
+ * `ollama`, pointed at Studio's configured host when there is one. The CLI reads only
+ * `OLLAMA_HOST`, so without this it would look for the model on this Mac instead.
+ */
+export function ollamaCommand(host: string | null): string {
+  const value = host?.trim();
+  return value ? `OLLAMA_HOST=${shellWord(value)} ollama` : 'ollama';
+}
+
+/**
  * The words after `ollama` for opening `model` (or no particular model).
  *
  * With a preferred CLI: `launch claude --model qwen3:14b`; with no model
