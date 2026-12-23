@@ -47,6 +47,7 @@ export {
   type TerminalLoopMarkProps,
   type TerminalWorkspace,
   type TerminalHost,
+  type LocalLaunchGuard,
 } from './host';
 export {
   createInputQueue,

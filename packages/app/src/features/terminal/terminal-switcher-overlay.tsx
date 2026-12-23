@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
-import { ollamaOpenArgs, type AgentDefinition } from '@midnite/studio-shared';
+import { ollamaCommand, ollamaOpenArgs, type AgentDefinition } from '@midnite/studio-shared';
 import { useOllamaModels, useOllamaSettings } from '@midnite/studio-feature-models/renderer';
 import { LuTerminal } from 'react-icons/lu';
 
 import type { IconComponent } from '../../components/icon-button';
 import { resolveAgentIcon, resolveLocalModelIcon } from '../../components/icons';
+import { useLocalLaunchGuard } from '../../compose/local-launch-guard';
 import { useOccluder } from '../../components/use-occluder';
 import { useRepos } from '../../services/queries';
 import { useUiStore } from '../../store/ui-store';
@@ -52,6 +53,7 @@ export function TerminalSwitcherOverlay() {
   const { data: repos } = useRepos();
   const { data: ollamaModels } = useOllamaModels();
   const { data: ollamaSettings } = useOllamaSettings();
+  const guardLocalLaunch = useLocalLaunchGuard();
 
   const options = useMemo<SwitcherOption[]>(() => {
     const installed = agents.filter((agent) => !isAgentUnconfigured(agent, status));
@@ -106,20 +108,29 @@ export function TerminalSwitcherOverlay() {
     useUiStore.getState().closeTerminalSwitcher();
     const option = options[highlighted] ?? options[0];
     if (!option || !selectedRepoId || !selectedWorktreePath) return;
+    // "Not expanded at all" — a session opened onto a collapsed panel would
+    // be invisible until the user separately reached for `terminal.toggle`,
+    // which defeats the point of this shortcut. Same rule `terminal.new`
+    // enforced before this overlay existed.
+    const showPanel = () => {
+      if (!useUiStore.getState().terminalOpen) useUiStore.getState().setTerminalOpen(true);
+    };
     const repoName = repos?.find((r) => r.id === selectedRepoId)?.name ?? 'terminal';
     if (option.kind === 'ollama') {
       const launchCli = ollamaSettings?.launchCli ?? null;
       // The bare Ollama row is its own menu, unless a CLI needs a model to open on.
       const model = option.modelName ?? (launchCli ? (ollamaSettings?.defaultModel ?? null) : null);
-      const session = useTerminalStore.getState().openSession({
-        kind: 'shell',
-        title: option.label,
-        cwd: selectedWorktreePath,
-        repoId: selectedRepoId,
+      const command = [ollamaCommand(ollamaSettings?.host ?? null), ...ollamaOpenArgs(model, launchCli)].join(' ');
+      guardLocalLaunch({ model, cli: launchCli }, () => {
+        const session = useTerminalStore.getState().openSession({
+          kind: 'shell',
+          title: option.label,
+          cwd: selectedWorktreePath,
+          repoId: selectedRepoId,
+        });
+        useTerminalStore.getState().queueInput(session.id, `${command}\r`);
+        showPanel();
       });
-      useTerminalStore
-        .getState()
-        .queueInput(session.id, `${['ollama', ...ollamaOpenArgs(model, launchCli)].join(' ')}\r`);
     } else {
       useTerminalStore.getState().openSession({
         kind: option.kind === 'agent' ? 'agent' : 'shell',
@@ -128,13 +139,9 @@ export function TerminalSwitcherOverlay() {
         cwd: selectedWorktreePath,
         repoId: selectedRepoId,
       });
+      showPanel();
     }
-    // "Not expanded at all" — a session opened onto a collapsed panel would
-    // be invisible until the user separately reached for `terminal.toggle`,
-    // which defeats the point of this shortcut. Same rule `terminal.new`
-    // enforced before this overlay existed.
-    if (!useUiStore.getState().terminalOpen) useUiStore.getState().setTerminalOpen(true);
-  }, [options, selectedRepoId, selectedWorktreePath, repos, ollamaSettings]);
+  }, [options, selectedRepoId, selectedWorktreePath, repos, ollamaSettings, guardLocalLaunch]);
 
   useEffect(() => {
     if (!open) return;

@@ -218,7 +218,7 @@ describe('TerminalSwitcherOverlay', () => {
     expect(pendingInput[sessions[0]!.id]).toBe('ollama run qwen3:14b\r');
   });
 
-  it('opens a local model in the preferred coding CLI', () => {
+  it('opens a local model in the preferred coding CLI, on the configured host', () => {
     useUiStore.setState({
       selectedRepoId: REPO_ID,
       selectedWorktreePath: CWD,
@@ -231,7 +231,7 @@ describe('TerminalSwitcherOverlay', () => {
     useAgentProbeStore.setState({ status, probe: 'ready', pushed: true });
     queryClient.setQueryData(keys.repos, [{ id: REPO_ID, name: 'demo', path: CWD, worktrees: [] }]);
     queryClient.setQueryData(['ollama-models'], [{ name: 'qwen3:14b' }]);
-    queryClient.setQueryData(['ollama-settings'], { host: null, defaultModel: null, launchCli: 'claude' });
+    queryClient.setQueryData(['ollama-settings'], { host: '10.0.0.5:11434', defaultModel: null, launchCli: 'claude' });
     renderView(<TerminalSwitcherOverlay />, { queryClient });
 
     expect(screen.getByTestId('terminal-switcher-option-ollama')).toBeDefined();
@@ -241,6 +241,6 @@ describe('TerminalSwitcherOverlay', () => {
     const { sessions, pendingInput } = useTerminalStore.getState();
     expect(sessions).toHaveLength(1);
     expect(sessions[0]?.title).toBe('qwen3:14b');
-    expect(pendingInput[sessions[0]!.id]).toBe('ollama launch claude --model qwen3:14b\r');
+    expect(pendingInput[sessions[0]!.id]).toBe('OLLAMA_HOST=10.0.0.5:11434 ollama launch claude --model qwen3:14b\r');
   });
 });

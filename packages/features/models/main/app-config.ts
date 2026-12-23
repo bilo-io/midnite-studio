@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { access, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
-import { homedir, userInfo } from 'node:os';
+import { homedir, totalmem, userInfo } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 
 import type { OllamaAppConfig, OllamaAppState } from '@midnite/studio-shared';
@@ -37,6 +37,8 @@ export type OllamaAppDeps = {
   quit: () => Promise<void>;
   open: (appPath: string) => Promise<void>;
   sleep: (ms: number) => Promise<void>;
+  /** This Mac's memory, in bytes. */
+  totalMemory: () => number;
 };
 
 function run(file: string, args: string[]): Promise<void> {
@@ -57,6 +59,7 @@ function defaultDeps(): OllamaAppDeps {
     quit: () => run('/usr/bin/pkill', ['-U', uid, '-x', 'Ollama']).catch(() => undefined),
     open: (appPath) => run('/usr/bin/open', ['-g', '-a', appPath, '--args', 'hidden']),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    totalMemory: totalmem,
   };
 }
 
@@ -111,6 +114,16 @@ async function readServerJson(home: string): Promise<Record<string, unknown>> {
   return value as Record<string, unknown>;
 }
 
+/**
+ * Ollama's Auto context follows GPU memory: 4k below 24 GiB, 32k below 48 GiB,
+ * 256k from there (docs.ollama.com/context-length). A Mac's GPU gets only part
+ * of its RAM (about three quarters), so under 64 GiB of RAM it never passes 32k.
+ * At 64 GiB and above the answer depends on the exact share, so none is given.
+ */
+function autoContextCeiling(totalMemory: number): { autoContextCeiling?: number } {
+  return totalMemory < 64 * 1024 ** 3 ? { autoContextCeiling: 32768 } : {};
+}
+
 async function findApp(deps: OllamaAppDeps): Promise<string | null> {
   for (const path of deps.appPaths) if (await exists(path)) return path;
   return null;
@@ -139,7 +152,7 @@ export async function readOllamaAppState(deps: OllamaAppDeps = defaultDeps()): P
     cloudDisabled: typeof cloudFlag === 'boolean' ? cloudFlag : Boolean(row.airplane_mode),
     autoUpdate: Boolean(row.auto_update_enabled),
   };
-  return { installed: true, running, config, reason: null };
+  return { installed: true, running, config, reason: null, ...autoContextCeiling(deps.totalMemory()) };
 }
 
 async function writeConfig(home: string, patch: Partial<OllamaAppConfig>): Promise<void> {

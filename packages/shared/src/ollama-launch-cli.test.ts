@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { OLLAMA_LAUNCH_CLI_IDS, OLLAMA_LAUNCH_CLI_LABELS, ollamaOpenArgs } from './ollama-launch-cli';
+import { OLLAMA_LAUNCH_CLI_IDS, OLLAMA_LAUNCH_CLI_LABELS, ollamaCommand, ollamaOpenArgs } from './ollama-launch-cli';
+
+describe('ollamaCommand', () => {
+  it('points the CLI at a configured host, quoted, and adds nothing without one', () => {
+    expect(ollamaCommand(null)).toBe('ollama');
+    expect(ollamaCommand('  ')).toBe('ollama');
+    expect(ollamaCommand('http://10.0.0.5:11434')).toBe('OLLAMA_HOST=http://10.0.0.5:11434 ollama');
+    expect(ollamaCommand('x; reboot')).toBe("OLLAMA_HOST='x; reboot' ollama");
+  });
+});
 
 describe('ollamaOpenArgs', () => {
   it('chats without a CLI and launches with one', () => {
