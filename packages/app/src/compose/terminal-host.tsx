@@ -1,4 +1,5 @@
-import { useMemo, type ComponentType, type ReactElement } from 'react';
+import { useContext, useMemo, type ComponentType, type ReactElement } from 'react';
+import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
 
 import { FrameChromeProvider } from '@midnite/studio-frame';
@@ -6,7 +7,7 @@ import { TerminalHostProvider, type TerminalHost } from '@midnite/studio-feature
 
 import { AgentAvatar } from '../components/agent-avatar';
 import { usePopoutHeaderActions, usePopoutHeaderLeading } from '../components/detached-window-frame';
-import { resolveAgentIcon } from '../components/icons';
+import { resolveAgentIcon, resolveLocalModelIcon } from '../components/icons';
 import { Popover } from '../components/popover';
 import { Tooltip } from '../components/tooltip';
 import { focusIsInOpenMenuTree } from '../components/use-dismissable';
@@ -22,6 +23,31 @@ import { StudioLoopMark } from './loop-mark';
 import { studioPrepareProfileLaunch, useStudioAgentProfiles } from './profile-launch';
 import { selectRepoForSessionOrChat } from './select-repo-for-item';
 import { STUDIO_CHROME } from './studio-chrome';
+
+const FALLBACK_QUERY_CLIENT = new QueryClient();
+
+function useStudioLocalModels() {
+  const client = useContext(QueryClientContext);
+  const { data: models } = useQuery(
+    {
+      queryKey: ['ollama-models'] as const,
+      queryFn: async () => {
+        const result = await window.midniteStudio?.ollama.list();
+        return result?.ok ? result.value.models : [];
+      },
+      enabled: Boolean(client),
+      staleTime: 0,
+    },
+    client ?? FALLBACK_QUERY_CLIENT,
+  );
+  return useMemo(() => {
+    if (!client) return undefined;
+    return (models ?? []).map((model) => {
+      const visual = resolveLocalModelIcon(model.name);
+      return { name: model.name, icon: visual.icon, accent: visual.accent };
+    });
+  }, [client, models]);
+}
 
 /**
  * Studio's side of the terminal feature's host port (Phase 123 Theme E): the
@@ -106,6 +132,7 @@ export const STUDIO_TERMINAL_HOST = {
   // Phase 154 Theme F: custom agents in the `+` menu and in each session's chrome.
   useAgentProfiles: useStudioAgentProfiles,
   prepareProfileLaunch: studioPrepareProfileLaunch,
+  useLocalModels: useStudioLocalModels,
   useWorkspaces: () => {
     const workspaces = useWorkspacesStore((s) => s.workspaces);
     const reposData = useRepos().data;

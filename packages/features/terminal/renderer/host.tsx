@@ -99,6 +99,15 @@ export type TerminalLoopMarkProps = {
   session: TerminalSession;
 };
 
+export type TerminalLocalModel = {
+  /** Ollama model tag, e.g. `qwen3:14b`. */
+  name: string;
+  /** Icon key understood by `resolveAgentIcon`; defaults to `SiOllama`. */
+  icon?: string;
+  /** Brand accent colour for the model icon. */
+  accent?: string;
+};
+
 export type TerminalWorkspace = {
   id: string;
   name: string;
@@ -168,6 +177,8 @@ export type TerminalHost = {
   prepareProfileLaunch?: PrepareProfileLaunch;
   /** Workspaces for grouping folder accordions in the session list (Phase 155 Theme D). */
   useWorkspaces?: () => readonly TerminalWorkspace[];
+  /** Installed local Ollama models shown in the `+` picker's "Local" section. */
+  useLocalModels?: () => readonly TerminalLocalModel[] | undefined;
 };
 
 const TerminalHostContext = createContext<TerminalHost | null>(null);

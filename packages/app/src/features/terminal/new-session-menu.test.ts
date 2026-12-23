@@ -45,9 +45,9 @@ const build = (over: Partial<Parameters<typeof buildAgentSections>[0]> = {}) =>
     ...over,
   });
 
-type RosterSection = Extract<AgentSection, { id: 'proprietary' | 'open-source' }>;
+type RosterSection = Extract<AgentSection, { rows: AgentRow[] }>;
 
-const section = (sections: AgentSection[], id: RosterSection['id']) =>
+const section = (sections: AgentSection[], id: 'proprietary' | 'open-source' | 'local') =>
   sections.find((s): s is RosterSection => s.id === id);
 
 const row = (sections: AgentSection[], label: string) =>
@@ -331,5 +331,42 @@ describe('buildAgentSections — custom agents (Phase 154)', () => {
 
   it('has no section without profiles', () => {
     expect(build({ profiles: [] }).map((s) => s.id)).toEqual(['proprietary', 'open-source']);
+  });
+});
+
+describe('buildAgentSections — Local (Ollama)', () => {
+  it('omits Local when localModels is undefined', () => {
+    expect(build().map((s) => s.id)).toEqual(['proprietary', 'open-source']);
+  });
+
+  it('includes Ollama plus each local model with its resolved icon or SiOllama fallback', () => {
+    const sections = build({
+      localModels: [
+        { name: 'qwen3:14b', icon: 'SiQwen', accent: '#615CED' },
+        { name: 'custom-model:latest' },
+      ],
+    });
+    const local = sections.find((s) => s.id === 'local');
+    expect(local?.label).toBe('Local');
+    const rows = (local?.rows ?? []) as AgentRow[];
+    expect(rows.map((r) => r.agent.label)).toEqual(['Ollama', 'qwen3:14b', 'custom-model:latest']);
+    expect(rows[0]?.agent.command).toBe('ollama');
+    expect(rows[0]?.agent.args).toEqual([]);
+    expect(rows[0]?.agent.icon).toBe('SiOllama');
+    expect(rows[1]?.agent.args).toEqual(['run', 'qwen3:14b']);
+    expect(rows[1]?.agent.icon).toBe('SiQwen');
+    expect(rows[1]?.iconStyle).toEqual({ color: '#615CED' });
+    expect(rows[2]?.agent.args).toEqual(['run', 'custom-model:latest']);
+    expect(rows[2]?.agent.icon).toBe('SiOllama');
+  });
+
+  it('disables Local rows when no worktree is selected', () => {
+    const sections = build({
+      hasWorktree: false,
+      localModels: [{ name: 'llama3.2:latest', icon: 'SiMeta', accent: '#0467DF' }],
+    });
+    const local = sections.find((s) => s.id === 'local');
+    const rows = (local?.rows ?? []) as AgentRow[];
+    expect(rows.every((r) => r.disabled && r.disabledReason === NO_WORKTREE && r.iconStyle === undefined)).toBe(true);
   });
 });
