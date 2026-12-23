@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
-import type { AgentDefinition } from '@midnite/studio-shared';
-import { useOllamaModels } from '@midnite/studio-feature-models/renderer';
+import { ollamaOpenArgs, type AgentDefinition } from '@midnite/studio-shared';
+import { useOllamaModels, useOllamaSettings } from '@midnite/studio-feature-models/renderer';
 import { LuTerminal } from 'react-icons/lu';
 
 import type { IconComponent } from '../../components/icon-button';
@@ -51,6 +51,7 @@ export function TerminalSwitcherOverlay() {
   const { agents, status } = useAgents();
   const { data: repos } = useRepos();
   const { data: ollamaModels } = useOllamaModels();
+  const { data: ollamaSettings } = useOllamaSettings();
 
   const options = useMemo<SwitcherOption[]>(() => {
     const installed = agents.filter((agent) => !isAgentUnconfigured(agent, status));
@@ -107,6 +108,9 @@ export function TerminalSwitcherOverlay() {
     if (!option || !selectedRepoId || !selectedWorktreePath) return;
     const repoName = repos?.find((r) => r.id === selectedRepoId)?.name ?? 'terminal';
     if (option.kind === 'ollama') {
+      const launchCli = ollamaSettings?.launchCli ?? null;
+      // The bare Ollama row is its own menu, unless a CLI needs a model to open on.
+      const model = option.modelName ?? (launchCli ? (ollamaSettings?.defaultModel ?? null) : null);
       const session = useTerminalStore.getState().openSession({
         kind: 'shell',
         title: option.label,
@@ -115,7 +119,7 @@ export function TerminalSwitcherOverlay() {
       });
       useTerminalStore
         .getState()
-        .queueInput(session.id, option.modelName ? `ollama run ${option.modelName}\r` : 'ollama\r');
+        .queueInput(session.id, `${['ollama', ...ollamaOpenArgs(model, launchCli)].join(' ')}\r`);
     } else {
       useTerminalStore.getState().openSession({
         kind: option.kind === 'agent' ? 'agent' : 'shell',
@@ -130,7 +134,7 @@ export function TerminalSwitcherOverlay() {
     // which defeats the point of this shortcut. Same rule `terminal.new`
     // enforced before this overlay existed.
     if (!useUiStore.getState().terminalOpen) useUiStore.getState().setTerminalOpen(true);
-  }, [options, selectedRepoId, selectedWorktreePath, repos]);
+  }, [options, selectedRepoId, selectedWorktreePath, repos, ollamaSettings]);
 
   useEffect(() => {
     if (!open) return;

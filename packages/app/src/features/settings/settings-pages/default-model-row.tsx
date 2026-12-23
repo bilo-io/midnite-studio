@@ -52,7 +52,7 @@ export function DefaultModelRow() {
     <div className="space-y-1">
       <p className="text-xs font-medium text-foreground">Default model</p>
       <p className="text-[11px] text-muted-foreground">
-        Pre-fills the model picker when a new agent binding is created (Phase 96 Theme H).
+        Pre-fills the model picker for a new agent, and is what the + menu’s Ollama row opens in your coding CLI.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-[220px] flex-1">

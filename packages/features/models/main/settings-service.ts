@@ -45,6 +45,7 @@ export async function setOllamaSettings(
   const next: OllamaSettings = {
     host: patch.host !== undefined ? patch.host : current.host,
     defaultModel: patch.defaultModel !== undefined ? patch.defaultModel : current.defaultModel,
+    launchCli: patch.launchCli !== undefined ? patch.launchCli : current.launchCli,
   };
   await store.save(next);
   cached = next;

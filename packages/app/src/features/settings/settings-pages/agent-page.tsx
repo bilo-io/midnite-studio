@@ -34,6 +34,7 @@ import {
   type ClaudeInfo,
   type LoopDefinition,
   type SkillExecutionMode,
+  EMPTY_OLLAMA_SETTINGS,
 } from '@midnite/studio-shared';
 
 import { useFeatureFlagsStore } from '@midnite/studio-frame';
@@ -484,7 +485,7 @@ function OllamaBackendRow({ agent }: { agent: AgentDefinition }) {
 
   const { data: ollamaSettings, isLoading: settingsLoading } = useQuery({
     queryKey: ['ollama-settings'],
-    queryFn: async () => (await bridge()?.ollama?.settings?.get?.()) ?? { host: null, defaultModel: null },
+    queryFn: async () => (await bridge()?.ollama?.settings?.get?.()) ?? EMPTY_OLLAMA_SETTINGS,
     enabled: hasBridge() && backend === 'ollama',
   });
 

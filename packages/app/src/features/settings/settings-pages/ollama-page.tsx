@@ -13,6 +13,8 @@ import { openExternal } from '../../../services/queries';
 import { DefaultModelRow } from './default-model-row';
 import { submitCommand } from '../../terminal/submit-command';
 import { InstallModelRow } from './install-model-row';
+import { OllamaAppSection } from './ollama-app-section';
+import { OllamaLaunchCliRow } from './ollama-launch-cli-row';
 
 /**
  * Settings ▸ Ollama (Phase 96 Themes C, F) — host override, default model picker
@@ -22,6 +24,8 @@ import { InstallModelRow } from './install-model-row';
  * page's own reads. The API key never round-trips back to this page —
  * `useOllamaApiKeyHasKey` only ever answers `hasKey: boolean`. `InstallModelRow`
  * pulls a model by search or exact name through the Models view's own queue.
+ * `OllamaAppSection` installs the Ollama app and edits its own settings;
+ * `OllamaLaunchCliRow` picks the coding CLI a local model opens in.
  */
 export function OllamaSettingsPage() {
   const settings = useOllamaSettings();
@@ -43,6 +47,8 @@ export function OllamaSettingsPage() {
 
   return (
     <div className="flex flex-col gap-4 p-3">
+      <OllamaAppSection />
+
       <div className="space-y-1">
         <p className="text-xs font-medium text-foreground">Host</p>
         <p className="text-[11px] text-muted-foreground">
@@ -64,6 +70,7 @@ export function OllamaSettingsPage() {
       </div>
 
       <DefaultModelRow />
+      <OllamaLaunchCliRow />
 
       <InstallModelRow />
       <SignInRow />

@@ -167,6 +167,10 @@ function useNoLocalModels(): undefined {
   return undefined;
 }
 
+function useNoLocalLaunch(): undefined {
+  return undefined;
+}
+
 function PickerPanel({
   agents,
   status,
@@ -191,8 +195,9 @@ function PickerPanel({
   const [query, setQuery] = useState('');
   const [highlighted, setHighlighted] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { resolveAgentIcon, useLocalModels } = useTerminalHost();
+  const { resolveAgentIcon, useLocalModels, useLocalLaunch } = useTerminalHost();
   const localModels = (useLocalModels ?? useNoLocalModels)();
+  const localLaunch = (useLocalLaunch ?? useNoLocalLaunch)();
 
   // Forward focus stays this panel's own business, the same as the palette's:
   // the search box is where a freshly opened picker expects the next keystroke.
@@ -210,8 +215,9 @@ function PickerPanel({
         resolveIcon: resolveAgentIcon,
         ...(onNewProfile && profiles ? { profiles } : {}),
         ...(localModels !== undefined ? { localModels } : {}),
+        ...(localLaunch !== undefined ? { localLaunch } : {}),
       }),
-    [agents, status, probe, hasWorktree, resolveAgentIcon, profiles, onNewProfile, localModels],
+    [agents, status, probe, hasWorktree, resolveAgentIcon, profiles, onNewProfile, localModels, localLaunch],
   );
 
   /**

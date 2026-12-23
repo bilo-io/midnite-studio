@@ -54,7 +54,7 @@ function stubBridge(extra: Record<string, unknown> = {}) {
       list: ok({ models: [] }),
       ps: ok({ models: [] }),
       onPullProgress: () => () => undefined,
-      settings: { get: async () => ({ host: null, defaultModel: null }) },
+      settings: { get: async () => ({ host: null, defaultModel: null, launchCli: null }) },
     },
     ...extra,
   } as unknown as typeof window.midniteStudio;

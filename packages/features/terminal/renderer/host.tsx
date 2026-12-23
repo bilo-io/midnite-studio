@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, type ComponentType, type ReactElement, type ReactNode } from 'react';
 
 import type { IconComponent } from '@midnite/studio-frame';
-import type { ActivityStatus, AgentDefinition, AgentProfile, RepoDescriptor, SuiteAppId, TerminalSession } from '@midnite/studio-shared';
+import type { ActivityStatus, AgentDefinition, AgentProfile, OllamaLaunchCli, RepoDescriptor, SuiteAppId, TerminalSession } from '@midnite/studio-shared';
 import type { ITheme } from '@xterm/xterm';
 
 import type { PrepareProfileLaunch } from './profile-launch';
@@ -108,6 +108,8 @@ export type TerminalLocalModel = {
   accent?: string;
 };
 
+export type TerminalLocalLaunch = { cli: OllamaLaunchCli | null; defaultModel: string | null };
+
 export type TerminalWorkspace = {
   id: string;
   name: string;
@@ -179,6 +181,8 @@ export type TerminalHost = {
   useWorkspaces?: () => readonly TerminalWorkspace[];
   /** Installed local Ollama models shown in the `+` picker's "Local" section. */
   useLocalModels?: () => readonly TerminalLocalModel[] | undefined;
+  /** How a "Local" row opens: the preferred coding CLI (`null` = Ollama's chat) and the bare Ollama row's model. */
+  useLocalLaunch?: () => TerminalLocalLaunch;
 };
 
 const TerminalHostContext = createContext<TerminalHost | null>(null);
