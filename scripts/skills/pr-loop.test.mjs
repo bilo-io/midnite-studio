@@ -3,7 +3,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EXIT, MAX_NO_RUNNER, decide, fetchChecks, main as ciWatch, tail } from './ci-watch.mjs';
+import { EXIT, LOG_TAIL_LINES, MAX_NO_RUNNER, decide, failureExcerpt, fetchChecks, main as ciWatch, tail } from './ci-watch.mjs';
+import { failureLines } from './pr-feedback.mjs';
 import { main as prBody, sections, setSection } from './pr-body.mjs';
 import { assemble, main as prContext } from './pr-context.mjs';
 import { flatten, packageOf, plan, renderTable } from './scoped-check.mjs';
@@ -50,6 +51,18 @@ describe('ci-watch decide', () => {
     expect(decide({ view: { state: 'MERGED' }, checks: [], until: 'merged' }).code).toBe(EXIT.ok);
     expect(decide({ view: { state: 'CLOSED' }, checks: [], until: 'merged' }).code).toBe(EXIT.closed);
     expect(decide({ view: { state: 'MERGED' }, checks: [] }).code).toBe(EXIT.closed);
+  });
+  it('the excerpt leads with the assertion and leaves out job cleanup', () => {
+    const fill = (tag, n) => Array.from({ length: n }, (_, i) => `${tag}${i}`);
+    const log = ['app:e2e |   1) [chromium] › a.spec.ts:1:1 › x', 'Expected: 1', ...fill('mid', 200), '1 failed', '##[error]Process completed with exit code 1.', ...fill('cleanup', 90)].join('\n');
+    const x = failureExcerpt(log);
+    expect(x.startsWith('app:e2e |   1) [chromium]')).toBe(true);
+    expect(x).toContain('Expected: 1');
+    expect(x.endsWith('1 failed')).toBe(true);
+    expect(x.split('\n').length).toBeLessThanOrEqual(LOG_TAIL_LINES + 1);
+  });
+  it("recognises a known flake behind moon's task prefix", () => {
+    expect(failureLines('app:e2e |   1) [chromium] › e2e/fab-loops.spec.ts:1:1 › x')).toContain('fab-loops');
   });
   it('tail keeps the last 80 lines', () => {
     const t = tail(Array.from({ length: 200 }, (_, i) => `l${i}`).join('\n'));

@@ -29,11 +29,14 @@ export const INFRA = [
 
 const BILLING = /(Actions budget|spending limit|payments? (have )?failed|not started because)/i;
 
+/** A test runner naming a failed test, with or without moon's `app:e2e | ` prefix. */
+export const FAILURE_LINE = /^(?:[\w-]+:[\w-]+ \| )?\s*(?:FAIL\b|✘|×|\d+\) \[)/;
+
 /** The lines of a job log that say what went wrong: a passing spec's name or a script called `e2e-budget` must not classify it. */
 export const failureLines = (log) =>
   String(log)
     .split('\n')
-    .filter((l) => /^\s*(FAIL\b|✘|×|\d+\) \[)/.test(l) || INFRA.some((r) => r.test(l)))
+    .filter((l) => FAILURE_LINE.test(l) || INFRA.some((r) => r.test(l)))
     .join('\n');
 const seconds = (c) => (c.startedAt && c.completedAt ? (Date.parse(c.completedAt) - Date.parse(c.startedAt)) / 1000 : null);
 

@@ -12,7 +12,7 @@
 import { fileURLToPath } from 'node:url';
 import { defaultRun, ghJson, prView } from './lib/gh.mjs';
 import { REPO, arg, repoToken } from './lib/pr-common.mjs';
-import { classifyChecks, failureLines } from './pr-feedback.mjs';
+import { FAILURE_LINE, classifyChecks, failureLines } from './pr-feedback.mjs';
 
 export const EXIT = { ok: 0, fail: 1, usage: 2, timeout: 3, billing: 4, closed: 5, error: 6 };
 export const LOG_TAIL_LINES = 80;
@@ -22,6 +22,17 @@ export const MAX_NO_RUNNER = 3;
 export const MAX_GH_ERRORS = 5;
 
 export const tail = (text, n = LOG_TAIL_LINES) => String(text).split('\n').slice(-n).join('\n');
+
+/** What to read first: the first failure with its assertion, then the end of the step that failed, not the job's cleanup. */
+export function failureExcerpt(text) {
+  const end = text.search(/^##\[error\]Process completed/m);
+  const lines = (end < 0 ? text : text.slice(0, end)).trimEnd().split('\n');
+  const first = lines.findIndex((l) => FAILURE_LINE.test(l));
+  const rest = Math.max(0, lines.length - LOG_TAIL_LINES);
+  if (first < 0 || first >= rest) return tail(lines.join('\n'));
+  const half = LOG_TAIL_LINES / 2;
+  return [...lines.slice(first, first + half), '…', ...lines.slice(Math.max(first + half, lines.length - half))].join('\n');
+}
 
 const isNoRunner = (item, checks) => item.kind === 'infra' && checks.some((c) => c.name === item.name && c.bucket === 'cancel');
 
@@ -174,7 +185,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       }
     } else if (d.done) {
       const failing = (d.failing ?? []).filter((i) => i.runId);
-      const tails = failing.slice(0, 2).map((f) => ({ name: f.name, tail: tail(texts.get(checks.find((c) => c.name === f.name)?.link)?.trimEnd() || '(no log available)') }));
+      const tails = failing.slice(0, 2).map((f) => ({ name: f.name, tail: failureExcerpt(texts.get(checks.find((c) => c.name === f.name)?.link) || '(no log available)') }));
       const cancelled = [];
       for (const id of cancel ? new Set(failing.map((f) => f.runId)) : []) {
         if (!pendingRuns.has(id)) continue;
