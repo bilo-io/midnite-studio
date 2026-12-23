@@ -107,6 +107,19 @@ describe('ci-watch main', () => {
     expect(await ciWatch(['5', '--rerun-flakes-once'], { ...base, out: () => {}, ghRun: mk([[chk('a', 'fail')]], { log, calls }) })).toBe(EXIT.fail);
     expect(calls.some((c) => c.startsWith('run rerun'))).toBe(false);
   });
+  it('rides out a gh blip but not a bad login', async () => {
+    const good = mk([[chk('a', 'pass')]]);
+    const failing = (times, message) => {
+      let left = times;
+      return async (args) => {
+        if (left-- > 0) throw new Error(message);
+        return good(args);
+      };
+    };
+    expect(await ciWatch(['5'], { ...base, out: () => {}, ghRun: failing(2, 'connection reset') })).toBe(EXIT.ok);
+    expect(await ciWatch(['5'], { ...base, out: () => {}, ghRun: failing(99, 'connection reset') })).toBe(EXIT.error);
+    expect(await ciWatch(['5'], { ...base, out: () => {}, ghRun: failing(1, 'HTTP 401') })).toBe(EXIT.error);
+  });
   it('times out', async () => {
     let t = 0;
     expect(await ciWatch(['5', '--timeout', '1'], { ...base, now: () => (t += 61_000), ghRun: mk([[chk('a', 'pending')]]) })).toBe(EXIT.timeout);

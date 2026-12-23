@@ -18,6 +18,8 @@ export const EXIT = { ok: 0, fail: 1, usage: 2, timeout: 3, billing: 4, closed: 
 export const LOG_TAIL_LINES = 80;
 /** Tries for a job no runner picked up; each costs GitHub's own 15-minute wait. */
 export const MAX_NO_RUNNER = 3;
+/** Failed gh calls in a row before giving up: a watch runs for an hour, and one network blip must not end it. */
+export const MAX_GH_ERRORS = 5;
 
 export const tail = (text, n = LOG_TAIL_LINES) => String(text).split('\n').slice(-n).join('\n');
 
@@ -133,18 +135,19 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   const texts = new Map(); // by job link, which is new for every attempt
   const stale = new Set(); // links of the attempt a rerun replaced, which GitHub lists for a moment longer
   let noRunner = 0;
+  let ghErrors = 0;
   let last = null;
   for (;;) {
     const view = await prView(n, { ...o, fields: 'state,isDraft,headRefName,url' });
-    if (!view.ok) {
-      log(`gh: ${view.kind}: ${view.message}`);
-      return EXIT.error;
-    }
-    const fetched = await fetchChecks(n, o);
+    const fetched = view.ok ? await fetchChecks(n, o) : null;
     if (fetched === null) {
-      log('gh pr checks failed');
-      return EXIT.error;
+      log(view.ok ? 'gh pr checks failed' : `gh: ${view.kind}: ${view.message}`);
+      ghErrors += 1;
+      if (ghErrors >= MAX_GH_ERRORS || view.kind === 'auth' || view.kind === 'not-found') return EXIT.error;
+      await sleep(interval);
+      continue;
     }
+    ghErrors = 0;
     const checks = fetched.map((c) => (stale.has(c.link) ? { ...c, bucket: 'pending' } : c));
     const logs = {};
     for (const c of until === 'green' ? checks : []) {
