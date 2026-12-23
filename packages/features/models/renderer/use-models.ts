@@ -187,6 +187,9 @@ export function useOllamaApp() {
     queryKey: MODELS_KEYS.app,
     queryFn: async (): Promise<OllamaAppState | null> => (await bridge()?.ollama.app?.get()) ?? null,
     staleTime: 0,
+    // An install or first launch started from this window's own terminal never fires a focus event.
+    refetchInterval: ({ state: { data } }) =>
+      data?.reason === 'not-installed' || data?.reason === 'not-started' ? 3000 : false,
     refetchOnWindowFocus: true,
   });
 }

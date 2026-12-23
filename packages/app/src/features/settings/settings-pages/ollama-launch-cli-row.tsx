@@ -27,7 +27,7 @@ export function OllamaLaunchCliRow() {
       <p className="text-xs font-medium text-foreground">Preferred coding CLI</p>
       <p className="text-[11px] text-muted-foreground">
         What opens when you pick a local model from the terminal’s + menu or switcher. Ollama connects the CLI to that
-        model, and offers to install the CLI if it’s missing.
+        model.
       </p>
       <IconSelect
         ariaLabel="Preferred coding CLI for local models"

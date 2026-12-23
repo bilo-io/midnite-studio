@@ -71,7 +71,7 @@ function InstallOptions({ serverRunning }: { serverRunning: boolean }) {
     <div className="space-y-1.5">
       <p className="text-[11px] text-muted-foreground">
         {serverRunning
-          ? 'An Ollama server is running, but the Ollama app is not installed. The settings below need the app. '
+          ? 'An Ollama server is running, but the Ollama app is not installed. Install it to change its settings here. '
           : 'Not installed. '}
         Needs macOS 14 or newer. Homebrew and the install script run in a terminal, where they may ask for your
         password.
