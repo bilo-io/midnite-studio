@@ -445,6 +445,14 @@ describe('AgentBuilder', () => {
       expect(screen.getByTestId('builder-step-identity').getAttribute('data-state')).toBe('error');
     });
 
+    it('does not save when the page form is submitted by Enter', () => {
+      const bridge = mockBridge([]);
+      mountWith(<AgentBuilder {...props({ isNew: true })} />, hostWith());
+      go('tools');
+      fireEvent.submit(document.querySelector('form')!);
+      expect(bridge.save).not.toHaveBeenCalled();
+    });
+
     it('slides the new page in by direction, and not at all under reduced motion', () => {
       mockBridge([]);
       const animate = vi.fn();

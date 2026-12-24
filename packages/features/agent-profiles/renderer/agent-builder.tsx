@@ -357,10 +357,8 @@ export function AgentBuilder({ profile, isNew, onDirtyChange, onSaved, onDone }:
       <form
         className="min-w-0 flex-1 overflow-x-clip pb-4"
         noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave();
-        }}
+        // Enter never saves: a page with one text input (a list filter) would otherwise submit implicitly.
+        onSubmit={(event) => event.preventDefault()}
       >
         <div key={current} ref={page} data-testid={`builder-page-${current}`} className="mx-auto w-full max-w-3xl px-0.5">
           {unfielded.map(([key, message]) => (
