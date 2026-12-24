@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDefaultTerminalHost } from './default-host';
 import { TerminalHostProvider } from './host';
 import { TerminalSessionList } from './terminal-session-list';
-import { inMainPanel, isOutputSession, onMainSurface, useTerminalStore } from './terminal-store';
+import { inMainPanel, isOutputSession, onMainSurface, sessionPhase, useTerminalStore } from './terminal-store';
 import { useOutputSessions } from './use-output-sessions';
 
 const run = (n: number): TerminalSession => ({
@@ -102,6 +102,8 @@ describe('an output tab in the store', () => {
     expect(inMainPanel(run(1))).toBe(true);
     expect(isOutputSession(run(1))).toBe(true);
     expect(onMainSurface(run(1))).toBe(false);
+    // Even while its run is going: the kill switch and the session counts must not claim it.
+    expect(sessionPhase(run(1), 'open')).toBe('ended');
   });
 
   it('is never saved, slept, killed or forgotten; closing it only drops its text', () => {

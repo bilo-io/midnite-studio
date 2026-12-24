@@ -71,7 +71,7 @@ describe('streaming', () => {
 
   it('says why a command could not run', async () => {
     const { log, plain } = setup();
-    await log.runner(async () => ({ ok: false, reason: 'timeout', hint: 'pnpm took too long' }))('pnpm', []);
+    await log.runner(async () => ({ ok: false, reason: 'timed-out', hint: 'pnpm took too long' }))('pnpm', []);
     expect(plain()).toContain('! pnpm took too long');
   });
 
