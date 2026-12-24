@@ -19,33 +19,77 @@ const CellIdSchema = z.string().regex(/^c-[a-z0-9]{8}$/);
 
 /** Longest molecule file a notebook embeds. */
 export const SCIENCE_MOLECULE_MAX_BYTES = 10 * 1024 * 1024;
+/** Longest CSV/TSV/JSON table file a notebook imports. */
+export const SCIENCE_TABLE_MAX_BYTES = 5 * 1024 * 1024;
 export const SCIENCE_MAX_CELLS = 500;
 
+export const ScienceTableCellValueSchema = z.union([z.number().finite(), z.string(), z.null()]);
+export type ScienceTableCellValue = z.infer<typeof ScienceTableCellValueSchema>;
+
+export const ScienceTableVarNameSchema = z
+  .string()
+  .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/)
+  .max(40);
+
+const ScienceMarkdownCellSchema = z.object({ kind: z.literal('markdown'), id: CellIdSchema, source: z.string().max(100_000) });
+const ScienceComputeCellSchema = z.object({ kind: z.literal('compute'), id: CellIdSchema, source: z.string().max(20_000) });
+const SciencePlotCellSchema = z.object({
+  kind: z.literal('plot'),
+  id: CellIdSchema,
+  series: z
+    .array(z.object({ expr: z.string().min(1).max(500), label: z.string().max(80).optional() }))
+    .min(1)
+    .max(4),
+  x: z.object({ min: z.number().finite(), max: z.number().finite() }).refine((r) => r.max > r.min),
+  y: z.union([z.literal('auto'), z.object({ min: z.number().finite(), max: z.number().finite() })]),
+});
+const ScienceMoleculeCellSchema = z.object({
+  kind: z.literal('molecule'),
+  id: CellIdSchema,
+  name: z.string().max(200),
+  format: z.enum(['xyz', 'pdb', 'mol']),
+  text: z.string().max(SCIENCE_MOLECULE_MAX_BYTES),
+});
+
+export const ScienceTableCellSchema = z.object({
+  kind: z.literal('table'),
+  id: CellIdSchema,
+  name: z.string().min(1).max(120),
+  varName: ScienceTableVarNameSchema.optional(),
+  columns: z.array(z.string().min(1).max(60)).min(1).max(64),
+  rows: z.array(z.array(ScienceTableCellValueSchema)).max(10_000),
+  sourceFile: z.string().max(260).optional(),
+});
+export type ScienceTableCell = z.infer<typeof ScienceTableCellSchema>;
+
+const ScienceCellV1Schema = z.discriminatedUnion('kind', [
+  ScienceMarkdownCellSchema,
+  ScienceComputeCellSchema,
+  SciencePlotCellSchema,
+  ScienceMoleculeCellSchema,
+]);
+
 export const ScienceCellSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('markdown'), id: CellIdSchema, source: z.string().max(100_000) }),
-  z.object({ kind: z.literal('compute'), id: CellIdSchema, source: z.string().max(20_000) }),
-  z.object({
-    kind: z.literal('plot'),
-    id: CellIdSchema,
-    series: z
-      .array(z.object({ expr: z.string().min(1).max(500), label: z.string().max(80).optional() }))
-      .min(1)
-      .max(4),
-    x: z.object({ min: z.number().finite(), max: z.number().finite() }).refine((r) => r.max > r.min),
-    y: z.union([z.literal('auto'), z.object({ min: z.number().finite(), max: z.number().finite() })]),
-  }),
-  z.object({
-    kind: z.literal('molecule'),
-    id: CellIdSchema,
-    name: z.string().max(200),
-    format: z.enum(['xyz', 'pdb', 'mol']),
-    text: z.string().max(SCIENCE_MOLECULE_MAX_BYTES),
-  }),
+  ScienceMarkdownCellSchema,
+  ScienceComputeCellSchema,
+  SciencePlotCellSchema,
+  ScienceMoleculeCellSchema,
+  ScienceTableCellSchema,
 ]);
 export type ScienceCell = z.infer<typeof ScienceCellSchema>;
 
-export const ScienceNotebookSchema = z.object({
+const ScienceNotebookV1Schema = z.object({
   version: z.literal(1),
+  id: ScienceNotebookIdSchema,
+  title: z.string().min(1).max(200),
+  discipline: ScienceDisciplineSchema,
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+  cells: z.array(ScienceCellV1Schema).max(SCIENCE_MAX_CELLS),
+});
+
+export const ScienceNotebookSchema = z.object({
+  version: z.literal(2),
   id: ScienceNotebookIdSchema,
   title: z.string().min(1).max(200),
   discipline: ScienceDisciplineSchema,
@@ -65,12 +109,15 @@ export const ScienceNotebookSummarySchema = z.object({
 export type ScienceNotebookSummary = z.infer<typeof ScienceNotebookSummarySchema>;
 
 /**
- * Reads a stored notebook of any known version up to the current one. `version: 1` parses as-is; anything
- * else is `null`, and the store quarantines the file. A v2 adds an arm here, not a new seam.
+ * Reads a stored notebook of any known version up to the current one. `version: 2` parses as-is;
+ * `version: 1` is upgraded in-memory to `version: 2`; anything else is `null`, and the store quarantines the file.
  */
 export function migrateScienceNotebook(raw: unknown): ScienceNotebook | null {
-  const parsed = ScienceNotebookSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  const v2 = ScienceNotebookSchema.safeParse(raw);
+  if (v2.success) return v2.data;
+  const v1 = ScienceNotebookV1Schema.safeParse(raw);
+  if (v1.success) return { ...v1.data, version: 2 };
+  return null;
 }
 
 export const ScienceRequestSchema = z.discriminatedUnion('op', [
@@ -87,5 +134,7 @@ export const ScienceRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('remove'), id: ScienceNotebookIdSchema }),
   /** Opens the native picker for a molecule file (Theme F). */
   z.object({ op: z.literal('importStructure') }),
+  /** Opens the native picker for a CSV, TSV, or JSON table file (Phase 158 Theme C). */
+  z.object({ op: z.literal('importTable') }),
 ]);
 export type ScienceRequest = z.infer<typeof ScienceRequestSchema>;

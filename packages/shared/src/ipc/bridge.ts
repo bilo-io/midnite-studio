@@ -219,6 +219,7 @@ export type ScienceBridge = {
   rename: (req: { id: ScienceNotebookId; title: string }) => Promise<GitOpResult>;
   remove: (req: { id: ScienceNotebookId }) => Promise<GitOpResult>;
   importStructure: () => Promise<GitOpResult<{ name: string; format: 'xyz' | 'pdb' | 'mol'; text: string } | { cancelled: true }>>;
+  importTable: () => Promise<GitOpResult<{ name: string; format: 'csv' | 'tsv' | 'json'; text: string } | { cancelled: true }>>;
 };
 
 /** `simulator`'s `op` union (Simulator scenarios, Phase 127), one typed method per op. */
