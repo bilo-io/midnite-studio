@@ -49,7 +49,7 @@ export function configureFindingsLedger(
   ledgerInstance = createFindingsLedger({
     userData,
     // Every window: the Guardian page detaches into its own.
-    onChanged: () => broadcastToAllWindows(EVENT_CHANNELS.securityFindingsChanged),
+    onChanged: () => broadcastToAllWindows(EVENT_CHANNELS.securityFindingsChanged, undefined),
   });
   return ledgerInstance;
 }
@@ -122,7 +122,7 @@ export async function startVanguardSensors(userData: string): Promise<void> {
     runProcess: createSensorRunProcess({ defaultCwd: userData }),
     record: (finding) => ledger.record(finding),
     autostart: 'after-view-opened',
-    onChanged: () => broadcastToAllWindows(EVENT_CHANNELS.vanguardChanged),
+    onChanged: () => broadcastToAllWindows(EVENT_CHANNELS.vanguardChanged, undefined),
     sensorDeps: {
       repos: async () => (await listRepos()).map((repo) => ({ repoId: repo.id, path: repo.path })),
       // Live ptys only. An agent pty carries the pty-env.ts fingerprint (agentId); a plain shell does not,
