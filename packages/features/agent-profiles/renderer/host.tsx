@@ -26,6 +26,8 @@ export type AgentProfilesHost = {
   useLaunchProfile?: () => { launch: (profile: AgentProfile) => Promise<void>; disabledReason: string | null };
   /** How many sessions of a profile are running. A hook; absent until Theme F. */
   useLiveSessionCount?: (profileId: string) => number;
+  /** Pops up a success notice. Absent in an app with no pop-up toasts, where it goes to the toast store instead. */
+  showToast?: (toast: { message: string; durationMs?: number }) => void;
   /** Opens a URL in the user's browser. */
   openExternal: (url: string) => void;
 };

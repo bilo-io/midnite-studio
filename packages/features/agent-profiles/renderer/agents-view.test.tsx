@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { PageDetachGuard } from '@midnite/studio-frame';
+import { useToastStore, type PageDetachGuard } from '@midnite/studio-frame';
 
 import { AgentsView } from './agents-view';
 import { mockBridge, mountWith } from './test-harness';
@@ -10,6 +10,7 @@ import { profileFixture } from './testing';
 
 afterEach(() => {
   cleanup();
+  useToastStore.getState().clearToasts();
   vi.unstubAllGlobals();
   delete (window as { midniteStudio?: unknown }).midniteStudio;
 });
@@ -132,6 +133,30 @@ describe('AgentsView', () => {
     expect(screen.getByTestId('agents-tab-builder').getAttribute('aria-selected')).toBe('true');
     request.onConfirm();
     await waitFor(() => expect(screen.getByTestId('agents-tab-info').getAttribute('aria-selected')).toBe('true'));
+  });
+
+  it('Save toasts, returns to Your agents and asks nothing', async () => {
+    mockBridge([profileFixture({ id: 'profile-a', name: 'Alpha' })]);
+    const { confirm } = mountWith(<AgentsView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Alpha' }));
+    fireEvent.change(screen.getByTestId('builder-name'), { target: { value: 'Beta' } });
+    fireEvent.click(screen.getByTestId('builder-save'));
+    await waitFor(() => expect(screen.getByTestId('agents-tab-list').getAttribute('aria-selected')).toBe('true'));
+    expect(document.activeElement).toBe(screen.getByTestId('agents-tab-list'));
+    expect(screen.queryByTestId('builder-name')).toBeNull();
+    expect(useToastStore.getState().toasts.map((t) => t.message)).toEqual(['Saved Beta.']);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('a refused save stays in the Builder', async () => {
+    const bridge = mockBridge([profileFixture({ id: 'profile-a', name: 'Alpha' })]);
+    mountWith(<AgentsView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Alpha' }));
+    fireEvent.change(screen.getByTestId('builder-name'), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('builder-save'));
+    expect(bridge.save).not.toHaveBeenCalled();
+    expect(screen.getByTestId('agents-tab-builder').getAttribute('aria-selected')).toBe('true');
+    expect(useToastStore.getState().toasts).toEqual([]);
   });
 
   it('does not ask when nothing changed', async () => {

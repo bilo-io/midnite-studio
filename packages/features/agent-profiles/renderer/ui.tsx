@@ -21,3 +21,6 @@ export const SECONDARY_BUTTON = `rounded-md border border-border px-2.5 py-1 tex
 
 /** The toolbar's primary button. */
 export const PRIMARY_BUTTON = `rounded-md border border-border bg-accent/40 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent ${FOCUS_RING}`;
+
+/** The Builder footer's Save: the page's one filled button, in the primary colour at rest. */
+export const SAVE_BUTTON = `rounded-md bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground shadow-xs transition-opacity enabled:hover:opacity-90 disabled:opacity-50 ${FOCUS_RING}`;
