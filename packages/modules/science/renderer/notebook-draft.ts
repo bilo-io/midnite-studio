@@ -28,6 +28,8 @@ export function blankCell(kind: CellKind): ScienceCell {
       return { kind, id, series: [{ expr: 'sin(x)' }], x: { min: -6.28, max: 6.28 }, y: 'auto' };
     case 'molecule':
       return { kind, id, name: '', format: 'xyz', text: '' };
+    case 'table':
+      return { kind, id, name: 'Table', columns: ['x', 'y'], rows: [] };
   }
 }
 
