@@ -111,7 +111,7 @@ describe('midnite PR skill family copies', () => {
   }
 });
 
-// `midnite-sanitize` ships in the repo's two mirrors with its scanner beside it. The scanner is
+// `midnite-sanitize` ships in the repo's two mirrors with its scanner and dependency checker beside it. Both scripts are
 // byte-identical everywhere; the SKILL.md copies drop the Claude-only frontmatter keys and carry
 // the argument hint as an "**Invoke with:**" line instead, like `midnite-triage`.
 describe('midnite-sanitize skill copies', () => {
@@ -120,8 +120,10 @@ describe('midnite-sanitize skill copies', () => {
 
   for (const copy of ['.agents']) {
     it(`${copy} matches .claude`, () => {
-      const scanner = readFileSync(join(dir('.claude'), 'scan.py'));
-      expect(readFileSync(join(dir(copy), 'scan.py')).equals(scanner), `${copy} scan.py differs`).toBe(true);
+      for (const script of ['scan.py', 'deps_check.py']) {
+        const reference = readFileSync(join(dir('.claude'), script));
+        expect(readFileSync(join(dir(copy), script)).equals(reference), `${copy} ${script} differs`).toBe(true);
+      }
       const reference = withoutClaudeOnlyKeys(readFileSync(join(dir('.claude'), 'SKILL.md'), 'utf8'));
       const mirror = readFileSync(join(dir(copy), 'SKILL.md'), 'utf8');
       expect(mirror).toContain('**Invoke with:** ');

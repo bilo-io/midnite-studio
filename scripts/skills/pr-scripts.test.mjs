@@ -179,7 +179,8 @@ describe('sanitize-wrap.sh (no network: rejects before any clone)', () => {
   it('keeps the safety flags in the script', async () => {
     const { readFileSync } = await import('node:fs');
     const text = readFileSync(join(here, 'sanitize-wrap.sh'), 'utf8');
-    expect(text).toContain('set -euo pipefail');
+    expect(text).toMatch(/set -E?euo pipefail/);
+    expect(text).toContain('trap ');
     expect(text).toContain('--no-checkout');
     expect(text).toContain('core.hooksPath=/dev/null');
     expect(text).toContain('python3 -I');
