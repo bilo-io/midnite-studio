@@ -10,10 +10,12 @@ import {
   VANGUARD_TABS,
   type VanguardTab,
 } from '@midnite/studio-shared';
-import { useEffect, useMemo, useState } from 'react';
-import { LuNetwork, LuRadar, LuShield, LuShieldAlert, LuShieldCheck } from 'react-icons/lu';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { LuNetwork, LuPlay, LuRadar, LuShieldAlert, LuShieldCheck } from 'react-icons/lu';
 
+import { ActionButton } from './action-button';
 import { MalwareScanCard } from './malware-scan-card';
+import { GuardianHeader } from './page-header';
 import { ACTION_LABEL, FindingActions, QuarantineCard, UnavailableNotes, useResponseState } from './response';
 import { useConnections, useFindings, useSensors } from './use-vanguard';
 import { useVanguardUi } from './vanguard-ui-store';
@@ -105,13 +107,17 @@ function evidenceLine(item: SecurityFinding['evidence'][number]): string {
 function FindingDetail({ finding }: { finding: SecurityFinding }) {
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const response = useResponseState();
-  useEffect(() => setMessage(null), [finding.id]);
+  const scroller = useRef<HTMLElement>(null);
+  useEffect(() => {
+    setMessage(null);
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [finding.id]);
   const setStatus = async (status: SecurityFindingStatus): Promise<void> => {
     const result = await bridge()?.vanguard.findings.setStatus({ id: finding.id, status });
     setMessage(result && !result.ok ? { text: failureText(result), error: true } : null);
   };
   return (
-    <section aria-label="Finding detail" className="flex flex-col gap-3 rounded-lg border border-border p-4">
+    <section ref={scroller} aria-label="Finding detail" className={`${DETAIL_STICKY} flex flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-4`}>
       <header className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <SeverityBadge severity={finding.severity} />
@@ -137,18 +143,18 @@ function FindingDetail({ finding }: { finding: SecurityFinding }) {
       <div className="flex flex-wrap gap-2">
         <FindingActions finding={finding} state={response} onMessage={setMessage} />
         {finding.status !== 'acknowledged' && finding.status !== 'resolved' ? (
-          <button type="button" onClick={() => void setStatus('acknowledged')} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">
+          <ActionButton action="acknowledge" onClick={() => void setStatus('acknowledged')}>
             Acknowledge
-          </button>
+          </ActionButton>
         ) : null}
         {finding.status !== 'resolved' ? (
-          <button type="button" onClick={() => void setStatus('resolved')} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">
+          <ActionButton action="resolve" onClick={() => void setStatus('resolved')}>
             Resolve
-          </button>
+          </ActionButton>
         ) : (
-          <button type="button" onClick={() => void setStatus('open')} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">
+          <ActionButton action="reopen" onClick={() => void setStatus('open')}>
             Reopen
-          </button>
+          </ActionButton>
         )}
       </div>
       <UnavailableNotes finding={finding} state={response} />
@@ -175,6 +181,25 @@ function FindingDetail({ finding }: { finding: SecurityFinding }) {
 
 type Filters = { source: SecurityFindingSource | ''; category: SecurityFindingCategory | ''; status: SecurityFindingStatus | '' };
 
+/**
+ * Where the detail pane stays while the list scrolls: beside it under the filter bar when there is room,
+ * pinned to the bottom of the scroll view when the two stack. `cqh` is the tabpanel's height.
+ */
+const DETAIL_STICKY =
+  'sticky bottom-0 z-[5] max-h-[55cqh] md:bottom-auto md:top-[calc(var(--filter-h)+0.75rem)] md:max-h-[calc(100cqh-var(--filter-h)-1.5rem)]';
+
+/** The filter bar's rendered height (it can wrap), so the detail pane sticks just below it. */
+function useMeasuredHeight(fallback: number) {
+  const [height, setHeight] = useState(fallback);
+  const ref = useCallback((node: HTMLDivElement | null) => {
+    if (!node || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setHeight(node.offsetHeight));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, height] as const;
+}
+
 /** The findings list grouped by severity, with filters and a detail pane. `only` pins a category (the Network tab). */
 function FindingsPane({ only, emptyText }: { only?: SecurityFindingCategory; emptyText: string }) {
   const [filters, setFilters] = useState<Filters>({ source: '', category: '', status: 'open' });
@@ -189,20 +214,22 @@ function FindingsPane({ only, emptyText }: { only?: SecurityFindingCategory; emp
     [findings],
   );
   const current = findings.find((f) => f.id === selected) ?? null;
+  const [filterBar, filterHeight] = useMeasuredHeight(49);
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap gap-3">
+    <div className="flex flex-1 flex-col" style={{ '--filter-h': `${filterHeight}px` } as CSSProperties}>
+      {/* Sticks to the top of the tab's scroll view; opaque, so rows do not show through. */}
+      <div ref={filterBar} data-testid="findings-filters" className="sticky top-0 z-10 -mx-6 flex flex-wrap gap-3 border-b border-border bg-background px-6 py-3">
         <Select label="Source" value={filters.source} options={SOURCES} onChange={(source) => setFilters((f) => ({ ...f, source }))} />
         {only ? null : <Select label="Category" value={filters.category} options={CATEGORIES} onChange={(category) => setFilters((f) => ({ ...f, category }))} />}
         <Select label="Status" value={filters.status} options={STATUSES} onChange={(status) => setFilters((f) => ({ ...f, status }))} />
       </div>
       {loaded && findings.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-8 text-center">
+        <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-8 text-center">
           <LuShieldCheck aria-hidden className="h-6 w-6 text-muted-foreground" />
           <p className="text-xs text-muted-foreground">{emptyText}</p>
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="flex flex-1 flex-col gap-4 pt-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:items-start">
           <div className="flex flex-col gap-3">
             {grouped.map(({ severity, items }) => (
               <section key={severity} aria-label={`${severity} findings`}>
@@ -228,7 +255,7 @@ function FindingsPane({ only, emptyText }: { only?: SecurityFindingCategory; emp
               </section>
             ))}
           </div>
-          {current ? <FindingDetail finding={current} /> : <p className="text-xs text-muted-foreground">Select a finding to see its evidence and what you can do about it.</p>}
+          {current ? <FindingDetail finding={current} /> : <p className="text-xs text-muted-foreground md:sticky md:top-[calc(var(--filter-h)+0.75rem)]">Select a finding to see its evidence and what you can do about it.</p>}
         </div>
       )}
     </div>
@@ -296,7 +323,7 @@ function NetworkPane() {
   const { snapshot, loaded } = useConnections();
   const groups = useMemo(() => groupConnections(snapshot.connections), [snapshot.connections]);
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex flex-1 flex-col gap-4 pt-4">
       <section aria-label="Live connections" className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold">Live connections</h2>
@@ -335,7 +362,7 @@ function NetworkPane() {
           </ul>
         )}
       </section>
-      <section aria-label="Network findings" className="flex min-h-0 flex-1 flex-col gap-2">
+      <section aria-label="Network findings" className="flex flex-1 flex-col gap-2">
         <h2 className="text-sm font-semibold">Findings</h2>
         <FindingsPane only="network" emptyText="No network findings. This tab is read-only: a finding's remedy is to stop the process." />
       </section>
@@ -359,14 +386,14 @@ function SensorRow({ sensor }: { sensor: SensorStatus }) {
           {sensor.lastDurationMs !== null ? ` (${sensor.lastDurationMs} ms)` : ''}
         </span>
         <span>{sensor.lastFindings} finding{sensor.lastFindings === 1 ? '' : 's'}</span>
-        <button
-          type="button"
+        <ActionButton
+          tone="neutral"
+          icon={LuPlay}
           disabled={sensor.state === 'disabled' || sensor.state === 'running'}
           onClick={() => void bridge()?.vanguard.runSensor({ id: sensor.id })}
-          className="rounded-md border border-border px-2 py-0.5 text-[11px] text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
         >
           Run now
-        </button>
+        </ActionButton>
       </div>
     </li>
   );
@@ -377,7 +404,7 @@ function SensorsPane() {
   const registered = new Set(sensors.sensors.map((s) => s.id));
   const planned = PLANNED_SENSORS.filter((p) => !registered.has(p.id));
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex flex-1 flex-col gap-3 pt-4">
       {!sensors.active && loaded ? (
         <p role="status" className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
           Sensors are paused. They start once this view has been opened and the sensor is switched on in Settings ▸ Guardian.
@@ -415,8 +442,9 @@ export function VanguardPage() {
     void bridge()?.vanguard.viewOpened();
   }, []);
   return (
-    // The view fills its host slot and pins the tab bar above a single scrollable tabpanel, matching Startup.
-    <div className="flex h-full min-h-0 w-full flex-col">
+    // The view fills its host slot: header bar and tabs stay put, only the tabpanel scrolls.
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden">
+      <GuardianHeader />
       <div role="tablist" aria-label="Guardian" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4">
         {VANGUARD_TABS.map((id) => {
           const Icon = TAB_ICON[id];
@@ -435,15 +463,8 @@ export function VanguardPage() {
           );
         })}
       </div>
-      <div role="tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1 overflow-y-auto" data-testid="vanguard-scroll">
-        <div className="flex min-h-full w-full flex-col gap-4 p-6">
-          <header className="flex items-center gap-2">
-            <LuShield aria-hidden className="h-5 w-5" />
-            <div>
-              <h1 className="text-lg font-semibold">Guardian</h1>
-              <p className="text-xs text-muted-foreground">What the sensors have seen on this machine, and what to do about it.</p>
-            </div>
-          </header>
+      <div role="tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1 overflow-y-auto [container-type:size]" data-testid="vanguard-scroll">
+        <div className="flex min-h-full w-full flex-col px-6 pb-6">
           {tab === 'findings' ? <FindingsPane emptyText="No findings match. Nothing the sensors watch has raised a concern." /> : null}
           {tab === 'sensors' ? <SensorsPane /> : null}
           {tab === 'network' ? <NetworkPane /> : null}
