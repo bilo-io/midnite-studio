@@ -133,6 +133,27 @@ describe('secrets', () => {
   });
 });
 
+describe('private keys at the edges', () => {
+  const BODY = 'b3BlbnNzaC1rZXktdjEAAAAA';
+  const KEY = `-----BEGIN OPENSSH PRIVATE KEY-----\n${BODY}\n-----END OPENSSH PRIVATE KEY-----`;
+
+  it('leaves out the body of a key that starts on a line too long to show', async () => {
+    for (const chunks of [[`${'y'.repeat(MAX_LINE_CHARS)}${KEY}\nafter\n`], ['y'.repeat(MAX_LINE_CHARS + 1), `${KEY}\nafter\n`]]) {
+      const { run, plain } = setup();
+      await run(chunks);
+      expect(plain()).not.toContain(BODY);
+      expect(plain()).toContain('│ after');
+    }
+  });
+
+  it('leaves out a key quoted in the verdict', () => {
+    const { log, plain } = setup();
+    log.finish(false, `the tool said:\n${KEY}\nbye`);
+    expect(plain()).not.toContain(BODY);
+    expect(plain()).toContain('bye');
+  });
+});
+
 describe('escape filtering', () => {
   it.each([
     ['clipboard write', `${ESC}]52;c;cm0gLXJm\x07`],
@@ -147,6 +168,7 @@ describe('escape filtering', () => {
     ['reset', `${ESC}c`],
     ['conceal', `${ESC}[8m`],
     ['conceal in a list', `${ESC}[1;08m`],
+    ['conceal behind an unknown colour mode', `${ESC}[38;7;8m`],
     ['bell and backspace', '\x07\x08'],
     ['direction override', '\u202e'],
   ])('drops a %s', (_name, sequence) => {

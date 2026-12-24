@@ -72,7 +72,7 @@ const UNSAFE = new RegExp(
 function conceals(params: string): boolean {
   const codes = params.split(/[;:]/);
   for (let i = 0; i < codes.length; i++) {
-    if (codes[i] === '38' || codes[i] === '48' || codes[i] === '58') i += codes[i + 1] === '5' ? 2 : 4;
+    if (codes[i] === '38' || codes[i] === '48' || codes[i] === '58') i += codes[i + 1] === '5' ? 2 : codes[i + 1] === '2' ? 4 : 0;
     else if (Number(codes[i]) === 8) return true;
   }
   return false;
@@ -96,12 +96,20 @@ function createLineFilter(safe: (line: string) => string, emit: (line: string) =
   let dropping = false;
   let inKey = false;
 
+  /** A line left out can still open a key whose body follows on the next lines. */
+  const skip = (text: string): void => {
+    const { plain } = filterLine(text);
+    if (KEY_BEGIN.test(plain) && !KEY_END.test(plain)) inKey = true;
+  };
   const line = (raw: string): void => {
     if (dropping) {
       dropping = false;
-      return;
+      return skip(raw);
     }
-    if (raw.length > MAX_LINE_CHARS) return emit('[a very long line is not shown]');
+    if (raw.length > MAX_LINE_CHARS) {
+      skip(raw);
+      return emit('[a very long line is not shown]');
+    }
     const { plain } = filterLine(raw);
     if (inKey) {
       if (KEY_END.test(plain)) inKey = false;
@@ -124,6 +132,7 @@ function createLineFilter(safe: (line: string) => string, emit: (line: string) =
       if (pending.length > MAX_LINE_CHARS) {
         if (!dropping) emit('[a very long line is not shown]');
         dropping = true;
+        skip(pending);
         // Keep a CR that might turn out to end the line.
         pending = pending.endsWith('\r') ? '\r' : '';
       }
@@ -161,7 +170,9 @@ export function createRunLog(output: RunOutput): RunLog {
     }
   };
   /** Guardian's own words. They may quote a finding or a tool's error, so they are filtered the same way. */
-  const own = (text: string): string[] => text.split(/\r\n|\n|\r/).map((l) => redact(filterLine(l).plain));
+  const own = (text: string): string[] =>
+    // Redacted as a whole, so a private key quoted over several lines is seen as one.
+    redact(text.split(/\r\n|\n|\r/).map((l) => filterLine(l).plain).join('\n')).split('\n');
   const say = (mark: string, text: string): void => {
     const [first = '', ...rest] = own(text);
     output.write([`${mark} ${first}\n`, ...rest.map((l) => `  ${l}\n`)].join(''));
