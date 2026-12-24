@@ -21,6 +21,7 @@
     "@bilo-io/ui": "0.2.0",
     "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-feature-sessions": "workspace:*",
+    "@midnite/studio-feature-terminal": "workspace:*",
     "@midnite/studio-feature-vanguard": "workspace:*",
     "@midnite/studio-frame": "workspace:*",
     "@midnite/studio-runtime": "workspace:*",

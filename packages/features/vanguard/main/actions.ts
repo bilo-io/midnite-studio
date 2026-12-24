@@ -6,6 +6,7 @@ import {
   appIssueFormUrl,
   DEFAULT_ISSUE_APP,
   redactPaths,
+  REMEDIATION_ACTION_LABEL,
   REMEDIATION_PENDING,
   REMEDIATION_UNCONFIRMED,
   scanText,
@@ -40,6 +41,7 @@ import {
   type PackageFixAction,
 } from './response/package-fix';
 import type { QuarantineStore } from './response/quarantine';
+import { createRunLog, runTitle, SILENT_LOG, type OpenRunOutput, type RunLog } from './response/run-log';
 import { systemSettingsUrl } from './response/system-settings';
 import {
   editSecretLine,
@@ -135,6 +137,11 @@ export interface ResponseActionDeps {
   /** The issue form's App dropdown value. */
   issueApp?: string;
   retentionDays: () => number;
+  /**
+   * Opens a read-only tab that shows a confirmed action as it runs. It only ever receives text. Null when it cannot
+   * be shown: the action runs all the same and its result says so. Absent: the app has nowhere to show one.
+   */
+  openRunOutput?: OpenRunOutput;
   kill?: (pid: number, signal: NodeJS.Signals | 0) => void;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -165,7 +172,8 @@ export interface GuardSecretStore {
   delete(name: string): Promise<void>;
 }
 
-type Run = () => Promise<
+/** `log` is told each step as it starts; it can neither fail nor change the run. */
+type Run = (log: RunLog) => Promise<
   | { ok: true; detail: string; status?: { status: SecurityFindingStatus; resolvedBy?: string }; issueUrl?: string }
   | { ok: false; error: string }
 >;
@@ -182,6 +190,8 @@ export interface ResponseActions {
   /** The actions this app cannot run, with why: Phase 121's pair always, plus any seam the composer left out. */
   unavailable(): Record<string, RemediationUnavailable>;
   plan(finding: SecurityFinding, action: RemediationAction): Promise<Plan>;
+  /** Starts the live log of a confirmed run. `shown` is false when a tab was wanted and none could be opened. */
+  watch(finding: SecurityFinding, action: RemediationAction): { log: RunLog; shown: boolean };
 }
 
 const resolvedBy = (id: RemediationActionId) => ({ status: 'resolved' as const, resolvedBy: `action:${id}` });
@@ -197,6 +207,21 @@ export function sameAction(a: RemediationAction, b: RemediationAction): boolean 
   const right = strip(b);
   const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
   return [...keys].every((key) => left[key] === right[key]);
+}
+
+/** Whether `action` is one the finding offers (or a restore of its own quarantined file). */
+function offered(finding: SecurityFinding, action: RemediationAction): boolean {
+  return (
+    action.id === 'mute' ||
+    (action.id === 'restore-file' ? action.findingId === finding.id : finding.remediation.some((r) => sameAction(r, action)))
+  );
+}
+
+/** The live tab's name: the action, and the package when it is about one. */
+function watchTitle(action: RemediationAction): string {
+  if (action.id === 'update-package') return runTitle(`Update ${action.name} to ${action.to}`);
+  if (action.id === 'remove-package') return runTitle(`Remove ${action.name}`);
+  return REMEDIATION_ACTION_LABEL[action.id];
 }
 
 /** The malware rule a `malware:` finding is about (`malware:[clamav:]<rule>:<path>`), which a restore's re-scan may match. */
@@ -331,10 +356,12 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
           'Sends Ctrl+C to the session’s terminal: the agent stops its current turn and waits for you. The session stays open and nothing is killed.',
         pauses: [`${session.title} (pid ${session.pid})`],
       }),
-      run: async () =>
-        (await interrupt(session.sessionId))
+      run: async (log) => {
+        log.step(`Sending Ctrl+C to the terminal of ${session.title} (pid ${session.pid}).`);
+        return (await interrupt(session.sessionId))
           ? { ok: true, detail: `Interrupted ${session.title}.` }
-          : { ok: false, error: 'The session’s terminal could not be reached; it may have just ended.' },
+          : { ok: false, error: 'The session’s terminal could not be reached; it may have just ended.' };
+      },
     };
   };
 
@@ -410,7 +437,7 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         .map((m) => `${m.pid}:${m.comm}`)
         .sort()
         .join('\n'),
-      run: async () => {
+      run: async (log) => {
         const signal = (sig: NodeJS.Signals): void => {
           try {
             kill(-pgid, sig);
@@ -419,10 +446,13 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
           }
         };
         try {
+          log.step(`Sending SIGTERM to process group ${pgid}:\n${capped(members.map((m) => `pid ${m.pid}  ${m.comm}`)).join('\n')}`);
           signal('SIGTERM');
+          log.step(`Waiting up to ${grace / 1000} s for ${members.length === 1 ? 'it' : 'them'} to exit.`);
           const deadline = now() + grace;
           while (members.some((m) => alive(m.pid)) && now() < deadline) await sleep(100);
           if (members.some((m) => alive(m.pid))) {
+            log.step(`${members.filter((m) => alive(m.pid)).length} still running. Sending SIGKILL to the group.`);
             signal('SIGKILL');
             await sleep(100);
           }
@@ -472,8 +502,9 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         moves: [],
       }),
       identity: `${same.sha256}\n${bootoutTarget.join(' ')}`,
-      run: async () => {
-        const result = await deps.runProcess(LAUNCHCTL, ['bootout', ...bootoutTarget], { timeoutMs: 15_000 });
+      run: async (log) => {
+        log.step(`Asking launchd to unload ${label}.`);
+        const result = await log.runner(deps.runProcess)(LAUNCHCTL, ['bootout', ...bootoutTarget], { timeoutMs: 15_000 });
         if (!result.ok) return { ok: false, error: `launchctl bootout did not run: ${result.hint}` };
         if (result.exitCode !== 0) {
           return { ok: false, error: `launchctl bootout failed: ${(result.stderr || result.stdout).trim() || `exit ${result.exitCode}`}` };
@@ -510,8 +541,9 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         warnings: running.map((r) => `pid ${r.pid} is running this file; it keeps running until you stop it.`),
       }),
       identity: `${same.sha256}\n${target.stat.dev}:${target.stat.ino}`,
-      run: async () => {
+      run: async (log) => {
         const put = await deps.quarantine.put({
+          note: log.step,
           finding,
           path: target.path,
           sha256: same.sha256,
@@ -561,11 +593,11 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         ),
       }),
       identity: m.sha256,
-      run: async () => {
+      run: async (log) => {
         const restored = await deps.quarantine.restore(finding.id, async (dataPath, manifest) => {
           const again = verdictOf(await deps.rescan(dataPath), manifest.allowRules);
           return again.ok ? { ok: true } : again;
-        });
+        }, log.step);
         return restored.ok
           ? { ok: true, detail: `Restored ${m.originalPath}.`, status: { status: 'acknowledged' } }
           : { ok: false, error: restored.error };
@@ -589,7 +621,8 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         moves: [`${target.path}: ${formatMode(target.stat.mode)} to 0600`],
       }),
       identity: `${same.sha256}\n${target.stat.dev}:${target.stat.ino}`,
-      run: async () => {
+      run: async (log) => {
+        log.step(`Opening ${target.path} without following a link, and checking it is still the same file.`);
         // On the opened descriptor, without following a link, and only if it is still the same file.
         let handle;
         try {
@@ -600,6 +633,7 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         try {
           const stat = await handle.stat();
           if (stat.ino !== target.stat.ino || stat.dev !== target.stat.dev) return { ok: false, error: `${target.path} was replaced; nothing was changed.` };
+          log.step(`Changing its mode from ${formatMode(target.stat.mode)} to 0600.`);
           await handle.chmod(0o600);
           return { ok: true, detail: `${target.path} is now 0600.`, status: resolvedBy('chmod-600') };
         } catch (error) {
@@ -624,10 +658,12 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         confirmLabel: 'Open System Settings',
         summary: `Opens System Settings at ${action.pane}. You flip the switch yourself; nothing changes until you do.`,
       }),
-      run: async () =>
-        (await open(url).catch(() => false))
+      run: async (log) => {
+        log.step(`Asking macOS to open System Settings at ${action.pane}.`);
+        return (await open(url).catch(() => false))
           ? { ok: true, detail: `Opened System Settings (${action.pane}).` }
-          : { ok: false, error: 'System Settings could not be opened.' },
+          : { ok: false, error: 'System Settings could not be opened.' };
+      },
     };
   };
 
@@ -642,10 +678,12 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         confirmLabel: 'Copy',
         summary: 'Puts the command on the clipboard. Midnite runs nothing: you paste it into a terminal yourself.',
       }),
-      run: async () =>
-        (await copy(action.command).catch(() => false))
+      run: async (log) => {
+        log.step('Writing the command to the clipboard.');
+        return (await copy(action.command).catch(() => false))
           ? { ok: true, detail: 'Copied. Run it in a terminal yourself.' }
-          : { ok: false, error: 'The clipboard could not be written.' },
+          : { ok: false, error: 'The clipboard could not be written.' };
+      },
     };
   };
 
@@ -680,10 +718,12 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         summary: `Opens ${target.origin} in a new browser tab so you can look at it. The finding says it may be unsafe: do not sign in, paste or run anything it asks for.`,
         warnings: target.protocol === 'http:' ? ['It is plain HTTP: anything sent to it crosses the network unencrypted.'] : [],
       }),
-      run: async () =>
-        (await browser.openTab(target.href).catch(() => false))
+      run: async (log) => {
+        log.step(`Asking the browser to open ${target.origin} in a new tab.`);
+        return (await browser.openTab(target.href).catch(() => false))
           ? { ok: true, detail: `Opened ${target.origin} in a new tab.` }
-          : { ok: false, error: 'The browser could not open the tab.' },
+          : { ok: false, error: 'The browser could not open the tab.' };
+      },
     };
   };
 
@@ -700,7 +740,8 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         pauses: [`Browser tab ${action.tabId}`],
       }),
       identity: action.tabId,
-      run: async () => {
+      run: async (log) => {
+        log.step('Checking the tab is still open, then closing it.');
         // A tab can close between the preview and the confirm.
         if (!browser.hasTab(action.tabId)) return { ok: false, error: 'That tab closed since the preview; nothing was changed.' };
         return (await browser.closeTab(action.tabId).catch(() => false))
@@ -725,10 +766,12 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         warnings: ['You are signed out of the site everywhere in the browser. Open tabs on it stay open and are not reloaded.'],
       }),
       identity: origin,
-      run: async () =>
-        (await browser.forgetOrigin(origin).catch(() => false))
+      run: async (log) => {
+        log.step(`Clearing cookies and site storage for ${origin}.`);
+        return (await browser.forgetOrigin(origin).catch(() => false))
           ? { ok: true, detail: `Cleared the browser’s data for ${origin}.`, }
-          : { ok: false, error: 'The browser could not clear that site’s data.' },
+          : { ok: false, error: 'The browser could not clear that site’s data.' };
+      },
     };
   };
 
@@ -792,26 +835,33 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
             warnings: ['Whatever reads the value from this file stops finding it there.'],
           }),
       identity: `${snap.sha256}\n${snap.dev}:${snap.ino}\n${action.line}\n${name ?? ''}`,
-      run: async () => {
+      run: async (log) => {
+        // Nothing below prints a value; this is for anything that ever might.
+        if (edit.secret) log.hide(edit.secret);
+        log.step(`Reading ${target.path} again to check it has not changed.`);
         // The plan was built from these exact bytes; refuse if the file moved on since (re-checked again just before the rename).
         const again = await readSnapshot(target.path);
         if (!again || again.sha256 !== snap.sha256 || again.ino !== snap.ino || again.dev !== snap.dev) {
           return { ok: false, error: `${target.path} changed since the preview; nothing was changed.` };
         }
         if (moving) {
+          log.step(`Storing the ${kinds} in the vault as “${name}”. The value is not shown here.`);
           const put = await store!.put(name!, edit.secret!).catch((): { ok: false; error: string } => ({ ok: false, error: 'the write failed' }));
           if (!put.ok) return { ok: false, error: `The vault did not take the value (${put.error}); the file was not changed.` };
         }
+        log.step(`Replacing the value on line ${action.line} with ${mark}. Nothing else in the file changes.`);
         const replaced = await replaceIfUnchanged(target.path, snap, edit.next);
         if (!replaced.ok) {
           if (!moving) return { ok: false, error: replaced.error };
           // The file still holds the value, so the entry just written is a copy: take it back out rather than leave one per retry.
+          log.step('The file was not changed, so the vault entry is removed again.');
           const removed = await store!.delete(name!).then(() => true, () => false);
           return {
             ok: false,
             error: removed ? `${replaced.error} The vault entry was removed again.` : `${replaced.error} The value is in the vault as “${name}”, and the file still holds it.`,
           };
         }
+        log.step('Checking the file for others of the same kind.');
         const left = scanText(edit.next.toString('utf8')).filter((f) => edit.patterns.includes(f.pattern)).length;
         const detail = moving ? `Moved the ${kinds} on line ${action.line} into the vault as “${name}”.` : `Redacted line ${action.line} of ${target.path}.`;
         return left === 0
@@ -833,7 +883,8 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         summary: `Removes “${action.serverName}” from the MCP allowlist. It asks for approval again before any Chats or Councils run uses it. The config files that define it are not touched.`,
       }),
       identity: `${action.serverName}\n${finding.repoId ?? ''}`,
-      run: async () => {
+      run: async (log) => {
+        log.step(`Removing “${action.serverName}” from the MCP allowlist.`);
         const cleared = await revoke(action.serverName, finding.repoId);
         return {
           ok: true,
@@ -865,10 +916,10 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
         warnings: plan.warnings,
       }),
       identity: `${target.dir}\n${plan.commands.join('\n')}`,
-      run: async () => {
+      run: async (log) => {
         const again = await locatePackageTarget(finding, home);
         if (!again || again.dir !== target.dir || again.manager !== target.manager) return { ok: false, error: 'The lockfile moved since the preview; nothing was changed.' };
-        return runPackageFix({ action, target, argv, branch, worktree, runProcess: deps.runProcess });
+        return runPackageFix({ action, target, argv, branch, worktree, runProcess: deps.runProcess, log });
       },
     };
   };
@@ -876,13 +927,20 @@ export function createResponseActions(deps: ResponseActionDeps): ResponseActions
   return {
     now,
     unavailable,
+    watch(finding, action) {
+      if (!deps.openRunOutput) return { log: SILENT_LOG, shown: true };
+      try {
+        const output = deps.openRunOutput({ title: watchTitle(action), ...(finding.repoId ? { repoId: finding.repoId } : {}) });
+        if (output) return { log: createRunLog(output), shown: true };
+      } catch {
+        // Falls through: watching is best effort.
+      }
+      return { log: SILENT_LOG, shown: false };
+    },
     async plan(finding, action) {
       const pending = REMEDIATION_PENDING[action.id] ?? (action.id === 'revoke-mcp-server' ? unavailable()['revoke-mcp-server'] : undefined);
       if (pending) return { kind: 'unavailable', unavailable: pending };
-      const allowed =
-        action.id === 'mute' ||
-        (action.id === 'restore-file' ? action.findingId === finding.id : finding.remediation.some((r) => sameAction(r, action)));
-      if (!allowed) return { kind: 'refused', error: `“${action.id}” is not one of this finding’s actions.` };
+      if (!offered(finding, action)) return { kind: 'refused', error: `“${action.id}” is not one of this finding’s actions.` };
       switch (action.id) {
         case 'mute':
           return {
@@ -1005,9 +1063,44 @@ export async function runAction(
   confirmed?: string,
 ): Promise<GitOpResult<ActOutcome>> {
   try {
-    const now = (): number => actions.now();
     const finding = await ledger.get(findingId);
     if (!finding) return failure(`Finding '${findingId}' not found`);
+    // Only a run the user confirmed is shown, from before the re-check, so a refusal is seen as well.
+    if (confirmed === undefined || !confirmFlag(action.id) || !offered(finding, action)) {
+      return await planAndRun(ledger, actions, finding, action, confirmed, SILENT_LOG);
+    }
+    const { log, shown } = actions.watch(finding, action);
+    log.step(`${REMEDIATION_ACTION_LABEL[action.id]}: ${finding.title}`);
+    log.step('Checking the target again before anything is changed.');
+    const result = await planAndRun(ledger, actions, finding, action, confirmed, log);
+    if (!result.ok) log.finish(false, 'message' in result ? result.message : 'That did not go through.');
+    else if (result.value.unavailable) log.finish(false, result.value.unavailable.reason);
+    else log.finish(true, result.value.detail ?? '');
+    return shown ? result : withNote(result);
+  } catch (error) {
+    return failure(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** Added to the outcome when the live terminal could not be opened. The ledger's record stays the action's own. */
+export const RUN_NOT_SHOWN = 'The live terminal could not be opened, so this run was not shown.';
+
+function withNote(result: GitOpResult<ActOutcome>): GitOpResult<ActOutcome> {
+  const add = (text: string | undefined): string => (text ? `${text} ${RUN_NOT_SHOWN}` : RUN_NOT_SHOWN);
+  if (!result.ok) return 'message' in result ? { ...result, message: add(result.message) } : result;
+  return result.value.unavailable ? result : { ok: true, value: { ...result.value, detail: add(result.value.detail) } };
+}
+
+async function planAndRun(
+  ledger: ResponseLedger,
+  actions: ResponseActions,
+  finding: SecurityFinding,
+  action: RemediationAction,
+  confirmed: string | undefined,
+  log: RunLog,
+): Promise<GitOpResult<ActOutcome>> {
+  try {
+    const now = (): number => actions.now();
     let plan: Plan;
     try {
       plan = await actions.plan(finding, action);
@@ -1025,7 +1118,7 @@ export async function runAction(
     else if (plan.radius.confirm && radiusDigest(plan.radius, plan.identity) !== confirmed) outcome = { ok: false, error: CHANGED_SINCE_CONFIRM };
     else {
       try {
-        outcome = await plan.run();
+        outcome = await plan.run(log);
       } catch (error) {
         outcome = { ok: false, error: error instanceof Error ? error.message : String(error) };
       }

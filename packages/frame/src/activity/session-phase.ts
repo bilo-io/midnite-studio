@@ -28,9 +28,11 @@ export type SessionPhase = 'live' | 'asleep' | 'ended';
  * Derive the honest session phase for a session given its persisted flags and runtime connection state.
  */
 export function sessionPhase(
-  session: Pick<TerminalSession, 'asleep'>,
+  session: Pick<TerminalSession, 'asleep' | 'surface'>,
   state: ConnectionState | undefined,
 ): SessionPhase {
+  // A read-only output tab never has a process: nothing to count as running, stop or kill.
+  if (session.surface === 'output') return 'ended';
   if (session.asleep === true) return 'asleep';
   if (state === 'open' || state === 'starting' || state === 'idle') return 'live';
   return 'ended';

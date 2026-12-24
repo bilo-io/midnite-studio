@@ -98,4 +98,20 @@ describe('TerminalPanel under the default host', () => {
     });
     expect(screen.getByText('Work')).toBeTruthy();
   });
+
+  it('names the action in the header while an output tab is active, not a folder', async () => {
+    setBridge(() => Promise.resolve({ sessions: [] }));
+    const id = 'output-01234567-89ab-cdef-0123-456789abcdef';
+    useTerminalStore.getState().adoptOutput(
+      { id, kind: 'shell', title: 'Guardian', name: 'Update lodash to 4.17.21', cwd: '/Users/someone', repoId: 'guardian', createdAt: 1, surface: 'output', appId: 'browser' },
+      { ok: true },
+    );
+    useTerminalStore.getState().setActive(id);
+    render(
+      <Shell>
+        <TerminalPanel cwd={null} repoId={null} repoName="" fitSignal={0} />
+      </Shell>,
+    );
+    expect((await screen.findByTitle('/Users/someone')).textContent).toBe('Update lodash to 4.17.21');
+  });
 });
