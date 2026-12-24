@@ -582,6 +582,8 @@ jobs:
       # `assembly/SHA256SUMS` exactly, so this one never reaches the Studio release.
       - name: Write the launcher's SHA256SUMS
         shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p assembly/launcher
@@ -594,7 +596,9 @@ jobs:
               find bundles -maxdepth 1 -type f -name '*.zip' -print0
             } | sort -z
           )
-          grep -q '\.zip$' assembly/launcher/SHA256SUMS || { echo "::error::no launcher zip found to checksum"; exit 1; }
+          for f in "midnite-launcher-$VERSION-arm64.dmg" "midnite-launcher-$VERSION-arm64.zip"; do
+            grep -qF "  $f" assembly/launcher/SHA256SUMS || { echo "::error::$f is not in the launcher's SHA256SUMS"; exit 1; }
+          done
           cat assembly/launcher/SHA256SUMS
 
       # The URLs are deterministic (tag + asset name), so the catalog can be built and validated BEFORE
