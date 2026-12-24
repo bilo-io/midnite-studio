@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import GridLayout, { useContainerWidth, type LayoutItem } from 'react-grid-layout';
 import { LuGripHorizontal, LuTrash2 } from 'react-icons/lu';
@@ -29,12 +29,16 @@ const GRID_CLASS = [
   '[&>.react-draggable-dragging]:!transition-none [&>.react-draggable-dragging]:z-20 [&>.react-draggable-dragging]:shadow-xl',
   '[&>.resizing]:!transition-none [&>.resizing]:z-20 [&>.resizing]:shadow-xl',
   '[&>.react-grid-placeholder]:rounded-lg [&>.react-grid-placeholder]:border [&>.react-grid-placeholder]:border-dashed',
+  // The grid still renders a handle on a tile that cannot be resized, and says so with this class.
+  '[&>.react-resizable-hide>[data-testid=widget-board-resize]]:hidden',
   '[&>.react-grid-placeholder]:border-primary/50 [&>.react-grid-placeholder]:!bg-primary/20',
 ].join(' ');
 
-function ResizeCorner({ ref }: { ref: Ref<HTMLElement> }) {
+/** `...props` is not optional: the grid clones this element to add the pointer handlers that do the resizing. */
+function ResizeCorner({ ref, className: _own, ...props }: { ref: Ref<HTMLElement> } & HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
+      {...props}
       ref={ref as Ref<HTMLSpanElement>}
       aria-hidden
       data-testid="widget-board-resize"

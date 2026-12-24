@@ -91,7 +91,7 @@ describe('summariseFindings', () => {
     const s = summariseFindings(Array.from({ length: 5000 }, (_, i) => finding({ severity: severities[i % 5] ?? 'low' })), NOW);
     expect(s.open).toBe(5000);
     expect(s.bySeverity.critical).toBe(1000);
-    expect(s.urgent).toHaveLength(6);
+    expect(s.urgent).toHaveLength(5);
   });
 });
 

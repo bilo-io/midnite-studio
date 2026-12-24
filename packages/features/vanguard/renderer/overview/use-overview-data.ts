@@ -32,7 +32,10 @@ function useLive<T>(read: (v: Vanguard) => Promise<T>, subscriptions: readonly (
       // In an async function, so a bridge that lacks the method is a failed read and not a thrown render.
       void (async () => {
         if (!v) throw new Error('no bridge');
-        return read(v);
+        const answer = await read(v);
+        // Nothing at all is not an empty answer: without this the widget would shimmer for ever.
+        if (answer === null || answer === undefined) throw new Error('no answer');
+        return answer;
       })().then(
         (data) => {
           if (live && mine === latest) setState({ data, error: false });

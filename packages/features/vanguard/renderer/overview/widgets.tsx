@@ -227,7 +227,15 @@ export const CategoriesWidget = memo(function CategoriesWidget({ live }: { live:
         if (most === 0) return NOTHING_OPEN;
         const present = SEVERITY_ORDER.filter((s) => summary.bySeverity[s] > 0);
         return (
-          <div className="flex min-h-full flex-col justify-between gap-2">
+          <div className="flex flex-col gap-2">
+            <ul aria-hidden className="flex flex-wrap gap-x-3 gap-y-1 px-1.5 text-[11px] text-muted-foreground">
+              {present.map((s) => (
+                <li key={s} className="flex items-center gap-1">
+                  <span className={`h-2 w-2 rounded-sm ${SEVERITY_LOOK[s].fill}`} />
+                  {SEVERITY_LOOK[s].label}
+                </li>
+              ))}
+            </ul>
             <ul aria-label="Open findings by category" className="flex flex-col gap-0.5">
               {summary.byCategory.map(({ category, total, bySeverity }) => (
                 <li key={category}>
@@ -242,14 +250,6 @@ export const CategoriesWidget = memo(function CategoriesWidget({ live }: { live:
                     <SegmentBar segments={severitySegments(bySeverity)} scale={total / most} className="h-2.5" />
                     <span className="text-right text-sm font-bold tabular-nums">{total.toLocaleString()}</span>
                   </button>
-                </li>
-              ))}
-            </ul>
-            <ul aria-hidden className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
-              {present.map((s) => (
-                <li key={s} className="flex items-center gap-1">
-                  <span className={`h-2 w-2 rounded-sm ${SEVERITY_LOOK[s].fill}`} />
-                  {SEVERITY_LOOK[s].label}
                 </li>
               ))}
             </ul>
@@ -282,7 +282,7 @@ export const FirstSeenWidget = memo(function FirstSeenWidget({ live }: { live: F
               {firstSeen.map(({ day, count }) => (
                 <div key={day} data-day-count={count} onMouseEnter={() => setOver(day)} className="flex flex-1 items-end justify-center">
                   <div
-                    className={`w-full max-w-6 rounded-t bg-primary transition-[height,opacity] duration-700 ease-out ${over !== null && over !== day ? 'opacity-40' : ''}`}
+                    className={`w-full max-w-6 rounded-t bg-indigo-500 transition-[height,opacity] duration-700 ease-out ${over !== null && over !== day ? 'opacity-40' : ''}`}
                     style={{ height: grown ? `${(count / most) * 100}%` : '0%', minHeight: count > 0 ? 3 : 0 }}
                   />
                 </div>
@@ -312,8 +312,8 @@ export const FirstSeenWidget = memo(function FirstSeenWidget({ live }: { live: F
 });
 
 const STATUS_LOOK: readonly { status: SecurityFindingStatus; label: string; fill: string }[] = [
-  { status: 'open', label: 'Open', fill: 'bg-primary' },
-  { status: 'acknowledged', label: 'Acknowledged', fill: 'bg-primary/50' },
+  { status: 'open', label: 'Open', fill: 'bg-indigo-500' },
+  { status: 'acknowledged', label: 'Acknowledged', fill: 'bg-indigo-500/45' },
   { status: 'resolved', label: 'Resolved', fill: 'bg-emerald-500' },
   { status: 'muted', label: 'Muted', fill: 'bg-muted-foreground/40' },
 ];
@@ -451,14 +451,16 @@ export const ScanWidget = memo(function ScanWidget({ live }: { live: Live<Vangua
                 </dd>
                 {last.errors.length > 0 ? (
                   <>
-                    <dt className="text-muted-foreground">Skipped</dt>
-                    <dd className="font-medium">{plural(last.errors.length, 'problem')}</dd>
+                    <dt className="text-muted-foreground">Problems</dt>
+                    <dd className="font-medium tabular-nums">{last.errors.length.toLocaleString()}</dd>
                   </>
                 ) : null}
               </dl>
             </div>
           ) : running ? null : (
-            <WidgetEmpty icon={LuScanSearch} title="No scan yet" body="Start one from the Sensors tab." />
+            <div className="flex flex-1 items-center justify-center">
+              <WidgetEmpty icon={LuScanSearch} title="No scan yet" body="Start one from the Sensors tab." />
+            </div>
           )}
           <p className="mt-auto text-[11px] text-muted-foreground">
             {queued > 0 ? `${plural(queued, 'file')} waiting. ` : ''}
@@ -504,8 +506,8 @@ export const QuarantineWidget = memo(function QuarantineWidget({ live }: { live:
 // --- Network ------------------------------------------------------------------------------------------
 
 const ROLE_LOOK = [
-  { role: 'suite', label: 'Midnyte', fill: 'bg-primary' },
-  { role: 'agent', label: 'Agent sessions', fill: 'bg-primary/50' },
+  { role: 'suite', label: 'Midnyte', fill: 'bg-indigo-500' },
+  { role: 'agent', label: 'Agent sessions', fill: 'bg-indigo-500/45' },
   { role: 'other', label: 'Other', fill: 'bg-muted-foreground/40' },
 ] as const;
 const FLAGGED_SHOWN = 4;

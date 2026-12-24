@@ -1,4 +1,5 @@
-// vitest/jsdom: the board's keyboard path, edit gating and picker. Pointer drag and resize need real layout.
+// vitest/jsdom: the board's keyboard path, edit gating and picker. Resizing drives
+// react-grid-layout's own handlers; dragging needs an `offsetParent`, which jsdom has none of.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -58,6 +59,17 @@ describe('WidgetBoard', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move Alpha' }), { key: 'ArrowDown', shiftKey: true });
     expect(last().find((item) => item.i === 'a')).toMatchObject({ w: 6, h: 6 });
     expect(screen.getByRole('status').textContent).toBe('Alpha: 6 columns by 6 rows');
+  });
+
+  it('resizes from the corner', () => {
+    render(<Board />);
+    const corner = screen.getByRole('region', { name: 'Alpha' }).parentElement?.querySelector('[data-testid="widget-board-resize"]');
+    if (!corner) throw new Error('no resize corner');
+    fireEvent.mouseDown(corner, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(document, { clientX: 10, clientY: 50 });
+    fireEvent.mouseMove(document, { clientX: 10, clientY: 90 });
+    fireEvent.mouseUp(document, { clientX: 10, clientY: 90 });
+    expect(last().find((item) => item.i === 'a')).toMatchObject({ w: 6, h: 7 });
   });
 
   it('removes a tile', () => {

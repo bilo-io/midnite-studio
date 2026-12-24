@@ -129,7 +129,7 @@ describe('Guardian Overview', () => {
     list.mockResolvedValue({ findings: [] });
     sensors.mockResolvedValue({ active: false, sensors: [SENSOR] });
     open();
-    expect(await screen.findByText('Not watching', { selector: '[data-posture]' })).toBeDefined();
+    expect(await screen.findByText('Unknown', { selector: '[data-posture]' })).toBeDefined();
     expect(widget('Sensor health').textContent).toContain('Sensors are paused');
     expect(widget('Open by severity').textContent).toContain('Nothing open');
   });
@@ -141,6 +141,12 @@ describe('Guardian Overview', () => {
     expect(alert.textContent).toContain('Could not read the findings.');
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await within(widget('Open by severity')).findByRole('button', { name: /Critical/ })).toBeDefined();
+  });
+
+  it('treats a read that answers nothing as failed', async () => {
+    status.mockResolvedValue(null);
+    open();
+    expect(await within(widget('Malware scan')).findByText('Could not read the scanner.')).toBeDefined();
   });
 
   it('keeps the last figures through a failed refresh and says so', async () => {

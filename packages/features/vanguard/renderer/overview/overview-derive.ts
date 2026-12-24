@@ -39,7 +39,7 @@ export type FindingsSummary = {
 };
 
 export const FIRST_SEEN_DAYS = 14;
-const URGENT_SHOWN = 6;
+const URGENT_SHOWN = 5;
 
 /** Local midnight, `back` days before `now`'s day. Through the calendar, so a daylight-saving day is still one day. */
 function dayStart(now: number, back = 0): number {
@@ -156,7 +156,7 @@ export type Posture = { level: PostureLevel; reasons: PostureReason[] };
 export const POSTURE_RULES: readonly { level: PostureLevel; label: string; rule: string }[] = [
   { level: 'red', label: 'Act now', rule: 'At least one critical finding is open.' },
   { level: 'amber', label: 'Needs attention', rule: 'A high or medium finding is open, or a sensor is failing.' },
-  { level: 'unknown', label: 'Not watching', rule: 'Nothing worse is known, but no sensor is watching or part of the picture could not be read.' },
+  { level: 'unknown', label: 'Unknown', rule: 'Nothing worse is known, but no sensor is watching or part of the picture could not be read.' },
   { level: 'green', label: 'All clear', rule: 'At least one sensor is watching, none is failing, and nothing above low is open.' },
 ];
 

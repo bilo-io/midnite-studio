@@ -63,7 +63,7 @@ export function useGrown(): boolean {
 export function Shimmer({ className = '' }: { className?: string }) {
   return (
     <div
-      className={`animate-lane-sweep rounded bg-gradient-to-r from-muted via-muted-foreground/25 to-muted bg-[length:200%_100%] [animation-duration:1.6s] ${HOLD_WHEN_BLURRED} ${className}`}
+      className={`animate-lane-sweep rounded bg-gradient-to-r from-muted via-muted-foreground/40 to-muted bg-[length:200%_100%] [animation-duration:1.6s] ${HOLD_WHEN_BLURRED} ${className}`}
     />
   );
 }
