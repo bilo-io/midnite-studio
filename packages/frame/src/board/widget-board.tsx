@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import GridLayout, { useContainerWidth, type LayoutItem } from 'react-grid-layout';
 import { LuGripHorizontal, LuTrash2 } from 'react-icons/lu';
 
+import { motionMs } from '../layout/motion';
 import {
   BOARD_COLS,
   BOARD_MARGIN,
@@ -25,7 +26,7 @@ const NO_DRAG_CLASS = 'widget-board-no-drag';
  */
 const GRID_CLASS = [
   'relative',
-  '[&>.react-grid-item]:transition-[transform,width,height] [&>.react-grid-item]:duration-200',
+  '[&>.react-grid-item]:transition-[transform,width,height] [&>.react-grid-item]:duration-[var(--board-glide)]',
   '[&>.react-draggable-dragging]:!transition-none [&>.react-draggable-dragging]:z-20 [&>.react-draggable-dragging]:shadow-xl',
   '[&>.resizing]:!transition-none [&>.resizing]:z-20 [&>.resizing]:shadow-xl',
   '[&>.react-grid-placeholder]:rounded-lg [&>.react-grid-placeholder]:border [&>.react-grid-placeholder]:border-dashed',
@@ -162,7 +163,7 @@ export function WidgetBoard<Id extends string>({
   };
 
   return (
-    <div ref={containerRef} data-testid="widget-board">
+    <div ref={containerRef} data-testid="widget-board" style={{ '--board-glide': `${motionMs()}ms` } as CSSProperties}>
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
