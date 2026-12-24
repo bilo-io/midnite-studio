@@ -12,6 +12,7 @@ import { MAX_BODIES, type Body, type NBodyParams } from '../sims/nbody';
 import { NBODY_PRESETS, presetParams, type NBodyPresetId } from '../sims/nbody-presets';
 import { decodeNBodyState, parseNBodyParams } from '../sims/scenario-codec';
 import { createTrails } from '../sims/trails';
+import type { CameraFollowTarget, RenderQuality } from '../sims/visual-helpers';
 import { NBodyScene, type CameraTarget, type NBodyStore } from './nbody-scene';
 
 const PALETTE = ['#f472b6', '#a78bfa', '#34d399', '#fb923c', '#22d3ee', '#facc15'];
@@ -59,6 +60,9 @@ export function WorldsView() {
   const [speed, setSpeed] = useState<TicksPerFrame>(1);
   const [bodyScale, setBodyScale] = useState(100);
   const [trails, setTrails] = useState(true);
+  const [showGrid, setShowGrid] = useState(true);
+  const [followMode, setFollowMode] = useState<CameraFollowTarget>('none');
+  const [quality, setQuality] = useState<RenderQuality>('standard');
   const target = useRef<CameraTarget>({ x: 0, y: 0, z: 0 });
   const store = useRef<NBodyStore>({ positions: new Float32Array(0), trails: createTrails(0) });
 
@@ -160,7 +164,18 @@ export function WorldsView() {
         <div className="min-w-0 flex-1">
           <SimCanvasFrame playing={sim.playing} onPlay={sim.play} onPause={sim.pause} onStep={sim.step}>
             <div className="h-[calc(100vh-12rem)] min-h-64">
-              <NBodyScene key={presetId} bodies={params.bodies} store={store} bodyScale={bodyScale} trails={trails} distance={distance} target={target.current} />
+              <NBodyScene
+                key={presetId}
+                bodies={params.bodies}
+                store={store}
+                bodyScale={bodyScale}
+                trails={trails}
+                distance={distance}
+                target={target.current}
+                showGrid={showGrid}
+                followMode={followMode}
+                quality={quality}
+              />
             </div>
           </SimCanvasFrame>
         </div>
@@ -185,6 +200,42 @@ export function WorldsView() {
           <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" aria-label="Trails" checked={trails} onChange={(e) => setTrails(e.target.checked)} />
             Trails
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" aria-label="Reference grid" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />
+            Reference grid
+          </label>
+          <label className="flex items-center justify-between gap-2 text-xs">
+            Camera follow
+            <select
+              aria-label="Camera follow"
+              className="rounded border border-border bg-background px-1 py-0.5 text-xs"
+              value={String(followMode)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setFollowMode(v === 'none' || v === 'com' ? v : Number(v));
+              }}
+            >
+              <option value="none">Free orbit</option>
+              <option value="com">Center of mass</option>
+              {params.bodies.map((b, i) => (
+                <option key={`${i}-${b.name}`} value={String(i)}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center justify-between gap-2 text-xs">
+            Quality
+            <select
+              aria-label="Quality"
+              className="rounded border border-border bg-background px-1 py-0.5 text-xs"
+              value={quality}
+              onChange={(e) => setQuality(e.target.value as RenderQuality)}
+            >
+              <option value="standard">Standard</option>
+              <option value="high">High (bloom)</option>
+            </select>
           </label>
           <dl aria-label="Energy" className="grid grid-cols-2 gap-x-2 rounded border border-border p-2 text-xs tabular-nums">
             <dt className="text-muted-foreground">Energy</dt>
