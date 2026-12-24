@@ -95,6 +95,11 @@ export type SuiteAppShellProps = {
    */
   /** Optional app-specific dashboard widget renderers (e.g. Finance widgets in Midnite Money). */
   extraWidgets?: ExtraWidgetRenderers;
+  /**
+   * The app has a dashboard of its own: the pinned Dashboard row still heads the rail, and `children('dashboard')`
+   * renders it in place of the shell's general one (Guardian's Overview).
+   */
+  ownDashboard?: boolean;
   children: (view: string) => ReactNode;
 };
 
@@ -118,6 +123,7 @@ export function SuiteAppShell({
   repoPicker = true,
   keepViewMounted = false,
   extraWidgets,
+  ownDashboard = false,
   children,
 }: SuiteAppShellProps) {
   useAppearanceSync();
@@ -223,7 +229,7 @@ export function SuiteAppShell({
     return found ? { label: found.label, icon: found.icon } : { label: name, icon: LuLayoutDashboard };
   }, [current, name, navWithDashboard]);
 
-  const isBuiltinDashboard = current === DASHBOARD_VIEW && !nav.views.some((v) => v.id === DASHBOARD_VIEW);
+  const isBuiltinDashboard = !ownDashboard && current === DASHBOARD_VIEW && !nav.views.some((v) => v.id === DASHBOARD_VIEW);
   const renderActiveView = (v: string) =>
     isBuiltinDashboard ? (
       <SuiteDashboardView app={app} appName={name} nav={nav} onNavigate={navigate} extraWidgets={extraWidgets} />

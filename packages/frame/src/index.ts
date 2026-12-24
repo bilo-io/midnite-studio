@@ -676,6 +676,21 @@ export { SuiteAppShell, SUITE_APP_SETTINGS_PAGES, suiteAppSettingsPages, type Su
 export { DASHBOARD_VIEW } from './shell/nav-config';
 export { SuiteTitleBarNav, type SuiteTitleBarNavProps } from './shell/titlebar/suite-title-bar-nav';
 export { useSuiteRepoStore } from './shell/titlebar/suite-repo-store';
+// The re-arrangeable widget board: the suite dashboard's grid, for a page that has a dashboard of its own.
+export {
+  addBoardWidget,
+  BOARD_COLS,
+  moveBoardWidget,
+  readBoardLayout,
+  readingOrder,
+  removeBoardWidget,
+  resizeBoardWidget,
+  sameBoardLayout,
+  type BoardItem,
+  type BoardWidgetSpec,
+} from './board/board-layout';
+export { WidgetBoard, type WidgetBoardProps } from './board/widget-board';
+export { WidgetPicker, type WidgetPickerGroup } from './board/widget-picker';
 export { SuiteDashboardView, type SuiteDashboardViewProps } from './dashboard/suite-dashboard-view';
 export {
   allowedWidgetsForApp,

@@ -1,9 +1,19 @@
 import { vanguardManifest } from '@midnite/studio-feature-vanguard/renderer';
-import { navFromModules, type NavConfig, type NavGroup } from '@midnite/studio-frame';
+import { DASHBOARD_VIEW, navFromModules, type NavConfig, type NavGroup } from '@midnite/studio-frame';
 import { LuNetwork, LuRadar, LuShieldAlert } from 'react-icons/lu';
-import { APP_MODULES } from '@midnite/studio-shared';
+import { APP_MODULES, type VanguardTab } from '@midnite/studio-shared';
 import { PiShieldCheckFill } from 'react-icons/pi';
 import { vanguardManifest as vanguardModuleManifest } from '../manifest';
+
+/**
+ * The page's Overview tab is the shell's pinned Dashboard row, so the rail names it once: it is not in the list
+ * below, and the app mounts the shell with `ownDashboard`. Every other tab and its rail view share an id.
+ */
+export const viewForTab = (tab: VanguardTab): string => (tab === 'overview' ? DASHBOARD_VIEW : tab);
+export const tabForView = (view: string): VanguardTab => (view === DASHBOARD_VIEW ? 'overview' : (view as VanguardTab));
+
+/** The pinned Dashboard belongs to no module group; this is the module whose pane renders it. */
+export const VANGUARD_PINNED_VIEWS: Readonly<Record<string, string>> = { [DASHBOARD_VIEW]: 'vanguard' };
 
 /**
  * The shell's rail (Phase 123 Theme B): the app's views, in its existing tab order. Settings is never
