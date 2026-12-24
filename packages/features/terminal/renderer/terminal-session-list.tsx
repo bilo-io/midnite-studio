@@ -24,6 +24,7 @@ import {
   type TerminalSession,
 } from '@midnite/studio-shared';
 import {
+  LuCheck,
   LuFolderGit2,
   LuHistory,
   LuLayers,
@@ -34,6 +35,7 @@ import {
   LuPower,
   LuRepeat,
   LuRotateCcw,
+  LuShieldCheck,
   LuX,
 } from 'react-icons/lu';
 
@@ -41,6 +43,7 @@ import {
   groupSessionsByFolder,
   groupSessionsByWorkspace,
   LOOPS_GROUP,
+  OUTPUT_GROUP,
   normalizeFolderPath,
   reorderSessionsByGroupOrder,
   workspaceCollapseKey,
@@ -63,6 +66,7 @@ import {
   inMainPanel,
   isAgentRow,
   isLoopSession,
+  isOutputSession,
   resolveSessionAgentId,
   sessionLabel,
   sessionPhase,
@@ -124,7 +128,9 @@ export function TerminalSessionList({
     so they read as a set of their own.
   */
   const loopSessions = useMemo(() => sessions.filter(isLoopSession), [sessions]);
-  const folderSessions = useMemo(() => sessions.filter((s) => !isLoopSession(s)), [sessions]);
+  const folderSessions = useMemo(() => sessions.filter((s) => !isLoopSession(s) && !isOutputSession(s)), [sessions]);
+  // A Guardian action's run is not a shell in a folder: its tabs read as a set of their own, newest first.
+  const outputSessions = useMemo(() => sessions.filter(isOutputSession).reverse(), [sessions]);
   const workspaces = host.useWorkspaces?.() ?? EMPTY_WORKSPACES;
   const repoGroups = useMemo(
     () => groupSessionsByFolder(folderSessions, liveCwd),
@@ -137,6 +143,7 @@ export function TerminalSessionList({
   const { isOpen, toggle } = useCollapsedGroups();
   const visibleSessions = useMemo(
     () => [
+      ...(outputSessions.length > 0 && isOpen(OUTPUT_GROUP) ? outputSessions : []),
       ...(loopSessions.length > 0 && isOpen(LOOPS_GROUP) ? loopSessions : []),
       ...workspaceGroups.flatMap((ws) =>
         isOpen(workspaceCollapseKey(ws.id))
@@ -145,7 +152,7 @@ export function TerminalSessionList({
       ),
       ...ungroupedFolders.filter((g) => isOpen(g.repoId)).flatMap((g) => g.items),
     ],
-    [loopSessions, workspaceGroups, ungroupedFolders, isOpen],
+    [outputSessions, loopSessions, workspaceGroups, ungroupedFolders, isOpen],
   );
 
   /*
@@ -290,6 +297,21 @@ export function TerminalSessionList({
       onKeyDown={onKeyDown}
     >
       <div className="hide-scrollbar min-h-0 flex-1 overflow-y-auto pb-1">
+        {outputSessions.length > 0 ? (
+          <ExplorerGroup
+            title="Guardian"
+            count={outputSessions.length}
+            open={isOpen(OUTPUT_GROUP)}
+            onToggle={() => toggle(OUTPUT_GROUP)}
+            bodyId="terminal-guardian-runs"
+            guideLine={outputSessions.some((s) => s.id === activeId) ? 'active' : 'muted'}
+            leading={<LuShieldCheck aria-hidden className="h-3 w-3 shrink-0" />}
+          >
+            {outputSessions.map((session) => (
+              <OutputRow key={session.id} session={session} active={session.id === activeId} />
+            ))}
+          </ExplorerGroup>
+        ) : null}
         {loopSessions.length > 0 ? (
           <LoopsGroupRow
             items={loopSessions}
@@ -656,6 +678,45 @@ function LoopsGroupRow({
           ))}
         </SortableList>
       </ExplorerGroup>
+    </div>
+  );
+}
+
+/** A read-only output tab's row: what ran, how it ended, and a close. No rename, sleep or drag. */
+function OutputRow({ session, active }: { session: TerminalSession; active: boolean }) {
+  const { IconButton } = useFrameChrome();
+  const running = useTerminalStore((s) => s.states[session.id] === 'open');
+  const exitCode = useTerminalStore((s) => s.exitCodes[session.id]);
+  const name = session.name ?? session.title;
+  return (
+    <div
+      data-session-row
+      data-output-row={running ? 'running' : exitCode === 0 ? 'done' : 'failed'}
+      className={`group flex w-full items-center gap-1.5 py-1.5 pl-6 pr-2 text-xs ${active ? 'bg-accent/60' : 'hover:bg-accent/30'}`}
+    >
+      {running ? (
+        <Spinner className="h-3 w-3 shrink-0" />
+      ) : exitCode === 0 ? (
+        <LuCheck aria-label="Finished" className="h-3 w-3 shrink-0 text-emerald-500" />
+      ) : (
+        <LuX aria-label="Failed" className="h-3 w-3 shrink-0 text-destructive" />
+      )}
+      <button
+        type="button"
+        aria-current={active ? 'true' : undefined}
+        onClick={() => useTerminalStore.getState().setActive(session.id)}
+        className="min-w-0 flex-1 truncate text-left"
+        data-session-name
+      >
+        {name}
+      </button>
+      <IconButton
+        icon={LuX}
+        size="sm"
+        className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+        label={running ? `Close ${name} (the action keeps running)` : `Close ${name}`}
+        onClick={() => useTerminalStore.getState().closeSession(session.id)}
+      />
     </div>
   );
 }

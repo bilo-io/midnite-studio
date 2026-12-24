@@ -1,10 +1,11 @@
-import { terminalMain } from '@midnite/studio-feature-terminal/main';
+import { outputSessionsMain, terminalMain } from '@midnite/studio-feature-terminal/main';
 import type { FeatureMainContext } from '@midnite/studio-runtime';
 
 import { defaultLogger } from '../log';
 import { agentProbe } from '../agent-probe-runtime';
 // Binds the terminal service's pty, locator and log ports (a side effect of the shim) before any handler runs.
 import '../terminal-service';
+import { studioOutputs } from '../output-sessions';
 import { getBrokerStatus } from '../pty-service';
 import { restoreStudioProfileMcpSockets, studioProfileMcpSockets } from '../agent-profiles/studio-profile-sockets';
 import { handle, handleBare, handleSend, handleSendFromSender } from './handle';
@@ -28,6 +29,7 @@ export function registerTerminalHandlers(): void {
     },
     trashItem: () => Promise.reject(new Error('terminal never trashes')),
   };
+  outputSessionsMain.register(ctx, { outputs: studioOutputs, warn: (issue) => defaultLogger.warn(issue) });
   terminalMain.register(ctx, {
     brokerStatus: getBrokerStatus,
     agentProbe: () => agentProbe(),

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
+import { useShallow } from 'zustand/react/shallow';
+
 import { AgentAuditView } from '@midnite/studio-feature-mcp-tools/renderer';
 import { ChatPane, useChatEvents, useChatsStore } from '@midnite/studio-feature-chats/renderer';
 import { pushCouncilEntry } from '@midnite/studio-feature-councils/renderer';
@@ -25,7 +27,7 @@ import { LiveSessionDetail } from '../features/sessions/live-session-pane';
 import { TranscriptView } from '../features/sessions/transcript-view';
 import { closeSessionWithConfirm } from '../features/terminal/close-session';
 import { startAgent } from '../features/terminal/start-agent';
-import { resolveSessionAgentId, useTerminalStore } from '../features/terminal/terminal-store';
+import { isOutputSession, resolveSessionAgentId, useTerminalStore } from '../features/terminal/terminal-store';
 import { useAgents } from '../features/terminal/use-agents';
 import { useCascadeReveal, useRevealCount } from '../lib/use-cascade-reveal';
 import { bridge } from '../services/bridge';
@@ -56,7 +58,8 @@ function useLiveSessions(): readonly TerminalSession[] {
   useEffect(() => {
     void useTerminalStore.getState().hydrate();
   }, []);
-  return useTerminalStore((s) => s.sessions);
+  // A Guardian run's output tab is not a session: nothing to resume, type at or archive.
+  return useTerminalStore(useShallow((s) => s.sessions.filter((session) => !isOutputSession(session))));
 }
 
 function useLiveStatus(record: ManagedSession) {

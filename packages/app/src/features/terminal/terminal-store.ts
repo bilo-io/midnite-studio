@@ -4,6 +4,7 @@ export {
   onMainSurface,
   inMainPanel,
   isLoopSession,
+  isOutputSession,
   isAgentRow,
   cleanAutoName,
   sessionLabel,

@@ -267,6 +267,10 @@ type TerminalState = {
    * terminal panel is already showing.
    */
   adoptSession: (session: TerminalSession, ptyId: string) => void;
+  /** Adopt a read-only output tab main opened (`output-sessions.ts`). It has no pty and is never saved. */
+  adoptOutput: (session: TerminalSession, ended: { ok: boolean } | null) => void;
+  /** The run behind an output tab ended; its text stays. */
+  endOutput: (sessionId: string, ok: boolean) => void;
   queueInput: (sessionId: string, input: string) => void;
   /** Consumed on pty creation — one paste per queue, never on a revive. */
   clearPendingInput: (sessionId: string) => void;
@@ -514,13 +518,14 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
         // activeId pointing into the FAB reads as an empty panel. A Kanban
         // one is fine — the panel renders those (`inMainPanel`).
         activeId:
-          live.length > 0
+          live.length > 0 && state.activeId !== null
             ? state.activeId
             : // This window's own app first (Theme E): a session another app owns
               // may be filtered out of this panel, and an active id it hides
               // reads as an empty panel.
               (restored.find((s) => inMainPanel(s) && sessionAppId(s) === get().appId)?.id ??
               restored.find((s) => inMainPanel(s))?.id ??
+              live.find((s) => inMainPanel(s))?.id ??
               null),
         states: {
           ...Object.fromEntries(restored.map((s) => [s.id, 'exited' as const])),
@@ -623,11 +628,36 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
     });
   },
 
+  adoptOutput: (session, ended) => {
+    if (!isOutputSession(session)) return;
+    set((state) =>
+      state.sessions.some((s) => s.id === session.id)
+        ? state
+        : {
+            sessions: [...state.sessions, session],
+            states: { ...state.states, [session.id]: ended ? 'exited' : 'open' },
+            ...(ended ? { exitCodes: { ...state.exitCodes, [session.id]: ended.ok ? 0 : 1 } } : {}),
+          },
+    );
+  },
+
+  endOutput: (sessionId, ok) => {
+    if (!get().sessions.some((s) => s.id === sessionId && isOutputSession(s))) return;
+    get().setExitCode(sessionId, ok ? 0 : 1);
+    get().setState(sessionId, 'exited');
+  },
+
   closeSession: (sessionId, intent = 'closed') => {
     const { ptyIds, sessions, activeId } = get();
+    const closing = sessions.find((s) => s.id === sessionId);
     const ptyId = ptyIds[sessionId];
-    if (ptyId) killPty(sessions.find((s) => s.id === sessionId), sessionId, ptyId);
-    bridge()?.terminal.forget({ sessionId, reason: intent });
+    if (closing && isOutputSession(closing)) {
+      // Drops the tab's text. The run it was showing is main's and carries on.
+      bridge()?.terminal.output?.close({ sessionId });
+    } else {
+      if (ptyId) killPty(closing, sessionId, ptyId);
+      bridge()?.terminal.forget({ sessionId, reason: intent });
+    }
 
     const remaining = sessions.filter((s) => s.id !== sessionId);
     set({
@@ -646,6 +676,8 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
     const { ptyIds, sessions } = get();
     const ptyId = ptyIds[sessionId];
     const session = sessions.find((s) => s.id === sessionId);
+    // An output tab has no process to put to sleep.
+    if (session && isOutputSession(session)) return;
     if (ptyId) killPty(session, sessionId, ptyId);
     if (!session) return;
     const nextSession: TerminalSession = { ...session, asleep: true };
@@ -757,7 +789,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
     set((state) => ({
       sessions: state.sessions.map((s) => (s.id === sessionId ? next : s)),
     }));
-    bridge()?.terminal.save({ session: next });
+    if (!isOutputSession(next)) bridge()?.terminal.save({ session: next });
   },
 
   setAutoName: (sessionId, name) =>
@@ -924,7 +956,12 @@ export function onMainSurface(session: Pick<TerminalSession, 'surface'>): boolea
  * under the session list's "Loops" group.
  */
 export function inMainPanel(session: Pick<TerminalSession, 'surface'>): boolean {
-  return onMainSurface(session) || session.surface === 'kanban' || session.surface === 'fab';
+  return onMainSurface(session) || session.surface === 'kanban' || session.surface === 'fab' || isOutputSession(session);
+}
+
+/** Whether a session is a read-only output tab: text main streams in, no pty, nothing to type at. */
+export function isOutputSession(session: Pick<TerminalSession, 'surface'>): boolean {
+  return session.surface === 'output';
 }
 
 /** Whether a session was dispatched by a loop — grouped under "Loops" in the session list. */
