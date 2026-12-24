@@ -14,6 +14,10 @@ import { AGENTS_EMPTY_ANSWERS, installSuiteBridge, SUITE_APP_URLS, VANGUARD_EMPT
  * dispatcher, which jsdom's synthetic events do not exercise end to end), real `dblclick` hit-testing on the
  * title bar's drag region against its interactive children, and real layout for the fixed rail and title bar.
  * Everything else about the shell (nav config, chords, panels) is a vitest in `packages/frame`.
+ *
+ * The Agents host's navigation test also walks the Agents page's Info section links: absolutely positioned
+ * text in that page once stretched the document, so a link scrolled the whole shell and took the tabs out
+ * of view. Only real layout and scrolling can catch that.
  */
 const APPS = [
   { id: 'vanguard', name: 'Midnyte Guardian', url: SUITE_APP_URLS.vanguard, answers: VANGUARD_EMPTY_ANSWERS },
@@ -29,6 +33,39 @@ async function open(page: Page, app: (typeof APPS)[number], frameless = true): P
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.goto(app.url);
   await expect(page.locator(`.app-shell[data-app="${app.id}"]`)).toBeVisible();
+}
+
+/** Every Info section link moves the tab panel only: the shell and page header stay put, the tabs stay usable. */
+async function checkAgentsInfoLinks(page: Page): Promise<void> {
+  await page.getByRole('complementary', { name: 'Views' }).locator('a[data-view="agents"]').click();
+  await page.getByTestId('agents-tab-info').click();
+  await expect(page.getByTestId('agents-info')).toBeVisible();
+  const shellState = () =>
+    page.getByRole('tabpanel').evaluate((panel) => {
+      const moved: string[] = [];
+      for (let el = panel.parentElement; el; el = el.parentElement) {
+        if (el.scrollTop !== 0 || el.scrollLeft !== 0) moved.push(`${el.tagName}.${el.className} ${el.scrollTop}`);
+      }
+      const doc = document.documentElement;
+      return {
+        moved,
+        // Nothing may stretch the document: that is what made the shell scrollable at all.
+        overflow: doc.scrollHeight - doc.clientHeight,
+        headerTop: document.querySelector('[data-testid="agents-header"]')!.getBoundingClientRect().top,
+      };
+    });
+  const before = await shellState();
+  expect(before).toMatchObject({ moved: [], overflow: 0 });
+  const nav = page.getByRole('navigation', { name: 'On this page' });
+  for (const name of ['Links', 'Glossary', 'How a custom agent runs', 'The five stages', 'Links']) {
+    const link = nav.getByRole('button', { name });
+    await link.click();
+    await expect(link).toHaveAttribute('aria-current', 'true');
+    expect(await shellState()).toEqual(before);
+    await expect(page.getByTestId('agents-tab-list')).toBeInViewport();
+  }
+  await page.getByTestId('agents-tab-list').click();
+  await expect(page.getByTestId('agents-tab-list')).toHaveAttribute('aria-selected', 'true');
 }
 
 for (const app of APPS) {
@@ -59,6 +96,8 @@ for (const app of APPS) {
       await other.click();
       await expect(current).toHaveCount(1);
       await expect(current).toHaveAttribute('data-view', otherView!);
+
+      if (app.id === 'agents') await checkAgentsInfoLinks(page);
     });
 
     test('opens Settings from the rail and from Mod+, and leaves it again', async ({ page }) => {
