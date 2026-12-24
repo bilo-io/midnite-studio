@@ -81,7 +81,7 @@ export const PostureWidget = memo(function PostureWidget({ posture }: { posture:
   const urgent = posture.level === 'red' || posture.level === 'amber';
   return (
     <div className={`-m-3 flex min-h-[calc(100%+1.5rem)] flex-col gap-3 bg-gradient-to-br ${wash} to-transparent p-4`}>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-6">
         <span className="relative flex h-16 w-16 shrink-0 items-center justify-center">
           {urgent ? <span aria-hidden className={`absolute inset-1 animate-halo-breathe rounded-full ${ring} ${HOLD_WHEN_BLURRED}`} /> : null}
           <span className={`relative flex h-14 w-14 items-center justify-center rounded-full shadow-lg ${badge}`}>
