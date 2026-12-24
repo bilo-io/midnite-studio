@@ -22,6 +22,7 @@ Run `node scripts/skills/verify-phase.mjs --json`. It reads the category indexes
 - Match the **house style** of existing phase issues: a `# Phase N — Title` heading; blockquote framing (`> **Builds on:** ...`, `> **Scope guardrails:** ...`); a **`## Headlines`** section (lead paragraph with `Planned <date>` + one `**Theme X — <name>.** ◻ <one-liner>` paragraph per theme); a **Deliverables** checklist (`- [ ]` items grouped into lettered Themes); a **Verification** checklist; crib-file references.
 - **Refinement for simpler models:** Every deliverable must be concrete and actionable. Specify target file paths, schema shapes, export names, and edge cases so models without deep repo context can execute without hallucinating.
 - Respect `AGENTS.md` (package boundaries, conventions) and the design source of truth it names, if any.
+- **Always wire native `blocked_by` dependencies** between theme issues/tasks using whichever task-tracking tool is active (GitHub, Linear, Jira, GitLab, etc.) — never leave execution order as prose alone, so Tasks Graph View and dependency boards render the real DAG automatically.
 - Checkboxes start unchecked (`- [ ]`) in a fresh plan.
 
 ---
@@ -59,7 +60,7 @@ Print an overview table first thing — before any question — from that list:
 
 ## ✍️ Stage 4 — Confirm before writing
 
-1. Play back a summary: phase title, category (`features`, `security`, or `issues`), themes with S/M/L tags, out-of-scope boundaries, and resolved decisions.
+1. Play back a summary: phase title, category (`features`, `security`, or `issues`), themes with S/M/L tags, the **dependency graph / waves (`blocked_by` edges)**, out-of-scope boundaries, and resolved decisions.
 2. Confirm phase number and title.
 3. Get user go-ahead.
 
@@ -75,7 +76,10 @@ Print an overview table first thing — before any question — from that list:
 3. File them in one call — it creates the phase, each theme, and links every theme as a sub-issue
    (dry-run first to check the titles; it also puts the phase and every theme on the project board as Todo, the board configured in `.midnite/skills.json` unless `--project N`, `--no-board` skips): `node scripts/skills/tracker.mjs file --phase-body <scratchpad>/phase.md --theme <scratchpad>/theme-a.md --theme … --category <category> [--dry-run]`.
 4. The board needs no separate step: `file` already added the cards. A card that failed is reported as a warning; add it with `node scripts/skills/tracker.mjs board <issue> --status Todo`.
+5. **Link `blocked_by` dependencies (required, tracker-agnostic):** Wire every theme dependency edge from Stage 4 using the active task-tracking tool's native dependency relationship so graph views (like Midnyte Studio Tasks → Graph View) show the real wave DAG without manual follow-up:
+   - **GitHub:** `gh api repos/<owner>/<repo>/issues/<blocked_number>/dependencies/blocked_by -X POST -F issue_id=<blocker_database_id>` (repeat for each blocker edge).
+   - **Other trackers (Linear, Jira, GitLab, etc.):** use the tracker's native `blocked_by` / `blocks` / issue-dependency link API or CLI equivalent. Never leave dependencies only as text in the issue body.
 
 ## ✅ Stage 6 — Report
 
-Nothing is committed: the plan lives on GitHub. Tell the user the phase issue link, the sub-issue links, the summary, and that `/midnite-design` can extend visual/UI specs or `/midnite-build` can pick it up.
+Nothing is committed: the plan lives on GitHub. Tell the user the phase issue link, the sub-issue links, the wired **dependency graph / waves (`blocked_by`)**, the summary, and that `/midnite-design` can extend visual/UI specs or `/midnite-build` can pick it up.
