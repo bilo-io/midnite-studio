@@ -163,6 +163,14 @@ function step(rows: Row[], from: number, direction: 1 | -1, hasWorktree: boolean
   return from;
 }
 
+function useNoLocalModels(): undefined {
+  return undefined;
+}
+
+function useNoLocalLaunch(): undefined {
+  return undefined;
+}
+
 function PickerPanel({
   agents,
   status,
@@ -187,7 +195,9 @@ function PickerPanel({
   const [query, setQuery] = useState('');
   const [highlighted, setHighlighted] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { resolveAgentIcon } = useTerminalHost();
+  const { resolveAgentIcon, useLocalModels, useLocalLaunch } = useTerminalHost();
+  const localModels = (useLocalModels ?? useNoLocalModels)();
+  const localLaunch = (useLocalLaunch ?? useNoLocalLaunch)();
 
   // Forward focus stays this panel's own business, the same as the palette's:
   // the search box is where a freshly opened picker expects the next keystroke.
@@ -204,8 +214,10 @@ function PickerPanel({
         hasWorktree,
         resolveIcon: resolveAgentIcon,
         ...(onNewProfile && profiles ? { profiles } : {}),
+        ...(localModels !== undefined ? { localModels } : {}),
+        ...(localLaunch !== undefined ? { localLaunch } : {}),
       }),
-    [agents, status, probe, hasWorktree, resolveAgentIcon, profiles, onNewProfile],
+    [agents, status, probe, hasWorktree, resolveAgentIcon, profiles, onNewProfile, localModels, localLaunch],
   );
 
   /**
@@ -218,7 +230,14 @@ function PickerPanel({
       sections
         .map(
           (section) =>
-            ({ ...section, rows: (section.rows as MenuRow[]).filter((r) => rowMatchesQuery(query, r)) }) as AgentSection,
+            ({
+              ...section,
+              rows: (section.rows as MenuRow[]).filter((r) => {
+                if (!query) return true;
+                if (section.id === 'local' && fuzzyMatch(query, section.label)) return true;
+                return rowMatchesQuery(query, r);
+              }),
+            }) as AgentSection,
         )
         .filter((section) => section.rows.length > 0),
     [sections, query],

@@ -1,6 +1,8 @@
 import {
   councilMemberCap,
+  COUNCIL_FREE_MEMBERS,
   COUNCIL_MIN_MEMBERS,
+  COUNCIL_PRO_MEMBERS,
   modelsForAgent,
   resolveSynthInstructions,
   COUNCIL_SYNTHESIS_PRESETS,
@@ -12,16 +14,25 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { LuChevronRight, LuGripVertical, LuTrash2 } from 'react-icons/lu';
 
-import { SortableList, useFeatureFlag, useFlushableSave, useSortableRow } from '@midnite/studio-frame';
+import { SortableList, useFlushableSave, useSortableRow, useUpgradeGate } from '@midnite/studio-frame';
 
 import { CouncilMemberCount } from './council-member-count';
 import { applyPresetMembers, membersFromGenerated, resizeMembers, revealOrder } from './council-members-model';
 import { DEFAULT_MODEL_ID, seatModelOptions, useCouncilProviders } from './council-providers';
 import { CouncilSynthesizerCard } from './council-synthesizer-card';
-import { CouncilUpgradeDialog } from './council-upgrade-dialog';
 import { useCouncilsHost } from './host';
 import { IconButton } from './ui';
 import { useGenerateCouncil, useRemoveCouncil, useUpdateCouncilMembers } from './use-council';
+import { useCouncilsPro } from './use-councils-pro';
+
+/**
+ * What the member-count slider sells when pushed past the free cap (Phase 134 Theme D's copy), shown in the
+ * frame's full-screen upgrade gate (Phase 157 Theme C) — which opens only while `feature:councils.pro` is locked.
+ */
+const COUNCILS_PRO_SURFACE = {
+  name: 'Councils Pro',
+  description: `Free councils hold up to ${COUNCIL_FREE_MEMBERS} members. Councils Pro seats up to ${COUNCIL_PRO_MEMBERS}, so a debate can bring a judge's panel or a review every critic it needs.`,
+};
 
 /** A picker model id as stored: absent for the CLI's default. */
 const storedModel = (id: string): string | undefined => (id === DEFAULT_MODEL_ID ? undefined : id);
@@ -90,7 +101,7 @@ export function CouncilConfigPanel({
   const remove = useRemoveCouncil();
   const generate = useGenerateCouncil();
   const { installed } = useCouncilProviders();
-  const cap = councilMemberCap(useFeatureFlag('councils.pro'));
+  const cap = councilMemberCap(useCouncilsPro());
 
   const [draft, setDraft] = useState<Draft>(() => draftOf(council));
   // The latest draft and council, for a commit that lands after an await (Generate) — never a stale closure's.
@@ -98,7 +109,7 @@ export function CouncilConfigPanel({
   latest.current = { draft, councilId: council.id };
   const [reveal, setReveal] = useState<Map<string, number>>(() => new Map());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const { openGate } = useUpgradeGate();
   const [generateError, setGenerateError] = useState<string | null>(null);
 
   // Reset local editing state only when the *council itself* changes — not on
@@ -274,7 +285,7 @@ export function CouncilConfigPanel({
             count={draft.members.length}
             cap={cap}
             onChange={(count) => setMembers(resizeMembers(draft.members, count, draft.synthesisType), { cascade: true })}
-            onLocked={() => setUpgradeOpen(true)}
+            onLocked={() => openGate('feature:councils.pro', COUNCILS_PRO_SURFACE)}
           />
         </div>
 
@@ -310,7 +321,6 @@ export function CouncilConfigPanel({
         </div>
       </div>
 
-      {upgradeOpen ? <CouncilUpgradeDialog onClose={() => setUpgradeOpen(false)} /> : null}
     </div>
   );
 }

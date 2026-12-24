@@ -8,7 +8,11 @@ import {
   type VaultExportPayload,
 } from './vault-export';
 
-describe('vault export/import (midnite-vault-export-v1)', () => {
+// These tests run the real export KDF (scrypt, N=131072, 128 MiB) on purpose — the parameters are
+// the format's contract and are asserted below — so each test pays one or two full derivations.
+// On a loaded macOS CI runner that crossed vitest's 5 s default (5018 ms, 2026-12-08), so the
+// file gets a 30 s budget rather than weaker parameters.
+describe('vault export/import (midnite-vault-export-v1)', { timeout: 30_000 }, () => {
   it('evaluates passphrase strength properly', () => {
     expect(evaluatePassphraseStrength('').valid).toBe(false);
     expect(evaluatePassphraseStrength('short').valid).toBe(false);

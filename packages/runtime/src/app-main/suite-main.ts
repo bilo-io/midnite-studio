@@ -1,4 +1,6 @@
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 
 import {
   CHANNELS,
@@ -6,8 +8,10 @@ import {
   resolveSuitePrefs,
   SuitePrefsSetRequestSchema,
   SuiteReleaseNotesRequest,
+  WindowReloadRequest,
   WindowSetBackgroundRequest,
   type ChangelogAppId,
+  type RepoDescriptor,
   type SuiteLinkLanding,
   type SuitePrefsSnapshot,
 } from '@midnite/studio-shared';
@@ -20,7 +24,13 @@ import { landingFromArgv } from './suite-link';
 import { attachWindowChrome, toggleMaximize, type ChromeableWindow } from './suite-window';
 
 /** The window an app's main hands over: chrome events plus the one setter the theme retint needs. */
-export type SuiteMainWindow = ChromeableWindow & { setBackgroundColor(color: string): void };
+export type SuiteMainWindow = Omit<ChromeableWindow, 'webContents'> & {
+  setBackgroundColor(color: string): void;
+  webContents: ChromeableWindow['webContents'] & {
+    reload?: () => void;
+    reloadIgnoringCache?: () => void;
+  };
+};
 
 export type SuiteMainElectron = {
   ipcMain: {
@@ -118,9 +128,18 @@ export function registerSuiteMain(options: SuiteMainOptions): SuiteMain {
     return fetchAppReleaseNotes({ app: options.app, version: options.appVersion, latest: parsed.data.latest, fetch: guarded });
   });
 
+  ipcMain.handle(CHANNELS.suiteReposList, () => readRuntimeRepos(options.runtimeDirectory));
+
   ipcMain.on(CHANNELS.windowMaximizeToggle, () => {
     const win = getWindow();
     if (win !== null) toggleMaximize(win);
+  });
+  ipcMain.on(CHANNELS.windowReload, (_event, raw) => {
+    const parsed = WindowReloadRequest.safeParse(raw);
+    const win = getWindow();
+    if (!parsed.success || win === null || win.isDestroyed()) return;
+    if (parsed.data === true) win.webContents.reloadIgnoringCache?.();
+    else win.webContents.reload?.();
   });
   ipcMain.on(CHANNELS.windowSetBackground, (_event, raw) => {
     const color = WindowSetBackgroundRequest.safeParse(raw);
@@ -147,4 +166,32 @@ export function registerSuiteMain(options: SuiteMainOptions): SuiteMain {
 export function suiteRuntimeDirectory(appData: string, userDataOverride?: string): string {
   if (userDataOverride !== undefined && userDataOverride !== '') return join(userDataOverride, 'runtime');
   return runtimeDataDirectory(appData);
+}
+
+async function readHeadRef(repoPath: string): Promise<string | null> {
+  try {
+    const head = (await readFile(join(repoPath, '.git', 'HEAD'), 'utf8')).trim();
+    return head.startsWith('ref: refs/heads/') ? head.slice('ref: refs/heads/'.length) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readRuntimeRepos(runtimeDirectory: string): Promise<RepoDescriptor[]> {
+  try {
+    const raw = JSON.parse(await readFile(join(runtimeDirectory, 'repos.json'), 'utf8')) as { paths?: unknown };
+    if (!Array.isArray(raw.paths)) return [];
+    const paths = raw.paths.filter((p): p is string => typeof p === 'string' && p.length > 0);
+    return Promise.all(
+      paths.map(async (path) => ({
+        id: createHash('sha256').update(path).digest('hex').slice(0, 16),
+        path,
+        name: basename(path) || path,
+        headRef: await readHeadRef(path),
+        worktrees: [],
+      })),
+    );
+  } catch {
+    return [];
+  }
 }

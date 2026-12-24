@@ -77,7 +77,8 @@ acting on are fixed and pushed:
    and `midnite-pr-feedback`, fixes, pushes).
 2. Fill `## Self-review` in the body with what it found and fixed, or "nothing to fix"
    (`midnite-pr-description`, then `node scripts/skills/pr-body.mjs <n> --set-section "Self-review" --file <f>`).
-3. Watch CI: `node scripts/skills/ci-watch.mjs <n> --rerun-flakes-once` (exit 0 green, 1 real failure with the failing log tail, 4 billing lock). A known flake (browser-pane, fab-loops, the media-model
+3. Watch CI: `node scripts/skills/ci-watch.mjs <n> --rerun-flakes-once` (exit 0 green, 1 real failure with the failing log tail, 4 billing lock).
+   It stops at the first real failure and cancels the rest of the run: fix and push, don't wait. A known flake (browser-pane, fab-loops, the media-model
    `sdf-panel` slider, e2e "idle edge lift") gets one `gh run rerun <run-id> --failed`. Never
    dispatch extra `ci.yml` runs: the macOS pool is capped at 5 concurrent jobs and one PR run
    already uses all five. A budget stop ("not started because an Actions budget is preventing

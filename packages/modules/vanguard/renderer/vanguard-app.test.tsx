@@ -53,7 +53,7 @@ describe('Vanguard composition', () => {
 describe('Vanguard home view', () => {
   it('renders the vanguard view framed as Vanguard, and tells main the view was opened', async () => {
     render(<VanguardApp />);
-    expect(screen.getAllByText('Midnyte Guardian').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('suite-titlebar-nav')).toBeDefined();
     expect(screen.getByRole('img', { name: 'Midnyte Guardian' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Guardian' })).toBeDefined());

@@ -6,6 +6,7 @@ import { findForbiddenArtifacts } from './lib/forbidden-artifacts.mjs';
 import { extractYamlScalar } from './lib/yaml-scalar.mjs';
 import { SQLITE_PROBE_SOURCE, sqliteProbeModulePath } from './lib/sqlite-probe.mjs';
 import { fuseMismatches } from './lib/fuses.mjs';
+import { KIT_DIR, REQUIRED_KIT_FILES } from './lib/kit-files.mjs';
 
 const desktopDir = process.cwd();
 const releaseDir = join(desktopDir, 'release');
@@ -96,22 +97,15 @@ for (const key of [
 // catch — `electron-builder.yml`'s `extraResources` entry for `templates/`
 // silently producing nothing (a typo'd `from`, a glob that matches zero
 // files) resolves fine against the repo's own working tree in dev and only
-// fails once packaged. A specific file, not just the directory, so a
-// truncated copy still fails this check.
+// fails once packaged. Specific files, not just the directory, so a
+// truncated copy still fails this check — `lib/kit-files.mjs` says which.
 console.log('Verifying the onboarding kit template shipped into Resources...');
-const templateIndexPath = join(
-  appPath,
-  'Contents',
-  'Resources',
-  'templates',
-  'midnite',
-  '.midnite',
-  'tasks',
-  '_INDEX.md',
-);
-if (!existsSync(templateIndexPath)) {
-  console.error(`Missing onboarding kit template at ${templateIndexPath}`);
-  process.exit(1);
+for (const rel of REQUIRED_KIT_FILES) {
+  const kitFilePath = join(appPath, 'Contents', 'Resources', 'templates', KIT_DIR, ...rel.split('/'));
+  if (!existsSync(kitFilePath)) {
+    console.error(`Missing onboarding kit template at ${kitFilePath}`);
+    process.exit(1);
+  }
 }
 
 // Phase 53 Theme A: the CLI wrapper is resolved at runtime from

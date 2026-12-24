@@ -261,6 +261,46 @@
   }
 }
 
+@keyframes note-row-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.note-row-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    hsl(var(--primary) / 0.14) 50%,
+    transparent 100%
+  );
+  animation: note-row-shimmer 2.8s ease-in-out infinite paused;
+}
+
+html:not([data-window-focused='false']) .note-row-shimmer::after {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) .note-row-shimmer::after {
+    animation: none;
+    display: none;
+  }
+}
+
+html[data-motion='reduced'] .note-row-shimmer::after {
+  animation: none;
+  display: none;
+}
+
 .pill-shimmer {
   animation: pill-shimmer 2.4s ease-in-out infinite paused;
   animation-delay: calc((var(--pill-i, 0) - 2) * 0.4s);
@@ -3958,7 +3998,26 @@ html[data-motion='reduced'] .task-glow.agent-run-glow.is-running::after {
     linear-gradient(hsl(var(--background)), hsl(var(--background))),
     conic-gradient(from var(--activity-angle), var(--activity-shell-ramp, var(--activity-shell)));
   animation: activity-glow-spin var(--activity-shell-speed, 4s) linear infinite paused;
-  box-shadow: 0 0 4px rgba(156, 163, 175, 0.35);
+  box-shadow: 0 0 4px rgba(107, 114, 128, 0.2);
+}
+
+/* Terminal-list round icon for plain shells: match `.terminal-agent-glow`'s
+ * `2px` border thickness with a darker, more translucent metallic rotation so
+ * it reads as brushed gunmetal alongside the coloured agent arcs. */
+.terminal-shell-glow[data-activity-status='shell'] {
+  border: 2px solid transparent !important;
+  background-image:
+    linear-gradient(hsl(var(--background)), hsl(var(--background))),
+    conic-gradient(
+      from var(--activity-angle),
+      rgba(212, 212, 216, 0.55) 0deg,
+      rgba(63, 63, 70, 0.35) 75deg,
+      rgba(24, 24, 27, 0.15) 145deg,
+      rgba(113, 113, 122, 0.48) 215deg,
+      rgba(39, 39, 42, 0.22) 290deg,
+      rgba(212, 212, 216, 0.55) 360deg
+    );
+  box-shadow: 0 0 3px rgba(113, 113, 122, 0.18);
 }
 
 /* `thinking` — the same ramp `agent` wears, held at a fixed angle (no spin)
@@ -5880,21 +5939,57 @@ html[data-motion='reduced'] .session-row-pulse {
    "to the left of the label" when expanded and still visible on the
    collapsed row itself rather than hidden until the header's own hover
    tooltip appears. */
+[aria-controls='nav-section-core'] {
+  --nav-cat-icon: var(--nav-core-icon);
+  --nav-cat-color: currentColor;
+}
 [aria-controls='nav-section-workspace'] {
   --nav-cat-icon: var(--nav-workspace-icon);
   --nav-cat-color: currentColor;
 }
-[aria-controls='nav-section-git'] {
-  --nav-cat-icon: var(--nav-git-icon);
-  --nav-cat-color: var(--nav-git-icon-color, currentColor);
+[aria-controls='nav-section-mind'] {
+  --nav-cat-icon: var(--nav-mind-icon);
+  --nav-cat-color: currentColor;
 }
 [aria-controls='nav-section-agents'] {
   --nav-cat-icon: var(--nav-agents-icon);
   --nav-cat-color: currentColor;
 }
+[aria-controls='nav-section-coder'] {
+  --nav-cat-icon: var(--nav-coder-icon);
+  --nav-cat-color: currentColor;
+}
+[aria-controls='nav-section-media'] {
+  --nav-cat-icon: var(--nav-media-icon);
+  --nav-cat-color: currentColor;
+}
+[aria-controls='nav-section-money'] {
+  --nav-cat-icon: var(--nav-money-icon);
+  --nav-cat-color: currentColor;
+}
+[aria-controls='nav-section-startup'] {
+  --nav-cat-icon: var(--nav-startup-icon);
+  --nav-cat-color: currentColor;
+}
 [aria-controls='nav-section-gamedev'] {
   --nav-cat-icon: var(--nav-gamedev-icon);
   --nav-cat-color: currentColor;
+}
+[aria-controls='nav-section-science'] {
+  --nav-cat-icon: var(--nav-science-icon);
+  --nav-cat-color: currentColor;
+}
+[aria-controls='nav-section-health'] {
+  --nav-cat-icon: var(--nav-health-icon);
+  --nav-cat-color: currentColor;
+}
+[aria-controls='nav-section-browser'] {
+  --nav-cat-icon: var(--nav-browser-icon);
+  --nav-cat-color: currentColor;
+}
+[aria-controls='nav-section-git'] {
+  --nav-cat-icon: var(--nav-git-icon);
+  --nav-cat-color: var(--nav-git-icon-color, currentColor);
 }
 [aria-controls^='nav-section-']::before {
   content: '';
@@ -5913,6 +6008,26 @@ html[data-motion='reduced'] .session-row-pulse {
   mask-position: center;
   background-color: var(--nav-cat-color, currentColor);
   vertical-align: -2px;
+}
+
+/* Indent items inside expanded category accordions so the category headers read clearly above them. */
+nav[aria-label='Views'].items-stretch [id^='nav-section-'] a {
+  padding-left: 1rem;
+}
+
+/* Reordering the rail's category groups (`use-rail-group-reorder.ts`): the dragged group dims, and a 2px
+   accent bar marks where it will land — above the section under the pointer, or below it. */
+nav[aria-label='Views'] [aria-controls^='nav-section-'][draggable='true'] {
+  cursor: grab;
+}
+nav[aria-label='Views'] > div[data-rail-dragging] {
+  opacity: 0.45;
+}
+nav[aria-label='Views'] > div[data-rail-drop='before'] {
+  box-shadow: inset 0 2px 0 hsl(var(--primary));
+}
+nav[aria-label='Views'] > div[data-rail-drop='after'] {
+  box-shadow: inset 0 -2px 0 hsl(var(--primary));
 }
 
 /* Workflow canvas — every edge's stroke opacity. The numbers are NOT here:
@@ -6297,6 +6412,49 @@ html[data-motion='reduced'] .thinking-dots::after {
 .rainbow-btn:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Tasks — New board dialog "Plan with AI" footer button.
+ *
+ * A rainbow gradient border at rest using the shared `--rainbow-ramp` and the
+ * same two-layer background trick as `.rainbow-btn`. On hover (or keyboard
+ * focus) it stays dark inside with readable text while a multi-stop rainbow
+ * box-shadow blooms outward around the border.
+ * ------------------------------------------------------------------------- */
+.plan-ai-rainbow-btn {
+  border: 1.5px solid transparent;
+  color: hsl(var(--foreground));
+  background:
+    linear-gradient(hsl(var(--popover, var(--card))), hsl(var(--popover, var(--card)))) padding-box,
+    linear-gradient(90deg, var(--rainbow-ramp)) border-box;
+  transition: box-shadow 200ms ease;
+}
+
+.plan-ai-rainbow-btn:hover,
+.plan-ai-rainbow-btn:focus-visible {
+  box-shadow:
+    -6px 0 14px -4px rgb(244 63 94 / 0.5),
+    -2px -3px 14px -4px rgb(245 158 11 / 0.45),
+    2px 3px 14px -4px rgb(16 185 129 / 0.42),
+    4px -2px 16px -4px rgb(46 124 250 / 0.5),
+    6px 0 18px -4px rgb(139 92 246 / 0.5),
+    0 2px 20px -4px rgb(231 64 209 / 0.45);
+}
+
+.plan-ai-rainbow-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) .plan-ai-rainbow-btn {
+    transition: none;
+  }
+}
+
+html[data-motion='reduced'] .plan-ai-rainbow-btn {
+  transition: none;
 }
 
 /* ---------------------------------------------------------------------------

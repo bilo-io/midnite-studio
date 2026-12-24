@@ -8,6 +8,7 @@ import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useUiStore } from '../../store/ui-store';
 import { AssetsView } from '../../features/media/assets-view';
+import { useGameDevModeStore } from '../../features/media/gamedev-mode-store';
 
 /**
  * The Models explorer through the mock bridge. Native HTML5 drag events are enough to drive the tree's
@@ -45,6 +46,7 @@ const explorer = () => document.querySelector<HTMLElement>('[data-media-pane="ex
 
 beforeEach(() => {
   resetMigrationMemo();
+  useGameDevModeStore.setState({ dimension: '3d' });
   useUiStore.setState({ mediaTab: 'model', mediaPaneCollapsed: {}, collapsedAccordionSections: [], activeView: 'media' });
 });
 afterEach(cleanup);

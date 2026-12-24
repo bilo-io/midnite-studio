@@ -20,7 +20,7 @@ describe('createMindBridge', () => {
     expect(Object.keys(bridge)).toEqual(['notes', 'knowledge', 'report']);
     expect(Object.keys(bridge.report).sort()).toEqual(['bundle', 'copy', 'error', 'ghStatus', 'logPath', 'onOpen', 'openUrl', 'reveal', 'submitIssue']);
     expect(Object.keys(bridge.knowledge).sort()).toEqual(['checkGraph', 'getGraph', 'getNodeDetail', 'onLayoutProgress']);
-    expect(Object.keys(bridge.notes).sort()).toEqual(['capture', 'delete', 'list', 'reorder', 'reviewDue', 'reviewGrade', 'save']);
+    expect(Object.keys(bridge.notes).sort()).toEqual(['capture', 'delete', 'list', 'reorder', 'reviewDue', 'reviewGrade', 'save', 'saveAsset']);
   });
 
   it('lists over invoke and writes one-way', async () => {

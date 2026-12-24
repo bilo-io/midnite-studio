@@ -36,10 +36,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Sprites tab', () => {
-  it('is labelled Sprites', () => {
+  it('is labelled Subjects in 2D mode', () => {
     open();
-    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toContain('Sprites');
-    expect(screen.getByTestId('media-tab-label').textContent).toBe('Sprites');
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toContain('Subjects');
   }, 30_000);
 
   it('shows all five groups and hero under Characters', async () => {

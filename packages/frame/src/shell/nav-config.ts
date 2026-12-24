@@ -39,6 +39,8 @@ export type NavGroup = {
  * footer — and a single-view app lists its tabs here so the rail is never one item (decision 4).
  */
 export type NavConfig = {
+  /** Items rendered above the sections (e.g. Dashboard), outside any category. */
+  pinned?: readonly NavView[];
   views: readonly NavView[];
   /**
    * The same views grouped by module, in rail order (Phase 124 Theme E). When present, `views` is the
@@ -47,6 +49,9 @@ export type NavConfig = {
    */
   groups?: readonly NavGroup[];
 };
+
+/** The view id for the suite-wide Dashboard pinned at the top of the rail. */
+export const DASHBOARD_VIEW = 'dashboard';
 
 /** A nav config from module groups: `groups` as given, `views` their flat concatenation. */
 export function navFromGroups(groups: readonly NavGroup[]): NavConfig {

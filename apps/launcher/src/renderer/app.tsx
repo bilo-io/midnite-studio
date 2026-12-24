@@ -1,19 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LuLayoutGrid, LuMonitor, LuMoon, LuRefreshCw, LuSearch, LuShield, LuSun, LuTable, LuTrash2, LuX } from 'react-icons/lu';
 
+import { resolveAccess, type AccessEntitlements } from '@midnite/studio-shared/access';
+import { ANONYMOUS_ENTITLEMENTS } from '@midnite/studio-shared/account';
 import type { ChangelogAppId } from '@midnite/studio-shared/release';
+import { selectBanner } from '@midnite/studio-shared/remote-config';
 
 import type { LauncherResult, LauncherSelfStatus, ThemeSource } from '../common/bridge';
 import { APPS, SECTION_LABELS, appById, type AppId, type LauncherApp } from '../common/catalog';
 import { compareVersions } from '../common/version';
 import { getBridge } from './bridge';
 import { PrivacyDialog } from './components/privacy-dialog';
+import { AccountMenu } from './components/account-menu';
+import { AccountPrompt } from './components/account-prompt';
+import { AuthGate } from './components/auth-gate';
+import { LauncherUpgradeGate } from './components/upgrade-gate';
 import { AppDetail } from './components/app-detail';
 import type { MenuItem } from './components/app-menu';
 import { ChangelogList, changelogAppOf, useChangelog } from './components/changelog';
 import { AppTable } from './components/app-table';
 import { AppTile } from './components/app-tile';
 import { ChangelogView } from './components/changelog-view';
+import { LauncherMarketingBanner } from './components/marketing-banner';
 import { LauncherWordmark } from './components/wordmark';
 import {
   FILTER_LABELS,
@@ -26,8 +34,10 @@ import {
   type SortKey,
 } from './model';
 import { applyTheme, readTheme } from './theme';
+import { useAccount } from './use-account';
 import { useApps } from './use-apps';
 import { useSuiteChangelog } from './use-changelog';
+import { useRemoteConfig } from './use-remote-config';
 
 type Layout = 'grid' | 'table';
 const STUDIO_APP = appById('studio');
@@ -66,6 +76,9 @@ export function App() {
   const apps = useApps();
   const { studio } = apps;
   const bridge = getBridge();
+  const account = useAccount(bridge);
+  const remoteConfig = useRemoteConfig(bridge);
+  const [upgradeGate, setUpgradeGate] = useState<{ app: LauncherApp; minTier: 'pro' | 'team' } | null>(null);
   const [layout, setLayoutState] = useState<Layout>(readLayout);
   const [theme, setThemeState] = useState<ThemeSource>(readTheme);
   const setTheme = (next: ThemeSource) => {
@@ -97,6 +110,35 @@ export function App() {
   /** The version whose banner was dismissed — a newer one found by Check again shows again. */
   const [selfBannerDismissed, setSelfBannerDismissed] = useState<string | null>(null);
   const [selfUpdating, setSelfUpdating] = useState(false);
+  const [dismissedBanners, setDismissedBanners] = useState<string[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    void bridge.banners?.dismissed().then((ids) => {
+      if (live) setDismissedBanners(ids);
+    }, () => undefined);
+    const offBanners = bridge.banners?.onChanged((ids) => {
+      if (live) setDismissedBanners(ids);
+    });
+    return () => {
+      live = false;
+      offBanners?.();
+    };
+  }, [bridge]);
+
+  const marketingBanner = useMemo(() => {
+    if (remoteConfig === null) return null;
+    const entitlements =
+      account.state.status === 'signed-in'
+        ? { planId: account.state.plan ?? ('free' as const), anonymous: false }
+        : { planId: 'free' as const, anonymous: true };
+    return selectBanner(remoteConfig.banners, {
+      now: new Date(),
+      app: 'launcher',
+      entitlements,
+      dismissedIds: dismissedBanners,
+    });
+  }, [remoteConfig, account.state, dismissedBanners]);
 
   const checkSelf = useCallback(
     (manual = false) => {
@@ -139,9 +181,32 @@ export function App() {
   };
 
   const { viewOf } = apps;
+  const entitlements = useMemo<AccessEntitlements>(
+    () =>
+      account.state.status === 'signed-in' && account.state.plan !== null
+        ? { planId: account.state.plan, status: 'active' }
+        : ANONYMOUS_ENTITLEMENTS,
+    [account.state],
+  );
+  const accessOf = useCallback(
+    (app: LauncherApp) => resolveAccess(`app:${app.id}`, remoteConfig, entitlements),
+    [remoteConfig, entitlements],
+  );
+  const lockedTierOf = useCallback(
+    (app: LauncherApp): 'pro' | 'team' | undefined => {
+      const access = accessOf(app);
+      return access.state === 'locked' && access.minTier !== 'free' ? access.minTier : undefined;
+    },
+    [accessOf],
+  );
+  const closeUpgradeGate = useCallback(() => setUpgradeGate(null), []);
+  const isAppVisible = useCallback((app: LauncherApp) => accessOf(app).state !== 'hidden', [accessOf]);
   const stateOf = useCallback((app: LauncherApp) => viewOf(app).state, [viewOf]);
-  const counts = useMemo(() => filterCounts(stateOf), [stateOf]);
-  const sections = useMemo(() => visibleSections({ filter, query, sort, stateOf }), [filter, query, sort, stateOf]);
+  const counts = useMemo(() => filterCounts(stateOf, isAppVisible), [stateOf, isAppVisible]);
+  const sections = useMemo(
+    () => visibleSections({ filter, query, sort, stateOf, isVisible: isAppVisible }),
+    [filter, query, sort, stateOf, isAppVisible],
+  );
 
   const report = (result: { ok: boolean; message?: string }, success?: string) => {
     if (!result.ok) setToast({ message: result.message ?? 'Something went wrong.', tone: 'error' });
@@ -150,6 +215,11 @@ export function App() {
 
   const handlers = {
     onOpen: (app: LauncherApp, featureId?: string) => {
+      const tier = lockedTierOf(app);
+      if (tier) {
+        setUpgradeGate({ app, minTier: tier });
+        return;
+      }
       void bridge.apps.open(app.id, featureId).then((r) => report(r));
     },
     onInstall: (app: LauncherApp) => {
@@ -243,6 +313,10 @@ export function App() {
 
   const studioView = viewOf(STUDIO_APP);
   const showBanner = studioView.state === 'update' && !bannerDismissed && studio.status?.latest;
+
+  if (remoteConfig.flags['auth.required']?.enabled === true && account.state.status !== 'signed-in') {
+    return <AuthGate account={account} />;
+  }
 
   return (
     <div className="shell">
@@ -345,6 +419,7 @@ export function App() {
           >
             <LuTrash2 size={15} />
           </button>
+          <AccountMenu account={account} />
         </div>
       </header>
 
@@ -392,6 +467,18 @@ export function App() {
           />
         ) : (
           <>
+            {marketingBanner !== null ? (
+              <LauncherMarketingBanner
+                banner={marketingBanner}
+                onDismiss={(id) => {
+                  setDismissedBanners((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                  void bridge.banners?.dismiss(id).then(setDismissedBanners, () => undefined);
+                }}
+                onCtaClick={(href) => {
+                  void bridge.banners?.openHref(href).then((r) => report(r));
+                }}
+              />
+            ) : null}
             <div className="toolbar">
               <div className="filters" role="group" aria-label="Filter apps">
                 {FILTERS.map((f) => (
@@ -436,14 +523,30 @@ export function App() {
                 {layout === 'grid' ? (
                   <div className="grid">
                     {group.apps.map((app) => (
-                      <AppTile key={app.id} app={app} view={viewOf(app)} handlers={handlers} menuItems={menuItemsFor(app)} />
+                      <AppTile
+                        key={app.id}
+                        app={app}
+                        view={viewOf(app)}
+                        lockedTier={lockedTierOf(app)}
+                        handlers={handlers}
+                        menuItems={menuItemsFor(app)}
+                      />
                     ))}
                   </div>
                 ) : (
-                  <AppTable apps={group.apps} viewOf={viewOf} handlers={handlers} menuItemsFor={menuItemsFor} />
+                  <AppTable
+                    apps={group.apps}
+                    viewOf={viewOf}
+                    lockedTierOf={lockedTierOf}
+                    handlers={handlers}
+                    menuItemsFor={menuItemsFor}
+                  />
                 )}
               </section>
             ))}
+            {account.state.status === 'signed-out' && (
+              <AccountPrompt version={bridge.launcherVersion} onCreate={() => void account.signUp()} />
+            )}
           </>
         )}
       </main>
@@ -497,6 +600,7 @@ export function App() {
         <AppDetail
           app={detail}
           view={viewOf(detail)}
+          lockedTier={lockedTierOf(detail)}
           handlers={handlers}
           changelogSummary={changelogFeed.summaryForApp(detail.id)}
           onViewInChangelog={(appId) => {
@@ -592,6 +696,18 @@ export function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {upgradeGate && (
+        <LauncherUpgradeGate
+          app={upgradeGate.app}
+          minTier={upgradeGate.minTier}
+          accessState={accessOf(upgradeGate.app).state}
+          account={account.state.status === 'signed-in' ? account.state.account : null}
+          onSignUp={() => bridge.account.signUp()}
+          onManage={() => bridge.accountExtras.manage()}
+          onClose={closeUpgradeGate}
+        />
       )}
 
       {privacyOpen && <PrivacyDialog bridge={bridge} onClose={() => setPrivacyOpen(false)} />}

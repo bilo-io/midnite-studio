@@ -1,10 +1,10 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { ClipboardEvent, DragEvent, KeyboardEvent } from 'react';
 import {
   LuCode,
   LuEllipsisVertical,
-  LuEye,
   LuLightbulb,
+  LuPencilLine,
   LuTrash2,
   LuZap,
 } from 'react-icons/lu';
@@ -18,10 +18,41 @@ import {
   useResizable,
 } from '@midnite/studio-frame';
 
+import { NoteBlockEditor } from './block-editor';
 import { useNotesHost } from './host';
+import { appendMediaLines, mediaFiles, mediaLine, noteMediaPort } from './note-media';
 import { notesForRepo, useNotesStore, type Note } from './notes-store';
 import { NoteRow, NEXT_STATUS, STATUS_CLASSES } from './note-row';
 import { spliceVisibleOrder } from './notes-reorder';
+
+/**
+ * How the content pane shows the open note: `blocks` is the Notion-like
+ * WYSIWYG block editor (default), `code` is the raw Markdown editor.
+ */
+export type NoteDisplayMode = 'blocks' | 'code';
+
+/** Coerce any persisted/legacy display mode (such as removed `'view'` / `'preview'`) back to `'blocks'`. */
+export function normalizeNoteDisplayMode(mode: unknown): NoteDisplayMode {
+  return mode === 'code' ? 'code' : 'blocks';
+}
+
+const DISPLAY_MODES: readonly { mode: NoteDisplayMode; icon: typeof LuCode; label: string }[] = [
+  { mode: 'blocks', icon: LuPencilLine, label: 'Block editor' },
+  { mode: 'code', icon: LuCode, label: 'Markdown' },
+];
+
+/** A bordered cluster of toolbar buttons, so related toggles read as one control. */
+function ToolbarGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex items-center gap-0.5 rounded-md border border-border/70 bg-muted/30 p-0.5"
+    >
+      {children}
+    </div>
+  );
+}
 
 /** Composer line-height arithmetic, matching notes-modal.tsx. */
 const COMPOSER_LINE_HEIGHT = 20;
@@ -43,7 +74,7 @@ const COMPOSER_MAX_HEIGHT = 10 * COMPOSER_LINE_HEIGHT + COMPOSER_PADDING;
  */
 export function NotesView() {
   const host = useNotesHost();
-  const { Editor, Preview } = host;
+  const { Editor } = host;
   const { IconButton, PageDetachMark, useDialogs } = useFrameChrome();
   // ── hydration ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -81,7 +112,7 @@ export function NotesView() {
   // ── content pane local state ───────────────────────────────────────────────
   const selectedNoteId = useNotesStore((s) => s.selectedNoteId);
   const setSelectedNoteId = useNotesStore((s) => s.selectNote);
-  const [showPreview, setShowPreview] = useState(false);
+  const [displayMode, setDisplayMode] = useState<NoteDisplayMode>('blocks');
 
   /**
    * Clear the selection when its note is gone (deleted) or belongs to another
@@ -113,7 +144,7 @@ export function NotesView() {
         const note = useNotesStore.getState().addNote(selectedRepoId, trimmed);
         setComposerText('');
         setSelectedNoteId(note.id);
-        setShowPreview(false);
+        setDisplayMode('blocks');
       }
     }
   };
@@ -213,6 +244,51 @@ export function NotesView() {
     [selectedNote],
   );
 
+  /**
+   * Notes unit C: the upload port for the open note (block editor), and the code
+   * editor's file drop/paste, which saves each file and appends its markdown line
+   * (Monaco's caret is not ours to reach). Captured before Monaco sees the event.
+   */
+  const selectedId = selectedNote?.id;
+  const mediaPort = useMemo(() => (selectedId ? noteMediaPort(selectedId) : undefined), [selectedId]);
+  const [codeMediaError, setCodeMediaError] = useState<string | null>(null);
+  useEffect(() => setCodeMediaError(null), [selectedId]);
+  const addFilesToCode = useCallback(
+    async (files: File[]) => {
+      if (!selectedId || !mediaPort) return;
+      setCodeMediaError(null);
+      const lines: string[] = [];
+      for (const file of files) {
+        const r = await mediaPort.upload(file);
+        if (r.ok) lines.push(mediaLine(r.ref));
+        else setCodeMediaError(r.message);
+      }
+      const current = useNotesStore.getState().notes[selectedId];
+      if (current && lines.length > 0) useNotesStore.getState().setBody(selectedId, appendMediaLines(current.body, lines));
+    },
+    [mediaPort, selectedId],
+  );
+  const onCodeDrop = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      const files = mediaPort ? mediaFiles(e.dataTransfer.files) : [];
+      if (files.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void addFilesToCode(files);
+    },
+    [addFilesToCode, mediaPort],
+  );
+  const onCodePaste = useCallback(
+    (e: ClipboardEvent<HTMLElement>) => {
+      const files = mediaPort ? mediaFiles(e.clipboardData.files) : [];
+      if (files.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void addFilesToCode(files);
+    },
+    [addFilesToCode, mediaPort],
+  );
+
   // ── no-repo-open guard ─────────────────────────────────────────────────────
   if (!selectedRepoId) {
     return (
@@ -292,7 +368,7 @@ export function NotesView() {
               All completed notes are hidden.
             </div>
           ) : (
-            <div className="space-y-2 p-3">
+            <div className="flex flex-col divide-y divide-border/50">
               <SortableList ids={visibleNotes.map((note) => note.id)} onReorder={handleReorder}>
                 {visibleNotes.map((note) => (
                   <div
@@ -308,7 +384,7 @@ export function NotesView() {
                       }
                     }}
                     aria-pressed={selectedNoteId === note.id}
-                    className="cursor-pointer outline-none"
+                    className="m-0 w-full cursor-pointer p-0 outline-none"
                   >
                     <NoteRow
                       note={note}
@@ -356,33 +432,43 @@ export function NotesView() {
               {/* Spacer */}
               <div className="flex-1" />
 
-              {/* Preview toggle */}
-              <IconButton
-                icon={showPreview ? LuCode : LuEye}
-                label={showPreview ? 'Show editor' : 'Show preview'}
-                size="sm"
-                onClick={() => setShowPreview((p) => !p)}
-              />
+              {/* Display mode — mutually exclusive */}
+              <ToolbarGroup label="Display mode">
+                {DISPLAY_MODES.map(({ mode, icon, label }) => (
+                  <IconButton
+                    key={mode}
+                    icon={icon}
+                    label={label}
+                    size="sm"
+                    aria-pressed={displayMode === mode}
+                    className={displayMode === mode ? 'bg-accent text-foreground' : undefined}
+                    onClick={() => setDisplayMode(mode)}
+                  />
+                ))}
+              </ToolbarGroup>
 
-              {/* Ideate */}
-              <IconButton
-                icon={LuLightbulb}
-                label="Draft plan"
-                size="sm"
-                disabled={!activeRepo || !handoff}
-                disabledReason={!activeRepo ? 'No repository open' : !handoff ? 'No agents in this app' : undefined}
-                onClick={handleBrainstorm}
-              />
+              {/* AI actions */}
+              <ToolbarGroup label="AI actions">
+                {/* Ideate */}
+                <IconButton
+                  icon={LuLightbulb}
+                  label="Draft plan"
+                  size="sm"
+                  disabled={!activeRepo || !handoff}
+                  disabledReason={!activeRepo ? 'No repository open' : !handoff ? 'No agents in this app' : undefined}
+                  onClick={handleBrainstorm}
+                />
 
-              {/* Execute adhoc */}
-              <IconButton
-                icon={LuZap}
-                label="Adhoc task"
-                size="sm"
-                disabled={!activeRepo || !handoff}
-                disabledReason={!activeRepo ? 'No repository open' : !handoff ? 'No agents in this app' : undefined}
-                onClick={handleExecAdhoc}
-              />
+                {/* Execute adhoc */}
+                <IconButton
+                  icon={LuZap}
+                  label="Adhoc task"
+                  size="sm"
+                  disabled={!activeRepo || !handoff}
+                  disabledReason={!activeRepo ? 'No repository open' : !handoff ? 'No agents in this app' : undefined}
+                  onClick={handleExecAdhoc}
+                />
+              </ToolbarGroup>
 
               {/* Delete */}
               <IconButton
@@ -405,8 +491,26 @@ export function NotesView() {
               which is how the pane rendered as an ~8px sliver.
             */}
             <div data-testid="notes-content-pane" className="flex min-h-0 flex-1 flex-col">
-              {showPreview ? (
-                <Preview content={selectedNote.body} />
+              {displayMode !== 'code' ? (
+                /*
+                  The block editor is its own lazy chunk (`block-editor/index.ts`),
+                  loaded by default when a note opens. Keyed by note so each
+                  note gets a fresh tree; markdown stays the stored format.
+                */
+                <Suspense
+                  fallback={
+                    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                      Loading editor…
+                    </div>
+                  }
+                >
+                  <NoteBlockEditor
+                    key={selectedNote.id}
+                    value={selectedNote.body}
+                    onChange={handleEditorChange}
+                    media={mediaPort}
+                  />
+                </Suspense>
               ) : (
                 /*
                   `key={selectedNote.id}` force-remounts CodeEditor each time
@@ -426,13 +530,28 @@ export function NotesView() {
                     </div>
                   }
                 >
-                  <Editor
-                    key={selectedNote.id}
-                    fileName={`${selectedNote.id}.md`}
-                    value={selectedNote.body}
-                    onChange={handleEditorChange}
-                    autoFocus
-                  />
+                  <div
+                    data-testid="notes-code-drop"
+                    className="flex min-h-0 flex-1 flex-col"
+                    onDragOverCapture={(e) => {
+                      if (mediaPort && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault();
+                    }}
+                    onDropCapture={onCodeDrop}
+                    onPasteCapture={onCodePaste}
+                  >
+                    {codeMediaError && (
+                      <p role="alert" className="px-3 py-1 text-xs text-destructive">
+                        {codeMediaError}
+                      </p>
+                    )}
+                    <Editor
+                      key={selectedNote.id}
+                      fileName={`${selectedNote.id}.md`}
+                      value={selectedNote.body}
+                      onChange={handleEditorChange}
+                      autoFocus
+                    />
+                  </div>
                 </Suspense>
               )}
             </div>

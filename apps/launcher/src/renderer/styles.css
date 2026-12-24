@@ -486,6 +486,104 @@ button:disabled {
   margin-left: auto;
 }
 
+.marketing-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-height: 72px;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg-elevated);
+  color: var(--fg);
+}
+
+.marketing-banner--announcement {
+  border-left: 4px solid var(--violet);
+}
+
+.marketing-banner--feature-spotlight {
+  max-height: 120px;
+}
+
+.marketing-banner--promo {
+  border-color: color-mix(in srgb, var(--violet) 40%, var(--line));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--violet) 16%, var(--bg-elevated)),
+    color-mix(in srgb, hsl(217 95% 58%) 12%, var(--bg-elevated))
+  );
+}
+
+.marketing-banner--notice {
+  border-color: color-mix(in srgb, hsl(38 92% 50%) 45%, var(--line));
+  background: color-mix(in srgb, hsl(38 92% 50%) 10%, var(--bg-elevated));
+}
+
+.marketing-banner-image {
+  width: 88px;
+  height: 60px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+
+.marketing-banner-wordmark {
+  flex-shrink: 0;
+  font-family: var(--font-brand);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--violet);
+}
+
+.marketing-banner-notice-icon {
+  flex-shrink: 0;
+  color: hsl(38 92% 55%);
+}
+
+.marketing-banner-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+
+.marketing-banner-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.marketing-banner-body {
+  font-size: 12px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.marketing-banner--feature-spotlight .marketing-banner-body {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.marketing-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1134,6 +1232,62 @@ button:disabled {
   gap: 10px;
 }
 
+/* Upgrade gate (Phase 157 Theme C): components/upgrade-gate.tsx. */
+.upgrade-gate-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.upgrade-gate-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--fg);
+}
+
+.upgrade-tier-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.upgrade-benefits {
+  margin: 14px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upgrade-benefit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+.upgrade-gate-error {
+  margin: 12px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
 .toast {
   position: fixed;
   right: 24px;
@@ -1715,4 +1869,127 @@ button:disabled {
 .btn-icon.changelog-refresh {
   width: 32px;
   min-width: 0;
+}
+
+/* ── Midnyte Account (Phase 156 Theme D) ───────────────────────────────── */
+
+.menu-down {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+.menu-note {
+  margin: 0;
+  padding: 9px 12px;
+  color: var(--fg-subtle);
+  font-size: 12px;
+}
+
+.menu-note-error {
+  color: var(--danger);
+}
+
+.menu-item-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-avatar {
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.account-avatar-signed-in {
+  background: linear-gradient(135deg, hsl(217 95% 58%), hsl(258 90% 66%));
+  color: #fff;
+}
+
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+}
+
+.account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill[data-plan='free'] {
+  color: var(--fg-subtle);
+}
+
+.pill[data-plan='pro'],
+.pill[data-plan='team'] {
+  color: hsl(258 90% 72%);
+}
+
+.account-prompt {
+  margin: 24px 0 0;
+}
+
+/* ── Remote flags & auth gate (Phase 157 Theme B) ──────────────────────── */
+
+.chip-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.auth-gate-shell {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+
+.auth-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 380px;
+  padding: 32px;
+  border: 1px solid var(--line);
+  background: var(--bg-elevated);
+  text-align: center;
+}
+
+.auth-gate-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.auth-gate-copy {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+.auth-gate-actions,
+.auth-gate-pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-gate-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
 }

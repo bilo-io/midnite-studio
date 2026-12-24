@@ -7,9 +7,17 @@ import { createSuiteBridge } from './suite-preload';
 const ipc = (): RendererIpc => ({ invoke: vi.fn(async () => ({})), send: vi.fn(), on: vi.fn(), removeListener: vi.fn() });
 
 describe('createSuiteBridge', () => {
-  it('exposes windowChrome, suitePrefs and suiteLink, and only those', () => {
+  it('exposes windowChrome, suitePrefs, suiteLink, suiteRepos and window.reload', () => {
     const bridge = createSuiteBridge(ipc(), ['--mstudio-frameless=0'], 'darwin');
-    expect(Object.keys(bridge).sort()).toEqual(['appVersion', 'suiteLink', 'suitePrefs', 'suiteReleaseNotes', 'windowChrome']);
+    expect(Object.keys(bridge).sort()).toEqual([
+      'appVersion',
+      'suiteLink',
+      'suitePrefs',
+      'suiteReleaseNotes',
+      'suiteRepos',
+      'window',
+      'windowChrome',
+    ]);
     expect(bridge.windowChrome.frameless).toBe(false);
   });
 

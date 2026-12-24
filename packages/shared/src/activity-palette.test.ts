@@ -129,7 +129,7 @@ describe('preset resolution', () => {
   });
 
   it('shell wears the same metallic ring in every preset', () => {
-    const stops = ['#f5f5f5', '#9ca3af', '#e5e7eb', '#6b7280', '#f5f5f5'];
+    const stops = ['#d4d4d8', '#3f3f46', '#18181b', '#71717a', '#27272a', '#d4d4d8'];
     for (const preset of Object.values(ACTIVITY_PRESETS)) {
       expect(resolveActivityStatusStyle(preset, 'shell').color).toEqual({ kind: 'gradient', stops });
     }

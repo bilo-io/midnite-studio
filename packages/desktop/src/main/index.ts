@@ -78,6 +78,8 @@ import { registerApiClientFeatureHandlers, shutdownApiClientFeature } from './ip
 import { registerFinanceHandlers } from './ipc/finance-handlers';
 import { registerLedgerHandlers, releaseLedgerOnQuit } from './ipc/ledger-handlers';
 import { registerStartupHandlers } from './ipc/startup-handlers';
+import { healthModuleMain } from '@midnite/studio-module-health/main';
+import { scienceModuleMain } from '@midnite/studio-module-science/main';
 import { configureSecrets, configureVaultGrants, registerSecretsHandlers } from './ipc/secrets-handlers';
 import { createSecretsVault } from './secrets-vault';
 import {
@@ -99,6 +101,11 @@ import { createSttCredentials } from '@midnite/studio-feature-companion/main/stt
 import { configureUiBridge } from '@midnite/studio-feature-companion/main/ui-bridge';
 import { registerCompanionHandlers } from './ipc/companion-handlers';
 import { registerPermissionsHandlers } from './ipc/permissions-handlers';
+import { handleAccountHandoff, registerAccountHandlers } from './ipc/account-handlers';
+import { registerTenantsHandlers } from './ipc/tenants-handlers';
+import { registerEntitlementsHandlers } from './ipc/entitlements-handlers';
+import { registerRemoteConfigHandlers } from './ipc/remote-config-handlers';
+import { registerAdsHandlers } from './ipc/ads-handlers';
 import { configurePrivacy, registerPrivacyHandlers } from './ipc/privacy-handlers';
 import { registerFeatureDataHandlers } from './ipc/feature-data-handlers';
 import { configureSessions, registerSessionsHandlers } from './ipc/sessions-handlers';
@@ -107,7 +114,7 @@ import { configureNotes, registerNotesHandlers } from './ipc/notes-handlers';
 import { createSessionHistoryStore } from './session-history-store';
 import { createNotesStore } from '@midnite/studio-feature-notes/main';
 import { registerScaffoldHandlers } from './ipc/scaffold-handlers';
-import { handle, handleBare } from './ipc/handle';
+import { handle, handleBare, handleSend } from './ipc/handle';
 import { probeSetupItems } from './setup-probe';
 import { registerActHandlers } from './ipc/act-handlers';
 import { createStudioForgePoller, registerForgeFeatureHandlers } from './ipc/forge-feature-handlers';
@@ -131,6 +138,12 @@ import { registerRepoLogoHandlers } from './ipc/repo-logo-handlers';
 import { registerRemoteHandlers } from './ipc/remote-handlers';
 import { registerHooksHandlers } from './ipc/hooks-handlers';
 import { registerRepoHandlers } from './ipc/repo-handlers';
+import {
+  configureWorkspaces,
+  disposeWorkspaces,
+  registerWorkspaceHandlers,
+  restoreWorkspaces,
+} from './ipc/workspace-handlers';
 import { registerSearchHandlers } from './ipc/search-handlers';
 import { registerStatsHandlers } from './ipc/stats-handlers';
 import { registerStatusHandlers } from './ipc/status-handlers';
@@ -402,6 +415,11 @@ export const startStudioMain: StartStudioMain = () => {
   async function handleDeepLinkUrl(rawUrl: string, origin?: string): Promise<void> {
     const parsed = parseDeepLink(rawUrl);
     if (!parsed) return;
+    // The launcher's account handoff is main's alone: it needs no window and never reaches the renderer.
+    if (parsed.kind === 'account') {
+      if (origin === undefined) handleAccountHandoff(parsed.handoff, defaultLogger);
+      return;
+    }
     if (origin !== undefined && isActingPageLinkKind(parsed.kind) && !pageLinkLimiter.allow(origin)) {
       defaultLogger(`[deep-link] dropped a ${parsed.kind} link from ${origin || 'a page'}: one per 10 s per site`);
       return;
@@ -553,6 +571,7 @@ export const startStudioMain: StartStudioMain = () => {
       configureFeatureMcpTools(FEATURE_GATE_MCP_TOOLS);
       registerLockHandlers(app.getPath('userData'), (message) => defaultLogger.warn(message));
       registerRepoHandlers(getMainWindow);
+      registerWorkspaceHandlers(getMainWindow);
       registerSearchHandlers();
       registerStatusHandlers();
       registerConflictHandlers();
@@ -714,6 +733,27 @@ export const startStudioMain: StartStudioMain = () => {
       const books = registerLedgerHandlers();
       releaseLedgerOnQuit(books.dispose);
       registerStartupHandlers(books.service, getMainWindow, loginShellReady);
+      {
+        const moduleCtx = {
+          ipc: { handle, handleBare, send: handleSend },
+          emit: broadcastToAllWindows,
+          trashItem: (p: string) => shell.trashItem(p),
+        };
+        scienceModuleMain.register(moduleCtx, {
+          userData: app.getPath('userData'),
+          showOpenDialog: async (opts) => {
+            const win = getMainWindow();
+            return win && !win.isDestroyed() ? dialog.showOpenDialog(win, opts) : dialog.showOpenDialog(opts);
+          },
+        });
+        healthModuleMain.register(moduleCtx, {
+          userData: app.getPath('userData'),
+          showSaveDialog: async (opts) => {
+            const win = getMainWindow();
+            return win && !win.isDestroyed() ? dialog.showSaveDialog(win, opts) : dialog.showSaveDialog(opts);
+          },
+        });
+      }
       registerApiClientFeatureHandlers(getMainWindow);
       registerMcpHandlers();
       registerCompanionHandlers();
@@ -825,6 +865,7 @@ export const startStudioMain: StartStudioMain = () => {
         needs the agents store, and both now start at the same moment.
       */
       configureRegistry(createRepoStore(userData));
+      configureWorkspaces(userData);
       /*
         Off by default (Decision 8): `registerMcpServer` reads the enable flag
         first and only binds a socket when it is `true` — Theme F's Settings
@@ -1101,6 +1142,16 @@ export const startStudioMain: StartStudioMain = () => {
         credentials: createCredentialVault(studioVault),
       });
       configureSecrets(createSecretsVault(studioVault));
+      // Phase 156 Theme C: Midnyte Account sign-in; the session lives in the vault's `midnite-account` namespace.
+      registerAccountHandlers(studioVault);
+      // Phase 156 Theme F: tenants, members and invites, over the account session's bearer.
+      registerTenantsHandlers();
+      // Phase 156 Theme E: plan entitlements (offline grace cache) and the Stripe Checkout / Portal openers.
+      registerEntitlementsHandlers();
+      // Phase 157 Theme A: remote feature flags, banners and ad cadence.
+      registerRemoteConfigHandlers();
+      // Phase 157 Theme E: house-ad interstitial cadence in main (never in the launcher).
+      registerAdsHandlers();
       // Phase 121 Theme D: every outbound prompt is scrubbed against the vault's values, and two canaries are planted.
       const outboundSource = createOutboundSecretSource({ vault: studioVault, ttlMs: 0 });
       configureOutboundSecrets(createOutboundSecretSource({ vault: studioVault }));
@@ -1315,6 +1366,7 @@ export const startStudioMain: StartStudioMain = () => {
       const reposChain = loginShellReady
         .then(() => restoreRepos())
         .then(() => openReposFromEnv())
+        .then(() => restoreWorkspaces())
         .then(() => {
           bootMark('repos-restored');
         });
@@ -1468,6 +1520,7 @@ export const startStudioMain: StartStudioMain = () => {
       disposeCapture();
       // The Library's LAN server and any ffmpeg it runs stop with the app (Phase 113 Theme R slice 2).
       disposeMediaLibraryLan();
+      disposeWorkspaces();
       stopAllWatchers();
       stopMediaWatchers();
       destroyAllBrowserTabs();
@@ -1519,6 +1572,7 @@ export const startStudioMain: StartStudioMain = () => {
 
     app.on('window-all-closed', () => {
       detachAll();
+      disposeWorkspaces();
       stopAllWatchers();
       stopMediaWatchers();
       destroyAllBrowserTabs();

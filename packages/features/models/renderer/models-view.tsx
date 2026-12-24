@@ -25,6 +25,7 @@ import {
   useFrameChrome,
 } from '@midnite/studio-frame';
 
+import { ModelFamilyMark } from './model-family-icons';
 import { useModelsHost } from './host';
 import { IconButton, PageDetachMark } from './ui';
 import { ModelDetailModal } from './model-detail';
@@ -347,7 +348,7 @@ function ModelRow({
           }}
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
-          <SiOllama aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <ModelFamilyMark name={model.name} className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="truncate font-mono text-xs font-medium">{model.name}</span>
           {running ? (
             <span className="shrink-0 rounded-full bg-green-500/15 px-1.5 py-0.5 text-[10px] font-medium text-green-600 dark:text-green-400">
@@ -753,7 +754,7 @@ function CloudModelRow({
 
   return (
     <div className="flex items-center gap-2 rounded-md border border-border/60 p-2">
-      <SiOllama aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <ModelFamilyMark name={model.name} className="h-4 w-4 shrink-0 text-muted-foreground" />
       <button
         type="button"
         onClick={() => onOpenDetail(target)}

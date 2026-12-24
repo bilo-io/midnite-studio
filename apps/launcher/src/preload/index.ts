@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
+import { ACCOUNT_CHANNELS } from '@midnite/studio-shared/account';
+import { REMOTE_CONFIG_CHANNELS } from '@midnite/studio-shared/remote-config';
+
 import type { AppId } from '../common/catalog';
 import { LAUNCHER_CHANNELS, type AppInstallProgress, type InstallProgress, type LauncherBridge } from '../common/bridge';
 
@@ -7,6 +10,30 @@ import { LAUNCHER_CHANNELS, type AppInstallProgress, type InstallProgress, type 
 const versionArg = process.argv.find((arg) => arg.startsWith('--launcher-version='));
 
 const bridge: LauncherBridge = {
+  account: {
+    get: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.get),
+    signIn: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signIn),
+    signUp: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signUp),
+    signOut: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.signOut),
+    cancel: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.cancel),
+    onChanged: (listener) => {
+      const handler = (_event: unknown, account: Parameters<typeof listener>[0]) => listener(account);
+      ipcRenderer.on(ACCOUNT_CHANNELS.changed, handler);
+      return () => ipcRenderer.removeListener(ACCOUNT_CHANNELS.changed, handler);
+    },
+  },
+  accountExtras: {
+    plan: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.accountPlan),
+    manage: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.accountManage),
+  },
+  remoteConfig: {
+    get: () => ipcRenderer.invoke(REMOTE_CONFIG_CHANNELS.get),
+    onChanged: (listener) => {
+      const handler = (_event: unknown, config: Parameters<typeof listener>[0]) => listener(config);
+      ipcRenderer.on(REMOTE_CONFIG_CHANNELS.changed, handler);
+      return () => ipcRenderer.removeListener(REMOTE_CONFIG_CHANNELS.changed, handler);
+    },
+  },
   launcherVersion: versionArg?.slice('--launcher-version='.length) ?? '0.0.0',
   platform: { os: process.platform, arch: process.arch },
   studio: {
@@ -60,6 +87,16 @@ const bridge: LauncherBridge = {
   },
   theme: {
     set: (source) => ipcRenderer.send(LAUNCHER_CHANNELS.themeSet, source),
+  },
+  banners: {
+    dismissed: () => ipcRenderer.invoke(LAUNCHER_CHANNELS.bannersDismissed),
+    dismiss: (id) => ipcRenderer.invoke(LAUNCHER_CHANNELS.bannersDismiss, id),
+    onChanged: (listener) => {
+      const handler = (_event: unknown, dismissed: string[]) => listener(dismissed);
+      ipcRenderer.on(LAUNCHER_CHANNELS.bannersChanged, handler);
+      return () => ipcRenderer.removeListener(LAUNCHER_CHANNELS.bannersChanged, handler);
+    },
+    openHref: (href) => ipcRenderer.invoke(LAUNCHER_CHANNELS.bannersOpenHref, href),
   },
 };
 

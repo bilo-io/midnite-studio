@@ -213,7 +213,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
 
       # @bilo-io/ui and @bilo-io/shell come from GitHub Packages, which requires
@@ -272,12 +272,20 @@ jobs:
       # Consolidated single-pass tasks (Phase 116 Theme A):
       # - root:typecheck-node batches tsc --noEmit across all 36 node-portable packages
       # - root:lint-all runs eslint once with cache across the workspace
-      # - root:test-node boots Vitest once across 35 packages + root tests in one worker pool
+      # - root:test-node runs Vitest over the node packages + root tests in four sequential groups
+      #   (scripts/test-node.mjs; one process over all of them ran out of heap)
       # (app:test runs sharded in gate-node-app-test below).
       - name: Typecheck, lint, test (node-portable packages, app:test excluded)
         run: pnpm exec moon run root:typecheck-node root:lint-all root:test-node
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Phase 156 Theme H: server's neon-branch.test.ts applies every migration to a
+          # throwaway Neon branch when both are set, and skips itself when they are not
+          # (forks, and this repo until the secrets are added). Use a dedicated, empty test
+          # project, never production; NEON_PARENT_BRANCH_ID optionally names its empty parent branch.
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          NEON_PARENT_BRANCH_ID: ${{ secrets.NEON_PARENT_BRANCH_ID }}
 
   # Phase 82 Theme H — `app:test` sharded out of `gate-node` into its own
   # matrix job, the same fix Phase 56 applied to Playwright
@@ -347,7 +355,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
 
       - name: Install
@@ -389,7 +397,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
 
       - name: Install
@@ -427,7 +435,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
 
       - name: Install
@@ -583,7 +591,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
 
       - name: Install
@@ -750,7 +758,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
 
       - name: Install
@@ -980,7 +988,7 @@ jobs:
       - uses: actions/setup-node@v7
         if: steps.scope.outputs.relevant == 'true'
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
 
       - name: Install
@@ -994,6 +1002,13 @@ jobs:
         run: pnpm exec moon run app:build
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: No third-party <script src> in the built renderer
+        # Phase 157 Theme F: the one job that builds the renderer checks the BUILT HTML too
+        # (gate-node's vitest covers every renderer's source HTML on every PR). The job is
+        # continue-on-error, so a hit shows red on this check without blocking the merge.
+        if: steps.scope.outputs.relevant == 'true'
+        run: node scripts/no-third-party-scripts.mjs packages/app/dist
 
       - name: Write the bundle table to the job summary
         if: steps.scope.outputs.relevant == 'true'
@@ -1027,7 +1042,7 @@ jobs:
           version: 10.34.9
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: pnpm
 
       - name: Install

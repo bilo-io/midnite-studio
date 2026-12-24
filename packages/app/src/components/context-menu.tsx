@@ -94,11 +94,60 @@ type MenuEntryBase = {
  */
 export type MenuItem =
   | { type: 'separator' }
+  | MenuHeader
   | (MenuEntryBase & { type?: 'item'; onSelect: () => void; submenu?: never })
   | (MenuEntryBase & { type?: 'item'; submenu: MenuItem[]; onSelect?: never });
 
-/** Every non-separator arm. */
-export type MenuEntry = Extract<MenuItem, { label: string }>;
+/**
+ * A non-interactive group heading — a delimiter with a label and an optional
+ * logo, never selectable. The repo switcher draws its Favourites and
+ * workspace groups with it. `iconUrl` wins over `icon` (a workspace's own
+ * image), falling back to `icon` if the image fails to load.
+ */
+export type MenuHeader = {
+  type: 'header';
+  label: string;
+  icon?: IconComponent;
+  iconStyle?: CSSProperties;
+  iconUrl?: string;
+  /** React key, when `label` alone is not unique. */
+  id?: string;
+};
+
+/** Every actionable arm: neither a separator nor a header. */
+export type MenuEntry = Exclude<MenuItem, { type: 'separator' } | { type: 'header' }>;
+
+function isEntry(item: MenuItem): item is MenuEntry {
+  return item.type !== 'separator' && item.type !== 'header';
+}
+
+/**
+ * Filter a menu by `needle`, keeping each header only while a row under it
+ * still matches, and dropping separators (a filtered list is one run).
+ */
+export function filterMenuItems(items: MenuItem[], needle: string): MenuItem[] {
+  const out: MenuItem[] = [];
+  let pendingHeader: MenuHeader | null = null;
+  for (const item of items) {
+    if (item.type === 'separator') {
+      // A separator closes the header's group: rows after it are not its own.
+      pendingHeader = null;
+      continue;
+    }
+    if (item.type === 'header') {
+      pendingHeader = item;
+      continue;
+    }
+    const haystack = `${item.label} ${item.keywords ?? ''}`.toLowerCase();
+    if (!haystack.includes(needle)) continue;
+    if (pendingHeader) {
+      out.push(pendingHeader);
+      pendingHeader = null;
+    }
+    out.push(item);
+  }
+  return out;
+}
 
 export type MenuPosition = { x: number; y: number };
 
@@ -124,7 +173,7 @@ export type MenuPosition = { x: number; y: number };
 
 /** A row the keyboard may land on: neither a separator nor a disabled item. */
 function isSelectable(item: MenuItem | undefined): item is MenuEntry {
-  return item !== undefined && item.type !== 'separator' && item.disabled !== true;
+  return item !== undefined && isEntry(item) && item.disabled !== true;
 }
 
 function firstSelectable(items: MenuItem[]): number | null {
@@ -161,7 +210,7 @@ function step(items: MenuItem[], from: number | null, direction: 1 | -1): number
 function submenuAt(items: MenuItem[], index: number | null): MenuItem[] | null {
   if (index === null) return null;
   const item = items[index];
-  if (item === undefined || item.type === 'separator') return null;
+  if (item === undefined || !isEntry(item)) return null;
   return item.submenu ?? null;
 }
 
@@ -227,11 +276,7 @@ export function ContextMenu({
     if (!showFilter) return items;
     const needle = query.trim().toLowerCase();
     if (!needle) return items;
-    return items.filter((item) => {
-      if (item.type === 'separator') return false;
-      const haystack = `${item.label} ${item.keywords ?? ''}`.toLowerCase();
-      return haystack.includes(needle);
-    });
+    return filterMenuItems(items, needle);
   }, [items, query, showFilter]);
 
   /** Which top-level row holds the roving `tabIndex={0}`. */
@@ -266,7 +311,7 @@ export function ContextMenu({
    * One icon anywhere in the menu indents every row, so labels still line up
    * under each other where a separator-divided group happens to be iconless.
    */
-  const iconed = topItems.some((item) => item.type !== 'separator' && item.icon !== undefined);
+  const iconed = topItems.some((item) => isEntry(item) && item.icon !== undefined);
 
   /**
    * Keep the menu inside the window.
@@ -412,7 +457,7 @@ export function ContextMenu({
         if (!fromInput) break;
         event.preventDefault();
         const row = list[current ?? -1];
-        if (!row || row.type === 'separator' || row.disabled) break;
+        if (!row || !isEntry(row) || row.disabled) break;
         if (row.submenu) {
           setOpenSubmenu(current);
           setSubmenuIndex(firstSelectable(row.submenu));
@@ -483,6 +528,8 @@ export function ContextMenu({
         {topItems.map((item, index) =>
           item.type === 'separator' ? (
             <hr key={`sep-${index}`} className="my-1 border-border" />
+          ) : item.type === 'header' ? (
+            <MenuHeaderRow key={`hdr-${item.id ?? item.label}`} item={item} first={index === 0} />
           ) : (
             <MenuRow
               key={item.id ?? item.label}
@@ -552,7 +599,7 @@ function MenuRow({
    * should not inherit an empty indent.
    */
   const subIconed =
-    item.submenu?.some((sub) => sub.type !== 'separator' && sub.icon !== undefined) ?? false;
+    item.submenu?.some((sub) => isEntry(sub) && sub.icon !== undefined) ?? false;
 
   return (
     <div className="relative" onMouseEnter={onOpenSubmenu}>
@@ -669,6 +716,8 @@ function Submenu({
       {items.map((sub, index) =>
         sub.type === 'separator' ? (
           <hr key={`sub-sep-${index}`} className="my-1 border-border" />
+        ) : sub.type === 'header' ? (
+          <MenuHeaderRow key={`sub-hdr-${sub.id ?? sub.label}`} item={sub} first={index === 0} />
         ) : (
           <MenuItemButton
             key={sub.id ?? sub.label}
@@ -816,5 +865,37 @@ function MenuItemButton({
         />
       ) : null}
     </button>
+  );
+}
+
+/**
+ * A group heading: a hairline above (except as the first row), then a small
+ * logo and an uppercase label — the same face the repos panel's section
+ * headers use, so the two read as one taxonomy.
+ */
+function MenuHeaderRow({ item, first }: { item: MenuHeader; first: boolean }) {
+  const [imgError, setImgError] = useState(false);
+  const Icon = item.icon;
+  const showImage = item.iconUrl !== undefined && !imgError;
+  return (
+    <div
+      role="presentation"
+      data-menu-header=""
+      className={`flex items-center gap-1.5 px-3 pb-1 pt-1.5 ${first ? '' : 'mt-1 border-t border-border'}`}
+    >
+      {showImage ? (
+        <img
+          src={item.iconUrl}
+          alt=""
+          onError={() => setImgError(true)}
+          className="h-3.5 w-3.5 shrink-0 rounded-sm object-cover"
+        />
+      ) : Icon ? (
+        <Icon aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" style={item.iconStyle} />
+      ) : null}
+      <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {item.label}
+      </span>
+    </div>
   );
 }

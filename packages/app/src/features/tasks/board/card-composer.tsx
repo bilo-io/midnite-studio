@@ -8,13 +8,15 @@ import {
   type LoopModel,
 } from '@midnite/studio-shared';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { LuCircleStop, LuPlay, LuSquareTerminal, LuX, LuZap } from 'react-icons/lu';
+import { LuCircleStop, LuPencil, LuPlay, LuSquareTerminal, LuX, LuZap } from 'react-icons/lu';
 
 import { useDialogs } from '../../../components/dialog-host';
 import { IconSelect, type IconSelectOption } from '../../../components/select/icon-select';
 import { resolveAgentIcon } from '../../../components/icons';
 import { useToastStore } from '../../../store/toast-store';
 import { useUiStore } from '../../../store/ui-store';
+import { segment } from '../../commit/linkify';
+import { ExternalLink } from '../../markdown/external-link';
 import {
   agentInvocationArgs,
   shellQuote,
@@ -44,6 +46,41 @@ import { composeCardPrompt, CONCURRENT_CARD_SESSION_SOFT_LIMIT, countLiveCardSes
  * the one neutral option, not a guessed flag.
  */
 const MODEL_OPTIONS: IconSelectOption[] = LOOP_MODELS.map((model) => ({ id: model.id, label: model.label }));
+
+/**
+ * Layered violet / blue / pink glow for the Start button on hover, matching
+ * `GameRunnerToolbar`'s Run button and `.gradient-border` in `styles.css`.
+ */
+const START_GLOW_HOVER =
+  'hover:shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_0_14px_-2px_rgba(59,130,246,0.55),0_0_26px_-4px_rgba(236,72,153,0.5)]';
+
+/**
+ * Renders description text with `http://` / `https://` URLs turned into
+ * clickable `ExternalLink`s. Every non-URL segment (including unsafe schemes
+ * like `javascript:`) stays plain text.
+ */
+function LinkifiedDescription({ text }: { text: string }) {
+  const segments = useMemo(() => segment(text), [text]);
+  return (
+    <>
+      {segments.map((seg, index) =>
+        seg.kind === 'url' ? (
+          <span
+            key={index}
+            onClick={(event) => event.stopPropagation()}
+            onAuxClick={(event) => event.stopPropagation()}
+          >
+            <ExternalLink href={seg.href} className="break-all">
+              {seg.value}
+            </ExternalLink>
+          </span>
+        ) : (
+          <span key={index}>{seg.value}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 /**
  * A card's agent launcher (Phase 41 Theme G): pick an agent, review and edit
@@ -145,9 +182,11 @@ export function CardComposer({
     return mostRecent?.agentId ?? agents[0]?.id ?? '';
   });
   const [prompt, setPrompt] = useState(() => composeCardPrompt(item, worktreePath));
+  const [editingPrompt, setEditingPrompt] = useState(false);
   /** A `LoopModel` token, or an `ollama:<name>` pick (Phase 96 Theme I). */
   const [model, setModel] = useState<string>('default');
   const [tab, setTab] = useState<'task' | 'agent'>('task');
+  const isStartDisabled = agentId === '' || isBlocked;
 
   // A model chosen for one agent means nothing for another — `loopModelArgs`
   // is Claude-only and an Ollama pick is per-agent-capability, so switching
@@ -292,18 +331,62 @@ export function CardComposer({
       >
         {taskContent}
         <div className="flex flex-1 min-h-0 flex-col">
-          <label htmlFor="card-prompt-input" className="mb-1 text-[11px] font-medium text-muted-foreground">
-            Description
-          </label>
-          <textarea
-            id="card-prompt-input"
-            aria-label="Prompt"
-            value={prompt}
-            spellCheck={false}
-            rows={10}
-            onChange={(event) => setPrompt(event.target.value)}
-            className="min-h-[14rem] flex-1 w-full resize-y rounded border border-border bg-background px-2 py-1.5 text-[11px] leading-relaxed outline-none"
-          />
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label htmlFor="card-prompt-input" className="text-[11px] font-medium text-muted-foreground">
+              Description
+            </label>
+            {editingPrompt ? (
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setEditingPrompt(false)}
+                className="rounded px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                Done
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Edit description"
+                onClick={() => setEditingPrompt(true)}
+                className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <LuPencil aria-hidden className="h-2.5 w-2.5" />
+                Edit
+              </button>
+            )}
+          </div>
+          {editingPrompt ? (
+            <textarea
+              id="card-prompt-input"
+              aria-label="Prompt"
+              autoFocus
+              value={prompt}
+              spellCheck={false}
+              rows={10}
+              onChange={(event) => setPrompt(event.target.value)}
+              onBlur={() => setEditingPrompt(false)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
+                  event.preventDefault();
+                  setEditingPrompt(false);
+                }
+              }}
+              className="min-h-[14rem] flex-1 w-full resize-y rounded border border-border bg-background px-2 py-1.5 text-[11px] leading-relaxed outline-none"
+            />
+          ) : (
+            <div
+              data-testid="card-description-view"
+              onClick={() => setEditingPrompt(true)}
+              className="min-h-[14rem] flex-1 w-full cursor-text overflow-y-auto whitespace-pre-wrap break-words rounded border border-border bg-background px-2 py-1.5 text-[11px] leading-relaxed transition-colors hover:border-border/80"
+            >
+              {prompt.length > 0 ? (
+                <LinkifiedDescription text={prompt} />
+              ) : (
+                <span className="text-muted-foreground">Add a description…</span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -406,10 +489,14 @@ export function CardComposer({
             <button
               type="button"
               onClick={handleStart}
-              disabled={agentId === '' || isBlocked}
+              disabled={isStartDisabled}
               title={blockedTitle}
               data-testid="card-start"
-              className="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-md border border-border px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+              className={`flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium text-foreground motion-safe:transition-shadow disabled:cursor-not-allowed disabled:opacity-50 ${
+                isStartDisabled
+                  ? 'border border-border'
+                  : `gradient-border gradient-border--always gradient-border--hover ${START_GLOW_HOVER}`
+              }`}
             >
               <LuPlay aria-hidden className="h-3.5 w-3.5" />
               Start

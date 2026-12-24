@@ -17,38 +17,51 @@ export type { NavVisibility };
  * this list is only for settings labels and visibility toggles.
  */
 export const RAIL_VIEW_IDS: readonly ViewId[] = [
+  // Pinned.
   'dashboard',
-  'books',
-  'startup',
-  'notes',
-  'chats',
-  'sessions',
-  'knowledge',
+  // Workspace.
   'files',
   'search',
+  'sessions',
   'optimizer',
   'monitor',
-  'vault',
-  'capture',
   'vanguard',
-  'tests',
-  'database',
-  'apiClient',
+  'vault',
+  // Mind.
+  'notes',
+  'capture',
+  'knowledge',
+  // Agents.
+  'agents',
+  'councils',
+  'workflows',
+  'prompts',
+  'chats',
+  'models',
+  // Git.
   'tasks',
   'graph',
   'actions',
   'reviews',
   'history',
   'git-host',
-  'agents',
-  'councils',
-  'workflows',
-  'prompts',
+  // Coder.
+  'tests',
+  'database',
+  'apiClient',
+  // Media: one view, four rows (Documents, Images, Audio, Video).
   'media',
-  'models',
-  // The GameDev group closes the rail.
+  // Money.
+  'books',
+  // Startup.
+  'startup',
+  // The GameDev group.
   'assets',
+  'environments',
   'game-engine',
+  // Science, Health. No Browser row: Studio has its own browser pane.
+  'science',
+  'health',
 ];
 
 /** Whether a view's rail row is shown. Landing and Settings are never gated here. */

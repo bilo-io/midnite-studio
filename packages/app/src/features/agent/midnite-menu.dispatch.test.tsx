@@ -105,7 +105,7 @@ describe('Setup and Update', () => {
     const menu = await openMenu(`Set up, install, build, test or launch ${REPO}`);
 
     expect(within(menu).getAllByRole('menuitem').map((node) => node.textContent)).toEqual([
-      'Add to group',
+      'Add to workspace',
       'Add to Favourites',
       'Set up this repo',
       'Add Skills to user level',

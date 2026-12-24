@@ -1,10 +1,12 @@
+import type { AccountSummary, PlanId } from '@midnite/studio-shared/account';
+
 import type { AppInstallProgress, AppsStatus, InstallProgress, InstalledBundle, LauncherBridge, StudioStatus } from '../common/bridge';
 
 /**
  * A stand-in bridge for the renderer running outside Electron. It never
  * touches anything: Install animates a fake download, Open resolves.
  */
-export function createMockBridge(mode: string | null): LauncherBridge {
+export function createMockBridge(mode: string | null, accountMode: string | null = null): LauncherBridge {
   const latest = { version: '0.4.1', releasedAt: '2026-10-12T09:00:00Z', notesUrl: null };
   let status: StudioStatus = {
     installed:
@@ -40,8 +42,58 @@ export function createMockBridge(mode: string | null): LauncherBridge {
   const listeners = new Set<(p: InstallProgress) => void>();
   const emit = (p: InstallProgress) => listeners.forEach((l) => l(p));
   const ok = async () => ({ ok: true as const });
+  const mockAccount: AccountSummary | null =
+    accountMode === 'free' || accountMode === 'pro' || accountMode === 'team'
+      ? {
+          userId: 'mock-user',
+          email: 'ada@example.com',
+          name: 'Ada Lovelace',
+          tenantId: '00000000-0000-4000-8000-000000000001',
+          tenantName: 'Ada’s workspace',
+          role: 'admin',
+          isPlatformAdmin: false,
+        }
+      : null;
 
   return {
+    // Signed out unless `?account=free|pro|team` signs the mock in; sign-in itself is not available here.
+    account: {
+      get: async () => ({ ok: true as const, value: mockAccount }),
+      signIn: async () => ({ ok: false as const, kind: 'error' as const, message: 'not available in the mock' }),
+      signUp: async () => ({ ok: false as const, kind: 'error' as const, message: 'not available in the mock' }),
+      signOut: ok,
+      cancel: ok,
+      onChanged: () => () => {},
+    },
+    accountExtras: {
+      plan: async () => (mockAccount ? (accountMode as PlanId) : null),
+      manage: ok,
+    },
+    remoteConfig: {
+      get: async () => ({
+        schemaVersion: 1 as const,
+        version: 0,
+        publishedAt: '2026-12-11T00:00:00.000Z',
+        flags: {},
+        banners: [],
+        ads: {
+          enabled: false,
+          everyActiveMinutes: 30,
+          maxPerDay: 3,
+          skipAfterSeconds: 5,
+          graceFirstSessionMinutes: 15,
+          audience: { anonymous: true },
+          creatives: [],
+        },
+      }),
+      onChanged: () => () => {},
+    },
+    banners: {
+      dismissed: async () => [],
+      dismiss: async () => [],
+      onChanged: () => () => {},
+      openHref: ok,
+    },
     launcherVersion: '0.0.1',
     platform: { os: 'darwin', arch: 'arm64' },
     studio: {

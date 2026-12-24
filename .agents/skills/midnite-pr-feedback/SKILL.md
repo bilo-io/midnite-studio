@@ -35,7 +35,7 @@ gh pr diff <n>
 ```
 
 Read all reviewer comments (inline and top level), which checks failed and why (`gh run view <id>
---log-failed | tail -80`), and the diff.
+--log-failed | tail -80`, or `gh api repos/<o>/<r>/actions/jobs/<job-id>/logs` while the run is still going), and the diff.
 
 ## 2 · Classify CI failures before acting
 
@@ -45,6 +45,10 @@ Read all reviewer comments (inline and top level), which checks failed and why (
 - **Known flakes**: the browser-pane specs, fab-loops, the media-model `sdf-panel` slider test and
   the e2e "idle edge lift" spec. Rerun **once**: `gh run rerun <run-id> --failed`. If it fails
   again it is a real failure.
+- **Outages** (a download answered 5xx, a lost runner) are not code: rerun once, like a flake. A job
+  cancelled with "not acquired by Runner" never started: rerun it once the others finish.
+- **A real failure ends the wait.** Don't sit through the rest of the run: `gh run cancel <run-id>`,
+  fix, push. `node scripts/skills/ci-watch.mjs <n> --rerun-flakes-once` does the watching and cancelling.
 - **Cancelled jobs on a superseded head** are not failures.
 - **Never dispatch extra `ci.yml` runs** to chase a result; the macOS runner pool is capped at 5
   concurrent jobs and a PR already uses all 5.

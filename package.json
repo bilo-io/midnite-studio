@@ -1,11 +1,11 @@
 {
   "name": "@midnite/studio",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "private": true,
   "description": "A desktop workspace around a repository — git client, terminal, agents, embedded browser and forge. Electron + typed IPC, Vite + React renderer",
   "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": "24.22.3"
+    "node": "24.24.0"
   },
   "scripts": {
     "build": "moon run :build",
@@ -38,10 +38,17 @@
       "js-yaml@4": "^4.3.2",
       "katex": "^0.19.0",
       "node-abi": "^3.101.0",
+      "next": "16.5.1",
       "proxy-addr@2": "^2.0.8",
+      "sharp": "^0.35.5",
       "source-map-js@1": "^1.2.2",
       "tar@7": "^8.1.2",
-      "ws@8": "^8.23.0"
+      "ws@8": "^8.23.0",
+      "dugite>tar": "^8.1.2",
+      "cacheable-request>http-cache-semantics": "^4.3.0",
+      "plist@3": "^6.0.1",
+      "jsdom>parse5": "^8.1.1",
+      "@vercel/cli-config>zod": "^4.6.7"
     },
     "peerDependencyRules": {
       "ignoreMissing": [
@@ -49,7 +56,8 @@
       ]
     },
     "patchedDependencies": {
-      "node-pty@1.1.0": "patches/node-pty@1.1.0.patch"
+      "node-pty@1.1.0": "patches/node-pty@1.1.0.patch",
+      "node-gyp@12.4.0": "patches/node-gyp@12.4.0.patch"
     }
   },
   "devDependencies": {

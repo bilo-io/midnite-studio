@@ -1,3 +1,4 @@
+import { accountLoginUrl, accountSignupUrl } from '../account-origin';
 import { Button } from './button';
 import { Container } from './container';
 import { Logo } from './logo';
@@ -124,6 +125,19 @@ export const SiteNav = ({ offLanding = false, current }: SiteNavProps) => {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          {/* Phase 156 Theme D: the Midnyte Account, hosted on the account server. */}
+          <a
+            href={accountLoginUrl()}
+            className="hidden text-sm text-fg-muted transition duration-fast hover:text-fg sm:inline"
+          >
+            Sign in
+          </a>
+          <a
+            href={accountSignupUrl()}
+            className="hidden text-sm text-fg-muted transition duration-fast hover:text-fg sm:inline"
+          >
+            Create account
+          </a>
           <Button href={anchorHref('early-access')} size="md">
             Get Access
           </Button>

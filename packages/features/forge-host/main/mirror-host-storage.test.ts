@@ -2,7 +2,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { MirrorConfigSchema, saveMirrorConfig } from './mirror-config';
 import { createMirrorHost } from './mirror-host';
@@ -48,8 +48,9 @@ describe('mirror host on an unplugged drive', () => {
     // Replugged: the next look reschedules, and the due repo refreshes.
     reason = null;
     timers.filter((t) => t.ms === 1234)[1]!.fn();
-    for (let i = 0; i < 20 && refreshed.length === 0; i++) await flush();
-    expect(refreshed).toEqual(['r']);
+    // The refresh sits behind real file reads (config, storage layout), so it is awaited, not counted in
+    // event-loop turns: twenty setImmediate turns ran out on a loaded CI runner before the reads returned.
+    await vi.waitFor(() => expect(refreshed).toEqual(['r']), { timeout: 10_000, interval: 5 });
     host.stop();
   });
 

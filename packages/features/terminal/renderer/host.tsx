@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, type ComponentType, type ReactElement, type ReactNode } from 'react';
 
 import type { IconComponent } from '@midnite/studio-frame';
-import type { ActivityStatus, AgentDefinition, AgentProfile, RepoDescriptor, SuiteAppId, TerminalSession } from '@midnite/studio-shared';
+import type { ActivityStatus, AgentDefinition, AgentProfile, OllamaLaunchCli, RepoDescriptor, SuiteAppId, TerminalSession } from '@midnite/studio-shared';
 import type { ITheme } from '@xterm/xterm';
 
 import type { PrepareProfileLaunch } from './profile-launch';
@@ -99,6 +99,36 @@ export type TerminalLoopMarkProps = {
   session: TerminalSession;
 };
 
+export type TerminalLocalModel = {
+  /** Ollama model tag, e.g. `qwen3:14b`. */
+  name: string;
+  /** Icon key understood by `resolveAgentIcon`; defaults to `SiOllama`. */
+  icon?: string;
+  /** Brand accent colour for the model icon. */
+  accent?: string;
+};
+
+export type TerminalLocalLaunch = {
+  cli: OllamaLaunchCli | null;
+  defaultModel: string | null;
+  /** The configured Ollama server; `null` or absent is this Mac's own. */
+  host?: string | null;
+};
+
+/** What a "Local" row is about to open. */
+export type LocalLaunchTarget = { model: string | null; cli: OllamaLaunchCli | null };
+/** Calls `open` now, after the user agrees to a warning, or never. */
+export type LocalLaunchGuard = (target: LocalLaunchTarget, open: () => void) => void;
+
+export type TerminalWorkspace = {
+  id: string;
+  name: string;
+  folderPath: string;
+  memberPaths: readonly string[];
+  iconUrl: string | null;
+  color: string | null;
+};
+
 export type TerminalHost = {
   /** The app this window belongs to; every session it opens is stamped with it. */
   appId: SuiteAppId;
@@ -157,6 +187,14 @@ export type TerminalHost = {
    * `null` on a failed envelope, which the host has already reported. Studio only.
    */
   prepareProfileLaunch?: PrepareProfileLaunch;
+  /** Workspaces for grouping folder accordions in the session list (Phase 155 Theme D). */
+  useWorkspaces?: () => readonly TerminalWorkspace[];
+  /** Installed local Ollama models shown in the `+` picker's "Local" section. */
+  useLocalModels?: () => readonly TerminalLocalModel[] | undefined;
+  /** How a "Local" row opens: the preferred coding CLI (`null` = Ollama's chat) and the bare Ollama row's model. */
+  useLocalLaunch?: () => TerminalLocalLaunch;
+  /** Checks a "Local" row before it opens; absent, it always opens. */
+  useLocalLaunchGuard?: () => LocalLaunchGuard;
 };
 
 const TerminalHostContext = createContext<TerminalHost | null>(null);

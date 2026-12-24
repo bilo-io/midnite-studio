@@ -8,6 +8,17 @@ Released sections are mirrored to the public release feed by the release flow.
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-08
+
+### Added
+- **Custom agents** (Phase 154): an Agents page with a Builder tab; your agents can sit on a council, run in workflows and loops, and take a hand-off from the companion or a chat.
+- **Councils**: threads, follow-ups, synthesizer presets and a member cap.
+- **Prompts** (Phase 110): templates, repository context, a token budget simulator, a context-window visualizer and multi-model comparison.
+- **Sessions**: chats and terminals as one list, hand-offs, and a Runs view.
+
+### Changed
+- The Agents header and its tabs share one row.
+
 ## [0.0.6] - 2026-10-31
 
 ### Added

@@ -215,6 +215,11 @@ export const COMMANDS = [
    */
   { id: 'account.switcher.open', label: 'Switch Forge Account…', group: 'view' },
   /**
+   * Open the workspace quick-pick (Phase 155 Theme C) — lists workspaces plus
+   * "None" so the user can activate or clear a workspace from the palette.
+   */
+  { id: 'workspace.activate', label: 'Activate Workspace…', group: 'view' },
+  /**
    * Open the setup overlay (Phase 98 Theme A) — the first-run walkthrough of
    * git, forges, accounts and toolchain. It opens by itself only on a fresh
    * profile; this is how everyone else reaches it. Chord-free: setup is a

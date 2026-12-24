@@ -91,6 +91,7 @@ import {
   DEFAULT_KEEP_RECENT_SESSIONS,
   DEFAULT_SESSION_DISPOSE_AFTER_MS,
 } from '../features/terminal/session-mount-policy';
+import { migrateRepoGroups, useLegacyRepoGroupsStore } from './migrate-repo-groups';
 import { DEFAULT_EDITOR_FONT_SIZE, DEFAULT_EDITOR_TAB_SIZE } from '../lib/monaco/editor-prefs';
 import {
   columnSkillKey,
@@ -289,6 +290,7 @@ import type { SettingsGroupId } from '@midnite/studio-frame';
  * before — every consumer that wants the flat list still gets it.
  */
 export const SETTINGS_PAGES: { id: SettingsPageId; label: string; group: SettingsGroupId }[] = [
+  { id: 'account', label: 'Midnyte Account', group: 'general' },
   { id: 'appearance', label: 'Appearance', group: 'general' },
   { id: 'features', label: 'Features', group: 'general' },
   { id: 'activity', label: 'Activity', group: 'general' },
@@ -1172,6 +1174,13 @@ export type UiState = {
   graphColumnVisibility: GraphColumnVisibility;
   navMode: NavMode;
   collapsedNavSections: string[];
+  /**
+   * The rail's category accordions in the user's dragged order (Core is not in it: it always heads the rail).
+   * Raw ids; `normalizeRailGroupOrder` (`components/nav-groups.ts`) makes it whole at read time, so `[]` is the
+   * default order and an unknown or newly added group id never breaks the rail.
+   */
+  navGroupOrder: string[];
+  setNavGroupOrder: (order: readonly string[]) => void;
   /** The Chats thread's width mode (default / wider / full), persisted. */
   chatsWidthMode: ChatWidthMode;
   setChatsWidthMode: (mode: ChatWidthMode) => void;
@@ -1277,17 +1286,12 @@ export type UiState = {
   navVisibility: Partial<Record<ViewId, boolean>>;
   setNavViewVisible: (view: ViewId, visible: boolean) => void;
   resetNavVisibility: () => void;
-  /** Ordered list of user-created repo groups. */
-  repoGroups: RepoGroup[];
-  /**
-   * Maps each repo id to the group it belongs to.
-   *
-   * A repo absent from this map is ungrouped — it renders in the flat list
-   * above the groups, which is the default for every repo the user has opened.
-   */
-  repoGroupMembership: Record<string, string>;
-  /** Group ids that are collapsed (same closed-set inversion as repo folds). */
-  collapsedRepoGroups: string[];
+  /** Workspace ids (and 'favourites') that are collapsed (Phase 155 Theme B). */
+  collapsedWorkspaces: string[];
+  /** User-dragged order of workspace ids in the repos panel (Phase 155 Theme B). */
+  workspaceOrder: string[];
+  /** Currently active workspace id whose folder is the default terminal cwd (Phase 155 Theme C). */
+  activeWorkspaceId: string | null;
   /** Repos marked as favourites, pinned to the top Favourites group in the sidebar. */
   favouriteRepoIds: string[];
   /** Which of the graph styles is drawn. A preference, so it persists. */
@@ -1499,14 +1503,9 @@ export type UiState = {
    * default would freeze today's answer forever.
    */
   resetSectionFilters: () => void;
-  createRepoGroup: (name: string) => string;
-  renameRepoGroup: (groupId: string, name: string) => void;
-  setRepoGroupColor: (groupId: string, color?: string) => void;
-  deleteRepoGroup: (groupId: string) => void;
-  reorderRepoGroups: (ids: string[]) => void;
-  assignRepoToGroup: (repoId: string, groupId: string) => void;
-  removeRepoFromGroup: (repoId: string) => void;
-  toggleRepoGroup: (groupId: string) => void;
+  toggleWorkspace: (workspaceId: string) => void;
+  setWorkspaceOrder: (ids: string[]) => void;
+  setActiveWorkspace: (id: string | null) => void;
   toggleFavouriteRepo: (repoId: string) => void;
   setGraphTheme: (theme: GraphThemeId) => void;
   setRendererVariant: (variant: KnowledgeVariantId) => void;
@@ -2328,22 +2327,6 @@ export type UiState = {
 };
 
 /**
- * A user-created group in the repositories sidebar.
- *
- * The group lives in `repoGroups`; which repos belong to it is recorded by
- * adding the repo id to `repoGroupMembership`. That split keeps the membership
- * map cheap to update (one key per repo rather than rewriting the whole groups
- * array every time a repo is added) and lets the panel quickly ask "which group
- * is repo X in?" without scanning every group.
- */
-export type RepoGroup = {
-  /** Stable UUID, never re-used. */
-  id: string;
-  name: string;
-  color?: string;
-};
-
-/**
  * What each entry invokes out of the box — declared beside `AGENT_COMMANDS` in
  * the frame since Phase 113 Theme O (Coder's Tasks seeds its card skills with
  * it too); re-exported so this store's importers do not move.
@@ -2380,6 +2363,7 @@ export type PersistedUi = Pick<
   | 'graphColumnVisibility'
   | 'navMode'
   | 'collapsedNavSections'
+  | 'navGroupOrder'
   | 'collapsedSettingsGroups'
   | 'collapsedRepoSections'
   | 'sectionFilters'
@@ -2462,9 +2446,9 @@ export type PersistedUi = Pick<
   | 'agentBackends'
   | 'headlessAiOllamaModel'
   | 'skillExecutionMode'
-  | 'repoGroups'
-  | 'repoGroupMembership'
-  | 'collapsedRepoGroups'
+  | 'collapsedWorkspaces'
+  | 'workspaceOrder'
+  | 'activeWorkspaceId'
   | 'favouriteRepoIds'
   | 'updatesAutoCheck'
   | 'updateChannel'
@@ -2929,7 +2913,7 @@ export const useUiStore = create<UiState>()(
       },
       activityTimelineOpen: false,
       activityTimelineStyle: 'bars',
-      activityTimelineOrientation: 'vertical',
+      activityTimelineOrientation: 'horizontal',
       activityTimeframe: 'week',
       activityTimelineGridlines: false,
       activityTimelineBarLayout: 'diverging',
@@ -3127,6 +3111,8 @@ export const useUiStore = create<UiState>()(
       graphColumnVisibility: DEFAULT_GRAPH_COLUMN_VISIBILITY,
       navMode: 'auto',
       collapsedNavSections: [],
+      navGroupOrder: [],
+      setNavGroupOrder: (order) => set({ navGroupOrder: sanitizeNavGroupOrder(order) }),
       chatsWidthMode: DEFAULT_CHAT_WIDTH_MODE,
       setChatsWidthMode: (chatsWidthMode) => set({ chatsWidthMode }),
       mediaTab: 'doc',
@@ -3200,9 +3186,9 @@ export const useUiStore = create<UiState>()(
           return { navVisibility: { ...state.navVisibility, [view]: false } };
         }),
       resetNavVisibility: () => set({ navVisibility: {} }),
-      repoGroups: [],
-      repoGroupMembership: {},
-      collapsedRepoGroups: [],
+      collapsedWorkspaces: [],
+      workspaceOrder: [],
+      activeWorkspaceId: null,
       favouriteRepoIds: [],
       graphTheme: DEFAULT_GRAPH_THEME,
       rendererVariant: DEFAULT_KNOWLEDGE_VARIANT,
@@ -3424,52 +3410,14 @@ export const useUiStore = create<UiState>()(
       setSectionFilter: (view, filtered) =>
         set((state) => ({ sectionFilters: { ...state.sectionFilters, [view]: filtered } })),
       resetSectionFilters: () => set({ sectionFilters: {} }),
-      createRepoGroup: (name) => {
-        const id = `grp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-        set((state) => ({ repoGroups: [...state.repoGroups, { id, name }] }));
-        return id;
-      },
-      renameRepoGroup: (groupId, name) =>
+      toggleWorkspace: (workspaceId) =>
         set((state) => ({
-          repoGroups: state.repoGroups.map((g) => (g.id === groupId ? { ...g, name } : g)),
+          collapsedWorkspaces: state.collapsedWorkspaces.includes(workspaceId)
+            ? state.collapsedWorkspaces.filter((id) => id !== workspaceId)
+            : [...state.collapsedWorkspaces, workspaceId],
         })),
-      setRepoGroupColor: (groupId, color) =>
-        set((state) => ({
-          repoGroups: state.repoGroups.map((g) => (g.id === groupId ? { ...g, color } : g)),
-        })),
-      deleteRepoGroup: (groupId) =>
-        set((state) => {
-          const next: Record<string, string> = {};
-          for (const [repoId, gid] of Object.entries(state.repoGroupMembership)) {
-            if (gid !== groupId) next[repoId] = gid;
-          }
-          return {
-            repoGroups: state.repoGroups.filter((g) => g.id !== groupId),
-            repoGroupMembership: next,
-            collapsedRepoGroups: state.collapsedRepoGroups.filter((id) => id !== groupId),
-          };
-        }),
-      reorderRepoGroups: (ids) =>
-        set((state) => ({
-          repoGroups: ids
-            .map((id) => state.repoGroups.find((g) => g.id === id))
-            .filter((g): g is RepoGroup => g !== undefined),
-        })),
-      assignRepoToGroup: (repoId, groupId) =>
-        set((state) => ({
-          repoGroupMembership: { ...state.repoGroupMembership, [repoId]: groupId },
-        })),
-      removeRepoFromGroup: (repoId) =>
-        set((state) => {
-          const { [repoId]: _removed, ...rest } = state.repoGroupMembership;
-          return { repoGroupMembership: rest };
-        }),
-      toggleRepoGroup: (groupId) =>
-        set((state) => ({
-          collapsedRepoGroups: state.collapsedRepoGroups.includes(groupId)
-            ? state.collapsedRepoGroups.filter((id) => id !== groupId)
-            : [...state.collapsedRepoGroups, groupId],
-        })),
+      setWorkspaceOrder: (workspaceOrder) => set({ workspaceOrder }),
+      setActiveWorkspace: (activeWorkspaceId) => set({ activeWorkspaceId }),
       toggleFavouriteRepo: (repoId) =>
         set((state) => ({
           favouriteRepoIds: state.favouriteRepoIds.includes(repoId)
@@ -3636,7 +3584,7 @@ export const useUiStore = create<UiState>()(
       name: 'midnite-studio.ui',
       // Phase 77 Theme C: coalesce the whole-slice write a range-input drag fires per pixel.
       storage: debouncedStorage<PersistedUi>('midnite-studio.ui'),
-      version: 43,
+      version: 45,
       partialize: (state): PersistedUi => ({
         layout: state.layout,
         chatsWidthMode: state.chatsWidthMode,
@@ -3653,6 +3601,7 @@ export const useUiStore = create<UiState>()(
         graphColumnVisibility: state.graphColumnVisibility,
         navMode: state.navMode,
         collapsedNavSections: state.collapsedNavSections,
+        navGroupOrder: state.navGroupOrder,
         collapsedSettingsGroups: state.collapsedSettingsGroups,
         collapsedRepoSections: state.collapsedRepoSections,
         sectionFilters: state.sectionFilters,
@@ -3735,9 +3684,9 @@ export const useUiStore = create<UiState>()(
         egressSwitches: state.egressSwitches,
         historyRetentionDays: state.historyRetentionDays,
         skillExecutionMode: state.skillExecutionMode,
-        repoGroups: state.repoGroups,
-        repoGroupMembership: state.repoGroupMembership,
-        collapsedRepoGroups: state.collapsedRepoGroups,
+        collapsedWorkspaces: state.collapsedWorkspaces,
+        workspaceOrder: state.workspaceOrder,
+        activeWorkspaceId: state.activeWorkspaceId,
         favouriteRepoIds: state.favouriteRepoIds,
         updatesAutoCheck: state.updatesAutoCheck,
         updateChannel: state.updateChannel,
@@ -4131,6 +4080,18 @@ export const useUiStore = create<UiState>()(
             state.loopAgentProfiles && typeof state.loopAgentProfiles === 'object' ? (state.loopAgentProfiles as Record<string, unknown>) : {},
           ).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && AGENT_PROFILE_ID_PATTERN.test(entry[1])),
         );
+        // v43 → v44: the rail regrouped by app category, with a draggable group order. Earlier blobs had none,
+        // so they start on the default order; `collapsedNavSections` keys (workspace, git, agents, gamedev) carry over.
+        state.navGroupOrder = sanitizeNavGroupOrder(state.navGroupOrder);
+        // v44 → v45 (Phase 155 Theme E): Groups are replaced by .code-workspace files; capture any
+        // non-empty legacy groups for the one-time migration dialog and strip the three keys.
+        if (version < 45) {
+          const { state: nextState, captured } = migrateRepoGroups(state);
+          if (captured) {
+            useLegacyRepoGroupsStore.getState().setPending(captured);
+          }
+          return nextState as PersistedUi;
+        }
         return state as PersistedUi;
       },
       /**
@@ -4173,6 +4134,7 @@ export const useUiStore = create<UiState>()(
           graphColumnVisibility: normalizeColumnVisibility(saved.graphColumnVisibility),
           sectionFilters: { ...current.sectionFilters, ...saved.sectionFilters },
           navVisibility: parseNavVisibility(saved.navVisibility ?? current.navVisibility),
+          navGroupOrder: sanitizeNavGroupOrder(saved.navGroupOrder ?? current.navGroupOrder),
           /*
             Re-spread for the reason the comment above gives, and one more: a
             blob written before a later menu entry existed would otherwise
@@ -4200,7 +4162,6 @@ export const useUiStore = create<UiState>()(
           loopModifierSkills: { ...current.loopModifierSkills, ...(saved.loopModifierSkills ?? {}) },
           loopRunOptions: { ...current.loopRunOptions, ...(saved.loopRunOptions ?? {}) },
           ...mergeCustomLoops(saved, current),
-          repoGroupMembership: { ...current.repoGroupMembership, ...saved.repoGroupMembership },
           activeEnvironmentByRepo: {
             ...current.activeEnvironmentByRepo,
             ...saved.activeEnvironmentByRepo,
@@ -4227,6 +4188,15 @@ export const useUiStore = create<UiState>()(
 useUiStore.subscribe((state, prevState) => {
   if (state.activeView !== prevState.activeView) writeSessionActiveView(state.activeView);
 });
+
+/**
+ * A persisted `navGroupOrder` as a clean list of distinct strings. Deliberately not narrowed to known group ids:
+ * that is `normalizeRailGroupOrder`'s job at read time, which keeps the store free of the rail's item lists.
+ */
+export function sanitizeNavGroupOrder(order: unknown): string[] {
+  if (!Array.isArray(order)) return [];
+  return [...new Set(order.filter((key): key is string => typeof key === 'string'))];
+}
 
 /**
  * Route path for a view — AppFrame is router-agnostic and compares strings.

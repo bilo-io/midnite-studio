@@ -1,16 +1,14 @@
 import { defineConfig } from 'vitest/config';
-import { NODE_PROJECTS, projectDir } from './scripts/gate-projects-check.mjs';
+import { NODE_GATE_GROUP_ENV, NODE_GATE_PROJECTS, projectsForGroup } from './scripts/node-gate-groups.mjs';
 
-export const NODE_GATE_PROJECTS = [
-  ...NODE_PROJECTS.filter((id) => id !== 'app').map((id) => `${projectDir(id)}/vitest.config.ts`),
-  './vitest.config.ts',
-  // Phase 146 B4: apps/* are not scanned by NODE_PROJECTS, so the mobile project is listed explicitly.
-  './apps/mobile/vitest.config.ts',
-];
+export { NODE_GATE_PROJECTS };
 
+// `moon run root:test-node` runs this config once per group (scripts/test-node.mjs), one process each, because
+// a single process over every project ran the main process out of heap; see scripts/node-gate-groups.mjs.
+// Run directly with no group set, it still runs every project in one process.
 export default defineConfig({
   test: {
-    projects: NODE_GATE_PROJECTS,
+    projects: projectsForGroup(process.env[NODE_GATE_GROUP_ENV]),
     testTimeout: 30_000,
     hookTimeout: 30_000,
   },

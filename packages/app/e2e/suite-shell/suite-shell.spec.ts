@@ -42,20 +42,23 @@ for (const app of APPS) {
 
     test('renders the shell (title bar, logo, rail, Settings row) and navigates the rail', async ({ page }) => {
       await open(page, app);
-      await expect(page.getByRole('banner', { name: 'Window title bar' })).toContainText(app.name);
+      // The title bar carries location crumbs since #1910; the app's name is its logo tile's.
+      await expect(page.getByRole('banner', { name: 'Window title bar' })).toBeVisible();
       await expect(page.getByTestId('app-logo-tile').getByRole('img', { name: app.name })).toBeVisible();
       const rail = page.getByRole('complementary', { name: 'Views' });
       await expect(rail).toBeVisible();
-      await expect(rail.locator('a[data-view]').first()).toHaveAttribute('aria-current', 'page');
+      // One row is current. Since #1910 the first row is the pinned Dashboard, not the view the app opens on.
+      const current = rail.locator('a[data-view][aria-current="page"]');
+      await expect(current).toHaveCount(1);
       await expect(rail.getByRole('button', { name: 'Settings' })).toBeVisible();
 
-      // Rail navigation: the clicked row becomes the current one.
-      const rows = rail.locator('a[data-view]');
-      expect(await rows.count()).toBeGreaterThan(1);
-      const second = rows.nth(1);
-      await second.click();
-      await expect(second).toHaveAttribute('aria-current', 'page');
-      await expect(rows.first()).not.toHaveAttribute('aria-current', 'page');
+      // Rail navigation: a row that was not current becomes the current one.
+      const startView = await current.getAttribute('data-view');
+      const other = rail.locator(`a[data-view]:not([data-view="${startView}"])`).first();
+      const otherView = await other.getAttribute('data-view');
+      await other.click();
+      await expect(current).toHaveCount(1);
+      await expect(current).toHaveAttribute('data-view', otherView!);
     });
 
     test('opens Settings from the rail and from Mod+, and leaves it again', async ({ page }) => {
@@ -75,8 +78,11 @@ for (const app of APPS) {
       await open(page, app);
       const calls = () => page.evaluate(() => window.__shellCalls?.toggleMaximize ?? -1);
       expect(await calls()).toBe(0);
-      // The bar's own title text sits in the drag region.
-      await page.getByRole('banner', { name: 'Window title bar' }).getByText(app.name).dblclick();
+      // The bar's empty middle, between the crumbs and the clock, is the drag region.
+      const bar = page.getByRole('banner', { name: 'Window title bar' });
+      const box = await bar.boundingBox();
+      if (!box) throw new Error('title bar has no box');
+      await bar.dblclick({ position: { x: box.width / 2, y: box.height / 2 } });
       expect(await calls()).toBe(1);
       await page.getByRole('button', { name: 'Toggle theme' }).dblclick();
       expect(await calls()).toBe(1);

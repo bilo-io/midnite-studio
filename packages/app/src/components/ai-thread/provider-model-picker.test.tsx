@@ -120,4 +120,13 @@ describe('ProviderModelPicker groups (#1699)', () => {
     fireEvent.change(screen.getByLabelText('Search providers'), { target: { value: 'gam' } });
     expect(screen.getAllByTestId('provider-model-picker-provider-list-group').map((g) => g.textContent)).toEqual(['Agents']);
   });
+
+  it('matches group headers when filtering providers', () => {
+    const items = [
+      { id: 'claude', label: 'Claude' },
+      { id: 'ollama', label: 'Ollama', group: 'Local' },
+    ];
+    expect(filterPickerItems(items, 'local').map((i) => i.id)).toEqual(['ollama']);
+    expect(filterPickerItems(items, 'LOCAL').map((i) => i.id)).toEqual(['ollama']);
+  });
 });

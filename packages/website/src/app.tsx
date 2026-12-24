@@ -8,9 +8,10 @@ import { AppsPage } from './pages/apps/apps-page';
 import { DownloadPage } from './pages/download-page';
 import { PricingPage } from './pages/pricing-page';
 import { PrivacyPage } from './pages/privacy-page';
-import { routeFor, type Route } from './routes';
+import { routeFor, workflowSlugFor, type Route } from './routes';
 import { SECTIONS, sectionsFor } from './sections/registry';
 import { getSiteMode, setSiteMode, useSiteMode, type SiteMode } from './site-mode';
+import { WorkflowPage } from './workflows/workflow-page';
 
 /**
  * Each mode's section guide stops: every section in it but the footer,
@@ -121,12 +122,13 @@ const Landing = () => {
  * render the wrong page.
  */
 export const App = () => {
-  const [route, setRoute] = useState<Route>(() =>
-    typeof window === 'undefined' ? 'landing' : routeFor(window.location.pathname),
-  );
+  // The path, not only the route: two workflow pages share a route, and moving between them
+  // (`workflows/nav.tsx` pushes the new path) must still re-render.
+  const [path, setPath] = useState(() => (typeof window === 'undefined' ? '/' : window.location.pathname));
+  const route: Route = routeFor(path);
 
   useEffect(() => {
-    const onPopState = () => setRoute(routeFor(window.location.pathname));
+    const onPopState = () => setPath(window.location.pathname);
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -135,5 +137,6 @@ export const App = () => {
   if (route === 'download') return <DownloadPage />;
   if (route === 'pricing') return <PricingPage />;
   if (route === 'privacy') return <PrivacyPage />;
+  if (route === 'workflow') return <WorkflowPage slug={workflowSlugFor(path) ?? ''} />;
   return <Landing />;
 };

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { MIDNITE_SERVER_HOST } from './server-origin';
+
 /**
  * Phase 115 Theme A — every host the app talks to, in one list.
  *
@@ -22,6 +24,7 @@ export const PRIVACY_SWITCHES = {
   'launcher-catalog': 'Launcher: refresh the app catalog at start',
   'reputation-urlhaus': 'Browser reputation feed: URLhaus',
   'reputation-openphish': 'Browser reputation feed: OpenPhish',
+  'remote-config': 'Remote config (feature flags, banners and ad cadence)',
 } as const;
 
 export type PrivacySwitchId = keyof typeof PRIVACY_SWITCHES;
@@ -82,12 +85,14 @@ export const EGRESS_ENTRIES: readonly EgressHost[] = [
   entry({ host: 'swscan.apple.com', owner: 'guard', sends: 'nothing chosen by Midnite: the Mac’s own `softwareupdate -l` asks Apple which updates are pending, as macOS does itself', trigger: 'automatic', switch: 'guard-feeds' }),
   entry({ host: 'cdn.jsdelivr.net', owner: 'media-video', sends: 'GET only: a pinned animation library, loaded by a video render the user started, no identifiers', trigger: 'user' }),
   entry({ host: 'midnite-apps.vercel.app', owner: 'launcher', sends: 'GET only: the app catalog, no identifiers', trigger: 'automatic', switch: 'launcher-catalog' }),
+  entry({ host: MIDNITE_SERVER_HOST, owner: 'remote-config', sends: 'GET only: feature flags, banners and ad cadence, no identifiers', trigger: 'automatic', switch: 'remote-config' }),
   entry({ host: 'raw.githubusercontent.com', owner: 'launcher', sends: 'GET only: the Studio update feed and each app’s public changelog, no identifiers', trigger: 'automatic', switch: 'launcher-updates' }),
   // ── scheduled feeds (Phase 117 Theme C: pulled whole, matched on this Mac, off by default) ──
   entry({ host: 'urlhaus.abuse.ch', owner: 'browser', sends: 'nothing about the user — a plain GET of the public online-URL list (CC0)', trigger: 'feed', switch: 'reputation-urlhaus', description: 'URLhaus malware URL feed for the Browser app' }),
   entry({ host: 'openphish.com', owner: 'browser', sends: 'nothing about the user — a plain GET of the public community feed', trigger: 'feed', switch: 'reputation-openphish', description: 'OpenPhish community phishing feed for the Browser app' }),
   // ── user-initiated ──
   entry({ host: 'api.openai.com', owner: 'companion', sends: 'the recorded audio and the user’s OpenAI key, for transcription they asked for', trigger: 'user' }),
+  entry({ host: MIDNITE_SERVER_HOST, owner: 'account', sends: 'only once you sign in to a Midnyte Account: the one-time sign-in code, then your session token with each account, entitlements, billing or team request (never repository data, file paths or prompts)', trigger: 'user' }),
   entry({ host: 'raw.githubusercontent.com', owner: 'app', sends: 'GET only: Studio’s public changelog, for the update dialog the user opened', trigger: 'user' }),
   entry({ host: 'github.com', owner: 'media-audio', sends: 'GET only: the General MIDI sample set the user asked for', trigger: 'user' }),
   entry({ host: 'release-assets.githubusercontent.com', owner: 'media-audio', sends: 'GET only: the redirect target of the sample download', trigger: 'user' }),
@@ -207,6 +212,7 @@ export const PRIVACY_SWITCH_DEFAULTS: Record<PrivacySwitchId, boolean> = {
   'launcher-catalog': true,
   'reputation-urlhaus': false,
   'reputation-openphish': false,
+  'remote-config': true,
 };
 
 export function privacySwitchOn(settings: EgressSettings | undefined, id: PrivacySwitchId): boolean {

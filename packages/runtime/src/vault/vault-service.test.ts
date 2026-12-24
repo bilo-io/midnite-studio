@@ -28,6 +28,7 @@ describe('runtime vault — on-disk compatibility', () => {
     expect(VAULT_NAMESPACES.secrets.fileName).toBe('secrets.vault.json');
     expect(VAULT_NAMESPACES['forge-accounts'].fileName).toBe('forge-accounts.vault.json');
     expect(VAULT_NAMESPACES['db-credentials'].fileName).toBe('db-connections.vault.json');
+    expect(VAULT_NAMESPACES['midnite-account']).toEqual({ fileName: 'midnite-account.vault.json', fingerprinted: false, whenUnavailable: 'session' });
   });
 
   it('reads files written in the pre-runtime format, byte for byte', async () => {

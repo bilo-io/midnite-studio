@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { packBundle } from './pack-bundle.mjs';
-import { NOT_BUNDLES, allApps, bundleMatrix } from './release-bundles.mjs';
+import { NOT_BUNDLES, allApps, bundleMatrix, isBundleApp } from './release-bundles.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(path.join(repoRoot, f), 'utf8');
@@ -39,6 +39,52 @@ describe('bundleMatrix', () => {
   it('lists every extracted app for a release (lockstep), sorted', () => {
     expect(allApps(['studio', 'launcher', 'browser', 'cleaner'], has)).toEqual(['browser', 'launcher', 'studio']);
     expect(bundleMatrix(allApps(['studio', 'browser'], has), has).include.map((e) => e.app)).toEqual(['browser']);
+  });
+});
+
+describe('only launcher apps are bundles (dry run 0.0.7)', () => {
+  const has = (dir) => existsSync(path.join(repoRoot, dir, 'moon.yml'));
+  const dirs = readdirSync(path.join(repoRoot, 'apps'));
+  const planned = bundleMatrix(allApps(dirs, has), has).include;
+  const moonId = (dir) => /^id:\s*'?([^'\s]+)'?/m.exec(read(`${dir}/moon.yml`))?.[1];
+
+  it('never plans apps/mobile, the Expo companion, though it has a moon project', () => {
+    expect(has('apps/mobile')).toBe(true);
+    expect(isBundleApp('mobile')).toBe(false);
+    expect(planned.map((e) => e.app)).not.toContain('mobile');
+    expect(bundleMatrix(['mobile'], () => true).include).toEqual([]);
+  });
+  it('every planned bundle names a moon project that exists, with the icon pack-bundle needs', () => {
+    for (const { app, project, dir } of planned) {
+      expect(moonId(dir), app).toBe(project);
+      expect(existsSync(path.join(repoRoot, dir, 'resources/icon.icns')), app).toBe(true);
+    }
+  });
+  it('every app-* moon project under apps/ is planned, so a new app cannot be left out silently', () => {
+    const appProjects = dirs.filter((d) => has(`apps/${d}`) && moonId(`apps/${d}`)?.startsWith('app-') && !NOT_BUNDLES.includes(d));
+    expect(planned.map((e) => e.app).sort()).toEqual(appProjects.sort());
+  });
+});
+
+// Vite's object `alias` matches by prefix: `'@midnite/studio-frame': '…/src/index.ts'` also rewrites
+// `@midnite/studio-frame/viewport3d` to `…/src/index.ts/viewport3d` (ENOTDIR), unless the subpath has
+// its own entry earlier in the object. That broke `app-gamedev:build` in the 0.0.7 dry run.
+describe('every app config aliases each frame subpath ahead of the frame root', () => {
+  const frameExports = Object.keys(JSON.parse(read('packages/frame/package.json')).exports)
+    .filter((k) => k !== '.')
+    .map((k) => `@midnite/studio-frame${k.slice(1)}`);
+  const configs = readdirSync(path.join(repoRoot, 'apps')).flatMap((app) =>
+    ['vite.config.ts', 'vitest.config.ts'].map((f) => `apps/${app}/${f}`).filter((f) => existsSync(path.join(repoRoot, f))),
+  );
+  it.each(configs)('%s', (file) => {
+    const keys = [...read(file).matchAll(/'(@midnite\/[^']+)':/g)].map((m) => m[1]);
+    const root = keys.indexOf('@midnite/studio-frame');
+    if (root < 0) return;
+    const shadowed = frameExports.filter((sub) => {
+      const i = keys.indexOf(sub);
+      return i < 0 || i > root;
+    });
+    expect(shadowed).toEqual([]);
   });
 });
 
@@ -279,7 +325,7 @@ describe('bundle apps declare every moon dependency', () => {
       .filter((dir) => existsSync(path.join(repoRoot, dir, 'package.json')))
       .map((dir) => [moonId(dir), JSON.parse(read(`${dir}/package.json`)).name]),
   );
-  const bundleDirs = projectDirs.filter((dir) => dir.startsWith('apps/') && !NOT_BUNDLES.includes(path.basename(dir)));
+  const bundleDirs = projectDirs.filter((dir) => dir.startsWith('apps/') && isBundleApp(path.basename(dir)));
 
   it.each(bundleDirs)('%s', (dir) => {
     const deps = /^dependsOn:\n((?: {2}- .*\n)+)/m.exec(read(`${dir}/moon.yml`))?.[1] ?? '';

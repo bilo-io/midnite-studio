@@ -3,9 +3,17 @@ import { contextBridge, ipcRenderer, webFrame } from 'electron';
 import { createForgeHostBridge } from '@midnite/studio-feature-forge-host/bridge';
 import { createReportBridge } from '@midnite/studio-feature-report/bridge';
 import { createStartupBridge } from '@midnite/studio-module-startup/bridge';
+import { createScienceBridge } from '@midnite/studio-module-science/bridge';
+import { createHealthBridge } from '@midnite/studio-module-health/bridge';
 import { createWindowChromeBridge } from '@midnite/studio-runtime/app-main/window-chrome-preload';
 
 import {
+  ACCOUNT_CHANNELS,
+  TENANT_CHANNELS,
+  BILLING_CHANNELS,
+  ENTITLEMENTS_CHANNELS,
+  REMOTE_CONFIG_CHANNELS,
+  ADS_CHANNELS,
   APP_VERSION_ARG,
   CHANNELS,
   EVENT_CHANNELS,
@@ -104,6 +112,12 @@ const windowChrome: WindowChromeBridge = createWindowChromeBridge(
  */
 const bridge: Pick<
   MidniteStudioBridge,
+  | 'account'
+  | 'tenants'
+  | 'billing'
+  | 'entitlements'
+  | 'remoteConfig'
+  | 'ads'
   | 'guardSweepNow'
   | 'guardClearBrowserHistory'
   | 'homeDir'
@@ -111,6 +125,7 @@ const bridge: Pick<
   | 'hostname'
   | 'appVersion'
   | 'repos'
+  | 'workspaces'
   | 'log'
   | 'search'
   | 'blame'
@@ -170,6 +185,8 @@ const bridge: Pick<
   | 'report'
   | 'forgeHost'
   | 'startup'
+  | 'science'
+  | 'health'
   | 'watch'
   | 'settings'
   | 'sync'
@@ -206,6 +223,42 @@ const bridge: Pick<
   | 'permissions'
   | 'features'
 > = {
+  account: {
+    get: () => call(ACCOUNT_CHANNELS.get),
+    signIn: () => call(ACCOUNT_CHANNELS.signIn),
+    signUp: () => call(ACCOUNT_CHANNELS.signUp),
+    signOut: () => call(ACCOUNT_CHANNELS.signOut),
+    cancel: () => call(ACCOUNT_CHANNELS.cancel),
+    onChanged: (listener) => subscribe(ACCOUNT_CHANNELS.changed, listener),
+  },
+  tenants: {
+    list: () => call(TENANT_CHANNELS.list),
+    create: (request) => call(TENANT_CHANNELS.create, request),
+    members: (request) => call(TENANT_CHANNELS.members, request),
+    invite: (request) => call(TENANT_CHANNELS.invite, request),
+    setRole: (request) => call(TENANT_CHANNELS.setRole, request),
+    removeMember: (request) => call(TENANT_CHANNELS.removeMember, request),
+    setDefault: (request) => call(TENANT_CHANNELS.setDefault, request),
+    subscription: () => call(TENANT_CHANNELS.subscription),
+  },
+  entitlements: {
+    get: () => call(ENTITLEMENTS_CHANNELS.get),
+    onChanged: (listener) => subscribe(ENTITLEMENTS_CHANNELS.changed, listener),
+  },
+  billing: {
+    checkout: (request) => call(BILLING_CHANNELS.checkout, request),
+    portal: () => call(BILLING_CHANNELS.portal),
+  },
+  remoteConfig: {
+    get: () => call(REMOTE_CONFIG_CHANNELS.get),
+    onChanged: (listener) => subscribe(REMOTE_CONFIG_CHANNELS.changed, listener),
+  },
+  ads: {
+    onShow: (listener) => subscribe(ADS_CHANNELS.show, listener),
+    dismissed: (creativeId) => call(ADS_CHANNELS.dismissed, { creativeId }),
+    reportActivity: (kind) => call(ADS_CHANNELS.reportActivity, { kind }),
+    setGateOpen: (open) => call(ADS_CHANNELS.setGateOpen, { open }),
+  },
   /*
     A plain value, not a channel: it never changes for the life of the process,
     and the terminal header needs it during its first render to `~`-collapse a
@@ -228,6 +281,19 @@ const bridge: Pick<
     clone: (req) => call(CHANNELS.repoClone, req),
     revParse: (req) => call(CHANNELS.repoRevParse, req),
     reorder: (req) => ipcRenderer.send(CHANNELS.repoReorder, req),
+  },
+  workspaces: {
+    list: () => call(CHANNELS.workspaceList),
+    create: (req) => call(CHANNELS.workspaceCreate, req),
+    open: (req) => call(CHANNELS.workspaceOpen, req),
+    forget: (req) => call(CHANNELS.workspaceForget, req),
+    delete: (req) => call(CHANNELS.workspaceDelete, req),
+    rename: (req) => call(CHANNELS.workspaceRename, req),
+    setMeta: (req) => call(CHANNELS.workspaceSetMeta, req),
+    addRepo: (req) => call(CHANNELS.workspaceAddRepo, req),
+    removeRepo: (req) => call(CHANNELS.workspaceRemoveRepo, req),
+    pickIcon: (req) => call(CHANNELS.workspacePickIcon, req),
+    onChanged: (handler) => subscribe(EVENT_CHANNELS.workspaceChanged, handler),
   },
   log: {
     start: (req) => call(CHANNELS.logStart, req),
@@ -487,6 +553,7 @@ const bridge: Pick<
     reviewDue: (req) => call(CHANNELS.notesReviewDue, req),
     reviewGrade: (req) => call(CHANNELS.notesReviewGrade, req),
     capture: (req) => call(CHANNELS.notesCapture, req),
+    saveAsset: (req) => call(CHANNELS.notesSaveAsset, req),
   },
   prompts: {
     list: (req) => call(CHANNELS.promptsList, req),
@@ -1220,6 +1287,8 @@ const bridge: Pick<
   forgeHost: createForgeHostBridge({ call }),
   // Studio's Startup view: the Startup module's own bridge half, so Studio and Midnite Startup expose the same ops.
   startup: createStartupBridge(ipcRenderer).startup,
+  science: createScienceBridge(ipcRenderer).science,
+  health: createHealthBridge(ipcRenderer).health,
   systemHealth: () => call(CHANNELS.systemHealth),
   systemHealthStartSshAgent: () => call(CHANNELS.systemHealthStartSshAgent),
   monitorAgentUsage: () => call(CHANNELS.monitorAgentUsage),
@@ -1251,6 +1320,10 @@ const bridge: Pick<
     settings: {
       get: () => call(CHANNELS.ollamaSettingsGet),
       set: (req) => call(CHANNELS.ollamaSettingsSet, req),
+    },
+    app: {
+      get: () => call(CHANNELS.ollamaAppGet),
+      set: (req) => call(CHANNELS.ollamaAppSet, req),
     },
     search: (req) => call(CHANNELS.ollamaSearch, req),
     cloudList: () => call(CHANNELS.ollamaCloudList),

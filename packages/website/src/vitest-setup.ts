@@ -46,3 +46,19 @@ if (typeof HTMLMediaElement !== 'undefined') {
   HTMLMediaElement.prototype.play = () => Promise.resolve();
   HTMLMediaElement.prototype.pause = () => {};
 }
+
+/**
+ * jsdom has no SVG geometry: `SVGGeometryElement` and its `getTotalLength` /
+ * `getPointAtLength` do not exist, and the agentic-workflow diagrams
+ * (`src/workflows/flow-motion.ts`, copied from bilo.dev) measure their edge
+ * paths on mount to run packets along them. Stub both on `SVGElement` as a
+ * zero-length path, which is what an unlaid-out element would measure anyway.
+ */
+if (typeof SVGElement !== 'undefined') {
+  const proto = SVGElement.prototype as SVGElement & {
+    getTotalLength?: () => number;
+    getPointAtLength?: (distance: number) => { x: number; y: number };
+  };
+  proto.getTotalLength ??= () => 0;
+  proto.getPointAtLength ??= () => ({ x: 0, y: 0 });
+}

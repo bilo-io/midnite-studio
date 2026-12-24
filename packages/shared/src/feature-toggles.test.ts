@@ -5,7 +5,6 @@ import {
   ALWAYS_ON_FEATURE_PACKAGES,
   dependentsOf,
   disabledViews,
-  FEATURE_TOGGLE_GROUPS,
   FEATURE_TOGGLE_IDS,
   featureForCommand,
   featureForView,
@@ -22,11 +21,9 @@ import { COMMAND_IDS } from './keybindings';
 import { resolveSuitePrefs } from './suite-prefs';
 
 describe('feature toggles', () => {
-  it('names only real views, settings pages, commands and groups', () => {
-    const groups = FEATURE_TOGGLE_GROUPS.map((g) => g.id);
+  it('names only real views, settings pages, commands and modules', () => {
     for (const id of FEATURE_TOGGLE_IDS) {
       const spec = featureToggle(id);
-      expect(groups).toContain(spec.group);
       for (const view of spec.views) expect(VIEW_IDS).toContain(view);
       for (const page of spec.settingsPages) expect(SETTINGS_PAGE_IDS).toContain(page);
       for (const command of spec.commands) expect(COMMAND_IDS).toContain(command);
@@ -84,8 +81,8 @@ describe('feature toggles', () => {
     expect(isSettingsPageOff(off, 'accounts')).toBe(false);
     expect(isCommandOff(off, 'view.media')).toBe(true);
     expect(isCommandOff(off, 'palette.open')).toBe(false);
-    // Media's switch takes the GameDev rail group's two views with it.
-    expect(disabledViews(off)).toEqual(['councils', 'media', 'assets', 'game-engine']);
+    // Media's switch takes the GameDev rail group's three views with it.
+    expect(disabledViews(off)).toEqual(['councils', 'media', 'assets', 'environments', 'game-engine']);
     expect(featureForView('reviews')).toBe('forge');
   });
 

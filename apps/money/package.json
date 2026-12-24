@@ -1,6 +1,6 @@
 {
   "name": "@midnite/app-money",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "private": true,
   "description": "Midnite Money — stocks, crypto and a simulated portfolio as their own app: a watchlist, markets, allocation and news, over the finance feature.",
   "type": "module",
@@ -15,8 +15,8 @@
     "@bilo-io/ui": "0.2.0",
     "@midnite/studio-feature-finance": "workspace:*",
     "@midnite/studio-feature-ledger": "workspace:*",
-    "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-feature-monitor": "workspace:*",
+    "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-frame": "workspace:*",
     "@midnite/studio-module-accountant": "workspace:*",
     "@midnite/studio-module-money": "workspace:*",
@@ -36,13 +36,13 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
-    "electron": "^45.2.1",
+    "electron": "^45.3.0",
     "esbuild": "^0.28.0",
     "jsdom": "^25.0.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.6.3",
-    "vite": "^6.0.5",
+    "vite": "^6.4.6",
     "vitest": "^4.0.0"
   }
 }

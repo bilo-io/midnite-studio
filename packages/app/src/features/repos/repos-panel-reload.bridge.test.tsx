@@ -95,6 +95,6 @@ describe('the repositories sidebar, across a reload', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Worktrees' })).toBeTruthy();
-    expect(heading('Local')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Local' })).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@midnite/studio-db-engine",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "private": true,
   "description": "Pure Node/TS database layer — Postgres/MySQL/MariaDB/MSSQL drivers behind one interface, connection pooling, schema introspection, statement sniffing. No electron imports.",
   "main": "./dist/index.js",
@@ -23,10 +23,10 @@
     "@midnite/studio-shared": "workspace:*",
     "better-sqlite3": "^13.0.3",
     "mariadb": "^3.4.0",
-    "mysql2": "^3.11.5",
+    "mysql2": "^3.25.0",
     "pg": "^8.13.1",
     "pg-cursor": "^2.12.0",
-    "tedious": "^18.6.1",
+    "tedious": "^20.4.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {

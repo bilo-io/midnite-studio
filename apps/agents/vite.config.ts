@@ -34,6 +34,8 @@ export default defineConfig({
       '@midnite/studio-module-agents/renderer': at('../../packages/modules/agents/renderer/index.ts'),
       '@midnite/studio-feature-monitor/renderer': at('../../packages/features/monitor/renderer/index.ts'),
       '@midnite/studio-shared': at('../../packages/shared/src/index.ts'),
+      '@midnite/studio-frame/knowledge': at('../../packages/frame/src/knowledge/index.ts'),
+      '@midnite/studio-frame/viewport3d': at('../../packages/frame/src/viewport3d/index.ts'),
       '@midnite/studio-frame': at('../../packages/frame/src/index.ts'),
       '@midnite/studio-feature-report/renderer': at('../../packages/features/report/renderer/index.ts'),
       '@midnite/studio-feature-chats/renderer': at('../../packages/features/chats/renderer/index.ts'),

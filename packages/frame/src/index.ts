@@ -588,7 +588,39 @@ export {
   type TitlebarStatusState,
 } from './prefs/titlebar-status-store';
 export { useMonitorPrefsStore, type MonitorPrefsState } from './prefs/monitor-prefs-store';
+export {
+  isRightStatusSegmentVisible,
+  useStatusBarPrefsStore,
+  type StatusBarPrefsState,
+} from './prefs/status-bar-prefs-store';
 export { useFeatureFlag, useFeatureFlagsStore, type FeatureFlagsState } from './prefs/feature-flags-store';
+export {
+  startEntitlementsSync,
+  useEntitlements,
+  useEntitlementsStore,
+  type EntitlementsState,
+} from './prefs/entitlements-store';
+export {
+  startRemoteConfigSync,
+  useRemoteConfig,
+  useRemoteConfigStore,
+  type RemoteConfigState,
+} from './prefs/remote-config-store';
+export { useBannersStore, useDismissedBanners, type BannersState } from './prefs/banners-store';
+export {
+  MarketingBanner,
+  MarketingBannerSlot,
+  type MarketingBannerProps,
+  type MarketingBannerSlotProps,
+} from './banners/banner';
+export {
+  AdInterstitial,
+  AdInterstitialHost,
+  resolveAdImageUrl,
+  type AdInterstitialHostProps,
+  type AdInterstitialProps,
+} from './ads/ad-interstitial';
+export { useAccess } from './prefs/use-access';
 export {
   useDisabledFeatures,
   useFeatureOn,
@@ -617,11 +649,43 @@ export {
   type SuiteSettingsPageId,
 } from './settings/settings-pages';
 export { SettingsView, type SettingsViewProps } from './settings/settings-view';
+// Settings sidebar search: the pure matcher and the registry-built index.
+export {
+  fold as foldSettingsSearchText,
+  highlightSegments,
+  matchEntry as matchSettingsSearchEntry,
+  searchSettings,
+  tokenize as tokenizeSettingsSearch,
+  type HighlightSegment,
+  type SettingsSearchEntry,
+  type SettingsSearchHit,
+  type SettingsSearchPageResult,
+} from './settings/settings-search';
+export { buildSettingsSearchIndex, SETTINGS_PAGE_KEYWORDS } from './settings/settings-search-index';
 export { SuiteAppearancePage } from './settings/suite-appearance-page';
+export {
+  SUITE_STATUS_BAR_RIGHT_ITEMS,
+  StatusBarSettingsSection,
+  type StatusBarSettingsItem,
+  type StatusBarSettingsSectionProps,
+} from './settings/status-bar-settings-section';
 export { MonitorMetricsSection, SuiteMonitorPage } from './settings/suite-monitor-page';
 export { useSyncedView } from './shell/use-synced-view';
 export { ModuleViewRouter, type ModulePane } from './shell/module-view-router';
 export { SuiteAppShell, SUITE_APP_SETTINGS_PAGES, suiteAppSettingsPages, type SuiteAppShellProps } from './shell/suite-app-shell';
+export { DASHBOARD_VIEW } from './shell/nav-config';
+export { SuiteTitleBarNav, type SuiteTitleBarNavProps } from './shell/titlebar/suite-title-bar-nav';
+export { useSuiteRepoStore } from './shell/titlebar/suite-repo-store';
+export { SuiteDashboardView, type SuiteDashboardViewProps } from './dashboard/suite-dashboard-view';
+export {
+  allowedWidgetsForApp,
+  defaultLayoutForApp,
+  SUITE_WIDGETS,
+  type SuiteWidgetId,
+  type SuiteWidgetLayout,
+  type SuiteWidgetSpec,
+} from './dashboard/suite-widget-ids';
+export type { ExtraWidgetRenderers } from './dashboard/suite-widgets';
 
 // The AI-thread presentational kit Chats and Councils share (Phase 133 Theme C).
 export {
@@ -638,3 +702,14 @@ export {
   scrollToBottom,
   threadMotionReduced,
 } from './chat';
+
+// Upgrade gate (Phase 157 Theme C).
+export {
+  UpgradeGate,
+  UpgradeGateHost,
+  describeUpgradeSurface,
+  useUpgradeGate,
+  useUpgradeGateStore,
+  type UpgradeGateProps,
+  type UpgradeGateSurface,
+} from './upgrade/upgrade-gate';

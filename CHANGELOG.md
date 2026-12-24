@@ -20,6 +20,43 @@ that mirror is what the in-app release-notes popover actually reads (see
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-08
+
+### Added
+- **Midnyte.** The suite now wears its new name: the wordmark in Studio's rail (in the animated brand gradient), the title bar, setup and settings, the launcher, the website at midnyte.studio and its Open Graph card.
+- **A new Studio sidebar, grouped by app** (#1894). A collapsible **Core** group (Dashboard, Sessions) sits on top, then Workspace, Mind, Agents, Git, Coder, Media, Money, Startup and GameDev. Drag a group header (or press Alt+↑/↓ on it) to reorder the groups; the order is remembered. Prompt Lab is now **Prompts** and Midnyte Git is **Self-Hosted**.
+- **Midnyte Git and the forge host** (Phase 119). Run your own Forgejo on this Mac: mirrors and backups of your repositories on a schedule or on push, Git LFS without a quota, local runners (including macOS jobs on a trust-gated host runner), workflows run with act, per-repository egress allowlists, storage on your own drives, a failover runbook with restore, and access from other machines over Tailscale or LAN TLS. Studio shows the forge's issues and runs, with artefact download.
+- **Custom agents** (Phase 154). An Agents page with a Builder tab. Your agents can sit on a council, run in workflows and loops, and take a hand-off from the companion or a chat.
+- **Councils** (Phases 133–134): threads, follow-ups, a synthesis that finishes, synthesizer presets and a member cap.
+- **Prompts** (Phase 110): prompt templates, repository context assembly, a tokenizer and budget simulator, a context-window visualizer and multi-model comparison runs.
+- **A full level editor for games** (Phases 132–145): 2D and 3D views, multi-select, clipboard, align and distribute, prefabs, a scatter brush, a shared asset library, terrain-aware editing, wangsets and animated tiles, floors and sections, sky, sun and fog, entity types and links, gameplay rules with reachability, a Problems panel, history with visual diff, comment pins, a minimap and a measure tool. Play from here with hot reload, a game doctor, and level tools agents can use over the midnite MCP server.
+- **Media**: an Animations library (Sketchfab search, a retargeted preview, import into a game), local sound effects in a new **SFX** tab (Stable Audio Open Small), and more control over SF3D image-to-3D models.
+- **New apps in the suite**: **Startup** (roadmap, costs and runway, vendors and contracts, invoicing posted to the books, fleet projections and investor updates; also inside Studio), **Science** (notebooks with maths, compute, plot and molecule cells, plus the Simulator), **Health** (body metrics, meals, workouts and progress, kept on this Mac) and **Money** with the Books module (accounts, a journal, bank CSV import with rules, reports and UK tax estimates).
+- **Guard** (Phase 122): findings with copyable fixes and agent prompts, checks for the Mac itself and for visited sites, unusual agent behaviour from the audit trail, lockfile changes with no pull request, and one-click actions (move a secret to the vault, redact a line, update or remove a package on a branch).
+- **Privacy** (Phase 115): more network clients behind the outbound host registry, per-launch tokens for the MCP server and terminal broker, signed expiring LAN stream URLs, and a privacy page.
+- **Settings** (Phase 114): one settings registry behind the palette (Set and Toggle rows), voice, and agent tools that need your permission; a Permissions page with live macOS checks; and switching whole features off in Settings ▸ Features.
+- **Sessions and terminal**: chats and terminal sessions as one list with a Chat | Terminal toggle, hand-offs, sessions grouped by folder with drag-to-reorder, a Runs view over every run ledger, and loops whose checks come from your own trusted test suite.
+- **Monitor recovery** (Phase 148): Free RAM, Clean system and Full recovery actions, and an inventory of lost processes.
+- **Knowledge**: four more graph renderers and `knowledge.find` / `knowledge.neighbours` agent tools.
+- **Release notes everywhere** (Phase 131): a version pill with a What's new drop-up in every app, and a Changelog tab in the launcher.
+- **A software bill of materials** (CycloneDX) for Studio and the launcher, attached to the release and listed in `SHA256SUMS`.
+
+### Changed
+- **Gamer is now GameDev** and **Vanguard shows as Guardian**.
+- The Agents header and its tabs share one row.
+- Faster editor and commit graph: Monaco loads only its editor API, graph lanes run through, and busy stores are debounced.
+
+### Fixed
+- **Terminal**: scrollback replays at the right width, true colour is on, a host agent's environment no longer leaks into Studio's terminals, and sessions from a previous build's broker can be recovered or ended.
+- **Privacy and permissions**: no protected-folder access you didn't ask for, and no Keychain access while the app starts.
+- **Installs**: installing a local build quits the running app first, a bundle with no renderer is refused, and the MCP server's path exists in packaged builds.
+- **Security**: dependency audit refreshed (10 advisories fixed, the rest re-justified), plus zod 4, KaTeX, mathjs and tar updates.
+- The Maps tab no longer flashes, SF3D image-to-3D no longer crashes, and the Browser's download scan runs again.
+- Many smaller fixes across sessions, chats, games, Startup and Vault.
+
+### Removed
+- The game showreel projects in Media.
+
 ## [0.0.6] - 2026-10-31
 
 > **Using the 0.0.5 launcher?** It cannot update itself and its Studio install can fail with `ditto: Couldn't read pkzip signature`. Reinstall it once from a terminal: `curl -fsSL https://midnite-apps.vercel.app/install.sh | sh`.
@@ -131,7 +168,8 @@ Covers everything since 0.0.1; the 0.0.2 test release shipped without notes.
 - User-level skills management option accessible via the Midnite menu.
 - Full two-pane Notes manager with Monaco code editor, Markdown preview, and persistent disk storage.
 
-[Unreleased]: https://github.com/bilo-io/midnite-studio/compare/v0.0.6...HEAD
+[Unreleased]: https://github.com/bilo-io/midnite-studio/compare/v0.0.7...HEAD
+[0.0.7]: https://github.com/bilo-io/midnite-studio/releases/tag/v0.0.7
 [0.0.6]: https://github.com/bilo-io/midnite-studio/releases/tag/v0.0.6
 [0.0.5]: https://github.com/bilo-io/midnite-studio/releases/tag/v0.0.5
 [0.0.4]: https://github.com/bilo-io/midnite-studio/releases/tag/v0.0.4

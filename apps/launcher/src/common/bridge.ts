@@ -1,4 +1,6 @@
+import type { AccountBridge, PlanId } from '@midnite/studio-shared/account';
 import type { ChangelogAppId } from '@midnite/studio-shared/release';
+import type { RemoteConfigBridge } from '@midnite/studio-shared/remote-config';
 
 import type { AppId, BundleAppId } from './catalog';
 import type { ChangelogPayload } from './changelog';
@@ -47,6 +49,15 @@ export const LAUNCHER_CHANNELS = {
   changelogOpen: 'launcher:changelog:open',
   themeSet: 'launcher:theme:set',
   changelogGet: 'launcher:changelog:get',
+  /** Phase 156 Theme D: the signed-in account's plan for the menu badge (`PlanId | null`). */
+  accountPlan: 'launcher:account:plan',
+  /** Opens `${MIDNITE_SERVER_ORIGIN}/account` in the browser. */
+  accountManage: 'launcher:account:manage',
+  /** Phase 157 Theme D: marketing banner dismissals (suite-prefs) and CTA links. */
+  bannersDismissed: 'launcher:banners:dismissed',
+  bannersDismiss: 'launcher:banners:dismiss',
+  bannersChanged: 'launcher:banners:changed',
+  bannersOpenHref: 'launcher:banners:open-href',
 } as const;
 
 /** An installed copy of Midnite Studio. `version` is `null` when its Info.plist would not say. */
@@ -129,6 +140,24 @@ export type LauncherPrivacy = {
 export type StatusOptions = { manual?: boolean };
 
 export type LauncherBridge = {
+  /** Midnyte Account (Phase 156 Theme C) — the same shape as `window.midniteStudio.account`, over `ACCOUNT_CHANNELS`. */
+  account: AccountBridge;
+  /** The launcher's account extras (Phase 156 Theme D). */
+  accountExtras: {
+    /** The plan for the menu badge; `null` when signed out or the server cannot say. Never throws. */
+    plan(): Promise<PlanId | null>;
+    /** "Manage account": the server's account page in the browser. */
+    manage(): Promise<LauncherResult>;
+  };
+  /** Remote config: flags, banners, ad cadence (Phase 157 Theme A). */
+  remoteConfig: RemoteConfigBridge;
+  /** Marketing banner dismissals (suite-prefs `banners.dismissed`) and CTA links (Phase 157 Theme D). */
+  banners: {
+    dismissed(): Promise<string[]>;
+    dismiss(id: string): Promise<string[]>;
+    onChanged(listener: (dismissed: string[]) => void): () => void;
+    openHref(href: string): Promise<LauncherResult>;
+  };
   launcherVersion: string;
   platform: { os: string; arch: string };
   studio: {

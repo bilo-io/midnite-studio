@@ -231,7 +231,11 @@ export const VIEW_FILTERS: Record<ViewId, ViewFilter> = {
   media: WORK_IN_PROGRESS,
   // GameDev's assets and games are not repo-scoped sidebar content either.
   assets: WORK_IN_PROGRESS,
+  environments: WORK_IN_PROGRESS,
   'game-engine': WORK_IN_PROGRESS,
+  science: WORK_IN_PROGRESS,
+  health: WORK_IN_PROGRESS,
+  browser: WORK_IN_PROGRESS,
   // A formality the `Record` demands, same reasoning as `database`: an
   // Ollama daemon is not repo-scoped, so this view shows no sidebar section
   // to narrow in the first place (Phase 96 Theme C).

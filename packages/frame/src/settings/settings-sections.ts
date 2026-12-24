@@ -43,7 +43,7 @@ export const SETTINGS_SECTIONS: Record<SettingsPageId, readonly SettingsSection[
     section('Location'),
   ],
   permissions: [section('macOS permissions', 'screen recording', 'microphone', 'camera', 'accessibility', 'full disk access', 'tccutil')],
-  // The group sections are drawn from `FEATURE_TOGGLE_GROUPS`, so only the static one is anchored here.
+  // The group sections are drawn from the rail's groups, so only the static one is anchored here.
   features: [section('Always on', 'feature', 'toggle', 'terminal', 'accounts')],
   graph: [
     section('Style'),
@@ -156,6 +156,12 @@ export const SETTINGS_SECTIONS: Record<SettingsPageId, readonly SettingsSection[
   ],
   'web-apps': [
     section('Third-party apps'),
+  ],
+  // Phase 156 Theme D: the Midnyte Account page.
+  account: [
+    section('Midnyte Account', 'sign in', 'sign out', 'email'),
+    section('Plan', 'subscription', 'billing', 'renewal'),
+    section('Team', 'members', 'invite', 'role'),
   ],
   accounts: [
     section('Accounts'),

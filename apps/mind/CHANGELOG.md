@@ -8,6 +8,11 @@ Released sections are mirrored to the public release feed by the release flow.
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-08
+
+### Changed
+- Released in lockstep with the suite; no changes specific to Midnite Mind.
+
 ## [0.0.6] - 2026-10-31
 
 ### Added

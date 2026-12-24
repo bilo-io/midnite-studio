@@ -1,0 +1,2394 @@
+{
+  "info": {
+    "_postman_id": "b6f3e2a4-5c1d-4e8f-9a7b-3d2c1e0f9a81",
+    "name": "Midnyte Server API",
+    "description": "Every route of the Midnyte Accounts server (`packages/server`): health, Better Auth sign-up and sign-in, the desktop PKCE and handoff flows, the signed-in user, tenants, members and invites, billing, remote config and the admin API. Pair it with the **Midnyte server (local)** environment. Start with **Auth ▸ Sign up** (or **Sign in**): its test script stores `{{sessionToken}}`, which the signed-in requests send as `Authorization: Bearer {{sessionToken}}`, and **Create tenant** stores `{{tenantId}}`. See `packages/server/postman/README.md`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "description": "Liveness. No auth.",
+      "item": [
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('server answered', function () {",
+                  "  pm.expect(pm.response.code === 200 || pm.response.code === 503).to.be.true;",
+                  "});",
+                  "pm.test('database is up', function () {",
+                  "  pm.expect(pm.response.json().db).to.equal('up');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "description": "Pings the database (2 s timeout). `200 { \"ok\": true, \"db\": \"up\", \"version\" }`, or `503 { \"ok\": false, \"kind\": \"error\", \"message\", \"db\": \"down\", \"version\" }` when `DATABASE_URL` is unset or Neon is unreachable. No auth, not rate-limited."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "Better Auth email sign-up and sign-in at `/api/auth/*` (bearer plugin on, so the session token works as `Authorization: Bearer`), plus the desktop PKCE flow and the launcher-to-Studio handoff under `/api/v1/auth/desktop/*`. Auth writes are limited to 10 requests/min per IP per route (the Better Auth POSTs share one bucket). The Better Auth POSTs send `Origin: {{baseUrl}}`, which its origin check needs in clients that keep cookies (desktop Postman).",
+      "item": [
+        {
+          "name": "Sign up (email)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
+                  "const token = body.token || pm.response.headers.get('set-auth-token');",
+                  "pm.test('returned a session token', function () {",
+                  "  pm.expect(token).to.be.a('string');",
+                  "});",
+                  "if (token) pm.environment.set('sessionToken', token);",
+                  "if (body.user && body.user.id) pm.environment.set('userId', body.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-up/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "sign-up",
+                "email"
+              ]
+            },
+            "description": "Better Auth email + password sign-up (password at least 10 characters; email verification is off for the alpha). Creates the user, their personal tenant, an admin membership and a free subscription, and signs them in. Answers Better Auth's own shape `{ token, user }` (not the `/api/v1` envelope). The test script stores the token as `{{sessionToken}}` and the user id as `{{userId}}`. A second run with the same email fails (the user already exists); use **Sign in** instead.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{userName}}\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sign in (email)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
+                  "const token = body.token || pm.response.headers.get('set-auth-token');",
+                  "pm.test('returned a session token', function () {",
+                  "  pm.expect(token).to.be.a('string');",
+                  "});",
+                  "if (token) pm.environment.set('sessionToken', token);",
+                  "if (body.user && body.user.id) pm.environment.set('userId', body.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-in/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "sign-in",
+                "email"
+              ]
+            },
+            "description": "Better Auth email + password sign-in. Answers `{ redirect, token, url, user }`, plus a `set-auth-token` header (bearer plugin). The test script stores the token as `{{sessionToken}}`, which every signed-in request then sends as `Authorization: Bearer {{sessionToken}}`. Sessions last 30 days and slide after 7.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/get-session",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "get-session"
+              ]
+            },
+            "description": "Better Auth's current session and user for the bearer token, or `null` when signed out. An `admin`-audience token is refused here (`401`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Sign out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Origin",
+                "value": "{{baseUrl}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-out",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "sign-out"
+              ]
+            },
+            "description": "Ends the bearer's Better Auth session. `{{sessionToken}}` stops working afterwards; sign in again for a new one.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Desktop authorize (open in a browser)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/desktop/authorize?redirect_uri=http://127.0.0.1:{{loopbackPort}}/callback&state={{pkceState}}&code_challenge={{pkceChallenge}}&code_challenge_method=S256&client=studio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "desktop",
+                "authorize"
+              ],
+              "query": [
+                {
+                  "key": "redirect_uri",
+                  "value": "http://127.0.0.1:{{loopbackPort}}/callback"
+                },
+                {
+                  "key": "state",
+                  "value": "{{pkceState}}"
+                },
+                {
+                  "key": "code_challenge",
+                  "value": "{{pkceChallenge}}"
+                },
+                {
+                  "key": "code_challenge_method",
+                  "value": "S256"
+                },
+                {
+                  "key": "client",
+                  "value": "studio"
+                }
+              ]
+            },
+            "description": "Step 1 of desktop sign-in (RFC 8252 loopback + PKCE S256). **Open this URL in a browser rather than sending it here**: it stores a 10-minute request and `302`s to `/login?desktop=<id>`; after sign-in and the consent page, the browser is sent to `http://127.0.0.1:{{loopbackPort}}/callback?code=…&state=…`. Nothing listens there, so the page fails to load, but the address bar holds the one-time `code` (valid 60 s): paste it into `{{desktopCode}}` and run **Desktop token** at once. Sent from the API client, this answers the login page's HTML after following the redirect. `{{pkceChallenge}}` is `BASE64URL(SHA256({{pkceVerifier}}))` for the fixed dev pair in the environment. `client` is `studio` or `launcher`; add `&screen=signup` to land on sign-up."
+          },
+          "response": []
+        },
+        {
+          "name": "Desktop token (redeem PKCE code)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
+                  "if (body.ok) pm.environment.set('desktopToken', body.data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/desktop/token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "desktop",
+                "token"
+              ]
+            },
+            "description": "Step 2 of desktop sign-in: spends the one-time code from the loopback redirect with its PKCE verifier for a fresh `app` session. `client` must match the authorize request. Answers `{ ok: true, data: { token, expiresAt, account } }`, where `account` is an `AccountSummary`; the test script stores the token as `{{desktopToken}}`. A spent, expired or mismatched code is `400 invalid`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{desktopCode}}\",\n  \"code_verifier\": \"{{pkceVerifier}}\",\n  \"client\": \"studio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Desktop handoff (mint code)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
+                  "if (body.ok) pm.environment.set('handoffCode', body.data.code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/desktop/handoff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "desktop",
+                "handoff"
+              ]
+            },
+            "description": "Launcher-to-Studio handoff: the bearer's user, as a 60-second single-use code only Studio can redeem with the matching verifier. Needs `Authorization: Bearer {{sessionToken}}` (run **Auth ▸ Sign in (email)** first). Answers `{ ok: true, data: { code } }`; the test script stores it as `{{handoffCode}}`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code_challenge\": \"{{pkceChallenge}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Desktop handoff redeem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
+                  "if (body.ok) pm.environment.set('desktopToken', body.data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/desktop/handoff/redeem",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "desktop",
+                "handoff",
+                "redeem"
+              ]
+            },
+            "description": "Spends a handoff code (run **Desktop handoff** first, within 60 s) with its verifier for a fresh Studio `app` session. `client` must be `studio`. Answers `{ ok: true, data: { token, expiresAt, account } }`; the test script stores the token as `{{desktopToken}}`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{handoffCode}}\",\n  \"code_verifier\": \"{{pkceVerifier}}\",\n  \"client\": \"studio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Desktop revoke",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "pm.environment.set('desktopToken', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{desktopToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/desktop/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "desktop",
+                "revoke"
+              ]
+            },
+            "description": "Ends the bearer's own session. Sends `{{desktopToken}}` (from **Desktop token** or **Desktop handoff redeem**) so your main `{{sessionToken}}` survives; the test script clears `{{desktopToken}}`. No body. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Me",
+      "description": "The signed-in user. Needs `Authorization: Bearer {{sessionToken}}` (run **Auth ▸ Sign in (email)** first).",
+      "item": [
+        {
+          "name": "Get me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
+                  "if (body.ok) {",
+                  "  pm.environment.set('userId', body.data.userId);",
+                  "  pm.environment.set('defaultTenantId', body.data.tenantId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "description": "The caller's `AccountSummary`: `{ userId, email, name, tenantId, tenantName, role, isPlatformAdmin }` for their default tenant. The test script stores `{{userId}}` and `{{defaultTenantId}}` (the default tenant). Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get entitlements",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/entitlements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "entitlements"
+              ]
+            },
+            "description": "The plan features the caller's default tenant is entitled to. Answers the anonymous (free) entitlements when the bearer is missing or invalid, rather than 401. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get subscription",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/subscription",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "subscription"
+              ]
+            },
+            "description": "The default tenant's live subscription summary (`{ planId, status, statusReason, … }`), or `data: null` when the user has no default tenant. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Set default tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/default-tenant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "default-tenant"
+              ]
+            },
+            "description": "Makes `tenantId` (a uuid of a tenant the caller belongs to) the default one that `/me`, `/me/subscription` and billing act on. Answers `data: null`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantId\": \"{{tenantId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete me (destructive)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "description": "**Deletes the account**: cancels billing for the personal tenant, then deletes the user, their personal tenant and every session, and writes an `audit_log` row. Refused with `403 forbidden` on a session older than 15 minutes (sign in again first) and `409 conflict` while the user is the only admin of a team. No body. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Tenants, members and invites",
+      "description": "Team tenants, their members and invites. Needs `Authorization: Bearer {{sessionToken}}` (run **Auth ▸ Sign in (email)** first). Roles are `viewer`, `editor` and `admin`.",
+      "item": [
+        {
+          "name": "List tenants",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants"
+              ]
+            },
+            "description": "Every tenant the caller belongs to, as `TenantSummary[]`: `{ id, name, kind: \"personal\" | \"team\", role, isDefault }`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () {",
+                  "  pm.expect(pm.response.code).to.equal(201);",
+                  "});",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
+                  "if (body.ok) pm.environment.set('tenantId', body.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants"
+              ]
+            },
+            "description": "Creates a team tenant with the caller as its admin. `name` is 1-80 characters. Answers `201` with its `TenantSummary`; the test script stores the id as `{{tenantId}}`, which the rest of this folder uses. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Team\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Rename tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/{{tenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "{{tenantId}}"
+              ]
+            },
+            "description": "Renames `{{tenantId}}` (needs `tenant.update`, i.e. admin). Answers the updated `TenantSummary`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Team (renamed)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List members",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/{{tenantId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "{{tenantId}}",
+                "members"
+              ]
+            },
+            "description": "`{ tenantId, kind, seats, members: [{ userId, email, name, role, joinedAt }] }` (`seats` is `null` for a personal tenant). Copy a member's `userId` into `{{memberUserId}}` for the two member requests below. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create invite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () {",
+                  "  pm.expect(pm.response.code).to.equal(201);",
+                  "});",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
+                  "if (body.ok) {",
+                  "  const parts = body.data.link.split('/invite/');",
+                  "  pm.environment.set('inviteToken', decodeURIComponent(parts[parts.length - 1]));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/{{tenantId}}/invites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "{{tenantId}}",
+                "invites"
+              ]
+            },
+            "description": "Invites an email to `{{tenantId}}` (needs `members.invite`). Answers `201 { inviteId, tenantId, email, role, link, expiresAt }`, where `link` is `<BETTER_AUTH_URL>/invite/<token>`; the test script stores the token as `{{inviteToken}}`. `409` when the email is already a member, for a personal tenant, or when the tenant is out of seats: a new team tenant's free subscription has **1 seat**, so a fresh **Create tenant** answers `409 seat limit` here until it has 2+ seats. Billing acts on the default tenant, so run **Me ▸ Set default tenant** with `{{tenantId}}` first, then **Billing ▸ Create checkout session** with `planId: \"team\"`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{inviteEmail}}\",\n  \"role\": \"editor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Accept invite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invites/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invites",
+                "accept"
+              ]
+            },
+            "description": "Accepts an invite as the signed-in user, whose email must match the invite. To try it, sign in as the invited account (set `{{userEmail}}`/`{{userPassword}}` to it and run **Sign in**) and send this with `{{inviteToken}}` from **Create invite**. Answers `{ tenantId, role }`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Set member role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/{{tenantId}}/members/{{memberUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "{{tenantId}}",
+                "members",
+                "{{memberUserId}}"
+              ]
+            },
+            "description": "Changes `{{memberUserId}}`'s role in `{{tenantId}}` (needs `members.updateRole`). `409` if it would leave the tenant with no admin. Answers `data: null`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"viewer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove member",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/{{tenantId}}/members/{{memberUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "{{tenantId}}",
+                "members",
+                "{{memberUserId}}"
+              ]
+            },
+            "description": "Removes `{{memberUserId}}` from `{{tenantId}}` (needs `members.remove`, unless it is yourself leaving). `409` if it would leave the tenant with no admin, or on a personal tenant. No body; answers `data: null`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Billing",
+      "description": "Stripe-backed billing for the caller's **default** tenant (needs `billing.manage`, i.e. admin). Needs `Authorization: Bearer {{sessionToken}}` (run **Auth ▸ Sign in (email)** first). Checkout and portal need the `stripe` env group set on the server.",
+      "item": [
+        {
+          "name": "Create checkout session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/billing/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "billing",
+                "checkout"
+              ]
+            },
+            "description": "Starts Stripe Checkout. `planId` is `pro` or `team`; `seats` (1-1000) is required and at least 2 for `team`, ignored for `pro`. Answers `{ url }`, the Checkout page to open. `409` when the tenant already has a paid subscription (use the portal). Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"team\",\n  \"seats\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create portal session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/billing/portal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "billing",
+                "portal"
+              ]
+            },
+            "description": "A Stripe Customer Portal session for the default tenant (creating its Stripe customer if needed). No body; answers `{ url }`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "List invoices",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/billing/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "billing",
+                "invoices"
+              ]
+            },
+            "description": "The default tenant's most recent invoices, as mirrored from Stripe by the webhook. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Stripe webhook (reference only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Stripe-Signature",
+                "value": "t=0,v1=replace-me",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/stripe/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stripe",
+                "webhook"
+              ]
+            },
+            "description": "Documentation only: **this will not verify**. The handler checks the `Stripe-Signature` header against `STRIPE_WEBHOOK_SECRET` over the raw body and answers `400 invalid` (`Missing Stripe-Signature` / `Invalid signature`) before acting on it. To exercise it locally, use `stripe listen --forward-to localhost:4100/api/stripe/webhook` and `stripe trigger <event>`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"evt_test\",\n  \"type\": \"customer.subscription.updated\",\n  \"data\": {\n    \"object\": {}\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Config",
+      "description": "Remote config for every app. Public, no auth.",
+      "item": [
+        {
+          "name": "Get remote config",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200 or 304', function () {",
+                  "  pm.expect(pm.response.code === 200 || pm.response.code === 304).to.be.true;",
+                  "});",
+                  "const etag = pm.response.headers.get('etag');",
+                  "if (etag) pm.environment.set('configEtag', etag);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "If-None-Match",
+                "value": "{{configEtag}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/config",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "config"
+              ]
+            },
+            "description": "The latest published remote config (or the built-in default when none is published), as the bare `RemoteConfig` JSON, not the envelope. Carries `ETag: \"v<version>\"` (`\"v0\"` while nothing is published) and `Cache-Control: public, s-maxage=300, stale-while-revalidate=3600`. The test script stores the ETag as `{{configEtag}}`; enable the `If-None-Match` header and send again to get `304 Not Modified`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "The admin console's API, `/api/admin/*`. Needs the admin app credential (`Authorization: Admin-App {{adminAppSecret}}` plus `X-Midnite-Client: admin`) and an admin session in `X-Midnite-Admin-Session: {{adminSessionToken}}` (run **Admin ▸ Admin sign-in** first). Any failure of that gate is the same `404 Not found`, by design, so a 404 here usually means a wrong secret or an expired admin session. The account must be a platform admin: `pnpm --filter @midnite/server admin:grant <email>`, or list it in `MIDNITE_ADMIN_EMAILS` before it signs up.",
+      "item": [
+        {
+          "name": "Admin sign-in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "let body = {};",
+                  "try { body = pm.response.json(); } catch (e) { body = {}; }",
+                  "if (body.ok) pm.environment.set('adminSessionToken', body.data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/auth/sign-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "auth",
+                "sign-in"
+              ]
+            },
+            "description": "Checks the app credential only (no session yet), then email + password for a platform admin. Mints a 12-hour, non-sliding `admin`-audience session: `{ token, expiresAt, admin }`; the test script stores the token as `{{adminSessionToken}}`. 5 attempts/min per IP; 10 failures lock the email for 15 minutes (`429`). Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Overview",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "overview"
+              ]
+            },
+            "description": "Headline counts: `{ users, tenants, activeSubscriptionsByPlan, unpaidInvoices, signUpsLast7Days }`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "List users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users?q={{userEmail}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{userEmail}}"
+                }
+              ]
+            },
+            "description": "Users, 50 a page. `q` (optional, up to 200 characters) filters by email or name; pass the previous page's `nextCursor` as `cursor` for the next page. A malformed cursor is `400`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "One user: their row plus `emailVerified`, `defaultTenantId`, `activeSessions` and `memberships`. `{{userId}}` is filled by **Me ▸ Get me** or **Auth ▸ Sign in**. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke user sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{targetUserId}}/revoke-sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{targetUserId}}",
+                "revoke-sessions"
+              ]
+            },
+            "description": "Ends every session `{{targetUserId}}` has (audited). No body; answers `{ revoked: <count> }`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete user (destructive)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{targetUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{targetUserId}}"
+              ]
+            },
+            "description": "**Deletes `{{targetUserId}}`** (audited). `confirmEmail` must equal that user's email. `409` for your own account, for the only admin of a team, or for a user with a live Stripe subscription. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmEmail\": \"{{targetUserEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get tenant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/tenants/{{tenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "tenants",
+                "{{tenantId}}"
+              ]
+            },
+            "description": "One tenant (uuid) with its members and subscription. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Override subscription",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/tenants/{{tenantId}}/subscription-override",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "tenants",
+                "{{tenantId}}",
+                "subscription-override"
+              ]
+            },
+            "description": "Sets `{{tenantId}}`'s subscription by hand (`source: \"admin\"`, audited with its reason). `planId`: `free` | `pro` | `team`; `status`: `active` | `inactive` | `trialing` | `past_due` | `canceled`; `statusReason` 3-500 characters; `endDate` an ISO date-time or `null`. `409` over a live Stripe subscription unless `cancelStripe: true`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"pro\",\n  \"status\": \"active\",\n  \"statusReason\": \"Comped for local testing\",\n  \"endDate\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List subscriptions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/subscriptions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "subscriptions"
+              ]
+            },
+            "description": "Up to 200 subscriptions, newest first (`truncated` says there were more). Optional filters: `?plan=free|pro|team` and `?status=active|inactive|trialing|past_due|canceled`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "List audit log",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/audit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "audit"
+              ]
+            },
+            "description": "The append-only `audit_log`, newest first. Optional filters: `?action=`, `?actor=<userId>`, and `?cursor=` for the next page. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get config draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "draft"
+              ]
+            },
+            "description": "The remote-config editor's shared draft (Phase 157 Theme F): `{ draft: { flags, banners, ads }, updatedBy, updatedAt, publishedVersion, unpublished }`. Until someone saves, the draft is seeded from the latest published version, or from the built-in defaults. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Save config draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "draft"
+              ]
+            },
+            "description": "Replaces the shared draft (audited as `config.draft_saved`). Validated with `RemoteConfigDraftSchema` plus a duplicate-id check; `400 invalid` names the first bad field. Nothing is served to apps until Publish. The example is a minimal draft: a real one carries every flag key. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"draft\": {\n    \"flags\": {\n      \"module:capture\": {\n        \"enabled\": false,\n        \"minTier\": \"free\"\n      },\n      \"auth.required\": {\n        \"enabled\": false,\n        \"minTier\": \"free\"\n      }\n    },\n    \"banners\": [],\n    \"ads\": {\n      \"enabled\": false,\n      \"everyActiveMinutes\": 30,\n      \"maxPerDay\": 3,\n      \"skipAfterSeconds\": 5,\n      \"graceFirstSessionMinutes\": 15,\n      \"audience\": {\n        \"anonymous\": true\n      },\n      \"creatives\": []\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Publish config",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "publish"
+              ]
+            },
+            "description": "Publishes the saved draft as `config_versions` latest + 1 and writes `config.publish` with a diff summary; `GET /api/v1/config` serves it from then on. No body. `409 conflict` when there is no saved draft, when it matches what is live, or when another publish won the race. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "List config versions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "versions"
+              ]
+            },
+            "description": "Every published remote-config version, newest first (at most 50), each with `version`, `publishedBy`, `publishedByEmail` and `publishedAt`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        },
+        {
+          "name": "Roll back config",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/rollback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "rollback"
+              ]
+            },
+            "description": "Copies published `version` into the draft (audited as `config.rollback`); Publish it to serve it as a new version. `404` for an unknown version, `409` when that version no longer passes today's schema. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upload config image",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/config/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "config",
+                "upload"
+              ]
+            },
+            "description": "Uploads one banner or ad-creative image as multipart field `file`: PNG, JPEG or WebP (checked by its bytes), at most 512 KB. Stored in Vercel Blob; answers `{ url, contentType, size }` with the URL on the server origin (`/media/config/<uuid>.<ext>`). `409` when this server has no Blob store configured. Pick a file for `file` before sending. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500).",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin sign-out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "pm.environment.set('adminSessionToken', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Admin-App {{adminAppSecret}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Client",
+                "value": "admin",
+                "type": "text"
+              },
+              {
+                "key": "X-Midnite-Admin-Session",
+                "value": "{{adminSessionToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/auth/sign-out",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "auth",
+                "sign-out"
+              ]
+            },
+            "description": "Ends the caller's admin session (audited). No body; the test script clears `{{adminSessionToken}}`. Answers the `/api/v1` envelope: `{ \"ok\": true, \"data\": … }`, or `{ \"ok\": false, \"kind\", \"message\" }` with a matching status (`unauthorized` 401, `forbidden` 403, `not-found` 404, `invalid` 400, `conflict` 409, `rate-limited` 429, `error` 500)."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4100",
+      "type": "string"
+    }
+  ]
+}

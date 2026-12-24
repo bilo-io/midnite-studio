@@ -45,7 +45,9 @@ export {
   type TerminalPopoverProps,
   type TerminalAgentAvatarProps,
   type TerminalLoopMarkProps,
+  type TerminalWorkspace,
   type TerminalHost,
+  type LocalLaunchGuard,
 } from './host';
 export {
   createInputQueue,

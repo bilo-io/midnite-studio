@@ -29,6 +29,7 @@ import {
   LuGitCommitVertical,
   LuGlobe,
   LuHistory,
+  LuLayers,
   LuLink,
   LuLock,
   LuMessageSquare,
@@ -82,6 +83,7 @@ export const COMMAND_ICONS: Record<CommandId, IconType> = {
   // other `browser.*` row already wears the globe.
   'link.toggleTarget': LuLink,
   'account.switcher.open': LuArrowRightLeft,
+  'workspace.activate': LuLayers,
   'setup.open': LuWandSparkles,
   'browser.openDevServer': LuServer,
   'activity.toggle': LuActivity,

@@ -66,6 +66,12 @@ test('the bar asks first, Allow lets a real getUserMedia through, Block leaves i
   // Nothing granted: the platform refuses the real call, which is the deny-all the bar sits in front of.
   expect(await askForMicrophone(probe)).toEqual({ ok: false, name: 'NotAllowedError' });
 
+  /*
+    The probe opened second, so it is the foreground tab. The full browser's new headless mode throttles a background
+    tab's animation frames, and Playwright's actionability checks wait on those frames: without this the app's first
+    click never sees a stable toggle and times out.
+  */
+  await page.bringToFront();
   await installMockBridge(page, { ...fixtures });
   await page.goto('/');
   await openBrowser(page);

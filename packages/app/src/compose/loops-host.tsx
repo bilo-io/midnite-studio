@@ -1,4 +1,4 @@
-import type { ComponentType, ReactElement } from 'react';
+import { useMemo, type ComponentType, type ReactElement } from 'react';
 
 import { FrameChromeProvider } from '@midnite/studio-frame';
 import {
@@ -16,6 +16,7 @@ import {
   useCompanionStore,
 } from '@midnite/studio-feature-companion/renderer';
 import { SuiteTrustPrompt } from '@midnite/studio-feature-tests/renderer';
+import { useOllamaModels, useOllamaStatus } from '@midnite/studio-feature-models/renderer';
 
 import { AiComposer, useComposerMic } from '../components/ai-thread';
 import { resolveAgentIcon } from '../components/icons';
@@ -33,6 +34,16 @@ import { useKnownSkills, useRepoStats, useRepos } from '../services/queries';
 import { useUiStore } from '../store/ui-store';
 import { startStudioLoopProfileSession, useStudioAgentProfilesForPicker } from './profile-pickers';
 import { STUDIO_CHROME } from './studio-chrome';
+
+function useStudioLocalModels(): { reachable: boolean; models: readonly string[] } {
+  const status = useOllamaStatus();
+  const models = useOllamaModels();
+  const names = useMemo(() => (models.data ?? []).map((m) => m.name), [models.data]);
+  return {
+    reachable: status.data?.reachable === true,
+    models: names,
+  };
+}
 
 function StudioExtrasComposer({ value, onChange, ...rest }: LoopsExtrasComposerProps) {
   const mic = useComposerMic({ onTranscript: (text) => onChange(appendDictation(value, text)) });
@@ -98,6 +109,7 @@ export const STUDIO_LOOPS_HOST = {
   },
   useAgents: () => useAgents(),
   useAgentProfiles: useStudioAgentProfilesForPicker,
+  useLocalModels: useStudioLocalModels,
   useRepos: () => useRepos(),
   useKnownSkills: (repoId, enabled) => useKnownSkills(repoId, enabled),
   useContributors: (repoId, enabled) => {

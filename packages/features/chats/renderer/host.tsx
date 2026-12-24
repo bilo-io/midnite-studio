@@ -155,6 +155,7 @@ export type ChatsPickerProvider = {
   recommended?: boolean;
   disabled?: boolean;
   reason?: string;
+  group?: string;
 };
 
 export type ChatsPickerModel = { id: string; label: string; recommended?: boolean };

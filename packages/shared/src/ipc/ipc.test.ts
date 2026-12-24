@@ -2576,3 +2576,100 @@ describe('Free RAM contract (Phase 148 Theme C)', () => {
     ).toBe(false);
   });
 });
+
+describe('workspaces contract (Phase 155 Theme A)', () => {
+  const descriptor = {
+    id: '11111111-2222-4333-8444-555555555555',
+    name: 'midnite',
+    filePath: '/Users/dev/midnite/midnite.code-workspace',
+    folderPath: '/Users/dev/midnite',
+    members: [
+      { path: '/Users/dev/midnite/studio', repoId: 'repo:/Users/dev/midnite/studio', missing: false },
+    ],
+    icon: null,
+    color: 'blue',
+  };
+
+  it('namespaces all workspace channels under mstudio:workspace:*', () => {
+    for (const channel of [
+      CHANNELS.workspaceList,
+      CHANNELS.workspaceCreate,
+      CHANNELS.workspaceOpen,
+      CHANNELS.workspaceForget,
+      CHANNELS.workspaceDelete,
+      CHANNELS.workspaceRename,
+      CHANNELS.workspaceSetMeta,
+      CHANNELS.workspaceAddRepo,
+      CHANNELS.workspaceRemoveRepo,
+      CHANNELS.workspacePickIcon,
+      EVENT_CHANNELS.workspaceChanged,
+    ]) {
+      expect(channel).toMatch(/^mstudio:workspace:/);
+    }
+  });
+
+  it('validates workspaceList response envelope', () => {
+    expect(schemas.WorkspaceListResponse.safeParse({ ok: true, value: [descriptor] }).success).toBe(true);
+    expect(schemas.WorkspaceListResponse.safeParse({ ok: false, kind: 'error', message: 'boom' }).success).toBe(true);
+  });
+
+  it('validates workspaceCreate request and rejects traversal names', () => {
+    expect(schemas.WorkspaceCreateRequest.safeParse({ folderPath: '/Users/dev', name: 'my-ws' }).success).toBe(true);
+    expect(schemas.WorkspaceCreateRequest.safeParse({ folderPath: '', name: 'my-ws' }).success).toBe(false);
+    for (const bad of ['', '   ', '../evil', 'a/b', 'a\\b', '.', '..', '.code-workspace']) {
+      expect(schemas.WorkspaceCreateRequest.safeParse({ folderPath: '/Users/dev', name: bad }).success, bad).toBe(false);
+    }
+    expect(schemas.WorkspaceCreateResponse.safeParse({ ok: true, value: descriptor }).success).toBe(true);
+    expect(schemas.WorkspaceCreateResponse.safeParse({ ok: false, kind: 'error', message: 'exists' }).success).toBe(true);
+  });
+
+  it('validates workspaceOpen request (dialog or explicit filePath) and nullable response', () => {
+    expect(schemas.WorkspaceOpenRequest.safeParse(undefined).success).toBe(true);
+    expect(schemas.WorkspaceOpenRequest.safeParse({}).success).toBe(true);
+    expect(schemas.WorkspaceOpenRequest.safeParse({ filePath: '/Users/dev/a.code-workspace' }).success).toBe(true);
+    expect(schemas.WorkspaceOpenRequest.safeParse({ filePath: '' }).success).toBe(false);
+    expect(schemas.WorkspaceOpenResponse.safeParse({ ok: true, value: null }).success).toBe(true);
+    expect(schemas.WorkspaceOpenResponse.safeParse({ ok: true, value: descriptor }).success).toBe(true);
+  });
+
+  it('validates workspaceForget and workspaceDelete requests and envelopes', () => {
+    expect(schemas.WorkspaceForgetRequest.safeParse({ id: descriptor.id }).success).toBe(true);
+    expect(schemas.WorkspaceForgetRequest.safeParse({ id: '' }).success).toBe(false);
+    expect(schemas.WorkspaceForgetResponse.safeParse({ ok: true }).success).toBe(true);
+    expect(schemas.WorkspaceDeleteRequest.safeParse({ id: descriptor.id }).success).toBe(true);
+    expect(schemas.WorkspaceDeleteRequest.safeParse({ id: '' }).success).toBe(false);
+    expect(schemas.WorkspaceDeleteResponse.safeParse({ ok: true }).success).toBe(true);
+    expect(schemas.WorkspaceDeleteResponse.safeParse({ ok: false, kind: 'error', message: 'denied' }).success).toBe(true);
+  });
+
+  it('validates workspaceRename request and response', () => {
+    expect(schemas.WorkspaceRenameRequest.safeParse({ id: descriptor.id, name: 'renamed' }).success).toBe(true);
+    expect(schemas.WorkspaceRenameRequest.safeParse({ id: descriptor.id, name: 'bad/name' }).success).toBe(false);
+    expect(schemas.WorkspaceRenameResponse.safeParse({ ok: true, value: descriptor }).success).toBe(true);
+  });
+
+  it('validates workspaceSetMeta request (set, omit, or clear fields)', () => {
+    expect(schemas.WorkspaceSetMetaRequest.safeParse({ id: descriptor.id, color: 'green' }).success).toBe(true);
+    expect(schemas.WorkspaceSetMetaRequest.safeParse({ id: descriptor.id, icon: null, color: null }).success).toBe(true);
+    expect(schemas.WorkspaceSetMetaRequest.safeParse({ id: '' }).success).toBe(false);
+    expect(schemas.WorkspaceSetMetaResponse.safeParse({ ok: true, value: descriptor }).success).toBe(true);
+  });
+
+  it('validates workspaceAddRepo and workspaceRemoveRepo carry only id and repoId (no paths)', () => {
+    expect(Object.keys(schemas.WorkspaceAddRepoRequest.shape).sort()).toEqual(['id', 'repoId']);
+    expect(Object.keys(schemas.WorkspaceRemoveRepoRequest.shape).sort()).toEqual(['id', 'repoId']);
+    expect(schemas.WorkspaceAddRepoRequest.safeParse({ id: descriptor.id, repoId: 'repo:/a' }).success).toBe(true);
+    expect(schemas.WorkspaceAddRepoRequest.safeParse({ id: descriptor.id, repoId: '' }).success).toBe(false);
+    expect(schemas.WorkspaceRemoveRepoRequest.safeParse({ id: descriptor.id, repoId: 'repo:/a' }).success).toBe(true);
+    expect(schemas.WorkspaceAddRepoResponse.safeParse({ ok: true, value: descriptor }).success).toBe(true);
+    expect(schemas.WorkspaceRemoveRepoResponse.safeParse({ ok: true, value: descriptor }).success).toBe(true);
+  });
+
+  it('validates workspacePickIcon request, response, and workspaceChanged event payload', () => {
+    expect(schemas.WorkspacePickIconRequest.safeParse({ id: descriptor.id }).success).toBe(true);
+    expect(schemas.WorkspacePickIconRequest.safeParse({ id: '' }).success).toBe(false);
+    expect(schemas.WorkspacePickIconResponse.safeParse({ ok: true, value: null }).success).toBe(true);
+    expect(schemas.WorkspacePickIconResponse.safeParse({ ok: true, value: descriptor }).success).toBe(true);
+    expect(schemas.WorkspaceChangedPayload.safeParse([descriptor]).success).toBe(true);
+  });
+});

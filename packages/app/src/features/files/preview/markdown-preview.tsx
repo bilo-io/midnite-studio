@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
-import Markdown from 'react-markdown';
+import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { useSlidesStore } from '@midnite/studio-feature-slides/renderer';
+import { parseNoteAssetUrl } from '@midnite/studio-shared';
 import { ExternalLink } from '../../markdown/external-link';
 import { MARKDOWN_PROSE_CLASSES } from '../../markdown/prose';
 import { remarkHtmlImages } from '../../markdown/remark-html-images';
@@ -28,6 +29,16 @@ import { useFilesStore } from '../files-store';
  * without a click. Cleared on unmount, not on every re-render, so switching
  * `showSource` off and back on does not flicker the slot empty in between.
  */
+/**
+ * react-markdown blanks every URL whose scheme is not on its safe list. A note's
+ * own image/video ref (`mstudio-file://notes/…`, exactly that shape) is kept so the
+ * `img` override can load it from main's jailed `notes` host; everything else gets
+ * the default treatment.
+ */
+export function markdownUrlTransform(url: string): string {
+  return parseNoteAssetUrl(url) ? url : defaultUrlTransform(url);
+}
+
 export function MarkdownPreview({
   scope,
   content,
@@ -163,6 +174,7 @@ export function MarkdownPreview({
     >
       <Markdown
         remarkPlugins={[remarkGfm, remarkHtmlImages]}
+        urlTransform={markdownUrlTransform}
         components={{ a: MarkdownLink, code: MarkdownCode, pre: MarkdownPre, img: MarkdownImg }}
       >
         {content}

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { fixtures } from '../test-support/fixtures';
 import { installMockBridge, type MockFixtures } from '../test-support/mock-bridge';
+import { animationsSettled } from './conditions';
 
 /**
  * Settings as pages (Phase 16): the bottom-pinned rail entry, the inner page
@@ -108,6 +109,13 @@ test('the side-navigation lock lives on the Sidebar page, and locked closed mean
     say the hover did not expand anything. In `auto` this same hover would have
     expanded the rail and the label would be in-flow text, not a tooltip.
   */
+  /*
+    The rail is still collapsing from "Locked open" when the radio flips. A hover that lands while it
+    moves can slide off the link before the tooltip's delay runs out, so wait for the collapse to
+    finish (the pin gone, the width transition done) before hovering.
+  */
+  await expect(page.getByRole('button', { name: 'Unlock navigation' })).toHaveCount(0);
+  await animationsSettled(page);
   await page.getByRole('link', { name: 'Explorer' }).hover();
   /*
     The tooltip's EXISTENCE is the proof, never its text.

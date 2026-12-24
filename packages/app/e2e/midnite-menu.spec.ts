@@ -22,14 +22,16 @@ const REPO = 'midnite-studio';
 async function open(page: Page): Promise<void> {
   await installMockBridge(page, fixtures);
   await page.goto('/');
-  await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Commit message' })).toBeVisible({ timeout: 30_000 });
 }
 
 /** Waits only on the repo row itself — for specs that never touch the Graph. */
 async function openSidebar(page: Page): Promise<void> {
   await installMockBridge(page, fixtures);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: `Git actions for ${REPO}` })).toBeVisible();
+  // Same ceiling as `open()`: the repos panel is only one region of a cold boot, and on a loaded
+  // runner it paints well past the default 5s.
+  await expect(page.getByRole('button', { name: `Git actions for ${REPO}` })).toBeVisible({ timeout: 30_000 });
 }
 
 /**

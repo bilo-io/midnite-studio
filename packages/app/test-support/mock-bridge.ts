@@ -18,6 +18,7 @@ import type {
   TestPackage,
   TestRunResult,
   ToolApprovalRequest,
+  WorkspaceDescriptor,
 } from '@midnite/studio-shared';
 
 /**
@@ -60,6 +61,8 @@ export type PopoutRole =
   | 'apps-youtube';
 
 export type MockFixtures = {
+  /** Initial workspaces returned by `workspaces.list()` (Phase 155 Theme B). */
+  workspaces?: WorkspaceDescriptor[];
   /** The Runs tab's merged list (Phase 94 Theme D) and each run's detail keyed `kind:id`. Absent: no runs. */
   runs?: RunListItem[];
   runDetails?: Record<string, RunDetail>;
@@ -128,6 +131,8 @@ export type MockFixtures = {
     contextLength?: number;
     numCtx?: number;
   }[];
+  /** Optional override for `ollama.status()` (defaults to reachable). */
+  ollamaStatus?: { reachable: boolean; version: string | null; host: string };
   /**
    * Overrides `update.releaseNotes`'s canned body (Phase 29 Theme F). Absent
    * falls back to the existing canned copy every spec before this fixture
@@ -1235,10 +1240,18 @@ export async function installMockBridge(
   eventually needs `rebase` mocked (none does today) is the right moment to
   add it for real.
 */
+const signedOutTenants = { ok: false as const, kind: 'unauthorized' as const, message: 'Not signed in' };
+
 export function buildMockBridge(data: MockFixtures) {
   const musicChanged = new Set<(event: never) => void>();
   const musicOpen = new Set<(event: never) => void>();
   const musicProgress = new Set<(event: never) => void>();
+  const workspaceChangedHandlers = new Set<(workspaces: WorkspaceDescriptor[]) => void>();
+  const mockWorkspaces: WorkspaceDescriptor[] = [...(data.workspaces ?? [])];
+  const emitWorkspacesChanged = () => {
+    const snapshot = mockWorkspaces.map((w) => ({ ...w, members: [...w.members] }));
+    workspaceChangedHandlers.forEach((h) => h(snapshot));
+  };
   (globalThis as { __mockMusicEmit?: unknown }).__mockMusicEmit = {
     changed: (event: unknown) => musicChanged.forEach((h) => h(event as never)),
     open: (event: unknown) => musicOpen.forEach((h) => h(event as never)),
@@ -1611,6 +1624,120 @@ export function buildMockBridge(data: MockFixtures) {
       // first caller to need anything but the default "user cancelled").
       pickDirectory: async () => data.pickDirectoryResult ?? null,
       revParse: async (req: { rev: string }) => ({ sha: data.revisions?.[req.rev] ?? null }),
+    },
+    workspaces: {
+      list: async () => ({
+        ok: true as const,
+        value: mockWorkspaces.map((w) => ({ ...w, members: [...w.members] })),
+      }),
+      create: async (req: { folderPath: string; name: string }) => {
+        const ws: WorkspaceDescriptor = {
+          id: `ws-${mockWorkspaces.length + 1}`,
+          name: req.name,
+          filePath: `${req.folderPath}/${req.name}.code-workspace`,
+          folderPath: req.folderPath,
+          members: [],
+          icon: null,
+          color: null,
+          error: null,
+        };
+        mockWorkspaces.push(ws);
+        emitWorkspacesChanged();
+        return { ok: true as const, value: ws };
+      },
+      open: async (req?: { filePath?: string }) => {
+        if (!req?.filePath) return { ok: true as const, value: null };
+        const existing = mockWorkspaces.find((w) => w.filePath === req.filePath);
+        if (existing) return { ok: true as const, value: existing };
+        const fileName = req.filePath.split('/').pop() ?? 'workspace.code-workspace';
+        const name = fileName.replace(/\.code-workspace$/, '');
+        const folderPath = req.filePath.slice(0, req.filePath.lastIndexOf('/')) || '/';
+        const ws: WorkspaceDescriptor = {
+          id: `ws-${mockWorkspaces.length + 1}`,
+          name,
+          filePath: req.filePath,
+          folderPath,
+          members: [],
+          icon: null,
+          color: null,
+          error: null,
+        };
+        mockWorkspaces.push(ws);
+        emitWorkspacesChanged();
+        return { ok: true as const, value: ws };
+      },
+      forget: async (req: { id: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx >= 0) mockWorkspaces.splice(idx, 1);
+        emitWorkspacesChanged();
+        return { ok: true as const, value: undefined };
+      },
+      delete: async (req: { id: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx >= 0) mockWorkspaces.splice(idx, 1);
+        emitWorkspacesChanged();
+        return { ok: true as const, value: undefined };
+      },
+      rename: async (req: { id: string; name: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx < 0) return { ok: false as const, kind: 'error' as const, message: 'Workspace not found.' };
+        const prev = mockWorkspaces[idx]!;
+        const next: WorkspaceDescriptor = {
+          ...prev,
+          name: req.name,
+          filePath: `${prev.folderPath}/${req.name}.code-workspace`,
+        };
+        mockWorkspaces[idx] = next;
+        emitWorkspacesChanged();
+        return { ok: true as const, value: next };
+      },
+      setMeta: async (req: { id: string; icon?: string | null; color?: string | null }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx < 0) return { ok: false as const, kind: 'error' as const, message: 'Workspace not found.' };
+        const prev = mockWorkspaces[idx]!;
+        const next: WorkspaceDescriptor = {
+          ...prev,
+          ...(req.icon !== undefined ? { icon: req.icon } : {}),
+          ...(req.color !== undefined ? { color: req.color } : {}),
+        };
+        mockWorkspaces[idx] = next;
+        emitWorkspacesChanged();
+        return { ok: true as const, value: next };
+      },
+      addRepo: async (req: { id: string; repoId: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx < 0) return { ok: false as const, kind: 'error' as const, message: 'Workspace not found.' };
+        const targetRepo = allRepos.find((r) => r.id === req.repoId);
+        if (!targetRepo) return { ok: false as const, kind: 'error' as const, message: 'Repository not found.' };
+        const prev = mockWorkspaces[idx]!;
+        if (prev.members.some((m) => m.repoId === req.repoId)) return { ok: true as const, value: prev };
+        const next: WorkspaceDescriptor = {
+          ...prev,
+          members: [...prev.members, { path: targetRepo.path, repoId: targetRepo.id, missing: false }],
+        };
+        mockWorkspaces[idx] = next;
+        emitWorkspacesChanged();
+        return { ok: true as const, value: next };
+      },
+      removeRepo: async (req: { id: string; repoId: string }) => {
+        const idx = mockWorkspaces.findIndex((w) => w.id === req.id);
+        if (idx < 0) return { ok: false as const, kind: 'error' as const, message: 'Workspace not found.' };
+        const prev = mockWorkspaces[idx]!;
+        const next: WorkspaceDescriptor = {
+          ...prev,
+          members: prev.members.filter((m) => m.repoId !== req.repoId),
+        };
+        mockWorkspaces[idx] = next;
+        emitWorkspacesChanged();
+        return { ok: true as const, value: next };
+      },
+      pickIcon: async () => ({ ok: true as const, value: null }),
+      onChanged: (handler: (workspaces: WorkspaceDescriptor[]) => void) => {
+        workspaceChangedHandlers.add(handler);
+        return () => {
+          workspaceChangedHandlers.delete(handler);
+        };
+      },
     },
     log: {
       start: async (req: { requestId: string }) => {
@@ -2118,6 +2245,72 @@ export function buildMockBridge(data: MockFixtures) {
         export off a CJS module here the way `app.tsx`'s Vite-bundled
         import of the same function can.
       */
+    // Midnyte Account (Phase 156 Theme C): signed out, and sign-in is not available in the mock.
+    account: {
+      get: async () => ({ ok: true as const, value: null }),
+      signIn: async () => ({ ok: false as const, kind: 'error' as const, message: 'not implemented in the mock bridge' }),
+      signUp: async () => ({ ok: false as const, kind: 'error' as const, message: 'not implemented in the mock bridge' }),
+      signOut: async () => ({ ok: true as const }),
+      cancel: async () => ({ ok: true as const }),
+      onChanged: () => () => {},
+    },
+    // Midnyte Account tenants (Phase 156 Theme F): signed out, so every call is unauthorized.
+    tenants: {
+      list: async () => signedOutTenants,
+      create: async () => signedOutTenants,
+      members: async () => signedOutTenants,
+      invite: async () => signedOutTenants,
+      setRole: async () => signedOutTenants,
+      removeMember: async () => signedOutTenants,
+      setDefault: async () => signedOutTenants,
+      subscription: async () => signedOutTenants,
+    },
+    // Phase 156 Theme E: anonymous entitlements; billing needs a signed-in account the mock never has.
+    entitlements: {
+      // `ANONYMOUS_ENTITLEMENTS`, inlined: this function is serialised into the page and can import nothing.
+      get: async () => ({
+        ok: true as const,
+        value: {
+          planId: 'free' as const,
+          status: 'inactive' as const,
+          anonymous: true,
+          features: [] as string[],
+          validUntil: '1970-01-01T00:00:00.000Z',
+          fetchedAt: '1970-01-01T00:00:00.000Z',
+        },
+      }),
+      onChanged: () => () => {},
+    },
+    billing: {
+      checkout: async () => ({ ok: false as const, kind: 'unauthorized' as const, message: 'Sign in to manage billing' }),
+      portal: async () => ({ ok: false as const, kind: 'unauthorized' as const, message: 'Sign in to manage billing' }),
+    },
+    remoteConfig: {
+      // `DEFAULT_REMOTE_CONFIG`, inlined: this function is serialised into the page and can import nothing.
+      get: async () => ({
+        schemaVersion: 1 as const,
+        version: 0,
+        publishedAt: '2026-12-11T00:00:00.000Z',
+        flags: {},
+        banners: [],
+        ads: {
+          enabled: false,
+          everyActiveMinutes: 30,
+          maxPerDay: 3,
+          skipAfterSeconds: 5,
+          graceFirstSessionMinutes: 15,
+          audience: { anonymous: true },
+          creatives: [],
+        },
+      }),
+      onChanged: () => () => {},
+    },
+    ads: {
+      onShow: () => () => {},
+      dismissed: async () => {},
+      reportActivity: async () => {},
+      setGateOpen: async () => {},
+    },
     forgeAccounts: {
       list: async () => data.forgeAccounts ?? [],
       add: async () => ({ ok: false as const, error: 'not implemented in the mock bridge' }),
@@ -2876,9 +3069,9 @@ export function buildMockBridge(data: MockFixtures) {
               backends: ['ollama'],
               accent: '#6E40C9',
               icon: 'SiGithubcopilot',
-              install: 'npm i -g @github/copilot',
-              update: 'npm update -g @github/copilot',
-              uninstall: 'npm rm -g @github/copilot',
+              install: 'curl -fsSL https://gh.io/copilot-install | bash',
+              update: 'curl -fsSL https://gh.io/copilot-install | bash',
+              uninstall: 'rm -f ~/.local/bin/copilot',
               docsUrl: 'https://docs.github.com/en/copilot',
               apiKeyEnvVar: 'GITHUB_TOKEN',
             },
@@ -3505,7 +3698,8 @@ export function buildMockBridge(data: MockFixtures) {
           })),
         },
       }),
-      status: async () => ({ reachable: true, version: '0.1.0', host: 'http://127.0.0.1:11434' }),
+      status: async () =>
+        data.ollamaStatus ?? { reachable: true, version: '0.1.0', host: 'http://127.0.0.1:11434' },
       // Theme G's fit-for-agents check on the Settings ▸ Agent picker
       // (`agent-page.tsx`'s `OllamaBackendRow`) is the only caller in specs
       // today — defaults to a fit model per the fixture's own doc comment.
@@ -3530,6 +3724,17 @@ export function buildMockBridge(data: MockFixtures) {
       }),
       cloudList: async () => ({ ok: true as const, value: { models: [] } }),
       signInStatus: async () => ({ signedIn: false }),
+      settings: {
+        get: async () => ({ host: null, defaultModel: null, launchCli: null }),
+        set: async (req: Record<string, unknown>) => ({
+          ok: true as const,
+          value: { host: null, defaultModel: null, launchCli: null, ...req },
+        }),
+      },
+      app: {
+        get: async () => ({ installed: false, running: false, config: null, reason: 'not-installed' as const }),
+        set: async () => ({ ok: false as const, kind: 'error' as const, message: 'Not installed.' }),
+      },
     },
     video: {
       project: {

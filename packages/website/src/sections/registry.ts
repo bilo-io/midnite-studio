@@ -11,6 +11,7 @@ import { Launcher } from './launcher/launcher';
 import { Studio } from './studio/studio';
 import { Suite } from './suite/suite';
 import { Trusted } from './trusted/trusted';
+import { Workflows } from './workflows/workflows';
 
 export type SectionEntry = {
   /**
@@ -62,6 +63,11 @@ export const SECTIONS: readonly SectionEntry[] = [
   { id: 'suite', label: 'Suite', Component: Suite, nav: true },
   { id: 'launcher', label: 'Launcher', Component: Launcher, nav: true, modes: ['apps'] },
   { id: 'frame', label: 'The frame', Component: Frame },
+  /*
+    bilo.dev's agentic-workflow carousel, directly above the agents band: the
+    workflows are how to use the agents that band lists.
+  */
+  { id: 'agentic-workflows', label: 'Workflows', Component: Workflows, nav: true },
   /*
     The label is "Agents", not wave 1's "Built on": the band is the app's agent
     roster under the heading "Use your favourite agents", and "Built on" reads

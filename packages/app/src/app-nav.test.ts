@@ -1,29 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { ALL_NAV_ITEMS } from './app';
+import { railItemHref } from './components/nav-groups';
 import { effectiveNavVisibility, isNavViewVisible } from './components/nav-visibility';
 import { VIEW_COMPONENT } from './components/view-registry';
 import { pathForView, useUiStore, viewForPath } from './store/ui-store';
 
 describe('rail nav order', () => {
-  it('places Chats directly above Sessions, and Knowledge directly under Sessions', () => {
-    const views = ALL_NAV_ITEMS.map((item) => item.view);
-    const chats = views.indexOf('chats');
-    expect(chats).toBeGreaterThanOrEqual(0);
-    expect(views.indexOf('sessions')).toBe(chats + 1);
-    expect(views.indexOf('knowledge')).toBe(chats + 2);
-  });
-
-  it('keeps the seven ungrouped rows before the Workspace section: Books, Startup, Notes, Chats, Sessions, Knowledge', () => {
-    expect(ALL_NAV_ITEMS.slice(0, 7).map((item) => item.view)).toEqual([
-      'dashboard',
-      'books',
-      'startup',
-      'notes',
-      'chats',
-      'sessions',
-      'knowledge',
-    ]);
+  it('opens with Dashboard at the top', () => {
+    expect(ALL_NAV_ITEMS.slice(0, 1).map((item) => item.view)).toEqual(['dashboard']);
   });
 
   // Twin of the deleted e2e `sync-button.spec.ts` rail assertion (Phase 116 Theme C wave 2).
@@ -43,7 +28,8 @@ describe('rail nav order', () => {
     ['History', 'history'],
     ['Sessions', 'sessions'],
     ['API Client', 'apiClient'],
-    ['Media', 'media'],
+    ['Documents', 'media'],
+    ['Images', 'media'],
     // Wave 7: dashboard, projects, api-client-environments/scripts, database-query-flow rail halves.
     ['Dashboard', 'dashboard'],
     ['Tasks', 'tasks'],
@@ -67,39 +53,75 @@ describe('the rail as the app\'s table of contents', () => {
 
   it('carries every view, Dashboard first and ungrouped, in the order the user reads them', () => {
     // The rows on the rail by default: the store's own visibility filter, as `app.tsx` applies it.
-    const hrefs = ALL_NAV_ITEMS.filter((item) => isNavViewVisible(railVisibility(), item.view)).map((item) =>
-      pathForView(item.view),
-    );
+    const hrefs = ALL_NAV_ITEMS.filter((item) => isNavViewVisible(railVisibility(), item.view)).map(railItemHref);
     expect(hrefs[0]).toBe('/dashboard');
-    // Rows added after the e2e's list was written (and not part of its claim) are set aside; what it
-    // asserted is the relative order of the rest.
-    const ADDED_SINCE = ['/optimizer', '/git-host', '/agents', '/prompts', '/assets', '/game-engine'];
-    expect(hrefs.filter((href) => !ADDED_SINCE.includes(href))).toEqual([
+    expect(hrefs).toEqual([
+      // Pinned
       '/dashboard',
-      '/books',
-      '/startup',
-      '/notes',
-      '/chats',
-      '/sessions',
-      '/knowledge',
+      // Workspace
       '/files',
       '/search',
+      '/sessions',
+      '/optimizer',
       '/monitor',
-      '/vault',
-      '/capture',
       '/vanguard',
-      '/tests',
-      '/database',
-      '/apiClient',
+      '/vault',
+      // Mind
+      '/notes',
+      '/capture',
+      '/knowledge',
+      // Agents
+      '/agents',
+      '/councils',
+      '/workflows',
+      '/prompts',
+      '/chats',
+      '/models',
+      // Git
       '/tasks',
       '/graph',
       '/actions',
       '/reviews',
       '/history',
-      '/councils',
-      '/workflows',
-      '/media',
-      '/models',
+      '/git-host',
+      // Coder
+      '/tests',
+      '/database',
+      '/apiClient',
+      // Media: Library at top + four tabs of one view
+      '/media/library',
+      '/media/doc',
+      '/media/image',
+      '/media/audio',
+      '/media/video',
+      // Money (Books tabs)
+      '/books/overview',
+      '/books/journal',
+      '/books/accounts',
+      '/books/reports',
+      '/books/tax',
+      '/books/import',
+      // Startup (tabs)
+      '/startup/projections',
+      '/startup/overview',
+      '/startup/roadmap',
+      '/startup/runway',
+      '/startup/updates',
+      '/startup/invoices',
+      '/startup/vendors',
+      // GameDev
+      '/assets',
+      '/environments',
+      '/game-engine',
+      // Science
+      '/science/notebooks',
+      '/science/templates',
+      // Health
+      '/health/today',
+      '/health/biometrics',
+      '/health/nutrition',
+      '/health/workouts',
+      '/health/progress',
     ]);
   });
 
@@ -107,7 +129,7 @@ describe('the rail as the app\'s table of contents', () => {
     const labels = ALL_NAV_ITEMS.map((item) => item.label);
     for (const label of [
       'Dashboard',
-      'Books',
+      'Journal',
       'Notes',
       'Chats',
       'Knowledge',
@@ -127,6 +149,12 @@ describe('the rail as the app\'s table of contents', () => {
       'History',
       'Councils',
       'Graphs',
+      'Prompts',
+      'Self-Hosted',
+      'Documents',
+      'Images',
+      'Audio',
+      'Video',
       'Sessions',
     ]) {
       expect(labels, label).toContain(label);

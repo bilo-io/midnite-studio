@@ -5,7 +5,7 @@ import { featureForSettingsPage } from '@midnite/studio-shared';
 import { optimizerSettingsPages } from '@midnite/studio-feature-optimizer/renderer';
 
 import { FeatureOffState } from '../../components/feature-off-state';
-import { settingTryHints } from './setting-registry';
+import { LIVE_SETTING_SPECS, settingTryHints } from './setting-registry';
 import { SETTINGS_PAGE_ICON } from '../../components/nav-icons';
 import {
   SETTINGS_PAGES,
@@ -17,6 +17,7 @@ import { ForgejoSettingsView } from '@midnite/studio-feature-forge-host/renderer
 import { VanguardSettingsPage } from '@midnite/studio-feature-vanguard/renderer';
 
 
+import { AccountPage } from './settings-pages/account/account-page';
 import { AccountsPage } from './settings-pages/accounts-page';
 import { ActivityPage } from './settings-pages/activity-page';
 import { AgentPage } from './settings-pages/agent-page';
@@ -92,6 +93,8 @@ const PAGE_CONTENT: Record<SettingsPageId, () => React.ReactNode> = {
   browser: () => <BrowserPage />,
   'web-apps': () => <WebAppsPage />,
   accounts: () => <AccountsPage />,
+  // Phase 156 Theme D: the Midnyte Account (sign-in, plan, team) — not to be confused with forge Accounts above.
+  account: () => <AccountPage />,
   vanguard: () => <VanguardSettingsPage />,
   // Phase 119: the local forge's start mode, shared with Midnite Git's own Settings.
   midniteGit: () => <ForgejoSettingsView />,
@@ -150,6 +153,7 @@ export function SettingsView() {
       navWidth={layout.settingsNavWidth}
       onNavWidthChange={(value) => setLayout('settingsNavWidth', value)}
       pageHints={companionEnabled ? (id) => settingTryHints(id) : undefined}
+      searchSpecs={LIVE_SETTING_SPECS}
     />
   );
 }

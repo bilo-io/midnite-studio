@@ -85,6 +85,15 @@ const MAPLIBRE_LAZY = {
 
 const deny = (patterns) => ({ 'no-restricted-imports': ['error', { patterns }] });
 
+// Phase 156 Theme A: one message for both directions of the server's boundary.
+const SERVER_OFF_GRAPH =
+  'packages/server is off the Studio graph; share a zod schema through @midnite/studio-shared instead.';
+// Phase 156 Theme G: the admin console, off the graph the same way, and never sharing code with the server.
+const ADMIN_OFF_GRAPH =
+  'packages/admin is off the Studio graph and shares no code with packages/server; it reaches the server over /api/admin/* only, and takes wire schemas from @midnite/studio-shared.';
+const SERVER_PATTERN = ['@midnite/server', '@midnite/server/*', '**/packages/server/**', '**/server/src/**'];
+const ADMIN_PATTERN = ['@midnite/admin', '@midnite/admin/*', '**/packages/admin/**', '**/admin/src/**'];
+
 // Phase 146 Theme B7 + L2: what apps/mobile may not import (shared by the two mobile blocks below).
 const MOBILE_DENY = [
       {
@@ -255,6 +264,9 @@ export default tseslint.config(
       '**/coverage/**',
       '**/node_modules/**',
       '**/.moon/cache/**',
+      // Phase 156: Next.js build output and its generated type stub (packages/server, packages/admin).
+      '**/.next/**',
+      '**/next-env.d.ts',
       // Other sessions' git worktrees (and the scratch checkouts beside them): each is a whole copy
       // of the repo, linted in its own checkout. Linting them from here fails main's gate on their
       // half-done work and multiplies the run.
@@ -724,13 +736,117 @@ export default tseslint.config(
     ]),
   },
 
+  // --- Boundary: server (packages/server — Midnyte Accounts, Phase 156) -------
+  // A Next.js app deployed on its own (Vercel + Neon), off the Studio graph the
+  // way the website is: it takes `@midnite/studio-shared` (zod-only) for wire
+  // schemas and nothing else from the workspace, so it can never drag Electron-
+  // or renderer-shaped code into a serverless bundle, and the apps can only ever
+  // reach it over HTTP. Scoped to `src/` so next/drizzle/vitest config may read
+  // node builtins. `packages/admin` (Theme G) has the matching block below.
+  {
+    files: ['packages/server/src/**/*.{ts,tsx}'],
+    rules: deny([
+      {
+        group: ['@midnite/*', '!@midnite/studio-shared', '!@midnite/studio-shared/*', '@bilo-io/*', '!@bilo-io/ui', '!@bilo-io/ui/*'],
+        message: SERVER_OFF_GRAPH,
+      },
+      {
+        // A relative path that climbs out into a sibling package. Matched by the sibling's name,
+        // not by any segment, so the server's own folders (`src/app`, a future `apps/` route)
+        // stay importable. `app` is left out because the server has its own `src/app`; the
+        // studio app is still caught by name above (`@midnite/*`).
+        regex:
+          '^(\\.\\./)+((features|modules)/[^/]+|shared|runtime|frame|desktop|git-engine|db-engine|knowledge|website|tasks-core|forge-github-core|launcher|mobile)(/|$)',
+        message: SERVER_OFF_GRAPH,
+      },
+      {
+        group: ['electron', 'electron/*', 'node-pty'],
+        message: 'packages/server runs on Vercel. It has no Electron and no pty.',
+      },
+      {
+        group: ['lucide-react', 'lucide-react/*', 'react-icons'],
+        message: 'react-icons is the only icon family, imported per set (react-icons/lu), never the root barrel.',
+      },
+    ]),
+  },
+
+  // ...and nothing in the workspace imports the server. This is a DIFFERENT rule
+  // (`@typescript-eslint/no-restricted-imports`) from every other boundary's
+  // core `no-restricted-imports` on purpose: flat config does not merge one
+  // rule's options across blocks, so a core-rule block here would be replaced
+  // by every per-package block that follows it, or would replace theirs.
+  // Theme G extends it to the admin console: nothing imports packages/admin, and
+  // the server and the admin app never import each other. Three blocks with
+  // disjoint `files`, so none replaces another.
+  {
+    files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    ignores: ['packages/server/**', 'packages/admin/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: SERVER_PATTERN, message: SERVER_OFF_GRAPH },
+            { group: ADMIN_PATTERN, message: ADMIN_OFF_GRAPH },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/server/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [{ group: ADMIN_PATTERN, message: ADMIN_OFF_GRAPH }] }],
+    },
+  },
+  {
+    files: ['packages/admin/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [{ group: SERVER_PATTERN, message: ADMIN_OFF_GRAPH }] }],
+    },
+  },
+
+  // --- Boundary: admin (packages/admin — the admin console, Phase 156 Theme G) -
+  // Its own Next.js app and Vercel project. It holds NO database access — no
+  // DATABASE_URL, no drizzle or Neon driver — and reaches data only through the
+  // server's `/api/admin/*`, from its server side. Like the server it takes
+  // `@midnite/studio-shared` (wire schemas) and nothing else from the workspace,
+  // and no design system: plain CSS. Scoped to `src/` like the server's block.
+  {
+    files: ['packages/admin/src/**/*.{ts,tsx}'],
+    rules: deny([
+      {
+        group: ['@midnite/*', '!@midnite/studio-shared', '!@midnite/studio-shared/*', '@bilo-io/*', '!@bilo-io/ui', '!@bilo-io/ui/*'],
+        message: ADMIN_OFF_GRAPH,
+      },
+      {
+        regex:
+          '^(\\.\\./)+((features|modules)/[^/]+|shared|runtime|frame|desktop|git-engine|db-engine|knowledge|website|tasks-core|forge-github-core|launcher|mobile|server)(/|$)',
+        message: ADMIN_OFF_GRAPH,
+      },
+      {
+        group: ['drizzle-orm', 'drizzle-orm/*', 'drizzle-kit', '@neondatabase/*', 'pg', 'postgres', 'better-auth', 'better-auth/*'],
+        message: 'packages/admin has no database access: read and write through the server’s /api/admin/* (src/lib/server-api.ts).',
+      },
+      {
+        group: ['electron', 'electron/*', 'node-pty'],
+        message: 'packages/admin runs on Vercel. It has no Electron and no pty.',
+      },
+      {
+        group: ['lucide-react', 'lucide-react/*', 'react-icons'],
+        message: 'react-icons is the only icon family, imported per set (react-icons/lu), never the root barrel.',
+      },
+    ]),
+  },
+
   // --- Boundary: launcher (apps/launcher — the Midnite Apps launcher) ---------
   // Its own Electron app, off the Studio graph the same way the website is: it
   // reaches Studio only through `midnite-studio://` links and the public
   // midnite-apps feed, never through a workspace import. From `shared` it takes
   // single source files by path (`@midnite/studio-shared/studio-link`, and
   // type-only `domain/view` / `media`) — never the barrel, which would bundle
-  // every zod schema in the wire contract into a launcher that needs none.
+  // every zod schema in the wire contract into a launcher that needs none. From
+  // the runtime it takes exactly one self-contained file, the account service.
   {
     files: ['apps/launcher/src/**/*.{ts,tsx}'],
     rules: deny([
@@ -753,6 +869,13 @@ export default tseslint.config(
       {
         regex: '^@midnite/studio-shared$',
         message: 'Import the one shared file you need by path (@midnite/studio-shared/studio-link), not the barrel.',
+      },
+      {
+        // Phase 156 Theme C / 157 Theme A: self-contained services (node builtins + one `shared` file),
+        // bundled here by path so both apps share them. Nothing else.
+        regex: '^@midnite/studio-runtime(?!/account/account-service$|/remote-config/remote-config-service$)',
+        message:
+          'The launcher shares no runtime with Studio. Only @midnite/studio-runtime/account/account-service and @midnite/studio-runtime/remote-config/remote-config-service are allowed.',
       },
       {
         group: ['lucide-react', 'lucide-react/*'],

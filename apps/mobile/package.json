@@ -1,6 +1,6 @@
 {
   "name": "@midnite/mobile",
-  "version": "0.0.0",
+  "version": "0.0.7",
   "private": true,
   "description": "Midnite Mobile — an Expo (Expo Go) companion to Studio: history, tasks and reviews for a GitHub repo.",
   "main": "expo-router/entry",

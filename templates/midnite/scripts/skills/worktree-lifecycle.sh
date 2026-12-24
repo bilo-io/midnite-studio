@@ -38,7 +38,8 @@ mb_of() { # size of a directory in whole MB
   du -sk "$1" 2>/dev/null | awk '{printf "%d", ($1 + 1023) / 1024}'
 }
 
-mtime_of() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0; }
+# GNU first: GNU `stat -f` is --file-system, which takes "%m" as a second path and prints filesystem info for $1.
+mtime_of() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
 
 age_of() { # seconds -> 12s / 5m / 3h / 2d
   awk -v s="$1" 'BEGIN{ if (s<60) printf "%ds", s; else if (s<3600) printf "%dm", s/60; else if (s<86400) printf "%dh", s/3600; else printf "%dd", s/86400 }'

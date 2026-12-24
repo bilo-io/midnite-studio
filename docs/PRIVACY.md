@@ -2,7 +2,7 @@
 
 # Privacy
 
-Midnite Studio is a desktop app that runs on your Mac and needs no account with us. This page answers three
+Midnite Studio is a desktop app that runs on your Mac and needs no account with us: a Midnyte Account is optional. This page answers three
 questions: what leaves your Mac, what stays on it and how it is kept, and who can reach in.
 
 ## 1. What leaves this Mac
@@ -40,6 +40,7 @@ The app makes these on its own, without you asking, while the feature is in use.
 | `urlhaus.abuse.ch` | guard | nothing about the user — a plain GET of the public online-URL list (CC0), matched on this Mac | Guard vulnerability feeds (OSV, CISA KEV, NVD, npm, PyPI, URLhaus, Apple software updates) (on by default) |
 | `swscan.apple.com` | guard | nothing chosen by Midnite: the Mac’s own `softwareupdate -l` asks Apple which updates are pending, as macOS does itself | Guard vulnerability feeds (OSV, CISA KEV, NVD, npm, PyPI, URLhaus, Apple software updates) (on by default) |
 | `midnite-apps.vercel.app` | launcher | GET only: the app catalog, no identifiers | Launcher: refresh the app catalog at start (on by default) |
+| `account.midnyte.studio` | remote-config | GET only: feature flags, banners and ad cadence, no identifiers | Remote config (feature flags, banners and ad cadence) (on by default) |
 | `raw.githubusercontent.com` | launcher | GET only: the Studio update feed and each app’s public changelog, no identifiers | Launcher: check for Studio updates at start (on by default) |
 | `gravatar.com` | avatars | a hash of a commit author’s email address, to look up their picture | Author avatars (Gravatar, GitHub) (on by default) |
 | `github.com` | avatars | GET only: a GitHub login’s public avatar image | Author avatars (Gravatar, GitHub) (on by default) |
@@ -63,6 +64,7 @@ These happen because you started something: a search, a download, a request you 
 | --- | --- | --- |
 | `cdn.jsdelivr.net` | media-video | GET only: a pinned animation library, loaded by a video render the user started, no identifiers |
 | `api.openai.com` | companion | the recorded audio and the user’s OpenAI key, for transcription they asked for |
+| `account.midnyte.studio` | account | only once you sign in to a Midnyte Account: the one-time sign-in code, then your session token with each account, entitlements, billing or team request (never repository data, file paths or prompts) |
 | `raw.githubusercontent.com` | app | GET only: Studio’s public changelog, for the update dialog the user opened |
 | `github.com` | media-audio | GET only: the General MIDI sample set the user asked for |
 | `release-assets.githubusercontent.com` | media-audio | GET only: the redirect target of the sample download |
@@ -107,6 +109,21 @@ These happen because you started something: a search, a download, a request you 
 | any address you type | api-client | whatever request the user composes, to the URL they typed |
 | any address you type | workflows | whatever the workflow’s HTTP node is set to send, to its URL |
 
+### Midnyte Account
+
+Signing in is optional, and every free feature works the same signed out. **Signed out, nothing is sent to the
+account server**: the app's entitlements are the anonymous free tier, worked out on this Mac without a request.
+
+Once you sign in (in your browser, from the Launcher or Settings ▸ Account), the account server holds your
+**email, your name and your plan** (with your teams and their members' roles), a hash of your password (or
+the link to the GitHub or Google account you signed in with), and the IP address and browser of each sign-in
+session. The app sends the one-time
+sign-in code, then your session token with each account, entitlements, billing or team request. It never sends
+repository data, file paths, prompts or anything else from your work. Payments go to Stripe in your browser: no
+card number or security code reaches the app or the account server, which keeps only the card's brand, last four
+digits and expiry date. The session token is kept in the macOS Keychain (section 2), and the last entitlements answer in a
+file in your user data folder, so the plan keeps working offline for up to seven days.
+
 The Launcher is a separate app. Its update and catalog checks are listed above under their switches, and it reads
 them from its own Privacy dialog (the shield in its top bar): with a switch off, or with "Turn off all automatic
 network" on, nothing is requested at start, and its Check again button still asks when you click it.
@@ -126,6 +143,9 @@ network" on, nothing is requested at start, and its Check again button still ask
 - **Claude and Codex.** The app reads the local history those tools keep, for usage totals and conversation
   lookup, and says so in Settings ▸ Privacy. You can switch that off. It never writes to their settings, your
   `.mcp.json` or `~/.codex/config.toml`, and a test fails on any code that tries.
+- **House-ad cadence.** When house ads are enabled, the app counts active minutes and daily impressions locally in
+  `ad-state.json` in your user data folder to enforce the daily cap and first-session grace window. No ad
+  impression or click is sent to the server.
 
 ## 3. Who can reach in
 

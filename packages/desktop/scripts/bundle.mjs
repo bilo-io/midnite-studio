@@ -35,7 +35,7 @@
  *                          runtime, which esbuild cannot resolve statically either
  */
 import { build } from 'esbuild';
-import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,8 +68,44 @@ const entryOf = (name) => {
   return resolve(root, `src/${name}/index.ts`);
 };
 
-/** The entry's one import, resolved to this package's source (it has no `exports`). */
-const alias = { '@midnite/studio-desktop/main': resolve(root, 'src/main/index.ts') };
+/*
+  `jsonc-parser` (workspace-store.ts) is pinned to its ESM build. With
+  `platform: 'node'` esbuild takes the package's `main`, `lib/umd/main.js`, whose
+  UMD wrapper `require()`s its siblings (`./impl/format`, …) through a factory
+  argument esbuild cannot follow — so they were left out of the bundle and the
+  packaged app died at launch with "Cannot find module './impl/format'".
+*/
+const requireFromDesktop = createRequire(resolve(root, 'package.json'));
+const jsoncParserEsm = resolve(
+  dirname(requireFromDesktop.resolve('jsonc-parser/package.json')),
+  'lib/esm/main.js',
+);
+
+/**
+ * The entry's one import, resolved to this package's source (it has no `exports`), plus the two
+ * source-only subpaths a module's `bridge.ts` imports. Neither is in its package's `exports`: each suite
+ * app's `bundle-main.mjs` aliases them the same way, and Studio's preload imports the Science and Health
+ * bridges, so without these `desktop:bundle` (and so `desktop:dist` / `install-local`) cannot resolve them.
+ */
+const alias = {
+  '@midnite/studio-desktop/main': resolve(root, 'src/main/index.ts'),
+  'jsonc-parser': jsoncParserEsm,
+  '@midnite/studio-shared/ipc/channels': resolve(root, '../shared/src/ipc/channels.ts'),
+  '@midnite/studio-runtime/app-main/bridge-slice': resolve(root, '../runtime/src/app-main/bridge-slice.ts'),
+  // Phase 156 Theme C: the account service and the one shared file it takes (the launcher bundles both by path too).
+  '@midnite/studio-runtime/account/account-service': resolve(root, '../runtime/src/account/account-service.ts'),
+  // Phase 156 Theme E: the entitlements cache and the billing client, source-only like the account service.
+  '@midnite/studio-runtime/account/entitlements': resolve(root, '../runtime/src/account/entitlements.ts'),
+  '@midnite/studio-runtime/account/billing-client': resolve(root, '../runtime/src/account/billing-client.ts'),
+  '@midnite/studio-shared/account': resolve(root, '../shared/src/account.ts'),
+  '@midnite/studio-shared/server-origin': resolve(root, '../shared/src/server-origin.ts'),
+  // Phase 156 Theme F: the tenants client and its shared contract.
+  '@midnite/studio-runtime/account/tenants-client': resolve(root, '../runtime/src/account/tenants-client.ts'),
+  '@midnite/studio-shared/tenants': resolve(root, '../shared/src/tenants.ts'),
+  // Phase 157 Theme E: house-ad cadence service and provider seam.
+  '@midnite/studio-runtime/ads/ad-cadence-service': resolve(root, '../runtime/src/ads/ad-cadence-service.ts'),
+  '@midnite/studio-runtime/ads/provider': resolve(root, '../runtime/src/ads/provider.ts'),
+};
 
 const common = {
   bundle: true,
@@ -186,4 +222,21 @@ await Promise.all([
 ]);
 mkdirSync(resolve(root, 'dist/bundle'), { recursive: true });
 copyFileSync(overlayHtml, resolve(root, 'dist/bundle/capture-overlay.html'));
+
+/*
+  A UMD dependency esbuild took through its `main` leaves its factory's sibling `require()`s
+  unbundled, and the packaged app dies at launch with "Cannot find module './…'" (jsonc-parser did,
+  above). The minified bundle still carries the wrapper's `define(["require","exports"` signature, so
+  fail the build here, where it is cheap, rather than in an installed app. Fix: alias that package
+  to its ESM build.
+*/
+const UMD_SIGNATURE = 'define(["require","exports"';
+const umdHits = outfiles.filter(({ out }) => readFileSync(out, 'utf8').includes(UMD_SIGNATURE));
+if (umdHits.length > 0) {
+  console.error(
+    `bundle: UMD wrapper found in ${umdHits.map(({ name }) => `${name}.js`).join(', ')} — its relative requires ` +
+      'are not bundled and will throw at launch. Alias the package to its ESM build (see `alias` above).',
+  );
+  process.exit(1);
+}
 

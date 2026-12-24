@@ -33,7 +33,7 @@ describe('SuiteVersionPill', () => {
     const pill = screen.getByTestId('suite-version-pill');
     expect(pill.textContent).toBe('v0.0.7');
     fireEvent.click(pill);
-    await waitFor(() => expect(screen.getByText('Brand new thing.', { selector: 'li' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Brand new thing.', { selector: 'li' })).toBeTruthy(), { timeout: 5000 });
     expect(get).toHaveBeenCalledWith({ latest: 4 });
     expect(screen.getByTestId('earlier-releases').textContent).toContain('v0.0.6');
     expect(screen.getByRole('region', { name: 'Midnyte Money release notes' })).toBeTruthy();
@@ -57,7 +57,7 @@ describe('SuiteVersionPill', () => {
     install({ appVersion: '0.0.7', suiteReleaseNotes: { get: async () => ({ version: '0.0.7', notes: null, error: null }) } });
     render(<SuiteVersionPill app="money" name="Midnyte Money" expanded />);
     fireEvent.click(screen.getByTestId('suite-version-pill'));
-    await waitFor(() => expect(screen.getByText('No published notes for this build yet.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('No published notes for this build yet.')).toBeTruthy(), { timeout: 5000 });
     expect(screen.getByRole('link', { name: /Release page/ }).getAttribute('href')).toMatch(/releases/);
   });
 

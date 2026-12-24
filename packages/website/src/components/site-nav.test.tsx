@@ -50,6 +50,14 @@ describe('SiteNav', () => {
     window.location.hash = '';
   });
 
+  it('links Sign in and Create account to the Midnyte Account server (Phase 156 Theme D)', () => {
+    render(<SiteNav />);
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('https://account.midnyte.studio/login');
+    expect(screen.getByRole('link', { name: 'Create account' }).getAttribute('href')).toBe(
+      'https://account.midnyte.studio/signup',
+    );
+  });
+
   it('renders one anchor per nav: true registry entry, in order', () => {
     render(<SiteNav />);
     expect(sectionLinks().map((a) => a.textContent)).toEqual(NAV_SECTIONS.map((s) => s.label));

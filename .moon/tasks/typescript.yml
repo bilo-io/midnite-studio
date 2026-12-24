@@ -17,8 +17,13 @@ fileGroups:
 tasks:
   build:
     command: 'pnpm exec tsc -b'
+    # `^:build` too: `tsc -b` rebuilds every referenced project (`shared` for all
+    # of them), so without it a package's build races `shared:build` writing
+    # `shared/dist` and can read a half-emitted barrel — runtime:build failed
+    # with TS2305 "no exported member 'CHANNELS'" exactly that way (PR #1946).
     deps:
       - 'root:install'
+      - '^:build'
     inputs:
       - '@group(sources)'
       - '@group(configs)'

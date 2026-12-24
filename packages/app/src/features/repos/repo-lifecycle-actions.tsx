@@ -2,10 +2,11 @@ import { useState } from 'react';
 import {
   LuEllipsisVertical,
   LuFlaskConical,
-  LuFolder,
   LuFolderInput,
+  LuFolderMinus,
   LuFolderPlus,
   LuHammer,
+  LuLayers,
   LuPackage,
   LuRocket,
   LuStar,
@@ -17,6 +18,12 @@ import { IconButton } from '../../components/icon-button';
 import { useUiStore } from '../../store/ui-store';
 import { useProjectActions } from '../agent/project-actions';
 import { runLifecycleAction, type LifecycleAction } from './repo-lifecycle';
+import { promptCreateWorkspace } from './workspaces-section';
+import {
+  addRepoToWorkspace,
+  removeRepoFromWorkspace,
+  useWorkspacesStore,
+} from './workspaces-store';
 
 const ACTIONS: { action: LifecycleAction; icon: typeof LuPackage; label: string }[] = [
   { action: 'install', icon: LuPackage, label: 'Install' },
@@ -116,10 +123,9 @@ export function RepoLifecycleMenu({
     cwd,
     ...(worktreePath ? { worktreePath } : {}),
   });
-  const repoGroups = useUiStore((s) => s.repoGroups);
-  const currentGroupId = useUiStore((s) => s.repoGroupMembership[repoId]);
-  const createRepoGroup = useUiStore((s) => s.createRepoGroup);
-  const assignRepoToGroup = useUiStore((s) => s.assignRepoToGroup);
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
+  const memberOf = workspaces.filter((ws) => ws.members.some((m) => m.repoId === repoId));
+  const notMemberOf = workspaces.filter((ws) => !ws.members.some((m) => m.repoId === repoId));
 
   const run = (action: LifecycleAction) => {
     void runLifecycleAction(action, {
@@ -130,34 +136,37 @@ export function RepoLifecycleMenu({
     });
   };
 
-  const promptNewGroup = () => {
-    dialogs.prompt({
-      title: 'New repo group',
-      label: 'Group name',
-      confirmLabel: 'Create',
-      onConfirm: (name) => assignRepoToGroup(repoId, createRepoGroup(name)),
-    });
+  const promptNewWorkspace = () => {
+    void promptCreateWorkspace(dialogs, { addRepoId: repoId });
   };
 
-  const addToGroup: MenuItem = {
-    label: 'Add to group',
+  const addToWorkspace: MenuItem = {
+    label: 'Add to workspace',
     icon: LuFolderInput,
     submenu: [
-      { label: '+ New group', icon: LuFolderPlus, onSelect: promptNewGroup },
-      ...(repoGroups.length > 0
+      { label: '+ New workspace…', icon: LuFolderPlus, onSelect: promptNewWorkspace },
+      ...(notMemberOf.length > 0
         ? [
             { type: 'separator' as const },
-            ...repoGroups
-              .filter((group) => group.id !== currentGroupId)
-              .map((group) => ({
-                label: group.name,
-                icon: LuFolder,
-                onSelect: () => assignRepoToGroup(repoId, group.id),
-              })),
+            ...notMemberOf.map((ws) => ({
+              label: ws.name,
+              icon: LuLayers,
+              onSelect: () => {
+                void addRepoToWorkspace(ws.id, repoId);
+              },
+            })),
           ]
         : []),
     ],
   };
+
+  const removeFromWorkspaceItems: MenuItem[] = memberOf.map((ws) => ({
+    label: `Remove from ${ws.name}`,
+    icon: LuFolderMinus,
+    onSelect: () => {
+      void removeRepoFromWorkspace(ws.id, repoId);
+    },
+  }));
 
   const isFavourite = useUiStore((s) => s.favouriteRepoIds.includes(repoId));
   const toggleFavouriteRepo = useUiStore((s) => s.toggleFavouriteRepo);
@@ -175,7 +184,8 @@ export function RepoLifecycleMenu({
     the title bar's cluster saying the same thing in the same marks.
   */
   const items: MenuItem[] = [
-    addToGroup,
+    addToWorkspace,
+    ...removeFromWorkspaceItems,
     favouriteItem,
     { type: 'separator' },
     /*

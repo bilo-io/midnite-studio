@@ -24,16 +24,17 @@ describe('createOllamaSettingsStore', () => {
   it('loads unset settings when the file is missing', async () => {
     const dir = await tempDir();
     const store = createOllamaSettingsStore(dir);
-    expect(await store.load()).toEqual({ host: null, defaultModel: null });
+    expect(await store.load()).toEqual({ host: null, defaultModel: null, launchCli: null });
   });
 
   it('round-trips host + defaultModel through save/load', async () => {
     const dir = await tempDir();
     const store = createOllamaSettingsStore(dir);
-    await store.save({ host: 'http://10.0.0.5:11434', defaultModel: 'qwen3.5:14b' });
+    await store.save({ host: 'http://10.0.0.5:11434', defaultModel: 'qwen3.5:14b', launchCli: 'claude' });
     expect(await store.load()).toEqual({
       host: 'http://10.0.0.5:11434',
       defaultModel: 'qwen3.5:14b',
+      launchCli: 'claude',
     });
   });
 
@@ -41,28 +42,35 @@ describe('createOllamaSettingsStore', () => {
     const dir = await tempDir();
     await writeFile(join(dir, 'ollama-settings.json'), '{not json', 'utf8');
     const store = createOllamaSettingsStore(dir);
-    expect(await store.load()).toEqual({ host: null, defaultModel: null });
+    expect(await store.load()).toEqual({ host: null, defaultModel: null, launchCli: null });
   });
 });
 
 describe('parseStoredSettings', () => {
   it('rejects a non-object value', () => {
-    expect(parseStoredSettings(null)).toEqual({ host: null, defaultModel: null });
-    expect(parseStoredSettings('nope')).toEqual({ host: null, defaultModel: null });
+    expect(parseStoredSettings(null)).toEqual({ host: null, defaultModel: null, launchCli: null });
+    expect(parseStoredSettings('nope')).toEqual({ host: null, defaultModel: null, launchCli: null });
   });
 
   it('treats a non-string field as unset', () => {
     expect(parseStoredSettings({ host: 42, defaultModel: 7 })).toEqual({
       host: null,
       defaultModel: null,
+      launchCli: null,
     });
-    expect(parseStoredSettings({})).toEqual({ host: null, defaultModel: null });
+    expect(parseStoredSettings({})).toEqual({ host: null, defaultModel: null, launchCli: null });
+  });
+
+  it('drops a coding CLI this build does not know', () => {
+    expect(parseStoredSettings({ launchCli: 'claude' }).launchCli).toBe('claude');
+    expect(parseStoredSettings({ launchCli: 'rm -rf' }).launchCli).toBeNull();
   });
 
   it('keeps one field set while the other is missing', () => {
     expect(parseStoredSettings({ host: '127.0.0.1:11434' })).toEqual({
       host: '127.0.0.1:11434',
       defaultModel: null,
+      launchCli: null,
     });
   });
 });

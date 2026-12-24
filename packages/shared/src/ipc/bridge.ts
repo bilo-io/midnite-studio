@@ -1,5 +1,8 @@
 import type { z } from 'zod';
 
+import type { AccountBridge, BillingBridge, EntitlementsBridge } from '../account';
+import type { AdsBridge, RemoteConfigBridge } from '../remote-config';
+import type { TenantsBridge } from '../tenants';
 import type { ActLogEvent, ActRunResult, ActStatus, ActWorkflow } from '../act';
 
 import type {
@@ -23,6 +26,7 @@ import type {
   WatchEvent,
   WindowDescriptor,
   WindowRole,
+  WorkspaceDescriptor,
   Worktree,
 } from '../domain';
 import type { AgentLimitTrip } from '../agent-limits';
@@ -328,6 +332,29 @@ export type WindowChromeBridge = {
  */
 export type MidniteStudioBridge = {
   /**
+   * Midnyte Account (Phase 156 Theme C): sign in through the system browser, sign
+   * out, read who is signed in. Optional — nothing waits on it (`AUTH_REQUIRED`).
+   * Channels are `ACCOUNT_CHANNELS`; the launcher exposes the same shape.
+   */
+  account: AccountBridge;
+  /**
+   * Midnyte Account tenants (Phase 156 Theme F): the caller's tenants, members,
+   * invites, role changes and default tenant, over `TENANT_CHANNELS`. Each call
+   * answers a `TenantOpResult` (`unauthorized` when signed out); the server
+   * decides who may do what (`rbac.ts`).
+   */
+  tenants: TenantsBridge;
+  /**
+   * What the signed-in plan unlocks (Phase 156 Theme E), cached by main with an
+   * offline grace until `validUntil`. Signed out is `ANONYMOUS_ENTITLEMENTS`.
+   */
+  entitlements: EntitlementsBridge;
+  /** Opens Stripe Checkout / the Customer Portal in the system browser (Phase 156 Theme E). */
+  billing: BillingBridge;
+  /** Remote config: flags, banners, ad cadence (Phase 157 Theme A). */
+  remoteConfig: RemoteConfigBridge;
+  ads: AdsBridge;
+  /**
    * The user's home directory, as an absolute path.
    *
    * A constant for the life of the process, so it is a value rather than a
@@ -387,6 +414,34 @@ export type MidniteStudioBridge = {
      * never load.
      */
     revParse: (req: In<typeof S.RevParseRequest>) => Promise<z.infer<typeof S.RevParseResponse>>;
+  };
+
+  workspaces: {
+    list: () => Promise<z.infer<typeof S.WorkspaceListResponse>>;
+    create: (
+      req: In<typeof S.WorkspaceCreateRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceCreateResponse>>;
+    open: (
+      req?: In<typeof S.WorkspaceOpenRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceOpenResponse>>;
+    forget: (req: In<typeof S.WorkspaceForgetRequest>) => Promise<GitOpResult>;
+    delete: (req: In<typeof S.WorkspaceDeleteRequest>) => Promise<GitOpResult>;
+    rename: (
+      req: In<typeof S.WorkspaceRenameRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceRenameResponse>>;
+    setMeta: (
+      req: In<typeof S.WorkspaceSetMetaRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceSetMetaResponse>>;
+    addRepo: (
+      req: In<typeof S.WorkspaceAddRepoRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceAddRepoResponse>>;
+    removeRepo: (
+      req: In<typeof S.WorkspaceRemoveRepoRequest>,
+    ) => Promise<z.infer<typeof S.WorkspaceRemoveRepoResponse>>;
+    pickIcon: (
+      req: In<typeof S.WorkspacePickIconRequest>,
+    ) => Promise<z.infer<typeof S.WorkspacePickIconResponse>>;
+    onChanged: (handler: (workspaces: WorkspaceDescriptor[]) => void) => Unsubscribe;
   };
 
   log: {
@@ -1095,6 +1150,8 @@ export type MidniteStudioBridge = {
     reviewDue: (req: In<typeof S.NotesReviewDueRequest>) => Promise<z.infer<typeof S.NotesReviewDueResponse>>;
     reviewGrade: (req: In<typeof S.NotesReviewGradeRequest>) => Promise<z.infer<typeof S.NotesReviewGradeResponse>>;
     capture: (req: In<typeof S.NotesCaptureRequest>) => Promise<z.infer<typeof S.NotesCaptureResponse>>;
+    /** Notes unit C: store a pasted/dropped/picked image or video; never throws, answers an envelope. */
+    saveAsset: (req: In<typeof S.NotesSaveAssetRequest>) => Promise<z.infer<typeof S.NotesSaveAssetResponse>>;
   };
 
   /**
@@ -1338,6 +1395,14 @@ export type MidniteStudioBridge = {
    */
   suiteReleaseNotes?: {
     get: (req: In<typeof S.SuiteReleaseNotesRequest>) => Promise<z.infer<typeof S.ReleaseNotesResponse>>;
+  };
+
+  /**
+   * Read-only repository list from the shared runtime directory (`registerSuiteMain`), used by suite app
+   * titlebar breadcrumbs when the host does not mount its own `repos` slice.
+   */
+  suiteRepos?: {
+    list: () => Promise<RepoDescriptor[]>;
   };
 
   loopRuns: {
@@ -2396,6 +2461,11 @@ export type MidniteStudioBridge = {
       set: (
         req: In<typeof S.OllamaSettingsSetRequest>,
       ) => Promise<z.infer<typeof S.OllamaSettingsSetResponse>>;
+    };
+    /** The Ollama desktop app's own settings; `set` restarts the app when it is running. */
+    app: {
+      get: () => Promise<z.infer<typeof S.OllamaAppGetResponse>>;
+      set: (req: In<typeof S.OllamaAppSetRequest>) => Promise<z.infer<typeof S.OllamaAppSetResponse>>;
     };
     /** Scrapes `ollama.com/search` (Theme D) — cached ~1h in main, stale-served on failure. */
     search: (req: In<typeof S.OllamaSearchRequest>) => Promise<z.infer<typeof S.OllamaSearchResponse>>;

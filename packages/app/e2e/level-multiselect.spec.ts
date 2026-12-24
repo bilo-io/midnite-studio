@@ -55,9 +55,20 @@ test('marquee-select two coins, drag one, and Save writes both moved', async ({ 
   // The editor fits the map on first measure: zoom = min(2, boxW/mapW, boxH/mapH) * 0.95, centred in the canvas.
   const box = (await canvas.boundingBox())!;
   const zoom = Math.min(2, box.width / (W * TILE), box.height / (H * TILE)) * 0.95;
-  const x0 = box.x + (box.width - W * TILE * zoom) / 2;
-  const y0 = box.y + (box.height - H * TILE * zoom) / 2;
-  const at = (mx: number, my: number) => ({ x: x0 + mx * zoom, y: y0 + my * zoom });
+  // The map's offset inside the canvas element; later resizes keep the view, so it holds for the whole test.
+  const ox = (box.width - W * TILE * zoom) / 2;
+  const oy = (box.height - H * TILE * zoom) / 2;
+  /*
+    The canvas element itself can move after the fit: a selection adds the align row and "Save as prefab…" to the
+    toolbar, which wraps in a narrow editor column and pushes the canvas down. So every point is taken against where the
+    canvas is now, not where it was at the fit.
+  */
+  let origin = { x: box.x, y: box.y };
+  const remeasure = async () => {
+    const now = (await canvas.boundingBox())!;
+    origin = { x: now.x, y: now.y };
+  };
+  const at = (mx: number, my: number) => ({ x: origin.x + ox + mx * zoom, y: origin.y + oy + my * zoom });
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -66,8 +77,10 @@ test('marquee-select two coins, drag one, and Save writes both moved', async ({ 
   };
 
   await drag(at(8, 8), at(150, 90)); // encloses both coins, not the spawn
+  await expect(page.getByRole('button', { name: 'Delete entity' })).toBeVisible();
+  await remeasure();
   await drag(at(48, 48), at(176, 48)); // a Select-tool drag on a selected coin moves the group
-  const save = page.getByRole('button', { name: 'Save' });
+  const save = page.getByRole('button', { name: 'Save', exact: true }); // exact: a selection adds "Save as prefab…"
   await expect(save).toBeEnabled();
   await save.click();
 

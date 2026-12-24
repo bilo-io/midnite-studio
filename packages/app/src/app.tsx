@@ -18,7 +18,7 @@ import {
 import { featureForView, pickForgeRemote } from '@midnite/studio-shared';
 import { CiPower } from 'react-icons/ci';
 import './services/avatar-privacy';
-import { LuSettings } from 'react-icons/lu';
+import { LuLock, LuSettings } from 'react-icons/lu';
 
 import { Brand, BrandHomeButton, BrandMark } from './components/brand';
 import { TerminalSwitcherOverlay } from './features/terminal/terminal-switcher-overlay';
@@ -34,30 +34,57 @@ import {
 } from '@midnite/studio-feature-browser/renderer';
 // The frame (Phase 113 Theme C): the chrome every app wears. The layout
 // pieces below are the first to leave this file for it.
-import { AppShell, DelayedFallback, FrameChromeProvider, NavLockToggle, TitleBarBattery, TitleBarStatus, ToolApprovalHost, useDisabledFeatures, useKnowledgeGraphExists } from '@midnite/studio-frame';
+import {
+  AdInterstitialHost,
+  AppShell,
+  DelayedFallback,
+  FrameChromeProvider,
+  NavLockToggle,
+  TitleBarBattery,
+  TitleBarStatus,
+  ToolApprovalHost,
+  useDisabledFeatures,
+  useEntitlements,
+  useKnowledgeGraphExists,
+  UpgradeGateHost,
+  useRemoteConfig,
+} from '@midnite/studio-frame';
 import { DialogHost } from './components/dialog-host';
 import { FullRecoveryHost } from './features/monitor/full-recovery-dialog';
+import { MigrateGroupsDialog } from './features/repos/migrate-groups-dialog';
 import { STUDIO_FORGE_HOST } from './compose/forge-host';
 import { STUDIO_CHROME } from './compose/studio-chrome';
 import { STUDIO_TASKS_HOST } from './compose/tasks-host';
 import { STUDIO_SLIDES_HOST } from './compose/slides-host';
 import { StudioProviders } from './compose/studio-providers';
 import { useContentBoundsSync } from './store/content-bounds-store';
+import { resolveActiveWorkspace, resolveTerminalWorkspaceTarget } from './features/repos/active-workspace';
+import { useWorkspacesStore, useWorkspacesSync } from './features/repos/workspaces-store';
 import { ErrorBoundary } from './components/error-boundary';
 import { ReportIssueHost } from '@midnite/studio-feature-report/renderer';
 import { ToastHost } from './components/toast-host';
 import {
-  AGENT_NAV_ITEMS,
-  GAMEDEV_NAV_ITEMS,
-  GIT_NAV_ITEMS,
-  PINNED_NAV_ITEMS,
-  WORKSPACE_NAV_ITEMS,
+  ALL_RAIL_ITEMS,
+  CORE_NAV_ITEMS,
+  orderRailGroups,
+  railActivePath,
+  railItemHref,
+  railTargetForPath,
+  railViewLabel,
   type RailNavItem,
 } from './components/nav-groups';
+import { useRailGroupReorder } from './components/use-rail-group-reorder';
 import { VIEW_COMPONENT } from './components/view-registry';
+import { useBooksUi } from './compose/books/books-ui-store';
+import { useHealthUi } from './features/health/health-ui-store';
+import { useScienceUi } from './features/science/science-ui-store';
+import { useStartupUi } from './features/startup/startup-ui-store';
 import { useKeptAliveView } from './components/view-keep-alive';
 import { navChord } from './components/nav-chords';
 import { FeatureOffState } from './components/feature-off-state';
+import { accessForRailItem, moduleForView } from './components/module-access';
+import { ModuleUnavailableState, ModuleUpgradeGate, StudioAuthGate } from './components/module-gate-states';
+import { useMidnyteAccount } from './features/settings/settings-pages/account/use-midnyte-account';
 import {
   effectiveNavVisibility,
   isNavViewVisible,
@@ -148,10 +175,8 @@ import {
   isCompanionPanelDocked,
   isFabPanelDocked,
   LAYOUT_BOUNDS,
-  pathForView,
   TERMINAL_VIEW_RESERVE,
   useUiStore,
-  viewForPath,
   type ViewId,
 } from './store/ui-store';
 import { useRefetchModelsOnPullDone } from '@midnite/studio-feature-models/renderer';
@@ -210,12 +235,12 @@ function IssueModalSlot() {
  * its min-content size, so once the rail's content is taller than the window
  * the browser shrinks each row it can down to one line box — 36px to 20px.
  *
- * Only the ungrouped rows (Dashboard, Notes, Chats, Sessions, Knowledge) actually lost the
- * space, which is why the bug read as "the pinned items have no padding": they
- * are direct children of the scrolling `<nav>`, while every sectioned row sits
- * inside its section's `<Collapse>` grid, which clips rather than compresses.
- * The rail already scrolls, so refusing to shrink costs nothing but the scroll
- * distance the overflow was always going to need.
+ * Only the then-ungrouped rows (Dashboard, Notes, …) actually lost the space,
+ * because they were direct children of the scrolling `<nav>`, while every
+ * sectioned row sits inside its section's `<Collapse>` grid, which clips rather
+ * than compresses. Every row is sectioned now (Core included), but a row must
+ * never depend on that, so the guard stays: the rail already scrolls, and
+ * refusing to shrink costs nothing but the scroll distance.
  *
  * It appears at whatever height the window and the item count happen to cross —
  * which is why it tends to show up after an update that adds a view rather than
@@ -223,7 +248,9 @@ function IssueModalSlot() {
  */
 const ViewLink: NavLinkComponent = ({ href, className, children, ...rest }) => {
   const setActiveView = useUiStore((s) => s.setActiveView);
-  const view = viewForPath(href);
+  const openMedia = useUiStore((s) => s.openMedia);
+  // A Media row's href names its tab (`/media/doc`), so it opens the Media view on that tab.
+  const { view, mediaTab, booksTab, startupTab, scienceTab, healthTab } = railTargetForPath(href);
   const chord = navChord(view);
   const link = (
     <a
@@ -231,7 +258,14 @@ const ViewLink: NavLinkComponent = ({ href, className, children, ...rest }) => {
       className={`${className ?? ''} shrink-0`}
       onClick={(event) => {
         event.preventDefault();
-        setActiveView(view);
+        if (mediaTab !== undefined) openMedia(mediaTab);
+        else {
+          if (booksTab !== undefined) useBooksUi.getState().setTab(booksTab);
+          if (startupTab !== undefined) useStartupUi.getState().setTab(startupTab);
+          if (scienceTab !== undefined) useScienceUi.getState().setTab(scienceTab);
+          if (healthTab !== undefined) useHealthUi.getState().setTab(healthTab);
+          setActiveView(view);
+        }
       }}
       {...rest}
     >
@@ -260,33 +294,7 @@ const ViewLink: NavLinkComponent = ({ href, className, children, ...rest }) => {
         {link}
       </Tooltip>
     );
-  /*
-    Phase 86 Theme E: `NavConfig.pinned` (`@bilo-io/shell`) is a flat
-    `NavItem[]` with no separator slot of its own — `AppFrame` maps it
-    straight into rows, so the hairline between Dashboard and Notes has
-    nowhere to live except riding in with one of the two rows it separates.
-    It travels with Notes' row rather than Dashboard's for the same reason
-    `TitleBarMidniteMenu`'s hairline (`chrome`, above) travels with the
-    content it follows: a separator welded to a real row can never be
-    stranded (Phase 39 Theme B), and here that holds unconditionally —
-    Dashboard and Notes are both always-rendered pinned items, never gated
-    on a repo or a feature flag, so this line never renders without a real
-    row on both sides of it.
-
-    `self-stretch` rather than a fixed width: the rail's cross-axis alignment
-    flips between `items-center` (collapsed, icon-only) and `items-stretch`
-    (expanded), and `self-stretch` overrides either so the rule spans the
-    row's own width — a short icon-width line collapsed, the full row width
-    expanded — without reading `expanded` state here.
-  */
-  return view === 'notes' ? (
-    <>
-      <span aria-hidden className="mx-1 h-px shrink-0 self-stretch bg-border" />
-      {row}
-    </>
-  ) : (
-    row
-  );
+  return row;
 };
 
 /**
@@ -350,112 +358,13 @@ function RailLockButton({ expanded }: { expanded: boolean }) {
  */
 type NavItem = RailNavItem;
 
-function pinnedItem(view: ViewId): NavItem {
-  const item = PINNED_NAV_ITEMS.find((i) => i.view === view);
-  if (!item) throw new Error(`no pinned rail item for ${view}`);
-  return item;
-}
-
 /**
- * Dashboard, alone, above everything else.
- *
- * Rendered through `NavConfig.pinned` rather than as a fourth workspace entry —
- * the shell's own type documents that slot as "items rendered above the
- * sections (e.g. Dashboard), with no section header", so this asks for the slot
- * that already exists rather than a new one. It is not a view OF a checkout the
- * way Explorer and Graph are; it is the repository's front page, and grouping
- * it with them would say otherwise.
+ * Every rail item, Core first, then each category group in its default order —
+ * re-exported from `components/nav-groups`, which owns the grouping. For a view's
+ * name (error boundary titles) use `railViewLabel`, which names the four Media
+ * rows' view "Media".
  */
-const PINNED_ITEM: NavItem = pinnedItem('dashboard');
-
-/**
- * Books, pinned directly under Dashboard (Phase 129 Theme H).
- *
- * The `books` view and its rail entry (`PINNED_NAV_ITEMS`) landed in Theme A, but the row was never drawn, so
- * Studio had no way to open it. Global like Notes: books are files on this computer, not a checkout's.
- */
-const BOOKS_ITEM: NavItem = pinnedItem('books');
-
-/** Startup, pinned under Books: the Startup module's views as one row's tabs, its workspace a file on this computer. */
-const STARTUP_ITEM: NavItem = pinnedItem('startup');
-
-/**
- * Notes, pinned directly under Dashboard (Phase 86 Theme E).
- *
- * Same reasoning as `PINNED_ITEM`: a note is not scoped to one section of a
- * checkout the way Files or Graph are, and `notes: { global: true }` in
- * `view-registry.tsx` means it renders with no repo open too, so it belongs
- * beside Dashboard rather than inside `WORKSPACE_NAV_ITEMS`. The hairline
- * between the two rows is `ViewLink`'s job, not this list's — see its header
- * comment for why.
- */
-const NOTES_ITEM: NavItem = pinnedItem('notes');
-
-/**
- * Chats, pinned directly under Notes — the order is Notes → Chats → Sessions →
- * Knowledge.
- *
- * A top-level view of the whole app like its neighbours: conversations are
- * stored app-wide (`chats: { global: true }` in `view-registry.tsx`), each one
- * remembering the repo it was started in, so it is not a tool scoped to one
- * checkout section.
- */
-const CHATS_ITEM: NavItem = pinnedItem('chats');
-
-/**
- * Knowledge, pinned at the bottom of the pinned group, under Sessions (Phase 87
- * Theme C put it under Notes; the Chats page moved it below Sessions).
- *
- * `pinned` rather than `WORKSPACE_NAV_ITEMS` for the same reason as
- * `NOTES_ITEM`: it is one of the app's top-level "views of the whole thing",
- * ABOVE the workspace section, not a tool scoped to one part of a checkout.
- * Unlike Notes, though, `knowledge` is **not** `global: true` in
- * `view-registry.tsx` (Theme C decision) — a knowledge graph is meaningless
- * with no repo open — so with none selected it falls back to
- * `EmptyWorkspace` exactly like Files or Graph do; Theme F is what makes the
- * *row itself* read as disabled for a repo that exists but has never been
- * graphified.
- */
-const KNOWLEDGE_ITEM: NavItem = pinnedItem('knowledge');
-
-/**
- * Sessions, pinned directly under Chats (adhoc sidenav reorder, then the Chats
- * page).
- *
- * Same slot as `CHATS_ITEM` and `NOTES_ITEM`: a top-level view of agent
- * work across the repo, not a tool scoped to one checkout section. It stays
- * out of `AGENT_NAV_ITEMS` so the Agents section header does not sit between
- * the pinned rows and the sections.
- */
-const SESSIONS_ITEM: NavItem = pinnedItem('sessions');
-
-/*
-  Glyphs come from `components/nav-icons`, shared with the title bar's
-  breadcrumbs — including the deliberate second and third icon families for
-  Tests and Reviews, whose reasoning lives beside them there.
-*/
-/**
- * Every rail item, pinned included — the app's one `ViewId` → label lookup.
- *
- * Exported rather than module-private because nothing in this file reads it
- * today: the placeholder that used to is now `SessionsPlaceholder` in
- * `components/view-registry.tsx`, which carries its own copy. It stays here,
- * beside the four lists it concatenates, as the label source for the per-view
- * error boundary Phase 60 Theme B mounts around the view slot below.
- */
-export const ALL_NAV_ITEMS: NavItem[] = [
-  PINNED_ITEM,
-  BOOKS_ITEM,
-  STARTUP_ITEM,
-  NOTES_ITEM,
-  CHATS_ITEM,
-  SESSIONS_ITEM,
-  KNOWLEDGE_ITEM,
-  ...WORKSPACE_NAV_ITEMS,
-  ...GIT_NAV_ITEMS,
-  ...AGENT_NAV_ITEMS,
-  ...GAMEDEV_NAV_ITEMS,
-];
+export const ALL_NAV_ITEMS: readonly NavItem[] = ALL_RAIL_ITEMS;
 
 function Shell() {
   useDeepLinks();
@@ -557,6 +466,9 @@ function Shell() {
   // for — so both live here rather than inside <FabPanel>.
   useLoopAttention();
   useLoopDriverHost();
+  const remoteConfig = useRemoteConfig();
+  const entitlements = useEntitlements();
+  const midnyteAccount = useMidnyteAccount();
   const loopsRunning = useAnyLoopRunning();
   // The FLIP entrance for the big FAB reappearing after the statusbar's mini
   // version closed the panel — see `fab-morph.ts`.
@@ -568,6 +480,11 @@ function Shell() {
   // never fires a multi-second ForceAtlas2 pass just to draw the rail.
   const knowledgeGraphExists = useKnowledgeGraphExists(selectedRepoId);
   const selectedWorktreePath = useUiStore((s) => s.selectedWorktreePath);
+  const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
+  useWorkspacesSync();
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
+  const activeWorkspace = resolveActiveWorkspace(activeWorkspaceId, workspaces);
+  const resolvedTerminal = resolveTerminalWorkspaceTarget(activeWorkspace, selectedWorktreePath);
   // The repo's own name labels its terminals; the path is the fallback for a
   // repo that has since been closed out from under a saved session.
   const { data: openRepos } = useRepos();
@@ -586,6 +503,13 @@ function Shell() {
   const setNavMode = useUiStore((s) => s.setNavMode);
   const collapsedNavSections = useUiStore((s) => s.collapsedNavSections);
   const toggleNavSection = useUiStore((s) => s.toggleNavSection);
+  const navGroupOrder = useUiStore((s) => s.navGroupOrder);
+  const mediaTab = useUiStore((s) => s.mediaTab);
+  const booksTab = useBooksUi((s) => s.tab);
+  const startupTab = useStartupUi((s) => s.tab);
+  const scienceTab = useScienceUi((s) => s.tab);
+  const healthTab = useHealthUi((s) => s.tab);
+  useRailGroupReorder();
 
   useEffect(() => {
     // When the nav is locked open, override `@bilo-io/shell`'s own
@@ -1040,10 +964,16 @@ function Shell() {
     rail row (`landing`, `settings`) has no label, and the boundary's own
     default covers it.
   */
-  const viewLabel = ALL_NAV_ITEMS.find((item) => item.view === activeView)?.label;
+  const viewLabel = railViewLabel(activeView);
   const activeViewFeature = featureForView(activeView);
   const activeFeatureOff =
     activeViewFeature !== undefined && disabledFeatures.includes(activeViewFeature) ? activeViewFeature : undefined;
+  const activeModuleAccess = accessForRailItem(
+    { view: activeView, mediaTab: activeView === 'media' ? mediaTab : undefined },
+    remoteConfig,
+    entitlements,
+  );
+  const effectiveKeepAlive = activeKeepAlive && activeModuleAccess.state === 'open';
 
   /*
     Phase 84 Theme G: the single view left behind most recently that opted
@@ -1064,7 +994,7 @@ function Shell() {
     appears here; it stays on the ordinary swap-by-key path below unchanged.
   */
   const keepAliveViewIds: ViewId[] = [];
-  if (activeKeepAlive) keepAliveViewIds.push(activeView);
+  if (effectiveKeepAlive) keepAliveViewIds.push(activeView);
   if (keptView !== null && keptView.viewId !== activeView) keepAliveViewIds.push(keptView.viewId);
 
   /*
@@ -1150,18 +1080,31 @@ function Shell() {
       <ResizeHandle resizable={browser} axis="x" label="Resize browser" />
     ) : null;
 
+  /*
+    Knowledge (Phase 87 Theme F): greyed, not hidden, for a repo that exists but has never been graphified —
+    `knowledgeGraphExists === false` is a real answer from the cheap `stat`-only check
+    (`useKnowledgeGraphExists`), not the mere absence of one. `undefined` (no repo selected, or the check
+    hasn't resolved yet) reads as active: EmptyWorkspace, not this row, is what "no repo open" already shows.
+  */
+  const knowledgeDim = selectedRepoId !== null && knowledgeGraphExists === false;
   const navItem = useCallback(
-    (item: NavItem) => ({
-      href: pathForView(item.view),
-      label: item.label,
-      icon: <item.icon aria-hidden className="h-4 w-4" />,
-    }),
-    [],
-  );
-
-  const visibleNavItem = useCallback(
-    (item: NavItem) => (isNavViewVisible(railVisibility, item.view) ? navItem(item) : null),
-    [navItem, railVisibility],
+    (item: NavItem) => {
+      const access = accessForRailItem(item, remoteConfig, entitlements);
+      const locked = access.state === 'locked';
+      return {
+        href: railItemHref(item),
+        label: item.label,
+        icon: locked ? (
+          <span className="inline-flex items-center gap-1">
+            <item.icon aria-hidden className={`h-4 w-4 ${item.view === 'knowledge' && knowledgeDim ? 'opacity-40' : ''}`} />
+            <LuLock aria-label="Locked" className="h-3 w-3 shrink-0 text-muted-foreground" />
+          </span>
+        ) : (
+          <item.icon aria-hidden className={`h-4 w-4 ${item.view === 'knowledge' && knowledgeDim ? 'opacity-40' : ''}`} />
+        ),
+      };
+    },
+    [knowledgeDim, remoteConfig, entitlements],
   );
 
   const filterNavItems = useCallback(
@@ -1171,71 +1114,26 @@ function Shell() {
           (item) =>
             isNavViewVisible(railVisibility, item.view) &&
             (!FORGE_GATED_VIEWS.includes(item.view) || isForgeViewAvailable(item.view)) &&
-            !isOptimizerGatedOff(item.view, optimizerEnabled),
+            !isOptimizerGatedOff(item.view, optimizerEnabled) &&
+            accessForRailItem(item, remoteConfig, entitlements).state !== 'hidden',
         )
         .map(navItem),
-    [navItem, railVisibility, isForgeViewAvailable, optimizerEnabled],
+    [navItem, railVisibility, isForgeViewAvailable, optimizerEnabled, remoteConfig, entitlements],
   );
 
   const nav: NavConfig = useMemo(
     () => ({
-      // Ungrouped, above the sections — the shell's own slot for exactly
-      // this. Notes rides directly under Dashboard (Phase 86 Theme E), then
-      // Chats, Sessions and Knowledge in that order (Knowledge was under
-      // Notes from Phase 87 Theme C until the Chats page moved it below
-      // Sessions); the hairline between Dashboard and Notes is `ViewLink`'s
-      // job, not this array's.
-      pinned: [
-        visibleNavItem(PINNED_ITEM),
-        visibleNavItem(BOOKS_ITEM),
-        visibleNavItem(STARTUP_ITEM),
-        visibleNavItem(NOTES_ITEM),
-        visibleNavItem(CHATS_ITEM),
-        visibleNavItem(SESSIONS_ITEM),
-        visibleNavItem(KNOWLEDGE_ITEM)
-          ? {
-              ...navItem(KNOWLEDGE_ITEM),
-              // Theme F: greyed, not hidden, for a repo that exists but has never
-              // been graphified — `knowledgeGraphExists === false` is a real
-              // answer from the cheap `stat`-only check (`useKnowledgeGraphExists`),
-              // not the mere absence of one. `undefined` (no repo selected, or
-              // the check hasn't resolved yet) reads as active: EmptyWorkspace,
-              // not this row, is what "no repo open" already shows, and a flash
-              // of grey before the first repo's check lands is worse than a
-              // beat of looking normal.
-              icon: (
-                <KNOWLEDGE_ITEM.icon
-                  aria-hidden
-                  className={`h-4 w-4 ${
-                    selectedRepoId !== null && knowledgeGraphExists === false ? 'opacity-40' : ''
-                  }`}
-                />
-              ),
-            }
-          : null,
-      ].filter((item): item is NonNullable<typeof item> => item !== null),
-      sections: [
-        {
-          key: 'workspace',
-          title: 'Workspace',
-          items: filterNavItems(WORKSPACE_NAV_ITEMS),
-        },
-        {
-          key: 'git',
-          title: 'Git',
-          items: filterNavItems(GIT_NAV_ITEMS),
-        },
-        {
-          key: 'agents',
-          title: 'Agents',
-          items: filterNavItems(AGENT_NAV_ITEMS),
-        },
-        {
-          key: 'gamedev',
-          title: 'GameDev',
-          items: filterNavItems(GAMEDEV_NAV_ITEMS),
-        },
-      ],
+      /*
+        Dashboard heads the rail as a pinned row outside any category, with no separator below it.
+        Then the category accordions, in the order the user dragged them into (`navGroupOrder`,
+        `useRailGroupReorder`) — only the groups move, never rows.
+      */
+      pinned: filterNavItems(CORE_NAV_ITEMS),
+      sections: orderRailGroups(navGroupOrder).map((group) => ({
+        key: group.key,
+        title: group.title,
+        items: filterNavItems(group.items),
+      })),
       // Collapsed, the rail shows the mark alone — the wordmark would be
       // clipped to a couple of letters, which reads as a rendering bug.
       brand: ({ expanded }) => {
@@ -1309,11 +1207,8 @@ function Shell() {
       navMode,
       setNavMode,
       activeView,
-      navItem,
-      visibleNavItem,
       filterNavItems,
-      selectedRepoId,
-      knowledgeGraphExists,
+      navGroupOrder,
       switcherPlacement,
     ],
   );
@@ -1492,6 +1387,10 @@ function Shell() {
     </>
   );
 
+  if (remoteConfig.flags['auth.required']?.enabled === true && midnyteAccount.state.status !== 'signed-in') {
+    return <StudioAuthGate account={midnyteAccount} />;
+  }
+
   return (
     <AppShell
       app="studio"
@@ -1500,7 +1399,12 @@ function Shell() {
       bare
       rail={{
         nav,
-        activePath: pathForView(activeView),
+        activePath: railActivePath(activeView, mediaTab, {
+          booksTab,
+          startupTab,
+          scienceTab,
+          healthTab,
+        }),
         linkComponent: ViewLink,
         navMode,
         collapsedSections: collapsedNavSections,
@@ -1629,7 +1533,7 @@ function Shell() {
                 own stable slot below instead, which is what lets it survive
                 being switched away from. Every other view is unchanged.
               */}
-              {activeKeepAlive ? null : (
+              {effectiveKeepAlive ? null : (
                 <ErrorBoundary resetKey={activeView} label={viewLabel}>
                   <Suspense
                     fallback={
@@ -1652,7 +1556,15 @@ function Shell() {
                   window — the fallthrough that quietly caught `sessions` for
                   four phases no longer exists to catch anything.
                 */}
-                      {activeFeatureOff !== undefined ? (
+                      {activeModuleAccess.state === 'hidden' ? (
+                        <ModuleUnavailableState />
+                      ) : activeModuleAccess.state === 'locked' ? (
+                        <ModuleUpgradeGate
+                          flagKey={`module:${moduleForView(activeView, activeView === 'media' ? mediaTab : undefined)}`}
+                          minTier={activeModuleAccess.minTier}
+                          label={viewLabel ?? 'This module'}
+                        />
+                      ) : activeFeatureOff !== undefined ? (
                         <FeatureOffState feature={activeFeatureOff} />
                       ) : viewIsGlobal || selectedRepoId ? (
                         <Component />
@@ -1688,7 +1600,7 @@ function Shell() {
               {keepAliveViewIds.map((viewId) => {
                 const isActive = viewId === activeView;
                 const { Component: SlotComponent, global: slotGlobal } = VIEW_COMPONENT[viewId];
-                const slotLabel = ALL_NAV_ITEMS.find((item) => item.view === viewId)?.label;
+                const slotLabel = railViewLabel(viewId);
                 return (
                   <ErrorBoundary key={viewId} resetKey={viewId} label={slotLabel}>
                     <Suspense
@@ -1777,9 +1689,10 @@ function Shell() {
                       {/* Guards the tail of the collapse tween — see `browserColumn`'s. */}
                       {terminalDetached ? null : (
                         <TerminalPanel
-                          cwd={selectedWorktreePath}
+                          cwd={resolvedTerminal.cwd}
                           repoId={selectedRepoId}
                           repoName={selectedRepoName}
+                          workspace={resolvedTerminal.workspace}
                           fitSignal={terminalTween.settleCount}
                         />
                       )}
@@ -2056,10 +1969,16 @@ export function App() {
               <Shell />
               {/* Phase 121 Theme B: a call the tool-call policy holds for a human, one card at a time. */}
               <ToolApprovalHost />
+              {/* Phase 157 Theme E: skippable house-ad interstitials for eligible free/anonymous users. */}
+              <AdInterstitialHost />
+              {/* Phase 157 Themes B/C: the one full-screen upgrade gate a locked module or paid feature opens. */}
+              <UpgradeGateHost />
               {/* Phase 120 Theme G: an agent paused by a critical finding asks resume or kill, whichever view is up. */}
               <AgentPauseModal />
               {/* Phase 148 Theme D: the Full recovery summary, from the palette or the monitor flyout. */}
               <FullRecoveryHost />
+              {/* Phase 155 Theme E: one-time prompt migrating legacy repoGroups to .code-workspace files. */}
+              <MigrateGroupsDialog />
             </StudioProviders>
             {/*
               Silent, like Slides below: an overlay whose chunk fails to load

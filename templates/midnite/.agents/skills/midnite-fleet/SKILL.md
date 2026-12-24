@@ -51,6 +51,7 @@ Each worker:
 - Claims its theme sub-issue on GitHub before branching (`node scripts/skills/tracker.mjs claim <n>`);
   writes what landed into its phase issue's `## Headlines` (`node scripts/skills/tracker.mjs headlines <phase> --theme X --text …`), and its PR closes the sub-issue.
 - Uses a worktree slug that cannot collide: `.worktrees/p<N>-<letters>`.
-- Opens the PR as a draft, self-reviews the diff with the repo's own review step, readies it, watches CI.
+- Opens the PR as a draft, self-reviews the diff with the repo's own review step, readies it, watches CI and fails
+  fast: the first real failure cancels the rest of the run and gets fixed (`/midnite-orchestrate` §4).
 
 Then follow `/midnite-orchestrate` §2–§8. The sitrep's Task column is the phase/task with its PR link.

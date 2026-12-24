@@ -9,12 +9,22 @@ import {
   LuFolderGit2,
   LuGitBranch,
   LuGitCommitHorizontal,
+  LuLayers,
   LuPlus,
   LuRotateCw,
+  LuStar,
   LuZap,
 } from 'react-icons/lu';
 
+import type { RepoDescriptor, WorkspaceDescriptor } from '@midnite/studio-shared';
+
 import { AddRepoModal } from '../features/repos/add-repo-modal';
+import { WORKSPACE_COLORS } from '../features/repos/workspaces-section';
+import {
+  orderWorkspaces,
+  resolveWorkspaceIconUrl,
+  useWorkspacesStore,
+} from '../features/repos/workspaces-store';
 import { chordFor, displayChord } from '../features/status-bar/chord-hint';
 import { bridge } from '../services/bridge';
 import { reportFailure } from '../services/bridge-result';
@@ -50,13 +60,17 @@ const VIEW_LABELS: Record<ViewId, string> = {
   reviews: 'Reviews',
   tasks: 'Tasks',
   history: 'History',
-  'git-host': 'Midnyte Git',
+  'git-host': 'Self-Hosted',
   councils: 'Councils',
   workflows: 'Graphs',
-  prompts: 'Prompt Lab',
+  prompts: 'Prompts',
   media: 'Media',
   assets: 'Assets',
+  environments: 'Environments',
   'game-engine': 'Game Engine',
+  science: 'Science',
+  health: 'Health',
+  browser: 'Browser',
   models: 'Models',
   agents: 'Agents',
   sessions: 'Sessions',
@@ -165,6 +179,92 @@ type Crumb = {
 };
 
 /**
+ * The repo switcher's rows, grouped the way the repos panel groups them:
+ * Favourites, then repos in no workspace, then one group per workspace in its
+ * persisted order. Each group opens with a `header` row carrying its logo (a
+ * star, the workspace's own image or tinted layers glyph). With no favourites
+ * and no workspaces it stays the flat list it always was — a lone
+ * "Repositories" heading over everything says nothing. The current repo is
+ * left out of every group: this menu switches *to* a repo.
+ */
+export function buildRepoSwitcherItems({
+  repos,
+  selectedRepoId,
+  favouriteRepoIds,
+  workspaces,
+}: {
+  repos: readonly RepoDescriptor[];
+  selectedRepoId: string | null;
+  favouriteRepoIds: readonly string[];
+  workspaces: readonly WorkspaceDescriptor[];
+}): MenuItem[] {
+  const others = repos.filter((r) => r.id !== selectedRepoId);
+  const byId = new Map(others.map((r) => [r.id, r]));
+  const row = (repo: RepoDescriptor, group: string): MenuItem => ({
+    id: `${group}:${repo.id}`,
+    label: repo.name,
+    icon: LuFolderGit2,
+    // Matched by the filter box in addition to the label, so two repos
+    // checked out under the same folder name (a fork and its upstream, say)
+    // are still distinguishable by path without printing one on every row.
+    keywords: repo.path,
+    onSelect: () => useUiStore.getState().selectRepo(repo.id),
+  });
+
+  const favouriteIds = new Set(favouriteRepoIds);
+  const favourites = others.filter((r) => favouriteIds.has(r.id));
+  const assigned = new Set<string>();
+  const workspaceGroups = workspaces
+    .map((workspace) => {
+      const members: RepoDescriptor[] = [];
+      for (const member of workspace.members) {
+        if (member.repoId) assigned.add(member.repoId);
+        const repo = member.repoId ? byId.get(member.repoId) : undefined;
+        if (repo) members.push(repo);
+      }
+      return { workspace, members };
+    })
+    .filter((group) => group.members.length > 0);
+  // Favourites already have their own group; repeating one under
+  // "Repositories" would only make the switcher longer.
+  const ungrouped = others.filter((r) => !assigned.has(r.id) && !favouriteIds.has(r.id));
+
+  if (favourites.length === 0 && workspaceGroups.length === 0) {
+    return others.map((repo) => row(repo, 'repos'));
+  }
+
+  const items: MenuItem[] = [];
+  if (favourites.length > 0) {
+    items.push({
+      type: 'header',
+      id: 'hdr:favourites',
+      label: 'Favourites',
+      icon: LuStar,
+      iconStyle: { color: 'rgb(245 158 11)' },
+    });
+    items.push(...favourites.map((repo) => row(repo, 'fav')));
+  }
+  if (ungrouped.length > 0) {
+    items.push({ type: 'header', id: 'hdr:repos', label: 'Repositories', icon: LuFolderGit2 });
+    items.push(...ungrouped.map((repo) => row(repo, 'repos')));
+  }
+  for (const { workspace, members } of workspaceGroups) {
+    const color = WORKSPACE_COLORS.find((c) => c.id === workspace.color);
+    const iconUrl = resolveWorkspaceIconUrl(workspace, repos);
+    items.push({
+      type: 'header',
+      id: `hdr:ws:${workspace.id}`,
+      label: workspace.name,
+      icon: LuLayers,
+      ...(color ? { iconStyle: { color: color.swatch } } : {}),
+      ...(iconUrl ? { iconUrl } : {}),
+    });
+    items.push(...members.map((repo) => row(repo, `ws:${workspace.id}`)));
+  }
+  return items;
+}
+
+/**
  * Repo → branch → view/settings-page, built from state the app already
  * tracks rather than a route. The parts a plain breadcrumb would leave inert
  * act: the repo crumb opens a switcher (a sideways jump a strict "ancestor
@@ -177,6 +277,9 @@ function useBreadcrumbs(onAddRepo: () => void): Crumb[] {
   const settingsPage = useUiStore((s) => s.settingsPage);
   const selectedRepoId = useUiStore((s) => s.selectedRepoId);
   const { data: repos } = useRepos();
+  const favouriteRepoIds = useUiStore((s) => s.favouriteRepoIds);
+  const workspaceOrder = useUiStore((s) => s.workspaceOrder);
+  const workspaces = useWorkspacesStore((s) => s.workspaces);
   const { data: status } = useStatus();
   const dialogs = useDialogs();
   const selectedWorktreePath = useUiStore((s) => s.selectedWorktreePath);
@@ -243,21 +346,15 @@ function useBreadcrumbs(onAddRepo: () => void): Crumb[] {
     // repo already named by the crumb that opens it has nowhere to switch
     // *to* — a row for it would only be a no-op with a checkmark nobody asked
     // for.
-    const others = (repos ?? []).filter((r) => r.id !== selectedRepoId);
+    const repoItems = buildRepoSwitcherItems({
+      repos: repos ?? [],
+      selectedRepoId,
+      favouriteRepoIds,
+      workspaces: orderWorkspaces(workspaces, workspaceOrder),
+    });
     const items: MenuItem[] = [
-      ...others.map(
-        (other): MenuItem => ({
-          label: other.name,
-          icon: LuFolderGit2,
-          // Matched by the filter box in addition to the label, so two repos
-          // checked out under the same folder name (a fork and its upstream,
-          // say) are still distinguishable by path without printing one on
-          // every row.
-          keywords: other.path,
-          onSelect: () => useUiStore.getState().selectRepo(other.id),
-        }),
-      ),
-      ...(others.length > 0 ? [{ type: 'separator' } as const] : []),
+      ...repoItems,
+      ...(repoItems.length > 0 ? [{ type: 'separator' } as const] : []),
       // The same entry as the repos panel's "+" button, opening the same
       // modal — so a repo can be added without opening the sidebar first.
       {

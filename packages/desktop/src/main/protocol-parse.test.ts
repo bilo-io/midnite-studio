@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeAgentRunParam, encodeRefParam, resourceRefLink, studioCaptureLink, studioRunLinkFromParam, studioSettingsLink, studioViewLink } from '@midnite/studio-shared';
+import { encodeAgentRunParam, encodeRefParam, resourceRefLink, studioAccountLink, studioCaptureLink, studioRunLinkFromParam, studioSettingsLink, studioViewLink } from '@midnite/studio-shared';
 import { parseDeepLink } from './protocol-parse';
 
 describe('parseDeepLink', () => {
@@ -90,6 +90,17 @@ describe('parseDeepLink', () => {
     expect(parseDeepLink(studioCaptureLink(id))).toEqual({ kind: 'capture', id });
     expect(parseDeepLink('midnite-studio://capture?id=..%2F..%2Fetc%2Fpasswd')).toEqual({ kind: 'capture', id: null });
     expect(parseDeepLink('midnite-studio://capture')).toEqual({ kind: 'capture', id: null });
+  });
+
+  it('round-trips a studioAccountLink handoff code, and answers a malformed one with handoff: null', () => {
+    const code = 'A1b2-_'.repeat(7) + 'x';
+    expect(parseDeepLink(studioAccountLink(code))).toEqual({ kind: 'account', handoff: code });
+    expect(parseDeepLink('midnite-studio://account?handoff=short')).toEqual({ kind: 'account', handoff: null });
+    expect(parseDeepLink('midnite-studio://account')).toEqual({ kind: 'account', handoff: null });
+  });
+
+  it('opens Settings ▸ Account from studioSettingsLink', () => {
+    expect(parseDeepLink(studioSettingsLink('account'))).toEqual({ kind: 'view', view: 'settings', page: 'account' });
   });
 
   it('rejects an unknown view and drops a tab that does not belong', () => {

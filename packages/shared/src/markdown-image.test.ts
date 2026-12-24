@@ -113,3 +113,15 @@ describe('mstudioImageUrl', () => {
     );
   });
 });
+
+describe('resolveMarkdownImageSrc — note assets (Notes unit C)', () => {
+  const H = '0123456789abcdef0123456789abcdef';
+  it('reads an exact note asset URL as note-asset with its media', () => {
+    expect(resolveMarkdownImageSrc(`mstudio-file://notes/n1/${H}.png`)).toEqual({ kind: 'note-asset', url: `mstudio-file://notes/n1/${H}.png`, media: 'image' });
+    expect(resolveMarkdownImageSrc(`mstudio-file://notes/n1/${H}.mp4`)).toMatchObject({ kind: 'note-asset', media: 'video' });
+  });
+  it('still blocks any other mstudio-file URL', () => {
+    expect(resolveMarkdownImageSrc(`mstudio-file://notes/../${H}.png`)).toMatchObject({ kind: 'blocked' });
+    expect(resolveMarkdownImageSrc('mstudio-file://repo/r/secret.png')).toMatchObject({ kind: 'blocked' });
+  });
+});

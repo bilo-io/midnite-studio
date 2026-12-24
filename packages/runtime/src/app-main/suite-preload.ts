@@ -15,8 +15,10 @@ export function createSuiteBridge(
   /** `process.platform`. */
   platform: string,
 ): Pick<MidniteStudioBridge, 'windowChrome' | 'suitePrefs' | 'appVersion'> &
-  Required<Pick<MidniteStudioBridge, 'suiteLink' | 'suiteReleaseNotes'>> {
-  const { call, subscribe } = createBridgeSlice(ipc);
+  Required<Pick<MidniteStudioBridge, 'suiteLink' | 'suiteReleaseNotes' | 'suiteRepos'>> & {
+    window: { reload: (hard?: boolean) => void };
+  } {
+  const { call, send, subscribe } = createBridgeSlice(ipc);
   // Same route as Studio's preload: only main can ask Electron for the version. `0.0.0` when absent, which
   // the renderer reads as "unknown" rather than mistaking a missing value for a current one.
   const versionArg = argv.find((a) => a.startsWith(APP_VERSION_ARG));
@@ -30,9 +32,13 @@ export function createSuiteBridge(
       onChanged: (handler) => subscribe(EVENT_CHANNELS.suitePrefsChanged, handler),
     },
     suiteReleaseNotes: { get: (req) => call(CHANNELS.suiteReleaseNotes, req) },
+    suiteRepos: { list: () => call(CHANNELS.suiteReposList) },
     suiteLink: {
       take: () => call(CHANNELS.suiteLinkTake),
       onOpen: (handler) => subscribe(EVENT_CHANNELS.suiteLinkOpen, handler),
+    },
+    window: {
+      reload: (hard = false) => send(CHANNELS.windowReload, hard),
     },
   };
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NOTE_ASSET_ID_RE } from '../note-assets';
 
 import { SecretFindingSchema } from '../scan-secrets';
 import { STARTUP_TABS } from '../startup-tabs';
@@ -274,6 +275,7 @@ import {
   WatchEventSchema,
   WindowDescriptorSchema,
   WindowRoleSchema,
+  WorkspaceDescriptorSchema,
   WorktreeSchema,
 } from '../domain';
 import { isCommandId } from '../keybindings';
@@ -320,7 +322,10 @@ import {
 } from '../loop-driver';
 import { RunDetailSchema, RunFootprintSchema, RunsGetRequestSchema, RunsListRequestSchema, RunsListResultSchema } from '../runs';
 import { AgentProfileSchema } from '../agent-profiles';
+import { OLLAMA_LAUNCH_CLI_IDS } from '../ollama-launch-cli';
 import {
+  OllamaAppConfigSchema,
+  OllamaAppStateSchema,
   OllamaDaemonStatusSchema,
   OllamaModelDetailSchema,
   OllamaModelSchema,
@@ -2359,6 +2364,26 @@ export const NotesCaptureResponse = z.object({
   noteId: z.string().optional(),
 });
 
+/**
+ * Save an image or video into a note (Notes unit C). The bytes cross once, as a
+ * structured-cloned `Uint8Array`; main sniffs their type (the `name` is a hint for
+ * messages only), caps the size, names the file by content hash and answers the
+ * `mstudio-file://notes/…` ref the note body embeds. Never a path.
+ */
+export const NotesSaveAssetRequest = z.object({
+  noteId: z.string().regex(NOTE_ASSET_ID_RE),
+  name: z.string().max(512).optional(),
+  bytes: z.instanceof(Uint8Array),
+});
+export const NotesSaveAssetResponse = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), ref: z.string(), media: z.enum(['image', 'video']) }),
+  z.object({
+    ok: z.literal(false),
+    kind: z.enum(['unsupported', 'too-large', 'invalid', 'error']),
+    message: z.string(),
+  }),
+]);
+
 // --- prompts (Phase 110 Theme A) --------------------------------------------
 
 /** The user library always; the repository's `.midnite/prompts/` too when `repoId` names one. */
@@ -3552,8 +3577,15 @@ export const OllamaSettingsGetResponse = OllamaSettingsSchema;
 export const OllamaSettingsSetRequest = z.object({
   host: z.string().nullable().optional(),
   defaultModel: z.string().nullable().optional(),
+  launchCli: z.enum(OLLAMA_LAUNCH_CLI_IDS).nullable().optional(),
 });
 export const OllamaSettingsSetResponse = GitOpResultOf(OllamaSettingsSchema);
+
+/** Plain: "not installed" and "never started" are ordinary states, not failures. */
+export const OllamaAppGetResponse = OllamaAppStateSchema;
+/** Partial. Applying quits a running Ollama app, writes, and reopens it. */
+export const OllamaAppSetRequest = OllamaAppConfigSchema.partial();
+export const OllamaAppSetResponse = GitOpResultOf(OllamaAppStateSchema);
 
 // --- ollama search + cloud (Phase 96 Themes D, F) ----------------------------
 
@@ -6140,3 +6172,81 @@ export {
 
 /** Midnite Git's one `forgeHost` channel (Phase 119 Theme C): its `op` union, validated in main. */
 export const ForgeHostOpRequest = ForgeHostRequestSchema;
+
+// --- workspaces (Phase 155 Theme A) ----------------------------------------
+
+/**
+ * Valid `.code-workspace` stem name: non-empty after trim, no path separators or
+ * NUL bytes, not `.` or `..`, and not a bare `.code-workspace` extension.
+ */
+export const WorkspaceNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Workspace name cannot be empty')
+  .refine(
+    (s) =>
+      !s.includes('/') &&
+      !s.includes('\\') &&
+      !s.includes('\0') &&
+      s !== '.' &&
+      s !== '..' &&
+      s.toLowerCase() !== '.code-workspace',
+    'Workspace name cannot contain path separators',
+  );
+
+export const WorkspaceListResponse = GitOpResultOf(z.array(WorkspaceDescriptorSchema));
+
+export const WorkspaceCreateRequest = z.object({
+  folderPath: z.string().min(1),
+  name: WorkspaceNameSchema,
+});
+export const WorkspaceCreateResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspaceOpenRequest = z
+  .object({
+    filePath: z.string().min(1).optional(),
+  })
+  .optional();
+export const WorkspaceOpenResponse = GitOpResultOf(WorkspaceDescriptorSchema.nullable());
+
+export const WorkspaceForgetRequest = z.object({
+  id: z.string().min(1),
+});
+export const WorkspaceForgetResponse = GitOpResultSchema;
+
+export const WorkspaceDeleteRequest = z.object({
+  id: z.string().min(1),
+});
+export const WorkspaceDeleteResponse = GitOpResultSchema;
+
+export const WorkspaceRenameRequest = z.object({
+  id: z.string().min(1),
+  name: WorkspaceNameSchema,
+});
+export const WorkspaceRenameResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspaceSetMetaRequest = z.object({
+  id: z.string().min(1),
+  icon: z.string().nullable().optional(),
+  color: z.string().nullable().optional(),
+});
+export const WorkspaceSetMetaResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspaceAddRepoRequest = z.object({
+  id: z.string().min(1),
+  repoId: z.string().min(1),
+});
+export const WorkspaceAddRepoResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspaceRemoveRepoRequest = z.object({
+  id: z.string().min(1),
+  repoId: z.string().min(1),
+});
+export const WorkspaceRemoveRepoResponse = GitOpResultOf(WorkspaceDescriptorSchema);
+
+export const WorkspacePickIconRequest = z.object({
+  id: z.string().min(1),
+});
+export const WorkspacePickIconResponse = GitOpResultOf(WorkspaceDescriptorSchema.nullable());
+
+export const WorkspaceChangedPayload = z.array(WorkspaceDescriptorSchema);

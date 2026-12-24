@@ -1,6 +1,6 @@
 {
   "name": "@midnite/studio-frame",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "private": true,
   "description": "The frame (Phase 113): renderer chrome every midnite app wears. Bridge-only; consumed from source by each app's Vite build.",
   "type": "module",
@@ -29,6 +29,7 @@
     "d3-force": "^3.0.1",
     "force-graph": "^1.52.0",
     "graphology": "^0.26.0",
+    "react-grid-layout": "^2.2.4",
     "react-icons": "^5.7.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
@@ -53,7 +54,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "typescript": "^5.6.3",
-    "vite": "^6.0.5",
+    "vite": "^6.4.6",
     "vitest": "^4.0.0"
   }
 }

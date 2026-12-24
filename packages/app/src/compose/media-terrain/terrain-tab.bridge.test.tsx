@@ -6,7 +6,7 @@ import type { MockFixtures } from '../../../test-support/mock-bridge';
 import { renderView } from '../../../test-support/render';
 import { useToastStore } from '../../store/toast-store';
 import { useUiStore } from '../../store/ui-store';
-import { AssetsView } from '../../features/media/assets-view';
+import { EnvironmentsView } from '../../features/media/environments-view';
 import { useTerrainOpenRequest } from '@midnite/studio-feature-media-terrain/renderer';
 
 /**
@@ -36,7 +36,7 @@ const seeded = (terrainSpec = spec()): MockFixtures => ({
 });
 
 const open = (data: MockFixtures = seeded(), uiState: Record<string, unknown> = { selectedRepoId: 'repo-1' }) =>
-  renderView(<AssetsView />, { fixtures: data, uiState });
+  renderView(<EnvironmentsView />, { fixtures: data, uiState });
 
 beforeEach(() => {
   useUiStore.setState({ mediaTab: 'terrain', mediaPaneCollapsed: {}, collapsedAccordionSections: [], activeView: 'media' });
@@ -49,10 +49,9 @@ afterEach(() => {
 const explorer = () => document.querySelector<HTMLElement>('[data-media-pane="explorer"]')!;
 
 describe('Terrain tab', () => {
-  it('is the fourth Assets tab, labelled Terrain', () => {
+  it('is the first Environments tab, labelled Terrains', () => {
     open();
-    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toContain('Terrain');
-    expect(screen.getByTestId('media-tab-label').textContent).toBe('Terrain');
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toContain('Terrains');
   });
 
   it('lists one row per terrain, labelled by name and not by file', async () => {

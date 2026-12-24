@@ -156,6 +156,22 @@ map, the module layer and a guide to extracting the next feature are in [`docs/A
   app, and an import across that line is what would make it impossible to move out of this repo
   later. See [`docs/WEBSITE.md`](docs/WEBSITE.md); it is served from the *public*
   `bilo-io/midnite-apps` repo's `gh-pages` branch, so **nothing on it may link to this one**.
+- **`packages/server`** — Midnyte Accounts (Phase 156): a Next.js App Router project on Vercel + Neon
+  via Drizzle, and **off the graph** like the website: it imports `@midnite/studio-shared` and nothing
+  else from the workspace, and nothing imports it (eslint, both directions;
+  `scripts/layer-boundaries.test.mjs`). Env is parsed lazily per group (`getEnv('db')`…), so `next build`
+  and its tests need no secrets; handlers are factories with injected deps and tests never reach Neon.
+  `next build` is Vercel's job, not CI's. The system — architecture, env keys, Neon/Vercel and Stripe
+  setup, desktop sign-in, the data model, entitlements — is in [`docs/SERVER.md`](docs/SERVER.md); the
+  layout is in [`packages/server/README.md`](packages/server/README.md).
+- **`packages/admin`** — the Midnyte admin console (Phase 156 Theme G): a separate Next.js app on its own
+  Vercel project and domain, **off the graph with no database access** — it imports
+  `@midnite/studio-shared` and nothing else from the workspace, never the server, and no drizzle or Neon
+  driver (eslint; `scripts/layer-boundaries.test.mjs`). It reaches data only through the server's
+  `/api/admin/*`, from its server side, and every call needs **two keys**: the `Admin-App <ADMIN_APP_SECRET>`
+  app credential, which no Midnite app or the website holds, and an `admin`-audience session of a platform
+  admin — an `app`-audience session from a desktop app gets a 404. Platform admin is granted only by
+  `admin:grant` or `MIDNITE_ADMIN_EMAILS`, never by an API. See [`docs/SERVER.md`](docs/SERVER.md).
 - **`apps/studio`** — Studio's composition (above); the suite apps are Agents, Media, GameDev, Vanguard, Mind, Money, Browser and the launcher (Science is catalog-only so far). Coder, Creator, Cleaner, Vault, Monitor and Capture are no longer apps: they are modules (`packages/modules/*`) that Agents, Media, GameDev, Vanguard and Mind mount.
 - **`apps/mobile`** — Midnite Mobile, the Expo companion app ([`docs/MOBILE.md`](docs/MOBILE.md)). **Expo Go
   only** (no custom native code, no dev client) and, like the launcher and the website, **off the Studio
@@ -171,7 +187,9 @@ map, the module layer and a guide to extracting the next feature are in [`docs/A
   its own Electron app (main + preload bundled by esbuild, a Vite + React renderer) and, like the
   website, off the graph: it reaches Studio only through `midnite-studio://` links and the public
   midnite-apps feed, and takes `shared` one file at a time by source path
-  (`@midnite/studio-shared/studio-link`), never the barrel. Every tile resolves to Studio for now
+  (`@midnite/studio-shared/studio-link`), never the barrel. Its one runtime file is the self-contained
+  Midnyte Account service (`@midnite/studio-runtime/account/account-service`, Phase 156 Theme C), so
+  both apps sign in the same way; eslint allows that path and no other. Every tile resolves to Studio for now
   — `midnite-studio://view?id=<ViewId>[&tab=<MediaTab>|&page=<SettingsPageId>]` lands it on that app's view.
 
 `eslint.config.mjs` encodes these as per-package `no-restricted-imports` groups with
@@ -286,7 +304,8 @@ explanatory messages. If a boundary rule fires, the fix is an IPC channel, not a
   `.screenshot({ path })` in a functional spec, on a force-added (tracked) image under the git-ignored
   `docs/screenshots/` that `README.md`, `docs/*.md` or `packages/website/` does not reference, and on a `waitForTimeout(`
   that is not routed through `settle()` or marked `// allow-timeout: <reason>`.
-  `moon run root:test-node` (one Vitest `projects` pass over the node-portable packages) and
+  `moon run root:test-node` (Vitest `projects` passes over the node-portable packages, in four
+  sequential groups so no one process runs out of heap — `scripts/node-gate-groups.mjs`) and
   `moon run root:lint-all` (`eslint . --cache`) are what `gate-node` runs; the per-package
   `<pkg>:test` / `<pkg>:lint` tasks stay for focused local runs.
 - **Clean up every spawned agent, terminal, and broker after Playwright runs.** Whenever a
@@ -536,6 +555,26 @@ for every PR a session opens, skill or not.
 
 Why: on 2026-10-21 a session requested a reviewer on two draft PRs in another repo before any
 self-review had run, which pinged a colleague to read unfinished work.
+
+## CI fails fast: the first real failure ends the wait
+
+**Never wait for a CI run to finish once a job in it has failed for a reason that needs a fix.** The
+fix's push starts a new run, so every minute spent on the old one is wasted, and so are the macOS
+runners it holds. As soon as one job fails:
+
+1. **Read that job's log now**, not when the run ends. `gh run view --log-failed` refuses while the
+   run is going; `gh api repos/<o>/<r>/actions/jobs/<job-id>/logs` does not.
+2. **It needs a fix** → cancel the rest (`gh run cancel <run-id>`), fix it, check it locally, push. Look
+   at the jobs that had already failed too, so one push fixes them all.
+3. **It is not the code** (a download answered 502, a lost runner, a known flake) → cancel the rest and
+   `gh run rerun <run-id> --failed`, once. If it fails the same way again, treat it as real.
+4. **A job was cancelled having never got a runner** ("not acquired by Runner") → nothing to fix, so let
+   the others finish, then rerun the failed jobs.
+
+`node scripts/skills/ci-watch.mjs <pr> --rerun-flakes-once` does all four: run it in the background
+instead of a hand-written loop or `gh pr checks --watch`, both of which sit through the whole run. It
+exits 1 with the failing log's tail the moment there is something to fix. Cancel only the run of the PR
+you are working on, never another session's or main's. A merge still needs every job green.
 
 ## Onboarding another repo
 

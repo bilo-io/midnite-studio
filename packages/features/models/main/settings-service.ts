@@ -1,5 +1,6 @@
 import type { OllamaSettings } from '@midnite/studio-shared';
 
+import { toOllamaBaseUrl } from './client';
 import { nullOllamaSettingsStore, type OllamaSettingsStore } from './settings-store';
 
 /**
@@ -32,9 +33,9 @@ export async function getOllamaSettings(): Promise<OllamaSettings> {
   return ensureLoaded();
 }
 
-/** `null` (a bare `resolveOllamaBaseUrl()` fallback applies) unless a host has been configured. */
+/** As a base URL, since every caller fetches from it; `null` (a bare `resolveOllamaBaseUrl()` fallback applies) unless a host has been configured. */
 export async function getConfiguredOllamaHost(): Promise<string | null> {
-  return (await ensureLoaded()).host;
+  return toOllamaBaseUrl((await ensureLoaded()).host);
 }
 
 /** Only the fields present in `patch` change; the rest keep their current value. */
@@ -45,6 +46,7 @@ export async function setOllamaSettings(
   const next: OllamaSettings = {
     host: patch.host !== undefined ? patch.host : current.host,
     defaultModel: patch.defaultModel !== undefined ? patch.defaultModel : current.defaultModel,
+    launchCli: patch.launchCli !== undefined ? patch.launchCli : current.launchCli,
   };
   await store.save(next);
   cached = next;

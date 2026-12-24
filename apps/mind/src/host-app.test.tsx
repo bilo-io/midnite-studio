@@ -86,7 +86,7 @@ describe('Mind host', () => {
 describe('Midnyte Mind shell', () => {
   it('wears the suite shell: name, logo, Settings with the Monitor page, and the status bar with the monitor segment', async () => {
     render(<MindHostApp />);
-    expect(screen.getAllByText('Midnyte Mind').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('suite-titlebar-nav')).toBeDefined();
     expect(screen.getByAltText('Midnyte Mind')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
     expect(screen.getByTestId('status-bar')).toBeDefined();

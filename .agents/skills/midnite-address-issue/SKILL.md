@@ -230,7 +230,7 @@ stage below checks it never got committed.
   - Embedded before/after screenshots for a visual change. Never commit them: capture into the session scratchpad and attach them to the PR on GitHub (drag them into a PR comment or the body), or ask the user to.
   - The `🤖 Generated with [Claude Code]` trailer.
 - **Self-review your own diff** before marking it ready: fidelity to the agreed plan → `CLAUDE.md` conventions → correctness & coverage → anything the fix could regress elsewhere. Fix what's material, re-run Stage 9, push.
-- **Drive CI green:** `node scripts/skills/ci-watch.mjs <n> --rerun-flakes-once` (prints the failing log tail; exit 4 is a billing lock). On failure → fix in the worktree → re-run the local gate → push. If genuinely stuck (flaky infra, outage, product call), stop and say exactly what's wrong.
+- **Drive CI green:** `node scripts/skills/ci-watch.mjs <n> --rerun-flakes-once` (prints the failing log tail; exit 4 is a billing lock). It stops at the first real failure and cancels the rest of the run. On failure → fix in the worktree → re-run the local gate → push. If genuinely stuck (flaky infra, outage, product call), stop and say exactly what's wrong.
 - **Retire the scratchpad.** `SCRATCHPAD.md` was never meant to be committed, but one `git add -A`
   anywhere on the branch swallows it. **Before `gh pr ready`**, check — and un-track it if it
   landed. A squash-merge collapses an add plus a remove to nothing, so un-tracking on the branch is

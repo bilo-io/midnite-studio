@@ -8,6 +8,19 @@ Released sections are mirrored to the public release feed by the release flow.
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-08
+
+### Added
+- **Midnyte**: the launcher's look and name follow the suite's new brand.
+- **New apps to install**: Startup, Science, Health, Money (with Books) and Midnyte Git.
+- **What's new** for every app and for the launcher itself, plus a **Changelog** tab for the whole suite.
+
+### Changed
+- **Gamer is now GameDev** and **Vanguard shows as Guardian** in the catalog.
+
+### Fixed
+- Open no longer lands on Studio's start page for an app Studio cannot host.
+
 ## [0.0.6] - 2026-10-31
 
 ### Added

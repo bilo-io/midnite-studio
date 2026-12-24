@@ -18,6 +18,7 @@ export default defineConfig({
       '@midnite/studio-feature-report/main': at('../../features/report/main/index.ts'),
       '@midnite/studio-feature-report/bridge': at('../../features/report/bridge.ts'),
       '@midnite/studio-runtime': at('../../runtime/src/index.ts'),
+      '@midnite/forge-github-core': at('../../forge-github-core/src/index.ts'),
       '@midnite/studio-git-engine': at('../../git-engine/src/index.ts'),
       // As in the bundle (scripts/bundle-main.mjs): git-engine runs the system git through Coder's shim,
       // so main/git.test.ts proves the read channels against the git Coder actually ships with.

@@ -42,8 +42,8 @@ export function ActivityTimelineSettings() {
         value={orientation}
         onChange={(next) => useUiStore.getState().setActivityTimelineOrientation(next)}
         options={[
-          ['vertical', 'Vertical', 'A panel to the right of the repositories sidebar'],
           ['horizontal', 'Horizontal', 'A strip directly above the status bar'],
+          ['vertical', 'Vertical', 'A panel to the right of the repositories sidebar'],
         ]}
       />
       <Choice

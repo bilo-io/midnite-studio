@@ -28,6 +28,8 @@ import { useTerminalStore, type ConnectionState } from './terminal-store';
 export type TerminalHeaderProps = {
   /** The active session's cwd, falling back to the selected worktree. */
   path: string | null;
+  /** Workspace name shown in place of the path when the session cwd equals the workspace folder. */
+  workspaceName?: string;
   /** The active session's connection state; `idle` when nothing is open. */
   state: ConnectionState;
   /**
@@ -66,6 +68,7 @@ export type TerminalHeaderProps = {
  */
 export function TerminalHeader({
   path,
+  workspaceName,
   state,
   agent,
   confined,
@@ -150,7 +153,7 @@ export function TerminalHeader({
       <>
         <StateDot state={state} />
         {confined ? <ConfinedBadge /> : null}
-        <HeaderPath path={path} repos={repos} />
+        <HeaderPath path={path} repos={repos} workspaceName={workspaceName} />
         {broker.mode === 'inproc' && broker.reason ? (
           <Tooltip label={`Sessions will not survive quit — ${broker.reason}`}>
             <div className="flex items-center text-amber-500" tabIndex={0} role="status">
@@ -204,7 +207,7 @@ export function TerminalHeader({
       </div>
       <StateDot state={state} />
       {confined ? <ConfinedBadge /> : null}
-      <HeaderPath path={path} repos={repos} />
+      <HeaderPath path={path} repos={repos} workspaceName={workspaceName} />
 
       {broker.mode === 'inproc' && broker.reason ? (
         <Tooltip label={`Sessions will not survive quit — ${broker.reason}`}>
@@ -264,12 +267,22 @@ function HeaderMark({ agent }: { agent: AgentDefinition | undefined }) {
 function HeaderPath({
   path,
   repos,
+  workspaceName,
 }: {
   path: string | null;
   repos: readonly RepoDescriptor[] | undefined;
+  workspaceName?: string | undefined;
 }) {
   if (!path) {
     return <span className="truncate italic">no worktree selected</span>;
+  }
+
+  if (workspaceName) {
+    return (
+      <span className="truncate font-medium text-foreground" title={path}>
+        {workspaceName}
+      </span>
+    );
   }
 
   const { head, tail, emphasised } = splitHeaderPath(

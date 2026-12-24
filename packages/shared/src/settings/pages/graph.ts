@@ -73,8 +73,8 @@ export const GRAPH_SETTING_SPECS: readonly SettingSpec[] = [
     help: 'Where the timeline hangs while open.',
     page: 'graph',
     section: 'activity-timeline',
-    value: settingEnum({ vertical: 'Vertical', horizontal: 'Horizontal' }),
-    default: 'vertical',
+    value: settingEnum({ horizontal: 'Horizontal', vertical: 'Vertical' }),
+    default: 'horizontal',
     example: 'make the activity timeline horizontal',
   }),
   defineSetting({

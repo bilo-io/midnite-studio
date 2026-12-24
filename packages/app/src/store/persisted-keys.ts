@@ -181,7 +181,10 @@ export const SESSION_STATE_KEYS = [
   'loopStopOn', // the loop driver's stop-on verdict (Phase 94 C), set in the loop's own Drive section — not a settings form
   'collapsedAccordionSections', // folded Accordion section ids — disclosure state
   'collapsedNavSections', // folded-section ids — disclosure state
-  'collapsedRepoGroups', // folded-section ids — disclosure state
+  'navGroupOrder', // rail group order, dragged on the rail itself — an arrangement, like layout, not a settings form
+  'collapsedWorkspaces', // folded workspace ids — disclosure state (Phase 155 Theme B)
+  'workspaceOrder', // workspace order, dragged in the repos panel — an arrangement, like navGroupOrder, not a settings form (Phase 155 Theme B)
+  'activeWorkspaceId', // current selection — active workspace whose folder is the default terminal cwd (Phase 155 Theme C)
   'collapsedRepoSections', // folded-section ids — disclosure state
   'collapsedSettingsGroups', // folded-section ids — disclosure state
   'commitMetaOpen', // accordion/rail open state — disclosure state
@@ -206,8 +209,6 @@ export const SESSION_STATE_KEYS = [
   'audioTabByRepo', // Media > Audio: Editor or Generator, per repo
   'projectViewByProject', // last-viewed view per project
   'projectsMode', // last-viewed mode per repo
-  'repoGroupMembership', // user-created content, edited in the repos panel, not a setting
-  'repoGroups', // user-created content, edited in the repos panel, not a setting
   'reposDetached', // runtime popout state, corrected from main's window registry
   'reposOpen', // whether a panel is currently showing
   'selectedRepoId', // current selection

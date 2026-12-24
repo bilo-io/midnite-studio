@@ -255,6 +255,7 @@ export function ChatComposer({
     icon: e.icon,
     ...(e.accent ? { color: e.accent } : {}),
     ...(e.available ? {} : { disabled: true, ...(e.reason ? { reason: e.reason } : {}) }),
+    ...(e.group ? { group: e.group } : {}),
   }));
 
   const hasText = value.trim().length > 0 || attachments.length > 0;

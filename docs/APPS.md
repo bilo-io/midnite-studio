@@ -98,6 +98,8 @@ The apps, grouped by owner:
 | `git-host` | git | Phase 119 Theme C: the `forge-host` package (Midnite Git's dashboard and mirrors), also Studio's `git-host` rail view. Studio and Midnite Git share one `mirrors.json` under the runtime directory (`<runtime>/git/`), and only the app holding the `mirrors.lock` lease (`O_EXCL`, renewed every minute, stale after five minutes or a dead pid) runs the scheduler |
 | `ledger` | money, startup | Phase 129: the books (`packages/features/ledger`), Studio's `books` view |
 | `startup` | startup | Studio's mount of the Startup module (`packages/app/src/features/startup`): the `startup` rail view, whose tabs are the module's views, and Settings ▸ Startup |
+| `science` | science | Studio's mount of the Science module (`packages/app/src/features/science`): Notebooks and Templates |
+| `health` | health | Studio's mount of the Health module (`packages/app/src/features/health`): Today, Biometrics, Nutrition, Workouts and Progress |
 | `slides` | creator |  |
 | `media` | creator, media, gamedev | tabs split: doc/image/audio/video to Creator, map/terrain/model/sprite/game to GameDev, library to Media (`media-library`, Theme R) |
 | `notes` | mind |  |

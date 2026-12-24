@@ -124,6 +124,8 @@ export const FEATURE_PLACEMENT = {
   ledger: ['money', 'startup'],
   // Studio's composition of the Startup module (packages/app/src/features/startup): its one rail row.
   startup: 'startup',
+  science: 'science',
+  health: 'health',
   slides: 'creator',
   media: ['creator', 'media', 'gamedev'],
 } as const satisfies Readonly<Record<string, Placement>>;

@@ -1,25 +1,73 @@
-import type { ComponentType, ReactElement } from 'react';
+import { useContext, useMemo, type ComponentType, type ReactElement } from 'react';
+import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
 
 import { FrameChromeProvider } from '@midnite/studio-frame';
+import { EMPTY_OLLAMA_SETTINGS } from '@midnite/studio-shared';
 import { TerminalHostProvider, type TerminalHost } from '@midnite/studio-feature-terminal/renderer';
 
 import { AgentAvatar } from '../components/agent-avatar';
 import { usePopoutHeaderActions, usePopoutHeaderLeading } from '../components/detached-window-frame';
-import { resolveAgentIcon } from '../components/icons';
+import { resolveAgentIcon, resolveLocalModelIcon } from '../components/icons';
 import { Popover } from '../components/popover';
 import { Tooltip } from '../components/tooltip';
 import { focusIsInOpenMenuTree } from '../components/use-dismissable';
 import { usePaletteStore } from '../features/themes/palette-store';
 import { resolveTerminalPalette } from '../features/themes/resolve-palette';
 import { revealSession } from '../features/terminal/reveal-session';
+import { resolveWorkspaceIconUrl, useWorkspacesStore } from '../features/repos/workspaces-store';
+import { WORKSPACE_COLORS } from '../features/repos/workspaces-section';
 import { openLinkFromEvent } from '../services/open-in-midnite';
 import { useRepoLogo, useRepos } from '../services/queries';
 import { DEFAULT_LAYOUT, LAYOUT_BOUNDS, useUiStore } from '../store/ui-store';
+import { useLocalLaunchGuard } from './local-launch-guard';
 import { StudioLoopMark } from './loop-mark';
 import { studioPrepareProfileLaunch, useStudioAgentProfiles } from './profile-launch';
 import { selectRepoForSessionOrChat } from './select-repo-for-item';
 import { STUDIO_CHROME } from './studio-chrome';
+
+const FALLBACK_QUERY_CLIENT = new QueryClient();
+
+/** Settings ▸ Ollama's preferred coding CLI, default model and host, for the picker's Local rows. */
+function useStudioLocalLaunch() {
+  const client = useContext(QueryClientContext);
+  const { data } = useQuery(
+    {
+      // The Models feature's own key, so a change in Settings reaches an open picker.
+      queryKey: ['ollama-settings'] as const,
+      queryFn: async () => (await window.midniteStudio?.ollama.settings.get()) ?? EMPTY_OLLAMA_SETTINGS,
+      enabled: Boolean(client),
+    },
+    client ?? FALLBACK_QUERY_CLIENT,
+  );
+  const cli = data?.launchCli ?? null;
+  const defaultModel = data?.defaultModel ?? null;
+  const host = data?.host ?? null;
+  return useMemo(() => ({ cli, defaultModel, host }), [cli, defaultModel, host]);
+}
+
+function useStudioLocalModels() {
+  const client = useContext(QueryClientContext);
+  const { data: models } = useQuery(
+    {
+      queryKey: ['ollama-models'] as const,
+      queryFn: async () => {
+        const result = await window.midniteStudio?.ollama.list();
+        return result?.ok ? result.value.models : [];
+      },
+      enabled: Boolean(client),
+      staleTime: 0,
+    },
+    client ?? FALLBACK_QUERY_CLIENT,
+  );
+  return useMemo(() => {
+    if (!client) return undefined;
+    return (models ?? []).map((model) => {
+      const visual = resolveLocalModelIcon(model.name);
+      return { name: model.name, icon: visual.icon, accent: visual.accent };
+    });
+  }, [client, models]);
+}
 
 /**
  * Studio's side of the terminal feature's host port (Phase 123 Theme E): the
@@ -104,6 +152,24 @@ export const STUDIO_TERMINAL_HOST = {
   // Phase 154 Theme F: custom agents in the `+` menu and in each session's chrome.
   useAgentProfiles: useStudioAgentProfiles,
   prepareProfileLaunch: studioPrepareProfileLaunch,
+  useLocalModels: useStudioLocalModels,
+  useLocalLaunch: useStudioLocalLaunch,
+  useLocalLaunchGuard,
+  useWorkspaces: () => {
+    const workspaces = useWorkspacesStore((s) => s.workspaces);
+    const reposData = useRepos().data;
+    return useMemo(() => {
+      const repos = reposData ?? [];
+      return workspaces.map((ws) => ({
+        id: ws.id,
+        name: ws.name,
+        folderPath: ws.folderPath,
+        memberPaths: ws.members.map((m) => m.path),
+        iconUrl: resolveWorkspaceIconUrl(ws, repos),
+        color: WORKSPACE_COLORS.find((c) => c.id === ws.color)?.swatch ?? ws.color,
+      }));
+    }, [workspaces, reposData]);
+  },
 } satisfies TerminalHost;
 
 /**

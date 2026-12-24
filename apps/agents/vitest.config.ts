@@ -56,6 +56,8 @@ export default defineConfig({
       '@midnite/studio-runtime/app-main/bridge-slice': at('../../packages/runtime/src/app-main/bridge-slice.ts'),
       '@midnite/studio-runtime/app-main/suite-preload': at('../../packages/runtime/src/app-main/suite-preload.ts'),
       '@midnite/studio-shared': at('../../packages/shared/src/index.ts'),
+      '@midnite/studio-frame/knowledge': at('../../packages/frame/src/knowledge/index.ts'),
+      '@midnite/studio-frame/viewport3d': at('../../packages/frame/src/viewport3d/index.ts'),
       '@midnite/studio-frame': at('../../packages/frame/src/index.ts'),
       '@midnite/studio-feature-report/renderer': at('../../packages/features/report/renderer/index.ts'),
       '@midnite/studio-feature-report/main': at('../../packages/features/report/main/index.ts'),

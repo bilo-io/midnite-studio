@@ -68,8 +68,10 @@ worker brief **plus these standing rules**, verbatim in spirit:
   dropped ones struck through, never deleted. The sitrep reads progress and **Doing** from it.
 - **Commit after each logical step**, and push where the caller's flow pushes. No attribution
   trailer of any kind on commits.
-- **Watch CI to completion** (`gh pr checks <n> --watch`) instead of ending a turn with checks
-  pending. A failure in files the PR did not touch is a flake: rerun failed jobs once, then escalate.
+- **Watch CI, and fail fast**: `node scripts/skills/ci-watch.mjs <n> --rerun-flakes-once` in the
+  background, never ending a turn with checks pending and nothing watching them. The first real failure
+  ends the wait: the script cancels the rest of that run and prints the log, so fix and push at once. It
+  reruns outages and known flakes once by itself; the same failure twice is real, or gets escalated.
 - **Visual changes are verified in-thread**: screenshots to `/tmp/midnite-shots-<unit>/`, shown in
   the thread, never committed.
 - **Keep context lean**: tail logs (`| tail -80`), read files by range, never dump whole outputs.
@@ -140,6 +142,8 @@ A background agent can report `completed` having done nothing, or stop mid-poll 
 Every tick, cross-check external state (`git log`, `gh pr view --json state,mergedAt`,
 `gh pr checks`) against what it last said:
 
+- Open PR, one job already failed, agent still waiting on the rest → tell it to stop waiting: cancel
+  the run, fix, push (§4). A sitrep row turns 🔴 at the first failure, not when the run ends.
 - Open PR, CI resolved, agent idle → message it to finish (fix and re-push, or the caller's
   closing steps).
 - Re-stalls after one or two nudges → finish the remaining steps yourself.

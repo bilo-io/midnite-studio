@@ -1,6 +1,6 @@
 {
   "name": "@midnite/studio-runtime",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "private": true,
   "description": "The runtime layer (Phase 113): main-process services no window owns, and the contract a feature's main half is registered against. Main-only; may import electron. Holds the services every app shares: the vault and the pty broker client (Theme D).",
   "main": "./dist/index.js",
@@ -33,6 +33,18 @@
     "./agent-run/*": {
       "types": "./dist/agent-run/*.d.ts",
       "default": "./dist/agent-run/*.js"
+    },
+    "./account/*": {
+      "types": "./dist/account/*.d.ts",
+      "default": "./dist/account/*.js"
+    },
+    "./remote-config/*": {
+      "types": "./dist/remote-config/*.d.ts",
+      "default": "./dist/remote-config/*.js"
+    },
+    "./ads/*": {
+      "types": "./dist/ads/*.d.ts",
+      "default": "./dist/ads/*.js"
     }
   },
   "files": [
@@ -49,7 +61,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "electron": "^45.2.1",
+    "electron": "^45.3.0",
     "typescript": "^5.6.3",
     "vitest": "^4.0.0"
   }

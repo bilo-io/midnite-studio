@@ -31,6 +31,11 @@ describe('studio-link', () => {
       'midnite-studio://capture?id=cap-20261018-093000-abcdef12',
     );
   });
+
+  it('builds the account handoff link (Phase 156 Theme D)', async () => {
+    const { studioAccountLink } = await import('./studio-link');
+    expect(studioAccountLink('abc_DEF-123')).toBe('midnite-studio://account?handoff=abc_DEF-123');
+  });
 });
 
 describe('studioGitLink (Phase 119 Theme F)', () => {

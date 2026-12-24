@@ -35,8 +35,9 @@ async function open(page: import('@playwright/test').Page, data: MockFixtures = 
   */
   await expect(async () => {
     await clickRailLink(page, 'Councils');
-    await expect(page.getByRole('button', { name: 'New council' })).toBeVisible({ timeout: 500 });
-  }).toPass({ timeout: 5000 });
+    await expect(page.getByRole('button', { name: 'New council' })).toBeVisible({ timeout: 2000 });
+    // Long enough for a loaded CI runner, which can take 20s over this; it passes in about 1s otherwise.
+  }).toPass({ timeout: 30_000 });
 }
 
 /**

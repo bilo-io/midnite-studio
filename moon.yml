@@ -174,8 +174,10 @@ tasks:
   # test-node (Phase 116 Theme A): workspace-level Vitest multi-project run
   # covering all 35 node-portable packages plus scripts/**/*.test.mjs in a single
   # shared process pool, cutting gate-node from 35 cold Vite boots to 1.
+  # It runs as four sequential processes (core, two halves of the features, modules) via scripts/test-node.mjs:
+  # one process over every project ran Vitest's main process out of heap on CI (scripts/node-gate-groups.mjs).
   test-node:
-    command: 'pnpm exec vitest run --config vitest.node-gate.config.ts'
+    command: 'node scripts/test-node.mjs'
     options:
       cache: false
 

@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { allStarterIds, dimensionOf, parseGameLevel, parseGameManifest, parseStarterId, GAME_MANIFEST_FILE } from '@midnite/studio-shared';
 
@@ -19,7 +19,15 @@ const TEMPLATE_DIR = join(__dirname, '../../../../../templates/media-game');
 const ENGINES_DIR = join(TEMPLATE_DIR, '..', '..', 'packages', 'desktop', 'resources', 'game-engines');
 
 const made: string[] = [];
+// `createGame` runs `git commit`, which needs an identity; the CI runner has none.
+beforeAll(() => {
+  vi.stubEnv('GIT_AUTHOR_NAME', 'Test');
+  vi.stubEnv('GIT_AUTHOR_EMAIL', 'test@example.com');
+  vi.stubEnv('GIT_COMMITTER_NAME', 'Test');
+  vi.stubEnv('GIT_COMMITTER_EMAIL', 'test@example.com');
+});
 afterAll(async () => {
+  vi.unstubAllEnvs();
   for (const dir of made) await rm(dir, { recursive: true, force: true });
 });
 const tmp = async (): Promise<string> => {

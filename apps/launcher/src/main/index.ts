@@ -15,6 +15,9 @@ import { identityForApp, productionBundleDeps } from './bundles/production';
 import { updateInstalledBundles } from './bundles/updates';
 import { fetchCatalog } from './feed';
 import { applyDevIdentity, pinDataDir } from './identity';
+import { registerAccountIpc } from './account';
+import { registerBannersIpc } from './banners';
+import { registerRemoteConfigIpc } from './remote-config';
 import { registerIpc, takePendingApp, type SelfIpc } from './ipc';
 import { handleMidniteLink, linkFromArgv } from './router';
 import { automaticAllowed, launcherPrivacyView, privacyFile, readLauncherSettings, writeLauncherSettings } from './privacy';
@@ -210,6 +213,9 @@ if (!app.requestSingleInstanceLock()) {
           onFailed: (message) => mainWindow?.webContents.send(LAUNCHER_CHANNELS.selfUpdateFailed, message),
         }),
     };
+    const account = registerAccountIpc(() => mainWindow);
+    registerRemoteConfigIpc(() => mainWindow);
+    registerBannersIpc(() => mainWindow);
     registerIpc(() => mainWindow, {
       ops: createAppsOps({
         runtimeVersion: app.getVersion(),
@@ -231,7 +237,7 @@ if (!app.requestSingleInstanceLock()) {
         await writeLauncherSettings(privacyFile(app.getPath('userData')), next);
         return launcherPrivacyView(await readLauncherSettings(privacyFile(app.getPath('userData'))));
       },
-    });
+    }, account);
     createWindow();
     ready = true;
     const first = pendingLink ?? linkFromArgv(process.argv);

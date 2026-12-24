@@ -136,6 +136,30 @@ describe('SuiteAppShell', () => {
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Views' })).getByRole('link', { name: 'One' }));
     expect(seen).toEqual([true, false]);
   });
+
+  it('pins Dashboard at the top of the rail outside any category and renders SuiteDashboardView when clicked', () => {
+    renderShell();
+    const nav = screen.getByRole('navigation', { name: 'Views' });
+    const dashboardLink = within(nav).getByRole('link', { name: 'Dashboard' });
+    expect(dashboardLink).toBeTruthy();
+    fireEvent.click(dashboardLink);
+    expect(screen.getByTestId('suite-dashboard-view')).toBeTruthy();
+  });
+
+  it('renders the custom titlebar nav with back/forward, reload, repo switcher and branch crumb', async () => {
+    (window as { midniteStudio?: unknown }).midniteStudio = {
+      suiteRepos: {
+        list: async () => [{ id: 'r1', name: 'midnyte-studio', path: '/tmp/midnyte-studio', headRef: 'main', worktrees: [] }],
+      },
+    };
+    renderShell();
+    const bar = screen.getByTestId('suite-titlebar-nav');
+    expect(within(bar).getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: 'Forward' })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: 'Reload window' })).toBeTruthy();
+    expect(await within(bar).findByText('midnyte-studio')).toBeTruthy();
+    expect(within(bar).getByText('main')).toBeTruthy();
+  });
 });
 
 describe('SuiteAppShell: launcher link landing', () => {

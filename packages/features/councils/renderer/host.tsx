@@ -103,7 +103,7 @@ export type CouncilsHost = {
    * out, and the member picker offers roster agents only.
    */
   useAgentProfiles?: () => CouncilsAgentProfiles;
-  /** Opens a URL in the user's browser — the "Upgrade to Pro" pricing link (Phase 134 Theme D). */
+  /** Opens a URL in the user's browser. (Phase 134 Theme D's pricing link used it; the cap now opens the frame's upgrade gate.) */
   openExternal: (url: string) => void;
 };
 
