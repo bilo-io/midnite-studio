@@ -259,6 +259,7 @@ export const TEST_PAGE_ROLE_TITLE: Record<PageWindowRole, string> = {
   media: 'Media',
   models: 'Models',
   notes: 'Notes',
+  vanguard: 'Guardian',
   agents: 'Agents',
   vault: 'Vault',
 };

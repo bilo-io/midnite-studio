@@ -73,6 +73,8 @@ const DEFAULT_POPOUT_SIZE: Record<Exclude<WindowRole, 'main'>, { width: number; 
   agents: { width: 1100, height: 800 },
   notes: { width: 980, height: 760 },
   vault: { width: 1100, height: 800 },
+  // Guardian: a findings list beside its detail pane.
+  vanguard: { width: 1180, height: 820 },
 };
 
 /**

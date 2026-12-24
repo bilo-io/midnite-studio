@@ -30,6 +30,7 @@ export const PAGE_ROLE_TITLE: Record<PageWindowRole, string> = {
   agents: 'Agents',
   notes: 'Notes',
   vault: 'Vault',
+  vanguard: 'Guardian',
 };
 
 /**
