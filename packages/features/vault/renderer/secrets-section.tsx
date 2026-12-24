@@ -1,72 +1,37 @@
-import { bridge, useFrameChrome } from '@midnite/studio-frame';
-import {
-  BUILTIN_AGENTS,
-  SECRET_KEYS,
-  agentSecretKey,
-  type SecretKey,
-} from '@midnite/studio-shared';
+import { bridge, ExplorerSearch, ResizeHandle, useResizable } from '@midnite/studio-frame';
+import { SECRET_KEYS, type SecretKey } from '@midnite/studio-shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { SecretMaskedValue, type SecretMaskedValueHandle } from './secret-masked-value';
+import { filterSecretGroups, SECRET_GROUPS, secretLabel } from './secret-catalog';
+import { SecretDetail } from './secret-detail';
+import { FOCUS_RING, useElementWidth } from './ui';
 
-/** What each stored secret is for — the label the list shows. */
-export const SECRET_LABELS = {
-  'finance.twelveData': 'Twelve Data API key',
-  'ollama.apiKey': 'Ollama cloud API key',
-  'media.geminiApiKey': 'Gemini API key',
-  'media.openaiApiKey': 'OpenAI API key',
-  'media.huggingFaceToken': 'Hugging Face token',
-  'media.mapTilerApiKey': 'MapTiler API key',
-  'media.tmdbApiKey': 'TMDB API key',
-  'media.sketchfabApiToken': 'Sketchfab API token',
-} as const satisfies Partial<Record<SecretKey, string>>;
-
-/** The LLM agent keys (`agent.<id>.apiKey`), labelled by the agent they belong to. */
-const AGENT_KEYS: { key: SecretKey; label: string }[] = BUILTIN_AGENTS.flatMap((a) => {
-  const key = agentSecretKey(a.id);
-  return key ? [{ key, label: `${a.label} API key` }] : [];
-});
-const LLM_KEYS = new Set<SecretKey>(AGENT_KEYS.map((a) => a.key));
-const OTHER_KEYS = SECRET_KEYS.filter((k) => !LLM_KEYS.has(k));
-
-function labelOf(key: SecretKey): string {
-  return (
-    (SECRET_LABELS as Partial<Record<SecretKey, string>>)[key] ??
-    AGENT_KEYS.find((a) => a.key === key)?.label ??
-    key
-  );
-}
+/** Below this the list and the detail take turns instead of sitting side by side. */
+const STACK_BELOW = 560;
+const LIST = { initial: 264, min: 200, max: 420 };
 
 /**
- * Every app secret: set or not, and a way to write a new value or remove it.
- * The value goes one way — a password input into `secrets.set` — and is never
- * read back: this section only ever calls `secrets.has` (a boolean).
+ * Every app secret as a list and, beside it, the selected one. The list knows only `secrets.has` (a
+ * boolean per key); a value is written one way, and read back only through the re-authenticated reveal
+ * and copy in {@link SecretDetail}. The selection is a key id, so the page may hold it across tabs.
  */
-export function SecretsSection() {
-  const { useDialogs } = useFrameChrome();
-  const dialogs = useDialogs();
+export function SecretsSection({
+  selected,
+  onSelect,
+  lockCount,
+}: {
+  selected: SecretKey | null;
+  onSelect: (key: SecretKey | null) => void;
+  /** Goes up each time the vault locks. Part of the detail's key, so locking clears what it held. */
+  lockCount: number;
+}) {
   const [isSet, setIsSet] = useState<Partial<Record<SecretKey, boolean>> | null>(null);
-  const [editing, setEditing] = useState<SecretKey | null>(null);
-  const [draft, setDraft] = useState('');
-  const [breachResult, setBreachResult] = useState<{ breached: boolean; count: number } | null>(null);
-  const [checkingBreach, setCheckingBreach] = useState(false);
-  const [revealedKey, setRevealedKey] = useState<SecretKey | null>(null);
-  const [copiedKey, setCopiedKey] = useState<SecretKey | null>(null);
-  const [actionError, setActionError] = useState<{ key: SecretKey; message: string } | null>(null);
-  const maskedRefs = useRef<Map<SecretKey, SecretMaskedValueHandle>>(new Map());
-
-  const checkBreach = async () => {
-    if (!draft.trim()) return;
-    setCheckingBreach(true);
-    try {
-      const res = await bridge()?.vaultBreach?.check({ password: draft });
-      if (res) setBreachResult({ breached: res.breached, count: res.count });
-    } catch {
-      // Ignore
-    } finally {
-      setCheckingBreach(false);
-    }
-  };
+  const [query, setQuery] = useState('');
+  const [listWidth, setListWidth] = useState(LIST.initial);
+  const root = useRef<HTMLElement>(null);
+  const returnTo = useRef<SecretKey | null>(null);
+  const stacked = useElementWidth(root) < STACK_BELOW;
+  const resizable = useResizable({ size: listWidth, onSize: setListWidth, axis: 'x', ...LIST });
 
   const refresh = useCallback(async () => {
     const secrets = bridge()?.secrets;
@@ -81,201 +46,105 @@ export function SecretsSection() {
     void refresh();
   }, [refresh]);
 
-  const save = async (key: SecretKey) => {
-    if (!draft.trim()) return;
-    await bridge()?.secrets.set({ key, value: draft });
-    setDraft('');
-    setEditing(null);
-    await refresh();
-  };
-
-  const remove = (key: SecretKey) =>
-    dialogs.confirm({
-      title: `Remove ${labelOf(key)}?`,
-      body: 'Anything that uses it stops working until you set it again.',
-      confirmLabel: 'Remove',
-      danger: true,
-      blastRadiusKind: 'credentials',
-      blastRadius: { count: 1, sample: [] },
-      onConfirm: () => {
-        // An empty value clears the entry (the `secretsSet` contract).
-        void bridge()?.secrets.set({ key, value: '' }).then(refresh);
-      },
-    });
-
-  const handleReveal = async (key: SecretKey) => {
-    setActionError(null);
-    if (revealedKey === key) {
-      maskedRefs.current.get(key)?.mask();
-      setRevealedKey(null);
-      return;
-    }
-    const api = bridge()?.vaultSecrets;
-    if (!api) {
-      setActionError({ key, message: 'Vault secrets service not available' });
-      return;
-    }
-    try {
-      const res = await api.revealOnce({ namespace: 'secrets', key });
-      if (res.ok && res.revealed) {
-        setRevealedKey(key);
-        maskedRefs.current.get(key)?.reveal(res.revealed);
-      } else {
-        setActionError({ key, message: res.error ?? 'Reveal failed' });
-      }
-    } catch (e) {
-      setActionError({ key, message: e instanceof Error ? e.message : 'Reveal failed' });
-    }
-  };
-
-  const handleCopy = async (key: SecretKey) => {
-    setActionError(null);
-    const api = bridge()?.vaultSecrets;
-    if (!api) {
-      setActionError({ key, message: 'Vault secrets service not available' });
-      return;
-    }
-    try {
-      const res = await api.copyOnce({ namespace: 'secrets', key, timeoutSeconds: 30 });
-      if (res.ok) {
-        setCopiedKey(key);
-        setTimeout(() => {
-          setCopiedKey((curr) => (curr === key ? null : curr));
-        }, 3000);
-      } else {
-        setActionError({ key, message: res.error ?? 'Copy failed' });
-      }
-    } catch (e) {
-      setActionError({ key, message: e instanceof Error ? e.message : 'Copy failed' });
-    }
-  };
-
-  const renderList = (keys: readonly SecretKey[]) => (
-    <ul className="divide-y divide-border">
-      {keys.map((key) => (
-        <li key={key} className="flex items-center gap-3 py-2 text-xs">
-          <span className="min-w-0 flex-1">
-            <span className="block font-medium">{labelOf(key)}</span>
-            <span className="block text-muted-foreground">{key}</span>
-          </span>
-          {editing === key ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="password"
-                autoComplete="off"
-                aria-label={`New value for ${labelOf(key)}`}
-                value={draft}
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  setBreachResult(null);
-                }}
-                className="w-48 rounded border border-border bg-background px-2 py-1 text-xs"
-              />
-              <button
-                type="button"
-                onClick={() => void checkBreach()}
-                disabled={!draft.trim() || checkingBreach}
-                className="rounded border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted"
-              >
-                {checkingBreach ? 'Checking…' : 'Check breach'}
-              </button>
-              {breachResult ? (
-                <span
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                    breachResult.breached ? 'bg-rose-500/10 text-rose-400' : 'bg-emerald-500/10 text-emerald-400'
-                  }`}
-                >
-                  {breachResult.breached
-                    ? `⚠️ Breached in ${breachResult.count.toLocaleString()} leaks`
-                    : '✓ Clean'}
-                </span>
-              ) : null}
-              <button type="button" onClick={() => void save(key)} className="rounded bg-primary px-2 py-0.5 text-[11px] text-primary-foreground">
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditing(null);
-                  setDraft('');
-                  setBreachResult(null);
-                }}
-                className="rounded px-2 py-0.5 text-[11px] hover:bg-muted"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              {isSet?.[key] ? (
-                <SecretMaskedValue
-                  ref={(el) => {
-                    if (el) maskedRefs.current.set(key, el);
-                    else maskedRefs.current.delete(key);
-                  }}
-                  onMask={() => setRevealedKey((curr) => (curr === key ? null : curr))}
-                  className={revealedKey === key ? 'rounded bg-muted/60 px-2 py-0.5 text-xs' : 'hidden'}
-                  ariaLabel={`Secret value for ${labelOf(key)}`}
-                />
-              ) : null}
-              {revealedKey !== key ? <span>{isSet === null ? '…' : isSet[key] ? 'Set' : 'Not set'}</span> : null}
-              {isSet?.[key] ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void handleReveal(key)}
-                    className="rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted"
-                  >
-                    {revealedKey === key ? 'Mask' : 'Reveal'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy(key)}
-                    className="rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted"
-                  >
-                    {copiedKey === key ? 'Copied (clears in 30s)' : 'Copy'}
-                  </button>
-                </>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setEditing(key)}
-                className="rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted"
-              >
-                {isSet?.[key] ? 'Rotate' : 'Set'}
-              </button>
-              {isSet?.[key] ? (
-                <button
-                  type="button"
-                  onClick={() => remove(key)}
-                  className="rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted"
-                >
-                  Remove
-                </button>
-              ) : null}
-              {actionError && actionError.key === key ? (
-                <span className="text-[11px] text-rose-400">{actionError.message}</span>
-              ) : null}
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+  // Side by side there is always a detail to show; stacked, the list comes first.
+  const shown = selected ?? (stacked ? null : (SECRET_GROUPS[0]?.keys[0] ?? null));
+  const groups = filterSecretGroups(query);
+  const setCount = isSet ? SECRET_KEYS.filter((k) => isSet[k]).length : null;
 
   return (
-    <section aria-labelledby="vault-secrets" className="rounded-lg border border-border p-4">
-      <h2 id="vault-secrets" className="mb-1 text-sm font-medium">
+    <section ref={root} aria-labelledby="vault-secrets" className="flex h-full min-h-0">
+      <h2 id="vault-secrets" className="sr-only">
         Secrets
       </h2>
-      <p className="mb-3 text-xs text-muted-foreground">
-        Values are encrypted at rest. Reveal and copy require re-authentication and clear automatically.
-      </p>
-      {renderList(OTHER_KEYS)}
-      <h3 id="vault-llm-keys" className="mb-1 mt-4 text-xs font-medium">
-        LLM keys
-      </h3>
-      {renderList(AGENT_KEYS.map((a) => a.key))}
+      {stacked && shown ? null : (
+        <nav
+          aria-label="Secrets list"
+          className={`flex min-h-0 flex-col ${stacked ? 'min-w-0 flex-1' : 'shrink-0'}`}
+          style={stacked ? undefined : { width: resizable.current }}
+        >
+          <div className="flex shrink-0 flex-col gap-1.5 border-b border-border p-2">
+            <div className="flex shrink-0">
+              <ExplorerSearch
+                value={query}
+                onChange={setQuery}
+                placeholder="Search secrets"
+                ariaLabel="Search secrets"
+                clearLabel="Clear search"
+              />
+            </div>
+            <p data-testid="secrets-count" className="px-1 text-[11px] tabular-nums text-muted-foreground">
+              {setCount === null ? '…' : `${setCount} of ${SECRET_KEYS.length} set`}
+            </p>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-2 pt-0">
+            {groups.length === 0 ? <p className="p-2 text-xs text-muted-foreground">No secret matches.</p> : null}
+            {groups.map((group) => (
+              <section key={group.id} aria-labelledby={`vault-group-${group.id}`} className="mb-2">
+                <h3
+                  id={`vault-group-${group.id}`}
+                  className="sticky top-0 z-10 bg-background px-1.5 pb-1 pt-2 text-[11px] font-medium text-muted-foreground"
+                >
+                  {group.title}
+                </h3>
+                <ul>
+                  {group.keys.map((key) => {
+                    const state = isSet === null ? '…' : isSet[key] ? 'Set' : 'Not set';
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          data-testid={`secret-row-${key}`}
+                          aria-current={shown === key ? 'true' : undefined}
+                          onClick={() => onSelect(key)}
+                          ref={(el) => {
+                            // Coming back from a stacked detail, focus returns to the row it was opened from.
+                            if (el && returnTo.current === key) {
+                              returnTo.current = null;
+                              el.focus();
+                            }
+                          }}
+                          className={`flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left ${FOCUS_RING} ${
+                            shown === key ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/60'
+                          }`}
+                        >
+                          <span
+                            aria-hidden
+                            className={`size-1.5 shrink-0 rounded-full ${isSet?.[key] ? 'bg-emerald-500' : 'border border-muted-foreground/60'}`}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs">{secretLabel(key)}</span>
+                            <span className="block truncate font-mono text-[10px] text-muted-foreground">{key}</span>
+                          </span>
+                          <span className="shrink-0 text-[10px] text-muted-foreground">{state}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </nav>
+      )}
+      {stacked ? null : <ResizeHandle resizable={resizable} axis="x" label="Resize secrets list" />}
+      {shown ? (
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+          <SecretDetail
+            key={`${shown}:${lockCount}`}
+            secretKey={shown}
+            isSet={isSet === null ? null : (isSet[shown] ?? false)}
+            onChanged={refresh}
+            onBack={
+              stacked
+                ? () => {
+                    returnTo.current = shown;
+                    onSelect(null);
+                  }
+                : undefined
+            }
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

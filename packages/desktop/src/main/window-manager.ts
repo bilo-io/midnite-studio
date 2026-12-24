@@ -72,6 +72,7 @@ const DEFAULT_POPOUT_SIZE: Record<Exclude<WindowRole, 'main'>, { width: number; 
   models: { width: 1080, height: 800 },
   agents: { width: 1100, height: 800 },
   notes: { width: 980, height: 760 },
+  vault: { width: 1100, height: 800 },
 };
 
 /**
