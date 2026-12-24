@@ -1,6 +1,6 @@
 // Phase 113 Theme F1 — what a tag-push release builds, and that it stays inside the macOS cap.
 // Plain vitest/node: reads release.yml and ci.yml as text, no browser needed.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -338,5 +338,48 @@ describe('bundle apps declare every moon dependency', () => {
       .map((id) => pkgName.get(id) ?? `<no package for moon id ${id}>`)
       .filter((name) => !(name in declared));
     expect(missing).toEqual([]);
+  });
+});
+
+describe("the launcher release's SHA256SUMS", () => {
+  const release = read('.github/workflows/release.yml');
+  const V = '1.2.3';
+  /** The step's own script, run in a temp dir holding `files`. */
+  const run = (files) => {
+    const step = job(release, 'assemble').split("- name: Write the launcher's SHA256SUMS\n")[1].split(/\n {6}(?:- name:|#)/)[0];
+    const script = step.split('run: |\n')[1].replace(/^ {10}/gm, '');
+    const dir = mkdtempSync(path.join(tmpdir(), 'launcher-sums-'));
+    try {
+      for (const f of files) {
+        mkdirSync(path.join(dir, path.dirname(f)), { recursive: true });
+        writeFileSync(path.join(dir, f), `bytes of ${f}`);
+      }
+      mkdirSync(path.join(dir, 'bundles'), { recursive: true });
+      const r = spawnSync('bash', ['-c', script], { cwd: dir, env: { ...process.env, VERSION: V }, encoding: 'utf8' });
+      if (r.status !== 0) throw new Error(r.stdout.split('\n').find((l) => l.startsWith('::error::')) ?? r.stderr);
+      const sums = path.join(dir, 'assembly/launcher/SHA256SUMS');
+      // A download folder is flat: every published file next to SHA256SUMS.
+      for (const f of files) writeFileSync(path.join(dir, 'assembly/launcher', path.basename(f)), `bytes of ${f}`);
+      execFileSync('shasum', ['-a', '256', '-c', 'SHA256SUMS'], { cwd: path.dirname(sums), stdio: 'pipe' });
+      return readFileSync(sums, 'utf8').trim().split('\n').map((l) => l.split('  ')[1]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const launcher = [`launcher/midnite-launcher-${V}-arm64.dmg`, `launcher/midnite-launcher-${V}-arm64.zip`, 'launcher/midnite-launcher-sbom.cdx.json'];
+  const bundles = [`bundles/midnite-agents-${V}-bundle.zip`, `bundles/midnite-mind-${V}-bundle.zip`];
+
+  it('covers the dmg, the zips, the SBOM and every bundle, and nothing else, in a form shasum -c accepts', () => {
+    expect(run([...launcher, ...bundles, 'launcher/latest-mac.yml', 'launcher/x.zip.blockmap']).sort()).toEqual([...launcher, ...bundles].map((f) => path.basename(f)).sort());
+  });
+  it('works with no bundles, and refuses when the launcher itself is missing', () => {
+    expect(run(launcher)).toHaveLength(3);
+    expect(() => run(bundles)).toThrow(/^::error::midnite-launcher-1\.2\.3-arm64\.dmg is not in/);
+    expect(() => run([launcher[0], ...bundles])).toThrow(/^::error::midnite-launcher-1\.2\.3-arm64\.zip is not in/);
+  });
+  it('each release attaches its own file', () => {
+    expect(job(release, 'publish-suite')).toMatch(/^ {12}assembly\/launcher\/SHA256SUMS$/m);
+    expect(job(release, 'release')).toMatch(/^ {12}assembly\/SHA256SUMS$/m);
+    expect(job(release, 'release')).not.toContain('assembly/launcher');
   });
 });

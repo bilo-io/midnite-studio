@@ -137,6 +137,12 @@ async function freezeAtPhase(page: Page): Promise<void> {
     el.style.animation = 'none';
     el.style.setProperty('--companion-orbit', '200deg');
     el.style.setProperty('--companion-glow', '24px');
+    // The chat is not what is measured, and the greeting is picked at random: an
+    // afternoon line that wraps to a third row pushed its bubbles into
+    // `groundMean`'s patch and read a healthy idle glow as 1.23.
+    const thread = el.querySelector<HTMLElement>('[data-testid="companion-thread"]');
+    if (!thread) throw new Error('companion-thread is missing from the panel');
+    thread.style.visibility = 'hidden';
   });
   await nextFrames(page, 2);
 }
