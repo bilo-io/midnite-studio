@@ -59,6 +59,32 @@ describe('AgentsInfo', () => {
     expect(openExternal).toHaveBeenCalledTimes(2);
   });
 
+  it('highlights the section the panel has scrolled to, and holds a clicked one', () => {
+    mountWith(
+      <div role="tabpanel">
+        <AgentsInfo />
+      </div>,
+    );
+    const panel = screen.getByRole('tabpanel');
+    const at = (id: string, top: number): void => {
+      document.getElementById(id)!.getBoundingClientRect = () => ({ top }) as DOMRect;
+    };
+    at('info-stages', -500);
+    at('info-how', 10);
+    at('info-glossary', 400);
+    at('info-links', 800);
+    Object.defineProperty(panel, 'scrollHeight', { value: 2000 });
+    const current = (): string | null => screen.getByRole('navigation', { name: 'On this page' }).querySelector('[aria-current]')!.textContent;
+    fireEvent.scroll(panel);
+    expect(current()).toBe('How a custom agent runs');
+    fireEvent.click(screen.getByRole('button', { name: 'Links' }));
+    fireEvent.scroll(panel);
+    expect(current()).toBe('Links');
+    fireEvent.wheel(panel);
+    fireEvent.scroll(panel);
+    expect(current()).toBe('How a custom agent runs');
+  });
+
   it('has the four anchored sections', () => {
     mountWith(<AgentsInfo />);
     for (const id of ['info-stages', 'info-how', 'info-glossary', 'info-links']) expect(document.getElementById(id)).toBeTruthy();

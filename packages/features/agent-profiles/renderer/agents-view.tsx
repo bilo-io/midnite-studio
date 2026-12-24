@@ -100,6 +100,13 @@ export function AgentsView() {
     if (tab === 'builder') guarded(() => setTab(target));
     else setTab(target);
   };
+  const backToList = (): void => {
+    setDirtyName(null);
+    setDraft(null);
+    setEditingId(null);
+    setDraftIsNew(false);
+    setTab('list');
+  };
   const editing = draft ?? profiles.find((p) => p.id === editingId) ?? null;
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
@@ -153,7 +160,11 @@ export function AgentsView() {
         ) : null}
       </header>
 
-      <div id={`agents-panel-${tab}`} role="tabpanel" aria-labelledby={`agents-tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto">
+      {/*
+        Keyed so each tab starts at the top. `relative` keeps absolutely positioned descendants (`sr-only`
+        text) inside this scroller: without it they stretch the document and the whole shell can scroll.
+      */}
+      <div key={tab} id={`agents-panel-${tab}`} role="tabpanel" aria-labelledby={`agents-tab-${tab}`} className="relative min-h-0 flex-1 overflow-y-auto">
         {tab === 'list' ? <AgentsList profiles={profiles} loading={loading} error={error} onRetry={refetch} onOpen={open} /> : null}
         {tab === 'builder' ? (
           <AgentsBuilder
@@ -161,18 +172,11 @@ export function AgentsView() {
             isNew={draftIsNew}
             onNew={() => open(createBlankAgentProfile(), true)}
             onDirtyChange={onDirtyChange}
-            onSaved={(saved) => {
-              // Keep the saved copy until the list refetches, so the form does not blink to empty.
-              setDraft(saved);
-              setDraftIsNew(false);
+            onSaved={() => {
+              backToList();
+              tabRefs.current.list?.focus();
             }}
-            onDone={() => {
-              setDirtyName(null);
-              setDraft(null);
-              setEditingId(null);
-              setDraftIsNew(false);
-              setTab('list');
-            }}
+            onDone={backToList}
           />
         ) : null}
         {tab === 'info' ? <AgentsInfo /> : null}

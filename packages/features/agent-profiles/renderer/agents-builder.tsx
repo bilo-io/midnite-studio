@@ -19,7 +19,7 @@ export function AgentsBuilder({
   isNew: boolean;
   onNew: () => void;
   onDirtyChange: (dirtyName: string | null) => void;
-  onSaved: (profile: AgentProfile) => void;
+  onSaved: () => void;
   onDone: () => void;
 }) {
   if (!profile) {
