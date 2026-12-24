@@ -1,8 +1,29 @@
 import { create } from 'zustand';
 
-export type ScienceTab = 'notebooks' | 'templates';
+export type ScienceSection = 'science' | 'simulator';
+export type ScienceTab = 'notebooks' | 'templates' | 'reference';
+export type SimulatorTab = 'sim-automata' | 'sim-worlds' | 'sim-agents';
 
-export const useScienceUi = create<{ tab: ScienceTab; setTab: (tab: ScienceTab) => void }>((set) => ({
+export type ScienceStudioUiState = {
+  section: ScienceSection;
+  scienceView: ScienceTab;
+  simView: SimulatorTab;
+  /** Alias for `scienceView`, kept for existing rail/app callers. */
+  tab: ScienceTab;
+  setSection: (section: ScienceSection) => void;
+  setScienceView: (view: ScienceTab) => void;
+  setSimView: (view: SimulatorTab) => void;
+  /** Switches to the Science section and selects `tab`. */
+  setTab: (tab: ScienceTab) => void;
+};
+
+export const useScienceUi = create<ScienceStudioUiState>((set) => ({
+  section: 'science',
+  scienceView: 'notebooks',
+  simView: 'sim-automata',
   tab: 'notebooks',
-  setTab: (tab) => set({ tab }),
+  setSection: (section) => set({ section }),
+  setScienceView: (scienceView) => set({ scienceView, tab: scienceView }),
+  setSimView: (simView) => set({ simView }),
+  setTab: (tab) => set({ section: 'science', scienceView: tab, tab }),
 }));
