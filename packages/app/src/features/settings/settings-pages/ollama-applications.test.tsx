@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTerminalStore } from '../../terminal/terminal-store';
 import { OllamaApplications } from './ollama-applications';
 
-function setup({ installed = {} as Record<string, boolean>, defaultModel = 'mistral' as string | null } = {}) {
-  let settings = { host: null, defaultModel, launchCli: null as string | null };
+function setup({ installed = {} as Record<string, boolean>, defaultModel = 'mistral' as string | null, launchCli = null as string | null } = {}) {
+  let settings = { host: null, defaultModel, launchCli };
   const set = vi.fn(async (patch: Partial<typeof settings>) => ({ ok: true, value: (settings = { ...settings, ...patch }) }));
   const writeText = vi.fn(async () => ({ ok: true }));
   const launchClis = vi.fn(async () => ({ clis: Object.entries(installed).map(([id, is]) => ({ id, installed: is })) }));
@@ -61,6 +61,12 @@ describe('OllamaApplications', () => {
     // Installed, and unknown (the probe had no answer): neither is called missing.
     expect(row('Claude Code').queryByRole('button', { name: /^install/i })).toBeNull();
     expect(row('Hermes Agent').queryByRole('button', { name: /^install/i })).toBeNull();
+  });
+
+  it('still offers Install when the preferred CLI is missing', async () => {
+    const { row } = setup({ installed: { hermes: false }, launchCli: 'hermes' });
+    await row('Hermes Agent').findByRole('button', { name: 'Install Hermes Agent' });
+    await row('Hermes Agent').findByText('Preferred');
   });
 
   it('makes a CLI the preferred one', async () => {

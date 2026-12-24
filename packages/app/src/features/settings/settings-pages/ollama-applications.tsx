@@ -40,7 +40,7 @@ export function OllamaApplications() {
   const setSettings = useSetOllamaSettings();
   const { data: models } = useOllamaModels();
   const [installing, setInstalling] = useState<ReadonlySet<OllamaFeaturedCli>>(new Set());
-  const [copied, setCopied] = useState<OllamaFeaturedCli | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const clis = useOllamaLaunchClis(installing.size > 0).data;
 
   // An install that landed ends its polling, and tells the agent menus too.
@@ -77,6 +77,12 @@ export function OllamaApplications() {
                   {command}
                 </code>
               </div>
+              {preferred === id ? (
+                <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-foreground">
+                  <LuCheck aria-hidden className="h-3.5 w-3.5 text-green-600 dark:text-green-400" />
+                  Preferred
+                </span>
+              ) : null}
               {installed === false ? (
                 <button
                   type="button"
@@ -91,12 +97,7 @@ export function OllamaApplications() {
                   <LuDownload aria-hidden className="h-3 w-3" />
                   Install
                 </button>
-              ) : preferred === id ? (
-                <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-foreground">
-                  <LuCheck aria-hidden className="h-3.5 w-3.5 text-green-600 dark:text-green-400" />
-                  Preferred
-                </span>
-              ) : (
+              ) : preferred === id ? null : (
                 <button
                   type="button"
                   className={BUTTON}
@@ -110,10 +111,10 @@ export function OllamaApplications() {
               <button
                 type="button"
                 className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                aria-label={copied === id ? `Copied the ${label} command` : `Copy the ${label} command`}
-                onClick={() => void copyText(command).then((ok) => ok && setCopied(id))}
+                aria-label={copied === command ? `Copied the ${label} command` : `Copy the ${label} command`}
+                onClick={() => void copyText(command).then((ok) => ok && setCopied(command))}
               >
-                {copied === id ? <LuCheck aria-hidden className="h-4 w-4" /> : <LuCopy aria-hidden className="h-4 w-4" />}
+                {copied === command ? <LuCheck aria-hidden className="h-4 w-4" /> : <LuCopy aria-hidden className="h-4 w-4" />}
               </button>
             </li>
           );
