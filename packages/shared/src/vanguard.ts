@@ -10,8 +10,8 @@ import { SecurityFindingSeveritySchema } from './security-findings';
  * sensor host, so adding one touches no shared list.
  */
 
-/** The Vanguard view's tabs; the launcher tile's three features land on one each. */
-export const VANGUARD_TABS = ['findings', 'sensors', 'network'] as const;
+/** The Vanguard view's tabs, in strip order; the launcher tile's three features land on one each. */
+export const VANGUARD_TABS = ['overview', 'findings', 'sensors', 'network'] as const;
 export type VanguardTab = (typeof VANGUARD_TABS)[number];
 
 /** Where a sensor is in its lifecycle. `disabled` = switched off (or Studio awaiting first open). */

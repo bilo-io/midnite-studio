@@ -15,6 +15,7 @@ export function ModuleViewRouter({
   view,
   onView,
   panes,
+  pinned,
   fallback = null,
 }: {
   nav: NavConfig;
@@ -22,9 +23,11 @@ export function ModuleViewRouter({
   /** Hands a pane's own view change (its tab strip) back to the host's shell. */
   onView: (view: string) => void;
   panes: Readonly<Record<string, ModulePane | undefined>>;
+  /** Views outside every group (the pinned Dashboard) and the module whose pane renders each. */
+  pinned?: Readonly<Record<string, string>>;
   fallback?: ReactNode;
 }) {
-  const module = moduleOfView(nav, view);
+  const module = moduleOfView(nav, view) ?? pinned?.[view];
   const Pane = module === undefined ? undefined : panes[module];
   return Pane === undefined ? <>{fallback}</> : <Pane key={module} view={view} onView={onView} />;
 }

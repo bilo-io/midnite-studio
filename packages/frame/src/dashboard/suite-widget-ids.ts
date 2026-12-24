@@ -1,9 +1,5 @@
 import type { SuiteAppId } from '@midnite/studio-shared';
 
-export const SUITE_GRID_COLS = 12;
-export const SUITE_ROW_HEIGHT = 28;
-export const SUITE_GRID_MARGIN: [number, number] = [12, 12];
-
 export const SUITE_WIDGET_IDS = [
   'quick-nav',
   'repo-overview',
@@ -286,7 +282,6 @@ const APP_ALLOWED_WIDGETS: Partial<Record<SuiteAppId, readonly SuiteWidgetId[]>>
     'monitor-vitals',
   ],
   startup: [...GENERAL_WIDGETS, 'monitor-vitals'],
-  vanguard: [...GENERAL_WIDGETS, 'monitor-vitals'],
   media: [...GENERAL_WIDGETS, 'monitor-vitals'],
   gamedev: [...GENERAL_WIDGETS, 'monitor-vitals'],
   browser: [...GENERAL_WIDGETS, 'monitor-vitals'],
@@ -325,12 +320,6 @@ const APP_DEFAULT_LAYOUTS: Partial<Record<SuiteAppId, SuiteWidgetLayout[]>> = {
     { i: 'fin-markets', x: 8, y: 19, w: 4, h: 12 },
     { i: 'fin-transactions', x: 0, y: 31, w: 7, h: 11 },
     { i: 'fin-news', x: 7, y: 31, w: 5, h: 11 },
-  ],
-  vanguard: [
-    { i: 'monitor-vitals', x: 0, y: 0, w: 6, h: 5 },
-    { i: 'quick-nav', x: 6, y: 0, w: 6, h: 6 },
-    { i: 'repo-overview', x: 0, y: 5, w: 6, h: 5 },
-    { i: 'scratchpad', x: 6, y: 6, w: 6, h: 6 },
   ],
 };
 
