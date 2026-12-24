@@ -1,6 +1,6 @@
 // vitest/jsdom: form behaviour, roles and the mocked bridge. Real layout (sticky, columns) is judged on screen.
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentBuilder } from './agent-builder';
 import type { AgentProfilesHost } from './host';
@@ -26,6 +26,7 @@ const props = (overrides: Partial<Parameters<typeof AgentBuilder>[0]> = {}) => (
 const name = (): HTMLInputElement => screen.getByTestId('builder-name') as HTMLInputElement;
 const type = (el: HTMLElement, value: string): void => void fireEvent.change(el, { target: { value } });
 const saveButton = (): HTMLButtonElement => screen.getByTestId('builder-save') as HTMLButtonElement;
+const go = (step: string): void => void fireEvent.click(screen.getByTestId(`builder-step-${step}`));
 
 const hostWith = (over: Partial<AgentProfilesHost> = {}): Partial<AgentProfilesHost> => ({
   useMcpTools: () => [
@@ -121,6 +122,7 @@ describe('AgentBuilder', () => {
         ? [{ id: 'default', label: 'Default' }, { id: 'opus', label: 'Opus' }]
         : [{ id: 'default', label: 'Default' }];
     mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', model: 'opus' }) })} />, hostWith({ useModelsFor }));
+    go('base');
     expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('opus');
     fireEvent.change(screen.getByLabelText('Base CLI'), { target: { value: 'codex' } });
     expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('default');
@@ -131,6 +133,7 @@ describe('AgentBuilder', () => {
   it('keeps a model the new base still offers', () => {
     mockBridge([]);
     mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', model: 'default' }) })} />, hostWith());
+    go('base');
     fireEvent.change(screen.getByLabelText('Base CLI'), { target: { value: 'codex' } });
     expect(screen.getByTestId('model-note').textContent).toBe('');
   });
@@ -138,6 +141,7 @@ describe('AgentBuilder', () => {
   it('lists installed bases first and disables uninstalled ones with their install hint', () => {
     mockBridge([]);
     mountWith(<AgentBuilder {...props()} />, { ...hostWith(), ...rosterWithout(['claude', 'codex']) });
+    go('base');
     const options = Array.from((screen.getByLabelText('Base CLI') as HTMLSelectElement).options);
     const firstMissing = options.findIndex((o) => o.textContent!.includes('not installed'));
     expect(firstMissing).toBeGreaterThan(0);
@@ -152,6 +156,7 @@ describe('AgentBuilder', () => {
   it('maps the restrict switch to null, [] and a ticked list', async () => {
     const bridge = mockBridge([]);
     mountWith(<AgentBuilder {...props()} />, hostWith());
+    go('tools');
     const restrict = screen.getByRole('switch', { name: 'Restrict midnite tools' }) as HTMLInputElement;
     expect(restrict.checked).toBe(false);
     fireEvent.click(restrict);
@@ -169,6 +174,7 @@ describe('AgentBuilder', () => {
   it('saves [] when restricted with nothing ticked', async () => {
     const bridge = mockBridge([]);
     mountWith(<AgentBuilder {...props()} />, hostWith());
+    go('tools');
     fireEvent.click(screen.getByRole('switch', { name: 'Restrict midnite tools' }));
     fireEvent.click(saveButton());
     await waitFor(() => expect(bridge.save).toHaveBeenCalled());
@@ -178,6 +184,7 @@ describe('AgentBuilder', () => {
   it('filters the tools and selects the visible ones', () => {
     mockBridge([]);
     mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', mcpTools: [] }) })} />, hostWith());
+    go('tools');
     const tools = screen.getByRole('group', { name: 'Tools' });
     type(within(tools).getByPlaceholderText('Filter tools…'), 'open');
     expect(within(tools).queryByRole('checkbox', { name: /List repos/ })).toBeNull();
@@ -194,6 +201,7 @@ describe('AgentBuilder', () => {
   ])('states how %s receives the prompt', (base, line) => {
     mockBridge([]);
     mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', baseAgentId: base }) })} />, hostWith());
+    go('prompt');
     expect(screen.getByTestId('delivery-line').textContent).toBe(line);
     expect((screen.getByTestId('builder-prompt') as HTMLTextAreaElement).disabled).toBe(false);
   });
@@ -201,17 +209,22 @@ describe('AgentBuilder', () => {
   it('warns that aider cannot be restricted, and notes strict mode for claude', () => {
     mockBridge([]);
     const view = mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', baseAgentId: 'aider', mcpTools: [] }) })} />, hostWith());
+    go('tools');
     expect(screen.getByText("Aider can't be restricted to these tools yet; the list is saved for when it can.")).toBeTruthy();
+    go('limits');
     expect(screen.getByText('Not enforced for Aider')).toBeTruthy();
     view.unmount();
     mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', baseAgentId: 'claude', mcpTools: [] }) })} />, hostWith());
+    go('tools');
     expect(screen.getByText(/see only these midnite tools, and no other MCP servers/)).toBeTruthy();
+    go('limits');
     expect(screen.queryByText('Not enforced for Claude')).toBeNull();
   });
 
   it('counts the prompt and turns the counter destructive past 95%', () => {
     mockBridge([]);
     mountWith(<AgentBuilder {...props()} />, hostWith());
+    go('prompt');
     expect(screen.getByTestId('prompt-counter').textContent).toBe('0 / 20,000');
     expect(screen.getByTestId('prompt-counter').className).not.toContain('text-destructive');
     type(screen.getByTestId('builder-prompt'), 'x'.repeat(19_001));
@@ -227,6 +240,7 @@ describe('AgentBuilder', () => {
       error: null,
     });
     const view = mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', skills: ['review', 'gone'] }) })} />, hostWith({ useSkills }));
+    go('skills');
     const skills = screen.getByRole('group', { name: 'Skills' });
     expect(within(skills).getByText('user')).toBeTruthy();
     expect(within(skills).getByText('not found')).toBeTruthy();
@@ -234,18 +248,22 @@ describe('AgentBuilder', () => {
     expect(screen.getByText('Skills are suggested in the prompt, not enforced.')).toBeTruthy();
     view.unmount();
     mountWith(<AgentBuilder {...props()} />, hostWith({ useSkills: () => ({ skills: [], loading: true, error: null }) }));
+    go('skills');
     expect(screen.getByText('Loading skills…')).toBeTruthy();
     cleanup();
     mountWith(<AgentBuilder {...props()} />, hostWith({ useSkills: () => ({ skills: [], loading: false, error: 'boom' }) }));
+    go('skills');
     expect(screen.getByText("Couldn't list skills: boom")).toBeTruthy();
     cleanup();
     mountWith(<AgentBuilder {...props()} />, hostWith());
+    go('skills');
     expect(screen.getByText('No skills found for Claude.')).toBeTruthy();
   });
 
   it('edits limits: empty is unset, No cap is null', async () => {
     const bridge = mockBridge([]);
     mountWith(<AgentBuilder {...props()} />, hostWith());
+    go('limits');
     const tool = screen.getByLabelText('Tool calls per minute') as HTMLInputElement;
     expect(tool.placeholder).toBe('120');
     type(tool, '7');
@@ -258,6 +276,7 @@ describe('AgentBuilder', () => {
   it('rejects a limit below 1', () => {
     const bridge = mockBridge([]);
     mountWith(<AgentBuilder {...props()} />, hostWith());
+    go('limits');
     type(screen.getByLabelText('Tool calls per minute'), '0');
     fireEvent.click(saveButton());
     expect(bridge.save).not.toHaveBeenCalled();
@@ -336,60 +355,114 @@ describe('AgentBuilder', () => {
   it('gives every field an info popover', () => {
     mockBridge([]);
     mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', mcpTools: [] }) })} />, hostWith());
-    const labels = Array.from(document.querySelectorAll('label[for]')).filter((l) => l.parentElement?.className.includes('items-center gap-1'));
-    expect(labels.length).toBeGreaterThanOrEqual(15);
-    for (const label of labels) {
-      const text = label.textContent!;
-      expect(within(label.parentElement as HTMLElement).getByRole('button', { name: `About ${text}` }), text).toBeTruthy();
-    }
-  });
-
-  it('puts the section index in tab order before the form, with counts', () => {
-    mockBridge([]);
-    mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', skills: ['a', 'b'] }) })} />, hostWith());
-    const nav = screen.getByRole('navigation', { name: 'Builder sections' });
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Identity', 'Base', 'Prompt', 'Tools', 'Skills2', 'Limits', 'Blueprint']);
-    expect(screen.getByTestId('builder-index-identity').getAttribute('aria-current')).toBe('true');
-  });
-
-  describe('section index', () => {
-    beforeEach(() => {
-      Element.prototype.scrollIntoView = vi.fn();
-    });
-
-    it('clicking an entry scrolls to the section and focuses its heading', () => {
-      mockBridge([]);
-      mountWith(<AgentBuilder {...props()} />, hostWith());
-      fireEvent.click(screen.getByTestId('builder-index-limits'));
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
-      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Limits' }));
-      expect(screen.getByTestId('builder-index-limits').getAttribute('aria-current')).toBe('true');
-    });
-
-    it('uses instant scrolling under prefers-reduced-motion', () => {
-      mockBridge([]);
-      window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
-      mountWith(<AgentBuilder {...props()} />, hostWith());
-      fireEvent.click(screen.getByTestId('builder-index-base'));
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' });
-    });
-
-    it('marks the section an IntersectionObserver reports as current', () => {
-      mockBridge([]);
-      let callback!: IntersectionObserverCallback;
-      class FakeObserver {
-        constructor(cb: IntersectionObserverCallback) {
-          callback = cb;
-        }
-        observe = vi.fn();
-        disconnect = vi.fn();
+    let total = 0;
+    for (const step of ['identity', 'base', 'prompt', 'tools', 'skills', 'limits', 'blueprint']) {
+      go(step);
+      const labels = Array.from(document.querySelectorAll('label[for]')).filter((l) => l.parentElement?.className.includes('items-center gap-1'));
+      total += labels.length;
+      for (const label of labels) {
+        const text = label.textContent!;
+        expect(within(label.parentElement as HTMLElement).getByRole('button', { name: `About ${text}` }), text).toBeTruthy();
       }
-      vi.stubGlobal('IntersectionObserver', FakeObserver);
+    }
+    expect(total).toBeGreaterThanOrEqual(15);
+  });
+
+  describe('wizard', () => {
+    const page = (id: string): HTMLElement | null => screen.queryByTestId(`builder-page-${id}`);
+    const button = (name: string): HTMLButtonElement => screen.getByRole('button', { name }) as HTMLButtonElement;
+    const dot = (id: string): HTMLElement => screen.getByTestId(`builder-dot-${id}`);
+
+    it('shows one page at a time, with named steps and a dot per page', () => {
+      mockBridge([]);
+      mountWith(<AgentBuilder {...props({ profile: profileFixture({ id: 'profile-a', skills: ['a', 'b'] }) })} />, hostWith());
+      const nav = screen.getByRole('navigation', { name: 'Builder steps' });
+      expect(within(nav).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Identity, complete',
+        'Base, complete',
+        'Prompt, complete',
+        'Tools, complete',
+        'Skills, complete, 2 chosen',
+        'Limits, complete',
+        'Blueprint, complete',
+      ]);
+      expect(within(screen.getByRole('group', { name: 'Builder pages' })).getAllByRole('button')).toHaveLength(7);
+      expect(page('identity')).toBeTruthy();
+      expect(document.querySelectorAll('[data-testid^="builder-page-"]')).toHaveLength(1);
+      expect(button('Back').disabled).toBe(true);
+    });
+
+    it('pages with Next, Back, steps and dots, and focuses the new page', () => {
+      mockBridge([]);
       mountWith(<AgentBuilder {...props()} />, hostWith());
-      act(() => callback([{ target: screen.getByRole('heading', { name: 'Skills' }), isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
-      expect(screen.getByTestId('builder-index-skills').getAttribute('aria-current')).toBe('true');
-      expect(screen.getByTestId('builder-index-identity').getAttribute('aria-current')).toBeNull();
-      vi.unstubAllGlobals();
+      fireEvent.click(button('Next'));
+      expect(page('base')).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Base' }));
+      expect(dot('base').getAttribute('aria-current')).toBe('step');
+      fireEvent.click(button('Back'));
+      expect(page('identity')).toBeTruthy();
+      fireEvent.click(dot('blueprint'));
+      expect(page('blueprint')).toBeTruthy();
+      expect(button('Next').disabled).toBe(true);
+      go('limits');
+      expect(page('limits')).toBeTruthy();
+    });
+
+    it('keeps the draft across pages and saves from any of them', async () => {
+      const bridge = mockBridge([]);
+      mountWith(<AgentBuilder {...props()} />, hostWith());
+      type(name(), 'Beta');
+      go('prompt');
+      type(screen.getByTestId('builder-prompt'), 'hello');
+      go('identity');
+      expect(name().value).toBe('Beta');
+      go('limits');
+      fireEvent.click(saveButton());
+      await waitFor(() => expect(bridge.save).toHaveBeenCalled());
+      expect(bridge.save.mock.calls[0]![0].profile).toMatchObject({ name: 'Beta', systemPrompt: 'hello' });
+    });
+
+    it('takes a refused Save to the first step with an error and marks every bad step', () => {
+      const bridge = mockBridge([]);
+      mountWith(<AgentBuilder {...props()} />, hostWith());
+      type(name(), ' ');
+      go('limits');
+      type(screen.getByLabelText('Tool calls per minute'), '0');
+      go('blueprint');
+      fireEvent.click(saveButton());
+      expect(bridge.save).not.toHaveBeenCalled();
+      expect(page('identity')).toBeTruthy();
+      expect(document.activeElement).toBe(name());
+      expect(screen.getByTestId('builder-step-identity').getAttribute('data-state')).toBe('error');
+      expect(screen.getByTestId('builder-step-limits').getAttribute('data-state')).toBe('error');
+      expect(screen.getByTestId('builder-step-base').getAttribute('data-state')).toBe('complete');
+    });
+
+    it('does not mark steps of a new agent complete or wrong before they are visited', () => {
+      mockBridge([]);
+      mountWith(<AgentBuilder {...props({ isNew: true, profile: { ...profileFixture({ id: 'profile-a' }), name: '' } })} />, hostWith());
+      expect(screen.getByTestId('builder-step-base').getAttribute('data-state')).toBe('todo');
+      expect(screen.getByTestId('builder-step-identity').getAttribute('data-state')).toBe('todo');
+      go('base');
+      expect(screen.getByTestId('builder-step-identity').getAttribute('data-state')).toBe('error');
+    });
+
+    it('slides the new page in by direction, and not at all under reduced motion', () => {
+      mockBridge([]);
+      const animate = vi.fn();
+      Element.prototype.animate = animate as unknown as Element['animate'];
+      mountWith(<AgentBuilder {...props()} />, hostWith());
+      expect(animate).not.toHaveBeenCalled();
+      go('prompt');
+      expect(animate.mock.calls[0]![0][0].transform).toBe('translateX(24px)');
+      animate.mockClear();
+      go('base');
+      expect(animate.mock.calls[0]![0][0].transform).toBe('translateX(-24px)');
+      animate.mockClear();
+      window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+      go('tools');
+      expect(animate).not.toHaveBeenCalled();
+      delete (Element.prototype as { animate?: unknown }).animate;
     });
   });
 

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { LuCheck, LuMinus } from 'react-icons/lu';
 
 import type { IconComponent } from '@midnite/studio-frame';
@@ -6,7 +7,10 @@ import { AGENT_BLUEPRINT_STAGES, enforcementFor, promptDeliveryFor, type PromptD
 import { optionIcon, STAGE_ICONS } from './blueprint-icons';
 import { useAgentProfilesHost } from './host';
 import { GLOSSARY } from './info-copy';
-import { FOCUS_RING, SECONDARY_BUTTON } from './ui';
+import { SectionNav } from './section-nav';
+import { FOCUS_RING } from './ui';
+import { usePanelWidth } from './use-panel-width';
+import { useSectionSpy } from './use-section-spy';
 
 const SECTIONS = [
   { id: 'info-stages', label: 'The five stages' },
@@ -14,6 +18,10 @@ const SECTIONS = [
   { id: 'info-glossary', label: 'Glossary' },
   { id: 'info-links', label: 'Links' },
 ] as const;
+const SECTION_IDS = SECTIONS.map((section) => section.id);
+/** Below this the section sidebar becomes a chip row. */
+const NARROW_WIDTH = 720;
+const HEADING = 'text-sm font-semibold focus:outline-none';
 
 const DELIVERY_COPY: Record<PromptDelivery, string> = {
   flag: 'Passed with a command-line flag, read from a file.',
@@ -62,23 +70,17 @@ export function AgentsInfo() {
   const { agents } = host.useAgentRoster();
   const glossary = [...GLOSSARY].sort((a, b) => a.term.localeCompare(b.term));
 
-  return (
-    <div className="mx-auto max-w-3xl space-y-8 text-xs leading-relaxed" data-testid="agents-info">
-      <nav aria-label="On this page" className="flex flex-wrap gap-2">
-        {SECTIONS.map((section) => (
-          <button
-            key={section.id}
-            type="button"
-            className={SECONDARY_BUTTON}
-            onClick={() => document.getElementById(section.id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
-          >
-            {section.label}
-          </button>
-        ))}
-      </nav>
+  const root = useRef<HTMLDivElement>(null);
+  const narrow = usePanelWidth(root) < NARROW_WIDTH;
+  // The chip row covers the panel's top, so a heading has to land below it.
+  const spy = useSectionSpy(SECTION_IDS, narrow ? 40 : 8);
 
+  return (
+    <div ref={root} className={`mx-auto max-w-5xl pt-2 text-xs leading-relaxed ${narrow ? 'flex flex-col gap-3' : 'grid grid-cols-[160px_1fr] gap-4'}`} data-testid="agents-info">
+      <SectionNav label="On this page" sections={SECTIONS} current={spy.current} onSelect={spy.select} narrow={narrow} />
+      <div className="min-w-0 max-w-3xl space-y-8 pb-4">
       <section aria-labelledby="info-stages-h" className="space-y-3">
-        <h2 id="info-stages" className="scroll-mt-4 text-sm font-semibold">
+        <h2 id="info-stages" tabIndex={-1} className={HEADING}>
           <span id="info-stages-h">The five stages</span>
         </h2>
         <p className="text-muted-foreground">
@@ -117,7 +119,7 @@ export function AgentsInfo() {
       </section>
 
       <section aria-labelledby="info-how-h" className="space-y-3">
-        <h2 id="info-how" className="scroll-mt-4 text-sm font-semibold">
+        <h2 id="info-how" tabIndex={-1} className={HEADING}>
           <span id="info-how-h">How a custom agent runs</span>
         </h2>
         <p>
@@ -184,7 +186,7 @@ export function AgentsInfo() {
       </section>
 
       <section aria-labelledby="info-glossary-h" className="space-y-3">
-        <h2 id="info-glossary" className="scroll-mt-4 text-sm font-semibold">
+        <h2 id="info-glossary" tabIndex={-1} className={HEADING}>
           <span id="info-glossary-h">Glossary</span>
         </h2>
         <dl className="grid gap-x-6 gap-y-3 min-[720px]:grid-cols-2" data-testid="info-glossary-list">
@@ -198,7 +200,7 @@ export function AgentsInfo() {
       </section>
 
       <section aria-labelledby="info-links-h" className="space-y-3">
-        <h2 id="info-links" className="scroll-mt-4 text-sm font-semibold">
+        <h2 id="info-links" tabIndex={-1} className={HEADING}>
           <span id="info-links-h">Links</span>
         </h2>
         <ul className="space-y-1">
@@ -218,6 +220,7 @@ export function AgentsInfo() {
             ))}
         </ul>
       </section>
+      </div>
     </div>
   );
 }

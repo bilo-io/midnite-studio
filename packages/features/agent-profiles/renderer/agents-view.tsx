@@ -153,7 +153,11 @@ export function AgentsView() {
         ) : null}
       </header>
 
-      <div id={`agents-panel-${tab}`} role="tabpanel" aria-labelledby={`agents-tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto">
+      {/*
+        Keyed so each tab starts at the top. `relative` keeps absolutely positioned descendants (`sr-only`
+        text) inside this scroller: without it they stretch the document and the whole shell can scroll.
+      */}
+      <div key={tab} id={`agents-panel-${tab}`} role="tabpanel" aria-labelledby={`agents-tab-${tab}`} className="relative min-h-0 flex-1 overflow-y-auto">
         {tab === 'list' ? <AgentsList profiles={profiles} loading={loading} error={error} onRetry={refetch} onOpen={open} /> : null}
         {tab === 'builder' ? (
           <AgentsBuilder
