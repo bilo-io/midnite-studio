@@ -72,7 +72,6 @@ export function AutomataView() {
 
   useEffect(() => {
     if (grid.current !== null) draw(grid.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colorMode]);
 
   const onFrame = (frame: SimFrame) => {

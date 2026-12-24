@@ -37,13 +37,17 @@ export function AutomataCanvas(p: AutomataCanvasProps) {
   const [spaceDown, setSpaceDown] = useState(false);
   const [hoverCell, setHoverCell] = useState<[number, number] | null>(null);
 
+  const hasPreview = Boolean(p.previewPattern);
+  const onCancelPreview = useRef(p.onCancelPreview);
+  onCancelPreview.current = p.onCancelPreview;
+
   // Track Space for space-drag panning and Escape to cancel pattern placement.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && e.target === document.body) {
         setSpaceDown(true);
-      } else if (e.key === 'Escape' && p.previewPattern) {
-        p.onCancelPreview?.();
+      } else if (e.key === 'Escape' && hasPreview) {
+        onCancelPreview.current?.();
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -55,7 +59,7 @@ export function AutomataCanvas(p: AutomataCanvasProps) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [p.previewPattern, p.onCancelPreview]);
+  }, [hasPreview]);
 
   // A native, non-passive wheel listener: React's `onWheel` cannot preventDefault, and the page must not scroll.
   useEffect(() => {

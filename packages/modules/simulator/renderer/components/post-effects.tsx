@@ -5,11 +5,11 @@ import { Component, type ReactNode, useEffect, useState } from 'react';
 import type { RenderQuality } from '../sims/visual-helpers';
 
 class EffectsErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  render() {
+  override render() {
     return this.state.failed ? null : this.props.children;
   }
 }
