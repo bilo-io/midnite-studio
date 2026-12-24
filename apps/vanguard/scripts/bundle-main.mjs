@@ -35,6 +35,7 @@ const common = {
     '@midnite/studio-git-engine': at('../../../packages/git-engine/src/index.ts'),
     '@midnite/studio-feature-report/main': at('../../../packages/features/report/main/index.ts'),
     '@midnite/studio-feature-vanguard/main': at('../../../packages/features/vanguard/main/index.ts'),
+    '@midnite/studio-feature-terminal/main': at('../../../packages/features/terminal/main/index.ts'),
     '@midnite/studio-feature-sessions/main': at('../../../packages/features/sessions/main/index.ts'),
     // The channel names alone, by source path: the shared barrel drags every zod schema (~400 KB) into the preload.
     '@midnite/studio-shared/ipc/channels': at('../../../packages/shared/src/ipc/channels.ts'),

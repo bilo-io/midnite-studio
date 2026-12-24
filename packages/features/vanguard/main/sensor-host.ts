@@ -32,7 +32,14 @@ export type SensorRunProcessResult =
 export type SensorRunProcess = (
   command: string,
   args: readonly string[],
-  options?: { cwd?: string; timeoutMs?: number; signal?: AbortSignal },
+  options?: {
+    cwd?: string;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    /** Each stream as it arrives, for a run someone is watching. The result still carries all of it. */
+    onStdout?: (chunk: string) => void;
+    onStderr?: (chunk: string) => void;
+  },
 ) => Promise<SensorRunProcessResult>;
 
 export type SensorLogLevel = 'info' | 'warn' | 'error';

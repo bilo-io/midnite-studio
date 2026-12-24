@@ -449,7 +449,7 @@ describe('the kanban surface and taskRef', () => {
   };
 
   it('accepts kanban alongside main and fab', () => {
-    expect(TerminalSurfaceSchema.options).toEqual(['main', 'fab', 'kanban']);
+    expect(TerminalSurfaceSchema.options).toEqual(['main', 'fab', 'kanban', 'output']);
   });
 
   it('parses a kanban session carrying a taskRef', () => {

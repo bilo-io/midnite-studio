@@ -18,6 +18,7 @@ dependsOn:
   - 'runtime'
   - 'feature-report'
   - 'feature-sessions'
+  - 'feature-terminal'
   - 'feature-vanguard'
 
 tasks:
@@ -32,6 +33,7 @@ tasks:
       - 'runtime:build'
       - 'feature-report:build'
       - 'feature-sessions:build'
+      - 'feature-terminal:build'
       - 'feature-vanguard:build'
     inputs:
       - 'main/**/*'
@@ -44,6 +46,8 @@ tasks:
       - '/packages/features/report/main/**/*'
       - '/packages/features/sessions/manifest.ts'
       - '/packages/features/sessions/main/**/*'
+      - '/packages/features/terminal/manifest.ts'
+      - '/packages/features/terminal/main/**/*'
       - '/packages/features/vanguard/manifest.ts'
       - '/packages/features/vanguard/main/**/*'
     outputs:
@@ -58,6 +62,7 @@ tasks:
       - 'runtime:build'
       - 'feature-report:build'
       - 'feature-sessions:build'
+      - 'feature-terminal:build'
       - 'feature-vanguard:build'
     inputs:
       - 'renderer/**/*'
@@ -76,7 +81,10 @@ tasks:
       - '/packages/features/sessions/renderer/**/*'
       - '/packages/features/sessions/manifest.ts'
       - '/packages/features/sessions/main/**/*'
+      - '/packages/features/terminal/renderer/**/*'
       - '/packages/features/vanguard/renderer/**/*'
+      - '/packages/features/terminal/manifest.ts'
+      - '/packages/features/terminal/main/**/*'
       - '/packages/features/vanguard/manifest.ts'
       - '/packages/features/vanguard/main/**/*'
 
@@ -97,7 +105,10 @@ tasks:
       - '/packages/features/sessions/renderer/**/*'
       - '/packages/features/sessions/manifest.ts'
       - '/packages/features/sessions/main/**/*'
+      - '/packages/features/terminal/renderer/**/*'
       - '/packages/features/vanguard/renderer/**/*'
+      - '/packages/features/terminal/manifest.ts'
+      - '/packages/features/terminal/main/**/*'
       - '/packages/features/vanguard/manifest.ts'
       - '/packages/features/vanguard/main/**/*'
 

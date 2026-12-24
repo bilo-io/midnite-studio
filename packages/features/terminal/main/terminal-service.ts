@@ -488,6 +488,8 @@ export async function getTerminal(sessionId: string): Promise<TerminalSession | 
 
 /** Insert or update one row, keeping its position if it already exists. */
 export function saveTerminal(session: TerminalSession): void {
+  // A read-only output tab lives in memory only (`output-sessions.ts`); a row for it would come back dead.
+  if (session.surface === 'output') return;
   forgottenBeforeLoad.delete(session.id);
   const index = sessions.findIndex((s) => s.id === session.id);
   if (index === -1) sessions.push(session);

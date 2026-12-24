@@ -534,6 +534,14 @@ const bridge: Pick<
     recoverDetached: () => call(CHANNELS.terminalRecoverDetached),
     endSessions: (req) => call(CHANNELS.terminalEndSessions, req),
     endPreviousBuild: () => call(CHANNELS.terminalEndPreviousBuild),
+    output: {
+      list: () => call(CHANNELS.terminalOutputList),
+      snapshot: (req) => call(CHANNELS.terminalOutputSnapshot, req),
+      close: (req) => ipcRenderer.send(CHANNELS.terminalOutputClose, req),
+      onOpened: (handler) => subscribe(EVENT_CHANNELS.terminalOutputOpened, handler),
+      onData: (handler) => subscribe(EVENT_CHANNELS.terminalOutputData, handler),
+      onEnded: (handler) => subscribe(EVENT_CHANNELS.terminalOutputEnded, handler),
+    },
   },
   sessions: {
     // All `invoke`, including purge: unlike `terminal.forget`, a dropped purge

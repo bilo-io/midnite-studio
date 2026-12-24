@@ -13,7 +13,8 @@ import { CHANNELS, EVENT_CHANNELS } from '@midnite/studio-shared/ipc/channels';
  */
 export type VanguardBridge = {
   vanguard: MidniteStudioBridge['vanguard'];
-  terminal: Pick<MidniteStudioBridge['terminal'], 'list'>;
+  /** `output` is the read-only tabs a confirmed action streams into; it has no input call either. */
+  terminal: Pick<MidniteStudioBridge['terminal'], 'list' | 'output'>;
   pty: Pick<
     MidniteStudioBridge['pty'],
     'snapshot' | 'subscribe' | 'unsubscribe' | 'onData' | 'onExit'
@@ -26,7 +27,7 @@ export type { RendererIpc };
 
 export function createVanguardBridge(ipc: RendererIpc): VanguardBridge {
   const slice = createBridgeSlice(ipc);
-  const { call, subscribe } = slice;
+  const { call, send, subscribe } = slice;
   return {
     vanguard: {
       findings: {
@@ -53,7 +54,17 @@ export function createVanguardBridge(ipc: RendererIpc): VanguardBridge {
       },
       onChanged: (handler) => subscribe(EVENT_CHANNELS.vanguardChanged, handler),
     },
-    terminal: { list: () => call(CHANNELS.terminalList) },
+    terminal: {
+      list: () => call(CHANNELS.terminalList),
+      output: {
+        list: () => call(CHANNELS.terminalOutputList),
+        snapshot: (req) => call(CHANNELS.terminalOutputSnapshot, req),
+        close: (req) => send(CHANNELS.terminalOutputClose, req),
+        onOpened: (handler) => subscribe(EVENT_CHANNELS.terminalOutputOpened, handler),
+        onData: (handler) => subscribe(EVENT_CHANNELS.terminalOutputData, handler),
+        onEnded: (handler) => subscribe(EVENT_CHANNELS.terminalOutputEnded, handler),
+      },
+    },
     pty: ptySlice(slice),
     report: createReportBridge(slice),
   };

@@ -20,7 +20,9 @@ describe('createVanguardBridge', () => {
   it('exposes exactly vanguard, the report feature, the session list and a read-only pty', () => {
     const bridge = createVanguardBridge(fakeIpc().ipc);
     expect(Object.keys(bridge).sort()).toEqual(['pty', 'report', 'terminal', 'vanguard']);
-    expect(Object.keys(bridge.terminal)).toEqual(['list']);
+    expect(Object.keys(bridge.terminal)).toEqual(['list', 'output']);
+    // An action's live run can be read and closed, never written to.
+    expect(Object.keys(bridge.terminal.output).sort()).toEqual(['close', 'list', 'onData', 'onEnded', 'onOpened', 'snapshot']);
     // No create and no kill: Vanguard starts nothing, so it kills nothing.
     // The security app renders untrusted evidence: no keystrokes into a terminal. (Pausing a session is main's
     // own fixed Ctrl+C, reached through `findings.act`, never a renderer-supplied byte.)

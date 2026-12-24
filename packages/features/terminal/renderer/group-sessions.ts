@@ -27,6 +27,9 @@ const OTHER_GROUP = '__other__';
 /** The collapse key of the "Loops" group — not a path, so it can never collide with a folder's. */
 export const LOOPS_GROUP = '__loops__';
 
+/** The collapse key of the read-only output tabs' group (Guardian action runs). */
+export const OUTPUT_GROUP = '__output__';
+
 /** Collapse key prefix for workspace accordions (`ws:<id>`), which can never collide with a folder path. */
 export const WORKSPACE_GROUP_PREFIX = 'ws:';
 

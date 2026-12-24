@@ -19,7 +19,7 @@ import { runCleanSystemWith } from '../../features/monitor/clean-system';
 import { runFreeRamWith } from '../../features/monitor/free-ram';
 import { runFullRecovery } from '../../features/monitor/full-recovery';
 import { closeSessionWithConfirm } from '../../features/terminal/close-session';
-import { onMainSurface, useTerminalStore } from '../../features/terminal/terminal-store';
+import { isOutputSession, onMainSurface, useTerminalStore } from '../../features/terminal/terminal-store';
 import { useAgents } from '../../features/terminal/use-agents';
 import {
   clampZoomFactor,
@@ -160,7 +160,7 @@ export function useCommandHandlers(): CommandRuntime {
   const terminalSessions = useTerminalStore((s) => s.sessions);
   const terminalActiveId = useTerminalStore((s) => s.activeId);
   const activeTerminalSession =
-    terminalSessions.find((s) => s.id === terminalActiveId && onMainSurface(s)) ?? null;
+    terminalSessions.find((s) => s.id === terminalActiveId && (onMainSurface(s) || isOutputSession(s))) ?? null;
 
   const { pickAndOpen } = usePickAndOpenRepo();
   const closeRepo = useCloseRepo();

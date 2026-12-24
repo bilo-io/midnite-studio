@@ -2,6 +2,7 @@ import { createRecordingContext, type FindingsLedger } from '@midnite/studio-run
 import { CHANNELS, type SecurityFinding, type SecurityFindingStatus } from '@midnite/studio-shared';
 import { describe, expect, it, vi } from 'vitest';
 import { registerFindingsHandlers } from './findings-handlers';
+import { SILENT_LOG } from './response/run-log';
 
 describe('findings-handlers (Phase 120 Theme A)', () => {
   it('registers securityFindingsList, setStatus, and act channels', async () => {
@@ -100,7 +101,7 @@ describe('findings-handlers (Phase 120 Theme A)', () => {
     }));
     registerFindingsHandlers(ctx, {
       ledger: () => ({ get: vi.fn(async () => finding), recordAction }) as unknown as FindingsLedger,
-      response: () => ({ now: () => 7, unavailable: () => ({}), plan }),
+      response: () => ({ now: () => 7, unavailable: () => ({}), plan, watch: () => ({ log: SILENT_LOG, shown: true }) }),
     });
     expect(await ctx.invoke(CHANNELS.securityFindingsActPreview, { findingId: 'f-1', action: { id: 'mute' } })).toMatchObject({
       ok: true,
