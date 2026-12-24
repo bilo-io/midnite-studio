@@ -35,6 +35,7 @@ an argument, print only that family's branch, in more detail.
 │  ├─ /midnite-test               run and diagnose local test suites
 │  ├─ /midnite-verify             verify a phase's checklist, then mark it done
 │  ├─ /midnite-maintain           issue triage and repo upkeep loop
+│  ├─ /midnite-security-watch     scan for new CVEs, update the security issue, offer the fix
 │  └─ /midnite-address-issue      pick the best open issue, fix it → PR
 │
 ├─ Pull requests
