@@ -35,6 +35,7 @@ const MODELS_KEYS = {
   detail: (model: string) => ['ollama-model-detail', model] as const,
   settings: ['ollama-settings'] as const,
   app: ['ollama-app'] as const,
+  launchClis: ['ollama-launch-clis'] as const,
   search: (scope: string, query: string) => ['ollama-search', scope, query] as const,
   cloudList: ['ollama-cloud-list'] as const,
   signInStatus: ['ollama-sign-in-status'] as const,
@@ -190,6 +191,21 @@ export function useOllamaApp() {
     // An install or first launch started from this window's own terminal never fires a focus event.
     refetchInterval: ({ state: { data } }) =>
       data?.reason === 'not-installed' || data?.reason === 'not-started' ? 3000 : false,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * Which featured CLIs are installed. An absent id is unknown, never "missing".
+ * `installing` polls, since an install run in this window's own terminal fires
+ * no focus event; otherwise each check costs a login shell, so it waits for one.
+ */
+export function useOllamaLaunchClis(installing: boolean) {
+  return useQuery({
+    queryKey: MODELS_KEYS.launchClis,
+    queryFn: async () => (await bridge()?.ollama.launchClis?.())?.clis ?? [],
+    staleTime: 0,
+    refetchInterval: installing ? 5000 : false,
     refetchOnWindowFocus: true,
   });
 }

@@ -1,4 +1,5 @@
 import type { WebAppId } from '@midnite/studio-shared';
+import { GiCaduceus } from 'react-icons/gi';
 import { LuTerminal } from 'react-icons/lu';
 import {
   SiAnthropic,
@@ -24,6 +25,7 @@ import { GoogleCalendarIcon } from './google-calendar-icon';
 import { GrokIcon } from './grok-icon';
 import { KiloIcon } from './kilo-icon';
 import { OpenClaudeIcon } from './openclaude-icon';
+import { OpenClawIcon } from './openclaw-icon';
 import { SpotifyIcon } from './spotify-icon';
 import { YoutubeIcon } from './youtube-icon';
 
@@ -54,6 +56,9 @@ const LOCAL_ICONS: Record<string, IconComponent> = {
   copilot: SiGithubcopilot,
   cline: SiCline,
   grok: GrokIcon,
+  // Hermes Agent's own mark is a bitmap portrait; the caduceus is the emblem its terminal UI uses.
+  hermes: GiCaduceus,
+  openclaw: OpenClawIcon,
 };
 
 /**

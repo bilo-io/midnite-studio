@@ -496,6 +496,8 @@ export const CHANNELS = {
   ollamaAppGet: 'mstudio:ollama:app-get',
   /** Writes them, quitting and reopening the app around the write when it is running. */
   ollamaAppSet: 'mstudio:ollama:app-set',
+  /** Which of the featured `ollama launch` CLIs are installed on this Mac. */
+  ollamaLaunchClis: 'mstudio:ollama:launch-clis',
   /**
    * Ollama library search (Phase 96 Theme D) — scrapes `ollama.com/search`
    * (no official search API exists); see `ollama/library-search.ts`. Cached

@@ -13,6 +13,7 @@ import { openExternal } from '../../../services/queries';
 import { DefaultModelRow } from './default-model-row';
 import { submitCommand } from '../../terminal/submit-command';
 import { InstallModelRow } from './install-model-row';
+import { OllamaApplications } from './ollama-applications';
 import { OllamaAppSection } from './ollama-app-section';
 import { OllamaLaunchCliRow } from './ollama-launch-cli-row';
 
@@ -25,7 +26,8 @@ import { OllamaLaunchCliRow } from './ollama-launch-cli-row';
  * `useOllamaApiKeyHasKey` only ever answers `hasKey: boolean`. `InstallModelRow`
  * pulls a model by search or exact name through the Models view's own queue.
  * `OllamaAppSection` installs the Ollama app and edits its own settings;
- * `OllamaLaunchCliRow` picks the coding CLI a local model opens in.
+ * `OllamaLaunchCliRow` picks the coding CLI a local model opens in, and
+ * `OllamaApplications` lists the featured ones with their command and installer.
  */
 export function OllamaSettingsPage() {
   const settings = useOllamaSettings();
@@ -71,6 +73,7 @@ export function OllamaSettingsPage() {
 
       <DefaultModelRow />
       <OllamaLaunchCliRow />
+      <OllamaApplications />
 
       <InstallModelRow />
       <SignInRow />
