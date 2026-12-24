@@ -41,7 +41,7 @@ export function PairingSection() {
     });
 
   return (
-    <section aria-labelledby="vault-pairing" className="rounded-lg border border-border p-4">
+    <section aria-labelledby="vault-pairing">
       <h2 id="vault-pairing" className="mb-1 text-sm font-medium">
         Paired apps
       </h2>

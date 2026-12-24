@@ -10,6 +10,8 @@ import {
   LuShieldCheck,
 } from 'react-icons/lu';
 
+import { BUTTON, INPUT, STICKY_BAR } from './ui';
+
 export function SecretScanSection() {
   const [repoPath, setRepoPath] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -93,42 +95,43 @@ export function SecretScanSection() {
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section aria-labelledby="vault-scan" className="flex flex-col gap-3">
+      <div className={`${STICKY_BAR} flex flex-col gap-2`}>
         <div>
-          <h2 className="text-sm font-semibold">Secret Scanning</h2>
+          <h2 id="vault-scan" className="text-sm font-medium">Secret Scanning</h2>
           <p className="text-xs text-muted-foreground">
             Scans commits and clipboard to prevent accidental secret leaks.
           </p>
         </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            aria-label="Repository path"
+            placeholder="/path/to/repository"
+            value={repoPath}
+            onChange={(e) => setRepoPath(e.target.value)}
+            className={`${INPUT} min-w-0 flex-1`}
+          />
+          <button
+            type="button"
+            onClick={() => void handleScanHistory()}
+            disabled={scanning || !repoPath.trim()}
+            data-testid="scan-history-button"
+            className={BUTTON}
+          >
+            {scanning ? <LuRefreshCw aria-hidden className="size-3 animate-spin" /> : <LuSearch aria-hidden className="size-3" />}
+            {scanning ? 'Scanning...' : 'Scan history'}
+          </button>
+        </div>
       </div>
 
-      <div className="flex flex-col gap-3 pt-2">
+      <div className="flex flex-col gap-3">
         {/* Repo History Scan */}
         <div className="flex flex-col gap-2 rounded-md border border-border/60 bg-background/50 p-3">
           <span className="text-xs font-medium text-foreground">Repository History Scan</span>
           <p className="text-[11px] text-muted-foreground">
             Walks commit history through the high-entropy and credential pattern scanner. Never rewrites history.
           </p>
-          <div className="flex items-center gap-2 pt-1">
-            <input
-              type="text"
-              placeholder="/path/to/repository"
-              value={repoPath}
-              onChange={(e) => setRepoPath(e.target.value)}
-              className="flex-1 rounded border border-border bg-background px-2.5 py-1 text-xs"
-            />
-            <button
-              type="button"
-              onClick={() => void handleScanHistory()}
-              disabled={scanning || !repoPath.trim()}
-              data-testid="scan-history-button"
-              className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1 text-xs font-medium hover:bg-muted disabled:opacity-50"
-            >
-              {scanning ? <LuRefreshCw className="size-3 animate-spin" /> : <LuSearch className="size-3" />}
-              {scanning ? 'Scanning...' : 'Scan history'}
-            </button>
-          </div>
 
           {scanError ? (
             <div className="rounded bg-rose-500/10 p-2 text-xs text-rose-400">
@@ -155,7 +158,7 @@ export function SecretScanSection() {
                     </div>
                   </div>
 
-                  <div className="mt-2 max-h-48 overflow-y-auto rounded border border-amber-500/20 bg-background/80 p-2">
+                  <div className="mt-2 rounded border border-amber-500/20 bg-background/80 p-2">
                     <ul className="space-y-1 font-mono text-[11px]">
                       {scanReport.findings.map((f, i) => (
                         <li key={i} className="flex items-center justify-between gap-2 border-b border-border/40 pb-1 last:border-none">

@@ -2,6 +2,8 @@ import { bridge, useFrameChrome } from '@midnite/studio-frame';
 import type { ConnectionConfig } from '@midnite/studio-shared';
 import { useCallback, useEffect, useState } from 'react';
 
+import { DANGER_BUTTON } from './ui';
+
 /**
  * Database logins: the connection's name, provider, host and user — the saved
  * password is never listed. Removing one (and its stored password) is
@@ -35,7 +37,7 @@ export function DbLoginsSection() {
     });
 
   return (
-    <section aria-labelledby="vault-db" className="rounded-lg border border-border p-4">
+    <section aria-labelledby="vault-db">
       <h2 id="vault-db" className="mb-3 text-sm font-medium">Database logins</h2>
       {connections?.length === 0 ? (
         <p className="text-xs text-muted-foreground">
@@ -52,7 +54,7 @@ export function DbLoginsSection() {
                 {connection.username ? ` · ${connection.username}` : ''}
               </span>
             </span>
-            <button type="button" onClick={() => remove(connection)}>Remove</button>
+            <button type="button" onClick={() => remove(connection)} className={DANGER_BUTTON}>Remove</button>
           </li>
         ))}
       </ul>

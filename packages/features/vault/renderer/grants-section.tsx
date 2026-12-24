@@ -60,7 +60,7 @@ export function GrantsSection() {
     });
 
   return (
-    <section aria-labelledby="vault-grants" className="rounded-lg border border-border p-4">
+    <section aria-labelledby="vault-grants">
       <h2 id="vault-grants" className="mb-1 text-sm font-medium">
         App access
       </h2>
@@ -75,7 +75,7 @@ export function GrantsSection() {
         </p>
       ) : null}
       <table className="w-full text-xs">
-        <thead>
+        <thead className="sticky top-0 z-10 bg-background shadow-[0_1px_0_hsl(var(--border))]">
           <tr className="text-left text-muted-foreground">
             <th className="py-1 font-normal">App</th>
             {NAMESPACES.map((ns) => (
