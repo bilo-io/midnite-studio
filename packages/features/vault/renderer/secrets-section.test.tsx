@@ -20,7 +20,7 @@ function everywhere(): string {
   return [document.body.textContent, ...attributes, ...inputs, ...stored].join('\n');
 }
 
-let logs: ReturnType<typeof vi.spyOn>[] = [];
+let logs: { mock: { calls: unknown[][] } }[] = [];
 beforeEach(() => {
   logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m));
 });
