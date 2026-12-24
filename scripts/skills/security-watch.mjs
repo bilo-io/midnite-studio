@@ -167,12 +167,13 @@ const attempt = async (label, fn, failures) => {
     return null;
   }
 };
-const readJson = async (file, url) => {
-  if (file) return JSON.parse(readFileSync(file, 'utf8'));
+const download = async (url) => {
   const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 };
+/** A saved copy when one is given, else the feed, tried twice: both are 1-2 MB and a slow line drops them. */
+const readJson = async (file, url) => (file ? JSON.parse(readFileSync(file, 'utf8')) : download(url).catch(() => download(url)));
 const pnpmAudit = () =>
   new Promise((resolve, reject) => {
     // It exits non-zero when it finds something; the JSON is on stdout either way.
