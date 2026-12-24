@@ -17,6 +17,7 @@
     "@midnite/studio-feature-optimizer": "workspace:*",
     "@midnite/studio-feature-report": "workspace:*",
     "@midnite/studio-feature-sessions": "workspace:*",
+    "@midnite/studio-feature-terminal": "workspace:*",
     "@midnite/studio-feature-vanguard": "workspace:*",
     "@midnite/studio-feature-vault": "workspace:*",
     "@midnite/studio-frame": "workspace:*",

@@ -1344,6 +1344,9 @@ importers:
       '@midnite/studio-feature-sessions':
         specifier: workspace:*
         version: link:../../packages/features/sessions
+      '@midnite/studio-feature-terminal':
+        specifier: workspace:*
+        version: link:../../packages/features/terminal
       '@midnite/studio-feature-vanguard':
         specifier: workspace:*
         version: link:../../packages/features/vanguard
@@ -5899,6 +5902,9 @@ importers:
       '@midnite/studio-feature-sessions':
         specifier: workspace:*
         version: link:../../features/sessions
+      '@midnite/studio-feature-terminal':
+        specifier: workspace:*
+        version: link:../../features/terminal
       '@midnite/studio-feature-vanguard':
         specifier: workspace:*
         version: link:../../features/vanguard

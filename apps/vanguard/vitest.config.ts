@@ -42,6 +42,8 @@ export default defineConfig({
       '@midnite/studio-runtime': at('../../packages/runtime/src/index.ts'),
       '@midnite/studio-feature-vanguard/main': at('../../packages/features/vanguard/main/index.ts'),
       '@midnite/studio-feature-sessions/main': at('../../packages/features/sessions/main/index.ts'),
+      '@midnite/studio-feature-terminal/main': at('../../packages/features/terminal/main/index.ts'),
+      '@midnite/studio-feature-terminal/renderer': at('../../packages/features/terminal/renderer/index.ts'),
       '@midnite/studio-feature-vanguard/renderer': at('../../packages/features/vanguard/renderer/index.ts'),
     },
   },
