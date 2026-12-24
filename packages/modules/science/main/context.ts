@@ -2,7 +2,14 @@ import { readFile, stat } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 
 import type { FeatureMainContext } from '@midnite/studio-runtime';
-import { CHANNELS, SCIENCE_MOLECULE_MAX_BYTES, ScienceRequestSchema, type GitOpResult, type ScienceRequest } from '@midnite/studio-shared';
+import {
+  CHANNELS,
+  SCIENCE_MOLECULE_MAX_BYTES,
+  SCIENCE_TABLE_MAX_BYTES,
+  ScienceRequestSchema,
+  type GitOpResult,
+  type ScienceRequest,
+} from '@midnite/studio-shared';
 
 import { createNotebookStore, type NotebookStore } from './notebook-store';
 import type { ScienceModuleServices } from './module';
@@ -20,6 +27,7 @@ export type ShowOpenDialog = (opts: {
 type ScienceResult = GitOpResult<unknown> | GitOpResult;
 
 const FORMATS: Record<string, 'xyz' | 'pdb' | 'mol'> = { '.xyz': 'xyz', '.pdb': 'pdb', '.mol': 'mol', '.sdf': 'mol' };
+const TABLE_FORMATS: Record<string, 'csv' | 'tsv' | 'json'> = { '.csv': 'csv', '.tsv': 'tsv', '.json': 'json' };
 
 /** The native picker for a structure file (Phase 126 Theme F.4): size-checked before reading; the renderer never sees the path. */
 export async function importStructure(showOpenDialog: ShowOpenDialog | undefined): Promise<ScienceResult> {
@@ -31,6 +39,22 @@ export async function importStructure(showOpenDialog: ShowOpenDialog | undefined
     const format = FORMATS[extname(path).toLowerCase()];
     if (format === undefined) return { ok: false, kind: 'error', message: 'Unsupported file type' };
     if ((await stat(path)).size > SCIENCE_MOLECULE_MAX_BYTES) return { ok: false, kind: 'error', message: 'Larger than 10 MB' };
+    return { ok: true, value: { name: basename(path), format, text: await readFile(path, 'utf8') } };
+  } catch (e) {
+    return { ok: false, kind: 'error', message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** The native picker for a tabular data file (Phase 158 Theme C): restricted to `.csv`, `.tsv`, `.json` and size-checked before reading. */
+export async function importTable(showOpenDialog: ShowOpenDialog | undefined): Promise<ScienceResult> {
+  if (showOpenDialog === undefined) return { ok: false, kind: 'error', message: 'No file picker available' };
+  try {
+    const picked = await showOpenDialog({ properties: ['openFile'], filters: [{ name: 'Tables', extensions: ['csv', 'tsv', 'json'] }] });
+    const path = picked.filePaths[0];
+    if (picked.canceled || path === undefined) return { ok: true, value: { cancelled: true } };
+    const format = TABLE_FORMATS[extname(path).toLowerCase()];
+    if (format === undefined) return { ok: false, kind: 'error', message: 'Unsupported file type' };
+    if ((await stat(path)).size > SCIENCE_TABLE_MAX_BYTES) return { ok: false, kind: 'error', message: 'Larger than 5 MB' };
     return { ok: true, value: { name: basename(path), format, text: await readFile(path, 'utf8') } };
   } catch (e) {
     return { ok: false, kind: 'error', message: e instanceof Error ? e.message : String(e) };
@@ -53,6 +77,8 @@ async function dispatch(store: NotebookStore, services: ScienceModuleServices, r
       return store.remove(req.id);
     case 'importStructure':
       return importStructure(services.showOpenDialog);
+    case 'importTable':
+      return importTable(services.showOpenDialog);
   }
 }
 

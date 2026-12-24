@@ -81,7 +81,7 @@ describe('notebook store', () => {
   it('refuses a write for an unknown id', async () => {
     const { store } = await setup();
     const res = await store.write({
-      version: 1,
+      version: 2,
       id: 'nb-aaaaaaaaaaaa',
       title: 'T',
       discipline: 'maths',
@@ -90,5 +90,24 @@ describe('notebook store', () => {
       cells: [],
     });
     expect(res.ok).toBe(false);
+  });
+
+  it('migrates a v1 notebook file to v2 on read', async () => {
+    const { dir, store } = await setup();
+    const made = await store.create({ title: 'Seed', discipline: 'maths', cells: [] });
+    if (!made.ok) throw new Error('create failed');
+    const v1 = {
+      version: 1,
+      id: 'nb-vvvvvvvvvvvv',
+      title: 'Legacy',
+      discipline: 'physics',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      cells: [md('old')],
+    };
+    writeFileSync(join(dir, 'nb-vvvvvvvvvvvv.json'), JSON.stringify(v1));
+    const read = await store.read('nb-vvvvvvvvvvvv');
+    expect(read.ok && read.value.notebook.version).toBe(2);
+    expect(read.ok && read.value.notebook.cells).toEqual([md('old')]);
   });
 });
