@@ -27,6 +27,10 @@ OLLAMA_URL="${MSTUDIO_OLLAMA_URL:-http://localhost:11434}"
 JSON=0; NO_LLM="${MSTUDIO_NO_LLM:-0}"; INSTALL=""; SHA=""; PATHS=()
 TARGET=""
 
+# git that ignores the user's own config. `git archive` applies the smudge filters configured there, so a global
+# git-lfs would download from the host the target's .lfsconfig names. LFS files stay pointers: scan.py reports them.
+plain_git() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git "$@"; }
+
 die() { echo "sanitize-wrap: $*" >&2; exit 2; }
 
 # owner/repo or a github https URL -> https clone URL + owner/repo slug. Anything else is rejected,
@@ -50,7 +54,7 @@ while [ $# -gt 0 ]; do
     --no-llm) NO_LLM=1 ;;
     --install) INSTALL="${2:?--install needs a destination}"; shift ;;
     --sha) SHA="${2:?--sha needs a commit}"; shift ;;
-    --path) PATHS+=("${2:?--path needs a dir}"); shift ;;
+    --path) case "${2:?--path needs a dir}" in -*) die "refusing path: $2" ;; esac; PATHS+=("$2"); shift ;;
     -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     -*) die "unknown flag $1" ;;
     *) [ -z "$TARGET" ] || die "one target only"; TARGET="$1" ;;
@@ -80,18 +84,18 @@ if [ -n "$INSTALL" ]; then
   [ "${#PATHS[@]}" -gt 0 ] || PATHS=(.)
   STEP="extracting the audited commit into $INSTALL"
   mkdir -p "$INSTALL"
-  git -C "$REPO" archive "$SHA" "${PATHS[@]}" | tar -x -C "$INSTALL"
+  plain_git -C "$REPO" archive "$SHA" "${PATHS[@]}" | tar -x -C "$INSTALL"
   printf 'Pinned: %s@%s, audited %s.\n' "$SLUG" "$SHA" "$(date +%Y-%m-%d)" > "$INSTALL/PINNED.txt"
   echo "installed $SLUG@$SHA -> $INSTALL"
   exit 0
 fi
 
 # The scanner reads files, so export the audited commit as a plain tree. `git archive` only writes
-# blobs: no checkout, no hooks, no LFS smudge or other filter, so nothing in the target can run.
+# blobs: no checkout, no hooks and (plain_git) no LFS smudge or other filter, so nothing in the target can run.
 TREE="$WORK/tree"
 mkdir -p "$TREE"
 STEP="exporting the audited commit with git archive and tar"
-git -C "$REPO" archive "$audited" | tar -x -C "$TREE"
+plain_git -C "$REPO" archive "$audited" | tar -x -C "$TREE"
 
 SCAN_OUT="$WORK/scan.json"
 rc=0
@@ -147,7 +151,7 @@ fi
 
 PROV="{}"
 if command -v gh >/dev/null; then
-  PROV="$(gh api "repos/$SLUG" -q '{created:.created_at,pushed:.pushed_at,stars:.stargazers_count,forks:.forks_count,archived:.archived,owner:.owner.login,owner_type:.owner.type}' 2>/dev/null || echo '{}')"
+  PROV="$(env -u CLICOLOR_FORCE -u GH_FORCE_TTY NO_COLOR=1 gh api "repos/$SLUG" -q '{created:.created_at,pushed:.pushed_at,stars:.stargazers_count,forks:.forks_count,archived:.archived,owner:.owner.login,owner_type:.owner.type}' 2>/dev/null || echo '{}')"
 fi
 
 INTENT=""
@@ -193,7 +197,7 @@ if a.get("missing_from_archive") or a.get("submodule_count"):
         a.get("missing_from_archive", 0), a.get("files_in_commit", 0), (" e.g. " + ", ".join(a["missing_examples"][:5])) if a.get("missing_examples") else "",
         a.get("submodule_count", 0), (" " + ", ".join(a["submodules"][:5])) if a.get("submodules") else ""))
 elif not (a.get("case_collision_groups") or a.get("count_mismatch")):
-    print("-- archive: all %d files of the commit were scanned, no submodules (dist/, build/ and .build/ included; node_modules/, venv/ and similar are skipped: see the scan report)" % a.get("files_in_commit", 0))
+    print("-- archive: all %d files of the commit were given to the scanner, no submodules (what it could not read is under NOT CHECKED in the scan report)" % a.get("files_in_commit", 0))
 PY
   [ -z "$INTENT" ] || echo "-- model intent read (advisory): $INTENT"
   STEP="printing the scanner report"

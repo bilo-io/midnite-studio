@@ -41,8 +41,8 @@ import urllib.request
 
 PRUNE_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "site-packages", ".tox", ".build"}
 LIST_DIRS = {"build", "dist", "target"}  # not searched as sources, but any requirements file in them is listed
-PIP_LINE = re.compile(rb"^[ \t]*(?:[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[^\]\n]*\])?[ \t]*(?:==|===)[ \t]*[A-Za-z0-9][\w.!+*-]*[ \t]*(?:;[^\n]*|\\)?[ \t]*$"
-                      rb"|(?:-r|--requirement|-c|--constraint)[ \t=]+\S+[ \t]*$|[^\n]*[ \t]--hash[=:][^\n]*|[A-Za-z0-9][\w.-]*[ \t]+@[ \t]+(?:https?|git\+\w*|file|ssh)://\S+[ \t]*$)",
+PIP_LINE = re.compile(rb"^[ \t]*(?:[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[^\]\n]*\])?[ \t]*(?:==|===)[ \t]*[A-Za-z0-9][\w.!+*-]*[ \t]*(?:;[^\n]*|\\[ \t]*)?$"
+                      rb"|(?:-r|--requirement|-c|--constraint)[ \t=]+[^\s=]\S*[ \t]*$|[^\n]*[ \t]--hash[=:][^\n]*|[A-Za-z0-9][\w.-]*[ \t]+@[ \t]+(?:https?|git\+\w*|file|ssh)://\S+[ \t]*$)",
                       re.M)
 SCRIPT_NAME = re.compile(r"(^(Makefile|makefile|GNUmakefile|Dockerfile[\w.-]*)$|\.(sh|bash|zsh|yml|yaml|mk|dockerfile)$)")
 PIP_R = re.compile(r"(?:^|[\s\"'`(])(?:-r|--requirement)(?:[ \t=]+)([\"']?)([^\s\"';&|\\)]+)\1")
@@ -56,7 +56,7 @@ UNREAD = {"pyproject.toml", "Pipfile", "Pipfile.lock", "setup.py", "setup.cfg", 
           "pnpm-lock.yaml", "Cargo.toml", "Cargo.lock", "go.mod", "go.sum", "Gemfile", "Gemfile.lock", "composer.json",
           "composer.lock", "bun.lock", "bun.lockb", "Package.swift", "Package.resolved", "Podfile", "Podfile.lock"}
 CTRL = re.compile("[\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]")
-COMMENT_RE = re.compile(r"(^|\s+)#.*$")
+COMMENT_RE = re.compile(r"(^|\s)#.*$")  # one space, not \s+: the caller strips, and \s+ is quadratic on a long run
 OPT_ARG = {"-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-i", "--index-url", "--extra-index-url", "-f",
            "--find-links", "--trusted-host", "--hash", "--global-option", "--install-option", "--config-settings", "-C",
            "--no-binary", "--only-binary", "--use-feature", "--platform", "--python-version", "--implementation", "--abi",
@@ -245,7 +245,10 @@ def pip_install_refs(text):
 def find_files(root):
     """-> (candidates, unread manifests, notes, pruned folders). Nothing is skipped without being listed."""
     reqs, unread, notes, pruned, refs = [], [], [], [], []
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+    def unreadable(e):
+        notes.append("%s: folder unreadable (%s), not searched" % (os.path.relpath(e.filename or root, root), e.__class__.__name__))
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=unreadable):
         reldir = os.path.relpath(dirpath, root)
         in_list = any(p in LIST_DIRS for p in reldir.split(os.sep))
         keep = []
@@ -269,8 +272,13 @@ def find_files(root):
                     if os.path.getsize(full) <= MAX_FILE:
                         with open(full, "rb") as fh:
                             data = fh.read()
-                except OSError:
-                    pass
+                        if data[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+                            data = (decode_req(data) or "").encode("utf-8")
+                    elif not candidate:
+                        notes.append("%s: over %d MB, not searched for requirements" % (rel, MAX_FILE // 1_000_000))
+                except OSError as e:
+                    if not candidate:
+                        notes.append("%s: unreadable (%s)" % (rel, e.__class__.__name__))
             if not candidate and data is not None and name.endswith((".txt", ".in", ".lock")):
                 candidate = PIP_LINE.search(data) is not None
             if data is not None and SCRIPT_NAME.search(name) and not in_list:
@@ -279,6 +287,8 @@ def find_files(root):
             if candidate:
                 if os.path.islink(full):
                     notes.append("%s: symlink, not followed" % rel)
+                elif not os.path.isfile(full):  # opening a FIFO would block forever
+                    notes.append("%s: not a regular file, not read" % rel)
                 elif in_list:
                     notes.append("%s: in a build/dist/target folder, not read" % rel)
                 else:
@@ -533,7 +543,8 @@ def run(root, index, workers=8, timeout=10.0, budget=50.0):
     findings.sort(key=lambda x: (order[x["severity"]], x["kind"], x["file"], x["line"]))
     high = any(f["severity"] == "HIGH" for f in findings)
     unchecked = (stats["not_checked"] + stats["unpinned"] + stats["direct"] + stats["not_understood"]
-                 + len(skipped) + len(unread) + len(foreign))
+                 + len(skipped) + len(unread) + len(foreign)
+                 + sum(1 for p in pruned if os.path.basename(p.rstrip("/")) not in (".git", "__pycache__")))
     nothing = stats["requirements"] == 0
     exit_code = 1 if high else (3 if (nothing or unchecked) else 0)
     return {"root": clean(os.path.abspath(root)), "index": index, "seconds": round(time.monotonic() - start, 1), "stats": stats,
@@ -601,6 +612,7 @@ def main(argv=None):
         print("--index-url must be https (or http on loopback)", file=sys.stderr)
         return 2
     try:
+        sys.stdout.reconfigure(errors="backslashreplace")  # a file name that is not UTF-8 must not crash the report
         rep = run(a.target, a.index_url, a.workers, a.timeout, a.budget)
         print(json.dumps(rep, indent=2) if a.json else render(rep))
         sys.stdout.flush()

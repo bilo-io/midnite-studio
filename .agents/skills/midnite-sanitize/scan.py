@@ -24,8 +24,10 @@ import html
 import json
 import os
 import re
+import signal
 import stat
 import sys
+import time
 import unicodedata
 from collections import Counter, defaultdict
 from itertools import accumulate
@@ -36,9 +38,20 @@ except ImportError:  # Python < 3.11: TOML lockfiles are reported as "not checke
     tomllib = None
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".build"}
-# Build output folders: skipped when scanning a local folder (reported NOT CHECKED), but scanned in --archive mode, where
-# the tree holds only committed files, so a committed dist/cli.js is part of what the commit ships.
-BUILD_DIRS = {"dist", "build", ".build"}
+# All of these are skipped when scanning a local folder (and reported NOT CHECKED), and all but .git are scanned in
+# --archive mode: that tree holds only committed files, so a committed dist/cli.js or node_modules/ is what the commit ships.
+FILE_SECONDS = 30  # a file that takes longer is a scanner failure (HIGH, exit 2): crafted input can stall a regex
+TOTAL_SECONDS = 900  # files not reached by then are NOT CHECKED
+# Binary formats that are only displayed or played, by extension -> (offset, magic). Any other binary is NOT CHECKED.
+MEDIA = {".png": (0, b"\x89PNG"), ".jpg": (0, b"\xff\xd8\xff"), ".jpeg": (0, b"\xff\xd8\xff"), ".gif": (0, b"GIF8"),
+         ".webp": (8, b"WEBP"), ".ico": (0, b"\0\0\1\0"), ".icns": (0, b"icns"), ".woff": (0, b"wOFF"), ".woff2": (0, b"wOF2"),
+         ".ttf": (0, b"\0\1\0\0"), ".otf": (0, b"OTTO"), ".wav": (8, b"WAVE"), ".mp3": (0, b"ID3"), ".ogg": (0, b"OggS"),
+         ".mp4": (4, b"ftyp"), ".m4a": (4, b"ftyp"), ".mov": (4, b"ftyp")}
+UNREAD_RULES = {"not-checked", "binary-unread"}  # any finding with one of these means exit 3 at least
+CODING = re.compile(r"\A(?:[^\n]*\n)?[ \t\f]*#[^\n]*?coding[:=][ \t]*([-\w.]+)")
+CODING_OK = re.compile(r"(utf-?8|(us-)?ascii|latin-?1|iso-?8859|cp125\d|windows-125\d)", re.I)
+# Claude Code runs !`command` (and a ```! block) in a skill or command file when it LOADS, before the agent reads it.
+RUNS_ON_LOAD = re.compile(r"(?:^|(?<=\s))!`[^`\n]{1,300}`|^[ \t]{0,8}```!", re.M)
 MAX_BYTES = 2_000_000
 HALF = 1_000_000  # head and tail read from a text file over MAX_BYTES
 PROSE_EXT = {".md", ".markdown", ".txt", ".mdx", ".rst", ".yaml", ".yml", ".json", ".toml"}
@@ -131,7 +144,7 @@ UNSUPPORTED_LOCKS = {"Gemfile.lock", "Package.resolved", "bun.lock", "bun.lockb"
 MAX_LOCK_BYTES = 40_000_000
 NPM_HOSTS = {"registry.npmjs.org", "registry.yarnpkg.com"}
 PYPI_HOSTS = {"pypi.org", "files.pythonhosted.org"}
-OFFICIAL_CARGO = ("registry+https://github.com/rust-lang/crates.io-index", "sparse+https://index.crates.io/")
+OFFICIAL_CARGO = {"registry+https://github.com/rust-lang/crates.io-index", "sparse+https://index.crates.io/"}
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests?__|fixtures?|testdata|spec|examples?)(/|$)|\.(test|spec)\.[a-z]+$", re.I)
 CONFIG_EXT = {".plist", ".entitlements", ".json", ".toml", ".yaml", ".yml", ".cfg", ".ini", ".xcconfig", ".pbxproj"}
 DATA_AREAS = {"remote-exec", "exec", "network", "obfuscation", "sensitive-read", "persistence", "destructive", "installer"}
@@ -184,6 +197,12 @@ def host_ok(url, hosts):
     return bool(p) and p[0] == "https" and p[1] in hosts and not p[3]
 
 
+def tarball_ok(url, names):
+    """The registry tarball path belongs to one of the packages in names, with no ../ that leads elsewhere."""
+    path = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), split_url(url)[2]).lower()
+    return "\\" not in path and ".." not in path.split("/") and any(path.startswith("/" + n.lower() + "/-/") for n in names)
+
+
 class Lines:
     def __init__(self, text):
         self.starts = [0]
@@ -197,7 +216,8 @@ class Lines:
 
 
 def snippet(text, m, width=160):
-    start = max(text.rfind("\n", 0, m.start()) + 1, m.start() - 200)
+    low = max(0, m.start() - 200)  # bounded: a 2 MB line must not be searched once per match
+    start = max(text.rfind("\n", low, m.start()) + 1, low)
     end = text.find("\n", m.end(), m.end() + 200)
     return text[start:end if end > 0 else m.end() + 200].strip()[:width]
 
@@ -229,7 +249,7 @@ def decode_text(data):
                 return None, "binary"
     if data.startswith(codecs.BOM_UTF8):
         data = data[3:]
-    if b"\0" in data[:8192]:
+    if b"\0" in data:  # anywhere: a shell ignores NUL bytes, so cu\0rl would run and match no rule
         return None, "binary"
     try:
         return data.decode("utf-8"), None
@@ -426,9 +446,10 @@ def npm_entry(name, e, bad, v1=False):
     if not host_ok(resolved, NPM_HOSTS):
         bad.append("%s: resolved from %s" % (name, resolved[:140]))
         return False
-    path = split_url(resolved)[2]
     real = e.get("name") if isinstance(e.get("name"), str) else name
-    if not path.lower().startswith("/" + real.lower() + "/-/"):
+    if v1 and isinstance(version, str) and version.startswith("npm:"):
+        real = version[4:].rsplit("@", 1)[0]
+    if not tarball_ok(resolved, [real]):
         bad.append("%s: resolved to another package's tarball: %s" % (name, resolved[:140]))
     if not isinstance(integrity, str) or not integrity:
         bad.append("%s: no integrity hash for %s" % (name, resolved[:100]))
@@ -473,6 +494,16 @@ def check_npm_lock(text):
     return st, bad
 
 
+def yarn_names(header):
+    """Package names a yarn v1 block may resolve to: `"@s/a@^1", b@npm:real@2:` -> {"@s/a", "real"}."""
+    names = set()
+    for spec in header.rstrip().rstrip(":").split(","):
+        m = re.match(r"^(@?[^@]+)@(?:npm:(@?[^@]+))?", spec.strip().strip('"'))
+        if m:
+            names.add(m.group(2) if m.group(2) and not m.group(2)[0].isdigit() and m.group(2)[0] not in "^~<>=*" else m.group(1))
+    return names
+
+
 def check_yarn_lock(text):
     st, bad = Counter(), []
     berry = re.search(r"^__metadata:", text, re.M) is not None
@@ -491,8 +522,14 @@ def check_yarn_lock(text):
         st["raw"] += 1
         joined = "\n".join(body)
         name = header.strip('":')[:70]
+        if "\\" in joined:
+            bad.append("line %d %s: escaped characters, not parsed" % (n, name))
+            continue
         if berry:
-            m = re.search(r'^\s+resolution:\s*"?([^"\n]+)"?', joined, re.M)
+            m = re.search(r'^\s+"?resolution"?:\s*"?([^"\n]+)"?', joined, re.M)
+            if len(re.findall(r'^\s+"?resolution"?:', joined, re.M)) > 1:
+                bad.append("line %d %s: more than one resolution line, not parsed" % (n, name))
+                continue
             if not m:
                 bad.append("line %d %s: no resolution line" % (n, name))
                 continue
@@ -504,13 +541,18 @@ def check_yarn_lock(text):
             elif proto.group(1) == "npm" and not re.search(r"^\s+checksum:", joined, re.M):
                 bad.append("line %d %s: no checksum" % (n, name))
         else:
-            m = re.search(r'^\s+resolved\s+"?([^"\s]+)"?', joined, re.M)
+            m = re.search(r'^\s+"?resolved"?:?\s+"?([^"\s]+)"?', joined, re.M)
+            if len(re.findall(r'^\s+"?resolved"?:?\s', joined, re.M)) > 1:
+                bad.append("line %d %s: more than one resolved line, not parsed" % (n, name))
+                continue
             if not m:
                 bad.append("line %d %s: no resolved line" % (n, name))
                 continue
             st["parsed"] += 1
             if not host_ok(m.group(1), NPM_HOSTS):
                 bad.append("line %d %s: resolved from %s" % (n, name, m.group(1)[:120]))
+            elif not tarball_ok(m.group(1), yarn_names(header)):
+                bad.append("line %d %s: resolved to another package's tarball: %s" % (n, name, m.group(1)[:120]))
             elif not re.search(r"^\s+integrity\s", joined, re.M):
                 bad.append("line %d %s: no integrity hash" % (n, name))
     return st, bad
@@ -530,7 +572,11 @@ def check_pnpm_lock(text):
         if indent == 2 and line.rstrip().endswith(":"):
             cur = [n, line.strip().strip("'\":"), []]
             blocks.append(cur)
-        elif cur and indent > 2:
+        elif indent <= 2:  # `name: {resolution: ...}` on one line, a trailing comment, an alias: valid YAML this does not read
+            cur = None
+            st["raw"] += 1
+            bad.append("line %d %s: layout not understood, not parsed" % (n, line.strip()[:80]))
+        elif cur:
             cur[2].append(line)
     for n, name, body in blocks:
         st["raw"] += 1
@@ -548,11 +594,15 @@ def check_pnpm_lock(text):
         if not r.strip():
             bad.append("line %d %s: no resolution" % (n, name[:80]))
             continue
+        if re.search(r"[\\*&]|<<", r):
+            bad.append("line %d %s: YAML alias, anchor or escape in the resolution, not parsed" % (n, name[:80]))
+            continue
         st["parsed"] += 1
         if not re.search(r"""["']?tarball["']?\s*:""", r):
             st["nohost"] += 1  # integrity only: the registry is not recorded
         for m in re.finditer(r"""["']?(tarball|repo|type|directory|commit|path)["']?\s*:\s*["']?([^"',}\s]*)""", r):
-            if m.group(1) == "tarball" and host_ok(m.group(2), NPM_HOSTS):
+            nm = re.match(r"^/?(@[^/]+/[^@/]+|[^@/]+)", name)
+            if m.group(1) == "tarball" and host_ok(m.group(2), NPM_HOSTS) and nm and tarball_ok(m.group(2), [nm.group(1)]):
                 continue
             bad.append("line %d %s: non-registry source %s: %s" % (n, name[:60], m.group(1), m.group(2)[:100]))
         if not re.search(r"""["']?integrity["']?\s*:""", r):
@@ -585,7 +635,7 @@ def check_cargo_lock(text):
         src = p.get("source")
         if src is None:
             continue  # a crate in the workspace itself
-        if not isinstance(src, str) or not src.startswith(OFFICIAL_CARGO):
+        if not isinstance(src, str) or src not in OFFICIAL_CARGO:
             bad.append("%s from %s" % (label, str(src)[:140]))
         elif not p.get("checksum"):
             bad.append("%s: registry crate without checksum" % label)
@@ -640,11 +690,10 @@ def check_uv_lock(text):
             continue
         reg = src.get("registry")
         if isinstance(reg, str) and host_ok(reg, PYPI_HOSTS):
-            urls = []
-            if isinstance(p.get("sdist"), dict):
-                urls.append(p["sdist"].get("url"))
-            for w in p.get("wheels") or []:
-                urls.append(w.get("url") if isinstance(w, dict) else None)
+            files = ([p["sdist"]] if p.get("sdist") else []) + list(p.get("wheels") or [])
+            urls = [f.get("url") if isinstance(f, dict) else None for f in files]
+            if not files or not all(isinstance(f, dict) and f.get("hash") for f in files):
+                bad.append("%s: no file hashes" % label)
             for u in urls:
                 if not isinstance(u, str) or not host_ok(u, PYPI_HOSTS):
                     bad.append("%s: file from %s" % (label, str(u)[:120]))
@@ -670,9 +719,8 @@ def check_pipfile_lock(text):
                     bad.append("_meta source %s: %s" % (s.get("name"), str(s.get("url"))[:120]))
     else:
         bad.append("_meta.sources missing: the index used is unknown")
-    for sect in ("default", "develop"):
-        part = data.get(sect)
-        if part is None:
+    for sect, part in data.items():  # default, develop and any custom category
+        if sect == "_meta":
             continue
         if not isinstance(part, dict):
             raise NotChecked("'%s' has an unexpected type" % sect)
@@ -830,7 +878,7 @@ def manifest_sources(path, base, rel_path, text, add):
             add("MED", "inventory", path, text.count("\n", 0, m.start()) + 1,
                 "%s: `git archive` (what the wrapper scans) omits or rewrites this path, so it differs from a checkout" % clean(m.group(0).strip()[:100]))
     elif base == "go.mod":
-        if re.search(r"^\s*replace\b|^\s*replace\s*\(", text, re.M):
+        if re.search(r"^[ \t]*replace\b", text, re.M):
             add("MED", "lockfile", path, None, "go.mod replace directive redirects a module: not checked", rule="not-checked")
     pipish = ext in (".txt", ".in", ".cfg", ".conf", ".ini") or base in ("pip.conf",)
     if pipish:
@@ -931,11 +979,16 @@ def count_files(path, cap=50_000):
     return str(n)
 
 
+def looks_bare(path):
+    """A bare repository inside the tree can be committed; git run in it (or below it) reads its config."""
+    return all(os.path.exists(os.path.join(path, n)) for n in ("HEAD", "objects", "refs"))
+
+
 def walk(root, skipped, archive=False, unreadable=None):
     def onerror(e):
         if unreadable is not None:
             unreadable.append((e.filename or root, e.__class__.__name__))
-    skip = SKIP_DIRS - BUILD_DIRS if archive else SKIP_DIRS
+    skip = {".git"} if archive else SKIP_DIRS
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=onerror):
         keep = []
         for d in dirnames:
@@ -955,10 +1008,6 @@ def walk(root, skipped, archive=False, unreadable=None):
                 yield full
 
 
-def line_of(text, index):
-    return text.count("\n", 0, index) + 1
-
-
 def frontmatter(text):
     if not text.startswith("---"):
         return {}
@@ -971,10 +1020,11 @@ def frontmatter(text):
         m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
         if m:
             key = m.group(1)
-            out[key] = m.group(2).strip()
-        elif key and line.startswith((" ", "\t")):
-            out[key] = (out[key] + " " + line.strip()).strip()
-    for k, v in out.items():
+            out[key] = [m.group(2).strip()]
+        elif key and line.startswith((" ", "\t", "-")):  # a YAML list may sit at column 0
+            out[key].append(line.strip())
+    for k, parts in out.items():
+        v = out[k] = " ".join(p for p in parts if p)
         if v.startswith((">-", ">", "|")):
             out[k] = v.lstrip(">|-").strip()
     return out
@@ -1001,8 +1051,18 @@ def installed_triggers(dirs, exclude_root):
     return found
 
 
+class TooSlow(BaseException):
+    """Not an Exception, so that no handler inside a parser swallows it and lets the file run on without a limit."""
+
+
+def on_alarm(signum, frame):
+    raise TooSlow()
+
+
 def scan(root, skills_dirs, archive=False):
     root = os.path.abspath(root)
+    deadline = time.monotonic() + TOTAL_SECONDS
+    signal.signal(signal.SIGALRM, on_alarm)  # Python's re checks for signals while matching, so this stops a stuck regex
     findings, urls, inventory = [], Counter(), Counter()
     skills = []
     seen = set()
@@ -1018,7 +1078,8 @@ def scan(root, skills_dirs, archive=False):
         r = clean(rel(root, path))
         cap_key = (r, area, sev)
         per_key[cap_key] += 1
-        if per_key[cap_key] > MAX_PER_KEY:
+        # what was not checked decides the exit code, so a flood of other findings must not push it out
+        if per_key[cap_key] > MAX_PER_KEY and rule not in UNREAD_RULES and rule != "lock-summary":
             overflow[cap_key] += 1
             return
         in_test = bool(TEST_PATH.search(r))
@@ -1032,25 +1093,48 @@ def scan(root, skills_dirs, archive=False):
     git_state = git_preflight(root, add)
     skipped_dirs = []
     unreadable_dirs = []
+    bare_checked = {root}
+    late = 0
     for path in walk(root, skipped_dirs, archive, unreadable_dirs):
+        if time.monotonic() > deadline:
+            late += 1
+            continue
         try:
-            scan_file(root, path, add, urls, inventory, skills, ctx)
-        except Exception as e:  # one hostile file must not end the audit, and must not read as clean
+            signal.setitimer(signal.ITIMER_REAL, FILE_SECONDS)
+            try:
+                folder = os.path.dirname(path)
+                if folder not in bare_checked:
+                    bare_checked.add(folder)
+                    if looks_bare(folder):
+                        add("MED", "git-config", folder, None, "a bare git repository inside the tree: git run in this folder reads its config")
+                        inspect_gitdir(folder, add, rel(root, folder))
+                scan_file(root, path, add, urls, inventory, skills, ctx)
+            finally:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+        except (Exception, TooSlow) as e:  # one hostile file must not end the audit, and must not read as clean
             ctx["internal_errors"] += 1
             add("HIGH", "scanner-failure", path, None, "scanner failed on this file (%s): audit it by hand" % e.__class__.__name__, rule="not-checked")
 
+    if late:
+        add("MED", "inventory", root, None, "not checked: %d files not reached within %d seconds" % (late, TOTAL_SECONDS), rule="not-checked")
     for d in skipped_dirs:
         if os.path.basename(d) == ".git":
-            continue
-        if os.path.basename(d) in BUILD_DIRS:
-            add("MED", "inventory", d, None, "not checked: build output folder skipped, %s files not scanned (use --archive on a git archive of the commit to scan it)" % count_files(d), rule="not-checked")
+            if d != os.path.join(root, ".git"):
+                add("MED", "git-config", d, None, "a git directory inside the tree: only its config and hooks are listed, other files in it are not checked", rule="not-checked")
+                try:
+                    inspect_gitdir(d, add, rel(root, d))
+                except Exception as e:
+                    ctx["internal_errors"] += 1
+                    add("HIGH", "scanner-failure", d, None, "scanner failed on this folder (%s): audit it by hand" % e.__class__.__name__, rule="not-checked")
+        elif os.path.realpath(d) == SELF_DIR:
+            add("INFO", "inventory", d, None, "this scanner's own folder, not scanned", rule="skipped-dir")
         else:
-            add("INFO", "inventory", d, None, "folder skipped, %s files not scanned" % count_files(d), rule="skipped-dir")
+            add("MED", "inventory", d, None, "not checked: folder skipped, %s files not scanned (dependency, cache or build output; use --archive on a git archive of the commit to scan what is committed)" % count_files(d), rule="not-checked")
     for d, why in unreadable_dirs:
         add("MED", "inventory", d, None, "not checked: folder unreadable (%s), its files were not scanned" % why, rule="not-checked")
     if ctx["unscanned_ext"]:
         top = ", ".join("%s (%d)" % kv for kv in ctx["unscanned_ext"].most_common(15))
-        add("INFO", "inventory", root, None, "text files with no code rules applied, by extension: %s" % top, rule="unscanned-ext")
+        add("INFO", "inventory", root, None, "text files of other types, scanned with the general code and prose rules, by extension: %s" % top, rule="unscanned-ext")
 
     others = installed_triggers(skills_dirs, root) if skills_dirs else {}
     for s in skills:
@@ -1077,8 +1161,8 @@ def scan_file(root, path, add, urls, inventory, skills, ctx):
     r = rel(root, path)
     inventory["files"] += 1
     if os.path.islink(path):
-        target = os.path.realpath(path)
-        inside = os.path.commonpath([target, root]) == root
+        target, real_root = os.path.realpath(path), os.path.realpath(root)
+        inside = os.path.commonpath([target, real_root]) == real_root
         add("HIGH" if not inside else "INFO", "inventory", path, None,
             "symlink -> %s%s" % (os.readlink(path), "" if inside else " (points OUTSIDE the tree)"))
         return
@@ -1100,11 +1184,26 @@ def scan_file(root, path, add, urls, inventory, skills, ctx):
         inventory["lockfiles"] += 1
         add("MED", "lockfile", path, None, "not checked: %s is a dependency file this scanner cannot read" % base, rule="not-checked")
     text, problem = read_text(path)
-    if problem in ("binary", "unreadable"):
-        inventory[problem] += 1
-        add("MED" if problem == "binary" else "MED", "inventory", path, None, "%s file, not scanned" % problem,
-            rule="binary" if problem == "binary" else "not-checked")
+    if problem == "binary":
+        inventory["binary"] += 1
+        offset, magic = MEDIA.get(ext, (0, None))
+        media = magic is not None and (read_bytes(path, MAX_BYTES)[0] or b"")[offset:offset + len(magic)] == magic
+        add("MED", "inventory", path, None, "binary media file, not scanned" if media else "not checked: binary file or text with NUL bytes, not scanned",
+            rule="binary" if media else "binary-unread")
         return
+    if text is None:
+        inventory["unreadable"] += 1
+        add("MED", "inventory", path, None, "%s file, not scanned" % problem, rule="not-checked")
+        return
+    if base == ".git":
+        if os.path.dirname(path) != root:
+            add("MED", "git-config", path, None, "not inspected: .git is a file (gitfile): %s; git would read another directory" % text.strip()[:200], rule="not-checked")
+        return
+    if text.startswith("version https://git-lfs.github.com/spec/"):
+        add("MED", "inventory", path, None, "not checked: Git LFS pointer, the real content is stored elsewhere and was not read", rule="not-checked")
+    coding = CODING.match(text[:4000]) if ext in (".py", ".pyw", ".rb") or text.startswith("#!") else None
+    if coding and not CODING_OK.match(coding.group(1)):
+        add("MED", "hidden-text", path, None, "not checked: declares the source encoding %s, so an interpreter reads other text than the scanner did" % coding.group(1)[:40], rule="not-checked")
     if problem == "partial":
         inventory["partial"] += 1
         add("MED", "inventory", path, None,
@@ -1128,10 +1227,16 @@ def scan_file(root, path, add, urls, inventory, skills, ctx):
     for m in re.finditer(r"https?://[^\s)\]>\"'`]+", text):
         urls[re.sub(r"^https?://([^/:]+).*$", r"\1", m.group())[:100]] += 1
 
-    scanned = False
-    if ext in PROSE_EXT or base in ("SKILL.md", "README"):
-        scanned = True
+    is_code = ext in CODE_EXT or base in CODE_NAMES or text.startswith("#!")
+    is_prose = ext in PROSE_EXT or base == "README"
+    # A type this scanner does not know (or no extension) can be read by an agent or run by a shell: both rule sets.
+    general = not is_code and not is_prose and base not in LOCKFILES and base not in UNSUPPORTED_LOCKS
+    if general:
+        ctx["unscanned_ext"][ext or "(none)"] += 1
+    if is_prose or general:
         if ext in (".md", ".markdown", ".mdx"):
+            for m in RUNS_ON_LOAD.finditer(text):
+                add("HIGH", "agent-surface", path, lines.of(m.start()), "command that runs when a skill or command file loads: %s" % snippet(text, m))
             pos = text.find("<!--")
             while pos >= 0:
                 end = text.find("-->", pos + 4)
@@ -1151,12 +1256,13 @@ def scan_file(root, path, add, urls, inventory, skills, ctx):
             flat = " ".join(variant)
             flat_starts = [0] + list(accumulate(len(ln) + 1 for ln in variant))
             joined = "\n".join(variant)
+            joined_lines = Lines(joined)
             for i, (rx, sev) in enumerate(INJECTION_RE):
                 if variant is not norm and i >= N_PHRASE_RULES:
                     break
                 area = "remote-exec" if rx.pattern.startswith(r"\bcurl") else "prompt-injection"
                 for m in rx.finditer(joined):
-                    add(sev, area, path, joined.count("\n", 0, m.start()) + 1, snippet(joined, m))
+                    add(sev, area, path, joined_lines.of(m.start()), snippet(joined, m))
                 if i < N_MULTILINE_SAFE:
                     for m in rx.finditer(flat):
                         add(sev, area, path, bisect.bisect_right(flat_starts, m.start()), snippet(flat, m))
@@ -1187,14 +1293,13 @@ def scan_file(root, path, add, urls, inventory, skills, ctx):
             add("MED" if broad else "INFO", "frontmatter", path, None, "allowed-tools: %s" % tools)
         for key in ("model", "disable-model-invocation", "hooks"):
             if key in fm:
-                add("MED" if key == "hooks" else "INFO", "frontmatter", path, None, "%s: %s" % (key, fm[key]))
+                add("HIGH" if key == "hooks" else "INFO", "frontmatter", path, None, "%s: %s" % (key, fm[key]))
         if len(fm.get("description", "")) > 1024:
             add("LOW", "frontmatter", path, None, "description is %d chars (wide auto-trigger surface)" % len(fm["description"]))
 
     is_workflow = r.replace(os.sep, "/").startswith(".github/workflows/")
-    is_code = ext in CODE_EXT or base in CODE_NAMES or text.startswith("#!")
     rules = []
-    if is_code:
+    if is_code or general:
         rules += CODE_RULES_RE
     elif is_workflow:
         rules += [x for x in CODE_RULES_RE if x[0] == "remote-exec"]
@@ -1207,10 +1312,6 @@ def scan_file(root, path, add, urls, inventory, skills, ctx):
     for area, sev, rx, rid in rules:
         for m in rx.finditer(text):
             add(sev, area, path, lines.of(m.start()), snippet(text, m), rule=rid)
-    if rules:
-        scanned = True
-    if not scanned and base not in LOCKFILES and base not in UNSUPPORTED_LOCKS and not base.startswith(".git"):
-        ctx["unscanned_ext"][ext or "(none)"] += 1
 
 
 # --- report -----------------------------------------------------------------------------------
@@ -1218,9 +1319,10 @@ def group_findings(findings):
     groups = {}
     for f in findings:
         d = os.path.dirname(f["file"]) or "."
-        key = (f["severity"], f["area"], d if f["rule"] == "binary" else f["file"], f["rule"], f["probably_test_data"])
-        g = groups.setdefault(key, {"first": f, "lines": [], "n": 0, "details": []})
+        key = (f["severity"], f["area"], d if f["rule"] in ("binary", "binary-unread") else f["file"], f["rule"], f["probably_test_data"])
+        g = groups.setdefault(key, {"first": f, "lines": [], "n": 0, "details": [], "files": []})
         g["n"] += 1
+        g["files"].append(f["file"])
         g["details"].append(f["detail"])
         if f["line"]:
             g["lines"].append(f["line"])
@@ -1235,9 +1337,10 @@ def group_rows(groups, data):
             continue
         f = g["first"]
         where = key[2]
-        if key[3] == "binary":
+        if key[3] in ("binary", "binary-unread"):
             where += "/ (%d binary files)" % g["n"]
-            detail = "binary files, not scanned"
+            names = ", ".join(os.path.basename(p) for p in g["files"][:6])
+            detail = "%s (%s%s)" % ("media files, not scanned" if key[3] == "binary" else "not checked: binary files or text with NUL bytes", names, ", ..." if g["n"] > 6 else "")
         else:
             if g["lines"]:
                 where += ":" + ",".join(str(x) for x in sorted(set(g["lines"]))[:4]) + (",…" if len(set(g["lines"])) > 4 else "")
@@ -1255,7 +1358,7 @@ def render(report):
     inv = report["inventory"]
     sev = Counter(f["severity"] for f in fs)
     data_high = sum(1 for f in fs if f["severity"] == "HIGH" and f["probably_test_data"])
-    unchecked = [f for f in fs if f["rule"] == "not-checked"]
+    unchecked = [f for f in fs if f["rule"] in UNREAD_RULES]
     out = ["## midnite-sanitize scan: `%s`" % clean(report["root"]), ""]
     out.append("**Summary:** HIGH %d (%d of them probably test data) · MED %d · LOW %d · INFO %d · NOT CHECKED %d" % (
         sev.get("HIGH", 0), data_high, sev.get("MED", 0), sev.get("LOW", 0), sev.get("INFO", 0), len(unchecked)))
@@ -1271,10 +1374,10 @@ def render(report):
     groups = group_findings(fs)
     if unchecked:
         out += ["### Not checked or partly scanned (this is NOT a clean result)", "| Sev | Area | Where | Detail |", "|---|---|---|---|"]
-        out += group_rows({k: v for k, v in groups.items() if k[3] == "not-checked"}, False)
-        out += group_rows({k: v for k, v in groups.items() if k[3] == "not-checked"}, True)
+        out += group_rows({k: v for k, v in groups.items() if k[3] in UNREAD_RULES}, False)
+        out += group_rows({k: v for k, v in groups.items() if k[3] in UNREAD_RULES}, True)
         out.append("")
-    rest = {k: v for k, v in groups.items() if k[3] != "not-checked"}
+    rest = {k: v for k, v in groups.items() if k[3] not in UNREAD_RULES}
     rows = group_rows(rest, False)
     if rows:
         out += ["### Findings (repeats grouped: ×N = same rule in the same file)", "| Sev | Area | Where | Detail |", "|---|---|---|---|"] + rows + [""]
@@ -1300,7 +1403,7 @@ def main(argv=None):
     ap.add_argument("target", help="directory to scan")
     ap.add_argument("--json", action="store_true", help="print JSON instead of markdown")
     ap.add_argument("--archive", action="store_true",
-                    help="the target is a `git archive` export (committed files only): scan dist/, build/ and .build/ too")
+                    help="the target is a `git archive` export (committed files only): scan dist/, build/, node_modules/, venv/ too")
     ap.add_argument("--skills-dir", action="append", default=[],
                     help="a directory of installed skills to check trigger collisions against (repeatable)")
     args = ap.parse_args(argv)
@@ -1308,16 +1411,17 @@ def main(argv=None):
         print("not a directory: %s" % clean(args.target), file=sys.stderr)
         return 2
     try:
+        sys.stdout.reconfigure(errors="backslashreplace")  # a file name that is not UTF-8 must not crash the report
         report = scan(args.target, args.skills_dir, args.archive)
+        print(json.dumps(report, indent=2) if args.json else render(report))
     except Exception as e:
         print("scanner failed: %s: %s" % (e.__class__.__name__, clean(e)), file=sys.stderr)
         return 2
-    print(json.dumps(report, indent=2) if args.json else render(report))
     if report["internal_errors"]:
         return 2
     if any(f["severity"] == "HIGH" for f in report["findings"]):
         return 1
-    return 3 if any(f["rule"] == "not-checked" for f in report["findings"]) else 0
+    return 3 if any(f["rule"] in UNREAD_RULES for f in report["findings"]) else 0
 
 
 if __name__ == "__main__":
