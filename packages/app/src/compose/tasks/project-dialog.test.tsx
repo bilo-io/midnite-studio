@@ -10,6 +10,7 @@ import { ProjectDialog } from '@midnite/studio-feature-tasks/renderer/testing';
 const create = vi.fn();
 const edit = vi.fn();
 const del = vi.fn();
+const planBlueprint = vi.fn();
 const capabilities = vi.fn<() => Promise<ForgeCapability>>();
 
 const FULL_OPS = {
@@ -43,7 +44,7 @@ vi.mock('@midnite/studio-frame', async (importOriginal) => ({
   bridge: () => ({
     forgeProject: { create, edit, delete: del },
     forgeAccounts: { capabilities },
-    ai: { improveField: vi.fn() },
+    ai: { improveField: vi.fn(), planBlueprint },
   }),
   hasBridge: () => true,
 }));
@@ -53,6 +54,7 @@ afterEach(() => {
   create.mockReset();
   edit.mockReset();
   del.mockReset();
+  planBlueprint.mockReset();
   capabilities.mockReset();
 });
 
@@ -125,5 +127,35 @@ describe('ProjectDialog', () => {
 
     await waitFor(() => expect(edit).toHaveBeenCalledWith({ projectId: 'PVT_1', title: 'Roadmap v2' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it('renders the AI prompt as a textarea and shows the rainbow Plan with AI button in the footer once text is entered', async () => {
+    capabilities.mockResolvedValue(capability());
+    planBlueprint.mockReturnValue(new Promise(() => {}));
+    renderDialog();
+
+    const prompt = await screen.findByPlaceholderText('Describe what to build…');
+    expect(prompt.tagName).toBe('TEXTAREA');
+    expect(screen.queryByRole('button', { name: /plan with ai/i })).toBeNull();
+
+    // Whitespace alone keeps the button hidden.
+    fireEvent.change(prompt, { target: { value: '   ' } });
+    expect(screen.queryByRole('button', { name: /plan with ai/i })).toBeNull();
+
+    fireEvent.change(prompt, { target: { value: 'Build a login flow' } });
+    const planButton = screen.getByRole('button', { name: /plan with ai/i });
+    expect(planButton.className).toContain('plan-ai-rainbow-btn');
+
+    // Lives in the same footer row alongside Cancel and Create.
+    const cancelButton = screen.getByRole('button', { name: 'Cancel' });
+    const createButton = screen.getByRole('button', { name: 'Create' });
+    expect(planButton.parentElement).toBe(cancelButton.parentElement);
+    expect(planButton.parentElement).toBe(createButton.parentElement);
+
+    fireEvent.click(planButton);
+    await waitFor(() => expect(screen.getByTestId('plan-blueprint-sheet')).toBeTruthy());
+    await waitFor(() =>
+      expect(planBlueprint).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'Build a login flow' })),
+    );
   });
 });

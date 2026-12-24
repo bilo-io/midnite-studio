@@ -1,5 +1,6 @@
 'use client';
 
+import { MidniteLogo } from '@bilo-io/ui';
 import { useId, useState, type FormEvent } from 'react';
 
 import { afterSignIn, authErrorMessage, type AuthMode } from './auth-messages';
@@ -83,26 +84,30 @@ export function AuthForm({ mode, desktop, providers }: AuthFormProps) {
   }
 
   return (
-    <main style={{ maxWidth: 360, margin: '10vh auto', padding: '0 16px', fontFamily: 'system-ui, sans-serif' }}>
+    <main className="account-card">
+      <div className="account-card-brand">
+        <MidniteLogo size={26} product="Account" />
+      </div>
       <h1>{mode === 'login' ? 'Sign in to Midnyte' : 'Create your Midnyte account'}</h1>
-      {desktop ? <p>You will be sent back to the app once you are signed in.</p> : null}
-
-      <form onSubmit={submit} aria-describedby={error ? ids.error : undefined}>
-        {mode === 'signup' ? (
-          <p>
-            <label htmlFor={ids.name}>Name</label>
-            <br />
-            <input id={ids.name} name="name" type="text" autoComplete="name" required />
-          </p>
-        ) : null}
-        <p>
-          <label htmlFor={ids.email}>Email</label>
-          <br />
-          <input id={ids.email} name="email" type="email" autoComplete="email" required />
+      {desktop ? (
+        <p className="muted" style={{ textAlign: 'center', marginTop: 0 }}>
+          You will be sent back to the app once you are signed in.
         </p>
-        <p>
-          <label htmlFor={ids.password}>Password</label>
-          <br />
+      ) : null}
+
+      <form onSubmit={submit} aria-describedby={error ? ids.error : undefined} className="stack">
+        {mode === 'signup' ? (
+          <label htmlFor={ids.name}>
+            Name
+            <input id={ids.name} name="name" type="text" autoComplete="name" required />
+          </label>
+        ) : null}
+        <label htmlFor={ids.email}>
+          Email
+          <input id={ids.email} name="email" type="email" autoComplete="email" required />
+        </label>
+        <label htmlFor={ids.password}>
+          Password
           <input
             id={ids.password}
             name="password"
@@ -111,28 +116,31 @@ export function AuthForm({ mode, desktop, providers }: AuthFormProps) {
             minLength={10}
             required
           />
-        </p>
-        <p id={ids.error} role="alert" aria-live="assertive" style={{ color: '#b00020', minHeight: '1.5em' }}>
-          {error ?? ''}
-        </p>
-        <button type="submit" disabled={busy}>
+        </label>
+        {error ? (
+          <p id={ids.error} role="alert" aria-live="assertive" className="error">
+            {error}
+          </p>
+        ) : null}
+        <button type="submit" className="primary" disabled={busy}>
           {mode === 'login' ? 'Sign in' : 'Create account'}
         </button>
       </form>
 
       {providers.length > 0 ? (
-        <section aria-label="Other ways to continue" style={{ marginTop: 24 }}>
-          {providers.map((provider) => (
-            <p key={provider}>
-              <button type="button" disabled={busy} onClick={() => void social(provider)}>
+        <section aria-label="Other ways to continue">
+          <div className="divider">or</div>
+          <div className="stack">
+            {providers.map((provider) => (
+              <button key={provider} type="button" disabled={busy} onClick={() => void social(provider)}>
                 Continue with {PROVIDER_LABEL[provider]}
               </button>
-            </p>
-          ))}
+            ))}
+          </div>
         </section>
       ) : null}
 
-      <p style={{ marginTop: 24 }}>
+      <p className="muted" style={{ marginTop: 20, marginBottom: 0, textAlign: 'center', fontSize: '0.85rem' }}>
         {mode === 'login' ? 'No account yet? ' : 'Already have an account? '}
         <a href={otherHref}>{mode === 'login' ? 'Create one' : 'Sign in'}</a>
       </p>

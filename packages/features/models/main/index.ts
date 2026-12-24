@@ -2,6 +2,7 @@ import { defineFeatureMain } from '@midnite/studio-runtime';
 import { CHANNELS, EVENT_CHANNELS, failure, ok, schemas } from '@midnite/studio-shared';
 
 import { modelsManifest } from '../manifest';
+import { applyOllamaAppConfig, readOllamaAppState } from './app-config';
 import {
   ollamaCloudTags,
   ollamaCreate,
@@ -200,6 +201,21 @@ export const modelsMain = defineFeatureMain<ModelsMainServices>({
       async (patch) => {
         try {
           return ok(await setOllamaSettings(patch));
+        } catch (error) {
+          return failure(errorMessage(error));
+        }
+      },
+      (issue) => failure(issue),
+    );
+
+    ipc.handleBare(CHANNELS.ollamaAppGet, async () => readOllamaAppState());
+
+    ipc.handle(
+      CHANNELS.ollamaAppSet,
+      schemas.OllamaAppSetRequest,
+      async (patch) => {
+        try {
+          return ok(await applyOllamaAppConfig(patch));
         } catch (error) {
           return failure(errorMessage(error));
         }

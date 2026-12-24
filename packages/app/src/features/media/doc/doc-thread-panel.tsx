@@ -36,9 +36,11 @@ export function DocThreadPanel({
 }: DocThreadPanelProps) {
   const thread = useDocThread(doc);
   const primaryAgent = useUiStore((s) => s.primaryAgent);
+  const primaryOllamaModel = useUiStore((s) => s.primaryModelByAgent['ollama'] ?? null);
   const { agents } = useAgents();
   const [agentId, setAgentId] = useState(primaryAgent);
   const [model, setModel] = useState<LoopModel>('default');
+  const [ollamaModel, setOllamaModel] = useState<string | null>(primaryOllamaModel);
   const [prompt, setPrompt] = useState('');
   const voice = useVoiceThread();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -92,7 +94,13 @@ export function DocThreadPanel({
         markdown: getMarkdown(),
         selection,
         agentId,
-        ...(models.some((m) => m.id === model) && model !== 'default' ? { model } : {}),
+        ...(agentId === 'ollama'
+          ? ollamaModel
+            ? { ollamaModel }
+            : {}
+          : models.some((m) => m.id === model) && model !== 'default'
+            ? { model }
+            : {}),
       },
       { onSettled: onClearSelection },
     );
@@ -169,6 +177,8 @@ export function DocThreadPanel({
               }}
               model={model}
               onModelChange={setModel}
+              ollamaModel={ollamaModel}
+              onOllamaModelChange={setOllamaModel}
             />
           }
           trailing={<SpeechToggle voice={voice} />}

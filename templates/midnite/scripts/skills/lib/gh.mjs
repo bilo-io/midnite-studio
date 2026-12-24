@@ -3,9 +3,12 @@
 // `run(args) => Promise<string>` is injectable for tests. Set GH_TOKEN in the env to pick the account.
 import { execFile } from 'node:child_process';
 
+/** A shell that forces colour makes gh colour its JSON too, which then does not parse. */
+const PLAIN = { NO_COLOR: '1', CLICOLOR_FORCE: '0', GH_FORCE_TTY: '' };
+
 export const defaultRun = (args, { cwd, env } = {}) =>
   new Promise((resolve, reject) => {
-    execFile('gh', args, { cwd, env: { ...process.env, ...env }, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile('gh', args, { cwd, env: { ...process.env, ...env, ...PLAIN }, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(Object.assign(err, { stderr }));
       else resolve(stdout);
     });

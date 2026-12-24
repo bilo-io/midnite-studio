@@ -588,6 +588,11 @@ export {
   type TitlebarStatusState,
 } from './prefs/titlebar-status-store';
 export { useMonitorPrefsStore, type MonitorPrefsState } from './prefs/monitor-prefs-store';
+export {
+  isRightStatusSegmentVisible,
+  useStatusBarPrefsStore,
+  type StatusBarPrefsState,
+} from './prefs/status-bar-prefs-store';
 export { useFeatureFlag, useFeatureFlagsStore, type FeatureFlagsState } from './prefs/feature-flags-store';
 export {
   startEntitlementsSync,
@@ -615,6 +620,7 @@ export {
   type AdInterstitialHostProps,
   type AdInterstitialProps,
 } from './ads/ad-interstitial';
+export { useAccess } from './prefs/use-access';
 export {
   useDisabledFeatures,
   useFeatureOn,
@@ -643,7 +649,26 @@ export {
   type SuiteSettingsPageId,
 } from './settings/settings-pages';
 export { SettingsView, type SettingsViewProps } from './settings/settings-view';
+// Settings sidebar search: the pure matcher and the registry-built index.
+export {
+  fold as foldSettingsSearchText,
+  highlightSegments,
+  matchEntry as matchSettingsSearchEntry,
+  searchSettings,
+  tokenize as tokenizeSettingsSearch,
+  type HighlightSegment,
+  type SettingsSearchEntry,
+  type SettingsSearchHit,
+  type SettingsSearchPageResult,
+} from './settings/settings-search';
+export { buildSettingsSearchIndex, SETTINGS_PAGE_KEYWORDS } from './settings/settings-search-index';
 export { SuiteAppearancePage } from './settings/suite-appearance-page';
+export {
+  SUITE_STATUS_BAR_RIGHT_ITEMS,
+  StatusBarSettingsSection,
+  type StatusBarSettingsItem,
+  type StatusBarSettingsSectionProps,
+} from './settings/status-bar-settings-section';
 export { MonitorMetricsSection, SuiteMonitorPage } from './settings/suite-monitor-page';
 export { useSyncedView } from './shell/use-synced-view';
 export { ModuleViewRouter, type ModulePane } from './shell/module-view-router';

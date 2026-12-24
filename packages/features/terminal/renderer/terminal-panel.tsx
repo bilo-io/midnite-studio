@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { ResizeHandle, useResizable, useRevealSize } from '@midnite/studio-frame';
 import { useAppFilterLoaded, useShowAllApps, visibleInApp } from './app-filter';
 import { useTerminalHost } from './host';
+import { isLocalAgent, openLocalModelSession, useOpenUnchecked } from './local-model-session';
 import { launchProfileSession } from './profile-launch';
 import { resolveSessionAgent } from './session-agent';
 import { useMountedSessionIds } from './session-mount-policy';
@@ -105,8 +106,11 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal, workspace }: T
     useTerminalStore.getState().openSession({ kind: 'shell', title: defaultTitle, cwd, repoId });
   }, [hydrated, filterLoaded, sessions.length, cwd, repoId, defaultTitle]);
 
+  const guardLocalLaunch = (host.useLocalLaunchGuard ?? useOpenUnchecked)();
+
   const openNew = (agent?: AgentDefinition) => {
     if (!cwd || !repoId) return;
+    if (isLocalAgent(agent)) return openLocalModelSession(agent, { cwd, repoId }, guardLocalLaunch);
     useTerminalStore.getState().openSession({
       kind: agent ? 'agent' : 'shell',
       ...(agent ? { agentId: agent.id } : {}),

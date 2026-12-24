@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { keys } from '../services/queries';
+import { useWorkspacesStore } from '../features/repos/workspaces-store';
 import { useUiStore } from '../store/ui-store';
 import { DialogHost } from './dialog-host';
 import { ToastHost } from './toast-host';
@@ -193,6 +194,53 @@ describe('TitleBarNav Breadcrumbs', () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Add a repository…' }));
 
       expect(screen.getByTestId('add-repo-modal')).toBeDefined();
+    });
+    it('groups repos under Favourites, Repositories and workspace headers', () => {
+      const repos = ['cur', 'fav', 'loose', 'ws-a', 'ws-b'].map((id) => ({
+        id,
+        name: id,
+        path: `/p/${id}`,
+        worktrees: [],
+      }));
+      client.setQueryData(keys.repos, repos);
+      useUiStore.setState({ selectedRepoId: 'cur', favouriteRepoIds: ['fav'], workspaceOrder: [] });
+      useWorkspacesStore.setState({
+        workspaces: [
+          {
+            id: 'w1',
+            name: 'Platform',
+            filePath: '/p/platform.code-workspace',
+            folderPath: '/p',
+            members: [
+              { path: '/p/ws-a', repoId: 'ws-a', missing: false },
+              { path: '/p/ws-b', repoId: 'ws-b', missing: false },
+              { path: '/p/cur', repoId: 'cur', missing: false },
+            ],
+            icon: null,
+            color: null,
+          },
+        ],
+      } as never);
+
+      render(withProviders(<TitleBarNav />, client));
+      fireEvent.click(screen.getByText('cur'));
+
+      const menu = screen.getByRole('menu');
+      const sequence = Array.from(
+        menu.querySelectorAll('[data-menu-header], [role="menuitem"]'),
+      ).map((el) => (el.hasAttribute('data-menu-header') ? `# ${el.textContent}` : el.textContent));
+      expect(sequence).toEqual([
+        '# Favourites',
+        'fav',
+        '# Repositories',
+        'loose',
+        '# Platform',
+        'ws-a',
+        'ws-b',
+        'Add a repository…',
+      ]);
+      useWorkspacesStore.setState({ workspaces: [] } as never);
+      useUiStore.setState({ favouriteRepoIds: [] });
     });
   });
 

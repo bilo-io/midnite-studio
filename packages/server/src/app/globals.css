@@ -1,0 +1,162 @@
+@import '@bilo-io/ui/styles';
+@import '@bilo-io/ui/brand.css';
+
+/* @bilo-io/ui token-backed styles for Midnyte Account (no Tailwind required). */
+:root {
+  color-scheme: light;
+  --fg: hsl(var(--foreground));
+  --muted: hsl(var(--muted-foreground));
+  --line: hsl(var(--border));
+  --bg: hsl(var(--background));
+  --surface: hsl(var(--card));
+  --surface-muted: hsl(var(--secondary));
+  --accent: hsl(258 62% 52%);
+  --accent-fg: hsl(0 0% 98%);
+  --danger: hsl(var(--destructive));
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+}
+
+.dark {
+  color-scheme: dark;
+  --accent: hsl(258 82% 66%);
+  --accent-fg: hsl(240 10% 6%);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--fg);
+  background: var(--bg);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+header.account-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.account-brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--fg);
+  font-size: 0.95rem;
+}
+
+.theme-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 1px);
+  background: var(--surface-muted);
+  gap: 2px;
+}
+.theme-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.22rem 0.55rem;
+  border-radius: calc(var(--radius) - 3px);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.theme-btn:hover { color: var(--fg); }
+.theme-btn.active {
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+main.account-card {
+  max-width: 26rem;
+  margin: 8vh auto;
+  padding: 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.06);
+}
+.dark main.account-card { box-shadow: 0 12px 40px rgb(0 0 0 / 0.35); }
+.account-card-brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.15rem;
+  font-size: 1.15rem;
+}
+h1 { font-size: 1.25rem; margin: 0 0 0.5rem; font-weight: 650; letter-spacing: -0.015em; text-align: center; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); font-size: 0.85rem; margin: 0; min-height: 1.25em; }
+.stack { display: flex; flex-direction: column; gap: 0.8rem; }
+label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; font-weight: 500; }
+input, button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--bg);
+  color: var(--fg);
+}
+input:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+button {
+  cursor: pointer;
+  font-weight: 500;
+  background: var(--surface-muted);
+  transition: background 0.15s, filter 0.15s;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+button.primary:hover:not(:disabled) { filter: brightness(1.06); }
+button:hover:not(:disabled) { background: var(--surface-muted); }
+button:disabled { opacity: 0.5; cursor: default; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  margin: 0.85rem 0;
+}
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.actions-row {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+.actions-row a {
+  flex: 1;
+  text-align: center;
+  padding: 0.5rem 0.75rem;
+  border-radius: calc(var(--radius) - 2px);
+  font-weight: 500;
+}
+.actions-row a.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.actions-row a.secondary {
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+  color: var(--fg);
+}

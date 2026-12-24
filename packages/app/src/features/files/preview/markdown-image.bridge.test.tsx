@@ -124,4 +124,19 @@ describe('MarkdownPreview image scope', () => {
     expect(screen.getByRole('img', { name: 'k: k' }).tagName).toBe('SPAN');
     expect(document.querySelector('img')).toBeNull();
   });
+
+  it('renders a note asset image and video with no scope, and nothing else on mstudio-file (Notes unit C)', () => {
+    const ref = 'mstudio-file://notes/n1/0123456789abcdef0123456789abcdef';
+    const { container } = render(
+      <MarkdownPreview
+        content={[`![cat](${ref}.png)`, '', `![](${ref}.mp4)`, '', '![x](mstudio-file://repo/r/secret.png)'].join('\n')}
+      />,
+    );
+    const imgs = Array.from(container.querySelectorAll('img'));
+    expect(imgs.map((i) => i.getAttribute('src'))).toEqual([`${ref}.png`]);
+    expect(imgs[0]!.getAttribute('alt')).toBe('cat');
+    const video = container.querySelector('video')!;
+    expect(video.getAttribute('src')).toBe(`${ref}.mp4`);
+    expect(video.hasAttribute('controls')).toBe(true);
+  });
 });

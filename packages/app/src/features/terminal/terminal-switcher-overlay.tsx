@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
-import type { AgentDefinition } from '@midnite/studio-shared';
+import { ollamaCommand, ollamaOpenArgs, type AgentDefinition } from '@midnite/studio-shared';
+import { useOllamaModels, useOllamaSettings } from '@midnite/studio-feature-models/renderer';
 import { LuTerminal } from 'react-icons/lu';
 
 import type { IconComponent } from '../../components/icon-button';
-import { resolveAgentIcon } from '../../components/icons';
+import { resolveAgentIcon, resolveLocalModelIcon } from '../../components/icons';
+import { useLocalLaunchGuard } from '../../compose/local-launch-guard';
 import { useOccluder } from '../../components/use-occluder';
 import { useRepos } from '../../services/queries';
 import { useUiStore } from '../../store/ui-store';
@@ -12,10 +14,11 @@ import { isAgentUnconfigured } from '../agent/agent-install-status';
 import { useTerminalStore } from './terminal-store';
 import { useAgents } from './use-agents';
 
-/** One row of the switcher: the pinned "Terminal" option, or an installed agent. */
+/** One row of the switcher: the pinned "Terminal" option, an installed agent, or a local Ollama model. */
 type SwitcherOption =
   | { kind: 'terminal'; id: 'terminal'; label: string; icon: IconComponent }
-  | { kind: 'agent'; id: string; label: string; icon: IconComponent; agent: AgentDefinition };
+  | { kind: 'agent'; id: string; label: string; icon: IconComponent; agent: AgentDefinition }
+  | { kind: 'ollama'; id: string; label: string; icon: IconComponent; accent: string; modelName: string | null };
 
 /**
  * An App-Switcher-style HUD overlay for cycling Mod+T's targets.
@@ -48,9 +51,36 @@ export function TerminalSwitcherOverlay() {
   const selectedWorktreePath = useUiStore((s) => s.selectedWorktreePath);
   const { agents, status } = useAgents();
   const { data: repos } = useRepos();
+  const { data: ollamaModels } = useOllamaModels();
+  const { data: ollamaSettings } = useOllamaSettings();
+  const guardLocalLaunch = useLocalLaunchGuard();
 
   const options = useMemo<SwitcherOption[]>(() => {
     const installed = agents.filter((agent) => !isAgentUnconfigured(agent, status));
+    const localModels: SwitcherOption[] =
+      ollamaModels && ollamaModels.length > 0
+        ? [
+            {
+              kind: 'ollama' as const,
+              id: 'ollama',
+              label: 'Ollama',
+              icon: resolveAgentIcon({ id: 'ollama', icon: 'SiOllama' }),
+              accent: '#F5F5F5',
+              modelName: null,
+            },
+            ...ollamaModels.map((model) => {
+              const visual = resolveLocalModelIcon(model.name);
+              return {
+                kind: 'ollama' as const,
+                id: `ollama:${model.name}`,
+                label: model.name,
+                icon: resolveAgentIcon({ id: 'ollama', icon: visual.icon }),
+                accent: visual.accent,
+                modelName: model.name,
+              };
+            }),
+          ]
+        : [];
     return [
       { kind: 'terminal', id: 'terminal', label: 'Terminal', icon: LuTerminal },
       ...installed.map((agent) => ({
@@ -60,8 +90,9 @@ export function TerminalSwitcherOverlay() {
         icon: resolveAgentIcon(agent),
         agent,
       })),
+      ...localModels,
     ];
-  }, [agents, status]);
+  }, [agents, status, ollamaModels]);
 
   // Register as an occluder while the HUD is up — same reasoning as
   // `BrowserSwitcherOverlay`: native WebContentsView bounds must not punch
@@ -77,20 +108,40 @@ export function TerminalSwitcherOverlay() {
     useUiStore.getState().closeTerminalSwitcher();
     const option = options[highlighted] ?? options[0];
     if (!option || !selectedRepoId || !selectedWorktreePath) return;
-    const repoName = repos?.find((r) => r.id === selectedRepoId)?.name ?? 'terminal';
-    useTerminalStore.getState().openSession({
-      kind: option.kind === 'agent' ? 'agent' : 'shell',
-      ...(option.kind === 'agent' ? { agentId: option.agent.id } : {}),
-      title: repoName,
-      cwd: selectedWorktreePath,
-      repoId: selectedRepoId,
-    });
     // "Not expanded at all" — a session opened onto a collapsed panel would
     // be invisible until the user separately reached for `terminal.toggle`,
     // which defeats the point of this shortcut. Same rule `terminal.new`
     // enforced before this overlay existed.
-    if (!useUiStore.getState().terminalOpen) useUiStore.getState().setTerminalOpen(true);
-  }, [options, selectedRepoId, selectedWorktreePath, repos]);
+    const showPanel = () => {
+      if (!useUiStore.getState().terminalOpen) useUiStore.getState().setTerminalOpen(true);
+    };
+    const repoName = repos?.find((r) => r.id === selectedRepoId)?.name ?? 'terminal';
+    if (option.kind === 'ollama') {
+      const launchCli = ollamaSettings?.launchCli ?? null;
+      // The bare Ollama row is its own menu, unless a CLI needs a model to open on.
+      const model = option.modelName ?? (launchCli ? (ollamaSettings?.defaultModel ?? null) : null);
+      const command = [ollamaCommand(ollamaSettings?.host ?? null), ...ollamaOpenArgs(model, launchCli)].join(' ');
+      guardLocalLaunch({ model, cli: launchCli }, () => {
+        const session = useTerminalStore.getState().openSession({
+          kind: 'shell',
+          title: option.label,
+          cwd: selectedWorktreePath,
+          repoId: selectedRepoId,
+        });
+        useTerminalStore.getState().queueInput(session.id, `${command}\r`);
+        showPanel();
+      });
+    } else {
+      useTerminalStore.getState().openSession({
+        kind: option.kind === 'agent' ? 'agent' : 'shell',
+        ...(option.kind === 'agent' ? { agentId: option.agent.id } : {}),
+        title: repoName,
+        cwd: selectedWorktreePath,
+        repoId: selectedRepoId,
+      });
+      showPanel();
+    }
+  }, [options, selectedRepoId, selectedWorktreePath, repos, ollamaSettings, guardLocalLaunch]);
 
   useEffect(() => {
     if (!open) return;
@@ -219,7 +270,9 @@ export function TerminalSwitcherOverlay() {
                   style={
                     option.kind === 'agent' && option.agent.accent
                       ? { color: option.agent.accent }
-                      : undefined
+                      : option.kind === 'ollama'
+                        ? { color: option.accent }
+                        : undefined
                   }
                 />
                 <span

@@ -7,6 +7,7 @@
  */
 export const SHARED_CONTRACT_VERSION = '0.1.0' as const;
 
+export * from './access';
 export * from './act';
 export * from './activity-palette';
 export * from './agent-invocation';
@@ -55,6 +56,7 @@ export * from './remote-config';
 export * from './ad-schedule';
 export * from './macos-protected-paths';
 export * from './markdown-image';
+export * from './note-assets';
 export * from './markets';
 export * from './markets-portfolio';
 export * from './mcp';
@@ -133,6 +135,8 @@ export * as map from './map';
 export * from './ollama';
 export * from './ollama-catalogue';
 export * from './ollama-launch';
+export * from './ollama-launch-cli';
+export * from './ollama-launch-context';
 export * from './perf';
 export * from './process-env';
 export * from './redact';

@@ -1,4 +1,5 @@
 import { mstudioFileUrl, type FsScope } from './fs';
+import { parseNoteAssetUrl, type NoteAssetMedia } from './note-assets';
 
 /**
  * How a markdown preview's `![alt](src)` turns into something an `<img>` can
@@ -10,6 +11,8 @@ import { mstudioFileUrl, type FsScope } from './fs';
  * - `https:` loads directly: the app CSP's `img-src` already allows it.
  * - `http:` is refused by that same CSP, so it is reported as `blocked`
  *   rather than left as a silent gap — and the policy is not loosened for it.
+ * - A note asset (`mstudio-file://notes/<noteId>/<hash>.<ext>`, exactly that
+ *   shape) is `note-asset`; main serves only that host's own files.
  * - Anything that climbs above the root, names no file, or is not an image
  *   extension is `invalid`: the preview shows a placeholder, never a request.
  */
@@ -63,6 +66,8 @@ export const mstudioImageUrl = (
 export type MarkdownImageSource =
   | { kind: 'local'; relPath: string }
   | { kind: 'remote'; url: string }
+  /** A note's own image/video (Notes unit C): `mstudio-file://notes/…`, served by main's `notes` host. */
+  | { kind: 'note-asset'; url: string; media: NoteAssetMedia }
   | { kind: 'blocked'; url: string; reason: 'insecure-http' | 'unsupported-scheme' }
   | { kind: 'invalid'; reason: 'empty' | 'escapes-root' | 'not-an-image' };
 
@@ -74,6 +79,8 @@ export function resolveMarkdownImageSrc(
 ): MarkdownImageSource {
   const raw = (src ?? '').trim();
   if (raw.length === 0) return { kind: 'invalid', reason: 'empty' };
+  const asset = parseNoteAssetUrl(raw);
+  if (asset) return { kind: 'note-asset', url: raw, media: asset.media };
 
   // Protocol-relative (`//host/x.png`) is a remote URL, not a root path.
   const absolute = raw.startsWith('//') ? `https:${raw}` : raw;

@@ -15,6 +15,9 @@ import { type FsScopeInput } from '../file-tree';
  * `?as=image`, so main serves nothing but an image extension. No bytes cross
  * IPC, and an SVG stays an `<img>`: it is never inlined as markup.
  *
+ * A note asset (`mstudio-file://notes/…`, Notes unit C) loads as-is from main's
+ * `notes` host, and a video one renders as a `<video controls>`.
+ *
  * `https:` images load directly (the app CSP's `img-src` allows them);
  * `http:` and other schemes are refused by that CSP, so they get a visible
  * "blocked" chip instead of a silent gap. Anything that cannot be resolved,
@@ -50,9 +53,26 @@ export function MarkdownImage({ src, alt, title, width, height, scope, currentRe
     return <ImageChip icon="broken" text={label || 'Image'} detail={src ?? ''} alt={label} />;
   }
 
+  // A note's own video (Notes unit C) — image syntax with a video extension.
+  if (source.kind === 'note-asset' && source.media === 'video') {
+    return (
+      <video
+        src={source.url}
+        controls
+        preload="metadata"
+        aria-label={label || 'Video'}
+        title={title}
+        className="inline-block h-auto max-w-full rounded"
+      />
+    );
+  }
+
   let url: string;
   let detail: string;
-  if (source.kind === 'remote') {
+  if (source.kind === 'note-asset') {
+    url = source.url;
+    detail = label || 'Image';
+  } else if (source.kind === 'remote') {
     url = source.url;
     detail = source.url;
   } else if (scope) {

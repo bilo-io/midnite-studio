@@ -13,6 +13,7 @@ import { ChordsPage } from '../settings/chords-page';
 import { CHORDS_PAGE_ID, type SettingsPageDef } from '../settings/settings-pages';
 import { SettingsView } from '../settings/settings-view';
 import { SuiteAppearancePage } from '../settings/suite-appearance-page';
+import { SUITE_STATUS_BAR_RIGHT_ITEMS } from '../settings/status-bar-settings-section';
 import { SuiteMonitorPage } from '../settings/suite-monitor-page';
 import { AppShell, type AppShellPanels } from './app-shell';
 import { DASHBOARD_VIEW, landingView, SETTINGS_VIEW, type NavConfig } from './nav-config';
@@ -48,7 +49,12 @@ const MONITOR_PAGE: SettingsPageDef = {
  */
 export function suiteAppSettingsPages(statusPanels: AppPanels = {}): SettingsPageDef[] {
   const [appearance, chords] = SUITE_APP_SETTINGS_PAGES as [SettingsPageDef, SettingsPageDef];
-  return [appearance, ...(statusPanels.monitor ? [MONITOR_PAGE] : []), chords];
+  const statusBarItems = statusPanels.monitor ? SUITE_STATUS_BAR_RIGHT_ITEMS : [];
+  const appearancePage: SettingsPageDef = {
+    ...appearance,
+    Page: () => <SuiteAppearancePage statusBarItems={statusBarItems} />,
+  };
+  return [appearancePage, ...(statusPanels.monitor ? [MONITOR_PAGE] : []), chords];
 }
 
 export type SuiteAppShellProps = {

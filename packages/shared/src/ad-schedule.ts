@@ -1,4 +1,4 @@
-import type { AdCadence, AdCreative } from './remote-config';
+import { AD_EVERY_ACTIVE_MINUTES_MIN, type AdCadence, type AdCreative } from './remote-config';
 
 /**
  * Phase 157 Theme E — Pure house-ad interstitial scheduler.
@@ -43,7 +43,8 @@ export function nextAdDue(state: AdScheduleState, cadence: AdCadence, now: numbe
   const effectiveShownToday = state.dayKey === today ? state.shownToday : 0;
   if (effectiveShownToday >= cadence.maxPerDay) return false;
 
-  return state.activeMinutesSinceLast >= cadence.everyActiveMinutes;
+  // Floored here too, so a cadence that skipped AdCadenceSchema can never show ads more often.
+  return state.activeMinutesSinceLast >= Math.max(AD_EVERY_ACTIVE_MINUTES_MIN, cadence.everyActiveMinutes);
 }
 
 /**

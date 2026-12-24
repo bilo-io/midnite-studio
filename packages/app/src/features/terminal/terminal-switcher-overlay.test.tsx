@@ -192,4 +192,55 @@ describe('TerminalSwitcherOverlay', () => {
     cleanup();
     expect(useUiStore.getState().occluders).toBe(0);
   });
+
+  it('lists installed Ollama models and queues ollama run when selected', () => {
+    useUiStore.setState({
+      selectedRepoId: REPO_ID,
+      selectedWorktreePath: CWD,
+      terminalOpen: false,
+      terminalSwitcherOpen: true,
+      terminalSwitcherIndex: 0,
+    });
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(['agents'], agents);
+    useAgentProbeStore.setState({ status, probe: 'ready', pushed: true });
+    queryClient.setQueryData(keys.repos, [{ id: REPO_ID, name: 'demo', path: CWD, worktrees: [] }]);
+    queryClient.setQueryData(['ollama-models'], [{ name: 'qwen3:14b' }]);
+    renderView(<TerminalSwitcherOverlay />, { queryClient });
+
+    expect(screen.getByTestId('terminal-switcher-option-ollama')).toBeDefined();
+    const qwen = screen.getByTestId('terminal-switcher-option-ollama:qwen3:14b');
+    fireEvent.click(qwen);
+
+    const { sessions, pendingInput } = useTerminalStore.getState();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]?.title).toBe('qwen3:14b');
+    expect(pendingInput[sessions[0]!.id]).toBe('ollama run qwen3:14b\r');
+  });
+
+  it('opens a local model in the preferred coding CLI, on the configured host', () => {
+    useUiStore.setState({
+      selectedRepoId: REPO_ID,
+      selectedWorktreePath: CWD,
+      terminalOpen: false,
+      terminalSwitcherOpen: true,
+      terminalSwitcherIndex: 0,
+    });
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(['agents'], agents);
+    useAgentProbeStore.setState({ status, probe: 'ready', pushed: true });
+    queryClient.setQueryData(keys.repos, [{ id: REPO_ID, name: 'demo', path: CWD, worktrees: [] }]);
+    queryClient.setQueryData(['ollama-models'], [{ name: 'qwen3:14b' }]);
+    queryClient.setQueryData(['ollama-settings'], { host: '10.0.0.5:11434', defaultModel: null, launchCli: 'claude' });
+    renderView(<TerminalSwitcherOverlay />, { queryClient });
+
+    expect(screen.getByTestId('terminal-switcher-option-ollama')).toBeDefined();
+    const qwen = screen.getByTestId('terminal-switcher-option-ollama:qwen3:14b');
+    fireEvent.click(qwen);
+
+    const { sessions, pendingInput } = useTerminalStore.getState();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]?.title).toBe('qwen3:14b');
+    expect(pendingInput[sessions[0]!.id]).toBe('OLLAMA_HOST=10.0.0.5:11434 ollama launch claude --model qwen3:14b\r');
+  });
 });

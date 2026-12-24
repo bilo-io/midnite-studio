@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NOTE_ASSET_ID_RE } from '../note-assets';
 
 import { SecretFindingSchema } from '../scan-secrets';
 import { STARTUP_TABS } from '../startup-tabs';
@@ -321,7 +322,10 @@ import {
 } from '../loop-driver';
 import { RunDetailSchema, RunFootprintSchema, RunsGetRequestSchema, RunsListRequestSchema, RunsListResultSchema } from '../runs';
 import { AgentProfileSchema } from '../agent-profiles';
+import { OLLAMA_LAUNCH_CLI_IDS } from '../ollama-launch-cli';
 import {
+  OllamaAppConfigSchema,
+  OllamaAppStateSchema,
   OllamaDaemonStatusSchema,
   OllamaModelDetailSchema,
   OllamaModelSchema,
@@ -2360,6 +2364,26 @@ export const NotesCaptureResponse = z.object({
   noteId: z.string().optional(),
 });
 
+/**
+ * Save an image or video into a note (Notes unit C). The bytes cross once, as a
+ * structured-cloned `Uint8Array`; main sniffs their type (the `name` is a hint for
+ * messages only), caps the size, names the file by content hash and answers the
+ * `mstudio-file://notes/…` ref the note body embeds. Never a path.
+ */
+export const NotesSaveAssetRequest = z.object({
+  noteId: z.string().regex(NOTE_ASSET_ID_RE),
+  name: z.string().max(512).optional(),
+  bytes: z.instanceof(Uint8Array),
+});
+export const NotesSaveAssetResponse = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), ref: z.string(), media: z.enum(['image', 'video']) }),
+  z.object({
+    ok: z.literal(false),
+    kind: z.enum(['unsupported', 'too-large', 'invalid', 'error']),
+    message: z.string(),
+  }),
+]);
+
 // --- prompts (Phase 110 Theme A) --------------------------------------------
 
 /** The user library always; the repository's `.midnite/prompts/` too when `repoId` names one. */
@@ -3553,8 +3577,15 @@ export const OllamaSettingsGetResponse = OllamaSettingsSchema;
 export const OllamaSettingsSetRequest = z.object({
   host: z.string().nullable().optional(),
   defaultModel: z.string().nullable().optional(),
+  launchCli: z.enum(OLLAMA_LAUNCH_CLI_IDS).nullable().optional(),
 });
 export const OllamaSettingsSetResponse = GitOpResultOf(OllamaSettingsSchema);
+
+/** Plain: "not installed" and "never started" are ordinary states, not failures. */
+export const OllamaAppGetResponse = OllamaAppStateSchema;
+/** Partial. Applying quits a running Ollama app, writes, and reopens it. */
+export const OllamaAppSetRequest = OllamaAppConfigSchema.partial();
+export const OllamaAppSetResponse = GitOpResultOf(OllamaAppStateSchema);
 
 // --- ollama search + cloud (Phase 96 Themes D, F) ----------------------------
 

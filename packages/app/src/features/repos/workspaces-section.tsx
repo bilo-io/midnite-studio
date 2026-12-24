@@ -689,7 +689,7 @@ export function WorkspaceMenuButton({ onError }: { onError?: (message: string) =
 
   return (
     <IconButton
-      icon={LuLayers}
+      icon={LuFolderPlus}
       label="Workspaces…"
       size="sm"
       onClick={(event) => {

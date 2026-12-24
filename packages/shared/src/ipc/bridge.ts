@@ -1150,6 +1150,8 @@ export type MidniteStudioBridge = {
     reviewDue: (req: In<typeof S.NotesReviewDueRequest>) => Promise<z.infer<typeof S.NotesReviewDueResponse>>;
     reviewGrade: (req: In<typeof S.NotesReviewGradeRequest>) => Promise<z.infer<typeof S.NotesReviewGradeResponse>>;
     capture: (req: In<typeof S.NotesCaptureRequest>) => Promise<z.infer<typeof S.NotesCaptureResponse>>;
+    /** Notes unit C: store a pasted/dropped/picked image or video; never throws, answers an envelope. */
+    saveAsset: (req: In<typeof S.NotesSaveAssetRequest>) => Promise<z.infer<typeof S.NotesSaveAssetResponse>>;
   };
 
   /**
@@ -2459,6 +2461,11 @@ export type MidniteStudioBridge = {
       set: (
         req: In<typeof S.OllamaSettingsSetRequest>,
       ) => Promise<z.infer<typeof S.OllamaSettingsSetResponse>>;
+    };
+    /** The Ollama desktop app's own settings; `set` restarts the app when it is running. */
+    app: {
+      get: () => Promise<z.infer<typeof S.OllamaAppGetResponse>>;
+      set: (req: In<typeof S.OllamaAppSetRequest>) => Promise<z.infer<typeof S.OllamaAppSetResponse>>;
     };
     /** Scrapes `ollama.com/search` (Theme D) — cached ~1h in main, stale-served on failure. */
     search: (req: In<typeof S.OllamaSearchRequest>) => Promise<z.infer<typeof S.OllamaSearchResponse>>;

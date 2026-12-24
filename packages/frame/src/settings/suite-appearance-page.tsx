@@ -2,6 +2,11 @@ import { useTheme, type ThemePreference } from '@bilo-io/ui/theme';
 import { ACCENT_OPTIONS } from '@bilo-io/shell';
 
 import { useAppearanceStore, type AccentId, type Density, type Motion } from '../prefs/appearance-store';
+import {
+  StatusBarSettingsSection,
+  SUITE_STATUS_BAR_RIGHT_ITEMS,
+  type StatusBarSettingsItem,
+} from './status-bar-settings-section';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -37,7 +42,11 @@ function Choices<T extends string>({ label, value, options, onChange }: { label:
  * suite-prefs file, so a change here shows in every open app (Phase 123 Theme H). Studio keeps its own,
  * larger page (palettes, fonts, effects); those need Studio's stores and wait for the page extraction.
  */
-export function SuiteAppearancePage() {
+export function SuiteAppearancePage({
+  statusBarItems = SUITE_STATUS_BAR_RIGHT_ITEMS,
+}: {
+  statusBarItems?: readonly StatusBarSettingsItem[];
+} = {}) {
   const { preference, setPreference } = useTheme();
   const s = useAppearanceStore();
   return (
@@ -67,6 +76,11 @@ export function SuiteAppearancePage() {
       <Row label="Density">
         <Choices<Density> label="Density" value={s.density} options={['comfortable', 'compact']} onChange={s.setDensity} />
       </Row>
+      {statusBarItems.length > 0 ? (
+        <div className="mt-3">
+          <StatusBarSettingsSection items={statusBarItems} />
+        </div>
+      ) : null}
     </div>
   );
 }

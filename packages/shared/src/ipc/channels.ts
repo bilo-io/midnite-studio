@@ -492,6 +492,10 @@ export const CHANNELS = {
   /** Theme C — the persisted host override + default model; see `ollama/settings-store.ts`. */
   ollamaSettingsGet: 'mstudio:ollama:settings-get',
   ollamaSettingsSet: 'mstudio:ollama:settings-set',
+  /** The Ollama desktop app's own settings (network, model folder, context, cloud, updates). */
+  ollamaAppGet: 'mstudio:ollama:app-get',
+  /** Writes them, quitting and reopening the app around the write when it is running. */
+  ollamaAppSet: 'mstudio:ollama:app-set',
   /**
    * Ollama library search (Phase 96 Theme D) — scrapes `ollama.com/search`
    * (no official search API exists); see `ollama/library-search.ts`. Cached
@@ -679,6 +683,8 @@ export const CHANNELS = {
    * launcher lists Mind as installed, a local Inbox otherwise) and says where it went.
    */
   notesCapture: 'mstudio:notes:capture',
+  /** Store an image/video for a note under the notes data dir; answers its `mstudio-file://notes/…` ref (Notes unit C). */
+  notesSaveAsset: 'mstudio:notes:save-asset',
 
   // --- prompts (Phase 110 Theme A) ------------------------------------------
   // Prompt templates: a repository's `.midnite/prompts/<id>.json` and the app-wide

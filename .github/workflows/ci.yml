@@ -1003,6 +1003,13 @@ jobs:
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: No third-party <script src> in the built renderer
+        # Phase 157 Theme F: the one job that builds the renderer checks the BUILT HTML too
+        # (gate-node's vitest covers every renderer's source HTML on every PR). The job is
+        # continue-on-error, so a hit shows red on this check without blocking the merge.
+        if: steps.scope.outputs.relevant == 'true'
+        run: node scripts/no-third-party-scripts.mjs packages/app/dist
+
       - name: Write the bundle table to the job summary
         if: steps.scope.outputs.relevant == 'true'
         # No `--assert`: this reports, the exit code stays 0 on a breach.

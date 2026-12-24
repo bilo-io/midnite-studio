@@ -4,9 +4,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useFeatureFlagsStore } from '@midnite/studio-frame';
+import {
+  UpgradeGateHost,
+  useEntitlementsStore,
+  useFeatureFlagsStore,
+  useRemoteConfigStore,
+  useUpgradeGateStore,
+} from '@midnite/studio-frame';
 import { CouncilConfigPanel } from '@midnite/studio-feature-councils/renderer/testing';
-import { COUNCIL_SYNTHESIS_PRESETS, MIDNITE_PRICING_URL, type Council } from '@midnite/studio-shared';
+import {
+  ANONYMOUS_ENTITLEMENTS,
+  COUNCIL_SYNTHESIS_PRESETS,
+  DEFAULT_REMOTE_CONFIG,
+  type Council,
+} from '@midnite/studio-shared';
 
 import { DialogHost } from '../../components/dialog-host';
 import { StudioProviders } from '../studio-providers';
@@ -54,7 +65,13 @@ const toggles = () =>
   screen.getAllByTestId('council-member').map((row) => row.querySelector<HTMLButtonElement>('[aria-controls^="council-member-body-"]')!);
 const memberNames = () => toggles().map((toggle) => toggle.textContent);
 
-beforeEach(() => useFeatureFlagsStore.setState({ flags: { 'councils.pro': false } }));
+beforeEach(() => {
+  useFeatureFlagsStore.setState({ flags: { 'councils.pro': false } });
+  // The default remote config sells `feature:councils.pro` at Pro; an anonymous free user is locked out of it.
+  useRemoteConfigStore.setState({ config: DEFAULT_REMOTE_CONFIG });
+  useEntitlementsStore.setState({ entitlements: ANONYMOUS_ENTITLEMENTS });
+  useUpgradeGateStore.setState({ active: null });
+});
 
 afterEach(() => {
   cleanup();
@@ -191,9 +208,15 @@ describe('CouncilConfigPanel — member accordions', () => {
 });
 
 describe('CouncilConfigPanel — member count', () => {
-  it('free: past three opens the upgrade prompt, whose See pricing opens the pricing page', async () => {
-    const { openExternal } = stubBridge();
-    render(<CouncilConfigPanel council={COUNCIL} topic="" onDeleted={() => {}} />, { wrapper: Providers });
+  it('free: past three opens the frame upgrade gate for Councils Pro', () => {
+    stubBridge();
+    render(
+      <>
+        <CouncilConfigPanel council={COUNCIL} topic="" onDeleted={() => {}} />
+        <UpgradeGateHost />
+      </>,
+      { wrapper: Providers },
+    );
     const slider = screen.getByRole('slider', { name: 'Members' });
 
     fireEvent.change(slider, { target: { value: '3' } });
@@ -202,10 +225,11 @@ describe('CouncilConfigPanel — member count', () => {
 
     fireEvent.change(slider, { target: { value: '4' } });
     expect(screen.getAllByTestId('council-member')).toHaveLength(3);
-    const dialog = screen.getByRole('dialog', { name: 'Upgrade to Pro' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'See pricing' }));
-    await waitFor(() => expect(openExternal).toHaveBeenCalledWith({ url: MIDNITE_PRICING_URL }));
-    expect(screen.queryByRole('dialog', { name: 'Upgrade to Pro' })).toBeNull();
+    expect(useUpgradeGateStore.getState().active?.key).toBe('feature:councils.pro');
+    const dialog = screen.getByRole('dialog', { name: /Councils Pro/ });
+    expect(within(dialog).getByText(/Free councils hold up to 3 members/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog', { name: /Councils Pro/ })).toBeNull();
   });
 
   it('pro: the slider reaches five without a prompt', () => {

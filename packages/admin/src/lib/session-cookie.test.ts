@@ -20,7 +20,11 @@ describe('session cookie', () => {
 
   it('refuses a tampered value, another key, junk and an expired session', async () => {
     const sealed = await sealSession(session, SECRET);
-    const flipped = sealed.slice(0, -2) + (sealed.endsWith('A') ? 'B' : 'A') + sealed.slice(-1);
+    // Swap the second-to-last character for a different one. Choosing by the character being
+    // replaced (not the last one) guarantees the value really changes.
+    const target = sealed.at(-2);
+    const flipped = sealed.slice(0, -2) + (target === 'A' ? 'B' : 'A') + sealed.slice(-1);
+    expect(flipped).not.toBe(sealed);
     expect(await unsealSession(flipped, SECRET, NOW)).toBeNull();
     expect(await unsealSession(sealed, 'x'.repeat(40), NOW)).toBeNull();
     expect(await unsealSession('v1.junk', SECRET, NOW)).toBeNull();

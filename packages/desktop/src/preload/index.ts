@@ -553,6 +553,7 @@ const bridge: Pick<
     reviewDue: (req) => call(CHANNELS.notesReviewDue, req),
     reviewGrade: (req) => call(CHANNELS.notesReviewGrade, req),
     capture: (req) => call(CHANNELS.notesCapture, req),
+    saveAsset: (req) => call(CHANNELS.notesSaveAsset, req),
   },
   prompts: {
     list: (req) => call(CHANNELS.promptsList, req),
@@ -1319,6 +1320,10 @@ const bridge: Pick<
     settings: {
       get: () => call(CHANNELS.ollamaSettingsGet),
       set: (req) => call(CHANNELS.ollamaSettingsSet, req),
+    },
+    app: {
+      get: () => call(CHANNELS.ollamaAppGet),
+      set: (req) => call(CHANNELS.ollamaAppSet, req),
     },
     search: (req) => call(CHANNELS.ollamaSearch, req),
     cloudList: () => call(CHANNELS.ollamaCloudList),

@@ -17,7 +17,11 @@ import {
   type UiFont,
   type VisualEffects,
 } from '../../../store/appearance-store';
-import { useTitlebarStatusStore } from '@midnite/studio-frame';
+import {
+  StatusBarSettingsSection,
+  useTitlebarStatusStore,
+  type StatusBarSettingsItem,
+} from '@midnite/studio-frame';
 import { importVsCodeTheme } from '../../themes/importers/vscode-theme-importer';
 import { usePaletteStore } from '../../themes/palette-store';
 import { BUILTIN_PALETTES } from '../../themes/presets';
@@ -35,6 +39,15 @@ import { useUiStore } from '../../../store/ui-store';
  * then regrouped into accordions so eight independent controls read as three
  * topics instead of one undifferentiated column.
  */
+const STUDIO_STATUS_BAR_RIGHT_ITEMS: readonly StatusBarSettingsItem[] = [
+  { id: 'monitor', label: 'System monitor', description: 'CPU, memory, and machine vitals readout (on by default).' },
+  { id: 'finance', label: 'Finance', description: 'Live finance ticker in the footer.' },
+  { id: 'test-verdict', label: 'Test verdict', description: 'Latest test run status for the active repository.' },
+  { id: 'checks-verdict', label: 'Checks verdict', description: 'Forge check status for the active branch.' },
+  { id: 'liveness', label: 'Live sync', description: 'Live update connection indicator.' },
+  { id: 'app-update', label: 'Update', description: 'App update availability pill.' },
+];
+
 export function AppearancePage() {
   const s = useAppearanceStore();
   const aiThinkingStyle = useUiStore((st) => st.aiThinkingStyle);
@@ -190,6 +203,7 @@ export function AppearancePage() {
 
       <TitlebarTimeSettingsAccordion />
       <TitlebarDateSettingsAccordion />
+      <StatusBarSettingsSection items={STUDIO_STATUS_BAR_RIGHT_ITEMS} defaultOpen />
     </div>
   );
 }

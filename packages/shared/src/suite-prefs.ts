@@ -171,6 +171,48 @@ export const MonitorPrefsSchema = z.object({
 });
 export type MonitorPrefs = z.infer<typeof MonitorPrefsSchema>;
 
+// ── status bar ────────────────────────────────────────────────────────────────
+
+/**
+ * Right-side status bar segments that are always shown and cannot be toggled off:
+ * MCP indicator, notification bell, and the mini-FAB (`assistant-menu`, the exact
+ * complement of the large `fab` button).
+ */
+export const STATUS_BAR_ALWAYS_ON_RIGHT_IDS = [
+  'mcp-indicator',
+  'notification-bell',
+  'assistant-menu',
+] as const;
+
+/**
+ * Right-side status bar segments that default to ON (opt-out).
+ * Every other configurable right-side segment defaults to OFF (opt-in).
+ */
+export const STATUS_BAR_OPT_OUT_RIGHT_IDS = ['monitor'] as const;
+
+/** Configurable right-side status bar segment ids in Studio render order. */
+export const STATUS_BAR_RIGHT_ITEM_IDS = [
+  'finance',
+  'test-verdict',
+  'checks-verdict',
+  'liveness',
+  'monitor',
+  'app-update',
+] as const;
+
+export type StatusBarRightItemId = (typeof STATUS_BAR_RIGHT_ITEM_IDS)[number];
+
+/** Default visibility for a configurable right-side status bar segment id. */
+export function defaultRightItemVisible(id: string): boolean {
+  return (STATUS_BAR_OPT_OUT_RIGHT_IDS as readonly string[]).includes(id);
+}
+
+export const StatusBarPrefsSchema = z.object({
+  /** Visibility overrides for right-side status bar segments by id. Missing keys default to `monitor: true`, all others `false`. */
+  rightItems: z.record(z.string(), z.boolean()).default({}),
+});
+export type StatusBarPrefs = z.infer<typeof StatusBarPrefsSchema>;
+
 export const BANNERS_DISMISSED_CAP = 200;
 
 export const BannersPrefsSchema = z.object({
@@ -196,6 +238,8 @@ export const SUITE_PREFS_GROUPS = {
   companion: CompanionPrefsSchema,
   terminal: TerminalPrefsSchema,
   monitor: MonitorPrefsSchema,
+  /** Visibility overrides for right-side status bar segments across all suite apps. */
+  statusBar: StatusBarPrefsSchema,
   /** Phase 134 Theme D: feature flags (`feature-flags.ts`), one value for every suite app. */
   featureFlags: FeatureFlagsPrefsSchema,
   /** Phase 135: which of Studio's features are switched off (`feature-toggles.ts`). Only Studio applies it. */
@@ -219,6 +263,7 @@ export const SuitePrefsSchema = z
     companion: CompanionPrefsSchema,
     terminal: TerminalPrefsSchema,
     monitor: MonitorPrefsSchema,
+    statusBar: StatusBarPrefsSchema,
     featureFlags: FeatureFlagsPrefsSchema,
     studioFeatures: StudioFeaturesPrefsSchema,
     banners: BannersPrefsSchema,

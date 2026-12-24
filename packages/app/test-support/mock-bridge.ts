@@ -131,6 +131,8 @@ export type MockFixtures = {
     contextLength?: number;
     numCtx?: number;
   }[];
+  /** Optional override for `ollama.status()` (defaults to reachable). */
+  ollamaStatus?: { reachable: boolean; version: string | null; host: string };
   /**
    * Overrides `update.releaseNotes`'s canned body (Phase 29 Theme F). Absent
    * falls back to the existing canned copy every spec before this fixture
@@ -3067,9 +3069,9 @@ export function buildMockBridge(data: MockFixtures) {
               backends: ['ollama'],
               accent: '#6E40C9',
               icon: 'SiGithubcopilot',
-              install: 'npm i -g @github/copilot',
-              update: 'npm update -g @github/copilot',
-              uninstall: 'npm rm -g @github/copilot',
+              install: 'curl -fsSL https://gh.io/copilot-install | bash',
+              update: 'curl -fsSL https://gh.io/copilot-install | bash',
+              uninstall: 'rm -f ~/.local/bin/copilot',
               docsUrl: 'https://docs.github.com/en/copilot',
               apiKeyEnvVar: 'GITHUB_TOKEN',
             },
@@ -3696,7 +3698,8 @@ export function buildMockBridge(data: MockFixtures) {
           })),
         },
       }),
-      status: async () => ({ reachable: true, version: '0.1.0', host: 'http://127.0.0.1:11434' }),
+      status: async () =>
+        data.ollamaStatus ?? { reachable: true, version: '0.1.0', host: 'http://127.0.0.1:11434' },
       // Theme G's fit-for-agents check on the Settings ▸ Agent picker
       // (`agent-page.tsx`'s `OllamaBackendRow`) is the only caller in specs
       // today — defaults to a fit model per the fixture's own doc comment.
@@ -3721,6 +3724,17 @@ export function buildMockBridge(data: MockFixtures) {
       }),
       cloudList: async () => ({ ok: true as const, value: { models: [] } }),
       signInStatus: async () => ({ signedIn: false }),
+      settings: {
+        get: async () => ({ host: null, defaultModel: null, launchCli: null }),
+        set: async (req: Record<string, unknown>) => ({
+          ok: true as const,
+          value: { host: null, defaultModel: null, launchCli: null, ...req },
+        }),
+      },
+      app: {
+        get: async () => ({ installed: false, running: false, config: null, reason: 'not-installed' as const }),
+        set: async () => ({ ok: false as const, kind: 'error' as const, message: 'Not installed.' }),
+      },
     },
     video: {
       project: {

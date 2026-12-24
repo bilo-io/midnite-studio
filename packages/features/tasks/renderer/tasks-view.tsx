@@ -725,6 +725,32 @@ export function TasksView() {
           icon={TASKS_ICON}
           title={onRepoIssues ? 'Could not load issues' : 'Could not load tasks'}
           body={itemsError}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <ReloadProjectsButton
+                command={onRepoIssues ? repoIssuesFixCommand(repoIssues.data) : SCOPE_FIX_COMMAND}
+                busy={onRepoIssues ? repoIssues.isFetching : itemsQuery.isFetching}
+                label={onRepoIssues ? `Run \`${repoIssuesFixCommand(repoIssues.data)}\`` : 'Reload'}
+                onReload={() => {
+                  void (onRepoIssues ? repoIssues.refetch() : itemsQuery.refetch());
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  void (onRepoIssues ? repoIssues.refetch() : itemsQuery.refetch());
+                }}
+                disabled={onRepoIssues ? repoIssues.isFetching : itemsQuery.isFetching}
+                className="flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+              >
+                <LuRefreshCw
+                  aria-hidden
+                  className={`h-3.5 w-3.5 ${(onRepoIssues ? repoIssues.isFetching : itemsQuery.isFetching) ? 'animate-spin' : ''}`}
+                />
+                Refresh
+              </button>
+            </div>
+          }
         />
       ) : mode === 'board' ? (
         <BoardView
@@ -850,14 +876,26 @@ const REPO_ISSUES_READ_ONLY =
  * Why the Repo issues source has nothing to show, in the words the Issues
  * view used for the same three outcomes — or `null` when it has rows.
  */
+function stripAnsi(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '');
+}
+
+function repoIssuesFixCommand(data: { cli?: { reason: string } } | undefined): string {
+  if (data?.cli?.reason === 'not-authenticated') return GH_AUTH_LOGIN_COMMAND;
+  return GH_DIAGNOSE_COMMAND;
+}
+
 function repoIssuesProblemText(
   data: { cli?: { reason: string; hint?: string }; disabled?: boolean; error?: string | null } | undefined,
   error: unknown,
 ): string | null {
-  if (data === undefined) return error ? (error instanceof Error ? error.message : String(error)) : null;
-  if (data.cli !== undefined && data.cli.reason !== 'ready') return data.cli.hint || 'The GitHub CLI is unavailable.';
+  if (data === undefined) return error ? stripAnsi(error instanceof Error ? error.message : String(error)) : null;
+  if (data.cli !== undefined && data.cli.reason !== 'ready') {
+    return stripAnsi(data.cli.hint || 'The GitHub CLI is unavailable.');
+  }
   if (data.disabled) return 'Issues are turned off for this repository.';
-  return data.error ?? null;
+  return data.error ? stripAnsi(data.error) : null;
 }
 
 const TYPE_OPTIONS: MultiSelectOption[] = [
@@ -1108,6 +1146,9 @@ function ProjectItemsTable({
 /** How the fix is spelled — shown verbatim, per the phase doc's own rule. */
 const SCOPE_FIX_COMMAND = 'gh auth refresh -s project';
 
+/** Run when `gh` is installed but not signed in. */
+const GH_AUTH_LOGIN_COMMAND = 'gh auth login';
+
 /**
  * What the transport-error state's Reload runs instead. That state means the
  * `forgeProject.list` call itself never answered — not that gh refused — so
@@ -1139,10 +1180,12 @@ function ReloadProjectsButton({
   command,
   busy,
   onReload,
+  label = 'Reload',
 }: {
   command: string;
   busy: boolean;
   onReload: () => void;
+  label?: string;
 }) {
   // No terminal (Coder): Reload only refetches — the command is for the user to run themselves.
   const { runCommand } = useTasksHost();
@@ -1179,7 +1222,7 @@ function ReloadProjectsButton({
       className="flex items-center gap-1.5 rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-50"
     >
       <LuRefreshCw aria-hidden className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
-      Reload
+      {label}
     </button>
   );
 }

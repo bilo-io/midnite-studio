@@ -556,6 +556,26 @@ for every PR a session opens, skill or not.
 Why: on 2026-10-21 a session requested a reviewer on two draft PRs in another repo before any
 self-review had run, which pinged a colleague to read unfinished work.
 
+## CI fails fast: the first real failure ends the wait
+
+**Never wait for a CI run to finish once a job in it has failed for a reason that needs a fix.** The
+fix's push starts a new run, so every minute spent on the old one is wasted, and so are the macOS
+runners it holds. As soon as one job fails:
+
+1. **Read that job's log now**, not when the run ends. `gh run view --log-failed` refuses while the
+   run is going; `gh api repos/<o>/<r>/actions/jobs/<job-id>/logs` does not.
+2. **It needs a fix** → cancel the rest (`gh run cancel <run-id>`), fix it, check it locally, push. Look
+   at the jobs that had already failed too, so one push fixes them all.
+3. **It is not the code** (a download answered 502, a lost runner, a known flake) → cancel the rest and
+   `gh run rerun <run-id> --failed`, once. If it fails the same way again, treat it as real.
+4. **A job was cancelled having never got a runner** ("not acquired by Runner") → nothing to fix, so let
+   the others finish, then rerun the failed jobs.
+
+`node scripts/skills/ci-watch.mjs <pr> --rerun-flakes-once` does all four: run it in the background
+instead of a hand-written loop or `gh pr checks --watch`, both of which sit through the whole run. It
+exits 1 with the failing log's tail the moment there is something to fix. Cancel only the run of the PR
+you are working on, never another session's or main's. A merge still needs every job green.
+
 ## Onboarding another repo
 
 [`templates/midnite/`](templates/midnite/) is the onboarding kit: a repo-agnostic copy of this same

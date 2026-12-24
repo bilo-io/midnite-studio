@@ -15,6 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@bilo-io/ui": "0.2.0",
     "@midnite/studio-shared": "workspace:*",
     "next": "16.5.1",
     "react": "^19.0.0",
