@@ -235,7 +235,7 @@ export function VaultPage() {
         </div>
       </header>
 
-      <div role="tablist" aria-label="Vault" className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-4">
+      <div role="tablist" aria-label="Vault" className={`flex shrink-0 items-center overflow-x-auto border-b border-border ${showLabels ? 'gap-1 px-4' : 'px-2'}`}>
         {TABS.map(({ id, label, Icon }, index) => {
           const isOpen = tab === id;
           const named = showLabels || isOpen;
