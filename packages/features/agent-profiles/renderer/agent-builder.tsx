@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { LuCheck, LuChevronLeft, LuChevronRight, LuCornerDownRight, LuLoaderCircle, LuTriangleAlert, LuX, LuInfo } from 'react-icons/lu';
+import { LuChevronLeft, LuChevronRight, LuCornerDownRight, LuLoaderCircle, LuTriangleAlert } from 'react-icons/lu';
 
-import { FrameModal } from '@midnite/studio-frame';
+import { FrameModal, useToastStore } from '@midnite/studio-frame';
 import {
   AGENT_LIMIT_KEYS,
   AGENT_LIMIT_LABELS,
@@ -19,7 +19,7 @@ import { controlClass, Field } from './field';
 import { useAgentProfilesHost } from './host';
 import { FIELD_INFO } from './info-copy';
 import { panelOf } from './panel-scroll';
-import { FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON } from './ui';
+import { FOCUS_RING, PRIMARY_BUTTON, SAVE_BUTTON, SECONDARY_BUTTON } from './ui';
 import { useSaveAgentProfile } from './use-agent-profiles';
 import { usePageMotion } from './use-page-motion';
 import { usePanelWidth } from './use-panel-width';
@@ -28,7 +28,8 @@ import { WizardDots, WizardSteps, type WizardStep } from './wizard';
 /** Below this the step names collapse and the blueprint pipeline goes horizontal. */
 const NARROW_WIDTH = 720;
 const PROMPT_MAX = 20_000;
-const SAVED_FADE_MS = 2_000;
+/** Long enough to read the running-sessions note. */
+const LONG_TOAST_MS = 8_000;
 
 const SECTIONS = [
   { id: 'identity', label: 'Identity' },
@@ -115,8 +116,8 @@ export interface AgentBuilderProps {
   isNew: boolean;
   /** Called with the draft's name while it differs from what is saved, and `null` once it does not. */
   onDirtyChange: (dirtyName: string | null) => void;
-  /** Called after a save, with the saved profile. */
-  onSaved: (profile: AgentProfile) => void;
+  /** Called after a save: the page returns to the list. */
+  onSaved: () => void;
   /** Called when Discard leaves an unsaved new agent: the page returns to the list. */
   onDone: () => void;
 }
@@ -140,8 +141,6 @@ export function AgentBuilder({ profile, isNew, onDirtyChange, onSaved, onDone }:
   // The steps whose errors are shown: those left behind, and all of them after a refused Save.
   const [checked, setChecked] = useState<ReadonlySet<SectionId>>(new Set());
   const [conflict, setConflict] = useState<{ current: AgentProfile; attempt: AgentProfile } | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
-  const [notice, setNotice] = useState(false);
   const [modelNote, setModelNote] = useState('');
   // `seq` counts moves, so a move to the page already shown (a refused Save) still refocuses.
   const [move, setMove] = useState<{ index: number; direction: 1 | -1; seq: number; to: 'heading' | 'error' }>({
@@ -161,12 +160,19 @@ export function AgentBuilder({ profile, isNew, onDirtyChange, onSaved, onDone }:
   const width = usePanelWidth(root);
   const narrow = width < NARROW_WIDTH;
 
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const baseline = stored ?? initial;
   const dirty = !deepEqual(draft, baseline);
   const canSave = stored === null || dirty;
   const patch = (next: Partial<AgentProfile>): void => {
     setDraft((d) => ({ ...d, ...next }));
-    setJustSaved(false);
   };
 
   // Tell the page when there is something to lose, and that there is not once this unmounts.
@@ -195,13 +201,6 @@ export function AgentBuilder({ profile, isNew, onDirtyChange, onSaved, onDone }:
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-
-  // A saved flag fades after a moment.
-  useEffect(() => {
-    if (!justSaved) return undefined;
-    const t = setTimeout(() => setJustSaved(false), SAVED_FADE_MS);
-    return () => clearTimeout(t);
-  }, [justSaved]);
 
   const goTo = (index: number, to: 'heading' | 'error' = 'heading'): void => {
     const next = Math.max(0, Math.min(SECTIONS.length - 1, index));
@@ -268,10 +267,16 @@ export function AgentBuilder({ profile, isNew, onDirtyChange, onSaved, onDone }:
     if (outcome.status === 'saved') {
       setStored(outcome.profile);
       setDraft(outcome.profile);
-      setJustSaved(true);
-      setNotice(live > 0);
       setConflict(null);
-      onSaved(outcome.profile);
+      const message = `Saved ${outcome.profile.name}.`;
+      const toast =
+        live > 0
+          ? { message: `${message} Running sessions keep their model, prompt and tools until relaunched; limits apply within a few seconds.`, durationMs: LONG_TOAST_MS }
+          : { message };
+      if (host.showToast) host.showToast(toast);
+      else useToastStore.getState().addToast({ message: toast.message, status: 'success' });
+      // Left while the save was pending: do not pull the user back out of wherever they went.
+      if (mounted.current) onSaved();
     } else if (outcome.status === 'conflict') {
       setConflict({ current: outcome.current, attempt });
     } else {
@@ -650,16 +655,6 @@ export function AgentBuilder({ profile, isNew, onDirtyChange, onSaved, onDone }:
         </div>
       </form>
 
-      {notice ? (
-        <div role="status" className="mb-2 flex items-start gap-2 rounded-md border border-border bg-muted/40 p-2 text-xs">
-          <LuInfo aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span className="flex-1">Saved. Running sessions keep their model, prompt and tools until relaunched; limits apply within a few seconds.</span>
-          <button type="button" aria-label="Dismiss" onClick={() => setNotice(false)} className={`rounded ${FOCUS_RING}`}>
-            <LuX aria-hidden className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      ) : null}
-
       <div
         ref={footer}
         data-testid="builder-footer"
@@ -686,11 +681,6 @@ export function AgentBuilder({ profile, isNew, onDirtyChange, onSaved, onDone }:
                 <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-primary" />
                 Unsaved changes
               </>
-            ) : justSaved ? (
-              <span className="flex items-center gap-1.5 text-success">
-                <LuCheck aria-hidden className="h-3.5 w-3.5" />
-                Saved
-              </span>
             ) : stored === null ? (
               'This agent is not saved yet.'
             ) : null}
@@ -699,7 +689,7 @@ export function AgentBuilder({ profile, isNew, onDirtyChange, onSaved, onDone }:
             <button type="button" className={SECONDARY_BUTTON} onClick={onDiscard} disabled={save.isPending || (stored !== null && !dirty)}>
               Discard
             </button>
-            <button type="button" data-testid="builder-save" className={`${PRIMARY_BUTTON} disabled:opacity-40`} onClick={onSave} disabled={!canSave || save.isPending}>
+            <button type="button" data-testid="builder-save" className={SAVE_BUTTON} onClick={onSave} disabled={!canSave || save.isPending}>
               Save
             </button>
           </span>

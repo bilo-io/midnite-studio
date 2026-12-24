@@ -100,6 +100,13 @@ export function AgentsView() {
     if (tab === 'builder') guarded(() => setTab(target));
     else setTab(target);
   };
+  const backToList = (): void => {
+    setDirtyName(null);
+    setDraft(null);
+    setEditingId(null);
+    setDraftIsNew(false);
+    setTab('list');
+  };
   const editing = draft ?? profiles.find((p) => p.id === editingId) ?? null;
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
@@ -165,18 +172,11 @@ export function AgentsView() {
             isNew={draftIsNew}
             onNew={() => open(createBlankAgentProfile(), true)}
             onDirtyChange={onDirtyChange}
-            onSaved={(saved) => {
-              // Keep the saved copy until the list refetches, so the form does not blink to empty.
-              setDraft(saved);
-              setDraftIsNew(false);
+            onSaved={() => {
+              backToList();
+              tabRefs.current.list?.focus();
             }}
-            onDone={() => {
-              setDirtyName(null);
-              setDraft(null);
-              setEditingId(null);
-              setDraftIsNew(false);
-              setTab('list');
-            }}
+            onDone={backToList}
           />
         ) : null}
         {tab === 'info' ? <AgentsInfo /> : null}

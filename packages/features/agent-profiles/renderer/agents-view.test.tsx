@@ -134,6 +134,18 @@ describe('AgentsView', () => {
     await waitFor(() => expect(screen.getByTestId('agents-tab-info').getAttribute('aria-selected')).toBe('true'));
   });
 
+  it('a save from any step returns to Your agents, focuses its tab and asks nothing', async () => {
+    mockBridge([profileFixture({ id: 'profile-a', name: 'Alpha' })]);
+    const { confirm } = mountWith(<AgentsView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Alpha' }));
+    fireEvent.change(screen.getByTestId('builder-name'), { target: { value: 'Beta' } });
+    fireEvent.click(screen.getByTestId('builder-step-limits'));
+    fireEvent.click(screen.getByTestId('builder-save'));
+    await waitFor(() => expect(screen.getByTestId('agents-tab-list').getAttribute('aria-selected')).toBe('true'));
+    expect(document.activeElement).toBe(screen.getByTestId('agents-tab-list'));
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it('does not ask when nothing changed', async () => {
     mockBridge([profileFixture({ id: 'profile-a', name: 'Alpha' })]);
     const { confirm } = mountWith(<AgentsView />);

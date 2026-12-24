@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useToastStore } from '@midnite/studio-frame';
+
 import { AgentBuilder } from './agent-builder';
 import type { AgentProfilesHost } from './host';
 import { mockBridge, mountWith, rosterWithout } from './test-harness';
@@ -9,6 +11,7 @@ import { profileFixture } from './testing';
 
 afterEach(() => {
   cleanup();
+  useToastStore.getState().clearToasts();
   vi.restoreAllMocks();
   delete (window as { matchMedia?: unknown }).matchMedia;
   delete (window as { midniteStudio?: unknown }).midniteStudio;
@@ -54,8 +57,8 @@ describe('AgentBuilder', () => {
     fireEvent.click(saveButton());
     await waitFor(() => expect(bridge.save).toHaveBeenCalled());
     expect(bridge.save.mock.calls[0]![0]).toMatchObject({ profile: { id: 'profile-a', name: 'Beta' }, expectedUpdatedAt: 5 });
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    await screen.findByText('Saved');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(useToastStore.getState().toasts.map((t) => t.message)).toEqual(['Saved Beta.']);
   });
 
   it('sends expectedUpdatedAt null for a new agent, which Save accepts untouched', async () => {
@@ -315,8 +318,9 @@ describe('AgentBuilder', () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  it('shows "Saving…" while the save is pending, then "Saved"', async () => {
+  it('shows "Saving…" while the save is pending, and does not report a save left behind', async () => {
     const bridge = mockBridge([]);
+    const onSaved = vi.fn();
     let release!: () => void;
     bridge.save.mockImplementationOnce(
       ({ profile }: { profile: ReturnType<typeof profileFixture> }) =>
@@ -324,32 +328,26 @@ describe('AgentBuilder', () => {
           release = () => resolve({ ok: true, value: { status: 'saved', profile } } as never);
         }),
     );
-    mountWith(<AgentBuilder {...props()} />, hostWith());
+    const { unmount } = mountWith(<AgentBuilder {...props({ onSaved })} />, hostWith());
     type(name(), 'Beta');
     fireEvent.click(saveButton());
     await screen.findByText('Saving…');
     expect(saveButton().disabled).toBe(true);
+    unmount();
     await act(async () => release());
-    await screen.findByText('Saved');
+    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it('after a save with live sessions, notes that they keep their old settings', async () => {
+  it('uses the host pop-up, saying live sessions keep their old settings', async () => {
     mockBridge([]);
-    mountWith(<AgentBuilder {...props()} />, hostWith({ useLiveSessionCount: () => 2 }));
+    const showToast = vi.fn();
+    mountWith(<AgentBuilder {...props()} />, hostWith({ showToast, useLiveSessionCount: () => 2 }));
     type(name(), 'Beta');
     fireEvent.click(saveButton());
-    await screen.findByText(/Running sessions keep their model, prompt and tools until relaunched/);
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-    expect(screen.queryByText(/Running sessions keep/)).toBeNull();
-  });
-
-  it('shows no live-session notice when none run', async () => {
-    mockBridge([]);
-    mountWith(<AgentBuilder {...props()} />, hostWith({ useLiveSessionCount: () => 0 }));
-    type(name(), 'Beta');
-    fireEvent.click(saveButton());
-    await screen.findByText('Saved');
-    expect(screen.queryByText(/Running sessions keep/)).toBeNull();
+    await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
+    expect(showToast.mock.calls[0]![0].message).toMatch(/^Saved Beta\. Running sessions keep their model, prompt and tools until relaunched/);
+    expect(useToastStore.getState().toasts).toEqual([]);
   });
 
   it('gives every field an info popover', () => {
