@@ -197,7 +197,9 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal, workspace }: T
   });
 
   const headerPath = activeLiveCwd ?? active?.cwd ?? cwd;
-  const workspaceName = workspace && cwd && headerPath === cwd ? workspace.name : undefined;
+  // An output tab stands in no folder: the header names the action it shows.
+  const outputName = active && isOutputSession(active) ? (active.name ?? active.title) : undefined;
+  const workspaceName = outputName ?? (workspace && cwd && headerPath === cwd ? workspace.name : undefined);
 
   return (
     // Named for the e2e suite: the panel's own box is what maximizing changes,
