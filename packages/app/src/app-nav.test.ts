@@ -116,6 +116,7 @@ describe('the rail as the app\'s table of contents', () => {
       // Science
       '/science/notebooks',
       '/science/templates',
+      '/science/reference',
       // Health
       '/health/today',
       '/health/biometrics',
