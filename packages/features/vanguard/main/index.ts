@@ -67,6 +67,7 @@ export {
   type VanguardService,
   type VanguardServiceOptions,
 } from './vanguard-service';
+export type { OpenRunOutput, RunOutput } from './response/run-log';
 export { appBundlePath } from './response/target';
 export {
   createResponseActions,

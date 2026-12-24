@@ -22,6 +22,7 @@ import { EVENT_CHANNELS, studioBrowserLink } from '@midnite/studio-shared';
 import { app, BrowserWindow, clipboard, shell } from 'electron';
 
 import { agentAuditTrail } from '../agent-audit';
+import { studioOutputs } from '../output-sessions';
 import { forgetVisitedOrigin } from '../browser-visited-origins';
 import { createFullDiskAccessProbe } from '../full-disk-access';
 import { defaultLogger } from '../log';
@@ -193,6 +194,9 @@ export async function startVanguardSensors(userData: string): Promise<void> {
       sessions: liveAgentSessions,
       interrupt: interruptSession,
       revokeMcpServer,
+      // A confirmed action streams into a read-only terminal tab. Text goes out; nothing comes back.
+      openRunOutput: ({ title, repoId }) =>
+        studioOutputs.open({ title, group: 'Guardian', cwd: app.getPath('home'), repoId: repoId ?? 'guardian' }),
       // Guard Theme D: only ever handed an `x-apple.systempreferences:` URL from the planner's pane table.
       openSystemSettings: async (url) => {
         if (!url.startsWith('x-apple.systempreferences:')) return false;

@@ -12,6 +12,7 @@ import {
 import type { SecurityFinding } from '@midnite/studio-shared';
 
 import type { SensorRunProcess } from '../sensor-host';
+import { SILENT_LOG, type RunLog } from './run-log';
 import { expandHome } from './target';
 
 /**
@@ -123,34 +124,43 @@ export async function runPackageFix(input: {
   branch: string;
   worktree: string;
   runProcess: SensorRunProcess;
+  /** Shows every command below as it runs. */
+  log?: RunLog;
 }): Promise<Outcome> {
-  const { action, target, argv, branch, worktree, runProcess } = input;
+  const { action, target, argv, branch, worktree, log = SILENT_LOG } = input;
+  const runProcess = log.runner(input.runProcess);
   const git = async (cwd: string, args: string[], timeoutMs = GIT_TIMEOUT_MS) => runProcess('git', ['-C', cwd, ...args], { timeoutMs });
   const fail = (hint: string): { ok: false; error: string } => ({ ok: false, error: hint });
 
+  log.step('Finding the git repository.');
   const top = await git(target.dir, ['rev-parse', '--show-toplevel']);
   if (!top.ok || top.exitCode !== 0) return fail(`${target.dir} is not inside a git repository, so there is no branch to put the fix on.`);
   const root = top.stdout.trim();
   const rel = relative(root, target.dir);
   if (rel.startsWith('..') || isAbsolute(rel)) return fail(`${target.dir} is outside its git repository (${root}); nothing was changed.`);
 
+  log.step(`Checking that branch ${branch} does not exist yet (exit 1 means it does not).`);
   const clash = await git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]);
   if (clash.ok && clash.exitCode === 0) return fail(EXISTING_BRANCH_HINT);
 
+  log.step('Making the branch in a temporary worktree.');
   const added = await git(root, ['worktree', 'add', '-b', branch, worktree, 'HEAD']);
   if (!added.ok || added.exitCode !== 0) return fail(`Could not make a worktree for the fix: ${added.ok ? added.stderr.trim() : added.hint}`);
 
   const cleanUp = async (): Promise<void> => {
+    log.step('Cleaning up: removing the temporary worktree and the branch.');
     await git(root, ['worktree', 'remove', '--force', worktree]);
     await git(root, ['branch', '-D', branch]);
   };
 
+  log.step(`Running ${argv.file} in the worktree.`);
   const ran = await runProcess(argv.file, argv.args, { cwd: join(worktree, rel), timeoutMs: INSTALL_TIMEOUT_MS });
   if (!ran.ok || ran.exitCode !== 0) {
     await cleanUp();
     return fail(ran.ok ? `${argv.file} failed: ${ran.stderr.trim().slice(0, 400)}` : `${argv.file} did not run: ${ran.hint}`);
   }
 
+  log.step('Staging the tracked files it changed (exit 1 from the check means there is something to commit).');
   await git(worktree, ['add', '-u']);
   const staged = await git(worktree, ['diff', '--cached', '--quiet']);
   if (staged.ok && staged.exitCode === 0) {
@@ -158,11 +168,13 @@ export async function runPackageFix(input: {
     return fail(`${basename(argv.file)} changed nothing, so there is nothing to commit.`);
   }
   // The repo's own hooks are arbitrary code and are not run for a commit the app makes.
+  log.step('Committing, without running the repository’s hooks.');
   const committed = await git(worktree, ['-c', 'core.hooksPath=/dev/null', 'commit', '-m', commitMessage(action)]);
   if (!committed.ok || committed.exitCode !== 0) {
     await cleanUp();
     return fail(`Could not commit the change: ${committed.ok ? committed.stderr.trim().slice(0, 400) : committed.hint}`);
   }
+  log.step('Removing the temporary worktree. The branch stays.');
   await git(root, ['worktree', 'remove', '--force', worktree]);
   return { ok: true, detail: `Committed on branch ${branch} in ${root}. Push it and open a pull request from Git when you have read the diff.` };
 }

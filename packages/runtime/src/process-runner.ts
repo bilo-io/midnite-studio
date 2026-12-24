@@ -162,6 +162,8 @@ export type RunProcessDeps<T> = {
   env?: Readonly<Record<string, string>>;
   /** Called with every stdout chunk as it arrives — for a live output stream. */
   onChunk?: (chunk: string) => void;
+  /** Called with every stderr chunk alone, for a caller that must not mix the two streams (stdout is the sink's). */
+  onStderr?: (chunk: string) => void;
   /** Called once, right after a successful spawn — the caller's hook for cancellation. */
   onSpawned?: (handle: { kill: () => void }) => void;
   /**
@@ -241,6 +243,7 @@ export function runProcess<T>(
     child.onStderr((chunk) => {
       stderr = (stderr + chunk).slice(-OUTPUT_TAIL_CAP);
       deps.onChunk?.(chunk);
+      deps.onStderr?.(chunk);
     });
 
     child.onError((error) => settle(notInstalled(error)));

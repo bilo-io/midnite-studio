@@ -84,13 +84,18 @@ export function useResponseAction(onMessage: (message: { text: string; error: bo
     async (findingId: string, action: RemediationAction, confirmed?: string): Promise<void> => {
       if (acting.current) return;
       acting.current = true;
+      // A confirmed action can take minutes; its steps stream into a terminal, and the page says it is under way.
+      if (confirmed) onMessage({ text: 'Running…', error: false });
       let result;
       try {
         result = await bridge()?.vanguard.findings.act({ findingId, action, ...(confirmed ? { confirmed } : {}) });
       } finally {
         acting.current = false;
       }
-      if (!result) return;
+      if (!result) {
+        onMessage(null);
+        return;
+      }
       if (!result.ok) {
         onMessage({ text: failureText(result), error: true });
         return;

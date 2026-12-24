@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createFindingsLedger, type FindingsLedger } from '@midnite/studio-runtime';
-import type { NewSecurityFinding, RemediationAction, SecurityFinding } from '@midnite/studio-shared';
+import { REMEDIATION_ACTION_LABEL, stripAnsi, type NewSecurityFinding, type RemediationAction, type SecurityFinding } from '@midnite/studio-shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -17,6 +17,7 @@ import {
   previewAction,
   radiusDigest,
   runAction as runActionConfirmed,
+  RUN_NOT_SHOWN,
   sameAction,
   type GuardBrowser,
   type ResponseActionDeps,
@@ -765,6 +766,39 @@ describe('update-package and remove-package (Phase 122 Theme G)', () => {
     expect(named('git').some((a) => a.includes('branch -D guard/update-lodash-4-17-21'))).toBe(true);
   });
 
+  it('streams each command, its output and the clean-up to the live tab, in the order they happen', async () => {
+    git.managerExit = 1;
+    const streaming: SensorRunProcess = async (command, args, options) => {
+      if (command === 'pnpm') {
+        options?.onStdout?.('Progress: resolved 1\n');
+        options?.onStderr?.('ERR_PNPM_NO_MATCHING');
+        options?.onStderr?.('_VERSION\n');
+      }
+      return proc(command, args);
+    };
+    let text = '';
+    let title = '';
+    const f = await finding();
+    const actions = actionsFor({
+      runProcess: streaming,
+      openRunOutput: (input) => ((title = input.title), { write: (t) => void (text += t), end: () => undefined }),
+    });
+    await runAction(ledger, actions, f.id, update);
+    expect(title).toBe('Update lodash to 4.17.21');
+    const lines = stripAnsi(text).split('\n');
+    const order = [
+      '$ pnpm up lodash@4.17.21 --ignore-scripts --lockfile-only',
+      '│ Progress: resolved 1',
+      '│ ERR_PNPM_NO_MATCHING_VERSION',
+      '• Cleaning up: removing the temporary worktree and the branch.',
+      '✖ Failed.',
+    ].map((want) => lines.findIndex((l) => l.startsWith(want)));
+    expect(order).not.toContain(-1);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+    expect(lines.some((l) => l.startsWith('$ git ') && l.includes('worktree add'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('$ git ') && l.includes('branch -D'))).toBe(true);
+  });
+
   it('cleans up and says so when nothing changed', async () => {
     git.diffExit = 0;
     const f = await finding();
@@ -1026,6 +1060,17 @@ describe('redact-line and move-to-vault (Phase 122 Theme D)', () => {
     expect((await ledger.get(finding.id))?.status).toBe('resolved');
   });
 
+  it.each(['move-to-vault', 'redact-line'] as const)('%s never shows the value in the live tab, even if the vault quotes it back', async (id) => {
+    const { path, finding } = await secretFinding();
+    const { store } = memoryStore();
+    store.put.mockImplementation(async (_name: string, value: string) => ({ ok: false as const, error: `cannot store ${value}` }));
+    let text = '';
+    const actions = createResponseActions(deps({ secretStore: store, openRunOutput: () => ({ write: (t) => void (text += t), end: () => undefined }) }));
+    await runAction(ledger, actions, finding.id, { id, path, line: 3 });
+    expect(text).toContain('Checking the target again');
+    expect(text).not.toContain(TOKEN.slice(4, 20));
+  });
+
   it('move-to-vault leaves the file alone when the vault refuses the value', async () => {
     const { path, finding } = await secretFinding();
     const { store } = memoryStore({ failPut: true });
@@ -1067,5 +1112,92 @@ describe('redact-line and move-to-vault (Phase 122 Theme D)', () => {
     const actions = createResponseActions(deps({ secretStore: store }));
     expect(await runAction(ledger, actions, finding.id, { id: 'move-to-vault', path, line: 3 })).toMatchObject({ ok: false, message: expect.stringMatching(/2 secrets/) });
     expect(store.put).not.toHaveBeenCalled();
+  });
+});
+
+describe('watching a confirmed action (the live terminal)', () => {
+  function watcher() {
+    const tabs: { title: string; text: string; ended: boolean | null }[] = [];
+    const openRunOutput = vi.fn(({ title }: { title: string; repoId?: string }) => {
+      const tab = { title, text: '', ended: null as boolean | null };
+      tabs.push(tab);
+      return {
+        write: (text: string) => void (tab.text += text),
+        end: (ok: boolean) => void (tab.ended = ok),
+      };
+    });
+    const plain = (i = 0): string => stripAnsi(tabs[i]!.text);
+    return { tabs, openRunOutput, plain };
+  }
+  const chmodFinding = () => fileFinding('.env', 'A=1\n', (path) => [{ id: 'chmod-600', path }], 0o644);
+
+  it('opens one tab named after the action, for the act and not the preview, and ends it with the page’s own words', async () => {
+    const { path, finding } = await chmodFinding();
+    const { tabs, openRunOutput, plain } = watcher();
+    const actions = createResponseActions(deps({ openRunOutput }));
+    const preview = await previewAction(ledger, actions, finding.id, { id: 'chmod-600', path });
+    expect(openRunOutput).not.toHaveBeenCalled();
+    const result = await runAction(ledger, actions, finding.id, { id: 'chmod-600', path }, digestOf(preview));
+    expect(tabs).toHaveLength(1);
+    expect(tabs[0]!.title).toBe(REMEDIATION_ACTION_LABEL['chmod-600']);
+    expect(plain()).toContain('Changing its mode from');
+    // No command ran, so none is shown.
+    expect(plain()).not.toMatch(/^\$ /m);
+    const detail = result.ok ? result.value.detail : undefined;
+    expect(detail).toBeTruthy();
+    expect(plain().trimEnd().endsWith(`✔ Done. ${detail}`)).toBe(true);
+    expect(tabs[0]!.ended).toBe(true);
+  });
+
+  it('shows a refusal too: a target that changed after the confirm ends the tab as failed', async () => {
+    const { path, finding } = await chmodFinding();
+    const { tabs, openRunOutput, plain } = watcher();
+    const actions = createResponseActions(deps({ openRunOutput }));
+    const result = await runAction(ledger, actions, finding.id, { id: 'chmod-600', path }, 'a digest of something else');
+    expect(result).toMatchObject({ ok: false, message: CHANGED_SINCE_CONFIRM });
+    expect(plain()).toContain(`✖ Failed. ${CHANGED_SINCE_CONFIRM}`);
+    expect(tabs[0]!.ended).toBe(false);
+  });
+
+  it('opens nothing without a confirm, for an unconfirmed action, or for one the finding does not carry', async () => {
+    const { path, finding } = await chmodFinding();
+    const { openRunOutput } = watcher();
+    const actions = createResponseActions(deps({ openRunOutput }));
+    await runActionConfirmed(ledger, actions, finding.id, { id: 'chmod-600', path }, undefined);
+    await runActionConfirmed(ledger, actions, finding.id, { id: 'chmod-600', path: '/etc/hosts' }, 'digest');
+    await runActionConfirmed(ledger, actions, finding.id, { id: 'mute' }, 'digest');
+    expect(openRunOutput).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['answers null', () => null],
+    [
+      'throws',
+      () => {
+        throw new Error('no window');
+      },
+    ],
+  ])('still runs the action when opening the tab %s, and says it was not shown', async (_name, openRunOutput) => {
+    const { path, finding } = await chmodFinding();
+    const result = await runAction(ledger, createResponseActions(deps({ openRunOutput })), finding.id, { id: 'chmod-600', path });
+    expect(result).toMatchObject({ ok: true, value: { detail: expect.stringContaining(RUN_NOT_SHOWN) } });
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    // The ledger keeps the action's own record.
+    expect(JSON.stringify((await ledger.get(finding.id))?.actions)).not.toContain(RUN_NOT_SHOWN);
+  });
+
+  it('a tab that fails mid-run changes nothing about the action', async () => {
+    const { path, finding } = await chmodFinding();
+    const broken = {
+      write: () => {
+        throw new Error('gone');
+      },
+      end: () => {
+        throw new Error('gone');
+      },
+    };
+    const result = await runAction(ledger, createResponseActions(deps({ openRunOutput: () => broken })), finding.id, { id: 'chmod-600', path });
+    expect(result).toMatchObject({ ok: true });
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
   });
 });
