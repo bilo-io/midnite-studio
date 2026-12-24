@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AgentDefinition, AgentStatus } from '@midnite/studio-shared';
@@ -32,7 +32,7 @@ const status: AgentStatus[] = [
   { id: 'goose', installed: false, resolvedPath: null },
 ];
 
-function open() {
+function open({ roster = agents, models = [] as string[] } = {}) {
   useUiStore.setState({
     selectedRepoId: REPO_ID,
     selectedWorktreePath: CWD,
@@ -47,7 +47,8 @@ function open() {
   // makes every assertion below synchronous — no `waitFor` for a fetch that
   // would otherwise race the fallback roster it starts from.
   // The roster is the query; install status lives in the one shared probe store.
-  queryClient.setQueryData(['agents'], agents);
+  queryClient.setQueryData(['agents'], roster);
+  queryClient.setQueryData(['ollama-models'], models.map((name) => ({ name })));
   useAgentProbeStore.setState({ status, probe: 'ready', pushed: true });
   queryClient.setQueryData(keys.repos, [{ id: REPO_ID, name: 'demo', path: CWD, worktrees: [] }]);
   return renderView(<TerminalSwitcherOverlay />, { queryClient });
@@ -208,7 +209,7 @@ describe('TerminalSwitcherOverlay', () => {
     queryClient.setQueryData(['ollama-models'], [{ name: 'qwen3:14b' }]);
     renderView(<TerminalSwitcherOverlay />, { queryClient });
 
-    expect(screen.getByTestId('terminal-switcher-option-ollama')).toBeDefined();
+    expect(screen.queryByTestId('terminal-switcher-option-ollama')).toBeNull();
     const qwen = screen.getByTestId('terminal-switcher-option-ollama:qwen3:14b');
     fireEvent.click(qwen);
 
@@ -234,7 +235,7 @@ describe('TerminalSwitcherOverlay', () => {
     queryClient.setQueryData(['ollama-settings'], { host: '10.0.0.5:11434', defaultModel: null, launchCli: 'claude' });
     renderView(<TerminalSwitcherOverlay />, { queryClient });
 
-    expect(screen.getByTestId('terminal-switcher-option-ollama')).toBeDefined();
+    expect(screen.queryByTestId('terminal-switcher-option-ollama')).toBeNull();
     const qwen = screen.getByTestId('terminal-switcher-option-ollama:qwen3:14b');
     fireEvent.click(qwen);
 
@@ -242,5 +243,24 @@ describe('TerminalSwitcherOverlay', () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0]?.title).toBe('qwen3:14b');
     expect(pendingInput[sessions[0]!.id]).toBe('OLLAMA_HOST=10.0.0.5:11434 ollama launch claude --model qwen3:14b\r');
+  });
+
+  it('groups agents and local models under headings only when there is at least one of each', () => {
+    open({ models: ['qwen3:14b'] });
+    const frontier = within(screen.getByRole('group', { name: 'Frontier' }));
+    const local = within(screen.getByRole('group', { name: 'Local' }));
+    expect(frontier.getAllByRole('radio').map((el) => el.textContent)).toEqual(['Claude', 'Cursor']);
+    expect(local.getAllByRole('radio').map((el) => el.textContent)).toEqual(['qwen3:14b']);
+    // Terminal belongs to neither, and stays first in cycling order.
+    expect(screen.getAllByRole('radio')[0]?.textContent).toBe('Terminal');
+    cleanup();
+
+    open();
+    expect(screen.queryByRole('group')).toBeNull();
+    cleanup();
+
+    open({ roster: agents.filter((a) => a.id === 'goose'), models: ['qwen3:14b'] });
+    expect(screen.getByTestId('terminal-switcher-option-ollama:qwen3:14b')).toBeDefined();
+    expect(screen.queryByRole('group')).toBeNull();
   });
 });
