@@ -103,7 +103,7 @@ export function OverviewPane() {
 
   return (
     <div className="flex flex-col gap-3" data-testid="guardian-overview">
-      <div className="sticky top-0 z-30 -mx-2 flex flex-col rounded-md bg-background/90 backdrop-blur">
+      <div className="sticky top-0 z-30 -mx-6 flex flex-col border-b border-border bg-background px-4">
         <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
           <p className="min-w-0 flex-1 text-xs text-muted-foreground" role="status">
             {stale.length > 0 ? (
