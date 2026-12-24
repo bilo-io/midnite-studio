@@ -68,7 +68,7 @@ an argument, print only that family's branch, in more detail.
 │
 └─ Setup and safety
    ├─ /midnite-setup              scaffold a brand-new repo on this workflow
-   └─ /midnite-sanitize           audit a third-party skill or MCP before installing it
+   └─ /midnite-sanitize           audit a skill, MCP, app or repo before you install or run it
 ```
 
 ## 3 · When to use which
