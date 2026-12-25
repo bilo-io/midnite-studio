@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { resourceRefLink } from './domain/resource-ref';
-import { studioBrowserLink, studioCaptureLink, studioSettingsLink, studioViewLink } from './studio-link';
+import { studioBrowserLink, studioCaptureLink, studioScienceLink, studioSettingsLink, studioViewLink } from './studio-link';
 
 describe('studio-link', () => {
   it('builds a view link, keeping a tab only next to media', () => {
@@ -13,6 +13,12 @@ describe('studio-link', () => {
     expect(studioViewLink('assets', 'map')).toBe('midnite-studio://view?id=assets&tab=map');
     expect(studioViewLink('game-engine', 'levels')).toBe('midnite-studio://view?id=game-engine&tab=levels');
     expect(studioViewLink('sessions', 'game')).toBe('midnite-studio://view?id=sessions');
+  });
+
+  it('builds a Science link, keeping a notebook only on its own tab', () => {
+    expect(studioViewLink('science', 'reference')).toBe('midnite-studio://view?id=science&tab=reference');
+    expect(studioScienceLink('notebooks', 'nb-abcdefgh1234')).toBe('midnite-studio://view?id=science&tab=notebooks&notebook=nb-abcdefgh1234');
+    expect(studioScienceLink('sim-agents', 'nb-abcdefgh1234')).toBe('midnite-studio://view?id=science&tab=sim-agents');
   });
 
   it('builds a settings link carrying the page', () => {

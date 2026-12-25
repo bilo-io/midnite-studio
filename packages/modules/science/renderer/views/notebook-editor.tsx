@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import { LuArrowDown, LuArrowUp, LuCopy, LuPlus, LuTrash2, LuVariable } from 'react-icons/lu';
+import { LuArrowDown, LuArrowUp, LuCopy, LuDownload, LuPlus, LuTrash2, LuVariable } from 'react-icons/lu';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
-import type { ScienceCell, ScienceNotebook, ScienceSimulationCell, ScienceTableCell } from '@midnite/studio-shared';
+import type { ScienceCell, ScienceExportFormat, ScienceNotebook, ScienceSimulationCell, ScienceTableCell } from '@midnite/studio-shared';
 
 import type { PlotSamples } from '../plot/sample';
 import { trackOpenDraft } from '../notebook-append';
@@ -24,6 +24,12 @@ const KINDS: { kind: CellKind; label: string }[] = [
   { kind: 'table', label: 'Table' },
   { kind: 'molecule', label: 'Molecule' },
   { kind: 'simulation', label: 'Simulation' },
+];
+
+const EXPORTS: { format: ScienceExportFormat; label: string }[] = [
+  { format: 'md', label: 'Markdown (.md)' },
+  { format: 'html', label: 'Web page (.html)' },
+  { format: 'json', label: 'Midnyte notebook (.json)' },
 ];
 
 const VIEW_SHORTCUTS: Record<string, string> = {
@@ -50,7 +56,8 @@ type Props = {
  * notebook id by its parent, so switching notebooks remounts it and the old draft flushes on unmount.
  */
 export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell, onOpenSimulation }: Props) {
-  const { IconButton } = useFrameChrome();
+  const { IconButton, useDialogs } = useFrameChrome();
+  const dialogs = useDialogs();
   const draft = useMemo(
     () =>
       createNotebookDraft({
@@ -77,6 +84,8 @@ export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell
   const [activeCellId, setActiveCellId] = useState<string | null>(cells[0]?.id ?? null);
   const [activeSimulationCellId, setActiveSimulationCellId] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [exported, setExported] = useState<{ ok: boolean; text: string } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const cellRefs = useRef(new Map<string, HTMLElement>());
 
   const insertSymbolIntoActiveCell = (symbol: string) => {
@@ -125,6 +134,25 @@ export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell
     if (res.ok) {
       draft.setSavedTitle(next);
       onSaved();
+    }
+  };
+
+  /** Writes what is on screen, answers included, to a file the user picks, and says how it went. */
+  const exportAs = async (format: ScienceExportFormat) => {
+    setExporting(true);
+    setExported(null);
+    try {
+      // The exporters bring a server-side React renderer with them: loaded only when one is used.
+      const { exportNotebookText } = await import('../io/export-notebook');
+      const { notebook: current } = draft.getState();
+      const content = exportNotebookText(format, current, compute);
+      const res = (await bridge()?.science?.exportNotebook({ format, content, suggestedName: current.title })) ?? noBridge<{ name: string } | { cancelled: true }>();
+      if (!res.ok) setExported({ ok: false, text: `Not exported — ${res.kind === 'error' ? res.message : 'the file could not be written'}` });
+      else if ('name' in res.value) setExported({ ok: true, text: `Exported to ${res.value.name}` });
+    } catch (e) {
+      setExported({ ok: false, text: `Not exported — ${e instanceof Error ? e.message : String(e)}` });
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -190,6 +218,27 @@ export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell
         ) : state.dirty ? (
           <span className="text-xs opacity-60">Saving…</span>
         ) : null}
+        {exported !== null ? (
+          <span role={exported.ok ? 'status' : 'alert'} className={`min-w-0 truncate text-xs ${exported.ok ? 'opacity-70' : 'text-red-400'}`} title={exported.text}>
+            {exported.text}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          aria-haspopup="menu"
+          disabled={exporting}
+          onClick={(e) => {
+            const { left, bottom } = e.currentTarget.getBoundingClientRect();
+            dialogs.openMenu?.(
+              { clientX: left, clientY: bottom + 4 },
+              EXPORTS.map(({ format, label }) => ({ label, onSelect: () => void exportAs(format) })),
+            );
+          }}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs transition-colors hover:bg-muted disabled:opacity-50"
+        >
+          <LuDownload className="h-3.5 w-3.5" aria-hidden />
+          <span>{exporting ? 'Exporting…' : 'Export'}</span>
+        </button>
         <button
           type="button"
           aria-pressed={inspectorOpen}

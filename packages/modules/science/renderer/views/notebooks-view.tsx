@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
-import { LuCopy, LuLayoutTemplate, LuPin, LuPlus, LuSearch, LuTrash2, LuX, LuPencil } from 'react-icons/lu';
+import { LuCopy, LuLayoutTemplate, LuPin, LuPlus, LuSearch, LuTrash2, LuUpload, LuX, LuPencil } from 'react-icons/lu';
 import { PiFlaskFill } from 'react-icons/pi';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
@@ -46,6 +46,8 @@ export function NotebooksView({
   const [search, setSearch] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dragTabId, setDragTabId] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const list = useQuery({
     queryKey: LIST_KEY,
@@ -124,6 +126,28 @@ export function NotebooksView({
     }
   };
 
+  /** Picks a Markdown, Jupyter or Midnyte notebook file and opens it as a new notebook. */
+  const importFile = async () => {
+    setImporting(true);
+    setImportError(null);
+    try {
+      const picked = (await bridge()?.science?.importNotebook()) ?? noBridge<{ cancelled: true }>();
+      if (!picked.ok) return setImportError(picked.kind === 'error' ? picked.message : 'Could not read the file.');
+      if (!('text' in picked.value)) return;
+      const { importNotebookText } = await import('../io/import-notebook');
+      const parsed = importNotebookText(picked.value);
+      if (!parsed.ok) return setImportError(parsed.message);
+      const res = (await bridge()?.science?.create(parsed.notebook)) ?? noBridge<{ notebook: ScienceNotebook }>();
+      if (!res.ok) return setImportError(res.kind === 'error' ? res.message : 'Could not save the notebook.');
+      await refresh();
+      ui.getState().openTab(res.value.notebook.id);
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const duplicate = async (n: ScienceNotebookSummary) => {
     const readRes = (await bridge()?.science?.read({ id: n.id })) ?? noBridge<{ notebook: ScienceNotebook }>();
     if (!readRes.ok) return;
@@ -183,7 +207,24 @@ export function NotebooksView({
           >
             <LuPlus aria-hidden /> New notebook
           </button>
+          <button
+            type="button"
+            title="Import a Markdown, Jupyter or Midnyte notebook file"
+            disabled={importing}
+            onClick={() => void importFile()}
+            className="inline-flex items-center justify-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
+          >
+            <LuUpload aria-hidden /> Import
+          </button>
         </div>
+        {importError !== null ? (
+          <div role="alert" className="flex items-start gap-2 rounded-md border border-red-500/40 p-2 text-xs">
+            <span className="min-w-0 flex-1">Not imported — {importError}</span>
+            <button type="button" aria-label="Dismiss" onClick={() => setImportError(null)}>
+              <LuX aria-hidden />
+            </button>
+          </div>
+        ) : null}
         <div className="relative flex items-center">
           <LuSearch className="pointer-events-none absolute left-2 h-3.5 w-3.5 opacity-50" aria-hidden />
           <input

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeAgentRunParam, encodeRefParam, resourceRefLink, studioAccountLink, studioCaptureLink, studioRunLinkFromParam, studioSettingsLink, studioViewLink } from '@midnite/studio-shared';
+import { encodeAgentRunParam, encodeRefParam, resourceRefLink, studioAccountLink, studioCaptureLink, studioRunLinkFromParam, studioScienceLink, studioSettingsLink, studioViewLink } from '@midnite/studio-shared';
 import { parseDeepLink } from './protocol-parse';
 
 describe('parseDeepLink', () => {
@@ -69,6 +69,18 @@ describe('parseDeepLink', () => {
     expect(parseDeepLink(studioViewLink('assets', 'terrain'))).toEqual({ kind: 'view', view: 'assets', tab: 'terrain' });
     expect(parseDeepLink('midnite-studio://view?id=assets&tab=doc')).toEqual({ kind: 'view', view: 'assets' });
     expect(parseDeepLink('midnite-studio://view?id=game-engine&tab=sprite')).toEqual({ kind: 'view', view: 'game-engine' });
+  });
+
+  it('parses a Science link to a tab or a notebook, and drops a bad one of either', () => {
+    expect(parseDeepLink(studioViewLink('science', 'sim-worlds'))).toEqual({ kind: 'view', view: 'science', tab: 'sim-worlds' });
+    expect(parseDeepLink(studioScienceLink('templates'))).toEqual({ kind: 'view', view: 'science', tab: 'templates' });
+    const id = 'nb-abcdefgh1234';
+    const opened = { kind: 'view', view: 'science', tab: 'notebooks', notebook: id };
+    expect(parseDeepLink(studioScienceLink('notebooks', id))).toEqual(opened);
+    expect(parseDeepLink(`midnite-studio://view?id=science&notebook=${id}`)).toEqual(opened);
+    expect(parseDeepLink('midnite-studio://view?id=science&tab=notebooks&notebook=..%2F..%2Fetc%2Fpasswd')).toEqual({ kind: 'view', view: 'science', tab: 'notebooks' });
+    expect(parseDeepLink('midnite-studio://view?id=science&tab=roadmap')).toEqual({ kind: 'view', view: 'science' });
+    expect(parseDeepLink(`midnite-studio://view?id=notes&notebook=${id}`)).toEqual({ kind: 'view', view: 'notes' });
   });
 
   it("parses Startup's tabs, and drops one the view does not have", () => {

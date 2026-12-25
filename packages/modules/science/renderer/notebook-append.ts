@@ -5,6 +5,7 @@ import {
   ScienceCellSchema,
   type GitOpResult,
   type ScienceCell,
+  type ScienceNotebook,
   type ScienceSimulationCell,
   type ScienceTableCell,
 } from '@midnite/studio-shared';
@@ -125,6 +126,20 @@ async function append(input: NewNotebookCell): Promise<NotebookAppendResult> {
     scienceUiStore().getState().openTab(result.value.id);
   }
   return result;
+}
+
+/** Opens a notebook by id, as a link does; an id that no longer reads answers why and changes nothing. */
+export async function openNotebook(id: string): Promise<GitOpResult<{ title: string }>> {
+  try {
+    const read = (await bridge()?.science?.read({ id })) ?? noBridge<{ notebook: ScienceNotebook }>();
+    if (!read.ok) return failure(messageOf(read));
+    // Listed first: the notebooks view closes an id its list does not know.
+    await notebooksChanged();
+    scienceUiStore().getState().openTab(id);
+    return { ok: true, value: { title: read.value.notebook.title } };
+  } catch (e) {
+    return failure(e instanceof Error ? e.message : String(e));
+  }
 }
 
 let queue: Promise<unknown> = Promise.resolve();
