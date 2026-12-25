@@ -52,4 +52,35 @@ describe('runNotebook', () => {
     const run = runNotebook([plot, c('c-aaaaaaaa', 'k = 3')]);
     expect(run.samples['c-pppppppp']!.series[0]!.ys.at(-1)).toBeCloseTo(3);
   });
+
+  it('binds table cells with valid varName into scope and filters nulls in stats helpers', () => {
+    const table: ScienceCell = {
+      kind: 'table',
+      id: 'c-tttttttt',
+      name: 'Experiment',
+      varName: 'data',
+      columns: ['time', 'temp'],
+      rows: [
+        [0, 10],
+        [1, null],
+        [2, 20],
+        [3, 30],
+      ],
+    };
+    const r = evaluateNotebook([
+      table,
+      c('c-m1111111', 'mean(data.temp)'),
+      c('c-m2222222', 'median(data.temp)'),
+      c('c-m3333333', 'std(data.temp)'),
+      c('c-m4444444', 'min(data.temp)'),
+      c('c-m5555555', 'max(data.temp)'),
+      c('c-m6666666', 'sum(data.temp)'),
+    ]);
+    expect(r['c-m1111111']).toMatchObject({ ok: true, text: '20' });
+    expect(r['c-m2222222']).toMatchObject({ ok: true, text: '20' });
+    expect(r['c-m3333333']).toMatchObject({ ok: true, text: '10' });
+    expect(r['c-m4444444']).toMatchObject({ ok: true, text: '10' });
+    expect(r['c-m5555555']).toMatchObject({ ok: true, text: '30' });
+    expect(r['c-m6666666']).toMatchObject({ ok: true, text: '60' });
+  });
 });

@@ -8,7 +8,7 @@ import { SCIENCE_CHROME } from '../compose/science-chrome';
 import { NotebookEditor } from './notebook-editor';
 
 const notebook: ScienceNotebook = {
-  version: 1,
+  version: 2,
   id: 'nb-aaaaaaaaaaaa',
   title: 'Kinematics',
   discipline: 'physics',

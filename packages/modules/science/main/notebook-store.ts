@@ -54,7 +54,7 @@ export function createNotebookStore(dir: string, trashItem: (path: string) => Pr
       try {
         const now = new Date().toISOString();
         const notebook: ScienceNotebook = {
-          version: 1,
+          version: 2,
           id: store.mintId(),
           title: input.title,
           discipline: input.discipline,

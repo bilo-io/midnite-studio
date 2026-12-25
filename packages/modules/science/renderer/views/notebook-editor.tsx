@@ -12,11 +12,13 @@ import { ComputeResult } from './compute-cell';
 import { MoleculeCellView } from './molecule-cell';
 import { PlotCellView } from './plot-cell';
 import { MarkdownCell } from './markdown-cell';
+import { TableCellView } from './table-cell';
 
 const KINDS: { kind: CellKind; label: string }[] = [
   { kind: 'markdown', label: 'Text' },
   { kind: 'compute', label: 'Compute' },
   { kind: 'plot', label: 'Plot' },
+  { kind: 'table', label: 'Table' },
   { kind: 'molecule', label: 'Molecule' },
 ];
 
@@ -284,5 +286,7 @@ function CellBody({
       return <PlotCellView cell={cell} samples={samples} onChange={onChange} />;
     case 'molecule':
       return <MoleculeCellView cell={cell} onChange={onChange} />;
+    case 'table':
+      return <TableCellView cell={cell} onChange={onChange} />;
   }
 }

@@ -5,7 +5,7 @@ import type { ScienceNotebook } from '@midnite/studio-shared';
 import { AUTOSAVE_MS, blankCell, createNotebookDraft, moveCell } from './notebook-draft';
 
 const base: ScienceNotebook = {
-  version: 1,
+  version: 2,
   id: 'nb-aaaaaaaaaaaa',
   title: 'T',
   discipline: 'maths',
