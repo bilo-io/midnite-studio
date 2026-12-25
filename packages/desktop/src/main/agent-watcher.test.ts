@@ -554,7 +554,9 @@ describe('the foreground answer a reattaching pane asks for', () => {
     ['ssh', [row(SHELL_PID, 'Ss', '-zsh', 1), row(2, 'S+', 'ssh host')], { command: 'ssh host' }],
     ['a nested shell', [row(SHELL_PID, 'Ss', '-zsh', 1), row(2, 'S+', 'bash')], { command: 'bash' }],
     ['a suspended TUI', [...shellOnly, row(2, 'T', 'vim')], { command: null }],
-    ['a shell replaced by exec', [row(SHELL_PID, 'Ss+', 'vim notes', 1)], { command: null }],
+    // Flags only, like a shell's: nothing but the name tells these from a prompt.
+    ['a shell replaced by exec', [row(SHELL_PID, 'Ss+', 'claude --continue', 1)], { command: null }],
+    ['a shell replaced by a bare exec', [row(SHELL_PID, 'Ss+', 'claude', 1)], { command: null }],
     ['a script that replaced the shell', [row(SHELL_PID, 'Ss+', '/bin/bash ./tui.sh', 1)], { command: null }],
     ['a shell running a command string', [row(SHELL_PID, 'Ss+', 'sh -c ./tui', 1)], { command: null }],
     ['a shell that does not hold the foreground', [row(SHELL_PID, 'Ss', '/bin/zsh -l', 1)], { command: null }],
