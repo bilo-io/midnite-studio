@@ -209,17 +209,18 @@ function fakeRuntime(initial: 'running' | 'absent' = 'absent') {
   return { rt, calls, specs, states };
 }
 
-function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean; allowlist?: string[]; sandbox?: boolean; caps?: Record<string, number>; repos?: { repo: string; hosts: string[] }[] } = {}) {
+function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { id: number; name: string; online: boolean }[]; token?: boolean; allowlist?: string[]; sandbox?: boolean; caps?: Record<string, number>; repos?: { repo: string; hosts: string[] }[]; root?: string } = {}) {
   let sandboxOn = over.sandbox === true;
+  const root = over.root ?? '/runner';
   const vault = fakeVault();
   if (over.token !== false) vault.entries.set(`forge-accounts:${forgeAccountKey(3939)}`, 'ADMIN');
   const rt = fakeRuntime();
-  const files = new Set<string>([sandboxClientCertFile('/runner'), ...(over.registered ? ['/runner/.runner'] : [])]);
+  const files = new Set<string>([sandboxClientCertFile(root), ...(over.registered ? ['/runner/.runner'] : [])]);
   // The executor writes its client certificate when it starts (unless a test says it never does).
   let executorWritesCerts = true;
   const run = rt.rt.run;
   rt.rt.run = async (s) => {
-    if (s.name === 'midnite-runner-executor' && executorWritesCerts) files.add(sandboxClientCertFile('/runner'));
+    if (s.name === 'midnite-runner-executor' && executorWritesCerts) files.add(sandboxClientCertFile(root));
     return run(s);
   };
   const written = new Map<string, string>();
@@ -232,7 +233,8 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     createUser: vi.fn(async () => ({ ok: true as const, value: undefined })),
   };
   let forge = over.forge ?? FORGE_RUNNING;
-  const sup = createRunnerSupervisor({
+  // A second call is the app relaunched: a new supervisor over the same containers, files and settings.
+  const launch = () => createRunnerSupervisor({
     exec: async () => ({ ok: true, stdout: '', stderr: '', exitCode: 0 }),
     vault,
     forgeStatus: () => forge,
@@ -240,7 +242,7 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
     adminApi: () => api,
     ensureDir: async () => undefined,
     fileExists: async (p) => files.has(p),
-    removeFile: async (p) => void files.delete(p),
+    removeFile: async (p) => void (files.delete(p), written.delete(p)),
     writeFile: async (p, c) => void written.set(p, c),
     readFile: async (p) => written.get(p) ?? null,
     sleep: async () => undefined,
@@ -250,10 +252,12 @@ function setup(over: { forge?: ForgejoStatus; registered?: boolean; runners?: { 
       ...(over.caps ? { caps: over.caps } : {}),
       ...(over.repos ? { repos: over.repos } : {}),
     }),
-    root: '/runner',
+    // A moved storage root is only known by asking (Theme J); the plain setup passes the folder directly.
+    ...(over.root ? { resolveRoot: async () => root } : { root }),
     image,
   });
-  return { sup, rt, api, files, written, noCerts: () => (executorWritesCerts = false), setSandbox: (on: boolean) => (sandboxOn = on), setForge: (f: ForgejoStatus) => (forge = f) };
+  const sup = launch();
+  return { sup, launch, over, rt, api, files, written, noCerts: () => (executorWritesCerts = false), setSandbox: (on: boolean) => (sandboxOn = on), setForge: (f: ForgejoStatus) => (forge = f) };
 }
 
 describe('runner supervisor', () => {
@@ -412,11 +416,92 @@ describe('runner supervisor', () => {
     expect(old.rt.calls).toContain('run midnite-runner-executor');
     expect(old.rt.calls).toContain(`remove ${RUNNER_CONTAINER_NAME}`);
 
-    const whole = setup({ sandbox: true });
-    for (const n of [RUNNER_CONTAINER_NAME, 'midnite-runner-executor', 'midnite-runner-egress']) await whole.rt.rt.run({ name: n } as ContainerSpec);
+    // Up from the settings it still has: left alone, by this launch and by the next one.
+    const whole = setup({ sandbox: true, caps: { timeoutMinutes: 5 }, repos: [{ repo: 'me/app', hosts: ['crates.io'] }] });
+    expect((await whole.sup.start()).ok).toBe(true);
     const before = whole.rt.calls.length;
     expect((await whole.sup.start()).ok).toBe(true);
+    expect((await whole.launch().start()).ok).toBe(true);
     expect(whole.rt.calls.slice(before)).toEqual([]);
+  });
+  it('rebuilds a sandbox left up by an earlier launch when its caps or hosts have changed since', async () => {
+    const { rt, sup, launch, over, written } = setup({ sandbox: true, repos: [{ repo: 'me/app', hosts: ['crates.io', 'cdn.example.net'] }] });
+    expect((await sup.start()).ok).toBe(true);
+    expect(written.get('/runner/config.yaml')).toContain('  timeout: 60m');
+
+    // The 60-minute runner outlived the app (start mode `always`); the user has since asked for one minute.
+    over.caps = { timeoutMinutes: 1 };
+    rt.calls.length = 0;
+    expect((await launch().start()).ok).toBe(true);
+    expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);
+    expect(rt.calls).toContain(`run ${RUNNER_CONTAINER_NAME}`);
+    expect(written.get('/runner/config.yaml')).toContain('  timeout: 1m');
+
+    // A host removed from a repo that keeps others: the same runners are wanted, but the old proxy would still allow it.
+    over.repos = [{ repo: 'me/app', hosts: ['crates.io'] }];
+    rt.calls.length = 0;
+    expect((await launch().start()).ok).toBe(true);
+    expect(rt.calls).toContain('run midnite-runner-egress');
+    expect(written.get('/runner/egress/squid.conf')).not.toContain('cdn.example.net');
+  });
+  it('rebuilds a sandbox it has no record of, and records nothing for a start that failed', async () => {
+    const { rt, sup, written, noCerts } = setup({ sandbox: true });
+    for (const n of [RUNNER_CONTAINER_NAME, 'midnite-runner-executor', 'midnite-runner-egress']) await rt.rt.run({ name: n } as ContainerSpec);
+    noCerts();
+    written.set('/runner/egress/applied.sha256', 'stale');
+    expect((await sup.start()).ok).toBe(false);
+    expect(rt.calls).toContain(`stop ${RUNNER_CONTAINER_NAME}`);
+    expect(written.has('/runner/egress/applied.sha256')).toBe(false);
+  });
+  it('the record of the applied sandbox holds no secret and does not change between identical starts', async () => {
+    const { sup, written } = setup({ sandbox: true, repos: [{ repo: 'me/app', hosts: ['crates.io'] }] });
+    await sup.start();
+    const first = written.get('/runner/egress/applied.sha256');
+    expect(first).toMatch(/^[a-f0-9]{64}\n$/);
+    await sup.stop();
+    await sup.start(); // fresh proxy secrets, same settings
+    expect(written.get('/runner/egress/applied.sha256')).toBe(first);
+  });
+  it('on a moved storage root, a relaunch still finds and stops the repo runners the last one left', async () => {
+    const repoRunner = `midnite-runner-egress-${egressRepoId('me/app')}`;
+    const at = { sandbox: true, root: '/Volumes/Ext/runner', repos: [{ repo: 'me/app', hosts: ['crates.io'] }] };
+    const stopped = setup(at);
+    expect((await stopped.sup.start()).ok).toBe(true);
+    expect((await stopped.launch().stop()).ok).toBe(true);
+    expect(stopped.rt.calls).toContain(`stop ${repoRunner}`);
+
+    const removed = setup(at);
+    expect((await removed.sup.start()).ok).toBe(true);
+    removed.over.repos = [];
+    expect((await removed.launch().start()).ok).toBe(true);
+    expect(removed.rt.calls).toContain(`stop ${repoRunner}`);
+  });
+  it('reports what the sandbox enforces, and says when the running runner has earlier settings', async () => {
+    expect(await setup().sup.sandboxStatus()).toBeUndefined();
+
+    const { sup, launch, over } = setup({ sandbox: true });
+    expect((await sup.sandboxStatus())?.state).toBe('not-running');
+    await sup.start();
+    const applied = await sup.sandboxStatus();
+    expect(applied?.state).toBe('applied');
+    // A cap this runtime cannot enforce is said to be so.
+    expect(applied?.guarantees.find((g) => g.id === 'disk')?.status).toBe('not-enforceable');
+    expect(applied?.guarantees.find((g) => g.id === 'read-only-rootfs')?.status).toBe('not-enforceable');
+    over.caps = { timeoutMinutes: 1 };
+    expect((await sup.sandboxStatus())?.state).toBe('pending');
+    expect((await launch().sandboxStatus())?.state).toBe('pending'); // an adopted forge: this launch started no runner
+    await sup.start();
+    expect((await sup.sandboxStatus())?.state).toBe('applied');
+
+    // The plain runner still up after the sandbox was switched on is not a sandbox.
+    const plain = setup();
+    await plain.sup.start();
+    plain.setSandbox(true);
+    expect((await plain.sup.sandboxStatus())?.state).toBe('pending');
+  });
+  it('Apple container: the sandbox section says the runner cannot run there', async () => {
+    const { sup } = setup({ sandbox: true, forge: { ...FORGE_RUNNING, runtime: { probes: [], selected: 'apple-container' } } });
+    expect(await sup.sandboxStatus()).toMatchObject({ state: 'not-running', guarantees: [{ id: 'runner', status: 'not-enforceable' }] });
   });
   it('switching the sandbox off tears it down and rebuilds the plain runner on the next start', async () => {
     const { sup, rt, setSandbox, written } = setup({ sandbox: true });

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   failure,
   ok,
+  redactRecord,
   type ActFinding,
   type ActLogEvent,
   type ActRunResult,
@@ -136,7 +137,10 @@ export function createActService(ports: ActServicePorts): ActService {
       const entry = {
         proc: ports.exec.spawn(act.path ?? 'act', [event, '-W', req.workflow, '-j', req.job, ...matrixArgs], {
           cwd,
-          onLine: (stream, line) => {
+          onLine: (stream, raw) => {
+            // Theme E: a job's output is the workflow's own text, so it passes redactRecord before Studio sees it,
+            // and before the findings below quote a step's name from it.
+            const { line } = redactRecord({ line: raw });
             if (output.length < 5_000) output.push(line);
             ports.emitLog({ runId, stream, line });
           },

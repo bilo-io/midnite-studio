@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { failure, ok, redactRecord, type ForgeHostRepoEgress, type ForgeHostRunnersStatus, type GitOpResult } from '@midnite/studio-shared';
+import { failure, ok, redactRecord, type ForgeHostRunnerSandboxStatus, type ForgeHostRunnersStatus, type GitOpResult } from '@midnite/studio-shared';
 
 import { containerRuntimeFor, type ContainerRuntime } from '../container/container-runtime';
 import type { ContainerExec } from '../container/exec-port';
@@ -26,35 +26,27 @@ import {
   sandboxRepoRunnerLabels,
 } from './runner-config';
 import {
-  egressPolicyNormalize,
-  egressRepoGrants,
-  egressRepoId,
   SANDBOX_REPO_RUNNER_PREFIX,
   sandboxProxyPasswd,
   sandboxProxyPasswdFile,
   sandboxRepoRunnerName,
   sandboxRepoRunnerRoot,
   sandboxRepoRunnersFile,
-  type EgressRepoGrant,
-  SANDBOX_DEFAULT_EGRESS_ALLOWLIST,
   SANDBOX_EXECUTOR_NAME,
   SANDBOX_NETWORK,
   SANDBOX_PROXY_NAME,
-  sandboxCapsResolve,
   sandboxCertsDir,
   sandboxClientCertFile,
   sandboxExecutorSpec,
-  sandboxHardeningResolve,
+  sandboxFingerprintFile,
   sandboxGuarantees,
   sandboxProxySpec,
   sandboxRedactLog,
   sandboxRunnerConfig,
   sandboxRunnerConfigFile,
-  sandboxSquidConfig,
   sandboxSquidConfigFile,
-  type SandboxCaps,
-  type SandboxHardening,
 } from './runner-sandbox';
+import { sandboxFingerprint, sandboxPlan, sandboxPlanSquidConfig, type SandboxChoice, type SandboxPlan } from './runner-sandbox-plan';
 
 /**
  * The Forgejo runner supervisor (Phase 119 Theme D): once the forge is running, make sure one runner is
@@ -114,18 +106,7 @@ export type RunnerSupervisorOptions = {
   proxyImage?: string;
 };
 
-/**
- * What a start is told (Theme E). `allowlist` replaces the default list (tests); `repos` are the repos with hosts of
- * their own, each of which gets its own repo-scoped runner and proxy credential.
- */
-export type SandboxChoice = {
-  enabled: boolean;
-  allowlist?: readonly string[];
-  repos?: readonly ForgeHostRepoEgress[];
-  caps?: Partial<SandboxCaps>;
-  /** Opt-in job hardening (Theme E item 1); absent: off. */
-  hardening?: SandboxHardening;
-};
+export type { SandboxChoice };
 
 export interface RunnerSupervisor {
   status(): RunnerStatus;
@@ -135,6 +116,8 @@ export interface RunnerSupervisor {
   syncWithForge(forge: ForgejoStatus): void;
   /** The dashboard's runners row, read from the forge. */
   row(): Promise<ForgeHostRunnersStatus>;
+  /** The dashboard's sandbox section (Theme E); undefined while the sandbox is off or no runtime is known. */
+  sandboxStatus(): Promise<ForgeHostRunnerSandboxStatus | undefined>;
   /** Unregisters a runner from the forge; if it is the local one, stops its container and forgets its registration. */
   remove(id: number): Promise<GitOpResult>;
   runs(owner: string, repo: string): ReturnType<ForgejoAdminApi['recentRuns']>;
@@ -185,10 +168,6 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
   let status: RunnerStatus = { state: 'idle', message: null };
   let runtime: ContainerRuntime | null = null;
   let queue: Promise<unknown> = Promise.resolve();
-  /** The caps the last sandbox start chose, for its repo runners' config. */
-  let lastCaps: Partial<SandboxCaps> | undefined;
-  /** The hardening the last sandbox start chose, so its repo runners' jobs get the same. */
-  let lastHardening: SandboxHardening | undefined;
 
   const set = (state: RunnerState, message: string | null = null): void => {
     status = { state, message };
@@ -219,6 +198,33 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     return { ok: true, api: apiFor(read.value) };
   }
 
+  /**
+   * Points `root` at the runner's folder now (Theme J), so what an earlier launch recorded there is read from the
+   * right place. One that cannot be resolved (its volume is offline) keeps the last known folder: a start reports it
+   * before it creates anything, and a stop still stops what it can.
+   */
+  async function locateRoot(): Promise<void> {
+    if (!options.resolveRoot) return;
+    try {
+      root = await options.resolveRoot();
+    } catch {
+      // Reported by doStart's own resolve.
+    }
+  }
+
+  /** The forge as the runner reaches it, and the LAN CA when there is one. */
+  function forgeAddress(): { forgeUrl: string; caCertPath?: string } {
+    const local = options.localEndpoint?.() ?? null;
+    return local ? { forgeUrl: local.runnerUrl, caCertPath: local.caCertPath } : { forgeUrl: runnerForgeUrl(port) };
+  }
+
+  const fingerprint = (plan: SandboxPlan, caCertPath: string | undefined): string =>
+    sandboxFingerprint(plan, { runnerRoot: root, runnerImage: image, executorImage, proxyImage, ...(caCertPath ? { caCertPath } : {}) });
+
+  /** Whether the sandbox that is up was built from exactly this plan; one with no record was not. */
+  const fingerprintApplied = async (plan: SandboxPlan, caCertPath: string | undefined): Promise<boolean> =>
+    (await readText(sandboxFingerprintFile(root)))?.trim() === fingerprint(plan, caCertPath);
+
   async function doStart(): Promise<GitOpResult> {
     const forge = options.forgeStatus();
     if (forge.state !== 'running') return fail('The forge is not running, so there is nothing to register a runner to.', 'stopped');
@@ -230,16 +236,22 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     const rt = runtimeFor(kind, options.exec);
     runtime = rt;
     const choice = (await options.sandbox?.()) ?? { enabled: false };
+    await locateRoot();
+    const { forgeUrl, caCertPath } = forgeAddress();
+    const planned = choice.enabled ? sandboxPlan(choice, forgeUrl) : null;
+    const plan = planned?.ok ? planned.plan : null;
     // A runner that is up only counts when it matches the setting: a sandbox with no runner wrapped in it, or a
     // runner whose sandbox is missing, is torn down and rebuilt the way the setting says.
     const [runnerUp, executorUp, proxyUp] = await Promise.all(SANDBOX_CONTAINERS.map(async (n) => (await rt.state(n)) === 'running'));
     // Each repo with hosts of its own needs its own runner up too (Theme E), or the whole sandbox is rebuilt.
-    const wantedRepoRunners = choice.enabled ? (choice.repos ?? []).filter((r) => r.hosts.length > 0).map((r) => sandboxRepoRunnerName({ id: egressRepoId(r.repo) })) : [];
+    const wantedRepoRunners = (plan?.grants ?? []).map(sandboxRepoRunnerName);
     const repoRunnersUp = (await Promise.all(wantedRepoRunners.map(async (n) => (await rt.state(n)) === 'running'))).every(Boolean);
     // A repo runner left from a repo since removed must go too, or its credential would keep opening its hosts.
     const recorded = await recordedRepoRunners();
     const noStrayRepoRunners = recorded.every((n) => wantedRepoRunners.includes(n));
-    if (runnerUp && repoRunnersUp && noStrayRepoRunners && (choice.enabled ? executorUp && proxyUp : !executorUp && !proxyUp)) {
+    // Up is not enough: it may have been started with other caps or hosts, by a launch whose settings have changed since.
+    const sandboxMatches = async (): Promise<boolean> => executorUp === true && proxyUp === true && plan !== null && (await fingerprintApplied(plan, caCertPath));
+    if (runnerUp && repoRunnersUp && noStrayRepoRunners && (choice.enabled ? await sandboxMatches() : !executorUp && !proxyUp)) {
       set('running');
       return ok();
     }
@@ -269,17 +281,14 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       registrationToken = token.value;
     }
 
-    const local = options.localEndpoint?.() ?? null;
-    const forgeUrl = local ? local.runnerUrl : runnerForgeUrl(port);
-    let grants: EgressRepoGrant[] = [];
-    if (choice.enabled) {
-      const sandboxed = await startSandbox(rt, forgeUrl, choice);
+    if (planned && !planned.ok) return fail(planned.message);
+    if (plan) {
+      const sandboxed = await startSandbox(rt, plan);
       if (!sandboxed.ok) {
         // Leave no half-built sandbox behind: a proxy or executor that did start is stopped with the error.
         await stopAll(rt);
         return sandboxed;
       }
-      grants = sandboxed.value;
     }
 
     log(`forge-host: pulling ${image}`);
@@ -293,13 +302,16 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
         root,
         forgeUrl,
         ...(registrationToken ? { registrationToken } : {}),
-        ...(local ? { trust: { caCertPath: local.caCertPath } } : {}),
-        ...(choice.enabled ? { sandboxed: true } : {}),
+        ...(caCertPath ? { trust: { caCertPath } } : {}),
+        ...(plan ? { sandboxed: true } : {}),
       }),
     );
     if (!ran.ok) return fail(ran.kind === 'error' ? ran.message : 'run failed');
     log('forge-host: runner started');
-    if (grants.length > 0) await startRepoRunners(rt, forgeUrl, grants, local ? { caCertPath: local.caCertPath } : undefined);
+    if (plan) {
+      if (plan.grants.length > 0) await startRepoRunners(rt, plan, caCertPath ? { caCertPath } : undefined);
+      await writeText(sandboxFingerprintFile(root), `${fingerprint(plan, caCertPath)}\n`);
+    }
     set('running');
     return ok();
   }
@@ -323,8 +335,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
    */
   async function startRepoRunners(
     rt: ContainerRuntime,
-    forgeUrl: string,
-    grants: readonly EgressRepoGrant[],
+    { forgeUrl, grants, caps, hardening }: SandboxPlan,
     trust: { caCertPath: string } | undefined,
   ): Promise<void> {
     const started: string[] = [];
@@ -334,7 +345,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       const repoRoot = sandboxRepoRunnerRoot(root, grant);
       try {
         await ensureDir(repoRoot);
-        await writeText(sandboxRunnerConfigFile(repoRoot), sandboxRunnerConfig(sandboxCapsResolve(lastCaps), labels, grant, lastHardening));
+        await writeText(sandboxRunnerConfigFile(repoRoot), sandboxRunnerConfig(caps, labels, grant, hardening));
         let registrationToken: string | undefined;
         if (!(await fileExists(runnerRegistrationFile(repoRoot)))) {
           const [owner, repo] = grant.repo.split('/') as [string, string];
@@ -377,31 +388,18 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
    * Theme E: the internal network, the egress proxy and the executor, then the generated runner config — all
    * before the runner itself starts, so a runner never runs outside the sandbox.
    */
-  async function startSandbox(rt: ContainerRuntime, forgeUrl: string, chosen: SandboxChoice): Promise<GitOpResult<EgressRepoGrant[]>> {
+  async function startSandbox(rt: ContainerRuntime, plan: SandboxPlan): Promise<GitOpResult> {
     if (!rt.ensureNetwork || !rt.connectNetwork) return fail(`${rt.kind} cannot host the runner sandbox.`, 'unsupported');
-    const caps: SandboxCaps = sandboxCapsResolve(chosen.caps);
-    lastCaps = chosen.caps;
-    const hardening = sandboxHardeningResolve(chosen.hardening);
-    lastHardening = hardening;
-    const allowlist = egressPolicyNormalize(chosen.allowlist ?? SANDBOX_DEFAULT_EGRESS_ALLOWLIST);
-    if (!allowlist.ok) return fail(`The egress allowlist has an invalid host: ${allowlist.invalid}`);
-    const repoGrants = egressRepoGrants(chosen.repos);
-    if (!repoGrants.ok) return fail(`The egress allowlist has an invalid host: ${repoGrants.invalid}`);
-    const grants = repoGrants.grants;
-    const forge = new URL(forgeUrl);
-    // The URL parser keeps IPv6 brackets; Squid's dstdomain wants a name, which the runner URL always is.
-    if (!/^[a-z0-9.-]+$/i.test(forge.hostname)) return fail(`The forge host cannot be allowlisted: ${forge.hostname}`);
-    const forgePort = Number(forge.port || (forge.protocol === 'https:' ? 443 : 80));
+    const { caps, hardening, grants } = plan;
+    // Nothing is applied until this start has finished.
+    await removeFile(sandboxFingerprintFile(root));
     for (const g of sandboxGuarantees(rt.kind, hardening)) log(`forge-host: sandbox ${g.id}: ${g.status} (${g.note})`);
     log(
       `forge-host: sandbox caps: ${caps.cpus} cores, ${caps.memoryMb} MB (no swap), ${caps.timeoutMinutes} min, ${caps.pids} processes, ${caps.capacity} job(s) at once, disk ${caps.diskMb} MB (not enforced)`,
     );
 
     if (grants.length > 0) await writeText(sandboxProxyPasswdFile(root), sandboxProxyPasswd(grants));
-    await writeText(
-      sandboxSquidConfigFile(root),
-      sandboxSquidConfig({ allowlist: allowlist.hosts, forgeHost: forge.hostname, forgePort, ...(grants.length > 0 ? { repos: grants } : {}) }),
-    );
+    await writeText(sandboxSquidConfigFile(root), sandboxPlanSquidConfig(plan));
     await writeText(sandboxRunnerConfigFile(root), sandboxRunnerConfig(caps, SANDBOX_RUNNER_LABELS, undefined, hardening));
     await ensureDir(sandboxCertsDir(root));
     // A client cert left by the last start would pass the readiness poll before the new executor is up.
@@ -430,7 +428,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
     for (let i = 0; i < EXECUTOR_READY_POLLS; i++) {
       if (await fileExists(sandboxClientCertFile(root))) {
         const info = await rt.exec(SANDBOX_EXECUTOR_NAME, ['docker', 'info']);
-        if (info.ok && info.exitCode === 0) return ok(grants);
+        if (info.ok && info.exitCode === 0) return ok();
       }
       await sleep(EXECUTOR_READY_INTERVAL_MS);
     }
@@ -460,6 +458,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       return ok();
     }
     runtime = rt;
+    await locateRoot();
     set('stopping');
     const stopped = await stopAll(rt);
     if (!stopped.ok) return fail(stopped.kind === 'error' ? stopped.message : 'stop failed');
@@ -499,6 +498,23 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
       }
     },
 
+    async sandboxStatus() {
+      const choice = await options.sandbox?.();
+      const kind = options.forgeStatus().runtime?.selected;
+      if (!choice?.enabled || !kind) return undefined;
+      const guarantees = sandboxGuarantees(kind, choice.hardening);
+      const notRunning = { state: 'not-running' as const, guarantees };
+      if (!NEEDS_DOCKER_SOCKET.has(kind) || options.forgeStatus().state !== 'running' || status.state === 'starting') return notRunning;
+      const rt = runtimeFor(kind, options.exec);
+      const [runnerUp, executorUp, proxyUp] = await Promise.all(SANDBOX_CONTAINERS.map(async (n) => (await rt.state(n)) === 'running'));
+      if (!runnerUp) return notRunning;
+      await locateRoot();
+      const { forgeUrl, caCertPath } = forgeAddress();
+      const planned = sandboxPlan(choice, forgeUrl);
+      const applied = executorUp === true && proxyUp === true && planned.ok && (await fingerprintApplied(planned.plan, caCertPath));
+      return { state: applied ? 'applied' : 'pending', guarantees };
+    },
+
     remove: (id) =>
       serialise(() =>
         guard(async () => {
@@ -508,6 +524,7 @@ export function createRunnerSupervisor(options: RunnerSupervisorOptions): Runner
           const target = listed.ok ? listed.value.find((r) => r.id === id) : undefined;
           const deleted = await a.api.deleteRunner(id);
           if (!deleted.ok) return deleted;
+          await locateRoot();
           // The local runner's registration is now void: stop its container and forget the file, so the
           // next start registers afresh instead of dialling the forge with a runner it no longer knows.
           if (target?.name === RUNNER_NAME) {

@@ -97,6 +97,23 @@ describe('act service', () => {
     expect(r).toMatchObject({ ok: true, value: { runId: 'a', exitCode: 0, cancelled: false } });
   });
 
+  it('passes job output through redactRecord before it reaches Studio, findings included (Theme E)', async () => {
+    const token = 'ghp_abcdefghijklmnopqrstuvwxyz0123';
+    const f = fakeExec(READY);
+    const logs: ActLogEvent[] = [];
+    const svc = createActService({ exec: f.exec, resolveWorkdir: () => dir, emitLog: (e) => logs.push(e), remoteConclusion: async () => 'success' });
+    const p = svc.run({ repoId: 'r1', workflow: '.github/workflows/ci.yml', job: 'build', runId: 's' });
+    await vi.waitFor(() => expect(f.spawned).toHaveLength(1));
+    f.line('stdout', `cloning https://me:${token}@example.com/x.git`);
+    f.line('stderr', `❌  Failure - Main deploy ${token}`);
+    f.finish(1);
+    const r = await p;
+    expect(logs).toHaveLength(2);
+    expect(logs[0]?.line).toContain('cloning https://');
+    expect(r).toMatchObject({ ok: true, value: { exitCode: 1, findings: [{ kind: 'local-only-failure' }] } });
+    expect(JSON.stringify({ logs, r })).not.toContain(token);
+  });
+
   it('reports a macOS job and does not run it', async () => {
     const { svc, spawned, logs } = make(READY);
     const r = await svc.run({ repoId: 'r1', workflow: '.github/workflows/ci.yml', job: 'e2e', runId: 'm' });

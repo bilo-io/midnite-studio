@@ -9,6 +9,7 @@ import { forgeHostBridge, unwrap, useForgeHostRead } from '../data/use-forge-hos
 import { FORGE_HOST_VIEWS } from '../nav';
 import { LfsSummary } from './lfs-views';
 import { HostRunnerSummary } from './host-runner-views';
+import { RunnerSandboxSummary } from './runner-sandbox-views';
 import { ReachabilitySummary } from './reach-views';
 import { FailoverFlow } from './failover-flow';
 import { relativeTime } from './relative-time';
@@ -345,6 +346,7 @@ export function ForgeHostDashboard({ onView }: { onView?: (view: string) => void
           <Tile title="Runners" icon={LuPlay} testId="tile-runners">
             {runnersText(data.runners)}
             {data.runners.state === 'online' || data.runners.state === 'offline' ? <RunnerList runners={data.runners.runners} onRemoved={reload} /> : null}
+            {data.runnerSandbox ? <RunnerSandboxSummary sandbox={data.runnerSandbox} /> : null}
           </Tile>
           {data.hostRunner ? (
             <Tile title="macOS host runner" icon={LuLaptop} testId="tile-host-runner">
