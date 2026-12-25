@@ -23,4 +23,12 @@ describe('resolveLocalModelIcon', () => {
     expect(visual.icon).toBe(expectedIcon);
     expect(resolveAgentIcon({ id: 'ollama', icon: visual.icon })).toBeDefined();
   });
+
+  it('uses the theme-aware foreground token instead of hardcoded #F5F5F5 for monochrome marks', () => {
+    for (const modelName of ['some-custom-model:latest', '', 'gpt-oss:20b', 'openai/gpt-oss:20b']) {
+      const visual = resolveLocalModelIcon(modelName);
+      expect(visual.accent).toBe('hsl(var(--foreground))');
+      expect(visual.accent.toUpperCase()).not.toBe('#F5F5F5');
+    }
+  });
 });

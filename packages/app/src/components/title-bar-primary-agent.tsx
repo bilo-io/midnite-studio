@@ -32,7 +32,7 @@ import { Tooltip } from './tooltip';
  * roster stays strictly command-line agents.
  */
 export const LOCAL_AGENTS: readonly AgentDefinition[] = [
-  { id: 'ollama', label: 'Ollama', command: 'ollama', args: [], accent: '#F5F5F5', icon: 'SiOllama' },
+  { id: 'ollama', label: 'Ollama', command: 'ollama', args: [], accent: 'hsl(var(--foreground))', icon: 'SiOllama' },
 ];
 
 /** An agent's own default is stored as `null`; the catalogue spells it `default` for Claude. */

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixtures } from '../../test-support/fixtures';
 import { renderView } from '../../test-support/render';
 import { useUiStore } from '../store/ui-store';
-import { TitleBarPrimaryAgent } from './title-bar-primary-agent';
+import { LOCAL_AGENTS, TitleBarPrimaryAgent } from './title-bar-primary-agent';
 
 describe('TitleBarPrimaryAgent', () => {
   beforeEach(() => {
@@ -367,6 +367,26 @@ describe('TitleBarPrimaryAgent', () => {
       await vi.waitFor(() => {
         expect(empty.textContent).toBe('Ollama is not running.');
       });
+    });
+
+    it('uses the theme-aware foreground token for the Ollama icon in both trigger and dropdown', () => {
+      const ollamaDef = LOCAL_AGENTS.find((a) => a.id === 'ollama');
+      expect(ollamaDef?.accent).toBe('hsl(var(--foreground))');
+      expect(ollamaDef?.accent.toUpperCase()).not.toBe('#F5F5F5');
+
+      useUiStore.setState({ primaryAgent: 'ollama', primaryModelByAgent: { ollama: 'gemma4:12b' } });
+      renderView(<TitleBarPrimaryAgent />);
+
+      const trigger = screen.getByTestId('titlebar-primary-agent');
+      const triggerSvg = trigger.querySelector('svg');
+      expect(triggerSvg).toBeTruthy();
+      expect(triggerSvg?.style.color).toBe('hsl(var(--foreground))');
+
+      fireEvent.click(trigger);
+      const dropdownRow = screen.getByTestId('primary-agent-item-ollama');
+      const dropdownSvg = dropdownRow.querySelector('svg');
+      expect(dropdownSvg).toBeTruthy();
+      expect(dropdownSvg?.style.color).toBe('hsl(var(--foreground))');
     });
 
     it('shows a non-crashing empty state when Ollama is reachable with no models', async () => {
