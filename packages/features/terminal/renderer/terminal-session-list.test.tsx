@@ -2,6 +2,7 @@
 import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
 import { BUILTIN_AGENTS, type TerminalSession } from '@midnite/studio-shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { __resetAppFilter } from './app-filter';
@@ -634,6 +635,103 @@ describe('TerminalSessionList — workspace accordions', () => {
     expect(container.querySelector('[id^="terminal-workspace-"]')).toBeNull();
     expect(screen.getByRole('button', { name: 'Collapse alpha' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Collapse beta' })).toBeTruthy();
+  });
+});
+
+describe('TerminalSessionList — the workspace header', () => {
+  const workspace = (id: string, name: string): TerminalWorkspace => ({
+    id,
+    name,
+    folderPath: `/work/${id}`,
+    memberPaths: [`/repos/${id}-api`],
+    iconUrl: null,
+    color: null,
+  });
+  const inFolder = (id: string, cwd: string): TerminalSession => ({ ...row(id, 'studio'), cwd, name: id });
+
+  function renderWorkspaces(initialPins: string[], over: Partial<ReturnType<typeof createDefaultTerminalHost>> = {}) {
+    const host = {
+      ...createDefaultTerminalHost('studio'),
+      useWorkspaces: () => [workspace('core', 'Core'), workspace('side', 'Side')],
+      useWorkspacePins: () => {
+        const [ids, setIds] = useState<readonly string[]>(initialPins);
+        return {
+          ids,
+          toggle: (id: string) => setIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]),
+          reorder: setIds,
+        };
+      },
+      ...over,
+    };
+    return render(
+      <FrameChromeProvider chrome={createFrameChrome().chrome}>
+        <TerminalHostProvider host={host}>
+          <TerminalSessionList agents={[...BUILTIN_AGENTS]} width={240} />
+        </TerminalHostProvider>
+      </FrameChromeProvider>,
+    );
+  }
+
+  it('keeps a pinned workspace once its last session closes, and drops it when unpinned', () => {
+    useTerminalStore.setState({ sessions: [inFolder('s1', '/work/core')], activeId: 's1' });
+    renderWorkspaces([]);
+
+    fireEvent.click(screen.getByLabelText('Pin Core'));
+    act(() => useTerminalStore.setState({ sessions: [], activeId: null }));
+    const header = screen.getByLabelText('Collapse Core');
+    expect(header.textContent).toContain('0');
+    expect(screen.getByText('No open sessions')).toBeTruthy();
+    // Never pinned, never had a session.
+    expect(screen.queryByLabelText('Collapse Side')).toBeNull();
+
+    fireEvent.click(screen.getByLabelText('Unpin Core'));
+    expect(screen.queryByLabelText('Collapse Core')).toBeNull();
+  });
+
+  it('opens a session in the workspace folder from "+", unfolding a collapsed group', () => {
+    useTerminalStore.setState({ sessions: [], activeId: null });
+    renderWorkspaces(['core']);
+    fireEvent.click(screen.getByLabelText('Collapse Core'));
+
+    fireEvent.click(screen.getByLabelText('New session in Core'));
+    // Opening the menu neither toggles the group nor starts anything.
+    expect(screen.getByLabelText('Expand Core')).toBeTruthy();
+    expect(useTerminalStore.getState().sessions).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New Terminal' }));
+    expect(useTerminalStore.getState().sessions).toMatchObject([
+      { kind: 'shell', cwd: '/work/core', title: 'Core', repoId: '/work/core' },
+    ]);
+    expect(screen.getByLabelText('Collapse Core')).toBeTruthy();
+    expect(screen.queryByText('No open sessions')).toBeNull();
+  });
+
+  it('attributes the session to the repository the workspace folder or its first member stands in', () => {
+    useTerminalStore.setState({ sessions: [], activeId: null });
+    renderWorkspaces(['core'], {
+      useRepos: () => [{ id: 'repo:api', name: 'api', path: '/repos/core-api', worktrees: [] }] as never,
+    });
+    fireEvent.click(screen.getByLabelText('New session in Core'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New Terminal' }));
+    expect(useTerminalStore.getState().sessions[0]?.repoId).toBe('repo:api');
+  });
+
+  it('keeps arrow keys typed in the "+" menu from moving the active session', () => {
+    useTerminalStore.setState({
+      sessions: [inFolder('s1', '/work/core'), inFolder('s2', '/work/core')],
+      activeId: 's1',
+    });
+    renderWorkspaces([]);
+    fireEvent.click(screen.getByLabelText('New session in Core'));
+    fireEvent.keyDown(screen.getByLabelText('Search agent CLIs'), { key: 'ArrowDown' });
+    expect(useTerminalStore.getState().activeId).toBe('s1');
+  });
+
+  it('offers no pin where the app keeps no pins', () => {
+    useTerminalStore.setState({ sessions: [inFolder('s1', '/work/core')], activeId: 's1' });
+    renderWorkspaces([], { useWorkspacePins: undefined as never });
+    expect(screen.queryByLabelText('Pin Core')).toBeNull();
+    expect(screen.getByLabelText('New session in Core')).toBeTruthy();
   });
 });
 

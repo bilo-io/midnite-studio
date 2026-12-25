@@ -35,6 +35,7 @@ import {
   LuPanelLeft,
   LuPanelRight,
   LuPencil,
+  LuPin,
   LuPower,
   LuRepeat,
   LuRotateCcw,
@@ -59,7 +60,7 @@ import {
   type WorkspaceGroup,
 } from './group-sessions';
 import { useShowAllApps, visibleInApp } from './app-filter';
-import { useTerminalHost, type TerminalGraphRuns, type TerminalWorkspace } from './host';
+import { useTerminalHost, type TerminalGraphRuns, type TerminalWorkspace, type TerminalWorkspacePins } from './host';
 import { closeSessionWithConfirm } from './close-session';
 import { LoopSessionLabel } from './loop-session-label';
 import { endSessionsWithConfirm, previousBuildSessions } from './end-sessions';
@@ -85,16 +86,27 @@ import {
 /** A stable empty `sessions` array — `useActivityGlow` does no memoising of its own, so a fresh `[]` literal every render would defeat nothing here, but a shared reference costs nothing to reach for either. */
 const EMPTY_GLOW_SESSIONS: readonly ActivityGlowSessionInput[] = [];
 const EMPTY_WORKSPACES: readonly TerminalWorkspace[] = [];
+const NO_PINS: TerminalWorkspacePins = { ids: [], toggle: () => undefined, reorder: () => undefined };
 const NO_GRAPH_RUNS: TerminalGraphRuns = { names: undefined };
 const NO_RUN_IDS: ReadonlySet<string> = new Set();
+
+/** Where a group header's "+" opens its session. */
+type SessionTarget = { repoId: string; title: string; cwd: string };
+
+/**
+ * A workspace header's controls stay out of sight until that header is hovered or holds keyboard focus
+ * (or the control's own menu is open). Opacity, so the header never reflows.
+ */
+const REVEAL_ON_HEADER =
+  'opacity-0 group-hover/explorer-header:opacity-100 group-focus-visible/explorer-header:opacity-100 group-has-[:focus-visible]/explorer-header:opacity-100 data-[open=true]:opacity-100';
 
 export { groupSessionsByFolder, groupSessionsByWorkspace, LOOPS_GROUP, normalizeFolderPath, reorderSessionsByGroupOrder };
 
 /**
  * The list of open terminals, VS Code style.
  *
- * Rendered only past one session: a list of one is chrome that explains
- * nothing. Its existence is also what earns the reversal of Phase 9's
+ * Rendered only past one session (or with a pinned workspace): a list of one
+ * is chrome that explains nothing. Its existence is also what earns the reversal of Phase 9's
  * unmount-when-hidden rule — a background shell is only defensible when there
  * is somewhere to see it and stop it.
  */
@@ -151,9 +163,11 @@ export function TerminalSessionList({
     () => groupSessionsByFolder(folderSessions, liveCwd),
     [folderSessions, liveCwd],
   );
+  const pins = host.useWorkspacePins?.();
+  const { ids: pinnedIds, reorder: reorderPins } = pins ?? NO_PINS;
   const { workspaces: workspaceGroups, ungrouped: ungroupedFolders } = useMemo(
-    () => groupSessionsByWorkspace(repoGroups, workspaces),
-    [repoGroups, workspaces],
+    () => groupSessionsByWorkspace(repoGroups, workspaces, pinnedIds),
+    [repoGroups, workspaces, pinnedIds],
   );
   const { isOpen, toggle } = useCollapsedGroups();
   const visibleSessions = useMemo(
@@ -220,6 +234,9 @@ export function TerminalSessionList({
    * actually in the terminal, not to this list.
    */
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // Keys typed in a header's "+" menu bubble here, even from a portal: they move that menu, not this list.
+    const target = event.target as Element;
+    if (!event.currentTarget.contains(target) || target.closest('[data-header-controls]')) return;
     if (visibleSessions.length === 0) return;
     const index = visibleSessions.findIndex((s) => s.id === activeId);
 
@@ -243,20 +260,31 @@ export function TerminalSessionList({
 
   const guardLocalLaunch = (host.useLocalLaunchGuard ?? useOpenUnchecked)();
 
-  const openInFolder = (
-    group: { repoId: string; title: string; cwd: string; items: TerminalSession[] },
-    agent?: AgentDefinition,
-  ) => {
-    if (!group.cwd) return;
-    const repoId = group.items[0]?.repoId ?? group.repoId;
-    if (isLocalAgent(agent)) return openLocalModelSession(agent, { cwd: group.cwd, repoId }, guardLocalLaunch);
+  const openInFolder = ({ repoId, title, cwd }: SessionTarget, agent?: AgentDefinition) => {
+    if (!cwd) return;
+    if (isLocalAgent(agent)) return openLocalModelSession(agent, { cwd, repoId }, guardLocalLaunch);
     useTerminalStore.getState().openSession({
       kind: agent ? 'agent' : 'shell',
       ...(agent ? { agentId: agent.id } : {}),
-      title: group.title,
-      cwd: group.cwd,
+      title,
+      cwd,
       repoId,
     });
+  };
+
+  /** A workspace's own folder, attributed to the repository it stands in or else to its first member's. */
+  const workspaceTarget = (ws: WorkspaceGroup): SessionTarget => {
+    const members = workspaces.find((w) => w.id === ws.id)?.memberPaths ?? [];
+    const repo = [ws.folderPath, ...members].map((path) => resolveRepoForPath(path, repos)).find(Boolean);
+    return { repoId: repo?.repoId ?? ws.folderPath, title: ws.name, cwd: ws.folderPath };
+  };
+
+  /** Unfold the workspace and its own folder, so a session started from the header is in view. */
+  const revealWorkspaceFolder = (ws: WorkspaceGroup) => {
+    const folderKey = normalizeFolderPath(ws.folderPath)?.key;
+    for (const key of [workspaceCollapseKey(ws.id), folderKey]) {
+      if (key && !isOpen(key)) toggle(key);
+    }
   };
 
   const renderFolderGroup = (group: FolderGroup) => {
@@ -281,7 +309,6 @@ export function TerminalSessionList({
         legacy={legacy}
         tagApps={tagApps}
         sessions={sessions}
-        onConfigureAgent={host.actions.configureAgent}
         onOpenInFolder={openInFolder}
       />
     );
@@ -358,6 +385,11 @@ export function TerminalSessionList({
           <SortableList
             ids={workspaceGroups.map((ws) => workspaceCollapseKey(ws.id))}
             onReorder={(reorderedWsKeys) => {
+              // Pinned groups keep their order in the pins (they may hold no sessions), the rest in the sessions.
+              const orderedPins = reorderedWsKeys.flatMap(
+                (key) => workspaceGroups.find((ws) => ws.pinned && workspaceCollapseKey(ws.id) === key)?.id ?? [],
+              );
+              if (orderedPins.length > 0) reorderPins(orderedPins);
               const wsRepoGroups = workspaceGroups.map((ws) => ({
                 repoId: workspaceCollapseKey(ws.id),
                 items: ws.folders.flatMap((f) => f.items),
@@ -386,6 +418,12 @@ export function TerminalSessionList({
                   open={isOpen(wsKey)}
                   onToggle={() => toggle(wsKey)}
                   sessions={sessions}
+                  agents={agents}
+                  agentStatus={agentStatus}
+                  target={workspaceTarget(ws)}
+                  onTogglePin={pins ? () => pins.toggle(ws.id) : undefined}
+                  onStartSession={() => revealWorkspaceFolder(ws)}
+                  onOpenInFolder={openInFolder}
                   renderFolderGroup={renderFolderGroup}
                 />
               );
@@ -431,6 +469,12 @@ function WorkspaceGroupRow({
   open,
   onToggle,
   sessions,
+  agents,
+  agentStatus,
+  target,
+  onTogglePin,
+  onStartSession,
+  onOpenInFolder,
   renderFolderGroup,
 }: {
   workspace: WorkspaceGroup;
@@ -439,8 +483,17 @@ function WorkspaceGroupRow({
   open: boolean;
   onToggle: () => void;
   sessions: TerminalSession[];
+  agents: AgentDefinition[];
+  agentStatus: AgentStatus[];
+  /** The workspace's own folder. */
+  target: SessionTarget;
+  /** Absent where the app keeps no pins: no pin button. */
+  onTogglePin: (() => void) | undefined;
+  onStartSession: () => void;
+  onOpenInFolder: (target: SessionTarget, agent?: AgentDefinition) => void;
   renderFolderGroup: (group: FolderGroup) => ReactNode;
 }) {
+  const { IconButton } = useFrameChrome();
   const drag = useSortableRow(wsKey);
   const [imgError, setImgError] = useState(false);
 
@@ -482,8 +535,36 @@ function WorkspaceGroupRow({
           />
         )
       }
+      trailing={
+        <HeaderControls>
+          {onTogglePin ? (
+            <IconButton
+              icon={LuPin}
+              size="sm"
+              label={workspace.pinned ? `Unpin ${workspace.name}` : `Pin ${workspace.name}`}
+              // A pinned workspace shows its pin at rest; that is what says why an empty one is listed.
+              className={workspace.pinned ? '[&_svg]:fill-current' : REVEAL_ON_HEADER}
+              onClick={onTogglePin}
+            />
+          ) : null}
+          {target.cwd ? (
+            <HeaderNewSession
+              agents={agents}
+              agentStatus={agentStatus}
+              target={target}
+              testId={`workspace-new-session-${workspace.name}`}
+              className={REVEAL_ON_HEADER}
+              onStart={onStartSession}
+              onOpenInFolder={onOpenInFolder}
+            />
+          ) : null}
+        </HeaderControls>
+      }
     >
       <div className="pl-3">
+        {workspace.folders.length === 0 ? (
+          <p className="py-1.5 pl-3 text-xs text-muted-foreground">No open sessions</p>
+        ) : null}
         <SortableList
           ids={workspace.folders.map((g) => g.repoId)}
           onReorder={(reorderedGroupIds) => {
@@ -500,6 +581,73 @@ function WorkspaceGroupRow({
   );
 }
 
+/**
+ * The controls at a group header's right edge. The header is a drag handle and React bubbles a menu's events
+ * to it, so without this a press on a control, or inside its open menu, could drag the group.
+ */
+function HeaderControls({ children }: { children: ReactNode }) {
+  return (
+    <span
+      data-header-controls
+      className="flex shrink-0 items-center gap-1"
+      onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A group header's "+": a terminal, agent, local model or custom agent in the group's folder. */
+function HeaderNewSession({
+  agents,
+  agentStatus,
+  target,
+  testId,
+  className = '',
+  onStart,
+  onOpenInFolder,
+}: {
+  agents: AgentDefinition[];
+  agentStatus: AgentStatus[];
+  target: SessionTarget;
+  testId: string;
+  className?: string;
+  /** Called just before a session is started, whichever kind it is. */
+  onStart?: () => void;
+  onOpenInFolder: (target: SessionTarget, agent?: AgentDefinition) => void;
+}) {
+  const host = useTerminalHost();
+  const profiles = host.useAgentProfiles?.();
+  const prepareProfileLaunch = host.prepareProfileLaunch;
+  const open = (agent?: AgentDefinition) => {
+    onStart?.();
+    onOpenInFolder(target, agent);
+  };
+  return (
+    <NewSessionPicker
+      agents={agents}
+      status={agentStatus}
+      hasWorktree
+      label={`New session in ${target.title}`}
+      testId={testId}
+      triggerClassName={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground transition hover:bg-accent hover:text-foreground data-[open=true]:bg-accent ${className}`}
+      onNewTerminal={() => open()}
+      onNewAgent={open}
+      onConfigure={(candidate) => host.actions.configureAgent?.(candidate.id)}
+      {...(profiles && prepareProfileLaunch
+        ? {
+            profiles,
+            onNewProfile: (profile: AgentProfile) => {
+              onStart?.();
+              void launchProfileSession(prepareProfileLaunch, profile, target);
+            },
+          }
+        : {})}
+    />
+  );
+}
+
 function RepoGroupRow({
   group,
   resolvedRepoId,
@@ -513,7 +661,6 @@ function RepoGroupRow({
   legacy,
   tagApps,
   sessions,
-  onConfigureAgent,
   onOpenInFolder,
 }: {
   group: { repoId: string; title: string; cwd: string; items: TerminalSession[] };
@@ -528,15 +675,10 @@ function RepoGroupRow({
   legacy: Record<string, boolean>;
   tagApps: boolean;
   sessions: TerminalSession[];
-  onConfigureAgent?: (agentId: string) => void;
-  onOpenInFolder: (
-    group: { repoId: string; title: string; cwd: string; items: TerminalSession[] },
-    agent?: AgentDefinition,
-  ) => void;
+  onOpenInFolder: (target: SessionTarget, agent?: AgentDefinition) => void;
 }) {
   const host = useTerminalHost();
   const profiles = host.useAgentProfiles?.();
-  const prepareProfileLaunch = host.prepareProfileLaunch;
   const logoUrl = host.useRepoLogo?.(resolvedRepoId) ?? null;
   const drag = useSortableRow(group.repoId);
 
@@ -568,30 +710,15 @@ function RepoGroupRow({
       }
       trailing={
         group.cwd ? (
-          <span onClick={(e) => e.stopPropagation()} className="shrink-0">
-            <NewSessionPicker
+          <HeaderControls>
+            <HeaderNewSession
               agents={agents}
-              status={agentStatus}
-              hasWorktree
-              label={`New session in ${group.title}`}
+              agentStatus={agentStatus}
+              target={{ repoId: group.items[0]?.repoId ?? group.repoId, title: group.title, cwd: group.cwd }}
               testId={`folder-new-session-${group.title}`}
-              triggerClassName="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[open=true]:bg-accent"
-              onNewTerminal={() => onOpenInFolder(group)}
-              onNewAgent={(agent) => onOpenInFolder(group, agent)}
-              onConfigure={(candidate) => onConfigureAgent?.(candidate.id)}
-              {...(profiles && prepareProfileLaunch
-                ? {
-                    profiles,
-                    onNewProfile: (profile: AgentProfile) =>
-                      void launchProfileSession(prepareProfileLaunch, profile, {
-                        repoId: group.items[0]?.repoId ?? group.repoId,
-                        cwd: group.cwd,
-                        title: group.title,
-                      }),
-                  }
-                : {})}
+              onOpenInFolder={onOpenInFolder}
             />
-          </span>
+          </HeaderControls>
         ) : undefined
       }
     >
