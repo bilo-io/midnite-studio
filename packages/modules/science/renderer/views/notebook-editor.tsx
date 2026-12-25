@@ -6,6 +6,7 @@ import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
 import type { ScienceCell, ScienceNotebook, ScienceSimulationCell, ScienceTableCell } from '@midnite/studio-shared';
 
 import type { PlotSamples } from '../plot/sample';
+import { trackOpenDraft } from '../notebook-append';
 import { blankCell, createNotebookDraft, duplicateCell, moveCell, type CellKind } from '../notebook-draft';
 import { useCompute } from '../compute/compute-worker-factory';
 import { ComputeResult } from './compute-cell';
@@ -61,12 +62,8 @@ export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [notebook.id],
   );
-  useEffect(
-    () => () => {
-      void draft.flush().finally(() => draft.dispose());
-    },
-    [draft],
-  );
+  // Registered so a cell added from outside (Simulator's "Embed in notebook") lands in this draft; released with a flush.
+  useEffect(() => trackOpenDraft(notebook.id, draft), [notebook.id, draft]);
 
   const state = useStore(draft);
   const cells = state.notebook.cells;
