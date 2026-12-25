@@ -840,6 +840,7 @@ describe('a pty others type into unseen, watched by its output bytes', () => {
     [['x\x1b[', '?1003h']],
     [['x\x1b[?10', '03', 'h']],
     [['\u009b?1003h']],
+    [[`\x1b[?${'1;'.repeat(20)}1003h`]],
   ])('sees it however it is cut or spelled: %j', async (chunks) => {
     expect(await forcedReadSeeing(chunks)).toEqual([]);
   });

@@ -112,10 +112,21 @@ export const REPORT_PROBE_MS = 5000;
 // eslint-disable-next-line no-control-regex
 const POINTER_REPORTS = /^(?:\x1b\[(?:[IO]|<\d+;\d+;\d+[Mm]|\d+;\d+;\d+M|M[\s\S]{3}))+$/;
 
-/** Sequences that switch mouse or focus reporting on, whatever else they set. A chunk's cut-off tail is kept apart. */
-const CSI_PRIVATE = String.raw`(?:\x1b\[|\xc2\x9b)\?`;
-const REPORTING_ON = new RegExp(String.raw`${CSI_PRIVATE}(?:\d*;)*0*(?:9|100[0-6]|101[56])(?:;\d*)*h`);
-const CUT_OFF = /(?:\x1b|\x1b\[|\xc2|\xc2\x9b)$|(?:\x1b\[|\xc2\x9b)\?[\d;]{0,64}$/; // eslint-disable-line no-control-regex
+/** The modes that make xterm report the mouse or focus, and their encodings. */
+const REPORTING_MODES = new Set([9, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1015, 1016]);
+/* eslint-disable no-control-regex */
+/** A private mode set (`CSI ? … h`, either spelling of CSI) in latin1. Its modes are split out after: matching them here backtracks. */
+const PRIVATE_MODE_SET = /(?:\x1b\[|\xc2\x9b)\?([\d;]*)h/g;
+/** The start of one, cut off by the end of a chunk. */
+const CUT_OFF = /(?:\x1b|\x1b\[|\xc2|\xc2\x9b)$|(?:\x1b\[|\xc2\x9b)\?[\d;]{0,64}$/;
+/* eslint-enable no-control-regex */
+
+function turnsReportingOn(text: string): boolean {
+  for (const [, modes = ''] of text.matchAll(PRIVATE_MODE_SET)) {
+    if (modes.split(';').some((mode) => REPORTING_MODES.has(Number(mode)))) return true;
+  }
+  return false;
+}
 
 /** What `pty-service` calls; see {@link createAgentWatcher} for the real one. */
 export type AgentWatcher = {
@@ -363,7 +374,7 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
       entry.outputs += 1;
       if (bytes) {
         const text = entry.cutOff + Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1');
-        if (REPORTING_ON.test(text)) entry.reportingOnAt = entry.outputs;
+        if (turnsReportingOn(text)) entry.reportingOnAt = entry.outputs;
         entry.cutOff = CUT_OFF.exec(text)?.[0] ?? '';
       }
       entry.pending?.cancel();
