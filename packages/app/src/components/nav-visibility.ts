@@ -51,7 +51,7 @@ export const RAIL_VIEW_IDS: readonly ViewId[] = [
   'tests',
   'database',
   'apiClient',
-  // Media: one view, four rows (Documents, Images, Audio, Video).
+  // Media: one view, a row per tab (`NAV_VIEW_TABS`).
   'media',
   // Money.
   'books',

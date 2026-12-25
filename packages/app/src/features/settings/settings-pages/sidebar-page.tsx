@@ -356,7 +356,7 @@ export function SidebarPage() {
         <div className="flex flex-col gap-4 p-3">
           <Field
             label="Rail destinations"
-            hint="Show or hide each view in the left rail. Hidden views are not reachable from their keyboard shortcuts either. Settings stays in the rail footer."
+            hint="Show or hide each item in the left rail. Views with every item hidden are not reachable from their keyboard shortcuts either. Settings stays in the rail footer."
           >
             <RailDestinations />
           </Field>

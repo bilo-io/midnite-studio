@@ -85,7 +85,7 @@ const navVisibilitySpecs: readonly SettingSpec[] = NAV_VISIBILITY_SETTING_VIEWS.
     key: `navVisibility.${view}`,
     label: `Show ${name} in the sidenav`,
     aliases: [`${name.toLowerCase()} in the rail`, `${name.toLowerCase()} in the sidenav`],
-    help: 'Show or hide each view in the left rail. Hidden views are not reachable from their keyboard shortcuts either. Settings stays in the rail footer.',
+    help: 'Show or hide each item in the left rail. Views with every item hidden are not reachable from their keyboard shortcuts either. Settings stays in the rail footer.',
     page: 'sidebar',
     section: 'sidenav',
     value: { kind: 'bool' },
