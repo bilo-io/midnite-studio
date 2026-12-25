@@ -16,6 +16,7 @@ import { createOsvClient, type FeedFetch } from './feeds/osv';
 import { loadElectronMajors } from './feeds/electron-releases';
 import { loadKev } from './feeds/kev';
 import { loadThreatFeed } from './feeds/threat-feed';
+import { loadUrlhausHosts } from './feeds/urlhaus';
 import type { GuardInputResolverContext } from './inputs';
 import { resolveHistorySecrets, type ExecCapped } from './history-secrets';
 import { resolveDotfileSecrets, resolveListeningPorts, resolveMacConfig, resolveSshInputs } from './mac-probes';
@@ -207,6 +208,7 @@ export function createGuardResolvers(options: GuardResolverOptions): Record<stri
       return (await Promise.all(list.map(readElectronPins))).flat();
     },
     electronMajors: () => loadElectronMajors({ fetch: options.fetch, cacheDir: join(options.userData, 'security', 'feeds', 'electron') }),
+    phishingHosts: () => loadUrlhausHosts({ fetch: options.fetch, cacheDir: join(options.userData, 'security', 'feeds', 'urlhaus') }),
     kev: () => loadKev({ fetch: options.fetch, cacheDir: join(options.userData, 'security', 'feeds', 'kev') }),
     suppressions: async (): Promise<AuditSuppression[]> => {
       const out: AuditSuppression[] = [];

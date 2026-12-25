@@ -153,3 +153,40 @@ describe('the sites check consumes the store', () => {
     expect(resolvers.history).toBeUndefined();
   });
 });
+
+describe('server headers and the URLhaus feed (Phase 122 Theme E)', () => {
+  const sweepResolvers = (fetch: Parameters<typeof createGuardResolvers>[0]['fetch'], store: ReturnType<typeof make>) =>
+    createGuardResolvers({ userData: dir, home: dir, repos: () => [], fetch, readBrowserHistory: (since) => store.read(since), now: () => clock });
+  const reply = (body: string, ok = true) => async () => ({ ok, status: ok ? 200 : 503, headers: { get: () => null }, json: async () => null, text: async () => body });
+  const offline = async (): Promise<never> => {
+    throw new Error('offline');
+  };
+
+  it('keeps the announced headers, cleaned, across a later report without them and a reload', async () => {
+    const store = make();
+    store.record({ url: 'https://old.example/', serverHeaders: ['Apache/2.2.15\r\nx', 'x'.repeat(500), ''] });
+    store.record({ url: 'https://old.example/login', loginForm: true });
+    await store.flush();
+    const [visit] = make().read(0);
+    expect(visit!.serverHeaders).toEqual(['Apache/2.2.15  x', 'x'.repeat(120)]);
+    const findings = sitesCheck.run({ history: [visit] }) as { fingerprint: string }[];
+    expect(findings.map((f) => f.fingerprint)).toContain('sites:eol:old.example:Apache 2.2 or older');
+  });
+
+  it('feeds `phishingHosts` from URLhaus, keeps the hosts for when the download fails, and flags a visit', async () => {
+    const store = make();
+    store.record({ url: 'https://bad.example/' });
+    const hosts = await sweepResolvers(reply('# URLhaus\nhttp://bad.example/payload.sh\n'), store).phishingHosts!({} as never);
+    expect(hosts).toEqual(['bad.example']);
+    const findings = sitesCheck.run({ history: store.read(0), phishingHosts: hosts }) as { fingerprint: string }[];
+    expect(findings.map((f) => f.fingerprint)).toEqual(['sites:phishing:bad.example']);
+
+    await expect(sweepResolvers(offline, store).phishingHosts!({} as never)).resolves.toEqual(['bad.example']);
+    await expect(sweepResolvers(reply('<html>blocked</html>'), store).phishingHosts!({} as never)).resolves.toEqual(['bad.example']);
+  });
+
+  it('throws with neither a download nor a cache, so the input is recorded as skipped', async () => {
+    await expect(sweepResolvers(offline, make()).phishingHosts!({} as never)).rejects.toThrow('URLhaus');
+    await expect(sweepResolvers(reply('', false), make()).phishingHosts!({} as never)).rejects.toThrow('URLhaus');
+  });
+});

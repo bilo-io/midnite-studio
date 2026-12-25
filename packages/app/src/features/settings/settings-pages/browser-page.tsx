@@ -387,8 +387,9 @@ export function BrowserPage() {
             <div className="font-medium text-foreground">Remember visited sites for Guard</div>
             <div className="text-muted-foreground text-[11px]">
               Keeps the origin (scheme, host and port &mdash; never the path, query or title) of each site the browser
-              opens, on this Mac only, so Guard can flag a ClickFix or malware site you visited. Last 30 days, at most
-              1,000 sites. Off by default; turning it off deletes what was kept.
+              opens, plus the server software it announces, on this Mac only, so Guard can flag a ClickFix, malware or
+              end-of-life site you visited. Last 30 days, at most 1,000 sites. Off by default; turning it off deletes what
+              was kept.
             </div>
           </div>
           <input

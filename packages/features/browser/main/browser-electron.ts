@@ -164,6 +164,7 @@ export type CompletedRequestDetails = {
   method: string;
   resourceType: string;
   webContentsId?: number;
+  responseHeaders?: Record<string, string[]>;
 };
 
 /** The webPreferences a view is created with — the services own the table, the composer only forwards it. */

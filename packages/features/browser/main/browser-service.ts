@@ -16,7 +16,7 @@ import {
   type SiteKnownBad,
 } from '@midnite/studio-shared';
 
-import type { BrowserHostWindow as BrowserWindow, BrowserInput as Input, BrowserView as WebContentsView } from './browser-electron';
+import type { BrowserHostWindow as BrowserWindow, BrowserInput as Input, BrowserView as WebContentsView, CompletedRequestDetails } from './browser-electron';
 import { browserMainDeps, defaultLogger } from './browser-main-deps';
 import { checkNavigationUrl } from './browser-security';
 import { applyBrowserSessionPolicy, refuseWebviewAttach, sandboxedPageWebPreferences } from './browser-session-policy';
@@ -578,13 +578,28 @@ function ensureSessionConfigured(): void {
     },
     // Phase 117 Theme C: TLS results per host, and every completed request for the verdict.
     onCertificateVerified: recordCertificateVerification,
-    onRequestCompleted: (details) => siteVerdicts().requestCompleted(details),
+    onRequestCompleted: (details) => {
+      siteVerdicts().requestCompleted(details);
+      noteServerHeaders(details);
+    },
   });
   // Phase 117 Theme E: a reduced User-Agent (new pages; an open page keeps the one it started with).
   applyUserAgent = createUserAgentController(session);
   applyUserAgent(getPrivacySettings().reduceUserAgent);
   // Phase 117 Theme F: the Vault's sign-in domains feed the lookalike and phishing rules.
   void refreshVaultSignInHosts(true);
+}
+
+/** Phase 122 Theme E: what a tab's main-frame response says it runs on, for Guard's end-of-life rule. */
+function noteServerHeaders(details: CompletedRequestDetails): void {
+  const report = browserMainDeps().onPageVisited;
+  if (!report || details.resourceType !== 'mainFrame' || !details.responseHeaders) return;
+  const tab = [...tabs.entries()].find(([, t]) => t.view.webContents.id === details.webContentsId);
+  if (!tab) return;
+  const serverHeaders = Object.entries(details.responseHeaders)
+    .filter(([name]) => ['server', 'x-powered-by'].includes(name.toLowerCase()))
+    .flatMap(([, values]) => values);
+  report({ url: details.url, tabId: tab[0], serverHeaders });
 }
 
 // --- the page-to-agent boundary (Phase 117 Theme G) -------------------------
