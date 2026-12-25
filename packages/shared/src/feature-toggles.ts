@@ -202,7 +202,11 @@ export const FEATURE_TOGGLES = {
     views: ['vanguard'],
     settingsPages: ['vanguard'],
     commands: [],
-    data: { files: ['vanguard.json', 'baselines'], storeKeys: [], vault: [] },
+    data: {
+      files: ['vanguard.json', 'baselines', 'vanguard/cyber-threats-cache.json'],
+      storeKeys: ['midnite-guardian.cyber-globe-notes'],
+      vault: [],
+    },
   },
   tests: {
     label: 'Tests',

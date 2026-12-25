@@ -975,6 +975,12 @@ export type MidniteStudioBridge = {
       /** Stop the running scan (a no-op when none is running). Detections found so far are kept. */
       cancel: () => Promise<GitOpResult>;
     };
+    /** Global cyberattack map feeds (main-process aggregator + disk cache). */
+    cyberThreats: {
+      get: () => Promise<z.infer<typeof S.CyberThreatSnapshotResultSchema>>;
+      refresh: () => Promise<z.infer<typeof S.CyberThreatSnapshotResultSchema>>;
+      onChanged: (handler: () => void) => Unsubscribe;
+    };
     onChanged: (handler: () => void) => Unsubscribe;
   };
 

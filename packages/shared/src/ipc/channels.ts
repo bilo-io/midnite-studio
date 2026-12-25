@@ -1911,6 +1911,10 @@ export const CHANNELS = {
   vanguardMalwareScanCancel: 'mstudio:vanguard:malware-scan-cancel',
   /** The quarantine list and the response actions this app cannot run (Phase 120 Theme H). */
   vanguardResponseState: 'mstudio:vanguard:response-state',
+  /** Current cached or freshly fetched global cyberattack map snapshot. */
+  vanguardCyberThreatsGet: 'mstudio:vanguard:cyber-threats-get',
+  /** Force-refresh the global cyberattack map feeds from main. */
+  vanguardCyberThreatsRefresh: 'mstudio:vanguard:cyber-threats-refresh',
   // --- the tool-call policy (Phase 121 Theme B) --------------------------------
   /** The user's answer on an approval card: approve once, approve for this session, or deny. */
   toolApprovalAnswer: 'mstudio:tool-approval:answer',
@@ -2218,6 +2222,9 @@ export const EVENT_CHANNELS = {
 
   /** A finding paused an agent session; every window shows the resume-or-kill modal (Phase 120 Theme G). Carries an AgentPausePrompt. */
   vanguardAgentPaused: 'mstudio:vanguard:agent-paused',
+
+  /** The global cyberattack map snapshot updated in main. Carries nothing; re-fetch. */
+  vanguardCyberThreatsChanged: 'mstudio:vanguard:cyber-threats-changed',
 
   /** The tool-call policy asked about a call and is waiting for a human (Phase 121 Theme B). Carries a ToolApprovalRequest. */
   toolApprovalRequested: 'mstudio:tool-approval:requested',
