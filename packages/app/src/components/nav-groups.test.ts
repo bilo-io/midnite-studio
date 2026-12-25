@@ -1,3 +1,4 @@
+import { NAV_VIEW_TABS, NAV_VISIBILITY_SETTING_VIEWS, SETTING_SPECS } from '@midnite/studio-shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,13 +10,15 @@ import {
   normalizeRailGroupOrder,
   orderRailGroups,
   RAIL_GROUPS,
+  railItemTab,
+  railSections,
   railActivePath,
   railGroupDropIndex,
   railItemHref,
   railTargetForPath,
   railViewLabel,
 } from './nav-groups';
-import { RAIL_VIEW_IDS } from './nav-visibility';
+import { isNavItemVisible, RAIL_VIEW_IDS, type NavVisibility } from './nav-visibility';
 
 const labels = (key: string) => RAIL_GROUPS.find((g) => g.key === key)!.items.map((i) => [i.label, i.view]);
 
@@ -185,5 +188,46 @@ describe('rail routes', () => {
     expect(railViewLabel('media')).toBe('Media');
     expect(railViewLabel('git-host')).toBe('Self-Hosted');
     expect(railViewLabel('landing')).toBeUndefined();
+  });
+});
+
+describe('rows of tabbed views', () => {
+  it('match the per-row switches `shared` declares, under the same names', () => {
+    for (const [view, tabs] of Object.entries(NAV_VIEW_TABS)) {
+      const rows = ALL_RAIL_ITEMS.filter((item) => item.view === view);
+      expect(rows.map(railItemTab), view).toEqual([...tabs]);
+      for (const row of rows) {
+        const spec = SETTING_SPECS.find((s) => s.key === `navVisibility.${view}/${railItemTab(row)}`);
+        expect(spec?.label, row.label).toBe(`Show ${railViewLabel(row.view)} ${row.label} in the sidenav`);
+      }
+    }
+    // A whole view outside that list is one row, and nothing else opens a tab.
+    for (const item of ALL_RAIL_ITEMS.filter((i) => !(i.view in NAV_VIEW_TABS))) {
+      expect(railItemTab(item), item.label).toBeUndefined();
+    }
+  });
+
+  it('names whole views in settings as the rail does', () => {
+    for (const [view, name] of NAV_VISIBILITY_SETTING_VIEWS) expect(name, view).toBe(railViewLabel(view));
+  });
+});
+
+describe('railSections', () => {
+  const shownIn = (map: NavVisibility) => (items: (typeof ALL_RAIL_ITEMS)[number][]) =>
+    items.filter((item) => isNavItemVisible(map, item.view, railItemTab(item)));
+
+  it('drops a group with nothing to show and keeps the rest in the dragged order', () => {
+    const map: NavVisibility = { tests: false, database: false, apiClient: false };
+    const keys = railSections(['coder', 'git'], shownIn(map)).map((s) => s.key);
+    expect(keys).not.toContain('coder');
+    expect(keys[0]).toBe('git');
+    expect(railSections(['coder', 'git'], shownIn({ tests: false }))[0]!.key).toBe('coder');
+  });
+
+  it('drops Media only once every one of its rows is off', () => {
+    const one = railSections([], shownIn({ 'media/image': false })).find((s) => s.key === 'media')!;
+    expect(one.items.map((i) => i.label)).toEqual(['Library', 'Documents', 'Audio', 'Video']);
+    const none = Object.fromEntries(NAV_VIEW_TABS.media.map((tab) => [`media/${tab}`, false]));
+    expect(railSections([], shownIn(none)).map((s) => s.key)).not.toContain('media');
   });
 });

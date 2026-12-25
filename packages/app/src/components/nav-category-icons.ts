@@ -120,7 +120,7 @@ export const STATIC_CATEGORY_ICON: Record<Exclude<RailGroupKey, 'git'> | 'core',
   health: { Icon: LuHeartPulse, color: 'currentColor' },
 };
 
-/** A group's glyph for Settings ▸ Sidebar, which has no repo to name a forge for Git. */
-export function categoryIconFor(key: RailGroupKey | 'core'): CategoryIcon {
-  return key === 'git' ? gitCategoryIcon(null) : STATIC_CATEGORY_ICON[key];
+/** A group's glyph for Settings ▸ Sidebar: the one the rail wears, Git's following `forgeKind`. */
+export function categoryIconFor(key: RailGroupKey | 'core', forgeKind: ForgeKind | null = null): CategoryIcon {
+  return key === 'git' ? gitCategoryIcon(forgeKind) : STATIC_CATEGORY_ICON[key];
 }

@@ -1,17 +1,23 @@
-import { BrandSlider } from '@midnite/studio-frame';
+import { BrandSlider, useDisabledFeatures, useEntitlements, useRemoteConfig } from '@midnite/studio-frame';
+import { FEATURE_OFF_REASON, isViewOff } from '@midnite/studio-shared';
 import { SettingsAccordion } from '../settings-section';
 import { LuFilter, LuLayoutList, LuPanelLeft, LuRefreshCw } from 'react-icons/lu';
 
 import { SettingsSwitchRow } from '../../../components/form/settings-switch-row';
 import { Accordion as SectionAccordion } from '../../../components/accordion/accordion';
 import { categoryIconFor } from '../../../components/nav-category-icons';
-import { VIEW_ICON } from '../../../components/nav-icons';
+import { FORGE_GATED_VIEWS, useForgeViewAvailability } from '../../../components/forge-view-availability';
+import { accessForRailItem } from '../../../components/module-access';
 import {
+  ALL_RAIL_ITEMS,
   CORE_NAV_ITEMS,
   orderRailGroups,
+  railItemHref,
+  railItemTab,
   type RailNavItem,
 } from '../../../components/nav-groups';
-import { isNavViewVisible } from '../../../components/nav-visibility';
+import { isNavItemVisible, isOptimizerGatedOff } from '../../../components/nav-visibility';
+import { useGitForgeKind } from '../../../components/use-git-forge-kind';
 import { useUiStore, VIEW_IDS, type NavMode, type ViewId } from '../../../store/ui-store';
 import {
   ALL_SECTIONS,
@@ -41,7 +47,7 @@ const VIEW_LABELS: Record<ViewId, string> = {
   notes: 'Notes',
   knowledge: 'Knowledge',
   chats: 'Chats',
-  files: 'Files',
+  files: 'Explorer',
   search: 'Search',
   tests: 'Tests',
   database: 'Database',
@@ -136,86 +142,57 @@ function describeNarrowed(view: ViewId): string {
   return filter.dirtyOnly ? `${names} only, and only checkouts with changes` : `${names} only`;
 }
 
-/**
- * One "Rail destinations" row — `SettingsSwitchRow` (the settings pages'
- * shared full-row switch, hoisted from this exact row by the ad hoc task
- * that generalised #552's own one-off `SwitchRow` usage), so the row is the
- * whole hit target rather than a checkbox with a label beside it. Text
- * opacity follows `visible` rather than a separate "disabled" state — every
- * `RAIL_VIEW_IDS` entry stays toggleable, there is no row here that is
- * locked non-interactive (Landing and Settings are excluded from
- * `RAIL_VIEW_IDS` entirely, per `nav-visibility.ts`, so they never render as
- * a row a lock would apply to).
- */
-function SidenavRow({ item }: { item: RailNavItem }) {
-  const { view, label, description, icon: Icon } = item;
-  const navVisibility = useUiStore((s) => s.navVisibility);
-  const setNavViewVisible = useUiStore((s) => s.setNavViewVisible);
-  const visible = isNavViewVisible(navVisibility, view);
+/** Why the sidenav isn't showing a row whatever its switch says (`off`), or where that happens (`note`). */
+type RowAvailability = { off?: string; note?: string };
 
-  return (
-    <SettingsSwitchRow
-      settingKey={`navVisibility.${view}`}
-      id={view}
-      label={label}
-      description={description}
-      icon={<Icon aria-hidden className="h-4 w-4 shrink-0" />}
-      title={`Show ${label} in the sidenav`}
-      on={visible}
-      onToggle={(_id, next) => setNavViewVisible(view, next)}
-      className="min-h-8 !gap-2 !px-1.5 !py-1 !text-xs"
-    />
-  );
+/** The same gates `app.tsx`'s rail filter applies, beyond the user's own switches. */
+function useRowAvailability(): (item: RailNavItem) => RowAvailability {
+  const disabled = useDisabledFeatures();
+  const optimizerEnabled = useUiStore((s) => s.optimizerEnabled);
+  const isForgeViewAvailable = useForgeViewAvailability(useUiStore((s) => s.selectedRepoId));
+  const remoteConfig = useRemoteConfig();
+  const entitlements = useEntitlements();
+
+  return (item) => {
+    if (isViewOff(disabled, item.view)) return { off: FEATURE_OFF_REASON };
+    if (isOptimizerGatedOff(item.view, optimizerEnabled)) return { off: 'Off until Settings ▸ Workspace Optimizer is on' };
+    if (accessForRailItem(item, remoteConfig, entitlements).state === 'hidden') return { off: 'Not available yet' };
+    // Not `off`: the choice still applies to repositories whose forge has it.
+    if (FORGE_GATED_VIEWS.includes(item.view) && !isForgeViewAvailable(item.view)) {
+      return { note: "Not offered by this repository's forge" };
+    }
+    return {};
+  };
 }
 
 /**
- * One switch per view: visibility is keyed by `ViewId`, so the four Media rows (Documents, Images, Audio,
- * Video — tabs of the one `media` view) share a single "Media" switch rather than four that flip together.
+ * One "Rail destinations" row, one per sidenav row — `SettingsSwitchRow` (the settings pages' shared full-row
+ * switch), so the row is the whole hit target. Every row stays listed even when the sidenav is not showing it;
+ * one the user can't bring back from here is disabled and says why, keeping their choice for when it returns.
  */
-export function settingsRowsFor(items: readonly RailNavItem[]): RailNavItem[] {
-  const rows: RailNavItem[] = [];
-  for (const item of items) {
-    if (rows.some((row) => row.view === item.view)) continue;
-    if (item.mediaTab !== undefined) {
-      rows.push({
-        view: item.view,
-        label: 'Media',
-        icon: VIEW_ICON.media,
-        description: 'Library, Documents, Images, Audio and Video — the Media page and its tabs',
-      });
-    } else if (item.booksTab !== undefined) {
-      rows.push({
-        view: item.view,
-        label: 'Books',
-        icon: VIEW_ICON.books,
-        description: 'Double-entry books on this computer: overview, journal, accounts, reports, tax and import',
-      });
-    } else if (item.startupTab !== undefined) {
-      rows.push({
-        view: item.view,
-        label: 'Startup',
-        icon: VIEW_ICON.startup,
-        description: 'Your company: roadmap, runway, projections, investor updates, invoices and vendors',
-      });
-    } else if (item.scienceTab !== undefined) {
-      rows.push({
-        view: item.view,
-        label: 'Science',
-        icon: VIEW_ICON.science,
-        description: 'Notebooks and templates for maths, physics, chemistry and biology',
-      });
-    } else if (item.healthTab !== undefined) {
-      rows.push({
-        view: item.view,
-        label: 'Health',
-        icon: VIEW_ICON.health,
-        description: 'Today, biometrics, nutrition, workouts and progress',
-      });
-    } else {
-      rows.push(item);
-    }
-  }
-  return rows;
+function SidenavRow({ item, availability }: { item: RailNavItem; availability: RowAvailability }) {
+  const { view, label, description, icon: Icon } = item;
+  const tab = railItemTab(item);
+  const navVisibility = useUiStore((s) => s.navVisibility);
+  const setNavViewVisible = useUiStore((s) => s.setNavViewVisible);
+  const setNavItemVisible = useUiStore((s) => s.setNavItemVisible);
+  const key = tab === undefined ? view : `${view}/${tab}`;
+
+  return (
+    <SettingsSwitchRow
+      settingKey={`navVisibility.${key}`}
+      id={key}
+      label={label}
+      description={description}
+      note={availability.off ?? availability.note}
+      disabled={availability.off !== undefined}
+      icon={<Icon aria-hidden className="h-4 w-4 shrink-0" />}
+      title={availability.off ?? `Show ${label} in the sidenav`}
+      on={isNavItemVisible(navVisibility, view, tab)}
+      onToggle={(_id, next) => (tab === undefined ? setNavViewVisible(view, next) : setNavItemVisible(view, tab, next))}
+      className="min-h-8 !gap-2 !px-1.5 !py-1 !text-xs"
+    />
+  );
 }
 
 /** Accordion id for the persisted fold state — independent of the rail's own `collapsedNavSections`. */
@@ -224,6 +201,8 @@ export const RAIL_GROUPS_ACCORDION_ID = 'settings-rail-groups';
 function RailDestinations() {
   // The rail's own order, so the two lists read alike; the groups are reordered by dragging them on the rail.
   const navGroupOrder = useUiStore((s) => s.navGroupOrder);
+  const availabilityOf = useRowAvailability();
+  const forgeKind = useGitForgeKind(useUiStore((s) => s.selectedRepoId));
   /*
     One bordered container, divided into blocks: the Core rows, then one
     block per group. Each block wears a faint foreground tint (a low-alpha
@@ -239,11 +218,11 @@ function RailDestinations() {
     >
       <div className="divide-y divide-border/60 bg-foreground/[0.03] px-1.5">
         {CORE_NAV_ITEMS.map((item) => (
-          <SidenavRow key={item.view} item={item} />
+          <SidenavRow key={item.view} item={item} availability={availabilityOf(item)} />
         ))}
       </div>
       {orderRailGroups(navGroupOrder).map((group) => {
-        const { Icon, color } = categoryIconFor(group.key);
+        const { Icon, color } = categoryIconFor(group.key, forgeKind);
         return (
           <div key={group.key} data-rail-group={group.key} className="bg-foreground/[0.03] px-1.5">
             <SectionAccordion
@@ -255,8 +234,8 @@ function RailDestinations() {
                   icon: <Icon aria-hidden className="h-4 w-4" style={{ color }} />,
                   children: (
                     <div className="ml-4 flex flex-col divide-y divide-border/60 border-t border-border/60 pl-2">
-                      {settingsRowsFor(group.items).map((item) => (
-                        <SidenavRow key={item.view} item={item} />
+                      {group.items.map((item) => (
+                        <SidenavRow key={railItemHref(item)} item={item} availability={availabilityOf(item)} />
                       ))}
                     </div>
                   ),
@@ -341,7 +320,9 @@ export function SidebarPage() {
   const setAutoFetchEnabled = useUiStore((s) => s.setAutoFetchEnabled);
   const navVisibility = useUiStore((s) => s.navVisibility);
   const resetNavVisibility = useUiStore((s) => s.resetNavVisibility);
-  const hiddenNavCount = Object.values(navVisibility).filter((v) => v === false).length;
+  const hiddenNavCount = ALL_RAIL_ITEMS.filter(
+    (item) => !isNavItemVisible(navVisibility, item.view, railItemTab(item)),
+  ).length;
 
   return (
     <div className="flex flex-col gap-3">
@@ -375,7 +356,7 @@ export function SidebarPage() {
         <div className="flex flex-col gap-4 p-3">
           <Field
             label="Rail destinations"
-            hint="Show or hide each view in the left rail. Hidden views are not reachable from their keyboard shortcuts either. Settings stays in the rail footer."
+            hint="Show or hide each item in the left rail. Views with every item hidden are not reachable from their keyboard shortcuts either. Settings stays in the rail footer."
           >
             <RailDestinations />
           </Field>

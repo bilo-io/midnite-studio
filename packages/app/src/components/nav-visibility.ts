@@ -2,6 +2,8 @@ import {
   disabledViews,
   FEATURE_OFF_REASON,
   isCommandOff,
+  isNavItemShown,
+  isNavViewShown,
   isViewOff,
   type CommandId,
   type FeatureToggleId,
@@ -49,7 +51,7 @@ export const RAIL_VIEW_IDS: readonly ViewId[] = [
   'tests',
   'database',
   'apiClient',
-  // Media: one view, four rows (Documents, Images, Audio, Video).
+  // Media: one view, a row per tab (`NAV_VIEW_TABS`).
   'media',
   // Money.
   'books',
@@ -64,10 +66,15 @@ export const RAIL_VIEW_IDS: readonly ViewId[] = [
   'health',
 ];
 
-/** Whether a view's rail row is shown. Landing and Settings are never gated here. */
+/** Whether any of a view's rail rows is shown. Landing and Settings are never gated here. */
 export function isNavViewVisible(navVisibility: NavVisibility, view: ViewId): boolean {
   if (view === 'landing' || view === 'settings') return true;
-  return navVisibility[view] !== false;
+  return isNavViewShown(navVisibility, view);
+}
+
+/** Whether one rail row is shown; `tab` is set for a row of a tabbed view. */
+export function isNavItemVisible(navVisibility: NavVisibility, view: ViewId, tab?: string): boolean {
+  return isNavItemShown(navVisibility, view, tab);
 }
 
 /**

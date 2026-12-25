@@ -262,3 +262,33 @@ describe('Phase 114 Theme D — reads, recency and hints', () => {
     expect(settingTryHints('terminal')[0]).toBe(settingSpecFor('terminalFontSize')?.example);
   });
 });
+
+describe('navVisibility through the one setter', () => {
+  beforeEach(() => useUiStore.setState({ navVisibility: {} }));
+  const set = (key: string, value: boolean) => applySetting({ key: `navVisibility.${key}`, value }, 'voice');
+
+  it('hides a whole module by its view key and shows it again with the row choices kept', () => {
+    set('media/doc', false);
+    expect(set('media', false)).toMatchObject({ ok: true, previous: true });
+    expect(readSetting('navVisibility.media/audio')).toBe(false);
+    set('media', true);
+    expect(useUiStore.getState().navVisibility).toEqual({ 'media/doc': false });
+  });
+
+  it('reads a module as hidden once every row is off, and "show" brings it back', () => {
+    for (const tab of ['today', 'biometrics', 'nutrition', 'workouts', 'progress']) set(`health/${tab}`, false);
+    expect(readSetting('navVisibility.health')).toBe(false);
+    expect(set('health', true)).toMatchObject({ ok: true, previous: false });
+    expect(useUiStore.getState().navVisibility).toEqual({});
+  });
+
+  it('turning one row of a hidden module on shows that row only, and undo puts it back', () => {
+    useUiStore.setState({ navVisibility: { media: false } });
+    set('media/image', true);
+    expect(readSetting('navVisibility.media/image')).toBe(true);
+    expect(readSetting('navVisibility.media/audio')).toBe(false);
+    undoLastSetting();
+    expect(readSetting('navVisibility.media/image')).toBe(false);
+    expect(readSetting('navVisibility.media')).toBe(false);
+  });
+});

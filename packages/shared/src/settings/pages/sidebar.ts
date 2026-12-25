@@ -1,4 +1,4 @@
-import type { ViewId } from '../../domain/view';
+import { NAV_VIEW_TABS, type ViewId } from '../../domain/view';
 import { defineSetting, settingEnum, type PageOnlySetting, type SettingSpec } from '../setting-spec';
 
 /**
@@ -8,7 +8,7 @@ import { defineSetting, settingEnum, type PageOnlySetting, type SettingSpec } fr
  */
 export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[] = [
   ['dashboard', 'Dashboard'],
-  ['files', 'Files'],
+  ['files', 'Explorer'],
   ['search', 'Search'],
   ['sessions', 'Sessions'],
   ['optimizer', 'Optimizer'],
@@ -43,6 +43,38 @@ export const NAV_VISIBILITY_SETTING_VIEWS: readonly (readonly [ViewId, string])[
   ['health', 'Health'],
 ];
 
+/** The rail's names for the rows of the tabbed views, in `NAV_VIEW_TABS` order. */
+const NAV_ITEM_NAMES: { readonly [V in keyof typeof NAV_VIEW_TABS]: readonly string[] } = {
+  media: ['Library', 'Documents', 'Images', 'Audio', 'Video'],
+  books: ['Overview', 'Journal', 'Accounts', 'Reports', 'Tax', 'Import'],
+  startup: ['Projections', 'Overview', 'Roadmap', 'Runway', 'Updates', 'Invoices', 'Vendors'],
+  science: ['Notebooks', 'Templates', 'Reference'],
+  health: ['Today', 'Biometrics', 'Nutrition', 'Workouts', 'Progress'],
+};
+
+/**
+ * `navVisibility.<view>/<tab>` — one sub-key spec per row of a tabbed view, named with its view since rows in
+ * different views share names (Books and Startup both have an Overview).
+ */
+const navItemSpecs: readonly SettingSpec[] = NAV_VISIBILITY_SETTING_VIEWS.flatMap(([view, viewName]) => {
+  const tabs = (NAV_VIEW_TABS as Partial<Record<ViewId, readonly string[]>>)[view] ?? [];
+  return tabs.map((tab, i) => {
+    const name = `${viewName} ${(NAV_ITEM_NAMES as Partial<Record<ViewId, readonly string[]>>)[view]![i]!}`;
+    return defineSetting({
+      key: `navVisibility.${view}/${tab}`,
+      label: `Show ${name} in the sidenav`,
+      aliases: [`${name.toLowerCase()} in the rail`, `${name.toLowerCase()} in the sidenav`],
+      help: `Show or hide the ${name} row in the left rail.`,
+      page: 'sidebar',
+      section: 'sidenav',
+      value: { kind: 'bool' },
+      default: true,
+      readBack: (next: boolean) => `${name} is ${next ? 'back in' : 'hidden from'} the rail.`,
+      example: `hide ${name} from the rail`,
+    });
+  });
+});
+
 /**
  * `navVisibility.<view>` — one sub-key spec per rail view (Decision 4: named
  * sub-keys, never a generic path). The map is sparse: an absent view is shown,
@@ -53,13 +85,15 @@ const navVisibilitySpecs: readonly SettingSpec[] = NAV_VISIBILITY_SETTING_VIEWS.
     key: `navVisibility.${view}`,
     label: `Show ${name} in the sidenav`,
     aliases: [`${name.toLowerCase()} in the rail`, `${name.toLowerCase()} in the sidenav`],
-    help: 'Show or hide each view in the left rail. Hidden views are not reachable from their keyboard shortcuts either. Settings stays in the rail footer.',
+    help: 'Show or hide each item in the left rail. Views with every item hidden are not reachable from their keyboard shortcuts either. Settings stays in the rail footer.',
     page: 'sidebar',
     section: 'sidenav',
     value: { kind: 'bool' },
     default: true,
     readBack: (next: boolean) => `${name} is ${next ? 'back in' : 'hidden from'} the rail.`,
     example: `hide ${name} from the rail`,
+    // A tabbed view has a switch per row instead; this key stays for voice and MCP to act on the whole view.
+    ...(view in NAV_VIEW_TABS ? { noControl: true as const } : {}),
   }),
 );
 
@@ -77,6 +111,7 @@ export const SIDEBAR_SETTING_SPECS: readonly SettingSpec[] = [
     example: 'lock the side navigation open',
   }),
   ...navVisibilitySpecs,
+  ...navItemSpecs,
   defineSetting({
     key: 'autoFetchEnabled',
     label: 'Automatically fetch every listed repository',

@@ -15,7 +15,7 @@ import {
   type NavConfig,
   type NavLinkComponent,
 } from '@bilo-io/shell';
-import { featureForView, pickForgeRemote } from '@midnite/studio-shared';
+import { featureForView } from '@midnite/studio-shared';
 import { CiPower } from 'react-icons/ci';
 import './services/avatar-privacy';
 import { LuLock, LuSettings } from 'react-icons/lu';
@@ -66,13 +66,16 @@ import { ToastHost } from './components/toast-host';
 import {
   ALL_RAIL_ITEMS,
   CORE_NAV_ITEMS,
-  orderRailGroups,
+  railSections,
   railActivePath,
+  railItemTab,
   railItemHref,
   railTargetForPath,
   railViewLabel,
   type RailNavItem,
 } from './components/nav-groups';
+import { useGitForgeKind } from './components/use-git-forge-kind';
+import { useHiddenTabFallback } from './components/use-hidden-tab-fallback';
 import { useRailGroupReorder } from './components/use-rail-group-reorder';
 import { VIEW_COMPONENT } from './components/view-registry';
 import { useBooksUi } from './compose/books/books-ui-store';
@@ -87,6 +90,7 @@ import { ModuleUnavailableState, ModuleUpgradeGate, StudioAuthGate } from './com
 import { useMidnyteAccount } from './features/settings/settings-pages/account/use-midnyte-account';
 import {
   effectiveNavVisibility,
+  isNavItemVisible,
   isNavViewVisible,
   isOptimizerGatedOff,
 } from './components/nav-visibility';
@@ -153,7 +157,7 @@ import { useBroadcastSync } from './services/broadcast-sync';
 import { useCommandHandlers } from './services/keybindings/use-command-handlers';
 import { useKeybindings } from './services/keybindings/use-keybindings';
 import { useLivenessTracking } from './services/use-liveness-tracking';
-import { useRemotes, useRepos } from './services/queries';
+import { useRepos } from './services/queries';
 import { FORGE_GATED_VIEWS, useForgeViewAvailability } from './components/forge-view-availability';
 import { useSyncRepoForgeRegistry } from './services/repo-forge-registry';
 import { useWatchInvalidation } from './services/watch-invalidation';
@@ -511,6 +515,7 @@ function Shell() {
   const scienceTab = useScienceUi((s) => s.tab);
   const healthTab = useHealthUi((s) => s.tab);
   useRailGroupReorder();
+  useHiddenTabFallback();
 
   useEffect(() => {
     // When the nav is locked open, override `@bilo-io/shell`'s own
@@ -545,14 +550,9 @@ function Shell() {
   );
 
   // Ad hoc: sidenav category icons — the Git rail section's own glyph tracks
-  // the selected repo's forge, same `useRemotes` + `pickForgeRemote` pairing
-  // `useForgeViewAvailability` above uses (react-query dedupes the identical
-  // key, so this is not a second fetch).
-  const { data: categoryIconRemotes } = useRemotes(selectedRepoId);
-  const gitCategoryForgeKind = useMemo(
-    () => pickForgeRemote(categoryIconRemotes ?? [])?.forge?.kind ?? null,
-    [categoryIconRemotes],
-  );
+  // the selected repo's forge (react-query dedupes the remotes query
+  // `useForgeViewAvailability` above makes, so this is not a second fetch).
+  const gitCategoryForgeKind = useGitForgeKind(selectedRepoId);
   useNavCategoryIconVars(gitCategoryForgeKind);
 
   /**
@@ -1113,7 +1113,7 @@ function Shell() {
       items
         .filter(
           (item) =>
-            isNavViewVisible(railVisibility, item.view) &&
+            isNavItemVisible(railVisibility, item.view, railItemTab(item)) &&
             (!FORGE_GATED_VIEWS.includes(item.view) || isForgeViewAvailable(item.view)) &&
             !isOptimizerGatedOff(item.view, optimizerEnabled) &&
             accessForRailItem(item, remoteConfig, entitlements).state !== 'hidden',
@@ -1130,11 +1130,8 @@ function Shell() {
         `useRailGroupReorder`) — only the groups move, never rows.
       */
       pinned: filterNavItems(CORE_NAV_ITEMS),
-      sections: orderRailGroups(navGroupOrder).map((group) => ({
-        key: group.key,
-        title: group.title,
-        items: filterNavItems(group.items),
-      })),
+      // A group with nothing to show has no heading either, whatever emptied it.
+      sections: railSections(navGroupOrder, filterNavItems),
       // Collapsed, the rail shows the mark alone — the wordmark would be
       // clipped to a couple of letters, which reads as a rendering bug.
       brand: ({ expanded }) => {

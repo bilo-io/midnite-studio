@@ -40,10 +40,13 @@ export function SettingsSwitchRow({
   className,
   testId,
   settingKey,
+  note,
 }: {
   id: string;
   label: string;
   description?: string;
+  /** A second line saying why the row can't act right now, or where it doesn't apply. */
+  note?: string;
   /** A small leading mark — an app's own icon, a metric's colour dot. Decorative; the accessible name stays `label`. */
   icon?: React.ReactNode;
   on: boolean;
@@ -80,6 +83,7 @@ export function SettingsSwitchRow({
               {description}
             </span>
           ) : null}
+          {note ? <span className="mt-0.5 block text-[11px] font-medium leading-relaxed">{note}</span> : null}
         </span>
       </span>
       <input
