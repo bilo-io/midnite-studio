@@ -313,8 +313,17 @@ if (isMain) {
       devtoolsUrl ??= DEVTOOLS_LINE.exec(line.trim())?.[1] ?? null;
     },
   });
-  const loopDrivers = async () =>
-    (await evaluateInApp(devtoolsUrl, 'window.midniteStudio.loopDriver.state()')).value.drivers;
+  // A DevTools call that throws must not leave the launched app (and its broker) running.
+  const inApp = async (expression) => {
+    try {
+      return await evaluateInApp(devtoolsUrl, expression);
+    } catch (error) {
+      console.error(`could not reach the app over DevTools — ${error.message}`);
+      await stop(run.child, profile);
+      discardProfile(profile);
+      process.exit(2);
+    }
+  };
 
   if (!run.child.pid) {
     console.error('the app did not start');
@@ -323,10 +332,7 @@ if (isMain) {
   }
 
   if (loopMode === 'armed') {
-    const armed = await evaluateInApp(
-      devtoolsUrl,
-      `window.midniteStudio.loopDriver.arm(${JSON.stringify(armRequest(new Date(), repo))})`,
-    );
+    const armed = await inApp(`window.midniteStudio.loopDriver.arm(${JSON.stringify(armRequest(new Date(), repo))})`);
     process.stderr.write(`armed: ${JSON.stringify(armed)}\n`);
   }
 
@@ -378,7 +384,7 @@ if (isMain) {
 
   const cpuPercentOfOneCore = computeCpuDeltas(before, after, elapsedS);
   const mainRss = rssMb(run.child.pid);
-  const drivers = loopMode ? await loopDrivers() : null;
+  const drivers = loopMode ? (await inApp('window.midniteStudio.loopDriver.state()')).value.drivers : null;
 
   await stop(run.child, profile);
   discardProfile(profile);
