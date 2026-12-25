@@ -3,7 +3,7 @@ import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
 
-import { bridge } from '@midnite/studio-frame';
+import { bridge, createReplayReplyGuard } from '@midnite/studio-frame';
 
 /**
  * A terminal attached to a session another app's broker serves (Phase 113 Theme O slice 4) — what an
@@ -39,13 +39,23 @@ export function GuestTerminal({ ptyId, title }: { ptyId: string; title: string }
     const offExit = api.pty.onExit((event) => {
       if (event.ptyId === ptyId) setExited(event.exitCode);
     });
-    void api.pty.snapshot({ ptyId }).then(({ bytes }) => {
-      term.write(bytes);
+    // Replayed output must not have xterm's answers typed back into the pty.
+    const replayGuard = createReplayReplyGuard();
+    const flushHeld = () => {
       replayed = true;
       for (const chunk of held.splice(0)) term.write(chunk);
-    });
+    };
+    void api.pty.snapshot({ ptyId }).then(
+      ({ bytes }) => {
+        replayGuard.write(term, bytes);
+        flushHeld();
+      },
+      flushHeld, // No snapshot: live output must still flow.
+    );
 
-    const input = term.onData((data) => api.pty.input({ ptyId, data }));
+    const input = term.onData((data) => {
+      if (!replayGuard.blocks(data)) api.pty.input({ ptyId, data });
+    });
     const resize = () => {
       try {
         fit.fit();
