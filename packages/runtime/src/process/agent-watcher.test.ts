@@ -802,3 +802,98 @@ describe('the deadline a report sets', () => {
     });
   });
 });
+
+describe('a pty others type into unseen, watched by its output bytes', () => {
+  const MOVE = '\x1b[<35;4;4M';
+  const prompt = { ptyId: 'pty-1', command: null, atPrompt: true };
+  const bytes = (text: string) => new TextEncoder().encode(text);
+
+  /** Moves the pointer until the forced probe is reading, then delivers `during` before it answers. */
+  const forcedReadSeeing = async (during: string[], before = '^[[<35;4;4M') => {
+    const h = harness(shellOnly);
+    const watcher = createAgentWatcher(h.deps);
+    watcher.track('pty-1', SHELL_PID, null);
+    watcher.noteInput('pty-1', MOVE);
+    for (let elapsed = 0; elapsed < QUIET_MS; elapsed += 100) {
+      watcher.noteOutput('pty-1', bytes(before));
+      h.clock.advance(100);
+    }
+    expect(h.reads()).toBe(1);
+    for (const chunk of during) watcher.noteOutput('pty-1', bytes(chunk));
+    await settle();
+    return h.emittedCommands;
+  };
+
+  it('still finds the prompt while the shell only echoes reports', async () => {
+    expect(await forcedReadSeeing(['^[[<35;4;4M', '\x1b[?2004h\x1b[?25h\x1b[?1049h\x1b[?1003l'])).toEqual([prompt]);
+  });
+
+  it.each(['9', '1000', '1002', '1003', '1004', '1005', '1006', '1015', '1016', '25;1003', '1000;1006', '1004;2004'])(
+    'does not call it a prompt when ?%sh arrives during the read',
+    async (modes) => {
+      expect(await forcedReadSeeing([`\x1b[?${modes}h`])).toEqual([]);
+    },
+  );
+
+  it.each([
+    [['x\x1b', '[?1003h']],
+    [['x\x1b[', '?1003h']],
+    [['x\x1b[?10', '03', 'h']],
+    [['\u009b?1003h']],
+  ])('sees it however it is cut or spelled: %j', async (chunks) => {
+    expect(await forcedReadSeeing(chunks)).toEqual([]);
+  });
+
+  it('sees one that began before the read', async () => {
+    expect(await forcedReadSeeing(['03h'], 'x\x1b[?10')).toEqual([]);
+  });
+
+  it('ignores what a program switched on before the read: it was running then, or is gone', async () => {
+    expect(await forcedReadSeeing(['^[[<35;4;4M'], '\x1b[?1003h')).toEqual([prompt]);
+  });
+});
+
+describe('probeNow, for a pane that just attached', () => {
+  it('answers from a fresh read, without waiting for output', async () => {
+    const h = harness(shellOnly);
+    const watcher = createAgentWatcher(h.deps);
+    watcher.track('pty-1', SHELL_PID, null);
+    await watcher.probeNow('pty-1');
+    expect(watcher.currentForeground('pty-1')).toEqual({ command: null, atPrompt: true });
+    h.setRows(withClaude);
+    await watcher.probeNow('pty-1');
+    expect(h.reads()).toBe(2);
+    expect(watcher.currentForeground('pty-1')).toEqual({ command: 'claude' });
+  });
+
+  it('stays unknown when output arrives during the read, and leaves the quiet timer to answer', async () => {
+    const h = harness(shellOnly);
+    const watcher = createAgentWatcher(h.deps);
+    watcher.track('pty-1', SHELL_PID, null);
+    const asked = watcher.probeNow('pty-1');
+    watcher.noteOutput('pty-1');
+    await asked;
+    expect(watcher.currentForeground('pty-1')).toBeUndefined();
+    expect(h.emittedCommands).toEqual([]);
+    h.clock.advance(QUIET_MS);
+    await settle();
+    expect(h.emittedCommands).toEqual([{ ptyId: 'pty-1', command: null, atPrompt: true }]);
+  });
+
+  it('says nothing when the read fails, the pty is not tracked, or it was tracked anew meanwhile', async () => {
+    const h = harness(null);
+    const watcher = createAgentWatcher(h.deps);
+    await watcher.probeNow('pty-1');
+    expect(h.reads()).toBe(0);
+    watcher.track('pty-1', SHELL_PID, null);
+    await watcher.probeNow('pty-1');
+    expect(watcher.currentForeground('pty-1')).toBeUndefined();
+    h.setRows(shellOnly);
+    const asked = watcher.probeNow('pty-1');
+    watcher.untrack('pty-1');
+    watcher.track('pty-1', SHELL_PID, null);
+    await asked;
+    expect(watcher.currentForeground('pty-1')).toBeUndefined();
+    expect(h.emittedCommands).toEqual([]);
+  });
+});

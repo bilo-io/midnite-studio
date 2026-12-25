@@ -47,6 +47,7 @@ function installBridge() {
     resize: vi.fn(),
     onData: vi.fn(() => () => undefined),
     onExit: vi.fn(() => () => undefined),
+    onCommandChanged: vi.fn(() => () => undefined),
   };
   const list = vi.fn(async () => ({ broker: { mode: 'broker' as const }, sessions: [row(studio, 'p-s1'), row(agents, 'p-a1')] }));
   (window as unknown as { midniteStudio: unknown }).midniteStudio = { terminal: { list }, pty };

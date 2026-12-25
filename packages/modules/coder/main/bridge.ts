@@ -36,7 +36,7 @@ export type CoderBridge = {
   /** Sessions (slice 4): the runtime host's terminal sessions, listed — no save, forget or reorder. */
   terminal: Pick<MidniteStudioBridge['terminal'], 'list'>;
   /** Attach to one: snapshot, stream, type and resize. No `create` and no `kill` — Coder starts nothing. */
-  pty: Pick<MidniteStudioBridge['pty'], 'snapshot' | 'input' | 'resize' | 'subscribe' | 'unsubscribe' | 'onData' | 'onExit'>;
+  pty: Pick<MidniteStudioBridge['pty'], 'snapshot' | 'input' | 'resize' | 'subscribe' | 'unsubscribe' | 'onData' | 'onExit' | 'onCommandChanged'>;
   /**
    * The agent-run hand-off (slice 5): who can receive a run (a name, or null) and open the
    * `midnite://open` link main re-parses before it opens anything. A task card's Play is this.
@@ -180,6 +180,7 @@ export function createCoderBridge(ipc: RendererIpc): CoderBridge {
       unsubscribe: (req) => send(CHANNELS.ptyUnsubscribe, req),
       onData: (handler) => subscribe(EVENT_CHANNELS.ptyData, handler),
       onExit: (handler) => subscribe(EVENT_CHANNELS.ptyExit, handler),
+      onCommandChanged: (handler) => subscribe(EVENT_CHANNELS.ptyCommandChanged, handler),
     },
     handoff: {
       open: (req) => call(CHANNELS.handoffOpen, req),

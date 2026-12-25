@@ -154,6 +154,11 @@ export type BrokerClient = {
    * (or one too old to report it). The kill guard refuses it whatever the inventory classifier says.
    */
   primaryPid?: () => number | null;
+  /**
+   * Whether a connected broker still runs this pty. Turns false on its exit and when that broker's socket
+   * closes, so a `pid` from an earlier listing is still the pty's shell while this holds.
+   */
+  serves: (ptyId: string) => boolean;
   snapshot: (sessionId: string) => Promise<Uint8Array>;
   /** Tell the broker to drop its own `scrollbackBySession` entries — Phase 45 Theme C. */
   forgetScrollback: (sessionIds: string[]) => void;
@@ -815,6 +820,8 @@ export function openBrokerClient(deps: BrokerClientOptions): BrokerClient {
     peerPaths: () => peers().filter((peer) => !peer.socket.destroyed).map((peer) => peer.path),
 
     primaryPid: () => (primary && !primary.socket.destroyed ? primary.pid : null),
+
+    serves: (ptyId) => ptyOwner.get(ptyId)?.socket.destroyed === false,
 
     getStatus(): BrokerStatus {
       return status;

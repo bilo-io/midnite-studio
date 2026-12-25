@@ -3,7 +3,7 @@ import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
 
-import { bridge, createReplayReplyGuard } from '@midnite/studio-frame';
+import { bridge, createReplayReplyGuard, REPORTING_MODES_OFF } from '@midnite/studio-frame';
 
 /**
  * A terminal attached to a session another app's broker serves (Phase 113 Theme O slice 4) — what an
@@ -14,6 +14,9 @@ import { bridge, createReplayReplyGuard } from '@midnite/studio-frame';
  * output and sends keystrokes and resizes. Bytes that arrive while the snapshot is in flight are held
  * and written after it, so nothing shows twice or out of order. Closing the pane only detaches — the
  * session belongs to the app that started it and keeps running. DOM renderer, no WebGL.
+ *
+ * When main finds the shell at its prompt, mouse and focus reporting go off in this xterm only: a killed
+ * program left them on, and the shell would receive a report on every move of the pointer.
  */
 export function GuestTerminal({ ptyId, title }: { ptyId: string; title: string }) {
   const container = useRef<HTMLDivElement>(null);
@@ -28,13 +31,20 @@ export function GuestTerminal({ ptyId, title }: { ptyId: string; title: string }
     term.loadAddon(fit);
     term.open(el);
 
+    let disposed = false;
     let replayed = false;
     const held: Uint8Array[] = [];
     api.pty.subscribe({ ptyId });
+    const show = (bytes: Uint8Array) => {
+      if (replayed) term.write(bytes);
+      else held.push(bytes);
+    };
     const offData = api.pty.onData((event) => {
-      if (event.ptyId !== ptyId) return;
-      if (replayed) term.write(event.data);
-      else held.push(event.data);
+      if (event.ptyId === ptyId) show(event.data);
+    });
+    // In order with the output, held or not: what a program sets after this stays set.
+    const offCommand = api.pty.onCommandChanged((event) => {
+      if (event.ptyId === ptyId && event.atPrompt) show(REPORTING_MODES_OFF);
     });
     const offExit = api.pty.onExit((event) => {
       if (event.ptyId === ptyId) setExited(event.exitCode);
@@ -46,12 +56,20 @@ export function GuestTerminal({ ptyId, title }: { ptyId: string; title: string }
       for (const chunk of held.splice(0)) term.write(chunk);
     };
     void api.pty.snapshot({ ptyId }).then(
-      ({ bytes }) => {
-        // No shell-prompt veto: a guest gets no process probe to ask.
-        replayGuard.write(term, bytes, { send: (report) => api.pty.input({ ptyId, data: report }) });
+      ({ bytes, foreground }) => {
+        if (disposed) return;
+        const atPrompt = foreground?.atPrompt ?? false;
+        replayGuard.write(term, bytes, {
+          send: (report) => api.pty.input({ ptyId, data: report }),
+          allowed: () => !disposed && !atPrompt,
+        });
+        // Ahead of the held output: the program that set them is gone.
+        if (atPrompt) term.write(REPORTING_MODES_OFF);
         flushHeld();
       },
-      flushHeld, // No snapshot: live output must still flow.
+      () => {
+        if (!disposed) flushHeld(); // No snapshot: live output must still flow.
+      },
     );
 
     const input = term.onData((data) => {
@@ -68,13 +86,19 @@ export function GuestTerminal({ ptyId, title }: { ptyId: string; title: string }
     resize();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
     observer?.observe(el);
+    // A reload or a closed window runs no cleanup, and main would go on streaming and probing for nobody.
+    const leave = () => api.pty.unsubscribe({ ptyId });
+    window.addEventListener('pagehide', leave);
 
     return () => {
+      disposed = true;
+      window.removeEventListener('pagehide', leave);
       observer?.disconnect();
       input.dispose();
       offData();
+      offCommand();
       offExit();
-      api.pty.unsubscribe({ ptyId });
+      leave();
       term.dispose();
     };
   }, [ptyId]);

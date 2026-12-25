@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { GuestTerminal } from './guest-terminal';
 
 /** A real xterm: only it answers the queries held in a broker snapshot. */
-const { snapshot, input, onDataHandlers } = vi.hoisted(() => ({
+type Command = { ptyId: string; command: string | null; atPrompt?: boolean };
+const { snapshot, input, unsubscribe, onDataHandlers, commandHandlers } = vi.hoisted(() => ({
+  unsubscribe: vi.fn(),
+  commandHandlers: [] as Array<(payload: { ptyId: string; command: string | null; atPrompt?: boolean }) => void>,
   snapshot: vi.fn(),
   input: vi.fn(),
   onDataHandlers: [] as Array<(payload: { ptyId: string; data: Uint8Array }) => void>,
@@ -19,12 +22,16 @@ vi.mock('@midnite/studio-frame', async (importOriginal) => ({
       input,
       resize: vi.fn(),
       subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
+      unsubscribe,
       onData: (handler: (payload: { ptyId: string; data: Uint8Array }) => void) => {
         onDataHandlers.push(handler);
         return () => {};
       },
       onExit: () => () => {},
+      onCommandChanged: (handler: (payload: Command) => void) => {
+        commandHandlers.push(handler);
+        return () => {};
+      },
     },
   }),
 }));
@@ -45,6 +52,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   onDataHandlers.length = 0;
+  commandHandlers.length = 0;
 });
 
 async function parsed(write: MockInstance<Terminal['write']>) {
@@ -93,5 +101,105 @@ describe('GuestTerminal replaying a snapshot', () => {
     await parsed(write);
 
     expect(sent()).toEqual(['\x1b[?1;2c']);
+  });
+});
+
+/** A TUI that died without cleaning up, plus the shell's own bracketed paste. */
+const DIED = '\x1b[?1049h\x1b[?1004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?2004h';
+
+describe('GuestTerminal over a program that was killed', () => {
+  type Reply = { bytes: Uint8Array; foreground?: { command: string | null; atPrompt?: boolean } };
+
+  async function open(reply: Reply) {
+    let answer!: (value: Reply) => void;
+    snapshot.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const write = vi.spyOn(Terminal.prototype, 'write');
+    const view = render(<GuestTerminal ptyId="pty-1" title="repo" />);
+    return {
+      view,
+      data: (text: string) => onDataHandlers.forEach((h) => h({ ptyId: 'pty-1', data: enc(text) })),
+      command: (event: Command) => commandHandlers.forEach((h) => h(event)),
+      replay: async () => {
+        await act(async () => answer(reply));
+        await parsed(write);
+      },
+      settle: () => parsed(write),
+      modes: () => (write.mock.contexts[0] as Terminal).modes,
+      buffer: () => (write.mock.contexts[0] as Terminal).buffer.active.type,
+    };
+  }
+  type Pane = Awaited<ReturnType<typeof open>>;
+
+  const expectOff = (pane: Pane) => {
+    expect(pane.modes()).toMatchObject({ sendFocusMode: false, mouseTrackingMode: 'none', bracketedPasteMode: true });
+    expect(pane.buffer()).toBe('alternate');
+  };
+  const expectOn = (pane: Pane) => expect(pane.modes()).toMatchObject({ sendFocusMode: true, mouseTrackingMode: 'any' });
+
+  const prompt = { command: null, atPrompt: true };
+
+  it('replays its modes off when the shell is at its prompt, and types nothing', async () => {
+    const pane = await open({ bytes: enc(DIED), foreground: prompt });
+    act(() => pane.view.container.querySelector('textarea')!.focus());
+    await pane.replay();
+    expectOff(pane);
+    expect(sent()).toEqual([]);
+  });
+
+  it.each([
+    ['unknown', undefined],
+    ['a program', { command: 'vim' }],
+    ['no program, but not at the prompt', { command: null }],
+  ])('keeps them when the foreground is %s', async (_name, foreground) => {
+    const pane = await open({ bytes: enc(DIED), ...(foreground ? { foreground } : {}) });
+    await pane.replay();
+    expectOn(pane);
+  });
+
+  it('keeps what a program started since the snapshot has set', async () => {
+    const pane = await open({ bytes: enc('$ '), foreground: prompt });
+    pane.data(DIED);
+    await pane.replay();
+    expectOn(pane);
+  });
+
+  it('turns them off when it dies under an open pane, for that pty only', async () => {
+    const pane = await open({ bytes: enc(DIED) });
+    await pane.replay();
+    pane.command({ ptyId: 'pty-2', ...prompt });
+    pane.command({ ptyId: 'pty-1', command: 'vim' });
+    pane.command({ ptyId: 'pty-1', command: null });
+    await pane.settle();
+    expectOn(pane);
+
+    pane.command({ ptyId: 'pty-1', ...prompt });
+    await pane.settle();
+    expectOff(pane);
+    expect(sent()).toEqual([]);
+  });
+
+  it('keeps a prompt seen during the replay in order with the output around it', async () => {
+    const before = await open({ bytes: enc(DIED) });
+    before.command({ ptyId: 'pty-1', ...prompt });
+    await before.replay();
+    expectOff(before);
+    cleanup();
+    vi.restoreAllMocks();
+    onDataHandlers.length = 0;
+    commandHandlers.length = 0;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+
+    const after = await open({ bytes: enc('$ ') });
+    after.command({ ptyId: 'pty-1', ...prompt });
+    after.data(DIED);
+    await after.replay();
+    expectOn(after);
+  });
+
+  it('stops watching when the window goes away without unmounting it', async () => {
+    const pane = await open({ bytes: enc('') });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(unsubscribe).toHaveBeenCalledWith({ ptyId: 'pty-1' });
+    pane.view.unmount();
   });
 });
