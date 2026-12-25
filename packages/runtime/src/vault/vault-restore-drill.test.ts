@@ -23,8 +23,8 @@ describe('vault restore drill (Mac A -> Mac B)', () => {
   });
 
   afterEach(async () => {
-    await rm(dirA, { recursive: true, force: true });
-    await rm(dirB, { recursive: true, force: true });
+    await rm(dirA, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    await rm(dirB, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
 
   it('runs complete restore drill: Mac A export -> fresh Mac B profile import', async () => {
