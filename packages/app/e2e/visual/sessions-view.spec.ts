@@ -67,7 +67,7 @@ async function open(page: Page): Promise<void> {
   // clock frozen only at capture time leaves a baseline that drifts a day per day.
   await freezeClock(page);
   // Wider than the 360px default: there the live row's mode chip and age leave its name no width at all, which is
-  // a bug to fix in the row (reported from Phase 82 Theme D), not a state to pin.
+  // a bug in the row (#2057), not a state to pin.
   await seedUiState(page, { layout: { sessionsListWidth: 480 } });
   await installMockBridge(page, data);
   await page.goto('/');
