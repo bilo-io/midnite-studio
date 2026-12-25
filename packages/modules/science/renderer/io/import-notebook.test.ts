@@ -1,13 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import { SCIENCE_MAX_CELLS, SCIENCE_NOTEBOOK_IMPORT_MAX_BYTES, ScienceCellSchema } from '@midnite/studio-shared';
 
+import ipynb from './__fixtures__/pendulum.ipynb?raw';
 import { importIpynb, importJson, importMarkdown, importNotebookText, type ImportResult } from './import-notebook';
-
-const ipynb = readFileSync(join(__dirname, '__fixtures__/pendulum.ipynb'), 'utf8');
 
 function parts(res: ImportResult): [string, string][] {
   if (!res.ok) throw new Error(res.message);

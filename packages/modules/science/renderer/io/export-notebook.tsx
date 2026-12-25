@@ -308,7 +308,7 @@ function CellHtml({ cell, notebook, run }: { cell: ScienceCell; notebook: Scienc
                 {s.label}{' '}
               </Fragment>
             ))}
-            {fit}
+            {fit !== null ? `· ${fit}` : null}
           </figcaption>
         </figure>
       );
