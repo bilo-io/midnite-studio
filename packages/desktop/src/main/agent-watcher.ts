@@ -213,13 +213,16 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     return rows;
   };
 
-  const probe = async (ptyId: string): Promise<void> => {
+  /**
+   * `forced`: it runs on a {@link REPORT_PROBE_MS} deadline, not after silence. Decided when the timer
+   * is set, since a timer can fire a millisecond before `now` reaches the deadline.
+   */
+  const probe = async (ptyId: string, forced: boolean): Promise<void> => {
     const entry = tracked.get(ptyId);
     if (!entry) return;
     entry.pending = null;
     const outputs = entry.outputs;
     const startedAt = deps.now();
-    const forced = entry.deadline !== null && startedAt >= entry.deadline;
     if (forced) entry.forcedAt = startedAt;
     entry.deadline = null;
 
@@ -334,11 +337,12 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
       // should be read once it stops rather than in the middle of a build log.
       entry.outputs += 1;
       entry.pending?.cancel();
-      const left = entry.deadline === null ? QUIET_MS : entry.deadline - deps.now();
+      const left = entry.deadline === null ? Infinity : entry.deadline - deps.now();
       // A deadline long gone was for output that never came; this output is debounced as usual.
-      if (left < -QUIET_MS) entry.deadline = null;
-      const delay = left < -QUIET_MS ? QUIET_MS : Math.max(0, Math.min(QUIET_MS, left));
-      entry.pending = deps.setTimer(() => void probe(ptyId), delay);
+      const expired = left < -QUIET_MS;
+      if (expired) entry.deadline = null;
+      const forced = !expired && left <= QUIET_MS;
+      entry.pending = deps.setTimer(() => void probe(ptyId, forced), forced ? Math.max(0, left) : QUIET_MS);
     },
 
     noteInput: (ptyId, data) => {
