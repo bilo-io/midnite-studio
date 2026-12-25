@@ -14,7 +14,7 @@ import {
   GLOBE_CAMERA_Z,
   latLonToVec3,
   subdivideBorderRing,
-  subdivideSphereTriangles,
+  subdivideLonLatTriangles,
   triangulatePolygon2D,
 } from '../core/geo-math';
 import type { GlobePalette } from '../core/palette';
@@ -191,15 +191,7 @@ function buildMergedLandAndBorders(geometries: readonly DecodedCountryGeometry[]
 
     for (const poly of country.polygons) {
       const tris2d = triangulatePolygon2D(poly);
-      const sphereTris = tris2d.map(
-        ([a, b, c]) =>
-          [
-            latLonToVec3(a[1], a[0], 1),
-            latLonToVec3(b[1], b[0], 1),
-            latLonToVec3(c[1], c[0], 1),
-          ] as [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]],
-      );
-      const subVerts = subdivideSphereTriangles(sphereTris, 1.003, 6, 4);
+      const subVerts = subdivideLonLatTriangles(tris2d, 1.003, 8, 6);
       for (const v of subVerts) {
         fillPositions.push(v[0], v[1], v[2]);
       }

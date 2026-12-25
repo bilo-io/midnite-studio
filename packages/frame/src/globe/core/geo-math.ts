@@ -9,7 +9,6 @@
 
 import {
   conjugateQuat,
-  dotVec3,
   normalizeVec3,
   rotateVec3ByQuat,
   type Quat,
@@ -352,76 +351,77 @@ export function triangulatePolygon2D(poly: PolygonWithHoles): [LonLat, LonLat, L
 }
 
 /**
- * Recursively subdivides any triangle on the unit sphere whose longest angular
- * edge exceeds `maxEdgeDeg` (default 6 deg) so large countries hug the sphere's
- * curvature cleanly without chord-clipping under the ocean.
+ * Recursively subdivides 2D `(lon, lat)` triangles in geographic `(lon, lat)`
+ * space whenever `max(|dlon|, |dlat|) > maxStepDeg` (default 8 deg) BEFORE
+ * projecting onto the unit sphere.
+ *
+ * Subdividing in `(lon, lat)` rather than 3D chord space keeps wide
+ * high-latitude triangles (e.g. Russia at 61°–66°N) strictly bounded by their
+ * latitude range instead of great-circle bowing across the Arctic Ocean.
  */
-export function subdivideSphereTriangles(
-  triangles: readonly [Vec3, Vec3, Vec3][],
+export function subdivideLonLatTriangles(
+  triangles: readonly [LonLat, LonLat, LonLat][],
   radius: number,
-  maxEdgeDeg = 6,
-  maxDepth = 5,
+  maxStepDeg = 8,
+  maxDepth = 6,
 ): Vec3[] {
-  const cosThreshold = Math.cos(maxEdgeDeg * DEG2RAD);
   const out: Vec3[] = [];
 
-  const scaleToRadius = (u: Vec3): Vec3 => [u[0] * radius, u[1] * radius, u[2] * radius];
+  const edgeSpan = (p: LonLat, q: LonLat): number =>
+    Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]));
 
-  const emit = (a: Vec3, b: Vec3, c: Vec3, depth: number): void => {
-    const dab = dotVec3(a, b);
-    const dbc = dotVec3(b, c);
-    const dca = dotVec3(c, a);
-    const minDot = Math.min(dab, dbc, dca);
-    if (depth >= maxDepth || minDot >= cosThreshold) {
-      out.push(scaleToRadius(a), scaleToRadius(b), scaleToRadius(c));
+  const emit = (a: LonLat, b: LonLat, c: LonLat, depth: number): void => {
+    const eab = edgeSpan(a, b);
+    const ebc = edgeSpan(b, c);
+    const eca = edgeSpan(c, a);
+    const maxSpan = Math.max(eab, ebc, eca);
+
+    if (depth >= maxDepth || maxSpan <= maxStepDeg) {
+      out.push(
+        latLonToVec3(a[1], a[0], radius),
+        latLonToVec3(b[1], b[0], radius),
+        latLonToVec3(c[1], c[0], radius),
+      );
       return;
     }
-    // Split longest edge (smallest dot product).
-    if (dab <= dbc && dab <= dca) {
-      const m = normalizeVec3([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
+
+    if (eab >= ebc && eab >= eca) {
+      const m: LonLat = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
       emit(a, m, c, depth + 1);
       emit(m, b, c, depth + 1);
-    } else if (dbc <= dca) {
-      const m = normalizeVec3([b[0] + c[0], b[1] + c[1], b[2] + c[2]]);
+    } else if (ebc >= eca) {
+      const m: LonLat = [(b[0] + c[0]) * 0.5, (b[1] + c[1]) * 0.5];
       emit(a, b, m, depth + 1);
       emit(a, m, c, depth + 1);
     } else {
-      const m = normalizeVec3([c[0] + a[0], c[1] + a[1], c[2] + a[2]]);
+      const m: LonLat = [(c[0] + a[0]) * 0.5, (c[1] + a[1]) * 0.5];
       emit(a, b, m, depth + 1);
       emit(m, b, c, depth + 1);
     }
   };
 
   for (const [a, b, c] of triangles) {
-    emit(normalizeVec3(a), normalizeVec3(b), normalizeVec3(c), 0);
+    emit(a, b, c, 0);
   }
   return out;
 }
 
-/** Subdivides a polyline edge on the unit sphere so border lines follow sphere curvature smoothly. */
+/** Subdivides a `(lon, lat)` border polyline in geographic space before projecting onto the sphere. */
 export function subdivideBorderRing(ring: readonly LonLat[], radius: number, maxStepDeg = 6): Vec3[] {
-  const cosThreshold = Math.cos(maxStepDeg * DEG2RAD);
   const pts: Vec3[] = [];
   for (let i = 0; i < ring.length - 1; i++) {
-    const a = latLonToVec3(ring[i]![1], ring[i]![0], 1);
-    const b = latLonToVec3(ring[i + 1]![1], ring[i + 1]![0], 1);
-    const d = Math.min(1, Math.max(-1, dotVec3(a, b)));
-    const steps = d < cosThreshold ? Math.max(2, Math.ceil(Math.acos(d) / (maxStepDeg * DEG2RAD))) : 1;
-    let prev = a;
+    const a = ring[i]!;
+    const b = ring[i + 1]!;
+    const span = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+    const steps = span > maxStepDeg ? Math.min(64, Math.ceil(span / maxStepDeg)) : 1;
+    let prev = latLonToVec3(a[1], a[0], radius);
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
       const cur =
         s === steps
-          ? b
-          : normalizeVec3([
-              a[0] + (b[0] - a[0]) * t,
-              a[1] + (b[1] - a[1]) * t,
-              a[2] + (b[2] - a[2]) * t,
-            ]);
-      pts.push(
-        [prev[0] * radius, prev[1] * radius, prev[2] * radius],
-        [cur[0] * radius, cur[1] * radius, cur[2] * radius],
-      );
+          ? latLonToVec3(b[1], b[0], radius)
+          : latLonToVec3(a[1] + (b[1] - a[1]) * t, a[0] + (b[0] - a[0]) * t, radius);
+      pts.push(prev, cur);
       prev = cur;
     }
   }

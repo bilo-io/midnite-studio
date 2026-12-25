@@ -9,6 +9,7 @@ import {
   pointInPolygonWithHoles,
   projectPointToScreen,
   raycastGlobeLatLon,
+  subdivideLonLatTriangles,
   triangulatePolygon2D,
   vec3ToLatLon,
   type LonLat,
@@ -171,6 +172,22 @@ describe('spherical geo-math & Natural Earth 1:110m decoding', () => {
       }
       expect(totalTris, `${country.iso2} (${country.sourceName}) emitted 0 triangles`).toBeGreaterThan(0);
       expect(totalArea, `${country.iso2} (${country.sourceName}) emitted zero area`).toBeGreaterThan(0);
+    }
+  });
+
+  it('subdivides wide high-latitude triangles in (lon, lat) space so Russia never bows across the Arctic Ocean', () => {
+    const russiaWideTri: [LonLat, LonLat, LonLat] = [
+      [156.7, 61.4],
+      [72.4, 66.2],
+      [37.0, 63.9],
+    ];
+    const verts = subdivideLonLatTriangles([russiaWideTri], 1.003, 8, 6);
+    expect(verts.length).toBeGreaterThan(3 * 4);
+    expect(verts.length % 3).toBe(0);
+    for (const v of verts) {
+      const [lat] = vec3ToLatLon(v);
+      expect(lat).toBeGreaterThanOrEqual(61.3);
+      expect(lat).toBeLessThanOrEqual(66.3);
     }
   });
 });
