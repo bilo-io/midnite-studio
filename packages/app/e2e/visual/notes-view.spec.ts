@@ -31,6 +31,11 @@ async function openNoteInEditor(page: Page): Promise<void> {
 test('the Notes content pane, editing in Monaco', async ({ page }) => {
   await openNoteInEditor(page);
   await prepareForVisualCapture(page);
+  // Monaco blinks its caret from a timer, which neither reduced motion nor `animations: 'disabled'` reaches, and the
+  // floating FAB overlaps the pane's corner.
+  await page.addStyleTag({
+    content: '.monaco-editor .cursor, [aria-label="Open quick access panel"] { visibility: hidden !important; }',
+  });
 
   await expect(page.getByTestId('notes-content-pane')).toHaveScreenshot('notes-content-pane-edit.png');
 });

@@ -20,6 +20,9 @@ async function openShell(page: Page, frameless: boolean): Promise<void> {
   await page.setViewportSize({ width: 900, height: 520 });
   await page.goto(VANGUARD_URL);
   await expect(page.locator('.app-shell[data-app="vanguard"]')).toBeVisible();
+  // Off the landing dashboard, whose globe is a WebGL canvas that never draws the same frame twice. The shell is the subject.
+  await page.getByRole('tab', { name: 'Findings' }).click();
+  await expect(page.getByText('No findings match.')).toBeVisible();
   await prepareForVisualCapture(page);
 }
 
