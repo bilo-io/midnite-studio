@@ -595,10 +595,13 @@ function SessionsManager({
       blastRadius: null,
       warnings: ['The transcripts are deleted from disk. This cannot be undone.'],
       onConfirm: () => {
-        void Promise.all(ids.map((id) => purge(id))).then(() => {
+        void (async () => {
+          for (const id of ids) {
+            await purge(id);
+          }
           setSelectedIds(new Set());
-          return refresh();
-        });
+          await refresh();
+        })();
       },
     });
   };

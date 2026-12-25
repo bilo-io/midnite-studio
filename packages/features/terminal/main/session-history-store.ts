@@ -92,6 +92,17 @@ export function createSessionHistoryStore(directory: string): SessionHistoryStor
   const file = join(directory, FILE_NAME);
   const transcriptDir = join(directory, TRANSCRIPT_DIR);
   let cache: ClosedSession[] | null = null;
+  // Serialize read-modify-write mutations so concurrent purge/append/update
+  // calls never overwrite each other's filtered snapshot on disk.
+  let mutationQueue: Promise<void> = Promise.resolve();
+  const enqueue = <T>(fn: () => Promise<T>): Promise<T> => {
+    const next = mutationQueue.then(fn, fn);
+    mutationQueue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  };
 
   const load = async (): Promise<ClosedSession[]> => {
     if (cache) return cache;
@@ -150,21 +161,22 @@ export function createSessionHistoryStore(directory: string): SessionHistoryStor
       }
     },
 
-    purge: async (sessionId) => {
-      const closed = await load();
-      const dropped = sessionId === null ? closed : closed.filter((r) => r.id === sessionId);
-      await Promise.all(
-        dropped.map(async (record) => {
-          try {
-            await rm(transcriptPath(directory, record.id), { force: true });
-          } catch {
-            // Already gone, or unlinkable — either way the row still goes.
-          }
-        }),
-      );
-      cache = sessionId === null ? [] : closed.filter((r) => r.id !== sessionId);
-      await save(cache);
-    },
+    purge: (sessionId) =>
+      enqueue(async () => {
+        const closed = await load();
+        const dropped = sessionId === null ? closed : closed.filter((r) => r.id === sessionId);
+        await Promise.all(
+          dropped.map(async (record) => {
+            try {
+              await rm(transcriptPath(directory, record.id), { force: true });
+            } catch {
+              // Already gone, or unlinkable — either way the row still goes.
+            }
+          }),
+        );
+        cache = sessionId === null ? [] : closed.filter((r) => r.id !== sessionId);
+        await save(cache);
+      }),
   };
 }
 

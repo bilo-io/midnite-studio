@@ -165,6 +165,18 @@ describe('session history store', () => {
     expect(await readdir(join(dir, 'session-history'))).toEqual([]);
   });
 
+  it('removes every selected record when purge calls overlap concurrently', async () => {
+    const dir = await tempDir();
+    const store = createSessionHistoryStore(dir);
+    for (const id of ['a', 'b', 'c', 'd', 'e']) {
+      await store.append(closed({ id }), await seedScrollbackFile(dir, id, id));
+    }
+
+    await Promise.all(['a', 'b', 'c', 'd'].map((id) => store.purge(id)));
+    expect((await store.list()).map((r) => r.id)).toEqual(['e']);
+    expect(await readdir(join(dir, 'session-history'))).toEqual(['e.bin']);
+  });
+
   it('keeps a traversal-shaped id inside session-history/', async () => {
     const dir = await tempDir();
     const evil = '../../etc/passwd';
