@@ -62,7 +62,11 @@ export function ScenarioPanel({ kinds, kind, capture, apply, onEmbedInNotebook, 
   const [result, setResult] = useState<GitOpResult<ListValue> | null>(null);
   const [fetching, setFetching] = useState(true);
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  useEffect(() => {
+    // Set again on every mount: StrictMode mounts twice, and the first unmount must not end the panel's life.
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
   const refresh = useCallback(async () => {
     setFetching(true);
     let res: GitOpResult<ListValue>;
@@ -175,7 +179,8 @@ export function ScenarioPanel({ kinds, kind, capture, apply, onEmbedInNotebook, 
       target = saved.value.scenario;
       setCurrentId(target.id);
       scenariosChanged();
-      void refresh();
+      // Listed before the button is free again, or a second click would save the same run twice.
+      await refresh();
     }
     return send({ scenarioId: target.id, simKind: kind, title: target.title, seed: captured.seed, paramsSnapshot: captured.params });
   };
