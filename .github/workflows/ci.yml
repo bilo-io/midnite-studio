@@ -1028,13 +1028,13 @@ jobs:
 
       # No pnpm/action-setup or actions/setup-node here: the container image
       # ships its own Node (not necessarily the repo's pinned one, harmless for
-      # this job's narrow needs), and corepack is how pnpm is actually reached
-      # inside it — the same recipe the dev regeneration command's docker
-      # invocation uses, verified to produce an identical install.
-      - name: Enable corepack, activate the pinned pnpm
-        run: |
-          corepack enable
-          corepack prepare pnpm@10.34.10 --activate
+      # this job's narrow needs). pnpm comes from npm, NOT corepack: the image
+      # moved to Node 26 with Playwright 1.66, Node 25 stopped bundling
+      # corepack, and this step then died with "corepack: not found" before a
+      # pixel was compared. The dev regeneration command
+      # (`scripts/visual-regen.mjs`) installs it the same way.
+      - name: Install the pinned pnpm
+        run: npm install -g pnpm@10.34.10
 
       - name: GitHub Packages auth (user-level npmrc)
         # pnpm 10 ignores env-expanded auth in the project .npmrc; user-level is honoured.

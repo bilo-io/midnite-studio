@@ -83,7 +83,7 @@
       "datasourceTemplate": "npm"
     },
     {
-      "description": "Two pnpm pins outside package.json: the corepack step in ci.yml and visual-regen's container recipe.",
+      "description": "Two pnpm pins outside package.json: the visual job's npm install in ci.yml and visual-regen's container recipe.",
       "customType": "regex",
       "managerFilePatterns": [
         "/^\\.github/workflows/ci\\.yml$/",

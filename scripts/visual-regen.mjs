@@ -35,8 +35,8 @@ const IMAGE = 'mcr.microsoft.com/playwright:v1.66.0-noble';
 const PNPM = 'pnpm@10.34.10';
 
 const INNER = [
-  'corepack enable',
-  `corepack prepare ${PNPM} --activate`,
+  // Not corepack: the image's Node (26 since Playwright 1.66) no longer bundles it.
+  `npm install -g ${PNPM}`,
   // pnpm 10 drops env-expanded auth from the project .npmrc; the user-level one is honoured.
   'echo "//npm.pkg.github.com/:_authToken=$GITHUB_PACKAGES_TOKEN" >> ~/.npmrc',
   'pnpm install --frozen-lockfile --ignore-scripts',
