@@ -5,11 +5,12 @@ import type { SimScenario } from '@midnite/studio-shared';
 import { CameraPresetBar, type CameraPresetOption } from '../components/camera-preset-bar';
 import { InspectorDrawer, InspectorSection, ParameterControl } from '../components/parameter-inspector';
 import { AgentIcon, PresetGallery, type PresetGalleryItem } from '../components/preset-gallery';
-import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload } from '../components/scenario-panel';
+import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload, type NotebookActionResult } from '../components/scenario-panel';
 import { Sparkline } from '../components/sparkline';
 import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
 import { useSim } from '../engine/sim-worker-factory';
+import { useTelemetryLog } from '../engine/use-telemetry-log';
 import type { TicksPerFrame } from '../engine/types';
 import { BOIDS_DEFAULTS, BOIDS_MAX, BOIDS_MIN, BOIDS_STRIDE, type BoidsParams } from '../sims/boids';
 import { AGENT_CAP, PREDPREY_DEFAULTS, PREDPREY_STRIDE, type PredPreyParams } from '../sims/predprey';
@@ -68,8 +69,8 @@ export function AgentsView({
   onEmbedInNotebook,
   onExportRunToTable,
 }: {
-  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => void | Promise<void>;
-  onExportRunToTable?: (payload: ExportRunPayload) => void | Promise<void>;
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => Promise<NotebookActionResult>;
+  onExportRunToTable?: (payload: ExportRunPayload) => Promise<NotebookActionResult>;
 } = {}) {
   const [env, setEnv] = useState<Env>('boids');
   const [boids, setBoids] = useState<BoidsParams>(BOIDS_DEFAULTS);
@@ -108,6 +109,7 @@ export function AgentsView({
     }
   }, []);
   const sim = useSim(env, { params, seed, onFrame });
+  const runTable = useTelemetryLog(env, sim.tick, sim.stats);
 
   // A params, seed or environment change re-inits the engine (the hook did the first init on mount).
   const first = useRef(true);
@@ -327,29 +329,7 @@ export function AgentsView({
             apply={apply}
             onEmbedInNotebook={onEmbedInNotebook}
             onExportRunToTable={
-              onExportRunToTable
-                ? () => {
-                    if (env === 'predprey' && history.current.prey.length > 0) {
-                      const rows = history.current.prey.map((prey, i) => [
-                        i,
-                        prey,
-                        history.current.predators[i] ?? 0,
-                      ]);
-                      return onExportRunToTable({
-                        title: 'Predator–Prey population',
-                        simKind: 'predprey',
-                        columns: ['sample', 'prey', 'predators'],
-                        rows,
-                      });
-                    }
-                    return onExportRunToTable({
-                      title: `${env === 'boids' ? 'Boids' : 'Predator–Prey'} run`,
-                      simKind: env,
-                      columns: ['tick', ...Object.keys(sim.stats)],
-                      rows: [[sim.tick, ...Object.values(sim.stats)]],
-                    });
-                  }
-                : undefined
+              onExportRunToTable ? () => onExportRunToTable({ title: `${env === 'boids' ? 'Boids' : 'Predator–Prey'} run`, simKind: env, ...runTable() }) : undefined
             }
           />
         </InspectorDrawer>

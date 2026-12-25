@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload } from '../components/scenario-panel';
+import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload, type NotebookActionResult } from '../components/scenario-panel';
 import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
 import { useSim } from '../engine/sim-worker-factory';
+import { useTelemetryLog } from '../engine/use-telemetry-log';
 import type { SimFrame } from '../engine/use-sim';
 import type { TicksPerFrame } from '../engine/types';
 import { ELEMENTARY_DEFAULTS, ELEMENTARY_MAX_WIDTH, ELEMENTARY_MIN_WIDTH, type ElementaryParams } from '../sims/elementary';
@@ -37,8 +38,8 @@ export function AutomataView({
   onEmbedInNotebook,
   onExportRunToTable,
 }: {
-  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => void | Promise<void>;
-  onExportRunToTable?: (payload: ExportRunPayload) => void | Promise<void>;
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => Promise<NotebookActionResult>;
+  onExportRunToTable?: (payload: ExportRunPayload) => Promise<NotebookActionResult>;
 } = {}) {
   const [mode, setMode] = useState<Mode>('life');
   const [life, setLife] = useState<LifeParams>(LIFE_DEFAULTS);
@@ -97,6 +98,7 @@ export function AutomataView({
   };
 
   const sim = useSim(mode, { params: mode === 'life' ? life : elementary, seed, onFrame });
+  const runTable = useTelemetryLog(mode, sim.tick, sim.stats);
   const resetRef = useRef(sim.reset);
   resetRef.current = sim.reset;
   const setSpeedRef = useRef(sim.setSpeed);
@@ -263,15 +265,7 @@ export function AutomataView({
             apply={apply}
             onEmbedInNotebook={onEmbedInNotebook}
             onExportRunToTable={
-              onExportRunToTable
-                ? () =>
-                    onExportRunToTable({
-                      title: `${mode === 'life' ? 'Game of Life' : 'Elementary CA'} run`,
-                      simKind: mode,
-                      columns: ['tick', ...Object.keys(sim.stats)],
-                      rows: [[sim.tick, ...Object.values(sim.stats)]],
-                    })
-                : undefined
+              onExportRunToTable ? () => onExportRunToTable({ title: `${mode === 'life' ? 'Game of Life' : 'Elementary CA'} run`, simKind: mode, ...runTable() }) : undefined
             }
           />
         </AutomataPanel>

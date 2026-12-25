@@ -7,10 +7,11 @@ import type { SimScenario } from '@midnite/studio-shared';
 import { CameraPresetBar, type CameraPresetOption } from '../components/camera-preset-bar';
 import { InspectorDrawer, InspectorSection, ParameterControl } from '../components/parameter-inspector';
 import { NBodyIcon, PresetGallery, type PresetGalleryItem } from '../components/preset-gallery';
-import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload } from '../components/scenario-panel';
+import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload, type NotebookActionResult } from '../components/scenario-panel';
 import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
 import { useSim } from '../engine/sim-worker-factory';
+import { useTelemetryLog } from '../engine/use-telemetry-log';
 import type { TicksPerFrame } from '../engine/types';
 import { MAX_BODIES, type Body, type NBodyParams } from '../sims/nbody';
 import { NBODY_PRESETS, presetParams, type NBodyPresetId } from '../sims/nbody-presets';
@@ -91,8 +92,8 @@ export function WorldsView({
   onEmbedInNotebook,
   onExportRunToTable,
 }: {
-  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => void | Promise<void>;
-  onExportRunToTable?: (payload: ExportRunPayload) => void | Promise<void>;
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => Promise<NotebookActionResult>;
+  onExportRunToTable?: (payload: ExportRunPayload) => Promise<NotebookActionResult>;
 } = {}) {
   const { IconButton } = useFrameChrome();
   const [presetId, setPresetId] = useState<NBodyPresetId>('sun-earth-moon');
@@ -116,6 +117,7 @@ export function WorldsView({
     s.trails.push(s.positions);
   }, []);
   const sim = useSim('nbody', { params, seed, onFrame });
+  const runTable = useTelemetryLog(presetId, sim.tick, sim.stats);
 
   // Every params change re-inits the engine (the hook has already done the first init on mount).
   const first = useRef(true);
@@ -367,15 +369,7 @@ export function WorldsView({
             apply={apply}
             onEmbedInNotebook={onEmbedInNotebook}
             onExportRunToTable={
-              onExportRunToTable
-                ? () =>
-                    onExportRunToTable({
-                      title: `N-body (${presetId}) run`,
-                      simKind: 'nbody',
-                      columns: ['tick', 'energy', 'energyDrift'],
-                      rows: [[sim.tick, sim.stats.energy ?? null, sim.stats.energyDrift ?? null]],
-                    })
-                : undefined
+              onExportRunToTable ? () => onExportRunToTable({ title: `N-body (${presetId}) run`, simKind: 'nbody', ...runTable() }) : undefined
             }
           />
         </InspectorDrawer>

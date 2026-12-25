@@ -6,16 +6,18 @@ import {
   LuOrbit,
   LuPause,
   LuPlay,
+  LuRefreshCw,
   LuRotateCcw,
   LuSquare,
   LuTriangleAlert,
 } from 'react-icons/lu';
 
 import { bridge } from '@midnite/studio-frame';
-import type { SimKind, SimScenario, SimScenarioId } from '@midnite/studio-shared';
+import type { SimKind, SimScenario, SimScenarioId, SimScenarioSummary } from '@midnite/studio-shared';
 
 import { useSim } from '../engine/sim-worker-factory';
-import type { SimFrame } from '../engine/use-sim';
+import type { SimFrame, SimHandle } from '../engine/use-sim';
+import { useOnScenariosChanged } from '../scenario-events';
 import { BOIDS_DEFAULTS, BOIDS_MAX, BOIDS_STRIDE, type BoidsParams } from '../sims/boids';
 import { ELEMENTARY_DEFAULTS, type ElementaryParams } from '../sims/elementary';
 import { fillImage } from '../sims/grid';
@@ -24,11 +26,13 @@ import { presetParams } from '../sims/nbody-presets';
 import type { NBodyParams } from '../sims/nbody';
 import { AGENT_CAP, PREDPREY_DEFAULTS, PREDPREY_STRIDE, type PredPreyParams } from '../sims/predprey';
 import {
+  decodeScenarioState,
   parseBoidsParams,
   parseElementaryParams,
   parseLifeParams,
   parseNBodyParams,
   parsePredPreyParams,
+  sameJson,
 } from '../sims/scenario-codec';
 import { createTrails } from '../sims/trails';
 import type { AgentStoreRef } from '../views/agents-scene';
@@ -61,6 +65,23 @@ function formatParamValue(value: unknown): string {
   return '…';
 }
 
+/** What Sync and re-linking write back to the cell: the whole scenario reference, so no field is left behind. */
+export type ScenarioPatch = {
+  scenarioId: SimScenarioId;
+  simKind: SimKind;
+  title: string;
+  seed: number;
+  paramsSnapshot: Record<string, unknown>;
+};
+
+const patchFrom = (s: SimScenario): ScenarioPatch => ({
+  scenarioId: s.id,
+  simKind: s.kind,
+  title: s.title,
+  seed: s.seed,
+  paramsSnapshot: s.params,
+});
+
 export type EmbeddedSimCardProps = {
   scenarioId: SimScenarioId;
   simKind: SimKind;
@@ -72,12 +93,15 @@ export type EmbeddedSimCardProps = {
   onActivate: () => void;
   onDeactivate: () => void;
   onOpenInSimulator: () => void;
-  onSyncParams?: (patch: { title?: string; seed?: number; paramsSnapshot?: Record<string, unknown> }) => void;
+  onSyncParams?: (patch: ScenarioPatch) => void;
 };
 
 /**
  * Rich resting card and lazy inline preview for a Simulator scenario embedded in a host (e.g. a Science
  * notebook cell). In resting state (`active === false`) it renders zero `<canvas>` / WebGL contexts.
+ *
+ * It shows and runs what the cell stores, so a notebook keeps saying what it said when it was written. When the
+ * saved scenario has since changed, a notice offers Sync, which copies the scenario into the cell.
  */
 export function EmbeddedSimCard({
   scenarioId,
@@ -94,57 +118,55 @@ export function EmbeddedSimCard({
 }: EmbeddedSimCardProps) {
   const [scenario, setScenario] = useState<SimScenario | null>(null);
   const [missing, setMissing] = useState(false);
-  const [useSnapshot, setUseSnapshot] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
+  const load = useCallback(async (isCurrent: () => boolean) => {
     const simBridge = bridge()?.simulator;
     if (!simBridge) return;
-    void simBridge
-      .read({ id: scenarioId })
-      .then((res) => {
-        if (!alive) return;
-        if (res.ok) {
-          setScenario(res.value.scenario);
-          setMissing(false);
-        } else {
-          setScenario(null);
-          setMissing(true);
-        }
-      })
-      .catch(() => {
-        if (!alive) return;
-        setScenario(null);
-        setMissing(true);
-      });
-    return () => {
-      alive = false;
-    };
+    let found: SimScenario | null = null;
+    try {
+      const res = await simBridge.read({ id: scenarioId });
+      if (res.ok) found = res.value.scenario;
+    } catch {
+      // Reads as missing, below.
+    }
+    if (!isCurrent()) return;
+    setScenario(found);
+    setMissing(found === null);
   }, [scenarioId]);
 
-  const effectiveKind = scenario?.kind ?? simKind;
-  const effectiveSeed = scenario?.seed ?? seed;
-  const effectiveTitle = scenario?.title ?? title;
-  const effectiveParams = useMemo<Record<string, unknown>>(
-    () => (useSnapshot ? (paramsSnapshot ?? {}) : (scenario?.params ?? paramsSnapshot ?? {})),
-    [useSnapshot, paramsSnapshot, scenario],
-  );
-  const meta = KIND_META[effectiveKind];
+  const currentLoad = useRef<symbol | null>(null);
+  const reload = useCallback(() => {
+    const token = Symbol('load');
+    currentLoad.current = token;
+    void load(() => currentLoad.current === token);
+  }, [load]);
+  useEffect(() => {
+    reload();
+    return () => void (currentLoad.current = null);
+  }, [reload]);
+  // The notebook stays mounted beside Simulator in Studio, so a save there has to reach this card.
+  useOnScenariosChanged(reload);
+
+  const params = useMemo<Record<string, unknown>>(() => paramsSnapshot ?? scenario?.params ?? {}, [paramsSnapshot, scenario]);
+  const outOfSync =
+    scenario !== null &&
+    (scenario.kind !== simKind || scenario.title !== title || scenario.seed !== seed || !sameJson(scenario.params, params));
+  const meta = KIND_META[simKind];
   const KindIcon = meta.Icon;
 
   const paramEntries = useMemo(
     () =>
-      Object.entries(effectiveParams)
+      Object.entries(params)
         .filter(([, v]) => v !== undefined && v !== null && typeof v !== 'object')
         .slice(0, 6),
-    [effectiveParams],
+    [params],
   );
 
   return (
     <div
       data-testid="embedded-sim-card"
       data-active={active ? 'true' : 'false'}
-      data-sim-kind={effectiveKind}
+      data-sim-kind={simKind}
       className="flex flex-col gap-2.5 rounded-md border border-border bg-muted/20 p-3 text-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -156,9 +178,9 @@ export function EmbeddedSimCard({
             <KindIcon className="h-3 w-3" style={{ color: meta.color }} aria-hidden />
             {meta.label}
           </span>
-          <h3 className="truncate font-medium">{effectiveTitle}</h3>
+          <h3 className="truncate font-medium">{title}</h3>
           <span className="rounded bg-background px-1.5 py-0.5 font-mono text-[11px] opacity-80">
-            seed {effectiveSeed}
+            seed {seed}
           </span>
           {scenario?.updatedAt ? (
             <span className="text-[11px] opacity-60">saved {relativeTime(scenario.updatedAt)}</span>
@@ -169,7 +191,7 @@ export function EmbeddedSimCard({
             <button
               type="button"
               onClick={onActivate}
-              disabled={missing && !paramsSnapshot && !useSnapshot}
+              disabled={missing && !paramsSnapshot}
               className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium hover:bg-muted disabled:opacity-50"
             >
               <LuPlay className="h-3 w-3" style={{ color: meta.color }} aria-hidden />
@@ -204,35 +226,34 @@ export function EmbeddedSimCard({
         >
           <span className="inline-flex items-center gap-1.5">
             <LuTriangleAlert className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden />
-            Scenario <span className="font-mono">{scenarioId}</span> was not found.
-            {paramsSnapshot ? ' Showing saved snapshot.' : ''}
+            {paramsSnapshot ? (
+              <span>
+                Scenario <span className="font-mono">{scenarioId}</span> was not found. Showing the parameters saved in this cell.
+              </span>
+            ) : (
+              'No saved scenario is linked to this cell.'
+            )}
           </span>
-          <div className="flex items-center gap-1.5">
-            {paramsSnapshot && !useSnapshot ? (
-              <button
-                type="button"
-                onClick={() => setUseSnapshot(true)}
-                className="rounded border border-border bg-background px-2 py-0.5 text-[11px] hover:bg-muted"
-              >
-                Use snapshot
-              </button>
-            ) : null}
-            {onSyncParams && scenario ? (
-              <button
-                type="button"
-                onClick={() =>
-                  onSyncParams({
-                    title: scenario.title,
-                    seed: scenario.seed,
-                    paramsSnapshot: scenario.params,
-                  })
-                }
-                className="rounded border border-border bg-background px-2 py-0.5 text-[11px] hover:bg-muted"
-              >
-                Sync
-              </button>
-            ) : null}
-          </div>
+          {onSyncParams ? <LinkScenario onLink={(s) => onSyncParams(patchFrom(s))} /> : null}
+        </div>
+      ) : outOfSync ? (
+        <div
+          role="status"
+          data-testid="embedded-sim-out-of-sync"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-background/60 px-2.5 py-1.5 text-xs"
+        >
+          <span>The saved scenario is different from this cell.</span>
+          {onSyncParams ? (
+            <button
+              type="button"
+              title="Copy the saved scenario into this cell"
+              onClick={() => onSyncParams(patchFrom(scenario))}
+              className="inline-flex items-center gap-1 rounded border border-border bg-background px-2 py-0.5 text-[11px] hover:bg-muted"
+            >
+              <LuRefreshCw className="h-3 w-3" aria-hidden />
+              Sync
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -253,14 +274,87 @@ export function EmbeddedSimCard({
 
       {active ? (
         <InlinePreview
-          kind={effectiveKind}
-          seed={effectiveSeed}
-          params={effectiveParams}
+          // A sim reads its params once, at the start: other params are another run.
+          key={JSON.stringify([simKind, seed, params])}
+          kind={simKind}
+          seed={seed}
+          params={params}
+          state={scenario !== null && !outOfSync ? scenario.state : undefined}
           onStop={onDeactivate}
         />
       ) : null}
     </div>
   );
+}
+
+/** Picks a saved scenario for a cell whose own is gone, or that never had one. */
+function LinkScenario({ onLink }: { onLink: (scenario: SimScenario) => void }) {
+  const [saved, setSaved] = useState<SimScenarioSummary[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const alive = useRef(true);
+  const refresh = useCallback(() => {
+    void bridge()
+      ?.simulator?.list()
+      .then(
+        (res) => alive.current && setSaved(res.ok ? res.value.scenarios : []),
+        () => alive.current && setSaved([]),
+      );
+  }, []);
+  useEffect(() => {
+    alive.current = true;
+    refresh();
+    return () => void (alive.current = false);
+  }, [refresh]);
+  useOnScenariosChanged(refresh);
+
+  const link = async (id: SimScenarioId) => {
+    setProblem(null);
+    const res = await bridge()?.simulator?.read({ id });
+    if (!alive.current) return;
+    if (res?.ok) onLink(res.value.scenario);
+    else setProblem('That scenario could not be read.');
+  };
+
+  if (saved === null) return null;
+  if (saved.length === 0) return <span className="opacity-70">Save one in Simulator to link it here.</span>;
+  return (
+    <span className="inline-flex items-center gap-2">
+      {problem !== null ? (
+        <span role="alert" className="text-destructive">
+          {problem}
+        </span>
+      ) : null}
+      <select
+        aria-label="Link a saved scenario"
+        value=""
+        onChange={(e) => void link(e.target.value)}
+        className="rounded border border-border bg-background px-1.5 py-0.5 text-[11px]"
+      >
+        <option value="" disabled>
+          Link a scenario…
+        </option>
+        {saved.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.title} · {KIND_META[s.kind].label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+/** Starts a preview from the scenario's saved state (a drawn Life pattern, a run in progress), and again on Reset. */
+function useStartState(sim: SimHandle, kind: SimKind, raw: unknown, params: unknown): () => void {
+  const start = useMemo(() => decodeScenarioState(kind, raw, params), [kind, raw, params]);
+  const latest = useRef(sim);
+  latest.current = sim;
+  useEffect(() => {
+    if (start !== null) latest.current.restore(start);
+  }, [start]);
+  return () => {
+    sim.reset();
+    if (start !== null) sim.restore(start);
+  };
 }
 
 function InlineControls({
@@ -318,31 +412,35 @@ function InlinePreview({
   kind,
   seed,
   params,
+  state,
   onStop,
 }: {
   kind: SimKind;
   seed: number;
   params: Record<string, unknown>;
+  state: unknown;
   onStop: () => void;
 }) {
   if (kind === 'life' || kind === 'elementary') {
-    return <MiniAutomataPreview kind={kind} seed={seed} params={params} onStop={onStop} />;
+    return <MiniAutomataPreview kind={kind} seed={seed} params={params} state={state} onStop={onStop} />;
   }
   if (kind === 'nbody') {
-    return <MiniNBodyPreview seed={seed} params={params} onStop={onStop} />;
+    return <MiniNBodyPreview seed={seed} params={params} state={state} onStop={onStop} />;
   }
-  return <MiniAgentsPreview kind={kind} seed={seed} params={params} onStop={onStop} />;
+  return <MiniAgentsPreview kind={kind} seed={seed} params={params} state={state} onStop={onStop} />;
 }
 
 function MiniAutomataPreview({
   kind,
   seed,
   params,
+  state,
   onStop,
 }: {
   kind: 'life' | 'elementary';
   seed: number;
   params: Record<string, unknown>;
+  state: unknown;
   onStop: () => void;
 }) {
   const resolved = useMemo<LifeParams | ElementaryParams>(() => {
@@ -370,6 +468,7 @@ function MiniAutomataPreview({
   );
 
   const sim = useSim(kind, { params: resolved, seed, onFrame });
+  const reset = useStartState(sim, kind, state, resolved);
 
   return (
     <div data-testid="embedded-sim-preview" className="overflow-hidden rounded-md border border-border bg-black/90">
@@ -387,7 +486,7 @@ function MiniAutomataPreview({
         tick={sim.tick}
         onPlay={sim.play}
         onPause={sim.pause}
-        onReset={sim.reset}
+        onReset={reset}
         onStop={onStop}
       />
     </div>
@@ -397,10 +496,12 @@ function MiniAutomataPreview({
 function MiniNBodyPreview({
   seed,
   params,
+  state,
   onStop,
 }: {
   seed: number;
   params: Record<string, unknown>;
+  state: unknown;
   onStop: () => void;
 }) {
   const resolved = useMemo<NBodyParams>(() => parseNBodyParams(params) ?? presetParams('sun-earth-moon'), [params]);
@@ -423,6 +524,7 @@ function MiniNBodyPreview({
   }, []);
 
   const sim = useSim('nbody', { params: resolved, seed, onFrame });
+  const reset = useStartState(sim, 'nbody', state, resolved);
 
   return (
     <div data-testid="embedded-sim-preview" className="overflow-hidden rounded-md border border-border bg-black/90">
@@ -447,7 +549,7 @@ function MiniNBodyPreview({
         tick={sim.tick}
         onPlay={sim.play}
         onPause={sim.pause}
-        onReset={sim.reset}
+        onReset={reset}
         onStop={onStop}
       />
     </div>
@@ -458,11 +560,13 @@ function MiniAgentsPreview({
   kind,
   seed,
   params,
+  state,
   onStop,
 }: {
   kind: 'boids' | 'predprey';
   seed: number;
   params: Record<string, unknown>;
+  state: unknown;
   onStop: () => void;
 }) {
   const resolved = useMemo<BoidsParams | PredPreyParams>(() => {
@@ -479,6 +583,7 @@ function MiniAgentsPreview({
   }, []);
 
   const sim = useSim(kind, { params: resolved, seed, onFrame });
+  const reset = useStartState(sim, kind, state, resolved);
   const colors: [string, string] = kind === 'boids' ? ['#6366f1', '#6366f1'] : ['#22c55e', '#ef4444'];
 
   return (
@@ -504,7 +609,7 @@ function MiniAgentsPreview({
         tick={sim.tick}
         onPlay={sim.play}
         onPause={sim.pause}
-        onReset={sim.reset}
+        onReset={reset}
         onStop={onStop}
       />
     </div>

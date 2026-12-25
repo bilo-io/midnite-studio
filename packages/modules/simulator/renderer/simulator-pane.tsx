@@ -1,6 +1,6 @@
 import { FrameChromeProvider } from '@midnite/studio-frame';
 
-import type { EmbedScenarioPayload, ExportRunPayload } from './components/scenario-panel';
+import type { EmbedScenarioPayload, ExportRunPayload, NotebookActionResult } from './components/scenario-panel';
 import { SIMULATOR_CHROME, SimulatorDialogHost } from './compose/simulator-chrome';
 import { AgentsView } from './views/agents-view';
 import { AutomataView } from './views/automata-view';
@@ -9,8 +9,8 @@ import { WorldsView } from './views/worlds-view';
 export type SimulatorPaneProps = {
   view: string;
   onView: (view: string) => void;
-  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => void | Promise<void>;
-  onExportRunToTable?: (payload: ExportRunPayload) => void | Promise<void>;
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => Promise<NotebookActionResult>;
+  onExportRunToTable?: (payload: ExportRunPayload) => Promise<NotebookActionResult>;
 };
 
 /**
