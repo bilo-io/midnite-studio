@@ -58,6 +58,7 @@ export default defineConfig({
       '@midnite/studio-shared': at('../../packages/shared/src/index.ts'),
       '@midnite/studio-frame/knowledge': at('../../packages/frame/src/knowledge/index.ts'),
       '@midnite/studio-frame/viewport3d': at('../../packages/frame/src/viewport3d/index.ts'),
+      '@midnite/studio-frame/globe': at('../../packages/frame/src/globe/index.ts'),
       '@midnite/studio-frame': at('../../packages/frame/src/index.ts'),
       '@midnite/studio-feature-report/renderer': at('../../packages/features/report/renderer/index.ts'),
       '@midnite/studio-feature-report/main': at('../../packages/features/report/main/index.ts'),

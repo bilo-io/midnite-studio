@@ -40,6 +40,7 @@ export default defineConfig({
       '@midnite/studio-frame/knowledge': at('../../packages/frame/src/knowledge/index.ts'),
       '@midnite/studio-frame/graph': at('../../packages/frame/src/graph/index.ts'),
       '@midnite/studio-frame/diff': at('../../packages/frame/src/diff/index.ts'),
+      '@midnite/studio-frame/globe': at('../../packages/frame/src/globe/index.ts'),
       '@midnite/studio-frame': at('../../packages/frame/src/index.ts'),
       '@midnite/studio-runtime': at('../../packages/runtime/src/index.ts'),
       '@midnite/studio-git-engine': at('../../packages/git-engine/src/index.ts'),
