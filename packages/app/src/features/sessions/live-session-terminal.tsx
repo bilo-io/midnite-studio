@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { createReplayReplyGuard } from '@midnite/studio-frame';
 import { SCROLLBACK_BYTES, type TerminalSession } from '@midnite/studio-shared';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
@@ -99,6 +100,8 @@ export function LiveSessionTerminal({ session }: { session: TerminalSession }) {
     termRef.current = term;
 
     let cancelled = false;
+    // Replayed output must not have xterm's answers typed back into the pty.
+    const replayGuard = createReplayReplyGuard();
     const ptyId = useTerminalStore.getState().ptyIds[session.id];
     const api = bridge();
     if (ptyId && api) {
@@ -106,7 +109,13 @@ export function LiveSessionTerminal({ session }: { session: TerminalSession }) {
         () => api.pty.snapshot({ ptyId }).then(({ bytes }) => bytes),
         (bytes) => {
           if (bytes.length > 0) {
-            term.write(bytes);
+            replayGuard.write(term, bytes, {
+              send: (report) => {
+                if (connectionStateRef.current === 'open') useTerminalStore.getState().sendInput(session.id, report);
+              },
+              // `null` is the probe saying the pty is back at a bare prompt; unprobed is `undefined`.
+              allowed: () => !cancelled && useTerminalStore.getState().foregroundCommand[session.id] !== null,
+            });
           }
         },
         (bytes) => term.write(bytes),
@@ -119,6 +128,7 @@ export function LiveSessionTerminal({ session }: { session: TerminalSession }) {
     }
 
     const dataSub = term.onData((data) => {
+      if (replayGuard.blocks(data)) return;
       if (connectionStateRef.current === 'open') {
         useTerminalStore.getState().sendInput(session.id, data);
       }

@@ -5,7 +5,7 @@ import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { bridge, shouldEscapeTerminal, useSessionRevealFade } from '@midnite/studio-frame';
+import { bridge, createReplayReplyGuard, shouldEscapeTerminal, useSessionRevealFade } from '@midnite/studio-frame';
 import { useTerminalHost } from './host';
 import { EndedStrip } from './ended-banner';
 import { enableUnicode11 } from './enable-unicode11';
@@ -585,6 +585,8 @@ export function TerminalView({
     const links = attachTerminalLinks(term, (url, event) => hostRef.current.openLink(url, event));
 
     let dataSub: { dispose: () => void } | null = null;
+    // Replayed output must not have xterm's answers typed back into the pty.
+    const replayGuard = createReplayReplyGuard();
     /**
      * Set once this effect's own cleanup runs, so an in-flight snapshot
      * request from a torn-down instance never writes into (or releases the
@@ -642,9 +644,21 @@ export function TerminalView({
           } catch {
             // Container stopped being measurable mid-fit.
           }
+          // A live program that asked for focus reports still has to hear about this pane's focus,
+          // unless the process probe last saw the pty back at a bare prompt (`null`, not unprobed).
+          const focus = {
+            send: (report: string) => {
+              if (stateRef.current === 'open') sendInputRef.current(report);
+            },
+            allowed: () => !cancelled && useTerminalStore.getState().foregroundCommand[session.id] !== null,
+          };
           replayGateRef.current = replayLiveHandoff(
             () => api.pty.snapshot({ ptyId }),
-            (snap) => writeAtSourceSize(term, snap),
+            (snap) =>
+              writeAtSourceSize(
+                { resize: (cols, rows) => term.resize(cols, rows), write: (bytes) => replayGuard.write(term, bytes, focus) },
+                snap,
+              ),
             writeToTerm,
             () => cancelled,
             () =>
@@ -672,7 +686,7 @@ export function TerminalView({
          */
         const replay = useTerminalStore.getState().peekReplay(session.id);
         if (replay && replay.length > 0) {
-          term.write(replay);
+          replayGuard.write(term, replay);
           term.write(RESET_MODES);
         }
         sizeSync.sync('mount');
@@ -688,6 +702,7 @@ export function TerminalView({
        * it belongs to the gesture, not to the command line.
        */
       dataSub = term.onData((data) => {
+        if (replayGuard.blocks(data)) return;
         if (stateRef.current === 'open') {
           sendInputRef.current(data);
           // A shell's name now comes from the process tree (Theme E), not
