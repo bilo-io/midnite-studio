@@ -1008,7 +1008,9 @@ jobs:
       # every test fails at `browserType.launch` before a pixel is compared.
       # Bump this and the package together, never one alone.
       image: mcr.microsoft.com/playwright:v1.66.0-noble
-    timeout-minutes: 10
+    # 61 tests on this runner's 2 workers take ~8 minutes after ~2 of setup. A timeout cancels the job, and a
+    # cancelled job uploads no artifact, so leave room for retries.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 

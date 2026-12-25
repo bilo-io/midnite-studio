@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { animationsSettled, nextFrames } from '../conditions';
+import { animationsSettled, nextFrames, pageLabelFolded } from '../conditions';
 import {
   clickRailLink,
   fixtures,
@@ -45,8 +45,9 @@ for (const state of ['idle', 'thinking', 'speaking'] as const) {
     });
     await seedUiState(page, { companionEnabled: true });
     await openDark(page);
-    await page.keyboard.press('ControlOrMeta+l');
-    await page.keyboard.press('c');
+    // By the button and its row, not the chord: a key pressed before the app has mounted its dispatcher is lost.
+    await page.getByRole('button', { name: 'Open quick access panel' }).click();
+    await page.getByTestId('quick-access-row-c').click();
     const panel = page.getByTestId('companion-panel');
     await expect(panel).toBeVisible();
     // The greeting walks the machine through `speaking` and back; the attribute is absent once it is idle.
@@ -92,6 +93,7 @@ test('the title bar\'s live-agent count and a running loop launcher', async ({ p
   await prepareForVisualCapture(page);
   await page.getByTestId('loop-launcher-watchdog').evaluate((el) => el.classList.add('is-running', 'is-pulsing'));
   await page.mouse.move(0, 0);
+  await pageLabelFolded(page);
   await animationsSettled(page);
   // The whole bar, because the launcher's glow spills past the cluster's own box. The pill shows live weather.
   await expect(page.locator('header').first()).toHaveScreenshot('titlebar-agents-live.png', {

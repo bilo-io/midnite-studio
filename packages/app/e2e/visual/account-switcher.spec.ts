@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ForgeAccount } from '@midnite/studio-shared';
 
+import { pageLabelFolded } from '../conditions';
 import {
   fixtures,
   installMockBridge,
@@ -100,6 +101,7 @@ test('the closed switcher at titlebar-left, after back/forward and reload', asyn
   await open(page, { accounts: [gitlab, github], placement: 'titlebar-left' });
   const button = page.locator('[data-account-switcher="titlebar"]');
   await expect(button).toBeVisible();
+  await pageLabelFolded(page);
   await prepareForVisualCapture(page);
   // `TitleBarNav`'s own row: history, reload, the switcher, then the
   // breadcrumbs (fixture repo data, deterministic) — the placement is only
