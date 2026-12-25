@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../../services/queries', () => ({
   openExternal: mocks.openExternal,
+  copyText: vi.fn(),
 }));
 
 vi.mock('../../../store/ui-store', () => ({

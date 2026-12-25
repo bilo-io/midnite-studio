@@ -38,6 +38,7 @@ export {
   useDeleteModel,
   useOllamaApiKeyHasKey,
   useOllamaApp,
+  useOllamaLaunchClis,
   useOllamaCloudList,
   useOllamaModels,
   useOllamaRunning,

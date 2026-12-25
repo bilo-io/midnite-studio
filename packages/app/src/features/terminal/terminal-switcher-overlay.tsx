@@ -1,32 +1,27 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect } from 'react';
 
-import { ollamaCommand, ollamaOpenArgs, type AgentDefinition } from '@midnite/studio-shared';
-import { useOllamaModels, useOllamaSettings } from '@midnite/studio-feature-models/renderer';
-import { LuTerminal } from 'react-icons/lu';
+import { ollamaCommand, ollamaOpenArgs } from '@midnite/studio-shared';
+import { useOllamaSettings } from '@midnite/studio-feature-models/renderer';
 
-import type { IconComponent } from '../../components/icon-button';
-import { resolveAgentIcon, resolveLocalModelIcon } from '../../components/icons';
 import { useLocalLaunchGuard } from '../../compose/local-launch-guard';
 import { useOccluder } from '../../components/use-occluder';
 import { useRepos } from '../../services/queries';
 import { useUiStore } from '../../store/ui-store';
-import { isAgentUnconfigured } from '../agent/agent-install-status';
 import { useTerminalStore } from './terminal-store';
-import { useAgents } from './use-agents';
+import { useTerminalSwitcherOptions, type SwitcherOption } from './use-terminal-switcher-options';
 
-/** One row of the switcher: the pinned "Terminal" option, an installed agent, or a local Ollama model. */
-type SwitcherOption =
-  | { kind: 'terminal'; id: 'terminal'; label: string; icon: IconComponent }
-  | { kind: 'agent'; id: string; label: string; icon: IconComponent; agent: AgentDefinition }
-  | { kind: 'ollama'; id: string; label: string; icon: IconComponent; accent: string; modelName: string | null };
+const TILE_ROW = 'flex flex-wrap items-start justify-center gap-3 w-full mt-1';
+const CATEGORY_LABEL = 'mb-2 px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground';
 
 /**
  * An App-Switcher-style HUD overlay for cycling Mod+T's targets.
  *
  * While the user holds Mod (Command on macOS, Ctrl on Linux/Windows), each
- * press of T advances through "Terminal" followed by every INSTALLED agent
+ * press of T advances through "Terminal", every INSTALLED agent
  * (`isAgentUnconfigured` — the same predicate the `+` picker's
- * `buildAgentSections` greys a row with). When the user releases the
+ * `buildAgentSections` greys a row with), then every local Ollama model. With
+ * at least one of each, agents and local models sit under "Frontier" and
+ * "Local" headings; cycling runs straight across them. When the user releases the
  * modifier, the overlay dismisses and either opens a plain terminal (exactly
  * what `terminal.new` did before this overlay existed) or starts a session
  * for the highlighted agent — the same `openSession` shape
@@ -49,50 +44,11 @@ export function TerminalSwitcherOverlay() {
   const index = useUiStore((s) => s.terminalSwitcherIndex);
   const selectedRepoId = useUiStore((s) => s.selectedRepoId);
   const selectedWorktreePath = useUiStore((s) => s.selectedWorktreePath);
-  const { agents, status } = useAgents();
   const { data: repos } = useRepos();
-  const { data: ollamaModels } = useOllamaModels();
   const { data: ollamaSettings } = useOllamaSettings();
   const guardLocalLaunch = useLocalLaunchGuard();
 
-  const options = useMemo<SwitcherOption[]>(() => {
-    const installed = agents.filter((agent) => !isAgentUnconfigured(agent, status));
-    const localModels: SwitcherOption[] =
-      ollamaModels && ollamaModels.length > 0
-        ? [
-            {
-              kind: 'ollama' as const,
-              id: 'ollama',
-              label: 'Ollama',
-              icon: resolveAgentIcon({ id: 'ollama', icon: 'SiOllama' }),
-              accent: '#F5F5F5',
-              modelName: null,
-            },
-            ...ollamaModels.map((model) => {
-              const visual = resolveLocalModelIcon(model.name);
-              return {
-                kind: 'ollama' as const,
-                id: `ollama:${model.name}`,
-                label: model.name,
-                icon: resolveAgentIcon({ id: 'ollama', icon: visual.icon }),
-                accent: visual.accent,
-                modelName: model.name,
-              };
-            }),
-          ]
-        : [];
-    return [
-      { kind: 'terminal', id: 'terminal', label: 'Terminal', icon: LuTerminal },
-      ...installed.map((agent) => ({
-        kind: 'agent' as const,
-        id: agent.id,
-        label: agent.label,
-        icon: resolveAgentIcon(agent),
-        agent,
-      })),
-      ...localModels,
-    ];
-  }, [agents, status, ollamaModels]);
+  const options = useTerminalSwitcherOptions();
 
   // Register as an occluder while the HUD is up — same reasoning as
   // `BrowserSwitcherOverlay`: native WebContentsView bounds must not punch
@@ -118,8 +74,7 @@ export function TerminalSwitcherOverlay() {
     const repoName = repos?.find((r) => r.id === selectedRepoId)?.name ?? 'terminal';
     if (option.kind === 'ollama') {
       const launchCli = ollamaSettings?.launchCli ?? null;
-      // The bare Ollama row is its own menu, unless a CLI needs a model to open on.
-      const model = option.modelName ?? (launchCli ? (ollamaSettings?.defaultModel ?? null) : null);
+      const model = option.modelName;
       const command = [ollamaCommand(ollamaSettings?.host ?? null), ...ollamaOpenArgs(model, launchCli)].join(' ');
       guardLocalLaunch({ model, cli: launchCli }, () => {
         const session = useTerminalStore.getState().openSession({
@@ -215,6 +170,55 @@ export function TerminalSwitcherOverlay() {
 
   if (!open) return null;
 
+  // Headings only earn their space when there are two kinds to tell apart.
+  const categorized =
+    options.some((o) => o.kind === 'agent') && options.some((o) => o.kind === 'ollama');
+
+  const renderTile = (option: SwitcherOption, i: number) => {
+    const active = i === index;
+    return (
+      <button
+        key={option.id}
+        type="button"
+        role="radio"
+        aria-checked={active}
+        data-testid={`terminal-switcher-option-${option.id}`}
+        onClick={() => {
+          useUiStore.getState().setTerminalSwitcherIndex(i);
+          commit();
+        }}
+        onMouseEnter={() => useUiStore.getState().setTerminalSwitcherIndex(i)}
+        className={`group flex w-20 flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all cursor-pointer ${
+          active
+            ? 'border-primary bg-primary/15 ring-2 ring-primary/50 shadow-lg scale-102'
+            : 'border-border/50 bg-background/40 hover:bg-accent/40 hover:border-border'
+        }`}
+      >
+        {/* Larger than the app's usual icon size (h-4 w-4) — this HUD
+            has room to spend, and a bigger glyph is what makes the
+            grid scannable at a glance while holding a modifier. */}
+        <option.icon
+          aria-hidden
+          className="h-10 w-10 shrink-0"
+          style={
+            option.kind === 'agent' && option.agent.accent
+              ? { color: option.agent.accent }
+              : option.kind === 'ollama'
+                ? { color: option.accent }
+                : undefined
+          }
+        />
+        <span
+          className={`w-full truncate text-xs font-medium ${
+            active ? 'text-foreground font-semibold' : 'text-foreground/80'
+          }`}
+        >
+          {option.label}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <div
       role="region"
@@ -240,52 +244,21 @@ export function TerminalSwitcherOverlay() {
           <span className="text-[10px] text-muted-foreground">Release modifier to open</span>
         </div>
 
-        <div className="flex flex-wrap items-start justify-center gap-3 w-full mt-1">
-          {options.map((option, i) => {
-            const active = i === index;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                data-testid={`terminal-switcher-option-${option.id}`}
-                onClick={() => {
-                  useUiStore.getState().setTerminalSwitcherIndex(i);
-                  commit();
-                }}
-                onMouseEnter={() => useUiStore.getState().setTerminalSwitcherIndex(i)}
-                className={`group flex w-20 flex-col items-center gap-2 rounded-xl border p-3 text-center transition-all cursor-pointer ${
-                  active
-                    ? 'border-primary bg-primary/15 ring-2 ring-primary/50 shadow-lg scale-102'
-                    : 'border-border/50 bg-background/40 hover:bg-accent/40 hover:border-border'
-                }`}
-              >
-                {/* Larger than the app's usual icon size (h-4 w-4) — this HUD
-                    has room to spend, and a bigger glyph is what makes the
-                    grid scannable at a glance while holding a modifier. */}
-                <option.icon
-                  aria-hidden
-                  className="h-10 w-10 shrink-0"
-                  style={
-                    option.kind === 'agent' && option.agent.accent
-                      ? { color: option.agent.accent }
-                      : option.kind === 'ollama'
-                        ? { color: option.accent }
-                        : undefined
-                  }
-                />
-                <span
-                  className={`w-full truncate text-xs font-medium ${
-                    active ? 'text-foreground font-semibold' : 'text-foreground/80'
-                  }`}
-                >
-                  {option.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {categorized ? (
+          <>
+            <div className={TILE_ROW}>{options.map((o, i) => o.kind === 'terminal' && renderTile(o, i))}</div>
+            <div role="group" aria-label="Frontier" className="w-full">
+              <div className={CATEGORY_LABEL}>Frontier</div>
+              <div className={TILE_ROW}>{options.map((o, i) => o.kind === 'agent' && renderTile(o, i))}</div>
+            </div>
+            <div role="group" aria-label="Local" className="w-full">
+              <div className={CATEGORY_LABEL}>Local</div>
+              <div className={TILE_ROW}>{options.map((o, i) => o.kind === 'ollama' && renderTile(o, i))}</div>
+            </div>
+          </>
+        ) : (
+          <div className={TILE_ROW}>{options.map(renderTile)}</div>
+        )}
       </div>
     </div>
   );

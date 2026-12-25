@@ -16,6 +16,7 @@ import {
   resolveOllamaBaseUrl,
 } from './client';
 import { getOllamaDigestLedger } from './digest-ledger';
+import { probeLaunchClis } from './launch-clis';
 import { searchOllamaLibrary } from './library-search';
 import { cancelOllamaPull, configureOllamaPullQueue, startOllamaPull } from './pull-queue';
 import { getConfiguredOllamaHost, getOllamaSettings, setOllamaSettings } from './settings-service';
@@ -222,6 +223,8 @@ export const modelsMain = defineFeatureMain<ModelsMainServices>({
       },
       (issue) => failure(issue),
     );
+
+    ipc.handleBare(CHANNELS.ollamaLaunchClis, async () => ({ clis: await probeLaunchClis() }));
 
     // --- search + cloud (Phase 96 Themes D, F) ---------------------------------
 

@@ -322,7 +322,7 @@ import {
 } from '../loop-driver';
 import { RunDetailSchema, RunFootprintSchema, RunsGetRequestSchema, RunsListRequestSchema, RunsListResultSchema } from '../runs';
 import { AgentProfileSchema } from '../agent-profiles';
-import { OLLAMA_LAUNCH_CLI_IDS } from '../ollama-launch-cli';
+import { OLLAMA_FEATURED_CLI_IDS, OLLAMA_LAUNCH_CLI_IDS } from '../ollama-launch-cli';
 import {
   OllamaAppConfigSchema,
   OllamaAppStateSchema,
@@ -3608,6 +3608,11 @@ export const OllamaAppGetResponse = OllamaAppStateSchema;
 /** Partial. Applying quits a running Ollama app, writes, and reopens it. */
 export const OllamaAppSetRequest = OllamaAppConfigSchema.partial();
 export const OllamaAppSetResponse = GitOpResultOf(OllamaAppStateSchema);
+
+/** A CLI the probe got no answer for is absent: unknown, not missing. */
+export const OllamaLaunchClisResponse = z.object({
+  clis: z.array(z.object({ id: z.enum(OLLAMA_FEATURED_CLI_IDS), installed: z.boolean() })),
+});
 
 // --- ollama search + cloud (Phase 96 Themes D, F) ----------------------------
 

@@ -11,6 +11,7 @@ import { useSetupStore } from '../../features/setup/setup-store';
 import { DialogHost } from '../../components/dialog-host';
 import { ToastHost } from '../../components/toast-host';
 import { useSlidesStore } from '@midnite/studio-feature-slides/renderer';
+import { useAgentProbeStore } from '../../features/agent/agent-probe-store';
 import { useTerminalStore } from '../../features/terminal/terminal-store';
 import { keys } from '../queries';
 import { useFileEditorStore } from '../../store/file-editor-store';
@@ -298,6 +299,30 @@ describe('useCommandHandlers — terminal.new', () => {
       terminalSwitcherOpen: true,
       terminalSwitcherIndex: 1,
     });
+  });
+
+  it('cycles through local models too, then wraps back to "Terminal"', () => {
+    useUiStore.setState({
+      selectedRepoId: REPO_ID,
+      selectedWorktreePath: '/repos/demo',
+      terminalSwitcherOpen: true,
+      terminalSwitcherIndex: 0,
+    });
+    useAgentProbeStore.setState({
+      status: [{ id: 'claude', installed: true, resolvedPath: '/bin/claude' }],
+      probe: 'ready',
+      pushed: true,
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(['agents'], [{ id: 'claude', label: 'Claude', command: 'claude', args: [], accent: '#D97757' }]);
+    client.setQueryData(['ollama-models'], [{ name: 'qwen3:14b' }, { name: 'llama3.2' }]);
+    const { result } = withProviders(client);
+
+    const visited = [1, 2, 3, 4].map(() => {
+      result.current['terminal.new'].run();
+      return useUiStore.getState().terminalSwitcherIndex;
+    });
+    expect(visited).toEqual([1, 2, 3, 0]);
   });
 });
 

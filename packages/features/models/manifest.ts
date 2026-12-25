@@ -50,6 +50,7 @@ export const modelsManifest = defineFeatureManifest({
     CHANNELS.ollamaSettingsSet,
     CHANNELS.ollamaAppGet,
     CHANNELS.ollamaAppSet,
+    CHANNELS.ollamaLaunchClis,
     CHANNELS.ollamaSearch,
     CHANNELS.ollamaCloudList,
     CHANNELS.ollamaSignInStatus,

@@ -2476,6 +2476,8 @@ export type MidniteStudioBridge = {
       get: () => Promise<z.infer<typeof S.OllamaAppGetResponse>>;
       set: (req: In<typeof S.OllamaAppSetRequest>) => Promise<z.infer<typeof S.OllamaAppSetResponse>>;
     };
+    /** Which featured `ollama launch` CLIs are installed; one the probe could not answer for is absent. */
+    launchClis: () => Promise<z.infer<typeof S.OllamaLaunchClisResponse>>;
     /** Scrapes `ollama.com/search` (Theme D) — cached ~1h in main, stale-served on failure. */
     search: (req: In<typeof S.OllamaSearchRequest>) => Promise<z.infer<typeof S.OllamaSearchResponse>>;
     /** The cloud catalogue (Theme F) — `ollama.com/api/tags`, key-authenticated when set. */

@@ -3732,6 +3732,7 @@ export function buildMockBridge(data: MockFixtures) {
       }),
       cloudList: async () => ({ ok: true as const, value: { models: [] } }),
       signInStatus: async () => ({ signedIn: false }),
+      launchClis: async () => ({ clis: [] }),
       settings: {
         get: async () => ({ host: null, defaultModel: null, launchCli: null }),
         set: async (req: Record<string, unknown>) => ({

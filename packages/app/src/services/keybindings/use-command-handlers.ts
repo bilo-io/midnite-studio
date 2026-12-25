@@ -6,7 +6,6 @@ import { LuLayers } from 'react-icons/lu';
 import { useDialogs } from '../../components/dialog-host';
 import { navCommandDisabledReason, withFeatureToggles } from '../../components/nav-visibility';
 import { activePanelBack, activePanelForward } from '../../components/panel-stack/active-panel';
-import { isAgentUnconfigured } from '../../features/agent/agent-install-status';
 import { useDevServerFor } from '@midnite/studio-feature-browser/renderer';
 import { openReportIssue } from '@midnite/studio-feature-report/renderer';
 import { toggleNotes } from '../../features/notes/notes-window';
@@ -20,7 +19,7 @@ import { runFreeRamWith } from '../../features/monitor/free-ram';
 import { runFullRecovery } from '../../features/monitor/full-recovery';
 import { closeSessionWithConfirm } from '../../features/terminal/close-session';
 import { isOutputSession, onMainSurface, useTerminalStore } from '../../features/terminal/terminal-store';
-import { useAgents } from '../../features/terminal/use-agents';
+import { useTerminalSwitcherOptions } from '../../features/terminal/use-terminal-switcher-options';
 import {
   clampZoomFactor,
   originOf,
@@ -93,16 +92,9 @@ export function useCommandHandlers(): CommandRuntime {
 
   const selectedRepoId = useUiStore((s) => s.selectedRepoId);
   const selectedWorktreePath = useUiStore((s) => s.selectedWorktreePath);
-  // The Mod+T switcher's own option count — "Terminal" plus every INSTALLED
-  // agent, the same roster `TerminalSwitcherOverlay` renders and the same
-  // predicate the `+` picker greys a row with (`new-session-menu.ts`'s
-  // `buildAgentSections`). Read here too, rather than left to the overlay
-  // alone, because advancing the highlight on each repeated Mod+T tap has to
-  // wrap against the SAME count the overlay is about to render, or the two
-  // would cycle out of step.
-  const { agents: agentRoster, status: agentStatus } = useAgents();
-  const terminalSwitcherOptionCount =
-    1 + agentRoster.filter((a) => !isAgentUnconfigured(a, agentStatus)).length;
+  // Advancing the highlight on a repeated Mod+T has to wrap against exactly the
+  // tiles `TerminalSwitcherOverlay` renders, so both read the same list.
+  const terminalSwitcherOptionCount = useTerminalSwitcherOptions().length;
   const activeView = useUiStore((s) => s.activeView);
   const navVisibility = useUiStore((s) => s.navVisibility);
   const disabledFeatures = useDisabledFeatures();
