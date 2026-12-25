@@ -506,6 +506,40 @@ export async function ollamaChat(
   return content;
 }
 
+/** One prompt, answered in at most 128 tokens, timed by Ollama itself (so loading the model is not counted). */
+export async function ollamaMeasure(
+  model: string,
+  prompt: string,
+  opts: { baseUrl?: string; timeoutMs?: number } = {},
+): Promise<{ readPerSecond: number; writePerSecond: number }> {
+  const baseUrl = opts.baseUrl ?? resolveOllamaBaseUrl();
+  const res = await fetchWithTimeout(
+    `${baseUrl}/api/chat`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: prompt }],
+        stream: false,
+        options: { num_predict: 128 },
+      }),
+    },
+    opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  );
+  const body = asRecord(await res.json().catch(() => null));
+  if (!res.ok) throw new Error(asString(body?.error) ?? `Ollama /api/chat returned ${res.status} for "${model}".`);
+  const perSecond = (count: unknown, nanoseconds: unknown): number => {
+    const rate = ((asNumber(count) ?? 0) / (asNumber(nanoseconds) ?? 0)) * 1e9;
+    if (!Number.isFinite(rate) || rate <= 0) throw new Error(`Ollama reported no timings for "${model}".`);
+    return rate;
+  };
+  return {
+    readPerSecond: perSecond(body?.prompt_eval_count, body?.prompt_eval_duration),
+    writePerSecond: perSecond(body?.eval_count, body?.eval_duration),
+  };
+}
+
 /**
  * `POST /api/chat`, streamed (`stream: true`) — the Chats page's Ollama engine.
  * `onDelta` gets each piece of the reply as it arrives and the full text comes

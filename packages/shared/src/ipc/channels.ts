@@ -498,6 +498,10 @@ export const CHANNELS = {
   ollamaAppSet: 'mstudio:ollama:app-set',
   /** Which of the featured `ollama launch` CLIs are installed on this Mac. */
   ollamaLaunchClis: 'mstudio:ollama:launch-clis',
+  /** The chip and memory of the Mac the models run on; none for a server elsewhere. */
+  ollamaMachine: 'mstudio:ollama:machine',
+  /** Runs one short prompt on a model and keeps how fast it read and wrote. */
+  ollamaSpeedTest: 'mstudio:ollama:speed-test',
   /**
    * Ollama library search (Phase 96 Theme D) — scrapes `ollama.com/search`
    * (no official search API exists); see `ollama/library-search.ts`. Cached

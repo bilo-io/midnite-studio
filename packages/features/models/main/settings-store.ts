@@ -45,6 +45,7 @@ export function createOllamaSettingsStore(directory: string): OllamaSettingsStor
         host: settings.host,
         defaultModel: settings.defaultModel,
         launchCli: settings.launchCli,
+        ...(settings.speedTests ? { speedTests: settings.speedTests } : {}),
       };
       try {
         await writeFile(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
@@ -59,12 +60,14 @@ export function createOllamaSettingsStore(directory: string): OllamaSettingsStor
 /** Exported for the store's own tests. A non-string field is treated as unset, never thrown. */
 export function parseStoredSettings(value: unknown): OllamaSettings {
   if (typeof value !== 'object' || value === null) return { ...EMPTY_OLLAMA_SETTINGS };
-  const record = value as { host?: unknown; defaultModel?: unknown; launchCli?: unknown };
+  const record = value as { host?: unknown; defaultModel?: unknown; launchCli?: unknown; speedTests?: unknown };
   const launchCli = OllamaSettingsSchema.shape.launchCli.safeParse(record.launchCli);
+  const speedTests = OllamaSettingsSchema.shape.speedTests.safeParse(record.speedTests);
   return {
     host: typeof record.host === 'string' ? record.host : null,
     defaultModel: typeof record.defaultModel === 'string' ? record.defaultModel : null,
     launchCli: launchCli.success ? launchCli.data : null,
+    ...(speedTests.success && speedTests.data ? { speedTests: speedTests.data } : {}),
   };
 }
 

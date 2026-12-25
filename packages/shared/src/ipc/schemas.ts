@@ -322,6 +322,7 @@ import {
 } from '../loop-driver';
 import { RunDetailSchema, RunFootprintSchema, RunsGetRequestSchema, RunsListRequestSchema, RunsListResultSchema } from '../runs';
 import { AgentProfileSchema } from '../agent-profiles';
+import { OllamaMachineSchema } from '../ollama-fit';
 import { OLLAMA_FEATURED_CLI_IDS, OLLAMA_LAUNCH_CLI_IDS } from '../ollama-launch-cli';
 import {
   OllamaAppConfigSchema,
@@ -333,6 +334,7 @@ import {
   OllamaRunningModelSchema,
   OllamaSearchResultItemSchema,
   OllamaSettingsSchema,
+  OllamaSpeedTestSchema,
 } from '../ollama';
 import {
   AudioEngineProgressSchema,
@@ -3591,6 +3593,12 @@ export const OllamaAppSetResponse = GitOpResultOf(OllamaAppStateSchema);
 export const OllamaLaunchClisResponse = z.object({
   clis: z.array(z.object({ id: z.enum(OLLAMA_FEATURED_CLI_IDS), installed: z.boolean() })),
 });
+
+/** `null` when the configured server is not on this Mac, so its memory is unknown. */
+export const OllamaMachineResponse = z.object({ machine: OllamaMachineSchema.nullable() });
+
+export const OllamaSpeedTestRequest = z.object({ model: z.string().min(1) });
+export const OllamaSpeedTestResponse = GitOpResultOf(OllamaSpeedTestSchema);
 
 // --- ollama search + cloud (Phase 96 Themes D, F) ----------------------------
 

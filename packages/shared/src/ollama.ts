@@ -179,11 +179,25 @@ export type OllamaSearchResultItem = z.infer<typeof OllamaSearchResultItemSchema
  * model" once they exist; storing it beside `host` now means those themes
  * don't need their own IPC round-trip for one string.
  */
+/** One speed test's result. It describes `digest` on `host`, so an updated model or another server needs a new one. */
+export const OllamaSpeedTestSchema = z.object({
+  digest: z.string(),
+  host: z.string(),
+  /** Prompt tokens read per second: the wait before an answer starts. */
+  readPerSecond: z.number().positive(),
+  /** Answer tokens written per second. */
+  writePerSecond: z.number().positive(),
+  testedAt: z.string(),
+});
+export type OllamaSpeedTest = z.infer<typeof OllamaSpeedTestSchema>;
+
 export const OllamaSettingsSchema = z.object({
   host: z.string().nullable(),
   defaultModel: z.string().nullable(),
   /** The coding CLI a local model opens in (`ollama launch <cli>`); `null` opens Ollama's own chat (`ollama run`). */
   launchCli: z.enum(OLLAMA_LAUNCH_CLI_IDS).nullable().default(null),
+  /** The latest speed test per model name; written by main only. */
+  speedTests: z.record(z.string(), OllamaSpeedTestSchema).optional(),
 });
 export type OllamaSettings = z.infer<typeof OllamaSettingsSchema>;
 

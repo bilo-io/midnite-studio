@@ -127,6 +127,8 @@ export function createAgentsBridge(ipc: RendererIpc): AgentsBridge {
         set: (req) => call(CHANNELS.ollamaAppSet, req),
       },
       launchClis: () => call(CHANNELS.ollamaLaunchClis),
+      machine: () => call(CHANNELS.ollamaMachine),
+      speedTest: (req) => call(CHANNELS.ollamaSpeedTest, req),
       search: (req) => call(CHANNELS.ollamaSearch, req),
       cloudList: () => call(CHANNELS.ollamaCloudList),
       signInStatus: () => call(CHANNELS.ollamaSignInStatus),

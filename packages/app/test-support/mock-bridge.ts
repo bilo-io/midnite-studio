@@ -3725,6 +3725,8 @@ export function buildMockBridge(data: MockFixtures) {
       cloudList: async () => ({ ok: true as const, value: { models: [] } }),
       signInStatus: async () => ({ signedIn: false }),
       launchClis: async () => ({ clis: [] }),
+      machine: async () => ({ machine: null }),
+      speedTest: async () => ({ ok: false as const, kind: 'error' as const, message: 'Not measured.' }),
       settings: {
         get: async () => ({ host: null, defaultModel: null, launchCli: null }),
         set: async (req: Record<string, unknown>) => ({
