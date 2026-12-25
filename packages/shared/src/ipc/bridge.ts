@@ -93,7 +93,7 @@ import type {
   ForgeHostSettings,
   ForgeHostStatus,
 } from '../forge-host';
-import type { ScienceDiscipline, ScienceNotebook, ScienceNotebookId, ScienceNotebookSummary, ScienceCell } from '../science';
+import type { ScienceDiscipline, ScienceExportFormat, ScienceImportFormat, ScienceNotebook, ScienceNotebookId, ScienceNotebookSummary, ScienceCell } from '../science';
 import type { SfxGenerateRequest, SfxGenerateResult, SfxProgressEvent, SfxStatus } from '../media-sfx';
 import type { PerfMark } from '../perf';
 import type { LoopDriverIterationEvent } from '../loop-driver';
@@ -220,6 +220,9 @@ export type ScienceBridge = {
   remove: (req: { id: ScienceNotebookId }) => Promise<GitOpResult>;
   importStructure: () => Promise<GitOpResult<{ name: string; format: 'xyz' | 'pdb' | 'mol'; text: string } | { cancelled: true }>>;
   importTable: () => Promise<GitOpResult<{ name: string; format: 'csv' | 'tsv' | 'json'; text: string } | { cancelled: true }>>;
+  /** `name` is the saved file's name; the renderer never sees the path. */
+  exportNotebook: (req: { format: ScienceExportFormat; content: string; suggestedName: string }) => Promise<GitOpResult<{ name: string } | { cancelled: true }>>;
+  importNotebook: () => Promise<GitOpResult<{ name: string; format: ScienceImportFormat; text: string } | { cancelled: true }>>;
 };
 
 /** `simulator`'s `op` union (Simulator scenarios, Phase 127), one typed method per op. */

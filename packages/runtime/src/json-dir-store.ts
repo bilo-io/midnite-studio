@@ -13,7 +13,11 @@ import { ensurePrivateDir, writePrivateFile } from './private-files';
  * deleted and never fatal.
  */
 export type JsonDirStore<T extends { id: string; updatedAt: string }> = {
-  list(): Promise<{ items: T[]; quarantined: number }>;
+  /**
+   * Every valid item, newest first. A file that does not parse is renamed aside, unless `quarantine` is false:
+   * then the directory is only read, for a caller that must not change it.
+   */
+  list(opts?: { quarantine?: boolean }): Promise<{ items: T[]; quarantined: number }>;
   read(id: string): Promise<T | null>;
   write(item: T): Promise<void>;
   exists(id: string): Promise<boolean>;
@@ -56,7 +60,7 @@ export function createJsonDirStore<T extends { id: string; updatedAt: string }>(
       for (const b of bytes) out += ID_ALPHABET[b % ID_ALPHABET.length];
       return out;
     },
-    async list() {
+    async list({ quarantine = true } = {}) {
       let names: string[];
       try {
         names = await readdir(dir);
@@ -80,6 +84,7 @@ export function createJsonDirStore<T extends { id: string; updatedAt: string }>(
           continue;
         }
         quarantined += 1;
+        if (!quarantine) continue;
         try {
           await rename(file, `${file}.corrupt-${Date.now()}`);
         } catch {

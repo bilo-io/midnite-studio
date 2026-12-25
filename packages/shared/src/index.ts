@@ -170,6 +170,7 @@ export * from './agent-profiles';
 export * from './agent-profile-launch';
 export * from './mcp-trust';
 export * from './vanguard';
+export * from './science-tabs';
 export * from './startup-tabs';
 export * from './vanguard-network';
 export * from './workflow-templates';

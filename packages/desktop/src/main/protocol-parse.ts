@@ -5,7 +5,9 @@ import {
   GAME_ENGINE_TABS,
   gameDevTargetForMediaTab,
   GIT_LINK_VIEWS,
+  isScienceTab,
   isStartupTab,
+  ScienceNotebookIdSchema,
   type GameEngineTab,
   type GitLinkView,
   decodeResourceRefParam,
@@ -17,6 +19,7 @@ import {
   type MediaTab,
   type ResourceRef,
   type SettingsPageId,
+  type ScienceLinkTab,
   type StartupTab,
   type VanguardTab,
   type ViewId,
@@ -27,7 +30,7 @@ export type DeepLink =
   | { kind: 'clone'; url: string }
   | { kind: 'reveal'; ref: ResourceRef | null }
   | { kind: 'run'; run: AgentRunHandoff | null }
-  | { kind: 'view'; view: ViewId; tab?: MediaTab | GameEngineTab | VanguardTab | StartupTab; page?: SettingsPageId }
+  | { kind: 'view'; view: ViewId; tab?: MediaTab | GameEngineTab | VanguardTab | StartupTab | ScienceLinkTab; page?: SettingsPageId; notebook?: string }
   | { kind: 'capture'; id: string | null }
   /** Midnite Git's views (Phase 119 Theme F); an unknown view is `null`, which lands on the front door. */
   | { kind: 'git'; view: GitLinkView | null }
@@ -121,6 +124,12 @@ export function parseDeepLink(raw: string): DeepLink | null {
         return { kind: 'view', view, tab: tab as VanguardTab };
       }
       if (view === 'startup' && isStartupTab(tab)) return { kind: 'view', view, tab };
+      if (view === 'science') {
+        // A notebook link opens the notebooks tab whatever `tab` says; a malformed id is dropped.
+        const notebook = ScienceNotebookIdSchema.safeParse(parsed.searchParams.get('notebook'));
+        if (notebook.success) return { kind: 'view', view, tab: 'notebooks', notebook: notebook.data };
+        if (isScienceTab(tab)) return { kind: 'view', view, tab };
+      }
       const page = parsed.searchParams.get('page');
       if (view === 'settings' && page !== null && (SETTINGS_PAGE_IDS as readonly string[]).includes(page)) {
         return { kind: 'view', view, page: page as SettingsPageId };

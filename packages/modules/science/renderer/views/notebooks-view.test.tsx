@@ -199,3 +199,41 @@ describe('NotebooksView', () => {
     await waitFor(() => expect(screen.getByText('No notebooks yet')).toBeTruthy());
   });
 });
+
+describe('Import', () => {
+  const importNotebook = vi.fn();
+  const go = async () => {
+    list.mockResolvedValue({ ok: true, value: { notebooks: [], quarantined: 0 } });
+    Object.assign(window.midniteStudio!.science!, { importNotebook });
+    mount();
+    await screen.findByText('No notebooks yet');
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+  };
+
+  it('creates a notebook from the picked file and opens it', async () => {
+    importNotebook.mockResolvedValue({ ok: true, value: { name: 'lab.md', format: 'md', text: '# Lab\n\nHello' } });
+    const made = fullNotebook('nb-eeeeeeeeeeee', 'Lab', 'general');
+    create.mockResolvedValue({ ok: true, value: { notebook: made } });
+    await go();
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0]![0]).toMatchObject({ title: 'Lab', cells: [{ kind: 'markdown', source: 'Hello' }] });
+    await waitFor(() => expect(scienceUiStore().getState().openNotebookIds).toContain('nb-eeeeeeeeeeee'));
+  });
+
+  it('says why a file was refused, creates nothing, and can be dismissed', async () => {
+    importNotebook.mockResolvedValue({ ok: true, value: { name: 'x.ipynb', format: 'ipynb', text: '{oops' } });
+    await go();
+    expect((await screen.findByRole('alert')).textContent).toContain('Not imported — That file is not valid JSON');
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does nothing when the picker is cancelled', async () => {
+    importNotebook.mockResolvedValue({ ok: true, value: { cancelled: true } });
+    await go();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toHaveProperty('disabled', false));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+  });
+});

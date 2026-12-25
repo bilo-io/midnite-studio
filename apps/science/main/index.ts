@@ -103,6 +103,7 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       send: sendToWindow,
       userData: app.getPath('userData'),
       showOpenDialog: (opts) => (win !== null ? dialog.showOpenDialog(win, opts) : dialog.showOpenDialog(opts)),
+      showSaveDialog: (opts) => (win !== null ? dialog.showSaveDialog(win, opts) : dialog.showSaveDialog(opts)),
     });
     openWindow();
   });

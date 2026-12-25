@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ScienceNotebook } from '@midnite/studio-shared';
 
-import { appendToNotebook } from './notebook-append';
+import { appendToNotebook, openNotebook } from './notebook-append';
 import { SciencePane } from './science-pane';
 import { scienceUiStore } from './science-ui-store';
 
@@ -152,5 +152,24 @@ describe('appendToNotebook with no editor open', () => {
   it('answers with a failure, never a throw, when there is no bridge', async () => {
     window.midniteStudio = undefined;
     expect(await appendToNotebook(table)).toMatchObject({ ok: false });
+  });
+});
+
+describe('openNotebook', () => {
+  it('opens a notebook the list has not seen yet', async () => {
+    render(<SciencePane view="notebooks" onView={() => undefined} />);
+    await screen.findByText('Newest');
+    const id = 'nb-dddddddddddd';
+    disk.set(id, { ...disk.get(NEWEST)!, id, title: 'From a link' });
+    await act(async () => {
+      expect(await openNotebook(id)).toEqual({ ok: true, value: { title: 'From a link' } });
+    });
+    expect(await screen.findByDisplayValue('From a link')).toBeTruthy();
+  });
+
+  it('answers why when it is gone, and leaves the open notebook alone', async () => {
+    scienceUiStore().getState().openTab(NEWEST);
+    expect(await openNotebook('nb-zzzzzzzzzzzz')).toMatchObject({ ok: false });
+    expect(scienceUiStore().getState().lastNotebookId).toBe(NEWEST);
   });
 });

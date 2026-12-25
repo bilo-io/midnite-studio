@@ -48,8 +48,11 @@ export function createUseCompute(factory: ComputeWorkerFactory | null) {
     const worker = useRef<ComputeWorkerLike | null>(null);
     const runId = useRef(0);
 
-    // Only compute and plot cells matter: an edit to a text cell must not post a run.
-    const key = useMemo(() => JSON.stringify(cells.filter((c) => c.kind === 'compute' || c.kind === 'plot')), [cells]);
+    // Only compute and plot cells, and tables a formula can name, matter: an edit to a text cell must not post a run.
+    const key = useMemo(
+      () => JSON.stringify(cells.filter((c) => c.kind === 'compute' || c.kind === 'plot' || (c.kind === 'table' && c.varName !== undefined))),
+      [cells],
+    );
 
     useEffect(() => {
       if (factory === null) return;

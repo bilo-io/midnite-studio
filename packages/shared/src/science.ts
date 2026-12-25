@@ -24,6 +24,16 @@ export const SCIENCE_MOLECULE_MAX_BYTES = 10 * 1024 * 1024;
 /** Longest CSV/TSV/JSON table file a notebook imports. */
 export const SCIENCE_TABLE_MAX_BYTES = 5 * 1024 * 1024;
 export const SCIENCE_MAX_CELLS = 500;
+/** Largest `.md`, `.ipynb` or `.json` file a notebook is imported from; main checks it before reading. */
+export const SCIENCE_NOTEBOOK_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+/** Longest exported document main writes. */
+export const SCIENCE_EXPORT_MAX_CHARS = 64 * 1024 * 1024;
+
+export const SCIENCE_EXPORT_FORMATS = ['md', 'html', 'json'] as const;
+export type ScienceExportFormat = (typeof SCIENCE_EXPORT_FORMATS)[number];
+export const SCIENCE_IMPORT_FORMATS = ['md', 'ipynb', 'json'] as const;
+export type ScienceImportFormat = (typeof SCIENCE_IMPORT_FORMATS)[number];
+
 
 export const ScienceTableCellValueSchema = z.union([z.number().finite(), z.string(), z.null()]);
 export type ScienceTableCellValue = z.infer<typeof ScienceTableCellValueSchema>;
@@ -175,5 +185,14 @@ export const ScienceRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('importStructure') }),
   /** Opens the native picker for a CSV, TSV, or JSON table file (Phase 158 Theme C). */
   z.object({ op: z.literal('importTable') }),
+  /** Saves an exported notebook where the native save dialog says (Phase 158 Theme E). */
+  z.object({
+    op: z.literal('exportNotebook'),
+    format: z.enum(SCIENCE_EXPORT_FORMATS),
+    content: z.string().max(SCIENCE_EXPORT_MAX_CHARS),
+    suggestedName: z.string().max(200),
+  }),
+  /** Opens the native picker for a `.md`, `.ipynb` or `.json` file; the renderer parses the text. */
+  z.object({ op: z.literal('importNotebook') }),
 ]);
 export type ScienceRequest = z.infer<typeof ScienceRequestSchema>;

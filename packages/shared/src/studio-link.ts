@@ -17,24 +17,32 @@
 import type { SettingsPageId, ViewId } from './domain/view';
 import { gameDevTargetForMediaTab, type GameEngineTab, type MediaTab } from './media';
 import type { GitLinkView } from './midnite-link';
+import type { ScienceLinkTab } from './science-tabs';
 import type { StartupTab } from './startup-tabs';
 import type { VanguardTab } from './vanguard';
 
 export const STUDIO_PROTOCOL = 'midnite-studio:' as const;
 
-/** Every tab a `view` link can carry: Media's, Guardian's, Startup's, and the Game Engine's (the Assets tabs are media tabs). */
-export type StudioViewTab = MediaTab | VanguardTab | StartupTab | GameEngineTab;
+/** Every tab a `view` link can carry: Media's, Guardian's, Startup's, Science's, and the Game Engine's (the Assets tabs are media tabs). */
+export type StudioViewTab = MediaTab | VanguardTab | StartupTab | ScienceLinkTab | GameEngineTab;
 
 /**
- * Builds the link; `tab` only means something next to `view: 'media'`, `'assets'`, `'game-engine'`, `'vanguard'`
- * or `'startup'`, and is dropped elsewhere. A Media tab that moved to the GameDev group (`media` + `sprite`)
+ * Builds the link; `tab` only means something next to `view: 'media'`, `'assets'`, `'game-engine'`, `'vanguard'`,
+ * `'startup'` or `'science'`, and is dropped elsewhere. A Media tab that moved to the GameDev group (`media` + `sprite`)
  * is spelled as its new home, so an old caller still lands in the right place.
  */
 export function studioViewLink(view: ViewId, tab?: StudioViewTab): string {
   const moved = view === 'media' ? gameDevTargetForMediaTab(tab) : null;
   if (moved) return studioViewLink(moved.view, moved.tab);
   const params = new URLSearchParams({ id: view });
-  if (tab !== undefined && (view === 'media' || view === 'assets' || view === 'game-engine' || view === 'vanguard' || view === 'startup')) params.set('tab', tab);
+  if (tab !== undefined && (view === 'media' || view === 'assets' || view === 'game-engine' || view === 'vanguard' || view === 'startup' || view === 'science')) params.set('tab', tab);
+  return `${STUDIO_PROTOCOL}//view?${params.toString()}`;
+}
+
+/** Opens Science on a tab, or on one notebook: `midnite-studio://view?id=science&tab=notebooks&notebook=<id>`. */
+export function studioScienceLink(tab: ScienceLinkTab, notebook?: string): string {
+  const params = new URLSearchParams({ id: 'science', tab });
+  if (notebook !== undefined && tab === 'notebooks') params.set('notebook', notebook);
   return `${STUDIO_PROTOCOL}//view?${params.toString()}`;
 }
 
