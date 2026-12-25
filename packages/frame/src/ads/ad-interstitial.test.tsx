@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdCreative, AdsBridge, AdsShowPayload } from '@midnite/studio-shared';
 
+import { useUpgradeGateStore } from '../upgrade/upgrade-gate';
 import { AdInterstitial, AdInterstitialHost } from './ad-interstitial';
 
 const sampleCreative: AdCreative = {
@@ -105,5 +106,63 @@ describe('AdInterstitialHost', () => {
     fireEvent.click(screen.getByTestId('ad-interstitial-skip'));
     expect(dismissed).toHaveBeenCalledWith('pro-launch');
     expect(screen.queryByTestId('ad-interstitial')).toBeNull();
+  });
+
+  const spyBridge = () => {
+    const reportActivity = vi.fn(async () => undefined);
+    const setGateOpen = vi.fn(async () => undefined);
+    let listener: ((payload: AdsShowPayload) => void) | null = null;
+    const api: AdsBridge = {
+      onShow: (fn) => {
+        listener = fn;
+        return () => undefined;
+      },
+      dismissed: async () => undefined,
+      reportActivity,
+      setGateOpen,
+    };
+    return { api, reportActivity, setGateOpen, show: () => listener?.({ creative: sampleCreative, skipAfterSeconds: 0 }) };
+  };
+
+  it('tells main while a modal or the upgrade gate is open', () => {
+    const { api, setGateOpen } = spyBridge();
+    const view = render(<AdInterstitialHost api={api} />);
+    expect(setGateOpen).toHaveBeenLastCalledWith(false);
+
+    view.rerender(<AdInterstitialHost api={api} blocked />);
+    expect(setGateOpen).toHaveBeenLastCalledWith(true);
+    view.rerender(<AdInterstitialHost api={api} />);
+    expect(setGateOpen).toHaveBeenLastCalledWith(false);
+
+    act(() => useUpgradeGateStore.getState().open({ key: 'ads', minTier: 'pro' }));
+    expect(setGateOpen).toHaveBeenLastCalledWith(true);
+    act(() => useUpgradeGateStore.getState().close());
+    expect(setGateOpen).toHaveBeenLastCalledWith(false);
+  });
+
+  it('reports a key in an xterm as terminal activity, even when the terminal stops propagation', () => {
+    const { api, reportActivity } = spyBridge();
+    render(<AdInterstitialHost api={api} />);
+    const xterm = document.createElement('div');
+    xterm.className = 'xterm';
+    const input = document.createElement('textarea');
+    input.addEventListener('keydown', (event) => event.stopPropagation());
+    xterm.appendChild(input);
+    document.body.appendChild(xterm);
+
+    fireEvent.keyDown(input, { key: 'l' });
+    expect(reportActivity).toHaveBeenCalledWith('terminal');
+    fireEvent.keyDown(document.body, { key: 'l' });
+    expect(reportActivity).toHaveBeenCalledWith('window');
+    xterm.remove();
+  });
+
+  it('opens the ad-free upgrade gate from "Go ad-free with Pro"', () => {
+    const { api, show } = spyBridge();
+    render(<AdInterstitialHost api={api} />);
+    act(() => show());
+    fireEvent.click(screen.getByTestId('ad-interstitial-pro-link'));
+    expect(useUpgradeGateStore.getState().active).toMatchObject({ key: 'ads', minTier: 'pro' });
+    useUpgradeGateStore.getState().close();
   });
 });

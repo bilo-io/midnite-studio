@@ -1920,8 +1920,15 @@ function useUnsavedCloseGuard(): void {
 
 /** What the waiting-gate toast's "Review" does once it has asked the Graphs view to reveal the run. */
 const openGraphsView = (): void => useUiStore.getState().setActiveView('workflows');
+
 /** Phase 113 Theme K — the global capture chord brings Capture forward; the view picks up the frozen frame. */
 const openCaptureView = (): void => useUiStore.getState().setActiveView('capture');
+
+/** The ad host, told when a modal or menu covers the window. Its own component so the root does not re-render. */
+function StudioAdInterstitialHost() {
+  const covered = useUiStore((s) => s.occluders > 0);
+  return <AdInterstitialHost blocked={covered} />;
+}
 
 export function App() {
   useWindowBackgroundSync();
@@ -1970,7 +1977,7 @@ export function App() {
               {/* Phase 121 Theme B: a call the tool-call policy holds for a human, one card at a time. */}
               <ToolApprovalHost />
               {/* Phase 157 Theme E: skippable house-ad interstitials for eligible free/anonymous users. */}
-              <AdInterstitialHost />
+              <StudioAdInterstitialHost />
               {/* Phase 157 Themes B/C: the one full-screen upgrade gate a locked module or paid feature opens. */}
               <UpgradeGateHost />
               {/* Phase 120 Theme G: an agent paused by a critical finding asks resume or kill, whichever view is up. */}

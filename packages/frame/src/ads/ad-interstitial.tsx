@@ -8,6 +8,7 @@ import {
 } from '@midnite/studio-shared';
 
 import { bridge } from '../bridge';
+import { useUpgradeGateStore } from '../upgrade/upgrade-gate';
 
 /**
  * Phase 157 Theme E — Full-screen house-ad interstitial overlay.
@@ -153,10 +154,32 @@ export function AdInterstitial({
 export interface AdInterstitialHostProps {
   api?: AdsBridge;
   onOpenUpgrade?: () => void;
+  /** Something modal covers the window; main holds the next ad back while true. */
+  blocked?: boolean;
 }
 
-/** Mounted once at the app root: listens for `ads:show` pushes from main and reports throttled window activity. */
-export function AdInterstitialHost({ api = bridge()?.ads, onOpenUpgrade }: AdInterstitialHostProps) {
+/** Longest gap between two reports of one kind. Terminal is short so main's 10 s quiet window holds. */
+const ACTIVITY_THROTTLE_MS = { window: 15_000, terminal: 1_000 } as const;
+
+/** The upgrade-gate surface behind "Go ad-free with Pro". */
+function openAdFreeGate() {
+  useUpgradeGateStore.getState().open({
+    key: 'ads',
+    minTier: 'pro',
+    name: 'Ad-free Midnite',
+    description: 'Pro and Team plans never show house ads.',
+  });
+}
+
+/**
+ * Mounted once at the app root: listens for `ads:show` pushes from main, tells main when a modal or
+ * the upgrade gate is up, and reports throttled window and terminal activity.
+ */
+export function AdInterstitialHost({
+  api = bridge()?.ads,
+  onOpenUpgrade = openAdFreeGate,
+  blocked = false,
+}: AdInterstitialHostProps) {
   const [payload, setPayload] = useState<AdsShowPayload | null>(null);
 
   useEffect(() => {
@@ -164,20 +187,31 @@ export function AdInterstitialHost({ api = bridge()?.ads, onOpenUpgrade }: AdInt
     return api.onShow((next) => setPayload(next));
   }, [api]);
 
+  const gateOpen = useUpgradeGateStore((s) => s.active !== null) || blocked;
+  useEffect(() => {
+    void api?.setGateOpen(gateOpen).catch(() => undefined);
+  }, [api, gateOpen]);
+
   useEffect(() => {
     if (!api) return;
-    let lastReportedAt = 0;
-    const onActivity = () => {
+    const lastReportedAt = { window: 0, terminal: 0 };
+    const report = (kind: 'window' | 'terminal') => {
       const now = Date.now();
-      if (now - lastReportedAt < 15_000) return;
-      lastReportedAt = now;
-      void api.reportActivity('window').catch(() => undefined);
+      if (now - lastReportedAt[kind] < ACTIVITY_THROTTLE_MS[kind]) return;
+      lastReportedAt[kind] = now;
+      void api.reportActivity(kind).catch(() => undefined);
     };
-    window.addEventListener('keydown', onActivity, { passive: true });
-    window.addEventListener('pointerdown', onActivity, { passive: true });
+    // Agents run in terminals, so a key in any xterm covers both.
+    const onKeyDown = (event: KeyboardEvent) =>
+      report(event.target instanceof Element && event.target.closest('.xterm') ? 'terminal' : 'window');
+    const onPointerDown = () => report('window');
+    // Capture phase: xterm stops propagation of the keys it consumes.
+    const options = { capture: true, passive: true };
+    window.addEventListener('keydown', onKeyDown, options);
+    window.addEventListener('pointerdown', onPointerDown, options);
     return () => {
-      window.removeEventListener('keydown', onActivity);
-      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onKeyDown, options);
+      window.removeEventListener('pointerdown', onPointerDown, options);
     };
   }, [api]);
 

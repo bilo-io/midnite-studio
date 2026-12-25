@@ -229,3 +229,20 @@ describe('openGate resolves through resolveAccess', () => {
     expect(tryOpen('feature:councils.pro', 'team', 'trialing')).toBeNull();
   });
 });
+
+describe('UpgradeGateHost — a surface with its own tier', () => {
+  it('shows for a free plan, and clears the surface once the plan is paid', () => {
+    installBridge({ account: ADMIN_ACCOUNT });
+    render(<UpgradeGateHost />);
+    act(() => useUpgradeGateStore.getState().open({ key: 'ads', minTier: 'pro', name: 'Ad-free Midnite' }));
+    expect(screen.getByRole('dialog')).toBeDefined();
+
+    act(() =>
+      useEntitlementsStore.setState({
+        entitlements: { ...ANONYMOUS_ENTITLEMENTS, planId: 'pro', anonymous: false, features: [] },
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useUpgradeGateStore.getState().active).toBeNull();
+  });
+});
