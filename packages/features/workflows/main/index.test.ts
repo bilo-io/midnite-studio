@@ -67,6 +67,22 @@ describe('workflows main', () => {
     expect(await ctx.invoke(CHANNELS.workflowRun, { workflowId: 42 })).toMatchObject({ ok: false, kind: 'error' });
   });
 
+  it('works in the repository the run was started for, and refuses one that is gone', async () => {
+    const resolveWorkdir = vi.fn(async (repoId: string, worktreePath?: string) =>
+      repoId === 'r1' ? (worktreePath ?? '/repos/one') : null,
+    );
+    configureWorkflowsPorts(
+      fakeWorkflowsPorts({ repos: { resolveWorkdir, currentBranch: vi.fn(), revParse: vi.fn(), readStatusCounts: vi.fn() } }),
+    );
+    await ctx.invoke(CHANNELS.workflowSave, { workflow: workflow('w1') });
+    const run = (over: object) => ctx.invoke(CHANNELS.workflowRun, { workflowId: 'w1', ...over });
+
+    expect(await run({ repoId: 'r1' })).toMatchObject({ ok: true, value: { cwd: '/repos/one' } });
+    expect(await run({ repoId: 'r1', worktreePath: '/repos/one-wt' })).toMatchObject({ value: { cwd: '/repos/one-wt' } });
+    expect(await run({ repoId: 'gone' })).toMatchObject({ ok: false, kind: 'error' });
+    expect(((await run({})) as { value: object }).value).not.toHaveProperty('cwd');
+  });
+
   it('runs a delay-only graph to completion and announces each change, starting no session', async () => {
     await ctx.invoke(CHANNELS.workflowSave, { workflow: workflow('w2') });
     const started = (await ctx.invoke(CHANNELS.workflowRun, { workflowId: 'w2' })) as { ok: boolean };

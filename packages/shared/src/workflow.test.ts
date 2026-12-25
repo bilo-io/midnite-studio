@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  WORKFLOW_AGENT_DONE_MARKER,
   WORKFLOW_AGENT_DONE_MARKER_PATTERN,
   WORKFLOW_ERROR_PORT_ID,
   WORKFLOW_LOOP_EXHAUSTED_PORT_ID,
@@ -891,7 +890,9 @@ describe('agentNodeDonePrompt / WORKFLOW_AGENT_DONE_MARKER_PATTERN (Theme J)', (
   it('appends the done-marker instruction to the node prompt, keeping the original text', () => {
     const built = agentNodeDonePrompt('Fix the failing test');
     expect(built).toContain('Fix the failing test');
-    expect(built).toContain(WORKFLOW_AGENT_DONE_MARKER);
+    expect(built).toContain('MIDNITE_WORKFLOW_NODE_');
+    // The terminal shows the prompt, so the prompt itself must never read as "done".
+    expect(WORKFLOW_AGENT_DONE_MARKER_PATTERN.test(built)).toBe(false);
   });
 
   it('matches a bare marker, and captures ok/fail when present', () => {

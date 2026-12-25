@@ -49,7 +49,7 @@ export type TriggerSchedulerDeps = {
   clearTimeout: (handle: unknown) => void;
   /** Does this workflow already have a live run? The skip-while-running gate. */
   isWorkflowRunning: (workflowId: string) => Promise<boolean>;
-  runWorkflow: (workflowId: string, triggerPayload?: unknown) => Promise<GitOpResult<WorkflowRun>>;
+  runWorkflow: (workflowId: string, triggerPayload?: unknown, target?: { repoId: string }) => Promise<GitOpResult<WorkflowRun>>;
   /** `ForgePoller.subscribe(repoId, 'pulls', TRIGGER_SCHEDULER_SUBSCRIBER_ID)`. */
   subscribeForgePulls: (repoId: string) => void;
   /** `ForgePoller.unsubscribe(repoId, 'pulls', TRIGGER_SCHEDULER_SUBSCRIBER_ID)`. */
@@ -272,20 +272,20 @@ export class TriggerScheduler {
       for (const watch of watches) {
         if (!watch.events.includes(event)) continue;
         if (!matchesBranchFilter(pull.headBranch, watch.branchFilter)) continue;
-        await this.attemptFire(watch.workflowId, forgePrTriggerOutput(pull));
+        await this.attemptFire(watch.workflowId, forgePrTriggerOutput(pull), { repoId });
       }
     }
   }
 
   // --- shared fire path --------------------------------------------------------
 
-  private async attemptFire(workflowId: string, triggerPayload?: unknown): Promise<void> {
+  private async attemptFire(workflowId: string, triggerPayload?: unknown, target?: { repoId: string }): Promise<void> {
     if (await this.deps.isWorkflowRunning(workflowId)) {
       this.lastSkips.set(workflowId, { at: this.deps.now(), reason: 'already-running' });
       this.deps.log.info(`[trigger] workflow ${workflowId} skipped — a run is already in progress.`);
       return;
     }
-    await this.deps.runWorkflow(workflowId, triggerPayload);
+    await this.deps.runWorkflow(workflowId, triggerPayload, target);
   }
 
   /** Test/diagnostics only. */

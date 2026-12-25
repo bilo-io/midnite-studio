@@ -1,5 +1,5 @@
 import type { WorkflowNodeStatus, WorkflowRun } from '@midnite/studio-shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useWorkflowsHost } from './host';
@@ -133,6 +133,22 @@ export function useWorkflowRuns(workflowId: string | null) {
   });
 }
 
+/** The ids of these workflows' runs that are still going, kept current by the same push every run query rides. */
+export function useRunningRunIds(workflowIds: readonly string[]): ReadonlySet<string> {
+  useWorkflowRunEvents();
+  return useQueries({
+    queries: [...new Set(workflowIds)].map((workflowId) => ({
+      queryKey: RUN_KEYS.forWorkflow(workflowId),
+      queryFn: async () => (await bridge()?.workflow.runs.list({ workflowId }))?.runs ?? [],
+    })),
+    combine: runningIds,
+  });
+}
+
+function runningIds(results: readonly { data?: readonly WorkflowRun[] | undefined }[]): ReadonlySet<string> {
+  return new Set(results.flatMap((r) => (r.data ?? []).filter((run) => run.status === 'running').map((run) => run.id)));
+}
+
 export function useWorkflowRun(runId: string | null) {
   useWorkflowRunEvents();
   return useQuery<WorkflowRun | null>({
@@ -144,9 +160,10 @@ export function useWorkflowRun(runId: string | null) {
 
 export function useRunWorkflow() {
   const client = useQueryClient();
+  const target = useWorkflowsHost().useRunTarget?.();
   return useMutation({
     mutationFn: async (workflowId: string) =>
-      (await bridge()?.workflow.run({ workflowId })) ?? noBridge<WorkflowRun>(),
+      (await bridge()?.workflow.run({ workflowId, ...target })) ?? noBridge<WorkflowRun>(),
     onSuccess: (result) => {
       reportFailure(result);
       if (result.ok) void client.invalidateQueries({ queryKey: RUN_KEYS.root });

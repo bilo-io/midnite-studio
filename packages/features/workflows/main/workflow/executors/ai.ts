@@ -57,7 +57,7 @@ function textSink(): ProcessSink<string> {
 export async function runHeadlessPrompt(
   prompt: string,
   target: AiTarget,
-  context: Pick<ExecutorContext, 'signal' | 'timeoutMs'>,
+  context: Pick<ExecutorContext, 'signal' | 'timeoutMs' | 'cwd'>,
   deps: AiExecutorDeps,
 ): Promise<{ ok: true; text: string; via: string } | { ok: false; error: string }> {
   const ollamaModel = target.ollamaModel?.trim();
@@ -85,7 +85,7 @@ export async function runHeadlessPrompt(
   const outcome = await runProcess<string>(
     resolved.agent.command,
     [...(resolved.agent.args ?? []), ...resolved.args, ...modelArgs, toAgentPrompt(prompt, resolved.agent.id)],
-    (deps.home ?? homedir)(),
+    context.cwd ?? (deps.home ?? homedir)(),
     {
       sink: textSink(),
       timeoutMs: context.timeoutMs,

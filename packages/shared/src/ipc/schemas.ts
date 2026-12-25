@@ -3850,7 +3850,12 @@ export const WorkflowDeleteResponse = GitOpResultSchema;
  * `tests-handlers.ts` — not with the finished result. A run can take minutes;
  * progress arrives on `workflowRunChanged`.
  */
-export const WorkflowRunRequest = z.object({ workflowId: z.string().min(1) });
+export const WorkflowRunRequest = z.object({
+  workflowId: z.string().min(1),
+  /** The repository (and worktree) the run works in. Main resolves the folder; the renderer never sends a path to trust. */
+  repoId: z.string().min(1).optional(),
+  worktreePath: z.string().min(1).optional(),
+});
 export const WorkflowRunResponse = GitOpResultOf(WorkflowRunSchema);
 
 export const WorkflowCancelRequest = z.object({ runId: z.string().min(1) });

@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { execFileSync } from 'node:child_process';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentDefinition, SessionActivity, WorkflowNode } from '@midnite/studio-shared';
@@ -210,6 +212,66 @@ describe('agent executor', () => {
     expect(outcome.ok).toBe(false);
   });
 
+  it('stops the node when the agent is closed but its shell stays open', async () => {
+    const fake = fakePty();
+    let typed = '';
+    const executor = createAgentExecutor({
+      ...fake.deps,
+      startSession: (params) => {
+        typed = params.initialInput ?? '';
+        return fake.deps.startSession(params);
+      },
+    });
+    let settled = false;
+    const promise = executor(agentNode('claude', 'Do the thing'), context([])).finally(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    // The shell echoing the line it was given is not the agent exiting.
+    fake.emitData(typed);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(settled).toBe(false);
+
+    // What the shell really prints for that line, split across two chunks.
+    const notice = execFileSync('/bin/sh', ['-c', typed.slice(typed.lastIndexOf('; printf') + 2).trim()], { encoding: 'utf8' });
+    fake.emitData(notice.slice(0, 9));
+    fake.emitData(notice.slice(9));
+    expect(await promise).toEqual({ ok: false, error: 'The agent was closed before it finished this step.' });
+    expect(fake.killed).toEqual([]);
+  });
+
+  it('keeps a finished step finished when the agent closes right after its done marker', async () => {
+    const fake = fakePty();
+    fake.activity.current = 'thinking';
+    const promise = createAgentExecutor(fake.deps)(agentNode('claude', 'Do the thing'), context([]));
+    await vi.advanceTimersByTimeAsync(0);
+    fake.emitData('MIDNITE_WORKFLOW_NODE_DONE: ok\n');
+    fake.emitData('\x1b]6973;graph-agent-exit\x07');
+    expect((await promise).ok).toBe(true);
+  });
+
+  it("starts in the run's folder, and a script's own folder still wins", async () => {
+    const started: string[] = [];
+    const run = async (node: WorkflowNode, make: typeof createAgentExecutor | typeof createScriptExecutor) => {
+      const fake = fakePty();
+      const promise = make({
+        ...fake.deps,
+        startSession: (params) => {
+          started.push(params.cwd);
+          return fake.deps.startSession(params);
+        },
+      })(node, context([], { cwd: '/repo' }));
+      await vi.advanceTimersByTimeAsync(0);
+      fake.emitExit(0);
+      await promise;
+    };
+    await run(agentNode('claude', 'Do it'), createAgentExecutor);
+    await run(scriptNode('ls'), createScriptExecutor);
+    await run({ ...scriptNode('ls'), config: { command: 'ls', env: {}, cwd: '/own' } } as WorkflowNode, createScriptExecutor);
+    expect(started).toEqual(['/repo', '/repo', '/own']);
+  });
+
   it('fails when the session ends before the marker ever appears', async () => {
     const fake = fakePty();
     const executor = createAgentExecutor(fake.deps);
@@ -310,7 +372,7 @@ describe('agent executor — a custom agent (#1699)', () => {
     expect(prepareLaunch.mock.calls[0]![0]).toBe('profile-a');
     expect(prepareLaunch.mock.calls[0]![2]).toContain('Do the thing');
     const params = started.mock.calls[0]![0];
-    expect(params.initialInput).toBe("claude --append-system-prompt-file '/p' 'Do the thing'\r");
+    expect(params.initialInput).toMatch(/^claude --append-system-prompt-file '\/p' 'Do the thing'; printf .*\r$/);
     expect(params).toMatchObject({ agentId: 'claude', profileId: 'profile-a', profileLaunchId: 'launch-1' });
     if (outcome.ok) expect((outcome.output as AgentNodeOutput).agentProfileFallback).toBeUndefined();
   });

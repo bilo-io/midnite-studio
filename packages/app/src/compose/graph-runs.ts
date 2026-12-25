@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { useWorkflowRevealStore, useWorkflows } from '@midnite/studio-feature-workflows/renderer';
+import { useRunningRunIds, useWorkflowRevealStore, useWorkflows } from '@midnite/studio-feature-workflows/renderer';
 
 import { requestHandoff } from '../services/handoff';
 
@@ -8,6 +8,11 @@ import { requestHandoff } from '../services/handoff';
 export function useGraphNames(): ReadonlyMap<string, string> | undefined {
   const data = useWorkflows().data;
   return useMemo(() => (data ? new Map(data.map((w) => [w.id, w.name])) : undefined), [data]);
+}
+
+/** Which of these runs are still going. */
+export function useRunningGraphRuns(runs: readonly { workflowId: string }[]): ReadonlySet<string> {
+  return useRunningRunIds(runs.map((run) => run.workflowId));
 }
 
 /** Opens the Graphs view on one run. Graphs belong to the Agents app; Studio's hand-off seam navigates in-process. */

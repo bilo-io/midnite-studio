@@ -30,6 +30,7 @@ export {
 export { useWorkflowRevealStore, type WorkflowRevealRequest } from './workflow-reveal-store';
 export { useWorkflowRunCommandStore, type WorkflowRunHandle } from './workflow-run-command-store';
 export { useWorkflows } from './use-workflow';
+export { useRunningRunIds } from './use-workflow-run';
 export { useWaitingGateToasts } from './use-waiting-gate-toasts';
 
 type ViewIds = WorkflowsManifest['views'][number]['id'];
