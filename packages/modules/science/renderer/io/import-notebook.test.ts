@@ -58,6 +58,12 @@ describe('importMarkdown', () => {
     expect(cells.map(([, s]) => s).join('\n')).toBe(text);
   });
 
+  it.each(['', '\n```'])('takes a code block of half a million lines (ending %j)', (end) => {
+    const text = `\`\`\`python\n${'x\n'.repeat(500_000)}${end.trimStart()}`;
+    const cells = parts(importMarkdown(text, 'f'));
+    expect(cells.map(([, s]) => s).join('\n')).toBe(text.trimEnd());
+  });
+
   it('refuses an empty file, too many cells and one over 10 MB', () => {
     expect(importMarkdown(' \n', 'f')).toMatchObject({ ok: false, reason: 'empty' });
     expect(importMarkdown('a\n\n---\n\n'.repeat(SCIENCE_MAX_CELLS + 1), 'f')).toMatchObject({ ok: false, reason: 'too-many-cells' });

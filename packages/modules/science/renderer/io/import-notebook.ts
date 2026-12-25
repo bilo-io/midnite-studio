@@ -141,7 +141,10 @@ export function importMarkdown(text: string, fallbackTitle: string): ImportResul
         flush();
         cells.push({ kind: 'compute', id: newCellId(), source: body });
         afterCompute = true;
-      } else buffer.push(...lines.slice(i, end + 1));
+      } else {
+        // One at a time: spread as arguments, a very long block would overflow the stack.
+        for (const kept of lines.slice(i, end + 1)) buffer.push(kept);
+      }
       i = end;
       continue;
     }
