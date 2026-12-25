@@ -2478,6 +2478,10 @@ export type MidniteStudioBridge = {
     };
     /** Which featured `ollama launch` CLIs are installed; one the probe could not answer for is absent. */
     launchClis: () => Promise<z.infer<typeof S.OllamaLaunchClisResponse>>;
+    /** The Mac the models run on, for judging which of them fit. */
+    machine: () => Promise<z.infer<typeof S.OllamaMachineResponse>>;
+    /** Loads the model if needed and measures it; the result is also kept in `settings`. */
+    speedTest: (req: In<typeof S.OllamaSpeedTestRequest>) => Promise<z.infer<typeof S.OllamaSpeedTestResponse>>;
     /** Scrapes `ollama.com/search` (Theme D) — cached ~1h in main, stale-served on failure. */
     search: (req: In<typeof S.OllamaSearchRequest>) => Promise<z.infer<typeof S.OllamaSearchResponse>>;
     /** The cloud catalogue (Theme F) — `ollama.com/api/tags`, key-authenticated when set. */

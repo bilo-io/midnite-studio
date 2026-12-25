@@ -18,7 +18,8 @@ vi.mock('../../../store/ui-store', () => ({
 function installBridge(
   over: {
     reachable?: boolean;
-    models?: { name: string; model: string }[];
+    models?: { name: string; model: string; size?: number }[];
+    totalMemory?: number;
     defaultModel?: string | null;
   } = {},
 ) {
@@ -34,12 +35,15 @@ function installBridge(
         ok: true,
         value: {
           models: (over.models ?? [{ name: 'qwen3.5:14b', model: 'qwen3.5:14b' }]).map((m) => ({
+            size: 1,
             ...m,
             modifiedAt: null,
-            size: 1,
             digest: 'abc',
           })),
         },
+      }),
+      machine: vi.fn().mockResolvedValue({
+        machine: over.totalMemory ? { chip: 'Apple M5', totalMemory: over.totalMemory } : null,
       }),
       settings: {
         get: vi.fn().mockResolvedValue({
@@ -113,5 +117,46 @@ describe('DefaultModelRow', () => {
     renderRow();
 
     expect(await screen.findByLabelText('Default Ollama model')).toHaveProperty('disabled', true);
+  });
+});
+
+describe('DefaultModelRow — a model too big for this Mac', () => {
+  const models = [
+    { name: 'small:4b', model: 'small:4b', size: 4e9 },
+    { name: 'huge:57b', model: 'huge:57b', size: 36e9 },
+  ];
+  const pick = async (name: string) => {
+    const select = await screen.findByLabelText('Default Ollama model');
+    await waitFor(() => expect((select as HTMLInputElement).disabled).toBe(false));
+    fireEvent.keyDown(select, { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByText(name));
+  };
+
+  it('asks before making it the default, and Cancel changes nothing', async () => {
+    const { settingsSet } = installBridge({ models, totalMemory: 24 * 1024 ** 3 });
+    renderRow();
+    await pick('huge:57b');
+    expect((await screen.findByRole('alert')).textContent).toContain('36.0 GB, too big for this Mac’s 24 GB');
+    expect(settingsSet).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await pick('huge:57b');
+    fireEvent.click(await screen.findByText('Use it anyway'));
+    await waitFor(() => expect(settingsSet).toHaveBeenCalledWith({ defaultModel: 'huge:57b' }));
+  });
+
+  it('sets a model that fits straight away', async () => {
+    const { settingsSet } = installBridge({ models, totalMemory: 24 * 1024 ** 3 });
+    renderRow();
+    await pick('small:4b');
+    await waitFor(() => expect(settingsSet).toHaveBeenCalledWith({ defaultModel: 'small:4b' }));
+  });
+
+  it('warns about one that is already the default', async () => {
+    installBridge({ models, totalMemory: 24 * 1024 ** 3, defaultModel: 'huge:57b' });
+    renderRow();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText('Use it anyway')).toBeNull();
   });
 });

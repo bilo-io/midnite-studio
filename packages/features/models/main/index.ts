@@ -20,6 +20,7 @@ import { probeLaunchClis } from './launch-clis';
 import { searchOllamaLibrary } from './library-search';
 import { cancelOllamaPull, configureOllamaPullQueue, startOllamaPull } from './pull-queue';
 import { getConfiguredOllamaHost, getOllamaSettings, setOllamaSettings } from './settings-service';
+import { readOllamaMachine, testOllamaSpeed } from './speed-test';
 
 export { modelsManifest, type ModelsManifest } from '../manifest';
 export * from './client';
@@ -225,6 +226,21 @@ export const modelsMain = defineFeatureMain<ModelsMainServices>({
     );
 
     ipc.handleBare(CHANNELS.ollamaLaunchClis, async () => ({ clis: await probeLaunchClis() }));
+
+    ipc.handleBare(CHANNELS.ollamaMachine, async () => ({ machine: readOllamaMachine(await resolveHost()) }));
+
+    ipc.handle(
+      CHANNELS.ollamaSpeedTest,
+      schemas.OllamaSpeedTestRequest,
+      async ({ model }) => {
+        try {
+          return ok(await testOllamaSpeed(model, await resolveHost()));
+        } catch (error) {
+          return failure(errorMessage(error));
+        }
+      },
+      (issue) => failure(issue),
+    );
 
     // --- search + cloud (Phase 96 Themes D, F) ---------------------------------
 

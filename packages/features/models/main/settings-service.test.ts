@@ -46,6 +46,12 @@ describe('getOllamaSettings / getConfiguredOllamaHost', () => {
 });
 
 describe('setOllamaSettings', () => {
+  it('keeps speed tests when another setting changes', async () => {
+    const speedTests = { a: { digest: 'd', host: 'h', readPerSecond: 1, writePerSecond: 1, testedAt: 'x' } };
+    configureOllamaSettings(fakeStore({ host: null, defaultModel: null, launchCli: null, speedTests }));
+    expect((await setOllamaSettings({ defaultModel: 'a' })).speedTests).toEqual(speedTests);
+  });
+
   it('changes only the fields present in the patch', async () => {
     const store = fakeStore({ host: 'old-host', defaultModel: 'old-model', launchCli: 'codex' });
     configureOllamaSettings(store);

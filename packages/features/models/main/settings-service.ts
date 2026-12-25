@@ -1,4 +1,4 @@
-import type { OllamaSettings } from '@midnite/studio-shared';
+import type { OllamaSettings, OllamaSpeedTest } from '@midnite/studio-shared';
 
 import { toOllamaBaseUrl } from './client';
 import { nullOllamaSettingsStore, type OllamaSettingsStore } from './settings-store';
@@ -44,13 +44,22 @@ export async function setOllamaSettings(
 ): Promise<OllamaSettings> {
   const current = await ensureLoaded();
   const next: OllamaSettings = {
+    ...current,
     host: patch.host !== undefined ? patch.host : current.host,
     defaultModel: patch.defaultModel !== undefined ? patch.defaultModel : current.defaultModel,
     launchCli: patch.launchCli !== undefined ? patch.launchCli : current.launchCli,
   };
-  await store.save(next);
+  // Before the write, so a change made while it is in flight builds on this one.
   cached = next;
+  await store.save(next);
   return next;
+}
+
+export async function recordOllamaSpeedTest(model: string, result: OllamaSpeedTest): Promise<void> {
+  const current = await ensureLoaded();
+  const next: OllamaSettings = { ...current, speedTests: { ...current.speedTests, [model]: result } };
+  cached = next;
+  await store.save(next);
 }
 
 /** Test-only: drop the cache between suites. */

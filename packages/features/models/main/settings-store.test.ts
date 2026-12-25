@@ -61,6 +61,14 @@ describe('parseStoredSettings', () => {
     expect(parseStoredSettings({})).toEqual({ host: null, defaultModel: null, launchCli: null });
   });
 
+  it('keeps speed tests, and drops them whole when they are malformed', () => {
+    const speedTests = {
+      'a:4b': { digest: 'd', host: 'http://127.0.0.1:11434', readPerSecond: 1000, writePerSecond: 60, testedAt: 'x' },
+    };
+    expect(parseStoredSettings({ speedTests }).speedTests).toEqual(speedTests);
+    expect(parseStoredSettings({ speedTests: { a: 1 } })).not.toHaveProperty('speedTests');
+  });
+
   it('drops a coding CLI this build does not know', () => {
     expect(parseStoredSettings({ launchCli: 'claude' }).launchCli).toBe('claude');
     expect(parseStoredSettings({ launchCli: 'rm -rf' }).launchCli).toBeNull();

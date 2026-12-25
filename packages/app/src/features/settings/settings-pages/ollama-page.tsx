@@ -16,6 +16,7 @@ import { InstallModelRow } from './install-model-row';
 import { OllamaApplications } from './ollama-applications';
 import { OllamaAppSection } from './ollama-app-section';
 import { OllamaLaunchCliRow } from './ollama-launch-cli-row';
+import { OllamaPerformance } from './ollama-performance';
 
 /**
  * Settings ▸ Ollama (Phase 96 Themes C, F) — host override, default model picker
@@ -26,6 +27,7 @@ import { OllamaLaunchCliRow } from './ollama-launch-cli-row';
  * `useOllamaApiKeyHasKey` only ever answers `hasKey: boolean`. `InstallModelRow`
  * pulls a model by search or exact name through the Models view's own queue.
  * `OllamaAppSection` installs the Ollama app and edits its own settings;
+ * `OllamaPerformance` shows which models fit this Mac and how fast they are;
  * `OllamaLaunchCliRow` picks the coding CLI a local model opens in, and
  * `OllamaApplications` lists the featured ones with their command and installer.
  */
@@ -72,6 +74,7 @@ export function OllamaSettingsPage() {
       </div>
 
       <DefaultModelRow />
+      <OllamaPerformance />
       <OllamaLaunchCliRow />
       <OllamaApplications />
 

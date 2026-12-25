@@ -6,8 +6,9 @@ import {
   type OllamaModelDetail,
   type OllamaSearchResultItem,
   type OllamaSettings,
+  type OllamaSpeedTest,
 } from '@midnite/studio-shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { bridge, noBridge, reportFailure } from '@midnite/studio-frame';
@@ -36,6 +37,7 @@ const MODELS_KEYS = {
   settings: ['ollama-settings'] as const,
   app: ['ollama-app'] as const,
   launchClis: ['ollama-launch-clis'] as const,
+  machine: ['ollama-machine'] as const,
   search: (scope: string, query: string) => ['ollama-search', scope, query] as const,
   cloudList: ['ollama-cloud-list'] as const,
   signInStatus: ['ollama-sign-in-status'] as const,
@@ -84,6 +86,44 @@ export function useOllamaShow(model: string | null) {
     },
     enabled: model !== null,
     staleTime: 0,
+  });
+}
+
+/** Every named model's detail by name; one that is loading or failed is absent. */
+export function useOllamaModelDetails(models: readonly string[]): ReadonlyMap<string, OllamaModelDetail> {
+  const results = useQueries({
+    queries: models.map((model) => ({
+      queryKey: MODELS_KEYS.detail(model),
+      queryFn: async () => {
+        const result = await bridge()?.ollama.show({ model });
+        return result?.ok ? result.value : null;
+      },
+      staleTime: 60_000,
+    })),
+  });
+  return new Map(models.flatMap((model, i) => (results[i]?.data ? [[model, results[i].data] as const] : [])));
+}
+
+/** The Mac the models run on; `null` while unknown or when they run elsewhere. */
+export function useOllamaMachine() {
+  return useQuery({
+    queryKey: MODELS_KEYS.machine,
+    queryFn: async () => (await bridge()?.ollama.machine?.())?.machine ?? null,
+    staleTime: 0,
+  });
+}
+
+/** Measures one model. Main keeps the result in the settings, so those are re-read after. */
+export function useOllamaSpeedTest() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (model: string) =>
+      (await bridge()?.ollama.speedTest({ model })) ?? noBridge<OllamaSpeedTest>(),
+    onSuccess: (result) => reportFailure(result),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: MODELS_KEYS.settings });
+      void client.invalidateQueries({ queryKey: MODELS_KEYS.running });
+    },
   });
 }
 
@@ -178,6 +218,8 @@ export function useSetOllamaSettings() {
     onSuccess: (result) => {
       reportFailure(result);
       if (result.ok) client.setQueryData(MODELS_KEYS.settings, result.value);
+      // The host decides whether the models run on this Mac.
+      void client.invalidateQueries({ queryKey: MODELS_KEYS.machine });
     },
   });
 }
