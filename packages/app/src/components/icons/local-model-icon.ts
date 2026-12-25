@@ -5,7 +5,7 @@ export type LocalModelVisual = {
   accent: string;
 };
 
-const OLLAMA_FALLBACK: LocalModelVisual = { icon: 'SiOllama', accent: '#F5F5F5' };
+const OLLAMA_FALLBACK: LocalModelVisual = { icon: 'SiOllama', accent: 'hsl(var(--foreground))' };
 
 const LOCAL_MODEL_ICON_RULES: readonly { pattern: RegExp; visual: LocalModelVisual }[] = [
   { pattern: /(?:^|\/)(?:qwen|qwq)/i, visual: { icon: 'SiQwen', accent: '#615CED' } },
@@ -16,7 +16,7 @@ const LOCAL_MODEL_ICON_RULES: readonly { pattern: RegExp; visual: LocalModelVisu
     pattern: /(?:^|\/)(?:mistral|mixtral|codestral|devstral|pixtral|ministral|magistral)/i,
     visual: { icon: 'SiMistralai', accent: '#FA520F' },
   },
-  { pattern: /(?:^|\/)(?:gpt-oss|openai)/i, visual: { icon: 'codex', accent: '#F5F5F5' } },
+  { pattern: /(?:^|\/)(?:gpt-oss|openai)/i, visual: { icon: 'codex', accent: 'hsl(var(--foreground))' } },
   { pattern: /(?:^|\/)(?:nemotron|nvidia)/i, visual: { icon: 'SiNvidia', accent: '#76B900' } },
   { pattern: /(?:^|\/)claude/i, visual: { icon: 'SiAnthropic', accent: '#D97757' } },
 ];
