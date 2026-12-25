@@ -51,7 +51,7 @@ afterEach(() => {
   vi.clearAllMocks();
   onDataHandlers.length = 0;
   commandHandlers.length = 0;
-  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {}, foregroundCommand: {}, atPrompt: {} });
+  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {}, foregroundCommand: {} });
 });
 
 describe('LiveSessionTerminal replaying a snapshot', () => {

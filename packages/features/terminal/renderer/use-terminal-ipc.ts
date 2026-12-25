@@ -74,7 +74,6 @@ export function useTerminalIpc(
         next probe landed.
       */
       store.setLiveAgentId(session.id, undefined);
-      store.clearAtPrompt(session.id);
     });
     /*
       What is actually running in this pty, from main's process probe. Arrives

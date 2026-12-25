@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { createRecordingContext } from '@midnite/studio-runtime';
-import { CHANNELS } from '@midnite/studio-shared';
+import { CHANNELS, EVENT_CHANNELS } from '@midnite/studio-shared';
 
 import { terminalMain, type TerminalMainServices } from './index';
 import type { PtyPorts } from './pty-ports';
-import { setPtyPorts, setAgentWatcher, subscribersFor } from './pty-service';
+import { emitCommandChanged, setPtyPorts, setAgentWatcher, subscribersFor } from './pty-service';
 import { setTerminalPorts } from './terminal-service';
 
 setTerminalPorts({
@@ -82,6 +82,13 @@ describe('terminal main', () => {
     setPtyPorts({ windows: { main: () => null, fromId: () => win } } as unknown as PtyPorts);
     await ctx.invoke(CHANNELS.ptySubscribe, { ptyId: 'p-sub' }, win);
     expect(subscribersFor('p-sub').map((w) => w.id)).toEqual([7]);
+    // A command event reaches a subscriber that is not the main window.
+    emitCommandChanged({ ptyId: 'p-sub', command: null, atPrompt: true });
+    expect(win.webContents.send).toHaveBeenCalledWith(EVENT_CHANNELS.ptyCommandChanged, {
+      ptyId: 'p-sub',
+      command: null,
+      atPrompt: true,
+    });
     await ctx.invoke(CHANNELS.ptyUnsubscribe, { ptyId: 'p-sub' }, win);
     expect(subscribersFor('p-sub')).toEqual([]);
     setPtyPorts(null);

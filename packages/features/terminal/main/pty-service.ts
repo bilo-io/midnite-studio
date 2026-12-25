@@ -246,6 +246,13 @@ export function foregroundFor(ptyId: string): PtyForeground | undefined {
   return agentWatcher?.currentForeground?.(ptyId);
 }
 
+/** To the pty's subscribers as well as the main window: a detached panel turns modes off too. */
+export function emitCommandChanged(event: { ptyId: string } & PtyForeground): void {
+  for (const win of subscribersFor(event.ptyId)) {
+    win.webContents.send(EVENT_CHANNELS.ptyCommandChanged, event);
+  }
+}
+
 export function setAgentWatcher(watcher: AgentWatcher | null): void {
   agentWatcher = watcher;
   ports().inproc.setAgentWatcher(watcher);

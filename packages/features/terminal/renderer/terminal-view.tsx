@@ -182,9 +182,7 @@ export function TerminalView({
     [writeToTerm],
   );
 
-  // While a snapshot is in flight its reply is the newer answer, and it may hold a program's modes.
   const resetReporting = useCallback(() => {
-    if (replayGateRef.current?.open === false) return;
     termRef.current?.write(REPORTING_MODES_OFF);
   }, []);
 
@@ -653,16 +651,17 @@ export function TerminalView({
           }
           // A live program that asked for focus reports still has to hear about this pane's focus,
           // unless main says the pty is back at its shell's prompt.
+          let atPrompt = false;
           const focus = {
             send: (report: string) => {
               if (stateRef.current === 'open') sendInputRef.current(report);
             },
-            allowed: () => !cancelled && !useTerminalStore.getState().atPrompt[session.id],
+            allowed: () => !cancelled && !atPrompt,
           };
           replayGateRef.current = replayLiveHandoff(
             () => api.pty.snapshot({ ptyId }),
             (snap) => {
-              const atPrompt = applyForeground(session, snap.foreground);
+              atPrompt = applyForeground(session, snap.foreground);
               writeAtSourceSize(
                 { resize: (cols, rows) => term.resize(cols, rows), write: (bytes) => replayGuard.write(term, bytes, focus) },
                 snap,

@@ -75,7 +75,7 @@ afterEach(() => {
   afterFirstWrite = null;
   onDataHandlers.length = 0;
   commandHandlers.length = 0;
-  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {}, replay: {}, foregroundCommand: {}, atPrompt: {} });
+  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {}, replay: {}, foregroundCommand: {} });
 });
 
 const mount = (autoFocus = true) =>
@@ -250,19 +250,8 @@ describe('TerminalView after the program that turned reporting on has gone', () 
   });
 
   it('resets nothing when main does not know, whatever the store last heard', async () => {
-    useTerminalStore.setState({ foregroundCommand: { s1: null }, atPrompt: { s1: true } });
+    useTerminalStore.setState({ foregroundCommand: { s1: null } });
     await reattach({});
-    expectOn();
-  });
-
-  it('leaves a program in the snapshot alone when the prompt event beat the reply', async () => {
-    live();
-    let answer!: (value: { bytes: Uint8Array }) => void;
-    snapshot.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    await act(async () => void mount());
-    await act(async () => commandHandlers.forEach((h) => h({ ptyId: 'pty-1', ...AT_PROMPT })));
-    await act(async () => answer({ bytes: enc(DIED) }));
-    await parsed();
     expectOn();
   });
 });

@@ -548,13 +548,18 @@ describe('the foreground answer a reattaching pane asks for', () => {
   });
 
   it.each([
-    ['a login shell spelled -zsh', [row(SHELL_PID, 'Ss+', '-zsh', 1)], atPrompt],
+    ['the shell the app spawns', shellOnly, atPrompt],
     ['a background job', [...shellOnly, row(2, 'S', 'sleep 100')], atPrompt],
     ['a running program', withClaude, { command: 'claude' }],
     ['ssh', [row(SHELL_PID, 'Ss', '-zsh', 1), row(2, 'S+', 'ssh host')], { command: 'ssh host' }],
     ['a nested shell', [row(SHELL_PID, 'Ss', '-zsh', 1), row(2, 'S+', 'bash')], { command: 'bash' }],
     ['a suspended TUI', [...shellOnly, row(2, 'T', 'vim')], { command: null }],
     ['a shell replaced by exec', [row(SHELL_PID, 'Ss+', 'vim notes', 1)], { command: null }],
+    ['a script that replaced the shell', [row(SHELL_PID, 'Ss+', '/bin/bash ./tui.sh', 1)], { command: null }],
+    ['a shell running a command string', [row(SHELL_PID, 'Ss+', 'sh -c ./tui', 1)], { command: null }],
+    ['a shell that does not hold the foreground', [row(SHELL_PID, 'Ss', '/bin/zsh -l', 1)], { command: null }],
+    ['a bare -zsh', [row(SHELL_PID, 'Ss+', '-zsh', 1)], atPrompt],
+    ['an interactive login zsh', [row(SHELL_PID, 'Ss+', 'zsh -il', 1)], atPrompt],
   ])('answers %s', async (_name, rows, expected) => {
     const { watcher } = await probed(rows);
     expect(watcher.currentForeground('pty-1')).toEqual(expected);

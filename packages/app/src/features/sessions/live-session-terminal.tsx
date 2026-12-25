@@ -60,10 +60,7 @@ export function LiveSessionTerminal({ session }: { session: TerminalSession }) {
     gateLiveWrite(replayGateRef.current, bytes, (b) => writeToTermRef.current(b));
   };
 
-  // While a snapshot is in flight its reply is the newer answer, and it may hold a program's modes.
-  const { connectionState, error } = useTerminalIpc(session, write, () => {
-    if (replayGateRef.current?.open !== false) writeToTermRef.current(REPORTING_MODES_OFF);
-  });
+  const { connectionState, error } = useTerminalIpc(session, write, () => writeToTermRef.current(REPORTING_MODES_OFF));
   const connectionStateRef = useRef(connectionState);
   connectionStateRef.current = connectionState;
 
@@ -118,7 +115,7 @@ export function LiveSessionTerminal({ session }: { session: TerminalSession }) {
               send: (report) => {
                 if (connectionStateRef.current === 'open') useTerminalStore.getState().sendInput(session.id, report);
               },
-              allowed: () => !cancelled && !useTerminalStore.getState().atPrompt[session.id],
+              allowed: () => !cancelled && !atPrompt,
             });
           }
           // After the replay, ahead of the held live chunks: the program that set them is gone.

@@ -2160,7 +2160,8 @@ export const PtyAgentChangedEvent = z.object({
  * The shell's foreground process changed, from the `ps stat` `+` flag.
  *
  * `command: null` means the shell is back at a bare prompt — held by the
- * renderer's auto-namer, which never overwrites a name with a null.
+ * renderer's auto-namer, which never overwrites a name with a null. Repeats while the shell stays at
+ * its prompt, so it is not an edge: see the channel's doc.
  */
 export const PtyCommandChangedEvent = PtyForegroundSchema.extend({ ptyId: z.string().min(1) });
 
