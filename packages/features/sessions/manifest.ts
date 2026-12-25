@@ -32,7 +32,7 @@ export const sessionsManifest = defineFeatureManifest({
   ipc: [CHANNELS.terminalList, CHANNELS.ptySnapshot],
   /** One-way (`send`) channels: keystrokes and a resize into a session, and which ptys a window streams. */
   sends: [CHANNELS.ptyInput, CHANNELS.ptyResize, CHANNELS.ptySubscribe, CHANNELS.ptyUnsubscribe],
-  events: [EVENT_CHANNELS.ptyData, EVENT_CHANNELS.ptyExit],
+  events: [EVENT_CHANNELS.ptyData, EVENT_CHANNELS.ptyExit, EVENT_CHANNELS.ptyCommandChanged],
   mcpTools: [],
 });
 

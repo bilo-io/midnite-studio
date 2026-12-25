@@ -6,6 +6,7 @@ import { totalmem } from 'node:os';
 import { getGlobalGitIdentity, setGlobalGitIdentity } from '@midnite/studio-git-engine';
 import {
   assertSiteIsolation,
+  createAgentWatcher,
   createFileSink,
   createLoopRunsFiles,
   createOutboundSecretSource,
@@ -18,9 +19,11 @@ import {
   createVaultService,
   ensureCanaries,
   LOOP_RUNS_DIRECTORY_NAME,
+  realAgentWatcherDeps,
   runtimeHostDirectory,
   scrubHostAgentProcessEnv,
   setDiskRedactionSecrets,
+  setPsReadLog,
   vaultFilesPresent,
   sweepProfileFiles,
   VAULT_GRANTS_FILE,
@@ -57,7 +60,6 @@ import { configureToolPolicy } from './tool-policy-wiring';
 import { configureFindingsLedger, getFindingsLedger, registerVanguardHandlers, resumeVanguardSensors, startVanguardSensors, stopVanguardSensors } from './ipc/vanguard-handlers';
 
 import { createActivityDetector } from './activity-detect';
-import { createAgentWatcher, realAgentWatcherDeps } from './agent-watcher';
 import { allowAppAudioOnly, denyAllDevices, destroyAllBrowserTabs, destroyAllWebApps, startBrowserDiscardSweep, startWebAppsDiscardSweep, stopBrowserDiscardSweep, stopWebAppsDiscardSweep } from '@midnite/studio-feature-browser/main';
 import {
   applyDisabledFeatures,
@@ -668,6 +670,7 @@ export const startStudioMain: StartStudioMain = () => {
         that a line rather than a cycle. `listAgents` is passed as a thunk, not
         called: the agents store is configured further down, after `whenReady`.
       */
+      setPsReadLog(defaultLogger);
       setAgentWatcher(
         createAgentWatcher(
           realAgentWatcherDeps(

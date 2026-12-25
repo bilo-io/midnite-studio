@@ -117,6 +117,26 @@ describe('shared broker — a terminal Studio opened, reached from another app',
     expect(server.sessionCount()).toBe(1);
   });
 
+  it('serves a pty from its listing until it exits or the broker goes away', async () => {
+    const studioData = temp('mbg-s-');
+    const runtimeDir = temp('mbg-r-');
+    const { server, studio } = await studioHost(studioData, runtimeDir, fakePty(5150).pty);
+    const { ptyId } = (await studio.createPty({ sessionId: 'a', cwd: studioData, cols: 80, rows: 24, env: {} })) as { ptyId: string };
+    const shared = guestOf(runtimeDir, 'coder');
+    const guest = (await shared.client())!;
+    expect(guest.serves(ptyId)).toBe(false);
+    await guest.listSessions();
+    expect(guest.serves(ptyId)).toBe(true);
+    await studio.killPty(ptyId);
+    await waitFor(() => !guest.serves(ptyId));
+
+    const again = (await studio.createPty({ sessionId: 'b', cwd: studioData, cols: 80, rows: 24, env: {} })) as { ptyId: string };
+    await guest.listSessions();
+    expect(guest.serves(again.ptyId)).toBe(true);
+    await server.close();
+    await waitFor(() => !guest.serves(again.ptyId));
+  });
+
   it('starts a session of its own on the host’s broker, stamped with its app id, and kills only that', async () => {
     const studioData = temp('mbg-s-');
     const runtimeDir = temp('mbg-r-');

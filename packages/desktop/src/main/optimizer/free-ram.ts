@@ -2,7 +2,7 @@ import { basename } from 'node:path';
 
 import type { OptimizerVoidResult } from '@midnite/studio-shared';
 
-import { descendantsOf, foregroundOf, type ProcessRow } from '../agent-process';
+import { descendantsOf, foregroundOf, type ProcessRow } from '@midnite/studio-runtime';
 import { foreignSessionTree, type BrokerInventory } from './broker-inventory';
 
 /**

@@ -1,7 +1,7 @@
 /**
  * The process table, as the network sensor needs it (Phase 120 Theme E): `ps -axo pid=,ppid=,args=`,
- * parsed, and walked down from an agent session's pty root. Pure. The shape matches the desktop's
- * `agent-process.ts`, which a feature may not import.
+ * parsed, and walked down from an agent session's pty root. Pure. The shape matches the runtime's
+ * `process/agent-process.ts`, with the columns this needs.
  */
 
 export const PS_ARGS: readonly string[] = ['-axo', 'pid=,ppid=,args='];

@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 
-import { scrubHostAgentEnv, wrapWithSandbox } from '@midnite/studio-runtime';
+import { scrubHostAgentEnv, wrapWithSandbox, type AgentWatcher } from '@midnite/studio-runtime';
 import { SCROLLBACK_BYTES } from '@midnite/studio-shared';
 
-import type { AgentWatcher } from './agent-watcher';
 import { agentFingerprintEnv } from './pty-env';
 import { createInputGate, type InputGate } from '../broker/input-gate';
 

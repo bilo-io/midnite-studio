@@ -3,13 +3,10 @@ import { promisify } from 'node:util';
 
 import { parseableProcessEnv, perfEnabled, type AgentDefinition } from '@midnite/studio-shared';
 
-import { probeTarget } from './agent-probe';
-import { defaultLogger } from './log';
-
 /**
  * What is running inside a terminal, read off the machine's own process table.
  *
- * `agent-probe.ts` next door answers a different question — whether an agent is
+ * Desktop's `agent-probe.ts` answers a different question — whether an agent is
  * *installed* — and answers it through a login shell. This one answers whether
  * an agent is *running right now*, and needs no shell at all: `ps` is on the
  * bare PATH and its answer is a snapshot, not a resolution.
@@ -101,6 +98,12 @@ export const PS_TIMEOUT_MS = 3_000;
  * A closure resolved once at module load: with the flag unset a call site pays
  * one no-op invocation, and there is no per-read flag check.
  */
+/** Where the perf line goes: nowhere, until the app says. */
+let logPsReads: (message: string) => void = () => {};
+export function setPsReadLog(log: (message: string) => void): void {
+  logPsReads = log;
+}
+
 const countPsRead: (wallMs: number, ok: boolean) => void = perfEnabled(process.env)
   ? (() => {
       let reads = 0;
@@ -122,7 +125,7 @@ const countPsRead: (wallMs: number, ok: boolean) => void = perfEnabled(process.e
           Failures are counted apart from reads: a timed-out `ps` did work and
           returned nothing, and folding it into the mean would flatter both.
         */
-        defaultLogger(
+        logPsReads(
           `[perf] main ps-probe reads=${reads} failures=${failures} ` +
             `reads/min=${(reads / mins).toFixed(1)} ` +
             `wallMs=${Math.round(totalWallMs)} meanWallMs=${reads > 0 ? (totalWallMs / reads).toFixed(1) : '0'}`,
@@ -301,6 +304,20 @@ const stripExtension = (value: string): string => value.replace(SCRIPT_EXTENSION
 
 /** `node22` → `node`, `python3.12` → `python`; anything else unchanged. */
 const stripVersion = (value: string): string => value.replace(/[\d.]+$/, '');
+
+/**
+ * What to actually look up for an agent whose `command` carries its own flags.
+ *
+ * A roster `command` is typed into a shell as a whole line — `agents-store`'s
+ * own tests document `claude --dangerously-skip-permissions` as a supported
+ * override — so it is a command LINE, not a program name. `command -v` takes a
+ * name: handed the whole line it finds nothing and reports a working agent as
+ * missing, which is the probe disagreeing with the launch about the very thing
+ * it exists to predict.
+ */
+export function probeTarget(command: string): string {
+  return command.trim().split(/\s+/)[0] ?? command;
+}
 
 /**
  * Command names to agent ids, keyed by basename.

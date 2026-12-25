@@ -1314,7 +1314,9 @@ control the view does not draw.
   folder and "Started by Midnite Agents", and attaches a `GuestTerminal` (xterm, its own chunk) — subscribe,
   snapshot, stream, type, resize. No resume, no kill, no purge: Coder starts nothing, so it ends nothing (and the
   broker refuses a guest's kill of another's session anyway). Output reaches Coder's window only for a pty it has
-  subscribed to; input goes only to a pty the last listing named.
+  subscribed to; input goes only to a pty the last listing named. For a subscribed pty the guest's main also reads
+  the process table itself (`runtime/src/process/`, the watcher Studio uses), so the pane can turn off the mouse and
+  focus reporting a killed program left on; the broker relays none of that, as it can be older than either app.
 - **Agents** (`apps/agents/main/broker-sessions.ts`) creates a workflow **agent node's** session on the host's
   broker as `agents` — so it appears in Coder's Sessions — and reads its activity with Studio's detector (moved to
   `runtime/src/broker/activity-detect.ts`; desktop re-exports it). It kills only its own: a cancelled node's pty,

@@ -2,7 +2,7 @@ import { listHiddenBrowserTabs, discardBrowserTab } from '@midnite/studio-featur
 import { probeReclaimableBytes } from '@midnite/studio-feature-monitor/main';
 import { EVENT_CHANNELS } from '@midnite/studio-shared';
 
-import { readProcessRows } from '../agent-process';
+import { readProcessRows } from '@midnite/studio-runtime';
 import { liveBrokerSessions } from '../pty-service';
 import { endSessions } from '../terminal-service';
 import { windowForRole } from '../window-manager';

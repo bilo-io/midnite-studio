@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { createRecordingContext, type BrokerClient, type BrokerSessionInfo, type SharedBroker } from '@midnite/studio-runtime';
+import { createRecordingContext, type ProcessRow, type BrokerClient, type BrokerSessionInfo, type SharedBroker } from '@midnite/studio-runtime';
 import { CHANNELS, EVENT_CHANNELS, type TerminalSession } from '@midnite/studio-shared';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sessionsManifest } from '../manifest';
 import { registerGuestSessions } from './guest-sessions';
@@ -11,7 +11,9 @@ import { sessionsGuestMain, shutdownGuestSessions } from './index';
 function fakeBroker(sessions: BrokerSessionInfo[]) {
   let onData: ((ptyId: string, bytes: Uint8Array) => void) | null = null;
   let onExit: ((ptyId: string, code: number) => void) | null = null;
+  const served = new Set(sessions.map((s) => s.ptyId));
   const client = {
+    serves: (ptyId: string) => served.has(ptyId),
     onData: (l: typeof onData) => ((onData = l), () => (onData = null)),
     onExit: (l: typeof onExit) => ((onExit = l), () => (onExit = null)),
     writePty: vi.fn(),
@@ -25,7 +27,7 @@ function fakeBroker(sessions: BrokerSessionInfo[]) {
     listSessions: async () => ({ sessions, status: { mode: 'broker' } }),
     dispose: vi.fn(async () => undefined),
   };
-  return { broker, client, data: (ptyId: string, text: string) => onData?.(ptyId, new TextEncoder().encode(text)), exit: (ptyId: string) => onExit?.(ptyId, 0) };
+  return { broker, client, data: (ptyId: string, text: string) => onData?.(ptyId, new TextEncoder().encode(text)), exit: (ptyId: string) => (served.delete(ptyId), onExit?.(ptyId, 0)), drop: () => served.clear() };
 }
 
 const live = (sessionId: string, owner: string | null, cwd = '/work/widgets'): BrokerSessionInfo => ({
@@ -100,5 +102,149 @@ describe('guest sessions — the host’s sessions, from an app with no pty serv
     registerGuestSessions(ctx, { broker, hostSessions: () => new Map() });
     expect(await ctx.invoke(CHANNELS.terminalList)).toEqual({ broker: { mode: 'inproc', reason: 'no shared terminal broker is running' }, sessions: [] });
     expect(await ctx.invoke(CHANNELS.ptySnapshot, { ptyId: 'p-x' })).toEqual({ bytes: new Uint8Array(0) });
+  });
+});
+
+describe('the process probe behind the pane', () => {
+  const PID = 42;
+  const row = (pid: number, stat: string, args: string, ppid = 1): ProcessRow => ({ pid, ppid, stat, rssBytes: 0, cpuPercent: 0, args });
+  const SHELL = [row(PID, 'Ss+', '-zsh')];
+  const TUI = [row(PID, 'Ss', '-zsh'), row(43, 'S+', 'vim', PID)];
+  const MOVE = '\x1b[<35;4;4M';
+  const prompt = { ptyId: 'p-s1', command: null, atPrompt: true };
+
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  async function open(rows: ProcessRow[] | null, { subscribe = true } = {}) {
+    const ctx = createRecordingContext();
+    const fake = fakeBroker([live('s1', 'studio')]);
+    const table = { rows, reading: null as Promise<void> | null };
+    const readRows = vi.fn(async () => {
+      const answer = table.rows;
+      await table.reading;
+      return answer;
+    });
+    const guest = registerGuestSessions(ctx, { broker: fake.broker, hostSessions: () => new Map(), probe: { readRows } });
+    await ctx.invoke(CHANNELS.terminalList);
+    if (subscribe) await ctx.invoke(CHANNELS.ptySubscribe, { ptyId: 'p-s1' });
+    return {
+      ctx,
+      fake,
+      table,
+      readRows,
+      guest,
+      snapshot: () => ctx.invoke(CHANNELS.ptySnapshot, { ptyId: 'p-s1' }) as Promise<{ bytes: Uint8Array; foreground?: unknown }>,
+      input: (data: string) => ctx.invoke(CHANNELS.ptyInput, { ptyId: 'p-s1', data }),
+      commands: () => ctx.emitted.filter((e) => e.channel === EVENT_CHANNELS.ptyCommandChanged).map((e) => e.payload),
+    };
+  }
+
+  it('says in the snapshot that the shell is at its prompt, and names a running program', async () => {
+    expect((await (await open(SHELL)).snapshot()).foreground).toEqual({ command: null, atPrompt: true });
+    expect((await (await open(TUI)).snapshot()).foreground).toEqual({ command: 'vim' });
+    expect('foreground' in (await (await open(null)).snapshot())).toBe(false);
+  });
+
+  it('leaves the snapshot’s answer out when output arrived while it was being made', async () => {
+    const t = await open(SHELL);
+    let finish!: () => void;
+    t.table.reading = new Promise((resolve) => (finish = resolve));
+    const asked = t.snapshot();
+    await vi.advanceTimersByTimeAsync(0);
+    t.fake.data('p-s1', '\x1b[?1003h');
+    finish();
+    expect('foreground' in (await asked)).toBe(false);
+    expect(t.commands()).toEqual([]);
+  });
+
+  it('tells the window when a program that ran is gone', async () => {
+    const t = await open(TUI);
+    t.fake.data('p-s1', '\x1b[?1003h');
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(t.commands()).toEqual([{ ptyId: 'p-s1', command: 'vim' }]);
+    t.table.rows = SHELL;
+    t.fake.data('p-s1', 'zsh: killed  vim\r\n');
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(t.commands().at(-1)).toEqual(prompt);
+  });
+
+  /** The pointer moving over the pane, the shell echoing every report. */
+  const move = async (t: Awaited<ReturnType<typeof open>>, ms: number) => {
+    for (let elapsed = 0; elapsed < ms; elapsed += 100) {
+      await t.input(MOVE);
+      t.fake.data('p-s1', '^[[<35;4;4M');
+      await vi.advanceTimersByTimeAsync(100);
+    }
+  };
+
+  it('finds the prompt while the pointer keeps moving', async () => {
+    const t = await open(SHELL);
+    await move(t, 1600);
+    expect(t.commands()).toEqual([prompt]);
+    expect(t.fake.client.writePty).toHaveBeenCalledTimes(16); // The reports themselves, and nothing of ours.
+  });
+
+  // Typed in Studio, so nothing here saw it: only the output tells that a program started.
+  it('never calls a program the host just started a prompt', async () => {
+    const t = await open(SHELL);
+    let finish!: () => void;
+    t.table.reading = new Promise((resolve) => (finish = resolve));
+    await move(t, 1600);
+    expect(t.readRows).toHaveBeenCalledTimes(1);
+    t.table.rows = TUI;
+    t.fake.data('p-s1', '\x1b[?1049h\x1b[?1000;1006h');
+    finish();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(t.commands()).toEqual([{ ptyId: 'p-s1', command: 'vim' }]);
+  });
+
+  it('reads nothing for a session no window shows', async () => {
+    const t = await open(SHELL, { subscribe: false });
+    expect('foreground' in (await t.snapshot())).toBe(false);
+    t.fake.data('p-s1', 'busy');
+    await move(t, 6000);
+    expect(t.readRows).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['unsubscribe', (t: Awaited<ReturnType<typeof open>>) => t.ctx.invoke(CHANNELS.ptyUnsubscribe, { ptyId: 'p-s1' })],
+    ['exit', async (t: Awaited<ReturnType<typeof open>>) => t.fake.exit('p-s1')],
+    ['dispose', (t: Awaited<ReturnType<typeof open>>) => t.guest.dispose()],
+  ])('cancels the pending probe on %s', async (_name, stop) => {
+    const t = await open(SHELL);
+    t.fake.data('p-s1', '$ ');
+    await stop(t);
+    t.fake.data('p-s1', 'late');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(t.readRows).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // The pid may be another process's by now.
+  it('makes no claim about a pty its broker stopped serving, before or during the read', async () => {
+    const gone = await open(SHELL);
+    gone.fake.drop();
+    expect('foreground' in (await gone.snapshot())).toBe(false);
+    expect(gone.readRows).not.toHaveBeenCalled();
+
+    const going = await open(SHELL);
+    let finish!: () => void;
+    going.table.reading = new Promise((resolve) => (finish = resolve));
+    const asked = going.snapshot();
+    await vi.advanceTimersByTimeAsync(0);
+    going.fake.drop();
+    finish();
+    expect('foreground' in (await asked)).toBe(false);
+    expect(going.commands()).toEqual([]);
+  });
+
+  it('starts over for a pane opened again', async () => {
+    const t = await open(TUI);
+    await t.snapshot();
+    await t.ctx.invoke(CHANNELS.ptyUnsubscribe, { ptyId: 'p-s1' });
+    t.table.rows = SHELL;
+    await t.ctx.invoke(CHANNELS.ptySubscribe, { ptyId: 'p-s1' });
+    expect((await t.snapshot()).foreground).toEqual({ command: null, atPrompt: true });
   });
 });

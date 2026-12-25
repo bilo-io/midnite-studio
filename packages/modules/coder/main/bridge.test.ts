@@ -36,7 +36,7 @@ describe('createCoderBridge', () => {
     ]);
     // Sessions attach to what the host's broker serves: list it, stream, type, resize — never start or end one.
     expect(Object.keys(bridge.terminal)).toEqual(['list']);
-    expect(Object.keys(bridge.pty).sort()).toEqual(['input', 'onData', 'onExit', 'resize', 'snapshot', 'subscribe', 'unsubscribe']);
+    expect(Object.keys(bridge.pty).sort()).toEqual(['input', 'onCommandChanged', 'onData', 'onExit', 'resize', 'snapshot', 'subscribe', 'unsubscribe']);
     expect(Object.keys(bridge.repos).sort()).toEqual(['close', 'list', 'open', 'pickDirectory', 'refs']);
     // Reads only: no `fileDiff` of the working tree, no conflict regions, nothing staged or written.
     expect(Object.keys(bridge.status).sort()).toEqual(['commitDetail', 'commitFileDiff', 'commitStats', 'get']);

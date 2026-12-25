@@ -4,7 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import type { ProcessLostReason } from '@midnite/studio-shared';
 import { isPidAlive } from '@midnite/studio-runtime/broker/stale-files';
 
-import type { ProcessRow } from '../agent-process';
+import type { ProcessRow } from '@midnite/studio-runtime';
 
 /**
  * The lost-process inventory (Phase 148 Theme B): which terminal brokers on this machine are this

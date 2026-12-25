@@ -1,3 +1,4 @@
+import { probeTarget } from '@midnite/studio-runtime';
 import type { AgentDefinition, AgentStatus } from '@midnite/studio-shared';
 
 import { parseWhichOutput, runInShell } from './login-shell';
@@ -98,20 +99,6 @@ export function buildProbeScript(agents: readonly AgentDefinition[]): string {
       );
     })
     .join('; ');
-}
-
-/**
- * What to actually look up for an agent whose `command` carries its own flags.
- *
- * A roster `command` is typed into a shell as a whole line — `agents-store`'s
- * own tests document `claude --dangerously-skip-permissions` as a supported
- * override — so it is a command LINE, not a program name. `command -v` takes a
- * name: handed the whole line it finds nothing and reports a working agent as
- * missing, which is the probe disagreeing with the launch about the very thing
- * it exists to predict.
- */
-export function probeTarget(command: string): string {
-  return command.trim().split(/\s+/)[0] ?? command;
 }
 
 /** Single-quote for `sh`, escaping any embedded single quote the POSIX way. */

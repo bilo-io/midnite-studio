@@ -112,6 +112,22 @@ export const REPORT_PROBE_MS = 5000;
 // eslint-disable-next-line no-control-regex
 const POINTER_REPORTS = /^(?:\x1b\[(?:[IO]|<\d+;\d+;\d+[Mm]|\d+;\d+;\d+M|M[\s\S]{3}))+$/;
 
+/** The modes that make xterm report the mouse or focus, and their encodings. */
+const REPORTING_MODES = new Set([9, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1015, 1016]);
+/* eslint-disable no-control-regex */
+/** A private mode set (`CSI ? … h`, either spelling of CSI) in latin1. Its modes are split out after: matching them here backtracks. */
+const PRIVATE_MODE_SET = /(?:\x1b\[|\xc2\x9b)\?([\d;]*)h/g;
+/** The start of one, cut off by the end of a chunk. */
+const CUT_OFF = /(?:\x1b|\x1b\[|\xc2|\xc2\x9b)$|(?:\x1b\[|\xc2\x9b)\?[\d;]{0,64}$/;
+/* eslint-enable no-control-regex */
+
+function turnsReportingOn(text: string): boolean {
+  for (const [, modes = ''] of text.matchAll(PRIVATE_MODE_SET)) {
+    if (modes.split(';').some((mode) => REPORTING_MODES.has(Number(mode)))) return true;
+  }
+  return false;
+}
+
 /** What `pty-service` calls; see {@link createAgentWatcher} for the real one. */
 export type AgentWatcher = {
   /**
@@ -119,10 +135,20 @@ export type AgentWatcher = {
    * opened for an agent does not momentarily report having none.
    */
   track: (ptyId: string, pid: number, declaredAgentId: string | null) => void;
-  /** Output arrived — restart this pty's quiet timer. */
-  noteOutput: (ptyId: string) => void;
+  /**
+   * Output arrived — restart this pty's quiet timer. Pass the bytes when others can type into the pty
+   * unseen (a guest on another app's broker): a forced probe then rejects its own "at the prompt" if
+   * something switched reporting on while it was reading, whoever started it. Scanned, never kept,
+   * but for a sequence cut off at a chunk's end.
+   */
+  noteOutput: (ptyId: string, bytes?: Uint8Array) => void;
   /** Bytes are being written to the pty; see {@link REPORT_PROBE_MS}. */
   noteInput: (ptyId: string, data: string) => void;
+  /**
+   * Read the process table now, for a pane that just attached to a pty nothing has probed yet. Resolves
+   * once {@link currentForeground} holds the answer, or stays unknown.
+   */
+  probeNow: (ptyId: string) => Promise<void>;
   /** The pty is gone. Cancels any pending probe; emits nothing. */
   untrack: (ptyId: string) => void;
   /**
@@ -183,6 +209,9 @@ type Tracked = {
   lastCommand: string | null;
   /** Counts output; a probe's answer holds only while this has not moved. */
   outputs: number;
+  /** {@link outputs} when reporting was last switched on, and the end of a chunk that may be doing it. */
+  reportingOnAt: number;
+  cutOff: string;
   answered: { outputs: number; foreground: PtyForeground } | null;
   /** When something other than a pointer report was last written. */
   typedAt: number;
@@ -216,17 +245,21 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
   /**
    * `forced`: it runs on a {@link REPORT_PROBE_MS} deadline, not after silence. Decided when the timer
    * is set, since a timer can fire a millisecond before `now` reaches the deadline.
+   * `asked`: {@link AgentWatcher.probeNow}, which leaves the timer and the deadline alone.
    */
-  const probe = async (ptyId: string, forced: boolean): Promise<void> => {
+  const probe = async (ptyId: string, why: 'quiet' | 'forced' | 'asked'): Promise<void> => {
     const entry = tracked.get(ptyId);
     if (!entry) return;
-    entry.pending = null;
+    const forced = why === 'forced';
     const outputs = entry.outputs;
     const startedAt = deps.now();
     if (forced) entry.forcedAt = startedAt;
-    entry.deadline = null;
+    if (why !== 'asked') {
+      entry.pending = null;
+      entry.deadline = null;
+    }
 
-    const [rows, roster] = await Promise.all([rowsNow(forced), deps.listRoster()]);
+    const [rows, roster] = await Promise.all([rowsNow(why !== 'quiet'), deps.listRoster()]);
     /*
       A read that failed says nothing, and saying nothing is the right answer:
       reporting `null` on a machine where `ps` is unavailable would strip every
@@ -237,7 +270,7 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
 
     // Re-read: the pty can exit while the process table is being read.
     const still = tracked.get(ptyId);
-    if (!still) return;
+    if (still !== entry) return;
 
     /*
       The foreground command, off the SAME snapshot rather than a second `ps`
@@ -253,7 +286,8 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     // echoing reports, and waiting for it to stop is what never happens. Not certain: `a; b`, a loop
     // or `initialInput` (written past `writePty`) start programs with nothing typed. Resetting one
     // takes the read falling in the gap before it and its modes arriving while that read runs.
-    const echo = forced && still.typedAt <= startedAt - QUIET_MS;
+    // With the output's bytes to go by, reporting switched on during the read rules that out.
+    const echo = forced && still.typedAt <= startedAt - QUIET_MS && still.reportingOnAt <= outputs;
     if (command !== null || still.outputs === outputs || echo) {
       const atPrompt = command === null && atShellPrompt(rows, still.pid);
       const foreground: PtyForeground = { command, ...(atPrompt ? { atPrompt: true } : {}) };
@@ -323,6 +357,8 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
         pending: null,
         lastCommand: null,
         outputs: 0,
+        reportingOnAt: 0,
+        cutOff: '',
         answered: null,
         typedAt: -Infinity,
         deadline: null,
@@ -330,19 +366,24 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
       });
     },
 
-    noteOutput: (ptyId) => {
+    noteOutput: (ptyId, bytes) => {
       const entry = tracked.get(ptyId);
       if (!entry) return;
       // Reset, not "start if idle": the point is silence, and a chatty terminal
       // should be read once it stops rather than in the middle of a build log.
       entry.outputs += 1;
+      if (bytes) {
+        const text = entry.cutOff + Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1');
+        if (turnsReportingOn(text)) entry.reportingOnAt = entry.outputs;
+        entry.cutOff = CUT_OFF.exec(text)?.[0] ?? '';
+      }
       entry.pending?.cancel();
       const left = entry.deadline === null ? Infinity : entry.deadline - deps.now();
       // A deadline long gone was for output that never came; this output is debounced as usual.
       const expired = left < -QUIET_MS;
       if (expired) entry.deadline = null;
       const forced = !expired && left <= QUIET_MS;
-      entry.pending = deps.setTimer(() => void probe(ptyId, forced), forced ? Math.max(0, left) : QUIET_MS);
+      entry.pending = deps.setTimer(() => void probe(ptyId, forced ? 'forced' : 'quiet'), forced ? Math.max(0, left) : QUIET_MS);
     },
 
     noteInput: (ptyId, data) => {
@@ -357,6 +398,8 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
         entry.deadline = Math.max(now + QUIET_MS, entry.forcedAt + REPORT_PROBE_MS);
       }
     },
+
+    probeNow: (ptyId) => probe(ptyId, 'asked'),
 
     untrack: (ptyId) => {
       const entry = tracked.get(ptyId);

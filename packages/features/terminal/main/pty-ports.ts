@@ -7,7 +7,7 @@ import type { BrokerClient, EngineKeyReader, RuntimeWindow } from '@midnite/stud
  * `pty-service.ts` shim binds them once.
  */
 
-/** An agent watcher, structurally (desktop's `agent-watcher.ts`). */
+/** An agent watcher, structurally (the runtime's `process/agent-watcher.ts`). */
 export type PtyAgentWatcher = {
   track: (ptyId: string, pid: number, declaredAgentId: string | null) => void;
   noteOutput: (ptyId: string) => void;

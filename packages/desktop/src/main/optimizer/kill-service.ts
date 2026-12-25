@@ -13,10 +13,10 @@ import {
   isOurProcess,
   matchRunningAgent,
   readProcessRows,
-  readProcessTable,
+  readPsTable,
   type ProcessRow,
   type PsParse,
-} from '../agent-process';
+} from '@midnite/studio-runtime';
 import { getBrowserTabOwners, getWebAppOwners } from '@midnite/studio-feature-browser/main';
 import { probeDetailedMemory } from '@midnite/studio-feature-monitor/main';
 import {
@@ -220,7 +220,7 @@ export async function getProcessTableResult(
     ? Array.isArray(mockParsed)
       ? { rows: mockParsed, totalLines: mockParsed.length }
       : mockParsed
-    : await readProcessTable();
+    : await readPsTable();
   const rows = parsed?.rows ?? [];
 
   const opts: ProcessTableOptions = Array.isArray(optionsOrMockMetrics)

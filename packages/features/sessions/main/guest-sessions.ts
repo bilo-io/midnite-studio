@@ -1,18 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
-import type { BrokerClient, BrokerSessionInfo, FeatureMainContext, SharedBroker } from '@midnite/studio-runtime';
+import {
+  createAgentWatcher,
+  realAgentWatcherDeps,
+  type AgentWatcherDeps,
+  type BrokerClient,
+  type BrokerSessionInfo,
+  type FeatureMainContext,
+  type SharedBroker,
+} from '@midnite/studio-runtime';
 import {
   CHANNELS,
   EVENT_CHANNELS,
   schemas,
   SuiteAppIdSchema,
   TerminalSessionSchema,
+  type PtyForeground,
   type TerminalSession,
 } from '@midnite/studio-shared';
 import type { z } from 'zod';
 
 type TerminalList = z.infer<typeof schemas.TerminalListResponse>;
+type Snapshot = { bytes: Uint8Array; foreground?: PtyForeground };
 
 /**
  * The Sessions view's channels in an app that owns no pty server (Phase 113 Theme O slice 4) — Coder.
@@ -28,12 +38,18 @@ type TerminalList = z.infer<typeof schemas.TerminalListResponse>;
  * never an environment. One the records do not know (another app's) is shown by its folder, labelled
  * with the app that started it. Output reaches the renderer only for a pty a window has subscribed to,
  * so a chatty session no one is looking at costs nothing here.
+ *
+ * For those ptys only, this app also reads the process table itself (the broker reports pids of this
+ * machine), so the pane can turn off the mouse and focus reporting a killed program left on. Not relayed
+ * from the host: its app may be closed, and a broker can be older than either app.
  */
 export type GuestSessionsServices = {
   broker: SharedBroker;
   /** The host's terminal records by session id — empty when there are none to read. Never throws. */
   hostSessions: () => Map<string, TerminalSession>;
   now?: () => number;
+  /** The process probe's seams, for tests. */
+  probe?: Partial<Pick<AgentWatcherDeps, 'readRows' | 'setTimer' | 'now'>>;
 };
 
 /**
@@ -80,10 +96,20 @@ export function guestSessionRecord(live: BrokerSessionInfo, known: Map<string, T
 export function registerGuestSessions(ctx: FeatureMainContext, services: GuestSessionsServices): { dispose(): Promise<void> } {
   const now = services.now ?? Date.now;
   const subscribed = new Set<string>();
-  const sessionOf = new Map<string, string>();
+  /** What the last listing said of each pty. */
+  const listed = new Map<string, { sessionId: string; pid: number }>();
   const firstSeen = new Map<string, number>();
   let wired: BrokerClient | null = null;
   let unwire: (() => void) | null = null;
+
+  // The roster is empty and its answer unused: this pane asks only whether the shell is at its prompt.
+  const watcher = createAgentWatcher({
+    ...realAgentWatcherDeps(async () => [], () => undefined, (event) => {
+      // Asked after the read: a pid is this pty's shell only while the broker still runs the pty.
+      if (wired?.serves(event.ptyId)) ctx.emit(EVENT_CHANNELS.ptyCommandChanged, event);
+    }),
+    ...services.probe,
+  });
 
   /** The attached client, with its output and exits forwarded to the window — once per client. */
   const attached = async (): Promise<BrokerClient | null> => {
@@ -94,10 +120,14 @@ export function registerGuestSessions(ctx: FeatureMainContext, services: GuestSe
       wired = client;
       if (client) {
         const offData = client.onData((ptyId, data) => {
-          if (subscribed.has(ptyId)) ctx.emit(EVENT_CHANNELS.ptyData, { ptyId, data });
+          if (!subscribed.has(ptyId)) return;
+          ctx.emit(EVENT_CHANNELS.ptyData, { ptyId, data });
+          // With its bytes: the host, or another app, can start a program in this pty without us seeing it typed.
+          watcher.noteOutput(ptyId, data);
         });
         const offExit = client.onExit((ptyId, exitCode, signal) => {
           subscribed.delete(ptyId);
+          watcher.untrack(ptyId);
           ctx.emit(EVENT_CHANNELS.ptyExit, { ptyId, exitCode, ...(signal === undefined ? {} : { signal }) });
         });
         unwire = () => {
@@ -113,11 +143,11 @@ export function registerGuestSessions(ctx: FeatureMainContext, services: GuestSe
     await attached();
     const listing = await services.broker.listSessions();
     const known = services.hostSessions();
-    sessionOf.clear();
+    listed.clear();
     return {
       broker: listing.status,
       sessions: listing.sessions.map((live) => {
-        sessionOf.set(live.ptyId, live.sessionId);
+        listed.set(live.ptyId, { sessionId: live.sessionId, pid: live.pid });
         if (!firstSeen.has(live.sessionId)) firstSeen.set(live.sessionId, now());
         return {
           session: guestSessionRecord(live, known, firstSeen.get(live.sessionId) ?? now()),
@@ -134,27 +164,45 @@ export function registerGuestSessions(ctx: FeatureMainContext, services: GuestSe
   ctx.ipc.handle(
     CHANNELS.ptySnapshot,
     schemas.PtySnapshotRequest,
-    async ({ ptyId }) => {
+    async ({ ptyId }): Promise<Snapshot> => {
       const client = await attached();
-      const sessionId = sessionOf.get(ptyId);
+      const sessionId = listed.get(ptyId)?.sessionId;
       if (!client || sessionId === undefined) return { bytes: new Uint8Array(0) };
-      return { bytes: await client.snapshot(sessionId) };
+      // Nothing has probed this pty yet, so ask now. Output between the two makes the answer unknown.
+      const [bytes] = await Promise.all([
+        client.snapshot(sessionId),
+        subscribed.has(ptyId) && client.serves(ptyId) ? watcher.probeNow(ptyId) : undefined,
+      ]);
+      const foreground = client.serves(ptyId) ? watcher.currentForeground(ptyId) : undefined;
+      return { bytes, ...(foreground ? { foreground } : {}) };
     },
-    () => ({ bytes: new Uint8Array(0) }),
+    (): Snapshot => ({ bytes: new Uint8Array(0) }),
   );
   // Input goes only to a session the last listing named: a guest writes into what it can see.
   ctx.ipc.send(CHANNELS.ptyInput, schemas.PtyInputRequest, ({ ptyId, data }) => {
-    if (sessionOf.has(ptyId)) wired?.writePty(ptyId, data);
+    if (!listed.has(ptyId)) return;
+    watcher.noteInput(ptyId, data);
+    wired?.writePty(ptyId, data);
   }, warn);
   ctx.ipc.send(CHANNELS.ptyResize, schemas.PtyResizeRequest, ({ ptyId, cols, rows }) => {
-    if (sessionOf.has(ptyId)) void wired?.resizePty(ptyId, cols, rows);
+    if (listed.has(ptyId)) void wired?.resizePty(ptyId, cols, rows);
   }, warn);
-  ctx.ipc.send(CHANNELS.ptySubscribe, schemas.PtySubscribeRequest, ({ ptyId }) => void subscribed.add(ptyId), warn);
-  ctx.ipc.send(CHANNELS.ptyUnsubscribe, schemas.PtyUnsubscribeRequest, ({ ptyId }) => void subscribed.delete(ptyId), warn);
+  ctx.ipc.send(CHANNELS.ptySubscribe, schemas.PtySubscribeRequest, ({ ptyId }) => {
+    if (subscribed.has(ptyId)) return;
+    subscribed.add(ptyId);
+    const pid = listed.get(ptyId)?.pid;
+    if (pid !== undefined) watcher.track(ptyId, pid, null);
+  }, warn);
+  ctx.ipc.send(CHANNELS.ptyUnsubscribe, schemas.PtyUnsubscribeRequest, ({ ptyId }) => {
+    subscribed.delete(ptyId);
+    watcher.untrack(ptyId);
+  }, warn);
 
   return {
     dispose: async () => {
       unwire?.();
+      for (const ptyId of subscribed) watcher.untrack(ptyId);
+      subscribed.clear();
       await services.broker.dispose();
     },
   };
