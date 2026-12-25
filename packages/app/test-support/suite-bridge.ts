@@ -154,6 +154,10 @@ export const VANGUARD_EMPTY_ANSWERS: Record<string, unknown> = {
   },
   'vanguard.responseState': { quarantineDir: '', quarantine: [], unavailable: {} },
   'vanguard.malware.status': null,
+  'vanguard.cyberThreats.get': {
+    ok: true,
+    snapshot: { fetchedAt: 0, fromCache: true, stale: false, incidents: [], sources: [] },
+  },
 };
 
 /** What Agents' first pane reads on mount: no chats yet. */

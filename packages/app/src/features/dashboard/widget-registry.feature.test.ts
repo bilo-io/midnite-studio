@@ -10,5 +10,7 @@ describe('dashboard widgets follow feature toggles (Phase 135 Theme C)', () => {
     expect(renderableWidgets(layout, true, ['finance', 'loops']).map((w) => w.id)).toEqual(['calendar', 'pulls']);
     expect(availableWidgets(true, ['forge']).some((w) => w.id === 'pulls')).toBe(false);
     expect(availableWidgets(true, []).some((w) => w.id === 'pulls')).toBe(true);
+    expect(availableWidgets(true, ['vanguard']).some((w) => w.id === 'vanguard-cyber-globe')).toBe(false);
+    expect(availableWidgets(true, []).some((w) => w.id === 'vanguard-cyber-globe')).toBe(true);
   });
 });

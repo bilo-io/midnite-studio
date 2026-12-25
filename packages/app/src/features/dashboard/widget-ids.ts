@@ -45,6 +45,9 @@ export const FINANCE_WIDGET_IDS = [
   'fin-accounts',
 ] as const;
 
+/** Security & threat-intelligence cards, opt-in on any Studio dashboard. */
+export const SECURITY_WIDGET_IDS = ['vanguard-cyber-globe'] as const;
+
 /** Repository-independent utility cards, ported from midnite's catalogue. */
 export const GENERAL_WIDGET_IDS = ['clock', 'date', 'scratchpad'] as const;
 
@@ -52,6 +55,7 @@ export const WIDGET_IDS = [
   ...GIT_WIDGET_IDS,
   ...AGENT_WIDGET_IDS,
   ...FINANCE_WIDGET_IDS,
+  ...SECURITY_WIDGET_IDS,
   ...GENERAL_WIDGET_IDS,
 ] as const;
 
@@ -80,6 +84,7 @@ export const WIDGET_CATEGORIES = [
   { key: 'git', label: 'Git' },
   { key: 'agents', label: 'Agents & sessions' },
   { key: 'finance', label: 'Finance' },
+  { key: 'security', label: 'Security' },
   { key: 'datetime', label: 'Date & time' },
   { key: 'productivity', label: 'Productivity' },
 ] as const;
@@ -116,6 +121,7 @@ export const WIDGET_DEFAULT_SIZE: Record<WidgetId, { w: number; h: number }> = {
   'fin-transactions': { w: 7, h: 11 },
   'fin-news': { w: 5, h: 11 },
   'fin-accounts': { w: 5, h: 14 },
+  'vanguard-cyber-globe': { w: 7, h: 13 },
   clock: { w: 3, h: 5 },
   date: { w: 3, h: 5 },
   scratchpad: { w: 4, h: 7 },

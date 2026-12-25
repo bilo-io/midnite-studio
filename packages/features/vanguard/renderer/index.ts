@@ -18,6 +18,7 @@ export {
 } from './host';
 export { VanguardSettingsPage } from './settings/vanguard-page';
 export { useVanguardUi } from './vanguard-ui-store';
+export { CyberattackGlobeWidget, type CyberattackGlobeWidgetProps } from './overview/cyber-globe-widget';
 
 type ViewIds = VanguardManifest['views'][number]['id'];
 

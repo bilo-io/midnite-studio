@@ -1,5 +1,6 @@
 import { bridge } from '@midnite/studio-frame';
 import type {
+  CyberThreatSnapshotResult,
   SecurityFinding,
   VanguardConnectionsResponse,
   VanguardMalwareStatus,
@@ -18,6 +19,8 @@ const COALESCE_MS = 200;
 
 const onLedger = (v: Vanguard, handler: () => void) => v.findings.onChanged(handler);
 const onHost = (v: Vanguard, handler: () => void) => v.onChanged(handler);
+const onCyberThreats = (v: Vanguard, handler: () => void) =>
+  v.cyberThreats?.onChanged(handler) ?? (() => undefined);
 
 function useLive<T>(read: (v: Vanguard) => Promise<T>, subscriptions: readonly ((v: Vanguard, handler: () => void) => () => void)[]): Live<T> {
   const [state, setState] = useState<{ data: T | null; error: boolean }>({ data: null, error: false });
@@ -69,9 +72,17 @@ const readSensors = (v: Vanguard): Promise<VanguardSensorsResponse> => v.sensors
 const readConnections = (v: Vanguard): Promise<VanguardConnectionsResponse> => v.connections();
 const readScan = (v: Vanguard): Promise<VanguardMalwareStatus> => v.malware.status();
 const readResponse = (v: Vanguard): Promise<VanguardResponseStateResponse> => v.responseState();
+const readCyberThreats = (v: Vanguard): Promise<CyberThreatSnapshotResult> =>
+  v.cyberThreats
+    ? v.cyberThreats.get()
+    : Promise.resolve({
+        ok: true,
+        snapshot: { fetchedAt: 0, fromCache: true, stale: false, incidents: [], sources: [] },
+      });
 const LEDGER = [onLedger];
 const HOST = [onHost];
 const BOTH = [onLedger, onHost];
+const CYBER = [onCyberThreats];
 
 export type OverviewData = {
   findings: Live<SecurityFinding[]>;
@@ -79,6 +90,7 @@ export type OverviewData = {
   connections: Live<VanguardConnectionsResponse>;
   scan: Live<VanguardMalwareStatus>;
   response: Live<VanguardResponseStateResponse>;
+  cyberThreats: Live<CyberThreatSnapshotResult>;
 };
 
 /** Everything the Overview reads, once for the whole board, so ten widgets never make ten copies of one call. */
@@ -89,5 +101,6 @@ export function useOverviewData(): OverviewData {
     connections: useLive(readConnections, HOST),
     scan: useLive(readScan, HOST),
     response: useLive(readResponse, BOTH),
+    cyberThreats: useLive(readCyberThreats, CYBER),
   };
 }

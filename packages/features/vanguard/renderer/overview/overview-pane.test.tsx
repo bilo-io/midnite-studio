@@ -30,6 +30,8 @@ const sensors = vi.fn();
 const connections = vi.fn();
 const status = vi.fn();
 const responseState = vi.fn();
+const cyberThreatsGet = vi.fn();
+const cyberThreatsRefresh = vi.fn();
 const ledgerHandlers = new Set<() => void>();
 const ledgerChanged = (): void => ledgerHandlers.forEach((handler) => handler());
 
@@ -48,6 +50,14 @@ beforeEach(() => {
   });
   status.mockResolvedValue({ engines: [{ id: 'builtin', label: 'Built-in', installed: true }], running: false, queued: 0, last: null });
   responseState.mockResolvedValue({ quarantineDir: '/q', quarantine: [], unavailable: {} });
+  cyberThreatsGet.mockResolvedValue({
+    ok: true,
+    snapshot: { fetchedAt: Date.now(), fromCache: true, stale: false, incidents: [], sources: [] },
+  });
+  cyberThreatsRefresh.mockResolvedValue({
+    ok: true,
+    snapshot: { fetchedAt: Date.now(), fromCache: false, stale: false, incidents: [], sources: [] },
+  });
   window.midniteStudio = {
     vanguard: {
       findings: {
@@ -61,6 +71,11 @@ beforeEach(() => {
       connections,
       responseState,
       malware: { status },
+      cyberThreats: {
+        get: cyberThreatsGet,
+        refresh: cyberThreatsRefresh,
+        onChanged: () => () => undefined,
+      },
       viewOpened: vi.fn().mockResolvedValue({ active: true, sensors: [] }),
       onChanged: () => () => undefined,
     },
@@ -190,5 +205,14 @@ describe('Guardian Overview', () => {
     put('garbage');
     await useOverviewBoard.persist.rehydrate();
     expect(useOverviewBoard.getState().layout).toEqual(defaultOverviewLayout());
+  });
+
+  it('keeps the user on Overview when clicking inside the Global cyberattacks globe tile', async () => {
+    open();
+    const globeCanvas = await within(widget('Global cyberattacks')).findByTestId(
+      'hologram-globe-canvas',
+    );
+    fireEvent.click(globeCanvas);
+    expect(useVanguardUi.getState().tab).toBe('overview');
   });
 });
