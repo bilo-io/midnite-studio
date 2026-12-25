@@ -1,5 +1,21 @@
-import { SCIENCE_NAV_GROUP, scienceManifest, SciencePane } from '@midnite/studio-module-science/renderer';
-import { SIMULATOR_NAV_GROUP, simulatorManifest, SimulatorPane } from '@midnite/studio-module-simulator/renderer';
+import { useCallback } from 'react';
+
+import { bridge } from '@midnite/studio-frame';
+import {
+  SCIENCE_NAV_GROUP,
+  scienceManifest,
+  SciencePane,
+  type RenderSimulationCell,
+} from '@midnite/studio-module-science/renderer';
+import {
+  EmbeddedSimCard,
+  SIMULATOR_NAV_GROUP,
+  simulatorManifest,
+  SimulatorPane,
+  type EmbedScenarioPayload,
+  type ExportRunPayload,
+} from '@midnite/studio-module-simulator/renderer';
+import { simViewForKind, type ScienceCell, type ScienceSimulationCell } from '@midnite/studio-shared';
 
 import {
   useScienceUi,
@@ -7,6 +23,29 @@ import {
   type ScienceTab,
   type SimulatorTab,
 } from './science-ui-store';
+
+function makeCellId(): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let out = 'c-';
+  for (let i = 0; i < 8; i += 1) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+async function appendCellToActiveNotebook(cell: ScienceCell): Promise<void> {
+  const api = bridge()?.science;
+  if (!api) return;
+  const listRes = await api.list();
+  if (!listRes.ok) return;
+  const first = listRes.value.notebooks[0];
+  if (!first) {
+    await api.create({ title: 'Simulator notes', discipline: 'physics', cells: [cell] });
+    return;
+  }
+  const readRes = await api.read({ id: first.id });
+  if (!readRes.ok) return;
+  const nb = readRes.value.notebook;
+  await api.write({ notebook: { ...nb, cells: [...nb.cells, cell] } });
+}
 
 const SCIENCE_VIEW_IDS = new Set<string>(['notebooks', 'templates', 'reference']);
 const SIM_VIEW_IDS = new Set<string>(['sim-automata', 'sim-worlds', 'sim-agents']);
@@ -27,6 +66,56 @@ export function ScienceView() {
   const activeNavViews = section === 'science' ? SCIENCE_NAV_GROUP.views : SIMULATOR_NAV_GROUP.views;
   const activeViewId = section === 'science' ? scienceView : simView;
   const activeViewLabel = activeNavViews.find((v) => v.id === activeViewId)?.label ?? activeViewId;
+
+  const openSimulation = useCallback(
+    (cell: ScienceSimulationCell) => {
+      setSection('simulator');
+      setSimView(simViewForKind(cell.simKind));
+    },
+    [setSection, setSimView],
+  );
+
+  const renderSimulationCell = useCallback<RenderSimulationCell>(
+    ({ cell, active, onActivate, onDeactivate, onOpenInSimulator, onSyncParams }) => (
+      <EmbeddedSimCard
+        scenarioId={cell.scenarioId}
+        simKind={cell.simKind}
+        title={cell.title}
+        seed={cell.seed}
+        paramsSnapshot={cell.paramsSnapshot}
+        notes={cell.notes}
+        active={active}
+        onActivate={onActivate}
+        onDeactivate={onDeactivate}
+        onOpenInSimulator={onOpenInSimulator}
+        onSyncParams={onSyncParams}
+      />
+    ),
+    [],
+  );
+
+  const handleEmbedInNotebook = useCallback(async (payload: EmbedScenarioPayload) => {
+    await appendCellToActiveNotebook({
+      kind: 'simulation',
+      id: makeCellId(),
+      scenarioId: payload.scenarioId,
+      simKind: payload.simKind,
+      title: payload.title,
+      seed: payload.seed,
+      paramsSnapshot: payload.paramsSnapshot,
+    });
+  }, []);
+
+  const handleExportRunToTable = useCallback(async (payload: ExportRunPayload) => {
+    if (payload.columns.length === 0) return;
+    await appendCellToActiveNotebook({
+      kind: 'table',
+      id: makeCellId(),
+      name: payload.title,
+      columns: payload.columns,
+      rows: payload.rows,
+    });
+  }, []);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -99,6 +188,8 @@ export function ScienceView() {
                 setScienceView(next as ScienceTab);
               }
             }}
+            renderSimulationCell={renderSimulationCell}
+            onOpenSimulation={openSimulation}
           />
         </div>
         <div
@@ -115,6 +206,8 @@ export function ScienceView() {
                 setSimView(next as SimulatorTab);
               }
             }}
+            onEmbedInNotebook={handleEmbedInNotebook}
+            onExportRunToTable={handleExportRunToTable}
           />
         </div>
       </div>
