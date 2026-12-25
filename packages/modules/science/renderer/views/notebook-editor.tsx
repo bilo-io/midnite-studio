@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import { LuArrowDown, LuArrowUp, LuCopy, LuPlus, LuTrash2, LuVariable } from 'react-icons/lu';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
-import type { ScienceCell, ScienceNotebook, ScienceSimulationCell } from '@midnite/studio-shared';
+import type { ScienceCell, ScienceNotebook, ScienceSimulationCell, ScienceTableCell } from '@midnite/studio-shared';
 
 import type { PlotSamples } from '../plot/sample';
 import { blankCell, createNotebookDraft, duplicateCell, moveCell, type CellKind } from '../notebook-draft';
@@ -70,6 +70,10 @@ export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell
 
   const state = useStore(draft);
   const cells = state.notebook.cells;
+  const tableCells = useMemo(
+    () => cells.filter((c): c is ScienceTableCell => c.kind === 'table'),
+    [cells],
+  );
   const compute = useCompute(cells);
   const [title, setTitle] = useState(state.notebook.title);
   const [adding, setAdding] = useState(false);
@@ -266,6 +270,7 @@ export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell
                 onDeactivateSimulation={() => setActiveSimulationCellId((cur) => (cur === cell.id ? null : cur))}
                 onOpenSimulation={onOpenSimulation}
                 renderSimulationCell={renderSimulationCell}
+                tableCells={tableCells}
                 onChange={(next) => setCell(cell.id, next)}
                 onCommit={() => focusNextCell(index)}
               />
@@ -326,6 +331,7 @@ function CellBody({
   onDeactivateSimulation,
   onOpenSimulation,
   renderSimulationCell,
+  tableCells,
   onChange,
   onCommit,
 }: {
@@ -336,6 +342,7 @@ function CellBody({
   onDeactivateSimulation: () => void;
   onOpenSimulation?: (cell: ScienceSimulationCell) => void;
   renderSimulationCell?: RenderSimulationCell;
+  tableCells: readonly ScienceTableCell[];
   onChange: (cell: ScienceCell) => void;
   onCommit?: () => void;
 }) {
@@ -354,7 +361,7 @@ function CellBody({
         />
       );
     case 'plot':
-      return <PlotCellView cell={cell} samples={samples} onChange={onChange} />;
+      return <PlotCellView cell={cell} samples={samples} tableCells={tableCells} onChange={onChange} />;
     case 'molecule':
       return <MoleculeCellView cell={cell} onChange={onChange} />;
     case 'table':

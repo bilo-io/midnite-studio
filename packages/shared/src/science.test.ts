@@ -102,6 +102,31 @@ describe('science schemas', () => {
     expect(ScienceNotebookSchema.safeParse(bad).success).toBe(false);
   });
 
+  it('validates extended plot cell fields (mode, fit, dataSource, labels)', () => {
+    const extended = {
+      kind: 'plot',
+      id: 'c-cccccccc',
+      series: [{ expr: 'x' }],
+      x: { min: 0, max: 10 },
+      y: 'auto',
+      mode: 'scatter',
+      fit: { kind: 'poly', degree: 3, seriesIndex: 0 },
+      dataSource: { tableCellId: 'c-eeeeeeee', xColumn: 'time', yColumns: ['temp'] },
+      title: 'Temperature vs Time',
+      xLabel: 'time (s)',
+      yLabel: 'temp (C)',
+    };
+    expect(ScienceCellSchema.safeParse(extended).success).toBe(true);
+    expect(ScienceCellSchema.safeParse({ ...extended, mode: 'pie' }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, fit: { kind: 'poly', degree: 6, seriesIndex: 0 } }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, fit: { kind: 'linear', seriesIndex: 4 } }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, title: 'x'.repeat(121) }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, xLabel: 'x'.repeat(61) }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, yLabel: 'y'.repeat(61) }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, dataSource: { tableCellId: 'bad', xColumn: 'a', yColumns: ['b'] } }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, dataSource: { tableCellId: 'c-eeeeeeee', xColumn: 'a', yColumns: [] } }).success).toBe(false);
+  });
+
   it('rejects 501 cells', () => {
     const cells = Array.from({ length: 501 }, () => ({ kind: 'markdown' as const, id: 'c-aaaaaaaa', source: '' }));
     expect(ScienceNotebookSchema.safeParse({ ...notebook, cells }).success).toBe(false);
