@@ -168,6 +168,7 @@ export * from './confinement';
 export * from './agent-limits';
 export * from './agent-profiles';
 export * from './agent-profile-launch';
+export * from './agent-node-launch';
 export * from './mcp-trust';
 export * from './vanguard';
 export * from './startup-tabs';

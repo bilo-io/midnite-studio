@@ -13,11 +13,14 @@ import {
   type ForgePoller,
 } from '@midnite/studio-feature-forge/main';
 import { agentProfilePromptPath, getAgentProfile } from '@midnite/studio-feature-agent-profiles/main';
-import { resolveOllamaBaseUrl } from '@midnite/studio-feature-models/main';
+import { ollamaPs, ollamaShow, readOllamaAppState, resolveOllamaBaseUrl } from '@midnite/studio-feature-models/main';
 import { currentBranch, readStatusCounts, revParse } from '@midnite/studio-git-engine';
 import type { FeatureMainContext } from '@midnite/studio-runtime';
+import { launchContextTokens } from '@midnite/studio-shared';
 import { Notification, clipboard, type BrowserWindow } from 'electron';
 
+import { studioHeadlessRuns } from '../agent-profiles/headless-run-profiles';
+import { createProfileHeadlessRun, graphStepRunId } from '../agent-profiles/profile-headless';
 import { createProfileLaunchService } from '../agent-profiles/profile-launch';
 import { studioProfileMcpSockets } from '../agent-profiles/studio-profile-sockets';
 import { createWorkflowProfileLaunch } from '../agent-profiles/workflow-profile-launch';
@@ -64,6 +67,14 @@ export function registerWorkflowHandlers(deps: {
     listAgents,
     agentBinding: (agentId) => currentSettings().agentBackends?.[agentId],
     ollamaBaseUrl: () => resolveOllamaBaseUrl(),
+    ollamaContextTokens: async (model) => {
+      const [detail, running, app] = await Promise.all([
+        ollamaShow(model).catch(() => null),
+        ollamaPs().catch(() => []),
+        readOllamaAppState().catch(() => null),
+      ]);
+      return launchContextTokens({ model, detail, running, app, host: resolveOllamaBaseUrl() });
+    },
     ollamaApiKey: readOllamaApiKey,
     ollamaPrompt: (model, prompt, timeoutMs) => runOllamaPrompt(model, prompt, timeoutMs),
     pty: { onPty, offPty, killPty, activityFor, startNodeSession },
@@ -76,6 +87,16 @@ export function registerWorkflowHandlers(deps: {
           agents: listAgents,
           promptPath: agentProfilePromptPath,
         }),
+      }),
+      prepareHeadless: createProfileHeadlessRun({
+        sockets: studioProfileMcpSockets(),
+        profile: getAgentProfile,
+        agents: listAgents,
+        promptPath: agentProfilePromptPath,
+        runId: graphStepRunId,
+        runs: studioHeadlessRuns(),
+        pickHint: 'Pick another agent for this step.',
+        voice: 'neutral',
       }),
     },
     repos: { resolveWorkdir, currentBranch, revParse, readStatusCounts },

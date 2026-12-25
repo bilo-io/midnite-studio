@@ -2,6 +2,7 @@ import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query
 import { useContext, useMemo } from 'react';
 
 import { agentProfilesQueryOptions } from '@midnite/studio-feature-agent-profiles/renderer';
+import { ollamaModelsQueryOptions } from '@midnite/studio-feature-models/renderer';
 import { useTerminalStore } from '@midnite/studio-feature-terminal/renderer';
 import { toAgentPrompt, type AgentProfile } from '@midnite/studio-shared';
 
@@ -18,6 +19,12 @@ const FALLBACK_CLIENT = new QueryClient({ defaultOptions: { queries: { retry: fa
 export function useStudioAgentProfilesForPicker(): readonly AgentProfile[] | undefined {
   const data = useQuery(agentProfilesQueryOptions(), useContext(QueryClientContext) ?? FALLBACK_CLIENT).data;
   return useMemo(() => (data ? [...data].sort((a, b) => a.name.localeCompare(b.name)) : undefined), [data]);
+}
+
+/** The names of the installed Ollama models, for a workflow node's picker; empty until it has loaded. */
+export function useStudioLocalModelNames(): readonly string[] {
+  const data = useQuery(ollamaModelsQueryOptions(), useContext(QueryClientContext) ?? FALLBACK_CLIENT).data;
+  return useMemo(() => (data ?? []).map((model) => model.name), [data]);
 }
 
 /**

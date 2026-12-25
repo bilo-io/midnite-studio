@@ -7,6 +7,7 @@ import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
 
 import { WorkflowsHostProvider, type WorkflowsHost } from '../host';
 import { AgentForm, RouterForm, VerifyForm } from './node-forms';
+import { AiPromptForm } from './palette-node-forms';
 
 /** #1699 — an agent node can run as one of your agents; a deleted one says what runs instead. */
 afterEach(cleanup);
@@ -120,5 +121,97 @@ describe('router and verify agent pickers, and an app with no custom agents (#17
     expect(screen.getByRole('status').textContent).toBe(
       'This app has no custom agents, so the node runs as codex, not as the saved agent.',
     );
+  });
+});
+
+describe('agent, local model, compaction and subagents', () => {
+  const FULL = {
+    useAgentProfiles: () => PROFILES,
+    useAgentRoster: () => [
+      { id: 'claude', label: 'Claude' },
+      { id: 'aider', label: 'Aider' },
+    ],
+    useLocalModels: () => ['gemma4', 'qwen4'],
+  } as unknown as WorkflowsHost;
+
+  function renderNode(n: WorkflowNode, Form = AgentForm) {
+    const onChange = vi.fn();
+    render(
+      <WorkflowsHostProvider host={FULL}>
+        <Form node={n} onChange={onChange} onInterpolatableFocus={() => undefined} />
+      </WorkflowsHostProvider>,
+    );
+    return { onChange, config: () => (onChange.mock.lastCall![0] as Extract<WorkflowNode, { kind: 'agent' }>).config };
+  }
+  const box = (name: string) => screen.getByRole('combobox', { name }) as HTMLSelectElement;
+  const choose = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
+
+  it('lists custom agents, then installed ones, and needs no typed id', () => {
+    const { config } = renderNode(node());
+    expect([...box('Run as').options].map((option) => option.textContent)).toEqual([
+      'Reviewer',
+      'Claude',
+      'Aider',
+      'Another agent, by id',
+    ]);
+    expect(box('Run as').value).toBe('agent:claude');
+    expect(screen.queryByRole('textbox', { name: 'Agent' })).toBeNull();
+    choose('Run as', 'agent:aider');
+    expect(config().agentId).toBe('aider');
+  });
+
+  it('picks a local model in place of the agent’s own, and drops it for an agent that cannot run one', () => {
+    const first = renderNode(node({ model: 'opus' }));
+    choose('Local model', 'gemma4');
+    expect(first.config()).toEqual({ agentId: 'claude', prompt: 'Do it', ollamaModel: 'gemma4' });
+    cleanup();
+    const second = renderNode(node({ ollamaModel: 'gemma4' } as never));
+    expect(screen.queryByRole('textbox', { name: 'Model' })).toBeNull();
+    choose('Run as', 'agent:aider');
+    expect('ollamaModel' in second.config()).toBe(false);
+    cleanup();
+    renderNode(node({ agentId: 'aider' }));
+    expect(screen.queryByRole('combobox', { name: 'Local model' })).toBeNull();
+  });
+
+  it('keeps showing a saved local model that is no longer installed', () => {
+    renderNode(node({ ollamaModel: 'gone' } as never));
+    expect(box('Local model').selectedOptions[0]?.textContent).toBe('gone (not installed)');
+  });
+
+  it('sets and clears the compaction limit, offering smaller ones only on a local model', () => {
+    const { config } = renderNode(node());
+    expect([...box('Auto-compact').options].map((option) => option.value)).not.toContain('64000');
+    choose('Auto-compact', '150000');
+    expect(config().autoCompactTokens).toBe(150_000);
+    cleanup();
+    const local = renderNode(node({ ollamaModel: 'gemma4', autoCompactTokens: 64_000 } as never));
+    expect(box('Auto-compact').value).toBe('64000');
+    choose('Auto-compact', '');
+    expect('autoCompactTokens' in local.config()).toBe(false);
+    cleanup();
+    renderNode(node({ agentId: 'aider' }));
+    expect(box('Auto-compact').disabled).toBe(true);
+  });
+
+  it('has subagents on, and offers them only where the agent has them', () => {
+    const { config } = renderNode(node());
+    const toggle = screen.getByRole('switch', { name: /subagents/i }) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(config().subagents).toBe(false);
+    cleanup();
+    renderNode(node({ agentId: 'aider' }));
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('gives an AI prompt step custom agents and local models, with nothing to compact', () => {
+    const ask = { id: 'a', label: 'Ask', x: 0, y: 0, kind: 'ai-prompt', config: { agentId: 'aider', prompt: 'hi', format: 'text' } } as WorkflowNode;
+    const { config } = renderNode(ask, AiPromptForm);
+    choose('Local model', 'qwen4');
+    expect(config()).toMatchObject({ ollamaModel: 'qwen4' });
+    choose('Run as', 'profile-rev');
+    expect(config()).toMatchObject({ agentProfileId: 'profile-rev', agentId: 'codex' });
+    expect(screen.queryByRole('combobox', { name: 'Auto-compact' })).toBeNull();
   });
 });

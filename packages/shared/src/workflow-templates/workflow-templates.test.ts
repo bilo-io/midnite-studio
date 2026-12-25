@@ -4,9 +4,10 @@ import { validateWorkflow, workflowIssueSeverity } from '../workflow';
 import { WORKFLOW_TEMPLATES, WorkflowTemplateSchema, instantiateWorkflowTemplateWorkflow } from './index';
 
 describe('built-in workflow templates (Phase 97 Theme L)', () => {
-  it('ships the five built-ins with unique ids', () => {
+  it('ships the built-ins with unique ids', () => {
     const ids = WORKFLOW_TEMPLATES.map((template) => template.id);
     expect(ids).toEqual([
+      'ai-native-sdlc',
       'graph-engineering-diamond',
       'harness-bounded-build',
       'loop-maker-checker',
@@ -47,8 +48,8 @@ describe('built-in workflow templates (Phase 97 Theme L)', () => {
     });
   });
 
-  it('only the risk router needs setup — its forge trigger needs a registered repo', () => {
+  it('only the SDLC (its agents and repo) and the risk router (its forge trigger) need setup', () => {
     const withChecklist = WORKFLOW_TEMPLATES.filter((template) => template.setupChecklist?.length);
-    expect(withChecklist.map((template) => template.id)).toEqual(['risk-router']);
+    expect(withChecklist.map((template) => template.id)).toEqual(['ai-native-sdlc', 'risk-router']);
   });
 });

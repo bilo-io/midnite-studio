@@ -24,6 +24,7 @@ import { readOllamaMachine, testOllamaSpeed } from './speed-test';
 
 export { modelsManifest, type ModelsManifest } from '../manifest';
 export * from './client';
+export { readOllamaAppState } from './app-config';
 export { runOllamaPrompt, type OllamaHeadlessDeps } from './ollama-headless';
 export {
   configureOllamaDigests,

@@ -15,6 +15,7 @@ import {
 import type { FocusEvent } from 'react';
 import { LuPlus, LuTrash2 } from 'react-icons/lu';
 
+import { AgentRefFields, withAgentRef } from './agent-ref-fields';
 import { CONDITION_OP_LABEL, KeyValueRows, type NodeFormProps } from './node-forms';
 import { Field, SelectField, SwitchRow, TextArea, TextField } from '@midnite/studio-frame';
 import { IconButton } from '../ui';
@@ -37,36 +38,7 @@ function interpolatable(focus: Focus, value: string, onChange: (next: string) =>
 
 const REPO_HINT = "The app's own registered-repo id — the repository must be open in the app when the run reaches this step.";
 
-function HeadlessAgentFields({
-  agentId,
-  model,
-  ollamaModel,
-  onChange,
-}: {
-  agentId: string;
-  model: string | undefined;
-  ollamaModel: string | undefined;
-  onChange: (patch: { agentId?: string; model?: string | undefined; ollamaModel?: string | undefined }) => void;
-}) {
-  return (
-    <>
-      <Field label="Agent" hint="A roster CLI with a headless mode, e.g. claude. Empty uses the first one installed.">
-        <TextField label="Agent" value={agentId} onChange={(next) => onChange({ agentId: next })} placeholder="claude" />
-      </Field>
-      <Field label="Model" hint="Optional — the CLI's own --model flag.">
-        <TextField label="Model" value={model ?? ''} onChange={(next) => onChange({ model: next || undefined })} />
-      </Field>
-      <Field label="Ollama model" hint="Optional — run on this local Ollama model instead of a CLI.">
-        <TextField
-          label="Ollama model"
-          value={ollamaModel ?? ''}
-          onChange={(next) => onChange({ ollamaModel: next || undefined })}
-          placeholder="llama3.2"
-        />
-      </Field>
-    </>
-  );
-}
+const HEADLESS_AGENT_HINT = 'A roster CLI with a headless mode, e.g. claude. Empty uses the first one installed.';
 
 export function AiPromptForm({ node, onChange, onInterpolatableFocus }: NodeFormProps) {
   if (node.kind !== 'ai-prompt') return null;
@@ -91,11 +63,10 @@ export function AiPromptForm({ node, onChange, onInterpolatableFocus }: NodeForm
           options={WORKFLOW_AI_PROMPT_FORMATS.map((format) => ({ value: format, label: format === 'json' ? 'JSON' : 'Text' }))}
         />
       </Field>
-      <HeadlessAgentFields
-        agentId={config.agentId}
-        model={config.model}
-        ollamaModel={config.ollamaModel}
-        onChange={(patch) => update(patch)}
+      <AgentRefFields
+        value={config}
+        onChange={(patch) => onChange({ ...node, config: withAgentRef(config, patch) })}
+        agentHint={HEADLESS_AGENT_HINT}
       />
     </>
   );
@@ -163,11 +134,10 @@ export function AiExtractForm({ node, onChange, onInterpolatableFocus }: NodeFor
           />
         </div>
       </Field>
-      <HeadlessAgentFields
-        agentId={config.agentId}
-        model={config.model}
-        ollamaModel={config.ollamaModel}
-        onChange={(patch) => update(patch)}
+      <AgentRefFields
+        value={config}
+        onChange={(patch) => onChange({ ...node, config: withAgentRef(config, patch) })}
+        agentHint={HEADLESS_AGENT_HINT}
       />
     </>
   );

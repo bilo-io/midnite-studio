@@ -41,7 +41,7 @@ export type AiExecutorDeps = {
 
 export const defaultAiExecutorDeps: AiExecutorDeps = { agents: () => workflowsPorts().listAgents() };
 
-type AiTarget = { agentId: string; model?: string | undefined; ollamaModel?: string | undefined };
+type AiTarget = { agentId: string; agentProfileId?: string | undefined; model?: string | undefined; ollamaModel?: string | undefined };
 
 function textSink(): ProcessSink<string> {
   let buffer = '';
@@ -60,6 +60,28 @@ export async function runHeadlessPrompt(
   context: Pick<ExecutorContext, 'signal' | 'timeoutMs' | 'cwd'>,
   deps: AiExecutorDeps,
 ): Promise<{ ok: true; text: string; via: string } | { ok: false; error: string }> {
+  const cwd = context.cwd ?? (deps.home ?? homedir)();
+  // A custom agent runs as itself or not at all; only a deleted one falls back to its base CLI.
+  const headless = target.agentProfileId ? workflowsPorts().agentProfiles?.prepareHeadless : undefined;
+  if (target.agentProfileId && headless) {
+    const run = await headless(target.agentProfileId, cwd);
+    if (run.kind === 'error') return { ok: false, error: run.message };
+    if (run.kind === 'ready') {
+      const text = run.promptPrefix ? `${run.promptPrefix}\n\n---\n\n${prompt}` : prompt;
+      const args = [...run.args, toAgentPrompt(text, run.agent.id)];
+      let reply: Awaited<ReturnType<typeof runCli>>;
+      let stopped: string | null;
+      try {
+        reply = await runCli({ label: run.name, command: run.agent.command, args, attach: run.attach }, cwd, context, deps);
+        stopped = run.stopReason?.() ?? null;
+      } finally {
+        await run.release().catch(() => undefined);
+      }
+      if (stopped) return { ok: false, error: stopped };
+      return reply.ok ? { ...reply, via: run.name } : reply;
+    }
+  }
+
   const ollamaModel = target.ollamaModel?.trim();
   if (ollamaModel) {
     const reply = await (deps.ollamaPrompt ?? ((m, p, t) => workflowsPorts().ollamaPrompt(m, p, t)))(
@@ -80,17 +102,38 @@ export async function runHeadlessPrompt(
 
   const model = target.model?.trim();
   const modelArgs = model ? modelArgsFor(resolved.agent.id, model) : [];
+  const reply = await runCli(
+    {
+      label: resolved.agent.label,
+      command: resolved.agent.command,
+      args: [...(resolved.agent.args ?? []), ...resolved.args, ...modelArgs, toAgentPrompt(prompt, resolved.agent.id)],
+    },
+    cwd,
+    context,
+    deps,
+  );
+  return reply.ok ? { ...reply, via: resolved.agent.id } : reply;
+}
+
+/** One CLI run to its end: stdout is the answer, and a cancelled run kills the child. */
+async function runCli(
+  cli: { label: string; command: string; args: string[]; attach?: ((handle: { kill: () => void }) => void) | undefined },
+  cwd: string,
+  context: Pick<ExecutorContext, 'signal' | 'timeoutMs'>,
+  deps: AiExecutorDeps,
+): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
   let cancelled = false;
   let poll: ReturnType<typeof setInterval> | undefined;
   const outcome = await runProcess<string>(
-    resolved.agent.command,
-    [...(resolved.agent.args ?? []), ...resolved.args, ...modelArgs, toAgentPrompt(prompt, resolved.agent.id)],
-    context.cwd ?? (deps.home ?? homedir)(),
+    cli.command,
+    cli.args,
+    cwd,
     {
       sink: textSink(),
       timeoutMs: context.timeoutMs,
       ...(deps.spawn ? { spawn: deps.spawn } : {}),
       onSpawned: (handle) => {
+        cli.attach?.(handle);
         poll = setInterval(() => {
           if (context.signal.cancelled()) {
             cancelled = true;
@@ -106,16 +149,16 @@ export async function runHeadlessPrompt(
   if (!outcome.ok) {
     return {
       ok: false,
-      error: outcome.reason === 'timed-out' ? outcome.hint : `Could not run ${resolved.agent.label}: ${outcome.hint}`,
+      error: outcome.reason === 'timed-out' ? outcome.hint : `Could not run ${cli.label}: ${outcome.hint}`,
     };
   }
   if (outcome.exitCode !== null && outcome.exitCode !== 0) {
     const detail = outcome.stderr.trim().split('\n').at(-1) ?? '';
-    return { ok: false, error: `${resolved.agent.label} exited with code ${outcome.exitCode}${detail ? `: ${detail}` : '.'}` };
+    return { ok: false, error: `${cli.label} exited with code ${outcome.exitCode}${detail ? `: ${detail}` : '.'}` };
   }
   const text = outcome.data.trim();
-  if (text === '') return { ok: false, error: `${resolved.agent.label} answered with nothing.` };
-  return { ok: true, text, via: resolved.agent.id };
+  if (text === '') return { ok: false, error: `${cli.label} answered with nothing.` };
+  return { ok: true, text };
 }
 
 /**

@@ -524,3 +524,80 @@ describe('router executor (Theme F, agent-label mode)', () => {
     expect(started).not.toHaveBeenCalled();
   });
 });
+
+describe('agent executor — local models, compaction and subagents', () => {
+  /** Runs an agent node on `config` and returns what it launched with. */
+  async function launch(config: Partial<Extract<WorkflowNode, { kind: 'agent' }>['config']>, over = {}) {
+    configureWorkflowsPorts(fakeWorkflowsPorts(over));
+    const fake = fakePty();
+    const started = vi.fn(fake.deps.startSession);
+    const listAgents = async (): Promise<AgentDefinition[]> =>
+      ['claude', 'codex', 'aider'].map((id) => ({ id, label: id, command: id, args: [], accent: '#000000' }));
+    const node = agentNode('claude', 'Do the thing');
+    if (node.kind === 'agent') Object.assign(node.config, config);
+    const promise = createAgentExecutor({ ...fake.deps, listAgents, startSession: started })(node, context([]));
+    await vi.advanceTimersByTimeAsync(0);
+    fake.emitData('MIDNITE_WORKFLOW_NODE_DONE: ok\n');
+    await vi.advanceTimersByTimeAsync(150);
+    return { outcome: await promise, params: started.mock.calls[0]?.[0] };
+  }
+
+  it("runs on the node's local model over the Settings binding, told its real context", async () => {
+    const { params } = await launch(
+      { ollamaModel: 'gemma4' },
+      { agentBinding: () => ({ backend: 'ollama', model: 'other' }), ollamaContextTokens: async () => 131_072 },
+    );
+    expect(params?.initialInput).toContain('claude --model gemma4');
+    expect(params?.env).toMatchObject({ ANTHROPIC_AUTH_TOKEN: 'ollama', CLAUDE_CODE_MAX_CONTEXT_TOKENS: '131072' });
+    expect(params?.ollamaModel).toBe('gemma4');
+  });
+
+  it('refuses a local context too small for Claude, rather than compacting on every turn', async () => {
+    const { outcome, params } = await launch({ ollamaModel: 'gemma4' }, { ollamaContextTokens: async () => 32_768 });
+    expect(outcome).toMatchObject({ ok: false, error: expect.stringContaining('Claude needs at least 48k') });
+    expect(params).toBeUndefined();
+  });
+
+  it('still starts when the context lookup fails', async () => {
+    const { outcome, params } = await launch({ ollamaModel: 'gemma4' }, { ollamaContextTokens: () => Promise.reject(new Error('down')) });
+    expect(outcome.ok).toBe(true);
+    expect(params?.env).not.toHaveProperty('CLAUDE_CODE_MAX_CONTEXT_TOKENS');
+  });
+
+  it('fails an agent that cannot run a local model instead of using its own', async () => {
+    const { outcome, params } = await launch({ agentId: 'aider', ollamaModel: 'gemma4' });
+    expect(outcome).toMatchObject({ ok: false, error: expect.stringContaining('cannot run on a local model') });
+    expect(params).toBeUndefined();
+  });
+
+  it('types the compaction words before the prompt, quoted for the shell', async () => {
+    const claude = await launch({ autoCompactTokens: 150_000 });
+    expect(claude.params?.initialInput).toContain(`claude --settings '{"autoCompactEnabled":true}' `);
+    expect(claude.params?.env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '150000' });
+    const codex = await launch({ agentId: 'codex', autoCompactTokens: 64_000 });
+    expect(codex.params?.initialInput).toContain('codex -c model_auto_compact_token_limit=64000 exec ');
+  });
+
+  it('makes the agent the orchestrator, unless the node or the agent says otherwise', async () => {
+    expect((await launch({})).params?.initialInput).toContain('You are the orchestrator of this step.');
+    expect((await launch({ subagents: false })).params?.initialInput).not.toContain('orchestrator');
+    expect((await launch({ agentId: 'aider' })).params?.initialInput).not.toContain('orchestrator');
+  });
+
+  it('hands a custom agent the same compaction words and environment', async () => {
+    const prepareLaunch = vi.fn(async (..._args: unknown[]) => ({
+      kind: 'ready' as const,
+      launchId: 'l',
+      line: 'claude x',
+      name: 'Reviewer',
+      baseAgentId: 'claude',
+    }));
+    const { params } = await launch({ agentProfileId: 'profile-a', autoCompactTokens: 200_000 }, { agentProfiles: { prepareLaunch } });
+    expect(prepareLaunch.mock.calls[0]![2]).toContain('You are the orchestrator of this step.');
+    const extraArgsFor = prepareLaunch.mock.calls[0]![3] as (base: string) => string[];
+    expect(extraArgsFor('claude')).toEqual(['--settings', '{"autoCompactEnabled":true}']);
+    // Moved to Codex after the node saved it: never Claude's flags.
+    expect(extraArgsFor('codex')).toEqual(['-c', 'model_auto_compact_token_limit=200000']);
+    expect(params?.env).toEqual({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' });
+  });
+});

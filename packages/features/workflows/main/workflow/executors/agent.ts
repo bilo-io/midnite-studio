@@ -2,13 +2,18 @@ import { homedir } from 'node:os';
 
 import {
   WORKFLOW_AGENT_DONE_MARKER_PATTERN,
+  agentCompactLaunch,
   agentInteractiveArgs,
   agentNodeDonePrompt,
   formatLoopFailuresBlock,
   isOllamaCloudModelName,
+  localContextProblem,
+  ollamaLaunchRecipe,
   resolveAgentLaunch,
   shellQuote,
+  shellWord,
   toAgentPrompt,
+  withOrchestratorPrompt,
   type WorkflowLoopFailure,
 } from '@midnite/studio-shared';
 
@@ -88,6 +93,12 @@ export type AgentLaunchConfig = {
   model?: string;
   /** A custom agent to run as instead (#1699); a deleted one falls back to `agentId`. */
   agentProfileId?: string;
+  /** Run `agentId` on this Ollama model, over its own model and any binding in Settings. */
+  ollamaModel?: string | undefined;
+  /** Compact the agent's context at this many tokens. */
+  autoCompactTokens?: number | undefined;
+  /** `true`/unset hands parallel work to subagents where the agent has them; `false` says nothing about them. */
+  subagents?: boolean | undefined;
 };
 
 /**
@@ -136,7 +147,8 @@ export async function runAgentToDoneMarker<T>(
   deps: NodePtyDeps,
   watch: AgentDoneMarkerWatch<T>,
 ): Promise<NodeOutcome> {
-  const prompt = watch.buildPrompt(config.prompt);
+  // A custom agent's `agentId` is its base CLI, so one lookup covers both.
+  const prompt = watch.buildPrompt(withOrchestratorPrompt(config.prompt, config.agentId, config.subagents));
   const cwd = context.cwd ?? homedir();
 
   // #1699: a custom agent's whole line comes from main's launch service (its prompt, model and private
@@ -144,10 +156,13 @@ export async function runAgentToDoneMarker<T>(
   let profileFallback: 'deleted' | 'unavailable' | undefined;
   const profilePorts = config.agentProfileId ? workflowsPorts().agentProfiles : undefined;
   if (config.agentProfileId && profilePorts) {
-    const prepared = await profilePorts.prepareLaunch(config.agentProfileId, cwd, prompt);
+    // Keyed on the base CLI it has at launch: a custom agent can be moved to another one after the node saved it.
+    const compactFor = (baseAgentId: string) => agentCompactLaunch(baseAgentId, { tokens: config.autoCompactTokens });
+    const prepared = await profilePorts.prepareLaunch(config.agentProfileId, cwd, prompt, (base) => compactFor(base).args);
     if (prepared.kind === 'error') return { ok: false, error: prepared.message };
     if (prepared.kind === 'ready') {
       const line = prepared.line + AGENT_EXIT_NOTICE;
+      const { env } = compactFor(prepared.baseAgentId);
       const started = await deps.startSession({
         workflowId: context.workflowId,
         runId: context.runId,
@@ -157,6 +172,7 @@ export async function runAgentToDoneMarker<T>(
         nodeLabel: node.label,
         cwd,
         initialInput: `${line}\r`,
+        ...(Object.keys(env).length > 0 ? { env } : {}),
         profileId: config.agentProfileId,
         profileLaunchId: prepared.launchId,
       });
@@ -180,16 +196,35 @@ export async function runAgentToDoneMarker<T>(
   // launch`'s config-file selection) replaces the node's native `--model`
   // field — the two select a model on two different backends, and only
   // one backend is actually running.
-  const binding = workflowsPorts().agentBinding(agent.id);
+  // The node's own local model wins over that binding, and an agent that
+  // cannot run one fails here rather than quietly using its own model.
+  const ollamaModel = config.ollamaModel?.trim();
+  if (ollamaModel && !ollamaLaunchRecipe(agent.id, ollamaModel, workflowsPorts().ollamaBaseUrl())) {
+    return { ok: false, error: `${agent.label} cannot run on a local model. Pick another agent, or its own model.` };
+  }
+  const binding = ollamaModel
+    ? ({ backend: 'ollama', model: ollamaModel } as const)
+    : workflowsPorts().agentBinding(agent.id);
   // Phase 96 Theme F: main-side already, so a cloud-model binding resolves
   // the vault key straight into `authToken` — see the identical comment in
   // `council-runner.ts`.
   const authToken = binding?.model && isOllamaCloudModelName(binding.model) ? await workflowsPorts().ollamaApiKey() : null;
   const launch = resolveAgentLaunch(agent, binding, workflowsPorts().ollamaBaseUrl(), authToken ?? undefined);
 
+  const localModel = launch.backend === 'ollama' ? launch.model : undefined;
+  const contextTokens = localModel ? await localContextTokens(localModel) : null;
+  const problem = localModel ? localContextProblem(agent.id, localModel, contextTokens) : null;
+  if (problem) return { ok: false, error: problem };
+  const compact = agentCompactLaunch(agent.id, {
+    tokens: config.autoCompactTokens,
+    ...(localModel ? { local: { contextTokens } } : {}),
+  });
+  const env = { ...launch.env, ...compact.env };
+
   const words = [
     launch.command,
     ...(launch.backend === 'ollama' ? launch.argsBefore : config.model ? ['--model', config.model] : []),
+    ...compact.args.map(shellWord),
     ...agentInteractiveArgs(agent.id),
     shellQuote(toAgentPrompt(prompt, agent.id)),
   ];
@@ -204,12 +239,21 @@ export async function runAgentToDoneMarker<T>(
     nodeLabel: node.label,
     cwd,
     initialInput: `${invocation}\r`,
-    ...(Object.keys(launch.env).length > 0 ? { env: launch.env } : {}),
+    ...(Object.keys(env).length > 0 ? { env } : {}),
     ...(launch.backend === 'ollama' ? { backend: launch.backend, ollamaModel: launch.model } : {}),
   });
   if (!started.ok) return { ok: false, error: started.message };
   await context.reportSessionId(started.session.id);
   return watchSession(started.ptyId, invocation, context, deps, watch, profileFallback);
+}
+
+/** The local model's real context, or `null` when the app cannot tell. Never fails the step. */
+async function localContextTokens(model: string): Promise<number | null> {
+  try {
+    return (await workflowsPorts().ollamaContextTokens?.(model)) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** The idle poll and done-marker watch over one started node session — shared by the roster and custom-agent paths. */
@@ -321,6 +365,9 @@ export function createAgentExecutor(deps: NodePtyDeps = defaultNodePtyDeps): Nod
         prompt: promptWithFramePrefix,
         ...(config.model === undefined ? {} : { model: config.model }),
         ...(config.agentProfileId === undefined ? {} : { agentProfileId: config.agentProfileId }),
+        ollamaModel: config.ollamaModel,
+        autoCompactTokens: config.autoCompactTokens,
+        subagents: config.subagents,
       },
       node,
       context,

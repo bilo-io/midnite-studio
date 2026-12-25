@@ -78,6 +78,11 @@ describe('buildProfileLaunchLine', () => {
     expect(line.endsWith("--append-system-prompt-file '/a b/p.md'")).toBe(true);
   });
 
+  it('quotes extra words and types them before the first prompt', () => {
+    const line = buildProfileLaunchLine({ base: claude, model: 'default', promptPath: null, delivery: 'flag', mcpArgs: [], extraArgs: ['--settings', '{"a":true}'], resume: false, prompt: 'go' });
+    expect(line.endsWith(`--settings '{"a":true}' 'go'`)).toBe(true);
+  });
+
   it('ends an argument line with $(cat file) and drops it on resume', () => {
     const codex = agent('codex');
     const line = buildProfileLaunchLine({ base: codex, model: 'default', promptPath: '/p.md', delivery: 'argument', mcpArgs: [], resume: false });

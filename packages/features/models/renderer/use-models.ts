@@ -8,7 +8,7 @@ import {
   type OllamaSettings,
   type OllamaSpeedTest,
 } from '@midnite/studio-shared';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { bridge, noBridge, reportFailure } from '@midnite/studio-frame';
@@ -53,8 +53,9 @@ export function useOllamaStatus() {
   });
 }
 
-export function useOllamaModels() {
-  return useQuery({
+/** The installed models, for a caller that brings its own query client. */
+export function ollamaModelsQueryOptions() {
+  return queryOptions({
     queryKey: MODELS_KEYS.models,
     queryFn: async () => {
       const result = await bridge()?.ollama.list();
@@ -62,6 +63,10 @@ export function useOllamaModels() {
     },
     staleTime: 0,
   });
+}
+
+export function useOllamaModels() {
+  return useQuery(ollamaModelsQueryOptions());
 }
 
 export function useOllamaRunning() {

@@ -5,6 +5,7 @@ import {
   agentNodeDonePrompt,
   parseWorkflowTestCounts,
   redactPaths,
+  type WorkflowVerifyAgentCheck,
   type WorkflowVerifyEvidence,
   type WorkflowVerifyExitCodeCheck,
   type WorkflowVerifyJsonPathCheck,
@@ -213,7 +214,7 @@ async function runJsonPathCheck(
 }
 
 async function runAgentCheck(
-  config: { check: 'agent'; agentId: string; agentProfileId?: string; prompt: string; model?: string },
+  config: WorkflowVerifyAgentCheck,
   node: Parameters<NodeExecutor>[0],
   context: ExecutorContext,
   agentDeps: NodePtyDeps,
@@ -227,6 +228,9 @@ async function runAgentCheck(
       prompt: config.prompt,
       model: config.model,
       ...(config.agentProfileId === undefined ? {} : { agentProfileId: config.agentProfileId }),
+      ollamaModel: config.ollamaModel,
+      autoCompactTokens: config.autoCompactTokens,
+      subagents: config.subagents,
     },
     node,
     context,

@@ -3,12 +3,14 @@ import { randomUUID } from 'node:crypto';
 import {
   WORKFLOW_ERROR_PORT_ID,
   WORKFLOW_NODE_CONCURRENCY,
+  WORKFLOW_AGENT_NODE_TIMEOUT_MS,
   WORKFLOW_NODE_TIMEOUT_MS,
   checkNodePolicy,
   failure,
   findAcyclicEdgeViolation,
   formatFrameContractContext,
   isHttpRetrySafe,
+  runsInteractiveAgent,
   migrateWorkflowEdges,
   normalizeEdge,
   ok,
@@ -900,6 +902,8 @@ const WORKFLOW_GATE_ENGINE_BACKSTOP_MS = 2_147_483_000;
 function timeoutFor(node: WorkflowNode, deps: EngineDeps): number {
   if (node.kind === 'gate') return WORKFLOW_GATE_ENGINE_BACKSTOP_MS;
   if (node.kind === 'http' && node.config.timeoutMs !== undefined) return node.config.timeoutMs;
+  // Not `defaultTimeoutMs`: the app always sends one, and its ten-minute ceiling is no time for an agent.
+  if (runsInteractiveAgent(node)) return WORKFLOW_AGENT_NODE_TIMEOUT_MS;
   return deps.defaultTimeoutMs ?? WORKFLOW_NODE_TIMEOUT_MS;
 }
 
