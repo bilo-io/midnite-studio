@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { bridge, noBridge } from '@midnite/studio-frame';
 import { SCIENCE_DISCIPLINES, type ScienceDiscipline } from '@midnite/studio-shared';
 
-import { newCellId } from '../notebook-draft';
+import { freshCellIds } from '../notebook-draft';
 import { scienceUiStore } from '../science-ui-store';
 import { SCIENCE_TEMPLATES, type ScienceTemplate } from '../templates';
 
@@ -20,7 +20,7 @@ export function TemplatesView({ onView }: { onView: (view: string) => void }) {
     setBusy(t.id);
     setError(null);
     // Fresh cell ids: two notebooks made from one template must not share them.
-    const cells = t.cells.map((c) => ({ ...c, id: newCellId() }));
+    const cells = freshCellIds(t.cells);
     const res = (await bridge()?.science?.create({ title: t.title, discipline: t.discipline, cells })) ?? noBridge();
     setBusy(null);
     if (!res.ok) {

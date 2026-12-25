@@ -8,7 +8,7 @@ import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
 import { SCIENCE_DISCIPLINES, type ScienceDiscipline, type ScienceNotebook, type ScienceNotebookSummary, type ScienceSimulationCell } from '@midnite/studio-shared';
 
 import { onNotebooksChanged } from '../notebook-append';
-import { blankCell, newCellId } from '../notebook-draft';
+import { blankCell, freshCellIds } from '../notebook-draft';
 import { relativeTime } from '../relative-time';
 import { scienceUiStore, type ScienceSortBy } from '../science-ui-store';
 import { NotebookEditor } from './notebook-editor';
@@ -128,7 +128,7 @@ export function NotebooksView({
     const readRes = (await bridge()?.science?.read({ id: n.id })) ?? noBridge<{ notebook: ScienceNotebook }>();
     if (!readRes.ok) return;
     const source = readRes.value.notebook;
-    const cells = source.cells.map((c) => ({ ...c, id: newCellId() }));
+    const cells = freshCellIds(source.cells);
     const res =
       (await bridge()?.science?.create({
         title: `${source.title} (copy)`,
