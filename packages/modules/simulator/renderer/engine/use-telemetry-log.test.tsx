@@ -3,10 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import { TELEMETRY_LOG_MAX, telemetryTable, useTelemetryLog } from './use-telemetry-log';
 
-const mount = (run = 'predprey') =>
-  renderHook(({ run: r, tick, stats }: { run: string; tick: number; stats: Record<string, number> }) => useTelemetryLog(r, tick, stats), {
-    initialProps: { run, tick: 0, stats: { prey: 40, predators: 5, tick: 0, droppedTicks: 0 } },
-  });
+type Props = { run: string; tick: number; stats: Record<string, number> };
+const START: Props = { run: 'predprey', tick: 0, stats: { prey: 40, predators: 5, tick: 0, droppedTicks: 0 } };
+const mount = () => renderHook(({ run, tick, stats }: Props) => useTelemetryLog(run, tick, stats), { initialProps: START });
 
 describe('useTelemetryLog', () => {
   it('records one row per reported tick, without the frame bookkeeping stats', () => {

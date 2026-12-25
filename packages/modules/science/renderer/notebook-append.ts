@@ -135,7 +135,7 @@ let queue: Promise<unknown> = Promise.resolve();
  * time, so two quick appends cannot overwrite each other.
  */
 export function appendToNotebook(input: NewNotebookCell): Promise<NotebookAppendResult> {
-  const run = queue.then(() => append(input)).catch((e: unknown) => failure(e instanceof Error ? e.message : String(e)));
+  const run = queue.then(() => append(input)).catch((e: unknown): NotebookAppendResult => failure(e instanceof Error ? e.message : String(e)));
   queue = run;
   return run;
 }
