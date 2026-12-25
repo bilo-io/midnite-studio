@@ -17,6 +17,9 @@ import { NODE_PROJECTS, projectDir } from './gate-projects-check.mjs';
 /** The env var `vitest.node-gate.config.ts` reads to run one group; unset, it runs every project. */
 export const NODE_GATE_GROUP_ENV = 'MSTUDIO_NODE_GATE_GROUP';
 
+/** The env var that narrows a run to some projects' tests (comma-separated ids); unset, every project's run. */
+export const NODE_GATE_ONLY_ENV = 'MSTUDIO_NODE_GATE_ONLY';
+
 /** Every Vitest config the node gate runs, relative to the repo root. */
 export const NODE_GATE_PROJECTS = [
   ...NODE_PROJECTS.filter((id) => id !== 'app').map((id) => `${projectDir(id)}/vitest.config.ts`),
@@ -40,6 +43,23 @@ export function nodeGateGroups(projects) {
     'features-b': features.filter((_, i) => i % 2 === 1),
     modules: projects.filter((p) => p.startsWith('packages/modules/')),
   };
+}
+
+/**
+ * The configs an affected-only run needs: those projects' own, plus the repo-wide scripts suite, whose tests read
+ * files all over the workspace. `app` never matches: its tests are sharded elsewhere, so no config here is its own.
+ *
+ * @param {string | undefined} only — comma-separated project ids; unset or empty keeps every config
+ * @param {string[]} [projects]
+ * @returns {string[]}
+ */
+export function onlyProjects(only, projects = NODE_GATE_PROJECTS) {
+  if (!only) return projects;
+  const ids = only.split(',');
+  const wanted = new Set(['./vitest.config.ts']);
+  if (ids.includes('mobile')) wanted.add('./apps/mobile/vitest.config.ts');
+  for (const id of ids) if (NODE_PROJECTS.includes(id)) wanted.add(`${projectDir(id)}/vitest.config.ts`);
+  return projects.filter((p) => wanted.has(p));
 }
 
 /**

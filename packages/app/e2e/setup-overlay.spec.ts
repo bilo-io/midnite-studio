@@ -16,7 +16,7 @@ import { installMockBridge } from '../test-support/mock-bridge';
  * (`setup-overlay.test.tsx`); this replaces Phase 90 Theme K's
  * `onboarding-wizard.spec.ts`, whose two stacked modals no longer exist.
  */
-test('a fresh profile gets the setup overlay, can walk it, and lands in the app after Skip', async ({ page }) => {
+test('a fresh profile gets the setup overlay, can walk it, and lands in the app after Skip', { tag: '@smoke' }, async ({ page }) => {
   await installMockBridge(page, { ...fixtures, firstRun: true });
   await page.goto('/');
 
