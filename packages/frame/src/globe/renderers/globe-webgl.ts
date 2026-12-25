@@ -248,6 +248,7 @@ export function createGlobeWebGLRenderer(
   centroidByIso2: ReadonlyMap<Iso2Code, readonly [lat: number, lon: number]>,
   initialPalette: GlobePalette,
   onContextLost?: () => void,
+  onContextRestored?: () => void,
 ): GlobeRenderBackend | null {
   if (
     typeof WebGLRenderingContext === 'undefined' &&
@@ -343,18 +344,30 @@ export function createGlobeWebGLRenderer(
   const borderLines = new THREE.LineSegments(merged.borderGeometry, borderMat);
   globeGroup.add(borderLines);
 
-  // 6. Elevated highlight border layer (for hovered/selected country)
-  const highlightGeo = new THREE.BufferGeometry();
-  highlightGeo.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
-  highlightGeo.setAttribute('aColor', new THREE.Float32BufferAttribute([], 4));
+  // 6. Elevated highlight border layer (preallocated reusable buffer -> zero GPU leak on hover)
+  let highlightCapacity = 4096;
+  let highlightGeo = new THREE.BufferGeometry();
+  let highlightPosBuf = new Float32Array(highlightCapacity * 3);
+  let highlightColBuf = new Float32Array(highlightCapacity * 4);
+  let highlightPosAttr = new THREE.BufferAttribute(highlightPosBuf, 3);
+  highlightPosAttr.setUsage(THREE.DynamicDrawUsage);
+  let highlightColAttr = new THREE.BufferAttribute(highlightColBuf, 4);
+  highlightColAttr.setUsage(THREE.DynamicDrawUsage);
+  highlightGeo.setAttribute('position', highlightPosAttr);
+  highlightGeo.setAttribute('aColor', highlightColAttr);
+  highlightGeo.setDrawRange(0, 0);
   const highlightLines = new THREE.LineSegments(highlightGeo, borderMat);
   globeGroup.add(highlightLines);
 
-  // 7. Hotspot pulse rings
+  // 7. Hotspot pulse rings (diffed by ISO2 so hovering never churns materials or resets phases)
   const pulseGroup = new THREE.Group();
   globeGroup.add(pulseGroup);
   const pulseRingBaseGeo = new THREE.RingGeometry(0.018, 0.028, 28);
-  const pulseMeshes: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }[] = [];
+  const pulseMap = new Map<
+    Iso2Code,
+    { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number; colorHex: string }
+  >();
+  let nextPulsePhase = 0;
 
   const geometryByIso2 = new Map(geometries.map((g) => [g.iso2, g]));
 
@@ -380,11 +393,35 @@ export function createGlobeWebGLRenderer(
   };
 
   const clearPulses = () => {
-    for (const item of pulseMeshes) {
+    for (const item of pulseMap.values()) {
       pulseGroup.remove(item.mesh);
       item.mat.dispose();
     }
-    pulseMeshes.length = 0;
+    pulseMap.clear();
+  };
+
+  const updateHighlightBuffer = (hiPos: number[], hiCol: number[]) => {
+    const vertCount = hiPos.length / 3;
+    if (vertCount > highlightCapacity) {
+      highlightCapacity = Math.max(vertCount * 2, highlightCapacity * 2);
+      const nextGeo = new THREE.BufferGeometry();
+      highlightPosBuf = new Float32Array(highlightCapacity * 3);
+      highlightColBuf = new Float32Array(highlightCapacity * 4);
+      highlightPosAttr = new THREE.BufferAttribute(highlightPosBuf, 3);
+      highlightPosAttr.setUsage(THREE.DynamicDrawUsage);
+      highlightColAttr = new THREE.BufferAttribute(highlightColBuf, 4);
+      highlightColAttr.setUsage(THREE.DynamicDrawUsage);
+      nextGeo.setAttribute('position', highlightPosAttr);
+      nextGeo.setAttribute('aColor', highlightColAttr);
+      highlightLines.geometry = nextGeo;
+      highlightGeo.dispose();
+      highlightGeo = nextGeo;
+    }
+    highlightPosBuf.set(hiPos);
+    highlightColBuf.set(hiCol);
+    highlightPosAttr.needsUpdate = true;
+    highlightColAttr.needsUpdate = true;
+    highlightGeo.setDrawRange(0, vertCount);
   };
 
   const applyCountryStyles = (styles: ReadonlyMap<Iso2Code, ResolvedCountryStyle>) => {
@@ -420,12 +457,10 @@ export function createGlobeWebGLRenderer(
     }
     (merged.borderGeometry.getAttribute('aColor') as THREE.BufferAttribute).needsUpdate = true;
 
-    // Rebuild elevated border highlight for hovered & selected countries
+    // Update elevated border highlight in-place and diff pulse rings by ISO2
     const hiPos: number[] = [];
     const hiCol: number[] = [];
-    clearPulses();
-    let pulseIdx = 0;
-    const zAxis = new THREE.Vector3(0, 0, 1);
+    const desiredPulses = new Map<Iso2Code, string>();
 
     for (const [iso2, st] of styles) {
       if (st.hovered || st.selected) {
@@ -442,29 +477,50 @@ export function createGlobeWebGLRenderer(
         }
       }
       if (st.pulse) {
-        const anchor = centroidByIso2.get(iso2);
-        if (anchor) {
-          const [vx, vy, vz] = latLonToVec3(anchor[0], anchor[1], 1.009);
-          const normal = new THREE.Vector3(vx, vy, vz).normalize();
-          const mat = new THREE.MeshBasicMaterial({
-            color: new THREE.Color(st.fillHex),
-            transparent: true,
-            opacity: 0.72,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-          });
-          const mesh = new THREE.Mesh(pulseRingBaseGeo, mat);
-          mesh.position.set(vx, vy, vz);
-          mesh.quaternion.setFromUnitVectors(zAxis, normal);
-          pulseGroup.add(mesh);
-          pulseMeshes.push({ mesh, mat, phase: pulseIdx * 0.65 });
-          pulseIdx++;
-        }
+        desiredPulses.set(iso2, st.fillHex);
       }
     }
 
-    highlightGeo.setAttribute('position', new THREE.Float32BufferAttribute(hiPos, 3));
-    highlightGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(hiCol, 4));
+    updateHighlightBuffer(hiPos, hiCol);
+
+    // Remove pulses that are no longer active
+    for (const [iso2, item] of pulseMap) {
+      if (!desiredPulses.has(iso2)) {
+        pulseGroup.remove(item.mesh);
+        item.mat.dispose();
+        pulseMap.delete(iso2);
+      }
+    }
+
+    // Add newly pulsing countries or update existing colors without recreating materials
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    for (const [iso2, fillHex] of desiredPulses) {
+      const existing = pulseMap.get(iso2);
+      if (existing) {
+        if (existing.colorHex !== fillHex) {
+          existing.mat.color.set(fillHex);
+          existing.colorHex = fillHex;
+        }
+        continue;
+      }
+      const anchor = centroidByIso2.get(iso2);
+      if (!anchor) continue;
+      const [vx, vy, vz] = latLonToVec3(anchor[0], anchor[1], 1.009);
+      const normal = new THREE.Vector3(vx, vy, vz).normalize();
+      const mat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(fillHex),
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(pulseRingBaseGeo, mat);
+      mesh.position.set(vx, vy, vz);
+      mesh.quaternion.setFromUnitVectors(zAxis, normal);
+      pulseGroup.add(mesh);
+      pulseMap.set(iso2, { mesh, mat, phase: nextPulsePhase, colorHex: fillHex });
+      nextPulsePhase += 0.65;
+    }
   };
 
   applyGraticuleColors();
@@ -477,6 +533,7 @@ export function createGlobeWebGLRenderer(
   };
   const handleContextRestored = () => {
     contextLost = false;
+    onContextRestored?.();
   };
   canvas.addEventListener('webglcontextlost', handleContextLost);
   canvas.addEventListener('webglcontextrestored', handleContextRestored);
@@ -523,7 +580,7 @@ export function createGlobeWebGLRenderer(
       );
       oceanMat.uniforms['uTime']!.value = frame.reducedMotion ? 0 : frame.timeSec;
 
-      for (const item of pulseMeshes) {
+      for (const item of pulseMap.values()) {
         if (frame.reducedMotion) {
           item.mesh.scale.setScalar(1.0);
           item.mat.opacity = 0.55;

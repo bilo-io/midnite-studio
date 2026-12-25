@@ -159,6 +159,7 @@ export function HologramGlobe({
   const [projectedPins, setProjectedPins] = useState<ProjectedAnnotation[]>([]);
   const [scrollHint, setScrollHint] = useState(false);
   const [rendererKind, setRendererKind] = useState<'webgl' | 'canvas2d'>('canvas2d');
+  const [webglDisabled, setWebglDisabled] = useState(false);
 
   // Mutable animation state kept off React render loop for 60fps smoothness
   const quatRef = useRef<Quat>(DEFAULT_GLOBE_QUAT);
@@ -188,8 +189,14 @@ export function HologramGlobe({
     active: false,
   });
   const dirtyRef = useRef(true);
+  const rafIdRef = useRef(0);
+  const lastFrameNowRef = useRef(0);
+  const lastPinSyncRef = useRef(0);
+  const scheduleFrameRef = useRef<() => void>(() => undefined);
   const scrollHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const paletteRef = useRef(palette);
+  paletteRef.current = palette;
   const annotationsRef = useRef(annotations);
   annotationsRef.current = annotations;
   const activeCountryRef = useRef(activeCountry);
@@ -258,6 +265,9 @@ export function HologramGlobe({
     return map;
   }, [countryStyles, filterResult, hoveredCountry, activeCountry, palette]);
 
+  const resolvedStylesRef = useRef(resolvedStyles);
+  resolvedStylesRef.current = resolvedStyles;
+
   const hasPulse = useMemo(() => {
     for (const st of resolvedStyles.values()) {
       if (st.pulse) return true;
@@ -285,53 +295,71 @@ export function HologramGlobe({
     setProjectedPins(next);
   }, [centroidMap]);
 
-  // Mount WebGL renderer (falling back automatically to Canvas2D if WebGL unavailable)
+  // Mount WebGL renderer (or fresh 2D Canvas fallback after webglcontextlost via keyed <canvas>)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
 
     const mountCanvas2D = () => {
       backendRef.current?.dispose();
-      const fallback = createGlobeCanvas2DRenderer(canvas, geometries, centroidMap, palette);
+      const fallback = createGlobeCanvas2DRenderer(
+        canvas,
+        geometries,
+        centroidMap,
+        paletteRef.current,
+      );
       fallback.resize(sizeRef.current.width, sizeRef.current.height, window.devicePixelRatio || 1);
+      fallback.setCountryStyles(resolvedStylesRef.current);
       backendRef.current = fallback;
       setRendererKind('canvas2d');
       dirtyRef.current = true;
+      scheduleFrameRef.current();
     };
 
-    const webgl = createGlobeWebGLRenderer(
-      canvas,
-      geometries,
-      centroidMap,
-      palette,
-      mountCanvas2D,
-    );
-    if (webgl) {
-      webgl.resize(sizeRef.current.width, sizeRef.current.height, window.devicePixelRatio || 1);
-      backendRef.current = webgl;
-      setRendererKind('webgl');
-    } else {
+    if (webglDisabled) {
       mountCanvas2D();
+    } else {
+      const webgl = createGlobeWebGLRenderer(
+        canvas,
+        geometries,
+        centroidMap,
+        paletteRef.current,
+        () => setWebglDisabled(true),
+        () => {
+          dirtyRef.current = true;
+          scheduleFrameRef.current();
+        },
+      );
+      if (webgl) {
+        webgl.resize(sizeRef.current.width, sizeRef.current.height, window.devicePixelRatio || 1);
+        webgl.setCountryStyles(resolvedStylesRef.current);
+        backendRef.current = webgl;
+        setRendererKind('webgl');
+        dirtyRef.current = true;
+        scheduleFrameRef.current();
+      } else {
+        mountCanvas2D();
+      }
     }
 
-    dirtyRef.current = true;
     return () => {
       backendRef.current?.dispose();
       backendRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [geometries, centroidMap]);
+  }, [geometries, centroidMap, webglDisabled]);
 
   // Push palette & country style updates to renderer
   useEffect(() => {
     backendRef.current?.setTheme(palette);
     dirtyRef.current = true;
+    scheduleFrameRef.current();
   }, [palette]);
 
   useEffect(() => {
     backendRef.current?.setCountryStyles(resolvedStyles);
     dirtyRef.current = true;
     syncAnnotations();
+    scheduleFrameRef.current();
   }, [resolvedStyles, annotations, showPins, density, syncAnnotations]);
 
   // ResizeObserver for crisp DPR scaling
@@ -344,6 +372,7 @@ export function HologramGlobe({
       setSize((prev) => (prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }));
       backendRef.current?.resize(nextW, nextH, window.devicePixelRatio || 1);
       dirtyRef.current = true;
+      scheduleFrameRef.current();
     };
     const rect = el.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) updateSize(rect.width, rect.height);
@@ -369,6 +398,7 @@ export function HologramGlobe({
       flyRef.current.active = false;
       dirtyRef.current = true;
       syncAnnotations();
+      scheduleFrameRef.current();
       return;
     }
     flyRef.current = {
@@ -380,6 +410,7 @@ export function HologramGlobe({
       active: true,
     };
     dirtyRef.current = true;
+    scheduleFrameRef.current();
   }, [centroidMap, syncAnnotations]);
 
   // Fly to activeCountry whenever it changes externally
@@ -387,15 +418,14 @@ export function HologramGlobe({
     if (activeCountry) flyToCountry(activeCountry);
   }, [activeCountry, flyToCountry]);
 
-  // Demand-driven animation loop gated on window focus and reduced motion
+  // True demand-driven animation loop: 0 Hz wakeups when idle, blurred, or reduced-motion.
   useEffect(() => {
-    let rafId = 0;
-    let lastNow = performance.now();
-    let lastPinSync = 0;
-
     const tick = (now: number) => {
-      const dtSec = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
-      lastNow = now;
+      rafIdRef.current = 0;
+      const dtSec = lastFrameNowRef.current > 0
+        ? Math.min(0.05, Math.max(0, (now - lastFrameNowRef.current) / 1000))
+        : 0;
+      lastFrameNowRef.current = now;
       const reduced = isReducedMotion();
       const blurred =
         !windowFocused ||
@@ -430,7 +460,10 @@ export function HologramGlobe({
         moved = true;
       }
 
-      const continuous = !reduced && !blurred && (autoSpin || hasPulse || flyRef.current.active || inertiaRef.current.active);
+      const continuous =
+        !reduced &&
+        !blurred &&
+        (autoSpin || hasPulse || flyRef.current.active || inertiaRef.current.active);
 
       if (dirtyRef.current || moved || continuous) {
         backendRef.current?.render({
@@ -440,32 +473,72 @@ export function HologramGlobe({
           reducedMotion: reduced,
         });
         dirtyRef.current = false;
-        if (moved && now - lastPinSync > 45) {
-          lastPinSync = now;
+        if (moved && now - lastPinSyncRef.current > 45) {
+          lastPinSyncRef.current = now;
           syncAnnotations();
         }
       }
 
-      if (!blurred) {
-        rafId = window.requestAnimationFrame(tick);
+      if (continuous && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        rafIdRef.current = window.requestAnimationFrame(tick);
+      } else {
+        lastFrameNowRef.current = 0;
       }
     };
 
-    // Always paint at least once synchronously on mount/change
+    const scheduleFrame = () => {
+      const reduced = isReducedMotion();
+      const blurred =
+        !windowFocused ||
+        (typeof document !== 'undefined' &&
+          document.documentElement.dataset['windowFocused'] === 'false');
+      if (blurred && !dirtyRef.current) return;
+      if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+        backendRef.current?.render({
+          quaternion: quatRef.current,
+          zoom: zoomRef.current,
+          timeSec: performance.now() * 0.001,
+          reducedMotion: reduced,
+        });
+        dirtyRef.current = false;
+        return;
+      }
+      if (rafIdRef.current === 0) {
+        rafIdRef.current = window.requestAnimationFrame(tick);
+      }
+    };
+
+    scheduleFrameRef.current = scheduleFrame;
+
+    // Paint synchronously once on mount/dependency change, then only schedule rAF if continuous.
+    const reduced = isReducedMotion();
+    const blurred =
+      !windowFocused ||
+      (typeof document !== 'undefined' &&
+        document.documentElement.dataset['windowFocused'] === 'false');
     backendRef.current?.render({
       quaternion: quatRef.current,
       zoom: zoomRef.current,
       timeSec: performance.now() * 0.001,
-      reducedMotion: isReducedMotion(),
+      reducedMotion: reduced,
     });
+    dirtyRef.current = false;
     syncAnnotations();
 
-    if (windowFocused && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-      rafId = window.requestAnimationFrame(tick);
+    const continuous =
+      !reduced &&
+      !blurred &&
+      (autoSpin || hasPulse || flyRef.current.active || inertiaRef.current.active);
+    if (continuous) {
+      scheduleFrame();
     }
 
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
+      if (rafIdRef.current) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = 0;
+      }
+      lastFrameNowRef.current = 0;
     };
   }, [autoSpin, hasPulse, windowFocused, syncAnnotations]);
 
@@ -531,6 +604,7 @@ export function HologramGlobe({
       );
       quatRef.current = res.next;
       dirtyRef.current = true;
+      scheduleFrameRef.current();
 
       const now = performance.now();
       const dt = Math.max(0.004, (now - prevPointerRef.current.time) / 1000);
@@ -579,6 +653,7 @@ export function HologramGlobe({
       inertiaRef.current.active = true;
     }
     dirtyRef.current = true;
+    scheduleFrameRef.current();
   };
 
   const handlePointerLeave = () => {
@@ -605,6 +680,7 @@ export function HologramGlobe({
       flyRef.current.active = false;
       dirtyRef.current = true;
       syncAnnotations();
+      scheduleFrameRef.current();
       return;
     }
     flyRef.current = {
@@ -616,6 +692,7 @@ export function HologramGlobe({
       active: true,
     };
     dirtyRef.current = true;
+    scheduleFrameRef.current();
   }, [syncAnnotations]);
 
   const adjustZoom = useCallback(
@@ -623,6 +700,7 @@ export function HologramGlobe({
       zoomRef.current = clampZoom(zoomRef.current * factor);
       dirtyRef.current = true;
       syncAnnotations();
+      scheduleFrameRef.current();
     },
     [syncAnnotations],
   );
@@ -656,21 +734,25 @@ export function HologramGlobe({
       quatRef.current = nudgeArcball(quatRef.current, -step, 0);
       dirtyRef.current = true;
       syncAnnotations();
+      scheduleFrameRef.current();
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
       quatRef.current = nudgeArcball(quatRef.current, step, 0);
       dirtyRef.current = true;
       syncAnnotations();
+      scheduleFrameRef.current();
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       quatRef.current = nudgeArcball(quatRef.current, 0, -step);
       dirtyRef.current = true;
       syncAnnotations();
+      scheduleFrameRef.current();
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       quatRef.current = nudgeArcball(quatRef.current, 0, step);
       dirtyRef.current = true;
       syncAnnotations();
+      scheduleFrameRef.current();
     } else if (event.key === '+' || event.key === '=') {
       event.preventDefault();
       adjustZoom(1.18);
@@ -691,6 +773,7 @@ export function HologramGlobe({
       className={`relative h-full w-full select-none overflow-hidden ${className}`}
     >
       <canvas
+        key={webglDisabled ? 'canvas2d' : 'webgl'}
         ref={canvasRef}
         tabIndex={0}
         role="application"

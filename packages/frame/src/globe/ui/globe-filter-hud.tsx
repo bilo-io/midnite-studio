@@ -21,7 +21,6 @@ import {
   type PoliticalBlocId,
 } from '@midnite/studio-shared';
 
-import { useEscapeDismiss } from '../../kit/kit-ui';
 import { useFocusTrap } from '../../lib/use-focus-trap';
 import {
   BLOC_LABELS,
@@ -65,9 +64,23 @@ export function GlobeFilterHud({
   const rootRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  useEscapeDismiss(searchOpen, () => setSearchOpen(false));
-  useEscapeDismiss(popoverOpen, () => setPopoverOpen(false));
   useFocusTrap(popoverRef, popoverOpen);
+
+  // Capture-phase LIFO Escape handler so closing a filter popover or search
+  // dropdown inside an expanded GlobeTile modal never dismisses the modal too.
+  useEffect(() => {
+    if (!searchOpen && !popoverOpen) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (searchOpen) setSearchOpen(false);
+      else if (popoverOpen) setPopoverOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [searchOpen, popoverOpen]);
 
   useEffect(() => {
     if (!searchOpen && !popoverOpen) return undefined;
@@ -398,7 +411,7 @@ export function GlobeFilterHud({
               </div>
 
               {filterResult.activeCount > 0 ? (
-                <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-1.5">
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
                   <span className="text-[10px] text-muted-foreground">
                     Groups intersect (AND); pinned countries union
                   </span>

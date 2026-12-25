@@ -15,7 +15,7 @@ export type GlobeAnnotationsProps = {
 
 const TONE_CLASS: Record<GlobeAnnotationTone, string> = {
   info: 'border-sky-400/50 bg-background/80 text-foreground',
-  warn: 'border-amber-400/60 bg-amber-500/15 text-amber-200 dark:text-amber-200 text-amber-900',
+  warn: 'border-amber-400/60 bg-amber-500/15 text-amber-900 dark:text-amber-200',
   danger: 'border-rose-500/70 bg-rose-500/15 text-rose-950 dark:text-rose-100',
   accent: 'border-cyan-400/60 bg-cyan-500/15 text-cyan-950 dark:text-cyan-100',
   user: 'border-primary/70 bg-primary/15 text-foreground',

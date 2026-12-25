@@ -129,6 +129,12 @@ function deduplicateAndBound(incidents: readonly CyberIncident[], nowMs: number)
 
     const existing = (urlKey ? byKey.get(urlKey) : undefined) ?? byKey.get(titleKey);
     if (!existing || richnessScore(item) > richnessScore(existing)) {
+      if (existing) {
+        if (existing.url) byKey.delete(`url:${existing.url.toLowerCase()}`);
+        byKey.delete(
+          `t:${existing.countryIso2}:${existing.date}:${normalizeTitleKey(existing.title)}`,
+        );
+      }
       if (urlKey) byKey.set(urlKey, item);
       byKey.set(titleKey, item);
     }
@@ -139,9 +145,47 @@ function deduplicateAndBound(incidents: readonly CyberIncident[], nowMs: number)
   return unique.slice(0, MAX_INCIDENTS);
 }
 
-async function readBoundedText(response: Response, maxChars: number): Promise<string> {
-  const text = await response.text();
-  return text.length > maxChars ? text.slice(0, maxChars) : text;
+async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
+  const contentLength = response.headers?.get('content-length');
+  if (contentLength) {
+    const parsedLen = Number.parseInt(contentLength, 10);
+    if (Number.isFinite(parsedLen) && parsedLen > maxBytes) {
+      void response.body?.cancel().catch(() => undefined);
+      throw new Error(`Feed response exceeded ${maxBytes} bytes`);
+    }
+  }
+
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const text = await response.text();
+    if (text.length > maxBytes) {
+      throw new Error(`Feed response exceeded ${maxBytes} bytes`);
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  const chunks: string[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error(`Feed response exceeded ${maxBytes} bytes`);
+        }
+        chunks.push(decoder.decode(value, { stream: true }));
+      }
+    }
+    chunks.push(decoder.decode());
+    return chunks.join('');
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 export function createCyberThreatsService(options: CyberThreatsServiceOptions): CyberThreatsService {

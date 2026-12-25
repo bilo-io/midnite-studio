@@ -87,19 +87,53 @@ export function layoutGlobeAnnotations(input: LayoutAnnotationsInput): Projected
 
   const placed: ProjectedAnnotation[] = [];
   const boxes: Box[] = [];
+  const STACK_STEP_PX = 26;
 
   for (const item of candidates) {
     if (placed.length >= maxPins && !item.isFocus) break;
     const pillWidth = Math.min(148, Math.max(48, item.annotation.label.length * 6.5 + 22));
     const pillHeight = 22;
-    const box: Box = {
+    const boxForY = (yPos: number): Box => ({
       left: item.x - pillWidth * 0.5 - 4,
       right: item.x + pillWidth * 0.5 + 4,
-      top: item.y - pillHeight - 10,
-      bottom: item.y + 4,
-    };
-    if (!item.isFocus && boxes.some((b) => boxesOverlap(box, b))) continue;
-    placed.push(item);
+      top: yPos - pillHeight - 10,
+      bottom: yPos + 4,
+    });
+
+    let y = item.y;
+    let box = boxForY(y);
+    if (boxes.some((b) => boxesOverlap(box, b))) {
+      if (!item.isFocus) continue;
+      // Stack colliding focus annotations cleanly above (or below if near top edge) so both stay legible.
+      let resolved = false;
+      for (let step = 1; step <= 4; step++) {
+        const upY = item.y - step * STACK_STEP_PX;
+        if (upY >= pillHeight + 12) {
+          const upBox = boxForY(upY);
+          if (!boxes.some((b) => boxesOverlap(upBox, b))) {
+            y = upY;
+            box = upBox;
+            resolved = true;
+            break;
+          }
+        }
+        const downY = item.y + step * STACK_STEP_PX;
+        if (downY <= height - 8) {
+          const downBox = boxForY(downY);
+          if (!boxes.some((b) => boxesOverlap(downBox, b))) {
+            y = downY;
+            box = downBox;
+            resolved = true;
+            break;
+          }
+        }
+      }
+      if (!resolved) {
+        y = Math.max(pillHeight + 12, item.y - STACK_STEP_PX);
+        box = boxForY(y);
+      }
+    }
+    placed.push({ ...item, y });
     boxes.push(box);
   }
 

@@ -206,20 +206,31 @@ function signedArea2D(ring: readonly LonLat[]): number {
   return area * 0.5;
 }
 
-function stripClosingDuplicate(ring: readonly LonLat[]): LonLat[] {
-  if (ring.length < 2) return [...ring];
-  const first = ring[0]!;
-  const last = ring[ring.length - 1]!;
-  if (Math.abs(first[0] - last[0]) < 1e-9 && Math.abs(first[1] - last[1]) < 1e-9) {
-    return ring.slice(0, -1);
+function cleanRingVertices(ring: readonly LonLat[]): LonLat[] {
+  const deduped: LonLat[] = [];
+  for (const pt of ring) {
+    const prev = deduped[deduped.length - 1];
+    if (prev && Math.abs(prev[0] - pt[0]) < 1e-9 && Math.abs(prev[1] - pt[1]) < 1e-9) {
+      continue;
+    }
+    deduped.push(pt);
   }
-  return [...ring];
+  while (deduped.length >= 2) {
+    const first = deduped[0]!;
+    const last = deduped[deduped.length - 1]!;
+    if (Math.abs(first[0] - last[0]) < 1e-9 && Math.abs(first[1] - last[1]) < 1e-9) {
+      deduped.pop();
+    } else {
+      break;
+    }
+  }
+  return deduped;
 }
 
 function orientRing(ring: readonly LonLat[], ccw: boolean): LonLat[] {
-  const clean = stripClosingDuplicate(ring);
-  // In standard (lon, lat) Cartesian coords, signedArea2D > 0 means clockwise (shoe-lace convention above).
-  const isCw = signedArea2D(clean) > 0;
+  const clean = cleanRingVertices(ring);
+  // In standard (lon, lat) Cartesian coords, signedArea2D > 0 means counter-clockwise.
+  const isCw = signedArea2D(clean) < 0;
   if ((ccw && isCw) || (!ccw && !isCw)) {
     return clean.reverse();
   }

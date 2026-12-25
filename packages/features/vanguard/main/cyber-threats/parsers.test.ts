@@ -98,7 +98,8 @@ describe('cyber-threats parsers', () => {
       <feed xmlns="http://www.w3.org/2005/Atom">
         <entry>
           <title>APT28 targets Polish energy grid</title>
-          <link rel="alternate" href="https://thehackernews.com/2026/12/pl-apt.html" />
+          <link rel="replies" href="https://thehackernews.com/comments/pl-apt" />
+          <link href="https://thehackernews.com/2026/12/pl-apt.html" rel="alternate" />
           <published>2026-12-22T08:00:00Z</published>
           <summary>Nation-state espionage campaign detected.</summary>
         </entry>

@@ -205,4 +205,72 @@ describe('createCyberThreatsService', () => {
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.snapshot.incidents).toHaveLength(3);
   });
+
+  it('drops stale titleKey when a richer URL duplicate replaces an item with a different headline', async () => {
+    const userData = await makeTempDir();
+    const fetchImpl = makeMockFetch({
+      'api.gdeltproject.org': async () =>
+        new Response(
+          JSON.stringify({
+            articles: [
+              {
+                title: 'Short headline about Ukraine wiper',
+                url: 'https://therecord.media/ua-wiper',
+                seendate: '20261223T120000Z',
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+    });
+
+    const service = createCyberThreatsService({
+      userData,
+      fetchImpl,
+      now: () => NOW_MS,
+    });
+    const res = await service.get();
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      const uaItems = res.snapshot.incidents.filter((i) => i.countryIso2 === 'UA');
+      expect(uaItems).toHaveLength(1);
+      expect(uaItems[0]?.title).toBe('Ukraine CERT-UA warns of new wiper');
+    }
+  });
+
+  it('rejects oversized Content-Length and cancels oversized streamed feed bodies without unbounded buffering', async () => {
+    const userData = await makeTempDir();
+    let streamCancelled = false;
+    const fetchImpl = makeMockFetch({
+      'api.gdeltproject.org': async () =>
+        new Response('[]', {
+          status: 200,
+          headers: { 'content-length': '999999999' },
+        }),
+      'therecord.media': async () => {
+        const stream = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            controller.enqueue(new Uint8Array(1_500_000));
+          },
+          cancel() {
+            streamCancelled = true;
+          },
+        });
+        return new Response(stream, { status: 200 });
+      },
+    });
+
+    const service = createCyberThreatsService({
+      userData,
+      fetchImpl,
+      now: () => NOW_MS,
+    });
+    const res = await service.get();
+    expect(res.ok).toBe(true);
+    expect(streamCancelled).toBe(true);
+    if (res.ok) {
+      expect(res.snapshot.sources.find((s) => s.id === 'gdelt')?.status).toBe('error');
+      expect(res.snapshot.sources.find((s) => s.id === 'the-record')?.status).toBe('error');
+    }
+  });
 });

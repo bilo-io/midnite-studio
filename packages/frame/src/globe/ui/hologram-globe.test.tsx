@@ -53,4 +53,23 @@ describe('HologramGlobe & GlobeTile (jsdom Canvas2D fallback)', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('globe-expanded-modal')).toBeNull();
   });
+
+  it('closes only the filter popover on first Escape inside expanded modal, then closes modal on second Escape', () => {
+    document.documentElement.dataset['motion'] = 'reduced';
+    render(<GlobeTile title="Layered Globe" showExpandButton />);
+    fireEvent.click(screen.getByTestId('globe-expand-button'));
+    expect(screen.getByTestId('globe-expanded-modal')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('globe-filter-button'));
+    expect(screen.getByTestId('globe-filter-popover')).toBeTruthy();
+
+    // First Escape closes only the filter popover; modal stays open.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByTestId('globe-filter-popover')).toBeNull();
+    expect(screen.getByTestId('globe-expanded-modal')).toBeTruthy();
+
+    // Second Escape closes the expanded modal.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByTestId('globe-expanded-modal')).toBeNull();
+  });
 });

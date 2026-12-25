@@ -174,11 +174,18 @@ function extractTagContent(block: string, tagName: string): string | undefined {
 }
 
 function extractAtomLink(block: string): string | undefined {
-  const alt = /<link\b[^>]*rel=["']alternate["'][^>]*href=["']([^"']+)["'][^>]*\/?>/i.exec(block);
-  if (alt?.[1]) return alt[1];
-  const href = /<link\b[^>]*href=["']([^"']+)["'][^>]*\/?>/i.exec(block);
-  if (href?.[1]) return href[1];
-  return extractTagContent(block, 'link');
+  let fallbackHref: string | undefined;
+  for (const match of block.matchAll(/<link\b([^>]*)\/?>/gi)) {
+    const attrs = match[1] ?? '';
+    const hrefMatch = /\bhref=["']([^"']+)["']/i.exec(attrs);
+    if (!hrefMatch?.[1]) continue;
+    const relMatch = /\brel=["']([^"']+)["']/i.exec(attrs);
+    if (relMatch?.[1]?.toLowerCase() === 'alternate') {
+      return hrefMatch[1];
+    }
+    if (!fallbackHref) fallbackHref = hrefMatch[1];
+  }
+  return fallbackHref ?? extractTagContent(block, 'link');
 }
 
 export function parseRssOrAtom(
