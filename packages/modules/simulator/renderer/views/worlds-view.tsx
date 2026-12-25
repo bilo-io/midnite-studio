@@ -7,7 +7,7 @@ import type { SimScenario } from '@midnite/studio-shared';
 import { CameraPresetBar, type CameraPresetOption } from '../components/camera-preset-bar';
 import { InspectorDrawer, InspectorSection, ParameterControl } from '../components/parameter-inspector';
 import { NBodyIcon, PresetGallery, type PresetGalleryItem } from '../components/preset-gallery';
-import { ScenarioPanel } from '../components/scenario-panel';
+import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload } from '../components/scenario-panel';
 import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
 import { useSim } from '../engine/sim-worker-factory';
@@ -87,7 +87,13 @@ function NumberField({ label, value, valid, onCommit }: { label: string; value: 
 }
 
 /** Virtual worlds: n-body gravity (Phase 127 Theme D, upgraded Phase 158 Theme H). */
-export function WorldsView() {
+export function WorldsView({
+  onEmbedInNotebook,
+  onExportRunToTable,
+}: {
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => void | Promise<void>;
+  onExportRunToTable?: (payload: ExportRunPayload) => void | Promise<void>;
+} = {}) {
   const { IconButton } = useFrameChrome();
   const [presetId, setPresetId] = useState<NBodyPresetId>('sun-earth-moon');
   const [params, setParams] = useState<NBodyParams>(() => presetParams('sun-earth-moon'));
@@ -354,7 +360,24 @@ export function WorldsView() {
             </p>
           )}
 
-          <ScenarioPanel kinds={['nbody']} kind="nbody" capture={capture} apply={apply} />
+          <ScenarioPanel
+            kinds={['nbody']}
+            kind="nbody"
+            capture={capture}
+            apply={apply}
+            onEmbedInNotebook={onEmbedInNotebook}
+            onExportRunToTable={
+              onExportRunToTable
+                ? () =>
+                    onExportRunToTable({
+                      title: `N-body (${presetId}) run`,
+                      simKind: 'nbody',
+                      columns: ['tick', 'energy', 'energyDrift'],
+                      rows: [[sim.tick, sim.stats.energy ?? null, sim.stats.energyDrift ?? null]],
+                    })
+                : undefined
+            }
+          />
         </InspectorDrawer>
       </div>
     </section>

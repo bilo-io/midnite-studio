@@ -5,7 +5,7 @@ import type { SimScenario } from '@midnite/studio-shared';
 import { CameraPresetBar, type CameraPresetOption } from '../components/camera-preset-bar';
 import { InspectorDrawer, InspectorSection, ParameterControl } from '../components/parameter-inspector';
 import { AgentIcon, PresetGallery, type PresetGalleryItem } from '../components/preset-gallery';
-import { ScenarioPanel } from '../components/scenario-panel';
+import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload } from '../components/scenario-panel';
 import { Sparkline } from '../components/sparkline';
 import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
@@ -64,7 +64,13 @@ const PP_GALLERY: readonly PresetGalleryItem<PPArchetypeId>[] = [
 ];
 
 /** Agent environments: flocking and predator-prey (Phase 127 Theme E, upgraded Phase 158 Theme H). */
-export function AgentsView() {
+export function AgentsView({
+  onEmbedInNotebook,
+  onExportRunToTable,
+}: {
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => void | Promise<void>;
+  onExportRunToTable?: (payload: ExportRunPayload) => void | Promise<void>;
+} = {}) {
   const [env, setEnv] = useState<Env>('boids');
   const [boids, setBoids] = useState<BoidsParams>(BOIDS_DEFAULTS);
   const [pp, setPP] = useState<PredPreyParams>(PREDPREY_DEFAULTS);
@@ -314,7 +320,38 @@ export function AgentsView() {
             </label>
           </InspectorSection>
 
-          <ScenarioPanel kinds={['boids', 'predprey']} kind={env} capture={capture} apply={apply} />
+          <ScenarioPanel
+            kinds={['boids', 'predprey']}
+            kind={env}
+            capture={capture}
+            apply={apply}
+            onEmbedInNotebook={onEmbedInNotebook}
+            onExportRunToTable={
+              onExportRunToTable
+                ? () => {
+                    if (env === 'predprey' && history.current.prey.length > 0) {
+                      const rows = history.current.prey.map((prey, i) => [
+                        i,
+                        prey,
+                        history.current.predators[i] ?? 0,
+                      ]);
+                      return onExportRunToTable({
+                        title: 'Predator–Prey population',
+                        simKind: 'predprey',
+                        columns: ['sample', 'prey', 'predators'],
+                        rows,
+                      });
+                    }
+                    return onExportRunToTable({
+                      title: `${env === 'boids' ? 'Boids' : 'Predator–Prey'} run`,
+                      simKind: env,
+                      columns: ['tick', ...Object.keys(sim.stats)],
+                      rows: [[sim.tick, ...Object.values(sim.stats)]],
+                    });
+                  }
+                : undefined
+            }
+          />
         </InspectorDrawer>
       </div>
     </section>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { ScenarioPanel } from '../components/scenario-panel';
+import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload } from '../components/scenario-panel';
 import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
 import { useSim } from '../engine/sim-worker-factory';
@@ -33,7 +33,13 @@ const POST_EVERY_MS = 50;
  * Emergence: Life-like and elementary cellular automata (Phase 127 Theme C.4). Opens on a seeded random Life
  * grid, paused, so it is never blank. The worker owns the generations; edits go back as a `restore`.
  */
-export function AutomataView() {
+export function AutomataView({
+  onEmbedInNotebook,
+  onExportRunToTable,
+}: {
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => void | Promise<void>;
+  onExportRunToTable?: (payload: ExportRunPayload) => void | Promise<void>;
+} = {}) {
   const [mode, setMode] = useState<Mode>('life');
   const [life, setLife] = useState<LifeParams>(LIFE_DEFAULTS);
   const [elementary, setElementary] = useState<ElementaryParams>(ELEMENTARY_DEFAULTS);
@@ -250,7 +256,24 @@ export function AutomataView() {
           onShowGrid={setShowGrid}
           gridSize={[w, h]}
         >
-          <ScenarioPanel kinds={['life', 'elementary']} kind={mode} capture={capture} apply={apply} />
+          <ScenarioPanel
+            kinds={['life', 'elementary']}
+            kind={mode}
+            capture={capture}
+            apply={apply}
+            onEmbedInNotebook={onEmbedInNotebook}
+            onExportRunToTable={
+              onExportRunToTable
+                ? () =>
+                    onExportRunToTable({
+                      title: `${mode === 'life' ? 'Game of Life' : 'Elementary CA'} run`,
+                      simKind: mode,
+                      columns: ['tick', ...Object.keys(sim.stats)],
+                      rows: [[sim.tick, ...Object.values(sim.stats)]],
+                    })
+                : undefined
+            }
+          />
         </AutomataPanel>
       </div>
     </section>

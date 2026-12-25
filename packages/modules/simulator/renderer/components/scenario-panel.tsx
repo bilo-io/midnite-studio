@@ -1,12 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
-import type { GitOpResult, SimKind, SimScenario, SimScenarioSummary } from '@midnite/studio-shared';
+import type { GitOpResult, SimKind, SimScenario, SimScenarioId, SimScenarioSummary } from '@midnite/studio-shared';
 
 import { relativeTime } from './relative-time';
 
 /** What a view hands the panel to save: the scenario minus its title. */
 export type ScenarioCapture = { seed: number; params: Record<string, unknown>; state?: unknown };
+
+/** Payload emitted when a user embeds a Simulator scenario into a Science notebook. */
+export type EmbedScenarioPayload = {
+  scenarioId: SimScenarioId;
+  simKind: SimKind;
+  title: string;
+  seed: number;
+  paramsSnapshot: Record<string, unknown>;
+};
+
+/** Payload emitted when a user exports sampled telemetry rows to a Science table cell. */
+export type ExportRunPayload = {
+  title: string;
+  simKind: SimKind;
+  columns: string[];
+  rows: (number | string | null)[][];
+};
 
 type Props = {
   /** The kinds this view can open; the list shows only these. */
@@ -16,6 +33,10 @@ type Props = {
   capture(): Promise<ScenarioCapture>;
   /** Opens a loaded scenario; returns a message when its params or state do not fit this version. */
   apply(scenario: SimScenario): string | null;
+  /** Optional host callback to append a `simulation` cell to the active Science notebook. */
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => void | Promise<void>;
+  /** Optional host callback to export sampled telemetry rows as a Science `table` cell. */
+  onExportRunToTable?: () => void | Promise<void>;
 };
 
 /** A failed result's text; a conflict (never produced here) reads generically. */
@@ -26,11 +47,12 @@ const CANNOT_OPEN = 'This scenario was saved by a newer or different version and
 type ListValue = { scenarios: SimScenarioSummary[]; quarantined: number };
 
 /** A view's saved scenarios: Save, list, load, Rename and Delete (Phase 127 Theme F.3). */
-export function ScenarioPanel({ kinds, kind, capture, apply }: Props) {
+export function ScenarioPanel({ kinds, kind, capture, apply, onEmbedInNotebook, onExportRunToTable }: Props) {
   const dialogs = useFrameChrome().useDialogs();
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [unopenable, setUnopenable] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [result, setResult] = useState<GitOpResult<ListValue> | null>(null);
@@ -151,6 +173,81 @@ export function ScenarioPanel({ kinds, kind, capture, apply }: Props) {
       <button type="button" className="rounded bg-primary px-2 py-1 text-sm text-primary-foreground disabled:opacity-50" disabled={busy} onClick={save}>
         Save
       </button>
+      {onEmbedInNotebook !== undefined && (
+        <button
+          type="button"
+          className="rounded border border-border bg-background px-2 py-1 text-xs hover:bg-muted disabled:opacity-50"
+          disabled={busy}
+          onClick={() => {
+            void (async () => {
+              setBusy(true);
+              setProblem(null);
+              setNotice(null);
+              try {
+                const captured = await capture();
+                const current = scenarios.find((s) => s.id === currentId && s.kind === kind);
+                let targetId = current?.id;
+                let targetTitle = current?.title ?? 'Untitled scenario';
+                if (targetId === undefined) {
+                  const res =
+                    (await bridge()?.simulator?.save({
+                      scenario: { kind, title: targetTitle, ...captured },
+                    })) ?? noBridge<{ scenario: SimScenario }>();
+                  if (res.ok) {
+                    targetId = res.value.scenario.id;
+                    targetTitle = res.value.scenario.title;
+                    setCurrentId(targetId);
+                    void refresh();
+                  } else {
+                    setProblem(failText(res));
+                    return;
+                  }
+                }
+                await onEmbedInNotebook({
+                  scenarioId: targetId,
+                  simKind: kind,
+                  title: targetTitle,
+                  seed: captured.seed,
+                  paramsSnapshot: captured.params,
+                });
+                setNotice('Embedded in notebook');
+              } catch (e) {
+                setProblem(e instanceof Error ? e.message : String(e));
+              } finally {
+                setBusy(false);
+              }
+            })();
+          }}
+        >
+          Embed in notebook
+        </button>
+      )}
+      {onExportRunToTable !== undefined && (
+        <button
+          type="button"
+          className="rounded border border-border bg-background px-2 py-1 text-xs hover:bg-muted disabled:opacity-50"
+          disabled={busy}
+          onClick={() => {
+            void (async () => {
+              setProblem(null);
+              setNotice(null);
+              try {
+                await onExportRunToTable();
+                setNotice('Exported run to table');
+              } catch (e) {
+                setProblem(e instanceof Error ? e.message : String(e));
+              }
+            })();
+          }}
+        >
+          Export run to table
+        </button>
+      )}
+      {notice !== null && (
+        <p role="status" className="text-xs text-emerald-500">
+          {notice}
+        </p>
+      )}
       {failure !== null && (
         <div role="alert" className="flex items-center justify-between gap-2 text-xs text-destructive">
           <span>{failure}</span>
