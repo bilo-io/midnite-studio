@@ -695,3 +695,62 @@ describe('mouse and focus reports keeping the pty from ever going quiet', () => 
     },
   );
 });
+
+describe('the deadline a report sets', () => {
+  const MOVE = '\x1b[<35;4;4M';
+
+  const stream = async (h: Harness, watcher: ReturnType<typeof createAgentWatcher>, ms: number) => {
+    for (let elapsed = 0; elapsed < ms; elapsed += 100) {
+      watcher.noteOutput('pty-1');
+      h.clock.advance(100);
+      await settle();
+    }
+  };
+
+  const reportedLongAgo = () => {
+    const h = harness(shellOnly);
+    const watcher = createAgentWatcher(h.deps);
+    watcher.track('pty-1', SHELL_PID, null);
+    watcher.noteInput('pty-1', MOVE);
+    h.clock.advance(10_000);
+    return { h, watcher };
+  };
+
+  it('expires unused, so later streaming output is not probed at once', async () => {
+    const { h, watcher } = reportedLongAgo();
+    await stream(h, watcher, QUIET_MS);
+    expect(h.reads()).toBe(0);
+  });
+
+  it('is set anew by a report after an expired one', async () => {
+    const { h, watcher } = reportedLongAgo();
+    watcher.noteInput('pty-1', MOVE);
+    await stream(h, watcher, QUIET_MS);
+    expect(h.reads()).toBe(1);
+  });
+
+  // Another pty's read, inside the TTL, predates the program that has since started in this one.
+  it('makes its probe read the process table afresh', async () => {
+    const otherShell: ProcessRow = { ...shellOnly[0]!, pid: 70_000 };
+    const vim: ProcessRow = { pid: 70_100, ppid: SHELL_PID, stat: 'S+', rssBytes: 0, cpuPercent: 0, args: 'vim' };
+    const h = harness([...shellOnly, otherShell]);
+    const watcher = createAgentWatcher(h.deps);
+    watcher.track('pty-1', SHELL_PID, null);
+    watcher.track('pty-2', otherShell.pid, null);
+
+    watcher.noteInput('pty-1', MOVE);
+    h.clock.advance(2);
+    watcher.noteOutput('pty-2');
+    h.clock.advance(QUIET_MS);
+    await settle();
+
+    watcher.noteInput('pty-1', 'vim\r');
+    h.setRows([...shellOnly, otherShell, vim]);
+    watcher.noteOutput('pty-1');
+    h.clock.advance(ROWS_TTL_MS / 2);
+    await settle();
+
+    expect(h.emittedCommands.filter((event) => event.ptyId === 'pty-1')).toEqual([{ ptyId: 'pty-1', command: 'vim' }]);
+    expect(watcher.currentForeground('pty-1')).toEqual({ command: 'vim' });
+  });
+});

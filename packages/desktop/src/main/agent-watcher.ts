@@ -83,11 +83,15 @@ export const QUIET_MS = 1500;
  * stale, long enough that the common case is one subprocess rather than one per
  * terminal.
  *
- * **Must stay below {@link QUIET_MS}**, and a test asserts it. A probe fires
+ * **Must stay below {@link QUIET_MS}**, and a test asserts it. A debounced probe fires
  * `QUIET_MS` after the last output, so a snapshot reused at the TTL's limit was
  * still taken *after* whatever that output was announcing. Raise this above
  * `QUIET_MS` and "the agent just started" becomes answerable from a snapshot
  * taken before it did — in both directions, with nothing else failing.
+ *
+ * A probe forced by {@link REPORT_PROBE_MS} follows no silence, so that argument does not cover it:
+ * it always reads afresh. A program may have started since another pty's read, and calling its pane
+ * "at the prompt" would turn off the reporting it just turned on.
  */
 export const ROWS_TTL_MS = 250;
 
@@ -200,9 +204,10 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
    */
   let cached: { at: number; rows: Promise<ProcessRow[] | null> } | null = null;
 
-  const rowsNow = (): Promise<ProcessRow[] | null> => {
+  /** `fresh` neither reuses a read nor joins one in flight; its own is shared like any other. */
+  const rowsNow = (fresh: boolean): Promise<ProcessRow[] | null> => {
     const at = deps.now();
-    if (cached && at - cached.at < ROWS_TTL_MS) return cached.rows;
+    if (!fresh && cached && at - cached.at < ROWS_TTL_MS) return cached.rows;
     const rows = deps.readRows();
     cached = { at, rows };
     return rows;
@@ -218,7 +223,7 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     if (forced) entry.forcedAt = startedAt;
     entry.deadline = null;
 
-    const [rows, roster] = await Promise.all([rowsNow(), deps.listRoster()]);
+    const [rows, roster] = await Promise.all([rowsNow(forced), deps.listRoster()]);
     /*
       A read that failed says nothing, and saying nothing is the right answer:
       reporting `null` on a machine where `ps` is unavailable would strip every
@@ -241,8 +246,10 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     const command = fg ? commandLabel(fg.args) : null;
     // Output during the read means a program may just have started: "nothing running" cannot be
     // trusted, and that output has already scheduled the probe that will answer properly. The exception
-    // is a forced probe with nothing typed lately: starting a program takes input, so what is arriving
-    // is the shell echoing reports, and waiting for it to stop is what never happens.
+    // is a forced probe with nothing typed lately: what is arriving is then taken to be the shell
+    // echoing reports, and waiting for it to stop is what never happens. Not certain: `a; b`, a loop
+    // or `initialInput` (written past `writePty`) start programs with nothing typed. Resetting one
+    // takes the read falling in the gap before it and its modes arriving while that read runs.
     const echo = forced && still.typedAt <= startedAt - QUIET_MS;
     if (command !== null || still.outputs === outputs || echo) {
       const atPrompt = command === null && atShellPrompt(rows, still.pid);
