@@ -39,6 +39,8 @@ export function createLifeEngine(): SimEngine<LifeParams, LifeState> {
   let nxt = new Uint8Array(0);
   let generation = 0;
   let population = 0;
+  let births = 0;
+  let deaths = 0;
   const birth = new Uint8Array(9);
   const survive = new Uint8Array(9);
 
@@ -69,10 +71,14 @@ export function createLifeEngine(): SimEngine<LifeParams, LifeState> {
       const density = Math.min(1, Math.max(0, params.density));
       for (let i = 0; i < cur.length; i++) cur[i] = rand() < density ? 1 : 0;
       generation = 0;
+      births = 0;
+      deaths = 0;
       count();
     },
     step() {
       let pop = 0;
+      let b = 0;
+      let d = 0;
       for (let y = 0; y < h; y++) {
         const up = (y === 0 ? h - 1 : y - 1) * w;
         const mid = y * w;
@@ -82,7 +88,10 @@ export function createLifeEngine(): SimEngine<LifeParams, LifeState> {
           const r = x === w - 1 ? 0 : x + 1;
           const n =
             cur[up + l]! + cur[up + x]! + cur[up + r]! + cur[mid + l]! + cur[mid + r]! + cur[dn + l]! + cur[dn + x]! + cur[dn + r]!;
-          const alive = cur[mid + x] === 1 ? survive[n]! : birth[n]!;
+          const was = cur[mid + x] === 1;
+          const alive = was ? survive[n]! : birth[n]!;
+          if (!was && alive === 1) b += 1;
+          else if (was && alive === 0) d += 1;
           nxt[mid + x] = alive;
           pop += alive;
         }
@@ -92,12 +101,20 @@ export function createLifeEngine(): SimEngine<LifeParams, LifeState> {
       nxt = t;
       generation += 1;
       population = pop;
+      births = b;
+      deaths = d;
     },
     snapshot(out) {
       for (let i = 0; i < cur.length; i++) out[i] = cur[i]!;
       return cur.length;
     },
-    stats: () => ({ population, generation }),
+    stats: () => ({
+      population,
+      generation,
+      births,
+      deaths,
+      density: cur.length === 0 ? 0 : (population / cur.length) * 100,
+    }),
     serialise: () => ({ width: w, height: h, cells: cur.slice(), generation }),
     restore(state) {
       if (state.width !== w || state.height !== h || state.cells.length !== w * h) throw new Error('Grid size does not match');

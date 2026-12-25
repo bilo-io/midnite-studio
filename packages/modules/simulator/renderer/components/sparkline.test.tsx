@@ -1,6 +1,6 @@
 // vitest/jsdom: the sparkline is plain SVG, so DOM queries are enough.
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Sparkline } from './sparkline';
 
@@ -35,7 +35,24 @@ describe('Sparkline', () => {
         ]}
       />,
     );
-    const y = (label: string) => Number(container.querySelector(`[data-series="${label}"]`)!.getAttribute('points')!.split(' ')[0]!.split(',')[1]);
+    const y = (label: string) =>
+      Number(container.querySelector(`[data-series="${label}"]`)!.getAttribute('points')!.split(' ')[0]!.split(',')[1]);
     expect(y('small')).toBeGreaterThan(y('big'));
+  });
+
+  it('displays min/max readout and invokes onClear when clicked', () => {
+    const onClear = vi.fn();
+    render(
+      <Sparkline
+        series={[
+          { label: 'Kinetic', color: '#38bdf8', values: [2, 5, 12] },
+          { label: 'Potential', color: '#f472b6', values: [-10, -4, -1] },
+        ]}
+        onClear={onClear}
+      />,
+    );
+    expect(screen.getByTestId('sparkline-minmax').textContent).toBe('min -10 · max 12');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear chart history' }));
+    expect(onClear).toHaveBeenCalledTimes(1);
   });
 });
