@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FrameChromeProvider } from '@midnite/studio-frame';
+import { FrameChromeProvider, type FrameMenuEntry } from '@midnite/studio-frame';
 import type { ScienceNotebook } from '@midnite/studio-shared';
 
 import { SCIENCE_CHROME } from '../compose/science-chrome';
@@ -136,5 +136,37 @@ describe('NotebookEditor', () => {
     expect(screen.getByTestId('variables-inspector')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close variables inspector' }));
     expect(screen.queryByTestId('variables-inspector')).toBeNull();
+  });
+});
+
+describe('Export', () => {
+  const exportNotebook = vi.fn();
+  const openMenu = vi.fn<(point: { clientX: number; clientY: number }, items: FrameMenuEntry[]) => void>();
+
+  async function choose(label: string) {
+    vi.useRealTimers();
+    Object.assign(window.midniteStudio!.science!, { exportNotebook });
+    render(
+      <FrameChromeProvider chrome={{ ...SCIENCE_CHROME, useDialogs: () => ({ ...SCIENCE_CHROME.useDialogs(), openMenu }) }}>
+        <NotebookEditor notebook={notebook} onSaved={() => undefined} />
+      </FrameChromeProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Text cell'), { target: { value: 'Not saved yet' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const item = openMenu.mock.calls.at(-1)![1].find((i) => 'label' in i && i.label === label);
+    act(() => (item as { onSelect: () => void }).onSelect());
+  }
+
+  it('writes what is on screen, unsaved edits included, and names the file', async () => {
+    exportNotebook.mockResolvedValue({ ok: true, value: { name: 'Kinematics.md' } });
+    await choose('Markdown (.md)');
+    expect((await screen.findByRole('status')).textContent).toBe('Exported to Kinematics.md');
+    expect(exportNotebook).toHaveBeenCalledWith({ format: 'md', content: '# Kinematics\n\nNot saved yet\n', suggestedName: 'Kinematics' });
+  });
+
+  it('says why an export failed', async () => {
+    exportNotebook.mockResolvedValue({ ok: false, kind: 'error', message: 'disk full' });
+    await choose('Web page (.html)');
+    expect((await screen.findByRole('alert')).textContent).toBe('Not exported — disk full');
   });
 });

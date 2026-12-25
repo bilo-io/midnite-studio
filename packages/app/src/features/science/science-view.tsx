@@ -1,5 +1,24 @@
-import { SCIENCE_NAV_GROUP, scienceManifest, SciencePane } from '@midnite/studio-module-science/renderer';
-import { SIMULATOR_NAV_GROUP, simulatorManifest, SimulatorPane } from '@midnite/studio-module-simulator/renderer';
+import { useCallback } from 'react';
+
+import { reportFailure, useToastStore } from '@midnite/studio-frame';
+import {
+  appendToNotebook,
+  SCIENCE_NAV_GROUP,
+  scienceManifest,
+  SciencePane,
+  type NotebookAppendResult,
+  type RenderSimulationCell,
+} from '@midnite/studio-module-science/renderer';
+import {
+  EmbeddedSimCard,
+  requestScenario,
+  SIMULATOR_NAV_GROUP,
+  simulatorManifest,
+  SimulatorPane,
+  type EmbedScenarioPayload,
+  type ExportRunPayload,
+} from '@midnite/studio-module-simulator/renderer';
+import { simViewForKind, type ScienceSimulationCell } from '@midnite/studio-shared';
 
 import {
   useScienceUi,
@@ -7,6 +26,23 @@ import {
   type ScienceTab,
   type SimulatorTab,
 } from './science-ui-store';
+
+/** Says where a cell went, with a way to go and see it, or why it did not. */
+function announce(result: NotebookAppendResult): NotebookAppendResult {
+  if (result.ok) {
+    useToastStore.getState().addToast({
+      message: `Added to “${result.value.title}”`,
+      status: 'success',
+      action: { label: 'Open notebook', onAction: () => useScienceUi.getState().setTab('notebooks') },
+    });
+  } else reportFailure(result);
+  return result;
+}
+
+const embedInNotebook = async (payload: EmbedScenarioPayload) => announce(await appendToNotebook({ kind: 'simulation', ...payload }));
+
+const exportRunToTable = async ({ title, columns, rows }: ExportRunPayload) =>
+  announce(await appendToNotebook({ kind: 'table', name: title, columns, rows }));
 
 const SCIENCE_VIEW_IDS = new Set<string>(['notebooks', 'templates', 'reference']);
 const SIM_VIEW_IDS = new Set<string>(['sim-automata', 'sim-worlds', 'sim-agents']);
@@ -27,6 +63,34 @@ export function ScienceView() {
   const activeNavViews = section === 'science' ? SCIENCE_NAV_GROUP.views : SIMULATOR_NAV_GROUP.views;
   const activeViewId = section === 'science' ? scienceView : simView;
   const activeViewLabel = activeNavViews.find((v) => v.id === activeViewId)?.label ?? activeViewId;
+
+  const openSimulation = useCallback(
+    (cell: ScienceSimulationCell) => {
+      requestScenario({ id: cell.scenarioId, kind: cell.simKind });
+      setSection('simulator');
+      setSimView(simViewForKind(cell.simKind));
+    },
+    [setSection, setSimView],
+  );
+
+  const renderSimulationCell = useCallback<RenderSimulationCell>(
+    ({ cell, active, onActivate, onDeactivate, onOpenInSimulator, onSyncParams }) => (
+      <EmbeddedSimCard
+        scenarioId={cell.scenarioId}
+        simKind={cell.simKind}
+        title={cell.title}
+        seed={cell.seed}
+        paramsSnapshot={cell.paramsSnapshot}
+        notes={cell.notes}
+        active={active}
+        onActivate={onActivate}
+        onDeactivate={onDeactivate}
+        onOpenInSimulator={onOpenInSimulator}
+        onSyncParams={onSyncParams}
+      />
+    ),
+    [],
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -99,6 +163,8 @@ export function ScienceView() {
                 setScienceView(next as ScienceTab);
               }
             }}
+            renderSimulationCell={renderSimulationCell}
+            onOpenSimulation={openSimulation}
           />
         </div>
         <div
@@ -115,6 +181,8 @@ export function ScienceView() {
                 setSimView(next as SimulatorTab);
               }
             }}
+            onEmbedInNotebook={embedInNotebook}
+            onExportRunToTable={exportRunToTable}
           />
         </div>
       </div>

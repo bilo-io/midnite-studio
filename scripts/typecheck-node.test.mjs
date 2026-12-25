@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NODE_PROJECTS, projectDir } from './gate-projects-check.mjs';
-import { buildTypecheckTargets, runWithConcurrency } from './typecheck-node.mjs';
+import { buildTypecheckTargets, runWithConcurrency, selectProjects } from './typecheck-node.mjs';
 
 describe('buildTypecheckTargets', () => {
   it('maps node projects to their tsconfig paths correctly', () => {
@@ -28,5 +28,13 @@ describe('runWithConcurrency', () => {
   it('handles empty items array', async () => {
     const results = await runWithConcurrency([], 4, async () => 1);
     expect(results).toEqual([]);
+  });
+});
+
+describe('selectProjects', () => {
+  it('takes every node project by default and only the named node-portable ones with --only', () => {
+    expect(selectProjects([])).toEqual(NODE_PROJECTS);
+    expect(selectProjects(['--only=app,desktop,module-science'])).toEqual(['app', 'module-science']);
+    expect(selectProjects(['--only='])).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@ import {
   type ScienceRequest,
 } from '@midnite/studio-shared';
 
+import { exportNotebook, importNotebook } from './notebook-files';
 import { createNotebookStore, type NotebookStore } from './notebook-store';
 import type { ScienceModuleServices } from './module';
 
@@ -79,6 +80,10 @@ async function dispatch(store: NotebookStore, services: ScienceModuleServices, r
       return importStructure(services.showOpenDialog);
     case 'importTable':
       return importTable(services.showOpenDialog);
+    case 'exportNotebook':
+      return exportNotebook(services.showSaveDialog, req);
+    case 'importNotebook':
+      return importNotebook(services.showOpenDialog);
   }
 }
 

@@ -4,6 +4,7 @@ import { createForgeHostBridge } from '@midnite/studio-feature-forge-host/bridge
 import { createReportBridge } from '@midnite/studio-feature-report/bridge';
 import { createStartupBridge } from '@midnite/studio-module-startup/bridge';
 import { createScienceBridge } from '@midnite/studio-module-science/bridge';
+import { createSimulatorBridge } from '@midnite/studio-module-simulator/bridge';
 import { createHealthBridge } from '@midnite/studio-module-health/bridge';
 import { createWindowChromeBridge } from '@midnite/studio-runtime/app-main/window-chrome-preload';
 
@@ -186,6 +187,7 @@ const bridge: Pick<
   | 'forgeHost'
   | 'startup'
   | 'science'
+  | 'simulator'
   | 'health'
   | 'watch'
   | 'settings'
@@ -1296,6 +1298,7 @@ const bridge: Pick<
   // Studio's Startup view: the Startup module's own bridge half, so Studio and Midnite Startup expose the same ops.
   startup: createStartupBridge(ipcRenderer).startup,
   science: createScienceBridge(ipcRenderer).science,
+  simulator: createSimulatorBridge(ipcRenderer).simulator,
   health: createHealthBridge(ipcRenderer).health,
   systemHealth: () => call(CHANNELS.systemHealth),
   systemHealthStartSshAgent: () => call(CHANNELS.systemHealthStartSshAgent),

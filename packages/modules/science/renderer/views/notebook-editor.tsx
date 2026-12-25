@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import { LuArrowDown, LuArrowUp, LuCopy, LuPlus, LuTrash2, LuVariable } from 'react-icons/lu';
+import { LuArrowDown, LuArrowUp, LuCopy, LuDownload, LuPlus, LuTrash2, LuVariable } from 'react-icons/lu';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
-import type { ScienceCell, ScienceNotebook } from '@midnite/studio-shared';
+import type { ScienceCell, ScienceExportFormat, ScienceNotebook, ScienceSimulationCell, ScienceTableCell } from '@midnite/studio-shared';
 
 import type { PlotSamples } from '../plot/sample';
+import { trackOpenDraft } from '../notebook-append';
 import { blankCell, createNotebookDraft, duplicateCell, moveCell, type CellKind } from '../notebook-draft';
 import { useCompute } from '../compute/compute-worker-factory';
 import { ComputeResult } from './compute-cell';
 import { MoleculeCellView } from './molecule-cell';
 import { PlotCellView } from './plot-cell';
 import { MarkdownCell } from './markdown-cell';
+import { SimulationCellView, type RenderSimulationCell } from './simulation-cell';
 import { TableCellView } from './table-cell';
 import { VariablesInspector } from './variables-inspector';
 
@@ -21,6 +23,13 @@ const KINDS: { kind: CellKind; label: string }[] = [
   { kind: 'plot', label: 'Plot' },
   { kind: 'table', label: 'Table' },
   { kind: 'molecule', label: 'Molecule' },
+  { kind: 'simulation', label: 'Simulation' },
+];
+
+const EXPORTS: { format: ScienceExportFormat; label: string }[] = [
+  { format: 'md', label: 'Markdown (.md)' },
+  { format: 'html', label: 'Web page (.html)' },
+  { format: 'json', label: 'Midnyte notebook (.json)' },
 ];
 
 const VIEW_SHORTCUTS: Record<string, string> = {
@@ -35,6 +44,10 @@ type Props = {
   onSaved: () => void;
   /** Optional view switcher so Cmd/Ctrl+1..3 can jump between Science sub-views. */
   onView?: (view: string) => void;
+  /** Host-injected renderer for `simulation` cells (keeps Science decoupled from Simulator). */
+  renderSimulationCell?: RenderSimulationCell;
+  /** Called when a user clicks "Open in Simulator" on a simulation cell. */
+  onOpenSimulation?: (cell: ScienceSimulationCell) => void;
 };
 
 /**
@@ -42,8 +55,9 @@ type Props = {
  * `useFrameChrome().IconButton`, an Add cell menu, scoped keyboard shortcuts, and an autosaving draft. Keyed by
  * notebook id by its parent, so switching notebooks remounts it and the old draft flushes on unmount.
  */
-export function NotebookEditor({ notebook, onSaved, onView }: Props) {
-  const { IconButton } = useFrameChrome();
+export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell, onOpenSimulation }: Props) {
+  const { IconButton, useDialogs } = useFrameChrome();
+  const dialogs = useDialogs();
   const draft = useMemo(
     () =>
       createNotebookDraft({
@@ -55,20 +69,23 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [notebook.id],
   );
-  useEffect(
-    () => () => {
-      void draft.flush().finally(() => draft.dispose());
-    },
-    [draft],
-  );
+  // Registered so a cell added from outside (Simulator's "Embed in notebook") lands in this draft; released with a flush.
+  useEffect(() => trackOpenDraft(notebook.id, draft), [notebook.id, draft]);
 
   const state = useStore(draft);
   const cells = state.notebook.cells;
+  const tableCells = useMemo(
+    () => cells.filter((c): c is ScienceTableCell => c.kind === 'table'),
+    [cells],
+  );
   const compute = useCompute(cells);
   const [title, setTitle] = useState(state.notebook.title);
   const [adding, setAdding] = useState(false);
   const [activeCellId, setActiveCellId] = useState<string | null>(cells[0]?.id ?? null);
+  const [activeSimulationCellId, setActiveSimulationCellId] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [exported, setExported] = useState<{ ok: boolean; text: string } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const cellRefs = useRef(new Map<string, HTMLElement>());
 
   const insertSymbolIntoActiveCell = (symbol: string) => {
@@ -117,6 +134,25 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
     if (res.ok) {
       draft.setSavedTitle(next);
       onSaved();
+    }
+  };
+
+  /** Writes what is on screen, answers included, to a file the user picks, and says how it went. */
+  const exportAs = async (format: ScienceExportFormat) => {
+    setExporting(true);
+    setExported(null);
+    try {
+      // The exporters bring a server-side React renderer with them: loaded only when one is used.
+      const { exportNotebookText } = await import('../io/export-notebook');
+      const { notebook: current } = draft.getState();
+      const content = exportNotebookText(format, current, compute);
+      const res = (await bridge()?.science?.exportNotebook({ format, content, suggestedName: current.title })) ?? noBridge<{ name: string } | { cancelled: true }>();
+      if (!res.ok) setExported({ ok: false, text: `Not exported — ${res.kind === 'error' ? res.message : 'the file could not be written'}` });
+      else if ('name' in res.value) setExported({ ok: true, text: `Exported to ${res.value.name}` });
+    } catch (e) {
+      setExported({ ok: false, text: `Not exported — ${e instanceof Error ? e.message : String(e)}` });
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -182,6 +218,27 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
         ) : state.dirty ? (
           <span className="text-xs opacity-60">Saving…</span>
         ) : null}
+        {exported !== null ? (
+          <span role={exported.ok ? 'status' : 'alert'} className={`min-w-0 truncate text-xs ${exported.ok ? 'opacity-70' : 'text-red-400'}`} title={exported.text}>
+            {exported.text}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          aria-haspopup="menu"
+          disabled={exporting}
+          onClick={(e) => {
+            const { left, bottom } = e.currentTarget.getBoundingClientRect();
+            dialogs.openMenu?.(
+              { clientX: left, clientY: bottom + 4 },
+              EXPORTS.map(({ format, label }) => ({ label, onSelect: () => void exportAs(format) })),
+            );
+          }}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs transition-colors hover:bg-muted disabled:opacity-50"
+        >
+          <LuDownload className="h-3.5 w-3.5" aria-hidden />
+          <span>{exporting ? 'Exporting…' : 'Export'}</span>
+        </button>
         <button
           type="button"
           aria-pressed={inspectorOpen}
@@ -199,7 +256,7 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
         </button>
       </header>
       <div className="flex min-h-0 flex-1">
-        <div className="flex-1 space-y-3 overflow-auto p-4">
+        <div className="flex-1 space-y-3 overflow-auto px-4 pb-4 pt-9">
         {cells.map((cell, index) => {
           const isActive = activeCellId === cell.id;
           return (
@@ -219,7 +276,8 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
                 isActive ? 'border-border/80 bg-muted/20' : 'border-transparent hover:border-border'
               }`}
             >
-              <div className="absolute right-1 top-1 hidden items-center gap-0.5 rounded-md border border-border bg-background/95 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
+              {/* Above the cell, not over it: a cell keeps its own buttons in that corner. */}
+              <div className="absolute bottom-full right-1 z-10 hidden items-center gap-0.5 rounded-md border border-border bg-background/95 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
                 <IconButton
                   icon={LuArrowUp}
                   label="Move cell up"
@@ -245,12 +303,21 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
                   label="Delete cell"
                   size="sm"
                   tone="danger"
-                  onClick={() => draft.setCells((cs) => cs.filter((c) => c.id !== cell.id))}
+                  onClick={() => {
+                    if (activeSimulationCellId === cell.id) setActiveSimulationCellId(null);
+                    draft.setCells((cs) => cs.filter((c) => c.id !== cell.id));
+                  }}
                 />
               </div>
               <CellBody
                 cell={cell}
                 samples={compute.samples[cell.id]}
+                simulationActive={activeSimulationCellId === cell.id}
+                onActivateSimulation={() => setActiveSimulationCellId(cell.id)}
+                onDeactivateSimulation={() => setActiveSimulationCellId((cur) => (cur === cell.id ? null : cur))}
+                onOpenSimulation={onOpenSimulation}
+                renderSimulationCell={renderSimulationCell}
+                tableCells={tableCells}
                 onChange={(next) => setCell(cell.id, next)}
                 onCommit={() => focusNextCell(index)}
               />
@@ -306,11 +373,23 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
 function CellBody({
   cell,
   samples,
+  simulationActive,
+  onActivateSimulation,
+  onDeactivateSimulation,
+  onOpenSimulation,
+  renderSimulationCell,
+  tableCells,
   onChange,
   onCommit,
 }: {
   cell: ScienceCell;
   samples: PlotSamples | undefined;
+  simulationActive: boolean;
+  onActivateSimulation: () => void;
+  onDeactivateSimulation: () => void;
+  onOpenSimulation?: (cell: ScienceSimulationCell) => void;
+  renderSimulationCell?: RenderSimulationCell;
+  tableCells: readonly ScienceTableCell[];
   onChange: (cell: ScienceCell) => void;
   onCommit?: () => void;
 }) {
@@ -329,10 +408,22 @@ function CellBody({
         />
       );
     case 'plot':
-      return <PlotCellView cell={cell} samples={samples} onChange={onChange} />;
+      return <PlotCellView cell={cell} samples={samples} tableCells={tableCells} onChange={onChange} />;
     case 'molecule':
       return <MoleculeCellView cell={cell} onChange={onChange} />;
     case 'table':
       return <TableCellView cell={cell} onChange={onChange} />;
+    case 'simulation':
+      return (
+        <SimulationCellView
+          cell={cell}
+          active={simulationActive}
+          onActivate={onActivateSimulation}
+          onDeactivate={onDeactivateSimulation}
+          onOpenInSimulator={() => onOpenSimulation?.(cell)}
+          onChange={onChange}
+          renderSimulationCell={renderSimulationCell}
+        />
+      );
   }
 }

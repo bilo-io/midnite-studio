@@ -8,6 +8,8 @@
  */
 import { z } from 'zod';
 
+import { SimKindSchema, SimScenarioIdSchema } from './simulator';
+
 export const ScienceNotebookIdSchema = z.string().regex(/^nb-[a-z0-9]{12}$/);
 export type ScienceNotebookId = z.infer<typeof ScienceNotebookIdSchema>;
 
@@ -22,6 +24,16 @@ export const SCIENCE_MOLECULE_MAX_BYTES = 10 * 1024 * 1024;
 /** Longest CSV/TSV/JSON table file a notebook imports. */
 export const SCIENCE_TABLE_MAX_BYTES = 5 * 1024 * 1024;
 export const SCIENCE_MAX_CELLS = 500;
+/** Largest `.md`, `.ipynb` or `.json` file a notebook is imported from; main checks it before reading. */
+export const SCIENCE_NOTEBOOK_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+/** Longest exported document main writes. */
+export const SCIENCE_EXPORT_MAX_CHARS = 64 * 1024 * 1024;
+
+export const SCIENCE_EXPORT_FORMATS = ['md', 'html', 'json'] as const;
+export type ScienceExportFormat = (typeof SCIENCE_EXPORT_FORMATS)[number];
+export const SCIENCE_IMPORT_FORMATS = ['md', 'ipynb', 'json'] as const;
+export type ScienceImportFormat = (typeof SCIENCE_IMPORT_FORMATS)[number];
+
 
 export const ScienceTableCellValueSchema = z.union([z.number().finite(), z.string(), z.null()]);
 export type ScienceTableCellValue = z.infer<typeof ScienceTableCellValueSchema>;
@@ -33,6 +45,24 @@ export const ScienceTableVarNameSchema = z
 
 const ScienceMarkdownCellSchema = z.object({ kind: z.literal('markdown'), id: CellIdSchema, source: z.string().max(100_000) });
 const ScienceComputeCellSchema = z.object({ kind: z.literal('compute'), id: CellIdSchema, source: z.string().max(20_000) });
+export const SCIENCE_PLOT_MODES = ['line', 'scatter', 'bar'] as const;
+export const SciencePlotModeSchema = z.enum(SCIENCE_PLOT_MODES);
+export type SciencePlotMode = z.infer<typeof SciencePlotModeSchema>;
+
+export const SciencePlotFitSchema = z.object({
+  kind: z.enum(['linear', 'poly']),
+  degree: z.number().int().min(1).max(5).optional(),
+  seriesIndex: z.number().int().min(0).max(3),
+});
+export type SciencePlotFit = z.infer<typeof SciencePlotFitSchema>;
+
+export const SciencePlotDataSourceSchema = z.object({
+  tableCellId: CellIdSchema,
+  xColumn: z.string().min(1).max(60),
+  yColumns: z.array(z.string().min(1).max(60)).min(1).max(4),
+});
+export type SciencePlotDataSource = z.infer<typeof SciencePlotDataSourceSchema>;
+
 const SciencePlotCellSchema = z.object({
   kind: z.literal('plot'),
   id: CellIdSchema,
@@ -42,6 +72,12 @@ const SciencePlotCellSchema = z.object({
     .max(4),
   x: z.object({ min: z.number().finite(), max: z.number().finite() }).refine((r) => r.max > r.min),
   y: z.union([z.literal('auto'), z.object({ min: z.number().finite(), max: z.number().finite() })]),
+  mode: SciencePlotModeSchema.optional(),
+  fit: SciencePlotFitSchema.optional(),
+  dataSource: SciencePlotDataSourceSchema.optional(),
+  title: z.string().max(120).optional(),
+  xLabel: z.string().max(60).optional(),
+  yLabel: z.string().max(60).optional(),
 });
 const ScienceMoleculeCellSchema = z.object({
   kind: z.literal('molecule'),
@@ -62,6 +98,18 @@ export const ScienceTableCellSchema = z.object({
 });
 export type ScienceTableCell = z.infer<typeof ScienceTableCellSchema>;
 
+export const ScienceSimulationCellSchema = z.object({
+  kind: z.literal('simulation'),
+  id: CellIdSchema,
+  scenarioId: SimScenarioIdSchema,
+  simKind: SimKindSchema,
+  title: z.string().min(1).max(200),
+  seed: z.number().int(),
+  paramsSnapshot: z.record(z.string(), z.unknown()).optional(),
+  notes: z.string().max(1_000).optional(),
+});
+export type ScienceSimulationCell = z.infer<typeof ScienceSimulationCellSchema>;
+
 const ScienceCellV1Schema = z.discriminatedUnion('kind', [
   ScienceMarkdownCellSchema,
   ScienceComputeCellSchema,
@@ -75,6 +123,7 @@ export const ScienceCellSchema = z.discriminatedUnion('kind', [
   SciencePlotCellSchema,
   ScienceMoleculeCellSchema,
   ScienceTableCellSchema,
+  ScienceSimulationCellSchema,
 ]);
 export type ScienceCell = z.infer<typeof ScienceCellSchema>;
 
@@ -136,5 +185,14 @@ export const ScienceRequestSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('importStructure') }),
   /** Opens the native picker for a CSV, TSV, or JSON table file (Phase 158 Theme C). */
   z.object({ op: z.literal('importTable') }),
+  /** Saves an exported notebook where the native save dialog says (Phase 158 Theme E). */
+  z.object({
+    op: z.literal('exportNotebook'),
+    format: z.enum(SCIENCE_EXPORT_FORMATS),
+    content: z.string().max(SCIENCE_EXPORT_MAX_CHARS),
+    suggestedName: z.string().max(200),
+  }),
+  /** Opens the native picker for a `.md`, `.ipynb` or `.json` file; the renderer parses the text. */
+  z.object({ op: z.literal('importNotebook') }),
 ]);
 export type ScienceRequest = z.infer<typeof ScienceRequestSchema>;

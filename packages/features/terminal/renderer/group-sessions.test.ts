@@ -92,6 +92,21 @@ describe('groupSessionsByWorkspace', () => {
     ]);
   });
 
+  it('lists pinned workspaces first, in pin order, even with no sessions', () => {
+    const workspaces = [ws('alpha', '/work/alpha'), ws('beta', '/work/beta'), ws('gamma', '/work/gamma')];
+    const folders = groupSessionsByFolder(
+      [row('s1', { cwd: '/work/alpha' }), row('s2', { cwd: '/work/beta' })],
+      {},
+    );
+    // `deleted` was pinned and no longer exists.
+    const result = groupSessionsByWorkspace(folders, workspaces, ['gamma', 'deleted', 'beta']);
+    expect(result.workspaces.map((w) => [w.id, w.pinned, w.folders.length])).toEqual([
+      ['gamma', true, 0],
+      ['beta', true, 1],
+      ['alpha', false, 1],
+    ]);
+  });
+
   it('returns all folders in ungrouped when workspaces is empty', () => {
     const folders = groupSessionsByFolder([row('s1', { cwd: '/repo/a' })], {});
     const result = groupSessionsByWorkspace(folders, []);

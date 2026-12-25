@@ -23,6 +23,17 @@ const tableCell = {
   sourceFile: 'readings.csv',
 };
 
+const simulationCell = {
+  kind: 'simulation' as const,
+  id: 'c-ffffffff',
+  scenarioId: 'sim-abcdefghij12',
+  simKind: 'nbody' as const,
+  title: 'Sun-Earth-Moon',
+  seed: 1,
+  paramsSnapshot: { G: 1, dt: 0.01 },
+  notes: 'Baseline orbit',
+};
+
 const notebook: ScienceNotebook = {
   version: 2,
   id: 'nb-abcdefghij12',
@@ -36,6 +47,7 @@ const notebook: ScienceNotebook = {
     { kind: 'plot', id: 'c-cccccccc', series: [{ expr: 'sin(x)' }], x: { min: 0, max: 6.28 }, y: 'auto' },
     { kind: 'molecule', id: 'c-dddddddd', name: 'water', format: 'xyz', text: '3\n\nO 0 0 0\nH 0 0 1\nH 0 1 0' },
     tableCell,
+    simulationCell,
   ],
 };
 
@@ -49,7 +61,7 @@ describe('science schemas', () => {
     const v1 = {
       ...notebook,
       version: 1,
-      cells: notebook.cells.filter((c) => c.kind !== 'table'),
+      cells: notebook.cells.filter((c) => c.kind !== 'table' && c.kind !== 'simulation'),
     };
     expect(migrateScienceNotebook(v1)).toEqual({ ...v1, version: 2 });
   });
@@ -70,6 +82,16 @@ describe('science schemas', () => {
     expect(ScienceCellSchema.safeParse({ ...tableCell, sourceFile: 'x'.repeat(261) }).success).toBe(false);
   });
 
+  it('validates simulation cell schema limits', () => {
+    expect(ScienceCellSchema.safeParse(simulationCell).success).toBe(true);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, paramsSnapshot: undefined, notes: undefined }).success).toBe(true);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, scenarioId: '../bad' }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, simKind: 'unknown' }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, title: '' }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, seed: 1.5 }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, notes: 'x'.repeat(1_001) }).success).toBe(false);
+  });
+
   it('rejects a path-shaped id', () => {
     expect(ScienceNotebookSchema.safeParse({ ...notebook, id: '../x' }).success).toBe(false);
     expect(ScienceRequestSchema.safeParse({ op: 'read', id: '../x' }).success).toBe(false);
@@ -78,6 +100,31 @@ describe('science schemas', () => {
   it('rejects a plot whose x range is not increasing', () => {
     const bad = { ...notebook, cells: [{ kind: 'plot', id: 'c-cccccccc', series: [{ expr: 'x' }], x: { min: 1, max: 1 }, y: 'auto' }] };
     expect(ScienceNotebookSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('validates extended plot cell fields (mode, fit, dataSource, labels)', () => {
+    const extended = {
+      kind: 'plot',
+      id: 'c-cccccccc',
+      series: [{ expr: 'x' }],
+      x: { min: 0, max: 10 },
+      y: 'auto',
+      mode: 'scatter',
+      fit: { kind: 'poly', degree: 3, seriesIndex: 0 },
+      dataSource: { tableCellId: 'c-eeeeeeee', xColumn: 'time', yColumns: ['temp'] },
+      title: 'Temperature vs Time',
+      xLabel: 'time (s)',
+      yLabel: 'temp (C)',
+    };
+    expect(ScienceCellSchema.safeParse(extended).success).toBe(true);
+    expect(ScienceCellSchema.safeParse({ ...extended, mode: 'pie' }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, fit: { kind: 'poly', degree: 6, seriesIndex: 0 } }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, fit: { kind: 'linear', seriesIndex: 4 } }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, title: 'x'.repeat(121) }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, xLabel: 'x'.repeat(61) }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, yLabel: 'y'.repeat(61) }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, dataSource: { tableCellId: 'bad', xColumn: 'a', yColumns: ['b'] } }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...extended, dataSource: { tableCellId: 'c-eeeeeeee', xColumn: 'a', yColumns: [] } }).success).toBe(false);
   });
 
   it('rejects 501 cells', () => {

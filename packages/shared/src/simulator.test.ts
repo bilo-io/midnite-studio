@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { migrateSimScenario, SimScenarioSchema, SimulatorRequestSchema, type SimScenario } from './simulator';
+import { migrateSimScenario, simViewForKind, SimScenarioSchema, SimulatorRequestSchema, type SimScenario } from './simulator';
 
 const scenario: SimScenario = {
   version: 1,
@@ -35,5 +35,13 @@ describe('simulator schemas', () => {
     expect(SimulatorRequestSchema.safeParse({ op: 'save', id: scenario.id, scenario: draft }).success).toBe(true);
     expect(SimulatorRequestSchema.safeParse({ op: 'list', kind: 'boids' }).success).toBe(true);
     expect(SimulatorRequestSchema.safeParse({ op: 'list', kind: 'nope' }).success).toBe(false);
+  });
+
+  it('maps each simulation kind to its hosting view', () => {
+    expect(simViewForKind('life')).toBe('sim-automata');
+    expect(simViewForKind('elementary')).toBe('sim-automata');
+    expect(simViewForKind('nbody')).toBe('sim-worlds');
+    expect(simViewForKind('boids')).toBe('sim-agents');
+    expect(simViewForKind('predprey')).toBe('sim-agents');
   });
 });

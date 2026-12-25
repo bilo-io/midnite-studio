@@ -12,7 +12,8 @@ const fail = (message: string): GitOpResult<never> => ({ ok: false, kind: 'error
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export type NotebookStore = {
-  list(): Promise<GitOpResult<{ notebooks: ScienceNotebookSummary[]; quarantined: number }>>;
+  /** `quarantine: false` leaves unreadable files where they are (agent tools change nothing on disk). */
+  list(opts?: { quarantine?: boolean }): Promise<GitOpResult<{ notebooks: ScienceNotebookSummary[]; quarantined: number }>>;
   read(id: string): Promise<GitOpResult<{ notebook: ScienceNotebook }>>;
   create(input: { title: string; discipline: ScienceDiscipline; cells: ScienceCell[] }): Promise<GitOpResult<{ notebook: ScienceNotebook }>>;
   write(notebook: ScienceNotebook): Promise<GitOpResult<{ updatedAt: string }>>;
@@ -33,9 +34,9 @@ export function createNotebookStore(dir: string, trashItem: (path: string) => Pr
   });
 
   return {
-    async list() {
+    async list(opts) {
       try {
-        const { items, quarantined } = await store.list();
+        const { items, quarantined } = await store.list(opts);
         const notebooks = items.map((n) => ({ id: n.id, title: n.title, discipline: n.discipline, updatedAt: n.updatedAt, cellCount: n.cells.length }));
         return { ok: true, value: { notebooks, quarantined } };
       } catch (e) {

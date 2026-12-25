@@ -63,6 +63,15 @@ describe('useCompute', () => {
     expect(result.current.results['c-aaaaaaaa']).toMatchObject({ ok: false, message: STOPPED_MESSAGE });
   });
 
+  it('posts a run when a table a formula can name changes', () => {
+    const table = (value: number, varName?: string): ScienceCell => ({ kind: 'table', id: 'c-tttttttt', name: 'T', columns: ['a'], rows: [[value]], ...(varName ? { varName } : {}) });
+    const { rerender } = renderHook(({ cells }) => useCompute(cells), { initialProps: { cells: [cell('t.a'), table(1, 't')] } });
+    act(() => void vi.advanceTimersByTime(300));
+    rerender({ cells: [cell('t.a'), table(2, 't')] });
+    act(() => void vi.advanceTimersByTime(300));
+    expect(FakeWorker.all[0]!.posts).toHaveLength(2);
+  });
+
   it('does not post a run for an edit to a text cell', () => {
     const md = (source: string): ScienceCell => ({ kind: 'markdown', id: 'c-bbbbbbbb', source });
     const { rerender } = renderHook(({ cells }) => useCompute(cells), { initialProps: { cells: [cell('1'), md('a')] } });

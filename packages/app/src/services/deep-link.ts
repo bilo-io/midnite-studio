@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 
 import { selectCapture } from '@midnite/studio-feature-capture/renderer';
 import { useVanguardUi } from '@midnite/studio-feature-vanguard/renderer';
-import { gameDevTargetForMediaTab, isStartupTab, VIEW_IDS, type GameEngineTab, type MediaTab, type VanguardTab, type ViewId } from '@midnite/studio-shared';
+import { gameDevTargetForMediaTab, isScienceTab, isStartupTab, VIEW_IDS, type GameEngineTab, type MediaTab, type VanguardTab, type ViewId } from '@midnite/studio-shared';
 
 import { useDialogs } from '../components/dialog-host';
 import { gitHostTabFor, useGitHostTab } from '../compose/git-host-tab';
+import { useScienceUi } from '../features/science/science-ui-store';
 import { useStartupUi } from '../features/startup/startup-ui-store';
 import { useUiStore } from '../store/ui-store';
 import { useToastStore } from '../store/toast-store';
@@ -124,6 +125,18 @@ export function useDeepLinks(): void {
           } else if (tab !== undefined && view === 'vanguard') useVanguardUi.getState().setTab(tab as VanguardTab);
           else if (view === 'startup') {
             if (isStartupTab(tab)) useStartupUi.getState().setTab(tab);
+          } else if (view === 'science') {
+            if (isScienceTab(tab)) useScienceUi.getState().showTab(tab);
+            if (link.notebook !== undefined) {
+              const { notebook } = link;
+              // The module loads with its view, not with the app.
+              void import('@midnite/studio-module-science/renderer')
+                .then(({ openNotebook }) => openNotebook(notebook))
+                .then((res) => {
+                  if (!res.ok) throw new Error(res.kind === 'error' ? res.message : 'unknown error');
+                })
+                .catch((e: unknown) => addToast({ message: `Couldn't open that notebook: ${e instanceof Error ? e.message : String(e)}`, status: 'error' }));
+            }
           } else if (tab !== undefined) useUiStore.getState().setMediaTab(tab as MediaTab);
           if (link.page !== undefined && view === 'settings') useUiStore.getState().setSettingsPage(link.page);
         });

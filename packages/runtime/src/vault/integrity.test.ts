@@ -17,7 +17,7 @@ describe('vault integrity and tamper detection (Phase 118 Theme H)', () => {
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   });
 
   it('initializes HMAC key and creates vault-integrity.json', async () => {

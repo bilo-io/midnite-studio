@@ -7,6 +7,8 @@ import {
   LuRotateCcw,
 } from 'react-icons/lu';
 
+import { useScenarioRequest } from '../scenario-events';
+
 export type ParameterControlProps = {
   label: string;
   value: number;
@@ -227,6 +229,12 @@ export function InspectorDrawer({
   children,
 }: InspectorDrawerProps) {
   const [open, setOpen] = useState<boolean>(() => readStoredBool(`drawer:${storageKey}`, defaultOpen));
+
+  // A scenario asked for from outside is loaded by the panel inside this drawer, so a collapsed drawer opens for it.
+  const scenarioWanted = useScenarioRequest() !== null;
+  useEffect(() => {
+    if (scenarioWanted) setOpen(true);
+  }, [scenarioWanted]);
 
   useEffect(() => {
     writeStoredBool(`drawer:${storageKey}`, open);

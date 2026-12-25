@@ -1,12 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
-import type { GitOpResult, SimKind, SimScenario, SimScenarioSummary } from '@midnite/studio-shared';
+import type { GitOpResult, SimKind, SimScenario, SimScenarioId, SimScenarioSummary } from '@midnite/studio-shared';
 
+import { clearScenarioRequest, scenariosChanged, useScenarioRequest } from '../scenario-events';
 import { relativeTime } from './relative-time';
 
 /** What a view hands the panel to save: the scenario minus its title. */
 export type ScenarioCapture = { seed: number; params: Record<string, unknown>; state?: unknown };
+
+/** Payload emitted when a user embeds a Simulator scenario into a Science notebook. */
+export type EmbedScenarioPayload = {
+  scenarioId: SimScenarioId;
+  simKind: SimKind;
+  title: string;
+  seed: number;
+  paramsSnapshot: Record<string, unknown>;
+};
+
+/** Payload emitted when a user exports sampled telemetry rows to a Science table cell. */
+export type ExportRunPayload = {
+  title: string;
+  simKind: SimKind;
+  columns: string[];
+  rows: (number | string | null)[][];
+};
+
+/** Where a host put what it was handed: the notebook's title, or why it could not. */
+export type NotebookActionResult = GitOpResult<{ title: string }>;
 
 type Props = {
   /** The kinds this view can open; the list shows only these. */
@@ -16,6 +37,10 @@ type Props = {
   capture(): Promise<ScenarioCapture>;
   /** Opens a loaded scenario; returns a message when its params or state do not fit this version. */
   apply(scenario: SimScenario): string | null;
+  /** Optional host callback to append a `simulation` cell to the active Science notebook. */
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => Promise<NotebookActionResult>;
+  /** Optional host callback to export sampled telemetry rows as a Science `table` cell. */
+  onExportRunToTable?: () => Promise<NotebookActionResult>;
 };
 
 /** A failed result's text; a conflict (never produced here) reads generically. */
@@ -26,17 +51,22 @@ const CANNOT_OPEN = 'This scenario was saved by a newer or different version and
 type ListValue = { scenarios: SimScenarioSummary[]; quarantined: number };
 
 /** A view's saved scenarios: Save, list, load, Rename and Delete (Phase 127 Theme F.3). */
-export function ScenarioPanel({ kinds, kind, capture, apply }: Props) {
+export function ScenarioPanel({ kinds, kind, capture, apply, onEmbedInNotebook, onExportRunToTable }: Props) {
   const dialogs = useFrameChrome().useDialogs();
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [unopenable, setUnopenable] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [result, setResult] = useState<GitOpResult<ListValue> | null>(null);
   const [fetching, setFetching] = useState(true);
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  useEffect(() => {
+    // Set again on every mount: StrictMode mounts twice, and the first unmount must not end the panel's life.
+    alive.current = true;
+    return () => void (alive.current = false);
+  }, []);
   const refresh = useCallback(async () => {
     setFetching(true);
     let res: GitOpResult<ListValue>;
@@ -70,6 +100,7 @@ export function ScenarioPanel({ kinds, kind, capture, apply }: Props) {
       const res = (await bridge()?.simulator?.save({ ...(id === undefined ? {} : { id }), scenario: { kind, title, ...captured } })) ?? noBridge<{ scenario: SimScenario }>();
       if (res.ok) {
         setCurrentId(res.value.scenario.id);
+        scenariosChanged();
         void refresh();
       } else setProblem(failText(res));
     } catch (e) {
@@ -93,8 +124,9 @@ export function ScenarioPanel({ kinds, kind, capture, apply }: Props) {
     });
   };
 
-  const open = async (s: SimScenarioSummary) => {
+  const open = async (s: { id: SimScenarioId }) => {
     setProblem(null);
+    setNotice(null);
     const res = (await bridge()?.simulator?.read({ id: s.id })) ?? noBridge<{ scenario: SimScenario }>();
     if (!res.ok) return setProblem(failText(res));
     const message = apply(res.value.scenario);
@@ -107,6 +139,52 @@ export function ScenarioPanel({ kinds, kind, capture, apply }: Props) {
     if (message === null) setCurrentId(s.id);
   };
 
+  // "Open in Simulator" on an embedded card: this view's panel takes the request and loads that scenario.
+  const request = useScenarioRequest();
+  const latestOpen = useRef(open);
+  latestOpen.current = open;
+  const wanted = request !== null && kinds.includes(request.kind) ? request : null;
+  useEffect(() => {
+    if (wanted === null) return;
+    clearScenarioRequest();
+    void latestOpen.current(wanted);
+  }, [wanted]);
+
+  /** Runs a notebook action and says where the result went, or why it did not. */
+  const toNotebook = async (action: () => Promise<NotebookActionResult>) => {
+    setBusy(true);
+    setProblem(null);
+    setNotice(null);
+    try {
+      const res = await action();
+      if (res.ok) setNotice(`Added to “${res.value.title}”`);
+      else setProblem(failText(res));
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Embeds what is on screen; a run that was never saved is saved first, so the cell has a scenario to point at. */
+  const embed = async (send: NonNullable<Props['onEmbedInNotebook']>): Promise<NotebookActionResult> => {
+    const captured = await capture();
+    const current = scenarios.find((s) => s.id === currentId && s.kind === kind);
+    let target: { id: SimScenarioId; title: string } | undefined = current;
+    if (target === undefined) {
+      const saved =
+        (await bridge()?.simulator?.save({ scenario: { kind, title: 'Untitled scenario', ...captured } })) ??
+        noBridge<{ scenario: SimScenario }>();
+      if (!saved.ok) return saved;
+      target = saved.value.scenario;
+      setCurrentId(target.id);
+      scenariosChanged();
+      // Listed before the button is free again, or a second click would save the same run twice.
+      await refresh();
+    }
+    return send({ scenarioId: target.id, simKind: kind, title: target.title, seed: captured.seed, paramsSnapshot: captured.params });
+  };
+
   const rename = (s: SimScenarioSummary) =>
     dialogs.prompt?.({
       title: 'Rename scenario',
@@ -117,8 +195,10 @@ export function ScenarioPanel({ kinds, kind, capture, apply }: Props) {
       onConfirm: (v) => {
         void (async () => {
           const res = (await bridge()?.simulator?.rename({ id: s.id, title: v.trim() })) ?? noBridge();
-          if (res.ok) void refresh();
-          else setProblem(failText(res));
+          if (res.ok) {
+            scenariosChanged();
+            void refresh();
+          } else setProblem(failText(res));
         })();
       },
     });
@@ -136,6 +216,7 @@ export function ScenarioPanel({ kinds, kind, capture, apply }: Props) {
           const res = (await bridge()?.simulator?.remove({ id: s.id })) ?? noBridge();
           if (res.ok) {
             if (currentId === s.id) setCurrentId(null);
+            scenariosChanged();
             void refresh();
           } else setProblem(failText(res));
         })();
@@ -151,6 +232,31 @@ export function ScenarioPanel({ kinds, kind, capture, apply }: Props) {
       <button type="button" className="rounded bg-primary px-2 py-1 text-sm text-primary-foreground disabled:opacity-50" disabled={busy} onClick={save}>
         Save
       </button>
+      {onEmbedInNotebook !== undefined && (
+        <button
+          type="button"
+          className="rounded border border-border bg-background px-2 py-1 text-xs hover:bg-muted disabled:opacity-50"
+          disabled={busy}
+          onClick={() => void toNotebook(() => embed(onEmbedInNotebook))}
+        >
+          Embed in notebook
+        </button>
+      )}
+      {onExportRunToTable !== undefined && (
+        <button
+          type="button"
+          className="rounded border border-border bg-background px-2 py-1 text-xs hover:bg-muted disabled:opacity-50"
+          disabled={busy}
+          onClick={() => void toNotebook(onExportRunToTable)}
+        >
+          Export run to table
+        </button>
+      )}
+      {notice !== null && (
+        <p role="status" className="text-xs text-emerald-500">
+          {notice}
+        </p>
+      )}
       {failure !== null && (
         <div role="alert" className="flex items-center justify-between gap-2 text-xs text-destructive">
           <span>{failure}</span>

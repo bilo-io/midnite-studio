@@ -21,6 +21,7 @@ describe('registerScienceHost', () => {
       send: () => undefined,
       userData: '/tmp/science-host-test',
       showOpenDialog: async () => ({ canceled: true, filePaths: [] }),
+      showSaveDialog: async () => ({ canceled: true }),
     });
     expect([...handlers.keys(), ...on].sort()).toEqual([...scienceModuleMain.channels, ...simulatorModuleMain.channels].sort());
     for (const n of handlers.values()) expect(n).toBe(1);

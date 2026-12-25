@@ -14,6 +14,17 @@ export function newCellId(): string {
   return out;
 }
 
+/** Copied or imported cells under new ids, with each plot still pointed at its own table. */
+export function freshCellIds(cells: readonly ScienceCell[]): ScienceCell[] {
+  const copies = cells.map((cell) => ({ ...cell, id: newCellId() }));
+  const newIds = new Map(cells.map((cell, i) => [cell.id, copies[i]!.id]));
+  return copies.map((cell) => {
+    if (cell.kind !== 'plot' || cell.dataSource === undefined) return cell;
+    const tableCellId = newIds.get(cell.dataSource.tableCellId) ?? cell.dataSource.tableCellId;
+    return { ...cell, dataSource: { ...cell.dataSource, tableCellId } };
+  });
+}
+
 export type CellKind = ScienceCell['kind'];
 
 /** A new, empty cell of `kind`. */
@@ -30,6 +41,8 @@ export function blankCell(kind: CellKind): ScienceCell {
       return { kind, id, name: '', format: 'xyz', text: '' };
     case 'table':
       return { kind, id, name: 'Table', columns: ['x', 'y'], rows: [] };
+    case 'simulation':
+      return { kind, id, scenarioId: 'sim-000000000000', simKind: 'life', title: 'New simulation', seed: 42 };
   }
 }
 

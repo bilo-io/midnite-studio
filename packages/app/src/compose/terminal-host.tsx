@@ -179,6 +179,14 @@ export const STUDIO_TERMINAL_HOST = {
       }));
     }, [workspaces, reposData]);
   },
+  useWorkspacePins: () =>
+    useUiStore(
+      useShallow((s) => ({
+        ids: s.terminalPinnedWorkspaces,
+        toggle: s.toggleTerminalWorkspacePin,
+        reorder: s.reorderTerminalWorkspacePins,
+      })),
+    ),
 } satisfies TerminalHost;
 
 /**

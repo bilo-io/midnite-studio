@@ -29,6 +29,8 @@ export function createScienceBridge(ipc: RendererIpc): ScienceAppBridge {
       remove: (req) => call(CHANNELS.science, { op: 'remove', ...req }),
       importStructure: () => call(CHANNELS.science, { op: 'importStructure' }),
       importTable: () => call(CHANNELS.science, { op: 'importTable' }),
+      exportNotebook: (req) => call(CHANNELS.science, { op: 'exportNotebook', ...req }),
+      importNotebook: () => call(CHANNELS.science, { op: 'importNotebook' }),
     },
     report: createReportBridge(slice),
   };

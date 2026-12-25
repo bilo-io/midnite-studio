@@ -9,6 +9,7 @@ import type { DeepLink } from '@midnite/studio-shared';
 import { DialogHost } from '../components/dialog-host';
 import { ToastHost } from '../components/toast-host';
 import { useToastStore } from '../store/toast-store';
+import { useScienceUi } from '../features/science/science-ui-store';
 import { useUiStore } from '../store/ui-store';
 import { useGitHostTab } from '../compose/git-host-tab';
 import { revealResource } from '@midnite/studio-feature-companion/renderer';
@@ -79,6 +80,8 @@ vi.mock('@midnite/studio-feature-companion/renderer', async (importOriginal) => 
   ...(await importOriginal<typeof import('@midnite/studio-feature-companion/renderer')>()),
   revealResource: vi.fn(),
 }));
+const openNotebook = vi.hoisted(() => vi.fn());
+vi.mock('@midnite/studio-module-science/renderer', () => ({ openNotebook }));
 vi.mock('@midnite/studio-feature-capture/renderer', () => ({ selectCapture: vi.fn() }));
 
 describe('useDeepLinks', () => {
@@ -95,6 +98,25 @@ describe('useDeepLinks', () => {
   });
 
   afterEach(() => cleanup());
+
+  it('lands on a Science or Simulator tab, and opens the notebook a link names', async () => {
+    openNotebook.mockReset().mockResolvedValue({ ok: true, value: { title: 'Lab' } });
+    emit({ kind: 'view', view: 'science', tab: 'sim-worlds' }, false);
+    expect(useUiStore.getState().activeView).toBe('science');
+    expect(useScienceUi.getState()).toMatchObject({ section: 'simulator', simView: 'sim-worlds' });
+    expect(openNotebook).not.toHaveBeenCalled();
+
+    emit({ kind: 'view', view: 'science', tab: 'notebooks', notebook: 'nb-aaaaaaaaaaaa' }, false);
+    expect(useScienceUi.getState()).toMatchObject({ section: 'science', scienceView: 'notebooks' });
+    await waitFor(() => expect(openNotebook).toHaveBeenCalledWith('nb-aaaaaaaaaaaa'));
+    expect(useToastStore.getState().toasts).toEqual([]);
+  });
+
+  it('says so when the notebook a link names is gone', async () => {
+    openNotebook.mockReset().mockResolvedValue({ ok: false, kind: 'error', message: 'Notebook not found' });
+    emit({ kind: 'view', view: 'science', tab: 'notebooks', notebook: 'nb-aaaaaaaaaaaa' }, false);
+    await waitFor(() => expect(useToastStore.getState().toasts).toMatchObject([{ message: "Couldn't open that notebook: Notebook not found", status: 'error' }]));
+  });
 
   it('opens a known repo silently, with no dialog', () => {
     emit({ kind: 'open', repo: '/dev/known' }, true);

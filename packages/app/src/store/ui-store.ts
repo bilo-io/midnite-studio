@@ -785,6 +785,8 @@ export type UiState = {
    * than a replacement for it.
    */
   terminalListOpen: boolean;
+  /** Workspace ids pinned in the terminal session list, in list order. An id may outlive its workspace. */
+  terminalPinnedWorkspaces: string[];
   /**
    * Whether the browser pane covers the content row.
    *
@@ -1434,6 +1436,10 @@ export type UiState = {
   setTerminalDock: (dock: TerminalDock) => void;
   toggleTerminalDock: () => void;
   toggleTerminalList: () => void;
+  /** Pins a workspace in the terminal session list (at the end), or unpins it. */
+  toggleTerminalWorkspacePin: (workspaceId: string) => void;
+  /** Reorders the named pins; pins not named keep their order after them. */
+  reorderTerminalWorkspacePins: (workspaceIds: readonly string[]) => void;
   toggleBrowser: () => void;
   setBrowserOpen: (open: boolean) => void;
   /** Open the pane in a given layout, dismissing the launcher. */
@@ -2389,6 +2395,7 @@ export type PersistedUi = Pick<
   | 'terminalDock'
   | 'terminalSidebarSide'
   | 'terminalListOpen'
+  | 'terminalPinnedWorkspaces'
   | 'browserOpen'
   | 'browserLayout'
   | 'linkTarget'
@@ -2867,6 +2874,7 @@ export const useUiStore = create<UiState>()(
       terminalDock: 'bottom',
       terminalSidebarSide: 'right',
       terminalListOpen: true,
+      terminalPinnedWorkspaces: [],
       browserOpen: false,
       browserLayout: 'full',
       linkTarget: 'in-app',
@@ -3293,6 +3301,19 @@ export const useUiStore = create<UiState>()(
       setTerminalSidebarSide: (terminalSidebarSide) => set({ terminalSidebarSide }),
       toggleTerminalList: () =>
         set((state) => ({ terminalListOpen: !state.terminalListOpen })),
+      toggleTerminalWorkspacePin: (workspaceId) =>
+        set((state) => ({
+          terminalPinnedWorkspaces: state.terminalPinnedWorkspaces.includes(workspaceId)
+            ? state.terminalPinnedWorkspaces.filter((id) => id !== workspaceId)
+            : [...state.terminalPinnedWorkspaces, workspaceId],
+        })),
+      reorderTerminalWorkspacePins: (workspaceIds) =>
+        set((state) => ({
+          terminalPinnedWorkspaces: [
+            ...workspaceIds.filter((id) => state.terminalPinnedWorkspaces.includes(id)),
+            ...state.terminalPinnedWorkspaces.filter((id) => !workspaceIds.includes(id)),
+          ],
+        })),
       /*
         Asymmetric on purpose. Closing is unambiguous, so it just happens;
         OPENING raises the launcher instead, and `openBrowser` is what
@@ -3627,6 +3648,7 @@ export const useUiStore = create<UiState>()(
         terminalDock: state.terminalDock,
         terminalSidebarSide: state.terminalSidebarSide,
         terminalListOpen: state.terminalListOpen,
+        terminalPinnedWorkspaces: state.terminalPinnedWorkspaces,
         browserOpen: state.browserOpen,
         browserLayout: state.browserLayout,
         linkTarget: state.linkTarget,
