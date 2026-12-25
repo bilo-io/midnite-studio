@@ -5,12 +5,13 @@ import { LuCopy, LuLayoutTemplate, LuPin, LuPlus, LuSearch, LuTrash2, LuX, LuPen
 import { PiFlaskFill } from 'react-icons/pi';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
-import { SCIENCE_DISCIPLINES, type ScienceDiscipline, type ScienceNotebook, type ScienceNotebookSummary } from '@midnite/studio-shared';
+import { SCIENCE_DISCIPLINES, type ScienceDiscipline, type ScienceNotebook, type ScienceNotebookSummary, type ScienceSimulationCell } from '@midnite/studio-shared';
 
 import { blankCell, newCellId } from '../notebook-draft';
 import { relativeTime } from '../relative-time';
 import { scienceUiStore, type ScienceSortBy } from '../science-ui-store';
 import { NotebookEditor } from './notebook-editor';
+import type { RenderSimulationCell } from './simulation-cell';
 
 const LIST_KEY = ['science', 'list'] as const;
 
@@ -21,7 +22,15 @@ const SORT_OPTIONS: { value: ScienceSortBy; label: string }[] = [
 ];
 
 /** The notebook list on the left, the open-notebook tab bar and editor on the right (Phase 126 Theme C.1, Phase 158 Theme A). */
-export function NotebooksView({ onView }: { onView: (view: string) => void }) {
+export function NotebooksView({
+  onView,
+  renderSimulationCell,
+  onOpenSimulation,
+}: {
+  onView: (view: string) => void;
+  renderSimulationCell?: RenderSimulationCell;
+  onOpenSimulation?: (cell: ScienceSimulationCell) => void;
+}) {
   const client = useQueryClient();
   const chrome = useFrameChrome();
   const { IconButton } = chrome;
@@ -347,7 +356,14 @@ export function NotebooksView({ onView }: { onView: (view: string) => void }) {
         ) : null}
         <div className="min-h-0 flex-1">
           {selectedId !== null && open.data?.ok ? (
-            <NotebookEditor key={selectedId} notebook={open.data.value.notebook} onSaved={refresh} onView={onView} />
+            <NotebookEditor
+              key={selectedId}
+              notebook={open.data.value.notebook}
+              onSaved={refresh}
+              onView={onView}
+              renderSimulationCell={renderSimulationCell}
+              onOpenSimulation={onOpenSimulation}
+            />
           ) : selectedId !== null && open.data && !open.data.ok ? (
             <p role="alert" className="p-6 text-sm">
               {open.data.kind === 'error' ? open.data.message : 'Could not open the notebook.'}
