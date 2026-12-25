@@ -341,7 +341,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 // companion-commands.assembled.test.tsx), settings-pages and nav-shell (one reload test each ->
 // settings-reload and repos-panel-reload bridge tests) and terminal (header glyph, activity across a collapse ->
 // terminal-panel-live.test.tsx). shortcut-rail stays whole: every test reads the stylesheet or the real layout.
-export const MAX_DECLARED_E2E = 267;
+// Raised 267 -> 268 for `cyber-globe.spec.ts` (1 test): the 3D Hologram Arcball Globe tile
+// renders a real Three.js WebGL context with GLSL shaders and handles real pointer arcball
+// dragging over a canvas inside WidgetBoard; jsdom has no WebGL context or real pointer hit-testing.
+// All pure arcball/geo/filter/derivation logic and component wiring live in Vitest.
+export const MAX_DECLARED_E2E = 268;
 
 // Visual baselines are capped by `visual-budget.mjs` (100 PNGs / 3 MB), not
 // here. Phase 90 Theme L's `e2e/visual/account-switcher.spec.ts` adds four

@@ -31,6 +31,7 @@ export const SPEC_OWNERS = {
   'content-modal-bounds.spec.ts': [...GRAPH, ...TERMINAL],
   'councils.spec.ts': ['feature-councils', 'app:councils'],
   'csp.spec.ts': [],
+  'cyber-globe.spec.ts': ['feature-vanguard', 'app:dashboard', 'app-vanguard'],
   'database-query-flow.spec.ts': ['feature-database', 'app:database'],
   'diff-blank-rows.spec.ts': ['app:diff'],
   'diff-header-alignment.spec.ts': ['app:diff'],
