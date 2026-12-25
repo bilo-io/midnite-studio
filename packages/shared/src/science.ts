@@ -33,6 +33,24 @@ export const ScienceTableVarNameSchema = z
 
 const ScienceMarkdownCellSchema = z.object({ kind: z.literal('markdown'), id: CellIdSchema, source: z.string().max(100_000) });
 const ScienceComputeCellSchema = z.object({ kind: z.literal('compute'), id: CellIdSchema, source: z.string().max(20_000) });
+export const SCIENCE_PLOT_MODES = ['line', 'scatter', 'bar'] as const;
+export const SciencePlotModeSchema = z.enum(SCIENCE_PLOT_MODES);
+export type SciencePlotMode = z.infer<typeof SciencePlotModeSchema>;
+
+export const SciencePlotFitSchema = z.object({
+  kind: z.enum(['linear', 'poly']),
+  degree: z.number().int().min(1).max(5).optional(),
+  seriesIndex: z.number().int().min(0).max(3),
+});
+export type SciencePlotFit = z.infer<typeof SciencePlotFitSchema>;
+
+export const SciencePlotDataSourceSchema = z.object({
+  tableCellId: CellIdSchema,
+  xColumn: z.string().min(1).max(60),
+  yColumns: z.array(z.string().min(1).max(60)).min(1).max(4),
+});
+export type SciencePlotDataSource = z.infer<typeof SciencePlotDataSourceSchema>;
+
 const SciencePlotCellSchema = z.object({
   kind: z.literal('plot'),
   id: CellIdSchema,
@@ -42,6 +60,12 @@ const SciencePlotCellSchema = z.object({
     .max(4),
   x: z.object({ min: z.number().finite(), max: z.number().finite() }).refine((r) => r.max > r.min),
   y: z.union([z.literal('auto'), z.object({ min: z.number().finite(), max: z.number().finite() })]),
+  mode: SciencePlotModeSchema.optional(),
+  fit: SciencePlotFitSchema.optional(),
+  dataSource: SciencePlotDataSourceSchema.optional(),
+  title: z.string().max(120).optional(),
+  xLabel: z.string().max(60).optional(),
+  yLabel: z.string().max(60).optional(),
 });
 const ScienceMoleculeCellSchema = z.object({
   kind: z.literal('molecule'),
