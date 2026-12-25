@@ -20,7 +20,8 @@ beforeEach(async () => {
   vault = createVaultService({ directory: dir, cipher }).forApp('studio');
 });
 afterEach(async () => {
-  await rm(dir, { recursive: true, force: true });
+  // Deleting the vault's files looks like tampering to its watcher, which logs that back into `dir` mid-delete.
+  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   await rm(home, { recursive: true, force: true });
 });
 
