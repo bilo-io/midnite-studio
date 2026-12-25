@@ -395,6 +395,32 @@ describe('timeouts', () => {
 
     expect(seenDeadlines).toEqual([5_000]);
   });
+
+  it('gives a step that runs an agent hours, whatever the default is', async () => {
+    const seen: Record<string, number> = {};
+    const record: NodeExecutor = async (node, context) => {
+      seen[node.id] = context.timeoutMs;
+      return { ok: true, output: {} };
+    };
+    const at = { x: 0, y: 0 };
+    const w = workflow(
+      [
+        { id: 'work', label: 'Work', ...at, kind: 'agent', config: { agentId: 'claude', prompt: 'x' } },
+        { id: 'check', label: 'Check', ...at, kind: 'verify', config: { check: 'agent', agentId: 'claude', prompt: 'x' } },
+        delayNode('wait'),
+      ],
+      [],
+    );
+    await startWorkflowRun(
+      w,
+      deps(makeStore(), {
+        executors: { ...fakeRegistry({}, { started: [], settled: [] }), agent: record, verify: record, delay: record },
+        defaultTimeoutMs: 5_000,
+      }),
+    );
+    await settle();
+    expect(seen).toEqual({ work: 21_600_000, check: 21_600_000, wait: 5_000 });
+  });
 });
 
 describe('cancellation', () => {

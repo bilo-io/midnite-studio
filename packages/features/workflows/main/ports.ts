@@ -76,10 +76,36 @@ export type WorkflowProfileLaunch =
   /** Any other refusal (an uninstalled base CLI, a socket that would not start): the node fails, never runs bare. */
   | { kind: 'error'; message: string };
 
+/** A custom agent's one-shot argv, complete but for the final prompt word. `release` must be called once it settles. */
+export type WorkflowProfileHeadless =
+  | {
+      kind: 'ready';
+      name: string;
+      agent: AgentDefinition;
+      args: string[];
+      /** The agent's own prompt, for a CLI that takes it ahead of the question rather than as a flag. */
+      promptPrefix: string | null;
+      /** Hands the child over so the agent's limits can stop it. */
+      attach?: (handle: { kill: () => void }) => void;
+      /** Why its limits stopped it, or `null`. */
+      stopReason?: () => string | null;
+      release: () => Promise<void>;
+    }
+  | { kind: 'missing' }
+  | { kind: 'error'; message: string };
+
 /** Custom agents (#1699). Absent in an app with no saved agents: a node's `agentProfileId` is then ignored. */
 export type WorkflowsAgentProfilePorts = {
   /** `prompt` is the node's whole task text, typed with the agent as its first prompt. */
-  prepareLaunch(profileId: string, cwd: string, prompt: string): Promise<WorkflowProfileLaunch>;
+  prepareLaunch(
+    profileId: string,
+    cwd: string,
+    prompt: string,
+    /** More words for the base CLI (its compaction settings), unquoted. Asked with the base it has now, not the one the node saved. */
+    extraArgsFor?: (baseAgentId: string) => readonly string[],
+  ): Promise<WorkflowProfileLaunch>;
+  /** The same agent as one headless call, for an `ai-prompt` or `ai-extract` node. */
+  prepareHeadless?(profileId: string, cwd: string): Promise<WorkflowProfileHeadless>;
 };
 
 export type StartNodeSessionResult =
@@ -143,6 +169,8 @@ export type WorkflowsPorts = {
   /** The per-agent Ollama binding mirrored from Settings, if any. */
   agentBinding(agentId: string): AgentOllamaBinding | undefined;
   ollamaBaseUrl(): string;
+  /** The context an Ollama model really runs with, in tokens; `null` when it can't be told. Absent: never known. */
+  ollamaContextTokens?(model: string): Promise<number | null>;
   /** The Ollama cloud key — read in main, typed into one session's environment, never an answer to a channel. */
   ollamaApiKey(): Promise<string | null>;
   /** One non-interactive prompt to a local Ollama model (the `ai-*` nodes' local path). */

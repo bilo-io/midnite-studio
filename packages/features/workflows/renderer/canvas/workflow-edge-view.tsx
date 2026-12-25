@@ -1,9 +1,9 @@
 import type { WorkflowEdge, WorkflowNodeStatus } from '@midnite/studio-shared';
-import { BaseEdge, EdgeLabelRenderer, getBezierPath, getSmoothStepPath, type EdgeProps } from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, type EdgeProps } from '@xyflow/react';
 
 import type { CSSProperties } from 'react';
 
-import { DEAD_EDGE_OPACITY, EDGE_KIND_STYLE, edgeAppearance, loopBoundsTitle, rendererEdgeState } from './edge-style';
+import { DEAD_EDGE_OPACITY, EDGE_KIND_STYLE, backEdgePath, edgeAppearance, loopBoundsTitle, rendererEdgeState } from './edge-style';
 
 /** `data` this edge type is mounted with — see `workflow-layout.ts`'s `toFlowGraph` and `workflow-canvas.tsx`'s per-render decorate step. */
 export type WorkflowEdgeData = {
@@ -30,10 +30,9 @@ export type WorkflowEdgeData = {
  * `loop` is the one kind routed as a curved back-edge rather than
  * `getSmoothStepPath`'s orthogonal routing — a `loop` edge always points
  * from a later node back to an earlier one, and a straight or stepped line
- * between them would cross directly through every node in between. The
- * bezier control points are pushed well past the pair's own vertical span so
- * the curve arcs under the row of node bodies instead, matching the phase
- * doc's "routed under the body (not through it)".
+ * between them would cross directly through every node in between.
+ * {@link backEdgePath} arcs under the row of node bodies instead, matching
+ * the phase doc's "routed under the body (not through it)".
  */
 export function WorkflowEdgeView({
   id,
@@ -53,19 +52,7 @@ export function WorkflowEdgeView({
   const state = rendererEdgeState(edgeData.edge, edgeData.sourceStatus, edgeData.sourceSettledPort);
 
   const [path, labelX, labelY] = style.isBackEdge
-    ? getBezierPath({
-        sourceX,
-        sourceY,
-        sourcePosition,
-        targetX,
-        targetY,
-        targetPosition,
-        // A generous, fixed curvature rather than the library's own
-        // distance-scaled default — a short back-edge (adjacent nodes) still
-        // needs to clear a full node height, which the default curvature
-        // (proportional to the short horizontal gap) would not reach.
-        curvature: 0.9,
-      })
+    ? backEdgePath(sourceX, sourceY, targetX, targetY)
     : getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 6 });
 
   // Colour, width, opacity (rest and hover, both clamped to 50–90%) and the

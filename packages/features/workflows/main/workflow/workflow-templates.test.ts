@@ -115,3 +115,54 @@ describe.each(WORKFLOW_TEMPLATES.map((template) => [template.id, template] as co
     });
   },
 );
+
+describe('the SDLC template', () => {
+  const template = WORKFLOW_TEMPLATES.find((entry) => entry.id === 'ai-native-sdlc')!;
+
+  /** Runs it with `test` failing `testFails` times; answers each gate from `decide`. Returns the finished run. */
+  async function runSdlc(testFails: number, decide: (nodeId: string, seen: number) => 'approved' | 'rejected') {
+    const store = makeStore();
+    let tests = 0;
+    const deps: EngineDeps = {
+      saveRun: store.saveRun,
+      getRun: store.getRun,
+      emitChanged: () => {},
+      executors: {
+        ...happyPathRegistry(),
+        verify: async (node) => ({ ok: true, output: { id: node.id }, port: (tests += 1) <= testFails ? 'fail' : 'pass' }),
+      },
+    };
+    const started = await startWorkflowRun(instantiateWorkflowTemplateWorkflow(template, 1), deps);
+    const runId = started.ok ? started.value.id : '';
+    const seen = new Map<string, number>();
+    for (let round = 0; round < 20; round += 1) {
+      await settle();
+      const run = store.get(runId)!;
+      if (run.status !== 'running') break;
+      for (const node of run.nodes.filter((entry) => entry.status === 'waiting')) {
+        seen.set(node.nodeId, (seen.get(node.nodeId) ?? 0) + 1);
+        await decideWorkflowGate(runId, node.nodeId, decide(node.nodeId, seen.get(node.nodeId)!), undefined, 'panel', deps);
+      }
+    }
+    const run = store.get(runId)!;
+    const ran = (id: string) => run.nodes.filter((node) => node.nodeId === id && node.status === 'succeeded').length;
+    return { run, ran };
+  }
+
+  it('sends a rejected intent and spec back to the step that wrote them', async () => {
+    const { run, ran } = await runSdlc(0, (id, seen) => (id !== 'approve-release' && seen === 1 ? 'rejected' : 'approved'));
+    expect(run.status).toBe('completed');
+    expect([ran('plan'), ran('design'), ran('build'), ran('report')]).toEqual([2, 2, 1, 1]);
+  });
+
+  it('builds and reviews again after a failed test, then ships', async () => {
+    const { run, ran } = await runSdlc(1, () => 'approved');
+    expect(run.status).toBe('completed');
+    expect([ran('build'), ran('review'), ran('test'), ran('deploy'), ran('still-failing')]).toEqual([2, 2, 2, 1, 0]);
+  });
+
+  it('hands over to a person after three failed passes and never deploys', async () => {
+    const { ran } = await runSdlc(99, () => 'approved');
+    expect([ran('build'), ran('still-failing'), ran('deploy')]).toEqual([3, 1, 0]);
+  });
+});

@@ -4,6 +4,7 @@ import {
   isOllamaCloudModelName,
   type OllamaAppState,
   type OllamaModelDetail,
+  type OllamaRunningModel,
 } from './ollama';
 
 /** Why a coding CLI would get too little context, and how much it would get. */
@@ -50,4 +51,37 @@ export function shortLaunchContext({
   if (!isAppServer(host) || !app?.config) return null;
   if (app.config.contextLength) return short(app.config.contextLength, 'app-setting');
   return short(app.autoContextCeiling, 'app-auto');
+}
+
+const sameModel = (a: string, b: string): boolean => {
+  const tagged = (name: string) => (name.includes(':') ? name : `${name}:latest`);
+  return tagged(a) === tagged(b);
+};
+
+/**
+ * The context `model` really runs with, in tokens; `null` when it can't be told. A loaded model answers for
+ * itself; otherwise the same precedence as {@link shortLaunchContext}.
+ */
+export function launchContextTokens({
+  model,
+  detail,
+  app,
+  host,
+  running,
+}: {
+  model: string;
+  detail: Pick<OllamaModelDetail, 'parameters' | 'contextLength'> | null;
+  app: OllamaAppState | null;
+  host: string | null;
+  running: readonly Pick<OllamaRunningModel, 'name' | 'contextLength'>[];
+}): number | null {
+  const limit = detail?.contextLength ?? null;
+  if (isOllamaCloudModelName(model)) return limit;
+  const loaded = running.find((entry) => sameModel(entry.name, model))?.contextLength;
+  if (loaded) return loaded;
+  const configured =
+    deriveNumCtx(detail?.parameters) ??
+    (isAppServer(host) && app?.config ? (app.config.contextLength ?? app.autoContextCeiling) : undefined);
+  if (!configured) return null;
+  return limit ? Math.min(configured, limit) : configured;
 }

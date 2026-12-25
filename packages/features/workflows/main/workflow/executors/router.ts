@@ -100,6 +100,10 @@ export function createRouterExecutor(deps: NodePtyDeps = defaultNodePtyDeps): No
         prompt: agent.prompt,
         model: agent.model,
         ...(agent.agentProfileId === undefined ? {} : { agentProfileId: agent.agentProfileId }),
+        ollamaModel: agent.ollamaModel,
+        autoCompactTokens: agent.autoCompactTokens,
+        // Picking a label is one judgement; there is nothing to hand out.
+        subagents: false,
       },
       node,
       context,

@@ -81,6 +81,8 @@ export interface ProfileLaunchLineInput {
   promptPath: string | null;
   delivery: PromptDelivery;
   mcpArgs: string[];
+  /** More words for the base CLI, unquoted (a graph step's compaction settings). Interactive lines only. */
+  extraArgs?: readonly string[] | undefined;
   resume: boolean;
   /** A first prompt for the session (a skill hand-off): one shell-quoted word, after the agent's own prompt. */
   prompt?: string | undefined;
@@ -128,6 +130,7 @@ export function buildProfileLaunchLine(input: ProfileLaunchLineInput): string {
     ...(resume ? (base.resume ?? []) : []),
     ...profileModelArgs(base.id, model).map(shellWord),
     ...mcpArgs,
+    ...(input.extraArgs ?? []).map(shellWord),
     ...promptWords,
   ].join(' ');
 }

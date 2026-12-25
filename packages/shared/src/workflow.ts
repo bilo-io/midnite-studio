@@ -382,6 +382,26 @@ export function agentNodeDonePrompt(prompt: string): string {
   return `${prompt}\n\nWhen you have completely finished this task, print one line made of ${WORKFLOW_AGENT_DONE_MARKER_SPELLED}, followed by ": ok" (or ": fail" if you could not complete it), then stop.`;
 }
 
+/** The smallest auto-compact limit a node may set: below this an agent's own instructions barely fit. */
+export const WORKFLOW_MIN_AUTO_COMPACT_TOKENS = 16_000;
+export const WORKFLOW_MAX_AUTO_COMPACT_TOKENS = 2_000_000;
+
+/** The run settings every interactive agent node shares: `agent`, a router's agent and a `verify` agent check. */
+const agentRunShape = {
+  /**
+   * Run the agent on this local (or cloud) Ollama model instead of its own. Needs an agent `ollamaLaunchRecipe`
+   * knows; it wins over the agent's Ollama binding in Settings. A custom agent brings its own model, so ignores it.
+   */
+  ollamaModel: z.string().optional(),
+  /** Compact the agent's context at this many tokens. Unset leaves the point to the agent; see `agentCompactLaunch`. */
+  autoCompactTokens: z
+    .number()
+    .int()
+    .min(WORKFLOW_MIN_AUTO_COMPACT_TOKENS)
+    .max(WORKFLOW_MAX_AUTO_COMPACT_TOKENS)
+    .optional(),
+};
+
 /**
  * An **agent** node (Phase 95 Theme J) — runs the named roster agent
  * headless-free, interactively, in a real pty (`executors/agent.ts`), with
@@ -393,6 +413,9 @@ export function agentNodeDonePrompt(prompt: string): string {
  * option list in the renderer, not for its shape here.
  */
 export const WorkflowAgentConfigSchema = z.object({
+  ...agentRunShape,
+  /** Hand parallel work to subagents, with this node's agent as the orchestrator. Unset = on. */
+  subagents: z.boolean().optional(),
   /** A `BUILTIN_AGENTS`/roster id, e.g. `'claude'` — validated against the roster at run time, not parse time (the roster is a runtime fact about the host, not a property of the saved workflow). */
   agentId: z.string().default(''),
   /**
@@ -607,6 +630,9 @@ export type WorkflowVerifyCheck = z.infer<typeof WorkflowVerifyCheckSchema>;
  */
 export const WorkflowVerifyAgentCheckSchema = z.object({
   check: z.literal('agent'),
+  ...agentRunShape,
+  /** As on an `agent` node. Unset = on. */
+  subagents: z.boolean().optional(),
   agentId: z.string().default(''),
   /** A custom agent (#1699) the check runs as; `agentId` stays its base agent, as on an `agent` node. */
   agentProfileId: z.string().regex(/^profile-[A-Za-z0-9_-]+$/).optional(),
@@ -925,6 +951,8 @@ export type WorkflowAiPromptFormat = z.infer<typeof WorkflowAiPromptFormatSchema
 export const WorkflowAiPromptConfigSchema = z.object({
   /** A roster id to prefer; empty picks the first roster CLI with a headless mode (`resolveHeadlessAgent`). */
   agentId: z.string().default(''),
+  /** A custom agent this step runs as; `agentId` stays its base agent, as on an `agent` node. Beats `ollamaModel`. */
+  agentProfileId: z.string().regex(/^profile-[A-Za-z0-9_-]+$/).optional(),
   /** `{{...}}`-interpolated before sending. */
   prompt: z.string().default(''),
   format: WorkflowAiPromptFormatSchema.default('text'),
@@ -954,6 +982,8 @@ export const WORKFLOW_AI_EXTRACT_MAX_FIELDS = 20;
  */
 export const WorkflowAiExtractConfigSchema = z.object({
   agentId: z.string().default(''),
+  /** A custom agent this step runs as; `agentId` stays its base agent, as on an `agent` node. Beats `ollamaModel`. */
+  agentProfileId: z.string().regex(/^profile-[A-Za-z0-9_-]+$/).optional(),
   /** The text to read — usually `{{nodeId.body}}` or `{{nodeId.stdout}}`. */
   source: z.string().default(''),
   fields: z.array(WorkflowAiExtractFieldSchema).max(WORKFLOW_AI_EXTRACT_MAX_FIELDS).default([]),
@@ -2690,6 +2720,22 @@ export function ancestorIds(
  * node through an `http` node's `config.timeoutMs`.
  */
 export const WORKFLOW_NODE_TIMEOUT_MS = 120_000;
+
+/**
+ * Deadline for a step that runs an agent in a terminal: six hours, the ceiling loops and gates also use.
+ * Real work takes far longer than {@link WORKFLOW_NODE_TIMEOUT_MS}, and such a step already ends when its
+ * agent finishes, is closed or is cancelled, so this only stops one nobody came back to.
+ */
+export const WORKFLOW_AGENT_NODE_TIMEOUT_MS = 21_600_000;
+
+/** Whether a node drives an interactive agent session: `agent`, a `verify` agent check, an agent-label router. */
+export function runsInteractiveAgent(node: WorkflowNode): boolean {
+  return (
+    node.kind === 'agent' ||
+    (node.kind === 'verify' && node.config.check === 'agent') ||
+    (node.kind === 'router' && node.config.mode === 'agent-label')
+  );
+}
 
 /**
  * Ceiling on a per-node override — ten minutes.

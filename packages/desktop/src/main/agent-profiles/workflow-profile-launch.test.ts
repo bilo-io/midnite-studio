@@ -21,6 +21,13 @@ describe('createWorkflowProfileLaunch (#1699)', () => {
     expect(prepare).toHaveBeenCalledWith(profile, { cwd: '/home', resume: false, prompt: 'run $review' });
   });
 
+  it("asks for more words with the agent's base CLI as it is now", async () => {
+    const prepare = vi.fn(async () => ({ launchId: 'l1', line: 'codex …' }));
+    const run = createWorkflowProfileLaunch({ profile: async () => profile, launch: { prepare } });
+    await run('profile-a', '/home', 'x', (base) => ['-c', `for=${base}`]);
+    expect(prepare).toHaveBeenCalledWith(profile, expect.objectContaining({ extraArgs: ['-c', 'for=codex'] }));
+  });
+
   it('answers missing for a deleted agent, without preparing anything', async () => {
     const prepare = vi.fn();
     const run = createWorkflowProfileLaunch({ profile: async () => null, launch: { prepare } });

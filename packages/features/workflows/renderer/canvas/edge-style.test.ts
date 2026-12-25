@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   clampEdgeOpacity,
   DEAD_EDGE_OPACITY,
+  backEdgePath,
   EDGE_KIND_STYLE,
   EDGE_OPACITY_MAX,
   EDGE_OPACITY_MIN,
@@ -237,5 +238,15 @@ describe('edge opacity clamp', () => {
     expect(edgeAppearance({ kind: 'loop', state: 'pending', running: false, selected: false }).dashArray).toBe(
       EDGE_KIND_STYLE.loop.dashArray,
     );
+  });
+});
+
+describe('backEdgePath', () => {
+  it('arcs under a pair of level nodes, with its badge on the curve', () => {
+    const [path, labelX, labelY] = backEdgePath(700, 40, 240, 40);
+    expect(path).toBe('M700,40 C770,150 170,150 240,40');
+    expect(labelX).toBe(470);
+    // Past the bottom of a node body, which ends about 35 below its handles.
+    expect(labelY).toBeGreaterThan(40 + 80);
   });
 });

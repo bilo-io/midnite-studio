@@ -9,8 +9,9 @@ import { Popover } from '../components/popover';
 import { TreeSection } from '../components/tree-section';
 import { useDismiss } from '../components/use-dismiss';
 import { resolveSessionAgentId, sessionPhase, useTerminalStore } from '../features/terminal/terminal-store';
+import { useAgents } from '../features/terminal/use-agents';
 import { DEFAULT_LAYOUT, LAYOUT_BOUNDS, useUiStore } from '../store/ui-store';
-import { useStudioAgentProfilesForPicker } from './profile-pickers';
+import { useStudioAgentProfilesForPicker, useStudioLocalModelNames } from './profile-pickers';
 
 /**
  * Studio's side of the workflows feature's host port (Phase 113 Theme N).
@@ -67,6 +68,8 @@ export const STUDIO_WORKFLOWS_HOST = {
   },
   // #1699: an agent node may run as one of your agents.
   useAgentProfiles: useStudioAgentProfilesForPicker,
+  useAgentRoster: () => useAgents().agents,
+  useLocalModels: useStudioLocalModelNames,
   useRunTarget: () => {
     const repoId = useUiStore((s) => s.selectedRepoId);
     const worktreePath = useUiStore((s) => s.selectedWorktreePath);

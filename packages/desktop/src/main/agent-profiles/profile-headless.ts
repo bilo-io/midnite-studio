@@ -60,6 +60,9 @@ export const companionRunId = (launchId: string): string => `companion-${launchI
 /** A council seat's run in the audit trail (#1699). */
 export const councilSeatRunId = (launchId: string): string => `council-${launchId}`;
 
+/** A graph's `ai-prompt`/`ai-extract` step in the audit trail. */
+export const graphStepRunId = (launchId: string): string => `graph-${launchId}`;
+
 /**
  * A custom agent as the companion's one headless ask (Phase 154 Theme H) — the argv counterpart of
  * `createProfileLaunchService`'s typed line, over the same private MCP socket (Theme G). The socket is bound

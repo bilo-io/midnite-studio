@@ -14,7 +14,7 @@ import {
  * User-saved workflow templates (Phase 97 Theme L) — the gallery's own
  * "Your templates" section, persisted globally under `userData` as one
  * `workflow-templates.json`, the same shape and the same per-entry
- * validation `workflows-store.ts` uses. The five built-ins never live here:
+ * validation `workflows-store.ts` uses. The built-ins never live here:
  * they are data in `shared`, and an id that collides with one is refused
  * rather than shadowing it.
  */

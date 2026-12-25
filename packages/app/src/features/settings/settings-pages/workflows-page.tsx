@@ -63,7 +63,8 @@ export function WorkflowsPage() {
             <div className="space-y-1">
               <p className="text-xs font-medium text-foreground">Default node timeout</p>
               <p className="text-[11px] text-muted-foreground">
-                How long a node runs before it's marked timed out, unless it sets its own.
+                How long a node runs before it&apos;s marked timed out, unless it sets its own. Steps that run an
+                agent in a terminal get six hours.
               </p>
             </div>
             <div className="flex h-8 min-w-[3.5rem] items-center justify-center rounded border border-border bg-card px-3 text-sm font-semibold tabular-nums">

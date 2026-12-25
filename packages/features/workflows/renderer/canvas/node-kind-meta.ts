@@ -364,9 +364,9 @@ export const NODE_KIND_META: Record<
 
 /** One line describing what a node actually does, for the palette, the node card and the bottom run panel. */
 export function nodeSummary(node: WorkflowNode, profileName?: (profileId: string) => string | undefined): string {
-  /** The agent a node runs as: its custom agent's name (#1713), else the roster id (also a deleted agent's fallback). */
-  const runsAs = (agentId: string, agentProfileId?: string): string =>
-    (agentProfileId ? profileName?.(agentProfileId) : undefined) ?? agentId;
+  /** The agent a node runs as: its custom agent's name (#1713), else the roster id (also a deleted agent's fallback), with its local model. */
+  const runsAs = ({ agentId, agentProfileId, ollamaModel }: { agentId: string; agentProfileId?: string; ollamaModel?: string }): string =>
+    (agentProfileId ? profileName?.(agentProfileId) : undefined) ?? (ollamaModel ? `${agentId} on ${ollamaModel}` : agentId);
   switch (node.kind) {
     case 'http':
       return node.config.url.trim()
@@ -385,7 +385,7 @@ export function nodeSummary(node: WorkflowNode, profileName?: (profileId: string
     case 'note':
       return node.config.text.trim() || 'Empty note';
     case 'agent':
-      return node.config.agentId.trim() ? `Run ${runsAs(node.config.agentId, node.config.agentProfileId)}` : 'No agent selected';
+      return node.config.agentId.trim() ? `Run ${runsAs(node.config)}` : 'No agent selected';
     case 'script':
       return node.config.command.trim() || 'No command';
     case 'join':
@@ -400,7 +400,7 @@ export function nodeSummary(node: WorkflowNode, profileName?: (profileId: string
       switch (node.config.check) {
         case 'agent':
           return node.config.agentId.trim()
-            ? `Agent verdict · ${runsAs(node.config.agentId, node.config.agentProfileId)}`
+            ? `Agent verdict · ${runsAs(node.config)}`
             : 'No agent selected';
         case 'exit-code':
           return node.config.command.trim() ? `Exit code · ${node.config.command}` : 'No command';
@@ -430,7 +430,7 @@ export function nodeSummary(node: WorkflowNode, profileName?: (profileId: string
       return node.config.allow.length === 0 ? 'Allows nothing' : `Allows ${node.config.allow.length}`;
     case 'ai-prompt':
       if (!node.config.prompt.trim()) return 'No prompt';
-      return `${node.config.format === 'json' ? 'JSON' : 'Text'} · ${node.config.ollamaModel || node.config.agentId || 'any headless CLI'}`;
+      return `${node.config.format === 'json' ? 'JSON' : 'Text'} · ${node.config.ollamaModel || runsAs(node.config) || 'any headless CLI'}`;
     case 'ai-extract':
       return node.config.fields.length === 0
         ? 'No fields'

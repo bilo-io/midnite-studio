@@ -42,6 +42,7 @@ export {
   useOllamaCloudList,
   useOllamaMachine,
   useOllamaModelDetails,
+  ollamaModelsQueryOptions,
   useOllamaModels,
   useOllamaRunning,
   useOllamaSearch,

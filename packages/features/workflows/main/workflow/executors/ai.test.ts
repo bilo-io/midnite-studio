@@ -1,9 +1,11 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentDefinition, WorkflowNode } from '@midnite/studio-shared';
 
 import type { SpawnFn, SpawnedProcess } from '@midnite/studio-runtime';
+import { configureWorkflowsPorts, type WorkflowProfileHeadless } from '../../ports';
+import { fakeWorkflowsPorts } from '../../testing';
 import type { ExecutorContext } from '../executor-registry';
 import { createAiExtractExecutor, createAiPromptExecutor, parseJsonReply, type AiExecutorDeps } from './ai';
 
@@ -169,5 +171,53 @@ describe('parseJsonReply', () => {
     expect(parseJsonReply('```\n[1]\n```')).toEqual([1]);
     expect(parseJsonReply('Here you go: {"b":2} — done')).toEqual({ b: 2 });
     expect(parseJsonReply('nothing')).toBeUndefined();
+  });
+});
+
+describe('a custom agent on an ai step', () => {
+  afterEach(() => configureWorkflowsPorts(null));
+
+  function install(run: WorkflowProfileHeadless) {
+    configureWorkflowsPorts(
+      fakeWorkflowsPorts({
+        agentProfiles: { prepareLaunch: async () => ({ kind: 'missing' }), prepareHeadless: async () => run },
+      }),
+    );
+  }
+  const ready = (over = {}) => ({
+    kind: 'ready' as const,
+    name: 'Reviewer',
+    agent: ROSTER[0]!,
+    args: ['-p', '--model', 'opus'],
+    promptPrefix: 'Be strict.',
+    release: vi.fn(async () => undefined),
+    ...over,
+  });
+  const node = promptNode({ agentId: 'claude', agentProfileId: 'profile-rev' });
+
+  it('runs as itself, with its own prompt first, and closes its tools after', async () => {
+    const run = ready();
+    install(run);
+    const calls: Call[] = [];
+    const outcome = await createAiPromptExecutor(deps(scriptedSpawn({ stdout: 'fine' }, calls)))(node, context());
+    expect(outcome).toEqual({ ok: true, output: { text: 'fine', via: 'Reviewer' } });
+    expect(calls[0]).toMatchObject({ command: 'claude', args: ['-p', '--model', 'opus', 'Be strict.\n\n---\n\nhi'] });
+    expect(run.release).toHaveBeenCalledOnce();
+  });
+
+  it('names the limit that stopped it', async () => {
+    install(ready({ stopReason: () => 'Stopped: the limit of 5 tool calls was reached (5).' }));
+    const outcome = await createAiPromptExecutor(deps(scriptedSpawn({ code: 1 })))(node, context());
+    expect(outcome).toEqual({ ok: false, error: 'Stopped: the limit of 5 tool calls was reached (5).' });
+  });
+
+  it('fails when it cannot start, and uses its base agent once it is deleted', async () => {
+    install({ kind: 'error', message: 'Codex is not installed.' });
+    const calls: Call[] = [];
+    const executor = createAiPromptExecutor(deps(scriptedSpawn({ stdout: 'ok' }, calls)));
+    expect(await executor(node, context())).toEqual({ ok: false, error: 'Codex is not installed.' });
+    expect(calls).toHaveLength(0);
+    install({ kind: 'missing' });
+    expect(await executor(node, context())).toMatchObject({ ok: true, output: { via: 'claude' } });
   });
 });

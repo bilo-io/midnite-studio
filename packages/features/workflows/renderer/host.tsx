@@ -126,6 +126,10 @@ export type WorkflowsHost = {
    * in an app with no custom agents: the picker offers the roster id alone. `undefined` while loading.
    */
   useAgentProfiles?: () => readonly Pick<AgentProfile, 'id' | 'name' | 'baseAgentId'>[] | undefined;
+  /** The agent CLIs a node may run as, listed by name. A hook. Absent: the agent is typed by its id. */
+  useAgentRoster?: () => readonly { id: string; label: string }[];
+  /** The installed Ollama models a node may run on. A hook. Absent: a local model is typed by its name. */
+  useLocalModels?: () => readonly string[];
 };
 
 const WorkflowsHostContext = createContext<WorkflowsHost | null>(null);

@@ -31,7 +31,7 @@ const fileExists = async (path: string): Promise<boolean> => {
 export function createProfileLaunchService(seams: ProfileLaunchSeams): AgentProfileLaunchService {
   const exists = seams.exists ?? fileExists;
   return {
-    async prepare(profile, { cwd, resume, prompt, mode }) {
+    async prepare(profile, { cwd, resume, prompt, mode, extraArgs }) {
       const base = (await seams.agents()).find((agent) => agent.id === profile.baseAgentId);
       if (!base) throw new Error(`The base CLI ${profile.baseAgentId} is not in the roster.`);
       const path = seams.promptPath(profile.id);
@@ -43,6 +43,7 @@ export function createProfileLaunchService(seams: ProfileLaunchSeams): AgentProf
         promptPath,
         delivery: promptDeliveryFor(base.id),
         mcpArgs,
+        extraArgs,
         resume,
         prompt,
         mode,

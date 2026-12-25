@@ -58,6 +58,32 @@ export const EDGE_KIND_STYLE: Record<WorkflowEdgeKind, EdgeKindStyle> = {
   loop: { dashArray: '4 3', isBackEdge: true },
 };
 
+/** How far below its lower end a back-edge's control points sit; the curve itself reaches three quarters of it. */
+const BACK_EDGE_DROP = 110;
+/** How far a back-edge leaves its handles sideways before turning, so it clears the node bodies. */
+const BACK_EDGE_REACH = 70;
+
+/**
+ * A `loop` edge's curve: out of the source's right side, under the row of node bodies, and up into the
+ * target's left. Not `getBezierPath`, whose control points stay level with side handles, so a loop between
+ * two nodes on one row drew as a flat line hidden behind them.
+ */
+export function backEdgePath(
+  sourceX: number,
+  sourceY: number,
+  targetX: number,
+  targetY: number,
+): [path: string, labelX: number, labelY: number] {
+  const low = Math.max(sourceY, targetY) + BACK_EDGE_DROP;
+  const out = sourceX + BACK_EDGE_REACH;
+  const back = targetX - BACK_EDGE_REACH;
+  return [
+    `M${sourceX},${sourceY} C${out},${low} ${back},${low} ${targetX},${targetY}`,
+    (sourceX + 3 * out + 3 * back + targetX) / 8,
+    (sourceY + 6 * low + targetY) / 8,
+  ];
+}
+
 /** Whether an edge was actually followed, resolved per edge — the taken/dead/pending vocabulary the canvas paints after a run. */
 export type RendererEdgeState = 'taken' | 'dead' | 'pending';
 

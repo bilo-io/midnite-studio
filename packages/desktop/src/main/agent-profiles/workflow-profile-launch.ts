@@ -16,15 +16,17 @@ export type WorkflowProfileLaunchSeams = {
  */
 export function createWorkflowProfileLaunch(
   seams: WorkflowProfileLaunchSeams,
-): (profileId: string, cwd: string, prompt: string) => Promise<WorkflowProfileLaunch> {
-  return async (profileId, cwd, prompt) => {
+): (profileId: string, cwd: string, prompt: string, extraArgsFor?: (baseAgentId: string) => readonly string[]) => Promise<WorkflowProfileLaunch> {
+  return async (profileId, cwd, prompt, extraArgsFor) => {
     const profile = await seams.profile(profileId);
     if (!profile) return { kind: 'missing' };
     try {
+      const extraArgs = extraArgsFor?.(profile.baseAgentId);
       const { launchId, line } = await seams.launch.prepare(profile, {
         cwd,
         resume: false,
         prompt: toAgentPrompt(prompt, profile.baseAgentId),
+        ...(extraArgs?.length ? { extraArgs } : {}),
       });
       return { kind: 'ready', launchId, line, name: profile.name, baseAgentId: profile.baseAgentId };
     } catch (error) {

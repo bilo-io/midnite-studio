@@ -49,7 +49,7 @@ export const MAX_AGENT_IMPORT_BYTES = 1_000_000;
  * and returns the `launchId` the pty create call carries as `profileLaunchId`.
  */
 export type AgentProfileLaunchService = {
-  prepare(profile: AgentProfile, req: { cwd: string; resume: boolean; prompt?: string | undefined; mode?: 'interactive' | 'headless' | undefined }): Promise<{ launchId: string; line: string }>;
+  prepare(profile: AgentProfile, req: { cwd: string; resume: boolean; prompt?: string | undefined; mode?: 'interactive' | 'headless' | undefined; extraArgs?: readonly string[] | undefined }): Promise<{ launchId: string; line: string }>;
 };
 
 /** The native dialogs the feature opens, bound by the composer because a dialog is Electron's. */
