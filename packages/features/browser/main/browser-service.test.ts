@@ -1130,6 +1130,24 @@ describe('Phase 117 Theme C — site verdicts in the service', () => {
     expect(sent(win).at(-1)).toMatchObject({ kind: 'verdict', verdict: { mixedContent: true } });
   });
 
+  it('reports the server headers of a tab’s main-frame response, and nothing for a subresource', () => {
+    const onPageVisited = vi.fn();
+    const base = { electron: electron as unknown as BrowserElectron, log, readDiscardSettings: () => ({}) };
+    installBrowserMain({ ...base, onPageVisited });
+    const win = fakeWindow();
+    createBrowserTab(win, 't', 'https://example.com');
+    const view = viewOf(win);
+    const onCompleted = fakeSessions.get('persist:browser')!.webRequest.onCompleted.mock.calls[0]![0] as (d: unknown) => void;
+    const responseHeaders = { Server: ['Apache/2.2.15'], 'x-powered-by': ['PHP/5.6'], 'Set-Cookie': ['secret=1'] };
+    const request = { url: 'https://example.com/', method: 'GET', webContentsId: view.webContents.id, responseHeaders };
+
+    onCompleted({ ...request, resourceType: 'image' });
+    expect(onPageVisited).not.toHaveBeenCalled();
+    onCompleted({ ...request, resourceType: 'mainFrame' });
+    expect(onPageVisited).toHaveBeenCalledWith({ url: 'https://example.com/', tabId: 't', serverHeaders: ['Apache/2.2.15', 'PHP/5.6'] });
+    installBrowserMain(base);
+  });
+
   it('marks a certificate failure as the certificate interstitial, and rejects the certificate', () => {
     const win = fakeWindow();
     createBrowserTab(win, 't', 'https://expired.badssl.com');

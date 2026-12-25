@@ -12,6 +12,9 @@ import type { VisitedOrigin } from './checks/sites';
  * **Origins only.** A visit is cut to scheme, host and port ({@link visitedOriginOf}) before it is kept: no path,
  * query, fragment, credentials or page title ever reaches memory or disk. Only `http:` and `https:` are kept.
  *
+ * The one thing kept besides the origin is what its server last announced in `Server` / `X-Powered-By` (software names
+ * and versions, clipped), for the sites check's end-of-life rule.
+ *
  * **Bounded.** An origin is kept for {@link VISITED_ORIGINS_RETENTION_MS} after its last visit and at most
  * {@link VISITED_ORIGINS_CAP} origins are kept (least recently visited dropped first). The file is
  * `<userData>/guard-visited-origins.json`, 0600 and atomic, scrubbed by `redactJsonForDisk`, written at most once per
@@ -28,11 +31,16 @@ export const VISITED_ORIGINS_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const VISITED_ORIGINS_CAP = 1_000;
 export const VISITED_ORIGINS_WRITE_DELAY_MS = 2_000;
 
-/** A visit the browser reports: the committed URL, the tab it is in, and whether the page showed a login form. */
+export const VISITED_ORIGINS_HEADER_CAP = 4;
+export const VISITED_ORIGINS_HEADER_LENGTH = 120;
+
+/** A visit the browser reports: the committed URL, the tab it is in, whether the page showed a login form, and what its server announced. */
 export interface BrowserVisit {
   url: string;
   tabId?: string;
   loginForm?: boolean;
+  /** `Server` / `X-Powered-By` values of the main-frame response. */
+  serverHeaders?: readonly string[];
 }
 
 export interface VisitedOriginsStore {
@@ -59,8 +67,22 @@ export function visitedOriginOf(url: string): string | null {
   }
 }
 
-type Entry = { visitedAt: number; loginForm?: true };
-type Persisted = { version: 1; origins: { origin: string; visitedAt: number; loginForm?: true }[] };
+type Entry = { visitedAt: number; loginForm?: true; serverHeaders?: string[] };
+type Persisted = { version: 1; origins: ({ origin: string } & Entry)[] };
+
+/** Header values are a remote server's text: control characters dropped, each clipped, a handful kept. */
+function cleanHeaders(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  const out = new Set<string>();
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    // eslint-disable-next-line no-control-regex
+    const clean = value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim().slice(0, VISITED_ORIGINS_HEADER_LENGTH);
+    if (clean !== '') out.add(clean);
+    if (out.size === VISITED_ORIGINS_HEADER_CAP) break;
+  }
+  return [...out];
+}
 
 export function createVisitedOriginsStore(options: {
   directory: string;
@@ -86,7 +108,14 @@ export function createVisitedOriginsStore(options: {
         const valid = parsed.origins
           .filter((o) => typeof o?.origin === 'string' && visitedOriginOf(o.origin) === o.origin && Number.isFinite(o.visitedAt))
           .sort((a, b) => a.visitedAt - b.visitedAt);
-        for (const o of valid) entries.set(o.origin, { visitedAt: o.visitedAt, ...(o.loginForm === true ? { loginForm: true as const } : {}) });
+        for (const o of valid) {
+          const serverHeaders = cleanHeaders(o.serverHeaders);
+          entries.set(o.origin, {
+            visitedAt: o.visitedAt,
+            ...(o.loginForm === true ? { loginForm: true as const } : {}),
+            ...(serverHeaders.length ? { serverHeaders } : {}),
+          });
+        }
       }
     } catch {
       // Missing or unreadable: start empty.
@@ -121,7 +150,7 @@ export function createVisitedOriginsStore(options: {
         }
         const state: Persisted = {
           version: 1,
-          origins: [...map].map(([origin, e]) => ({ origin, visitedAt: e.visitedAt, ...(e.loginForm ? { loginForm: true as const } : {}) })),
+          origins: [...map].map(([origin, e]) => ({ origin, ...e })),
         };
         await writePrivateFile(filePath, `${JSON.stringify(redactJsonForDisk(state))}\n`);
       })
@@ -146,7 +175,13 @@ export function createVisitedOriginsStore(options: {
       const map = load();
       const previous = map.get(origin);
       map.delete(origin);
-      map.set(origin, { visitedAt: now(), ...(visit.loginForm || previous?.loginForm ? { loginForm: true as const } : {}) });
+      // A report that carries headers replaces them (the server may have been upgraded); one without keeps the last.
+      const serverHeaders = visit.serverHeaders ? cleanHeaders(visit.serverHeaders) : (previous?.serverHeaders ?? []);
+      map.set(origin, {
+        visitedAt: now(),
+        ...(visit.loginForm || previous?.loginForm ? { loginForm: true as const } : {}),
+        ...(serverHeaders.length ? { serverHeaders } : {}),
+      });
       if (visit.tabId) tabs.set(origin, visit.tabId);
       prune(map);
       schedule();
@@ -163,6 +198,7 @@ export function createVisitedOriginsStore(options: {
           visitedAt: entry.visitedAt,
           ...(tabId && isTabOpen?.(tabId) ? { tabId } : {}),
           ...(entry.loginForm ? { loginForm: true } : {}),
+          ...(entry.serverHeaders ? { serverHeaders: entry.serverHeaders } : {}),
         });
       }
       return out.reverse();

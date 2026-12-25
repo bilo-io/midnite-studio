@@ -59,10 +59,10 @@ export type BrowserMainDeps = {
   onDownloadDone?: (download: { path: string; filename: string; sha256: string; origin: string; quarantined: boolean }) => void;
   /**
    * Phase 122 Theme E: a tab committed a main-frame navigation (`loginForm` set when the login-form read later saw a
-   * password field on it). Plain data; the composer decides whether anything is kept — Studio cuts it to the origin
+   * password field on it; `serverHeaders` when its main-frame response announced `Server` / `X-Powered-By`). Plain data; the composer decides whether anything is kept — Studio cuts it to the origin
    * and keeps it only behind the opt-in "Remember visited sites for Guard" switch. Absent, nothing is told.
    */
-  onPageVisited?: (visit: { url: string; tabId: string; loginForm?: boolean }) => void;
+  onPageVisited?: (visit: { url: string; tabId: string; loginForm?: boolean; serverHeaders?: string[] }) => void;
 };
 
 let installed: BrowserMainDeps | null = null;
