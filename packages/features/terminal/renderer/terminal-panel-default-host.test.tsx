@@ -6,16 +6,16 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createDefaultTerminalHost } from './default-host';
-import { TerminalHostProvider } from './host';
+import { TerminalHostProvider, type TerminalHost } from './host';
 import { TerminalPanel } from './terminal-panel';
 import { useTerminalStore } from './terminal-store';
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, host }: { children: ReactNode; host?: Partial<TerminalHost> }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
       <FrameChromeProvider chrome={createFrameChrome().chrome}>
-        <TerminalHostProvider host={createDefaultTerminalHost('browser')}>{children}</TerminalHostProvider>
+        <TerminalHostProvider host={{ ...createDefaultTerminalHost('browser'), ...host }}>{children}</TerminalHostProvider>
       </FrameChromeProvider>
     </QueryClientProvider>
   );
@@ -73,6 +73,29 @@ describe('TerminalPanel under the default host', () => {
     expect(useTerminalStore.getState().broker).toEqual({ mode: 'unreachable', reason: 'connect ENOENT broker.sock' });
     // Not hydrated: nothing auto-opens over sessions that were never read, and the next mount retries.
     expect(useTerminalStore.getState().hydrated).toBe(false);
+  });
+
+  it('lists a pinned workspace with no session open, and nothing for a pin whose workspace is gone', async () => {
+    setBridge(() => Promise.resolve({ sessions: [] }));
+    const panel = (pinned: string) => (
+      <Shell
+        host={{
+          useWorkspaces: () => [
+            { id: 'ws-1', name: 'Core', folderPath: '/work/core', memberPaths: [], iconUrl: null, color: null },
+          ],
+          useWorkspacePins: () => ({ ids: [pinned], toggle: () => {}, reorder: () => {} }),
+        }}
+      >
+        <TerminalPanel cwd={null} repoId={null} repoName="" fitSignal={0} />
+      </Shell>
+    );
+    const { unmount } = render(panel('ws-1'));
+    expect(await screen.findByLabelText('Collapse Core')).toBeTruthy();
+    unmount();
+
+    render(panel('deleted'));
+    await waitFor(() => expect(useTerminalStore.getState().hydrated).toBe(true));
+    expect(document.querySelector('[data-session-list]')).toBeNull();
   });
 
   it('auto-opens with the workspace folder and shows workspace name in the header', async () => {

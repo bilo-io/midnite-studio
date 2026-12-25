@@ -218,6 +218,7 @@ export const SESSION_STATE_KEYS = [
   'terminalDock', // position toggled from the terminal header, not a setting
   'terminalDetached', // runtime popout state, corrected from main's window registry
   'terminalListOpen', // whether a panel is currently showing
+  'terminalPinnedWorkspaces', // workspaces pinned (and dragged) in the terminal session list itself, like workspaceOrder
   'terminalMaximized', // transient "terminal fills the window" mode
   'terminalOpen', // whether a panel is currently showing
   'workflowPaletteCollapsed', // accordion/rail open state — disclosure state

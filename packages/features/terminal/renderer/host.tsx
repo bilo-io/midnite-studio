@@ -129,6 +129,15 @@ export type TerminalWorkspace = {
   color: string | null;
 };
 
+/** The workspaces kept in the session list even with no sessions. */
+export type TerminalWorkspacePins = {
+  /** Pinned workspace ids, in list order. May name a workspace that no longer exists. */
+  ids: readonly string[];
+  toggle: (workspaceId: string) => void;
+  /** The new order of the pinned workspaces on screen; pins not named here are kept. */
+  reorder: (workspaceIds: readonly string[]) => void;
+};
+
 export type TerminalGraphRunRef = { workflowId: string; runId: string };
 
 /** What the app knows about graph runs, for the "Graphs" group's headers. */
@@ -201,6 +210,8 @@ export type TerminalHost = {
   prepareProfileLaunch?: PrepareProfileLaunch;
   /** Workspaces for grouping folder accordions in the session list (Phase 155 Theme D). */
   useWorkspaces?: () => readonly TerminalWorkspace[];
+  /** Pinned workspaces, persisted by the app. A hook. Absent: workspaces cannot be pinned. */
+  useWorkspacePins?: () => TerminalWorkspacePins;
   /** Names and actions for the "Graphs" group. A hook. Absent: runs are listed under a generic name, with no actions. */
   useGraphRuns?: () => TerminalGraphRuns;
   /** The ids of these runs that are still going, for the group's arc. A hook. Absent: no arc. */

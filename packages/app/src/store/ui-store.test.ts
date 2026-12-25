@@ -1978,3 +1978,25 @@ describe('v44 -> v45 migration (Phase 155 Theme E — remove repoGroups)', () =>
     useLegacyRepoGroupsStore.getState().clear();
   });
 });
+
+describe('workspaces pinned in the terminal session list', () => {
+  const pins = () => useUiStore.getState().terminalPinnedWorkspaces;
+
+  it('pins at the end, unpins, and survives a restart', () => {
+    useUiStore.setState({ terminalPinnedWorkspaces: [] });
+    useUiStore.getState().toggleTerminalWorkspacePin('a');
+    useUiStore.getState().toggleTerminalWorkspacePin('b');
+    expect(pins()).toEqual(['a', 'b']);
+    expect(useUiStore.persist.getOptions().partialize?.(useUiStore.getState())).toMatchObject({
+      terminalPinnedWorkspaces: ['a', 'b'],
+    });
+    useUiStore.getState().toggleTerminalWorkspacePin('a');
+    expect(pins()).toEqual(['b']);
+  });
+
+  it('reorders the pins on screen and keeps the ones it was not told about', () => {
+    useUiStore.setState({ terminalPinnedWorkspaces: ['a', 'unlisted', 'b'] });
+    useUiStore.getState().reorderTerminalWorkspacePins(['b', 'a', 'never-pinned']);
+    expect(pins()).toEqual(['b', 'a', 'unlisted']);
+  });
+});
