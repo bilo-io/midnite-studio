@@ -30,7 +30,8 @@ vi.mock('@midnite/studio-frame', async (importOriginal) => ({
 }));
 
 const enc = (text: string) => new TextEncoder().encode(text);
-const QUERIES = '\x1b]10;?\x07\x1b]11;?\x07\x1b[c\x1b[6n\x1b[?1007$p\x1b[?1004h';
+/** Ends with focus reporting turned off again, as a TUI that exited cleanly leaves the ring. */
+const QUERIES = '\x1b]10;?\x07\x1b]11;?\x07\x1b[c\x1b[6n\x1b[?1007$p\x1b[?1004h\x1b[?1004l';
 
 beforeEach(() => {
   // The jsdom gaps xterm hits on open(); this package has no setup file.
@@ -66,6 +67,19 @@ describe('GuestTerminal replaying a snapshot', () => {
     await parsed(write);
 
     expect(sent()).toEqual(['\x1b[?1;2c']);
+  });
+
+  it('reports focus once to a program that still wants it', async () => {
+    let answer!: (value: { bytes: Uint8Array }) => void;
+    snapshot.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const write = vi.spyOn(Terminal.prototype, 'write');
+    const view = render(<GuestTerminal ptyId="pty-1" title="repo" />);
+
+    act(() => view.container.querySelector('textarea')!.focus());
+    await act(async () => answer({ bytes: enc('\x1b[?1004h') }));
+    await parsed(write);
+
+    expect(sent()).toEqual(['\x1b[I']);
   });
 
   it('still shows held and later output when the snapshot fails', async () => {

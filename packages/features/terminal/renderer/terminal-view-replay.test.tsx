@@ -39,8 +39,10 @@ vi.mock('@midnite/studio-frame', async (importOriginal) => ({
 }));
 
 const enc = (text: string) => new TextEncoder().encode(text);
-/** OSC 10/11, DA1, CPR, DECRQM, DSR, focus reporting: what an exited TUI leaves in the ring. */
-const QUERIES = '\x1b]10;?\x07\x1b]11;?\x07\x1b[c\x1b[6n\x1b[?1007$p\x1b[5n\x1b[?1004h';
+/** OSC 10/11, DA1, CPR, DECRQM, DSR, focus reporting on: what a running TUI leaves in the ring. */
+const RUNNING = '\x1b]10;?\x07\x1b]11;?\x07\x1b[c\x1b[6n\x1b[?1007$p\x1b[5n\x1b[?1004h';
+/** The same once the TUI has exited cleanly, turning focus reporting off behind it. */
+const QUERIES = `${RUNNING}\x1b[?1004l`;
 
 const session: TerminalSession = { id: 's1', kind: 'shell', cwd: '/repo', repoId: 'r1', title: 'repo', createdAt: 1 };
 
@@ -68,13 +70,13 @@ afterEach(() => {
   terms = [];
   afterFirstWrite = null;
   onDataHandlers.length = 0;
-  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {}, replay: {} });
+  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {}, replay: {}, foregroundCommand: {} });
 });
 
-const mount = () =>
+const mount = (autoFocus = true) =>
   render(
     <TerminalHostProvider host={createDefaultTerminalHost('studio')}>
-      <TerminalView session={session} active fitSignal={0} />
+      <TerminalView session={session} active autoFocus={autoFocus} fitSignal={0} />
     </TerminalHostProvider>,
   );
 
@@ -142,9 +144,38 @@ describe('TerminalView replaying a live pty snapshot', () => {
   });
 });
 
+describe('TerminalView replaying a TUI that still wants focus reports', () => {
+  /** The pane takes focus while the snapshot is still in flight, as it does on a reveal. */
+  const replay = async (autoFocus = true) => {
+    live();
+    let answer!: (value: { bytes: Uint8Array }) => void;
+    snapshot.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await act(async () => void mount(autoFocus));
+    await act(async () => answer({ bytes: enc(RUNNING) }));
+    await parsed();
+  };
+
+  it('tells a focused pane’s program about focus, exactly once, and answers nothing else', async () => {
+    await replay();
+    expect(sent()).toEqual(['\x1b[I']);
+  });
+
+  it('says nothing for a pane without focus', async () => {
+    await replay(false);
+    expect(sent()).toEqual([]);
+  });
+
+  it('says nothing when the probe last saw a bare shell prompt', async () => {
+    useTerminalStore.setState({ foregroundCommand: { s1: null } });
+    await replay();
+    expect(sent()).toEqual([]);
+  });
+});
+
 describe('TerminalView replaying a restored transcript', () => {
   it('does not let the replies wake a dead pane', async () => {
-    useTerminalStore.setState({ states: { s1: 'exited' }, replay: { s1: enc(QUERIES) } });
+    // Focus reporting left on: nothing is running behind a transcript, so nothing may be told.
+    useTerminalStore.setState({ states: { s1: 'exited' }, replay: { s1: enc(RUNNING) } });
     create.mockResolvedValue({ ok: false, message: 'no pty in this test' });
     await act(async () => void mount());
     await parsed();

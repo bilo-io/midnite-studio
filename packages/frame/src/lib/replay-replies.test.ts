@@ -50,6 +50,16 @@ describe('createReplayReplyGuard', () => {
     expect(guard.blocks('\x1b[0n')).toBe(false);
   });
 
+  // F3 with a modifier has the bytes of a cursor position report: accepted, and only for the window.
+  it('drops Shift+F3 while a replay is being parsed and passes it afterwards', () => {
+    const guard = createReplayReplyGuard();
+    let done: (() => void) | undefined;
+    guard.write({ write: (_bytes, callback) => (done = callback) }, new Uint8Array([1]));
+    expect(guard.blocks('\x1b[1;2R')).toBe(true);
+    done?.();
+    expect(guard.blocks('\x1b[1;2R')).toBe(false);
+  });
+
   it('closes the window when the write throws', () => {
     const guard = createReplayReplyGuard();
     const term = {

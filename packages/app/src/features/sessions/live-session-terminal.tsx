@@ -109,7 +109,13 @@ export function LiveSessionTerminal({ session }: { session: TerminalSession }) {
         () => api.pty.snapshot({ ptyId }).then(({ bytes }) => bytes),
         (bytes) => {
           if (bytes.length > 0) {
-            replayGuard.write(term, bytes);
+            replayGuard.write(term, bytes, {
+              send: (report) => {
+                if (connectionStateRef.current === 'open') useTerminalStore.getState().sendInput(session.id, report);
+              },
+              // `null` is the probe saying the pty is back at a bare prompt; unprobed is `undefined`.
+              allowed: () => !cancelled && useTerminalStore.getState().foregroundCommand[session.id] !== null,
+            });
           }
         },
         (bytes) => term.write(bytes),

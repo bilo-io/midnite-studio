@@ -37,7 +37,8 @@ vi.mock('@midnite/studio-frame', async (importOriginal) => ({
 }));
 
 const enc = (text: string) => new TextEncoder().encode(text);
-const QUERIES = '\x1b]10;?\x07\x1b]11;?\x07\x1b[c\x1b[6n\x1b[?1007$p\x1b[?1004h';
+/** Ends with focus reporting turned off again, as a TUI that exited cleanly leaves the ring. */
+const QUERIES = '\x1b]10;?\x07\x1b]11;?\x07\x1b[c\x1b[6n\x1b[?1007$p\x1b[?1004h\x1b[?1004l';
 const session: TerminalSession = { id: 's1', kind: 'shell', cwd: '/repo', repoId: 'r1', title: 'repo', createdAt: 1 };
 
 afterEach(() => {
@@ -45,7 +46,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   onDataHandlers.length = 0;
-  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {} });
+  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {}, foregroundCommand: {} });
 });
 
 describe('LiveSessionTerminal replaying a snapshot', () => {
@@ -63,5 +64,27 @@ describe('LiveSessionTerminal replaying a snapshot', () => {
     await act(() => new Promise<void>((resolve) => term.write('', () => resolve())));
 
     expect(input.mock.calls.map(([arg]) => (arg as { data: string }).data)).toEqual(['\x1b[?1;2c']);
+  });
+
+  it.each([
+    ['a running program', undefined, ['\x1b[I']],
+    ['a pty back at a bare prompt', null, []],
+  ])('reports focus once to %s only', async (_name, command, expected) => {
+    useTerminalStore.setState({
+      ptyIds: { s1: 'pty-1' },
+      states: { s1: 'open' },
+      foregroundCommand: command === undefined ? {} : { s1: command },
+    });
+    let answer!: (value: { bytes: Uint8Array }) => void;
+    snapshot.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const write = vi.spyOn(Terminal.prototype, 'write');
+    let view!: ReturnType<typeof render>;
+    await act(async () => void (view = render(<LiveSessionTerminal session={session} />)));
+    act(() => view.container.querySelector('textarea')!.focus());
+    await act(async () => answer({ bytes: enc('\x1b[?1004h') }));
+    const term = write.mock.contexts[0] as Terminal;
+    await act(() => new Promise<void>((resolve) => term.write('', () => resolve())));
+
+    expect(input.mock.calls.map(([arg]) => (arg as { data: string }).data)).toEqual(expected);
   });
 });

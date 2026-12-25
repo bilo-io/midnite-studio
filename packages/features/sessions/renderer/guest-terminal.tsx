@@ -47,7 +47,8 @@ export function GuestTerminal({ ptyId, title }: { ptyId: string; title: string }
     };
     void api.pty.snapshot({ ptyId }).then(
       ({ bytes }) => {
-        replayGuard.write(term, bytes);
+        // No shell-prompt veto: a guest gets no process probe to ask.
+        replayGuard.write(term, bytes, { send: (report) => api.pty.input({ ptyId, data: report }) });
         flushHeld();
       },
       flushHeld, // No snapshot: live output must still flow.

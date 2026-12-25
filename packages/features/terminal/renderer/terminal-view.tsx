@@ -644,11 +644,19 @@ export function TerminalView({
           } catch {
             // Container stopped being measurable mid-fit.
           }
+          // A live program that asked for focus reports still has to hear about this pane's focus,
+          // unless the process probe last saw the pty back at a bare prompt (`null`, not unprobed).
+          const focus = {
+            send: (report: string) => {
+              if (stateRef.current === 'open') sendInputRef.current(report);
+            },
+            allowed: () => !cancelled && useTerminalStore.getState().foregroundCommand[session.id] !== null,
+          };
           replayGateRef.current = replayLiveHandoff(
             () => api.pty.snapshot({ ptyId }),
             (snap) =>
               writeAtSourceSize(
-                { resize: (cols, rows) => term.resize(cols, rows), write: (bytes) => replayGuard.write(term, bytes) },
+                { resize: (cols, rows) => term.resize(cols, rows), write: (bytes) => replayGuard.write(term, bytes, focus) },
                 snap,
               ),
             writeToTerm,

@@ -28,29 +28,63 @@ export function isXtermAutoReply(data: string): boolean {
 }
 
 export type ReplayReplyGuard = {
-  /** Write replayed bytes; the window lasts exactly until xterm has parsed them. */
-  write: (term: ReplayTarget, bytes: Uint8Array) => void;
+  /**
+   * Write replayed bytes; the window lasts exactly until xterm has parsed them. Pass `focus` when a
+   * live program is behind the replay, so it can still be told the pane has focus.
+   */
+  write: (term: ReplayTarget, bytes: Uint8Array, focus?: FocusRestore) => void;
   /** True when this `onData` chunk is a reply to replayed output and must not be forwarded. */
   blocks: (data: string) => boolean;
 };
 
-type ReplayTarget = { write: (data: Uint8Array, callback?: () => void) => void };
+export type FocusRestore = {
+  send: (report: string) => void;
+  /** The caller's veto, asked as the window closes: e.g. the pane is known to be at a shell prompt. */
+  allowed?: () => boolean;
+};
 
-/** One per xterm instance: a disposed terminal never runs its callbacks. */
+type ReplayTarget = {
+  write: (data: Uint8Array, callback?: () => void) => void;
+  readonly modes?: { readonly sendFocusMode: boolean };
+  readonly textarea?: HTMLTextAreaElement | undefined;
+};
+
+/**
+ * A replayed `?1004h` makes xterm report focus at once, and on a reattach that is the only time the
+ * program would hear it: the pane was focused before the mode was back on. So if one was dropped, say
+ * it again, once, provided the mode outlived the replay and the pane really has focus.
+ */
+function restoreFocus(term: ReplayTarget, focus: FocusRestore): void {
+  if (!term.modes?.sendFocusMode) return;
+  if (!term.textarea || term.textarea !== document.activeElement) return;
+  if (focus.allowed && !focus.allowed()) return;
+  focus.send('\x1b[I');
+}
+
+/** One per xterm instance. */
 export function createReplayReplyGuard(): ReplayReplyGuard {
   let parsing = 0;
+  let droppedFocus = false;
   return {
-    write(term, bytes) {
+    write(term, bytes, focus) {
       parsing += 1;
       try {
         term.write(bytes, () => {
           parsing -= 1;
+          if (parsing > 0) return;
+          const dropped = droppedFocus;
+          droppedFocus = false;
+          if (dropped && focus) restoreFocus(term, focus);
         });
       } catch (error) {
         parsing -= 1;
         throw error;
       }
     },
-    blocks: (data) => parsing > 0 && isXtermAutoReply(data),
+    blocks(data) {
+      if (parsing === 0 || !isXtermAutoReply(data)) return false;
+      if (data === '\x1b[I' || data === '\x1b[O') droppedFocus = true;
+      return true;
+    },
   };
 }
