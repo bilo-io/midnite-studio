@@ -46,9 +46,9 @@ export type RailNavItem = {
   icon: IconComponent;
   description: string;
   /**
-   * Set on the Media rows only: Documents, Images, Audio and Video are tabs of
-   * the one `media` view, so each row opens that view on its tab. Visibility is
-   * still keyed by `view`, so Settings ▸ Sidebar shows the four as one switch.
+   * Set on the rows of a tabbed view (and the four fields below): Documents, Images and the rest are tabs of
+   * the one `media` view, so each row opens that view on its tab and has its own switch in Settings ▸ Sidebar
+   * (`NAV_VIEW_TABS` in `shared`).
    */
   mediaTab?: MediaTab;
   booksTab?: LedgerTab;
@@ -56,6 +56,11 @@ export type RailNavItem = {
   scienceTab?: ScienceTab;
   healthTab?: HealthTab;
 };
+
+/** The tab a row of a tabbed view opens; `undefined` for a row that is a whole view. */
+export function railItemTab(item: RailNavItem): string | undefined {
+  return item.mediaTab ?? item.booksTab ?? item.startupTab ?? item.scienceTab ?? item.healthTab;
+}
 
 /** The Core group's key — not reorderable: it always heads the rail, above the separator. */
 export const CORE_GROUP_KEY = 'core';
@@ -231,6 +236,16 @@ export const MONEY_NAV_ITEMS: RailNavItem[] = [
   { view: 'books', booksTab: 'import', label: 'Import', icon: LuArrowLeftRight, description: 'Import bank CSV transactions into your books' },
 ];
 
+const STARTUP_DESCRIPTIONS: Record<StartupTab, string> = {
+  projections: 'Forecast revenue, costs and cash',
+  overview: 'Your company at a glance',
+  roadmap: 'Milestones and what ships when',
+  runway: 'How long the money lasts',
+  updates: 'Investor updates',
+  invoices: 'Invoices you have sent and what is owed',
+  vendors: 'Vendors, contracts and renewals',
+};
+
 export const STARTUP_NAV_ITEMS: RailNavItem[] = STARTUP_TABS.map((tab) => {
   const row = STARTUP_NAV_GROUP.views.find((v) => v.id === `startup.${tab}`);
   return {
@@ -238,7 +253,7 @@ export const STARTUP_NAV_ITEMS: RailNavItem[] = STARTUP_TABS.map((tab) => {
     startupTab: tab,
     label: row?.label ?? tab,
     icon: row?.icon ?? VIEW_ICON.startup,
-    description: `Startup ${row?.label ?? tab}`,
+    description: STARTUP_DESCRIPTIONS[tab],
   };
 });
 
@@ -266,20 +281,34 @@ export const GAMEDEV_NAV_ITEMS: RailNavItem[] = [
   },
 ];
 
+const SCIENCE_DESCRIPTIONS: Record<ScienceTab, string> = {
+  notebooks: 'Notebooks for maths, physics, chemistry and biology',
+  templates: 'Starting points for a new notebook',
+  reference: 'Constants, formulae and the periodic table',
+};
+
 export const SCIENCE_NAV_ITEMS: RailNavItem[] = SCIENCE_NAV_GROUP.views.map((v) => ({
   view: 'science' as const,
   scienceTab: v.id as ScienceTab,
   label: v.label,
   icon: v.icon,
-  description: `Science ${v.label}`,
+  description: SCIENCE_DESCRIPTIONS[v.id as ScienceTab],
 }));
+
+const HEALTH_DESCRIPTIONS: Record<HealthTab, string> = {
+  today: "Today's numbers and what is planned",
+  biometrics: 'Weight and body measurements',
+  nutrition: 'Meals and macros',
+  workouts: 'Training plans and sessions',
+  progress: 'Trends over time',
+};
 
 export const HEALTH_NAV_ITEMS: RailNavItem[] = HEALTH_NAV_GROUP.views.map((v) => ({
   view: 'health' as const,
   healthTab: v.id as HealthTab,
   label: v.label,
   icon: v.icon,
-  description: `Health ${v.label}`,
+  description: HEALTH_DESCRIPTIONS[v.id as HealthTab],
 }));
 
 export const RAIL_GROUP_KEYS = [
@@ -339,6 +368,19 @@ export function normalizeRailGroupOrder(order: unknown): RailGroupKey[] {
 export function orderRailGroups(order: unknown): RailGroup[] {
   const byKey = new Map(RAIL_GROUPS.map((group) => [group.key, group]));
   return normalizeRailGroupOrder(order).map((key) => byKey.get(key)!);
+}
+
+/**
+ * The rail's sections in the user's order, without the groups that have nothing to show: `shown` maps a group's
+ * rows to the ones on screen. An empty group keeps its place in the stored order and returns with its first row.
+ */
+export function railSections<T>(
+  order: unknown,
+  shown: (items: RailNavItem[]) => T[],
+): { key: RailGroupKey; title: string; items: T[] }[] {
+  return orderRailGroups(order)
+    .map((group) => ({ key: group.key, title: group.title, items: shown(group.items) }))
+    .filter((section) => section.items.length > 0);
 }
 
 /** `key` moved to `toIndex` (clamped) in the normalised order; an unknown key leaves the order as it was. */

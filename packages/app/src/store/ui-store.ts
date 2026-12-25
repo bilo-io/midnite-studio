@@ -44,6 +44,9 @@ import {
   type SettingsPageId,
   type SkillExecutionMode,
   parseNavVisibility,
+  setNavItemShown,
+  setNavViewShown,
+  type NavVisibility,
   type ViewId,
 } from '@midnite/studio-shared';
 
@@ -1284,9 +1287,11 @@ export type UiState = {
   /**
    * Which rail views are hidden — Settings ▸ Sidebar ▸ Sidenav. Sparse: absent
    * means visible (default on for every view). Only `false` entries persist.
+   * Keyed by view id (every row of it) or `<view>/<tab>` (one row).
    */
-  navVisibility: Partial<Record<ViewId, boolean>>;
+  navVisibility: NavVisibility;
   setNavViewVisible: (view: ViewId, visible: boolean) => void;
+  setNavItemVisible: (view: ViewId, tab: string, visible: boolean) => void;
   resetNavVisibility: () => void;
   /** Workspace ids (and 'favourites') that are collapsed (Phase 155 Theme B). */
   collapsedWorkspaces: string[];
@@ -3184,15 +3189,9 @@ export const useUiStore = create<UiState>()(
       sectionFilters: {},
       navVisibility: {},
       setNavViewVisible: (view, visible) =>
-        set((state) => {
-          if (visible) {
-            if (!(view in state.navVisibility)) return {};
-            const { [view]: _dropped, ...rest } = state.navVisibility;
-            return { navVisibility: rest };
-          }
-          if (state.navVisibility[view] === false) return {};
-          return { navVisibility: { ...state.navVisibility, [view]: false } };
-        }),
+        set((state) => ({ navVisibility: setNavViewShown(state.navVisibility, view, visible) })),
+      setNavItemVisible: (view, tab, visible) =>
+        set((state) => ({ navVisibility: setNavItemShown(state.navVisibility, view, tab, visible) })),
       resetNavVisibility: () => set({ navVisibility: {} }),
       collapsedWorkspaces: [],
       workspaceOrder: [],

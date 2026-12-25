@@ -10,13 +10,13 @@ import { useUiStore } from '../store/ui-store';
 import { CORE_GROUP_KEY, normalizeRailGroupOrder, orderRailGroups } from './nav-groups';
 import { railHeaderKey, useRailGroupReorder } from './use-rail-group-reorder';
 
-function Rail() {
+function Rail({ empty = [] }: { empty?: readonly string[] }) {
   useRailGroupReorder();
   const order = useUiStore((s) => s.navGroupOrder);
   const nav: NavConfig = {
     sections: [
       { key: CORE_GROUP_KEY, title: 'Core', items: [{ href: '/dashboard', label: 'Dashboard' }] },
-      ...orderRailGroups(order).map((g) => ({
+      ...orderRailGroups(order).filter((g) => !empty.includes(g.key)).map((g) => ({
         key: g.key,
         title: g.title,
         items: g.items.map((i) => ({ href: `/${i.view}/${i.label}`, label: i.label })),
@@ -127,5 +127,11 @@ describe('useRailGroupReorder', () => {
     fireEvent.keyDown(header('workspace'), { key: 'ArrowUp', altKey: true });
     fireEvent.keyDown(header(CORE_GROUP_KEY), { key: 'ArrowDown', altKey: true });
     expect(order().slice(0, 4)).toEqual(['workspace', 'mind', 'agents', 'git']);
+  });
+
+  it('steps over a group that is off the rail, which keeps its place', () => {
+    render(<Rail empty={['mind']} />);
+    fireEvent.keyDown(header('agents'), { key: 'ArrowUp', altKey: true });
+    expect(order().slice(0, 3)).toEqual(['agents', 'workspace', 'mind']);
   });
 });

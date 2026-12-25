@@ -1,9 +1,15 @@
 import {
   checkCompanionGuard,
+  isNavItemShown,
+  isNavViewShown,
+  setNavItemShown,
+  setNavViewShown,
   type CompanionSettingKey,
   type CompanionSettingSource,
+  type NavVisibility,
   type SettingSource,
   type SettingSpec,
+  type ViewId,
 } from '@midnite/studio-shared';
 import { companionSettingHandler } from '@midnite/studio-feature-companion/renderer';
 import {
@@ -101,10 +107,24 @@ const splitKey = (key: string): [string, string | null] => {
 
 /** The `ui` storage adapter for one spec. */
 /**
- * Maps the store keeps sparse: an absent leaf is its default, and the store's
- * own action deletes a leaf set back to it (`setNavViewVisible(view, true)`).
+ * `navVisibility` leaves are not plain map entries: a row (`media/image`) also answers to its view's key, and a
+ * view (`media`) is shown while any of its rows is. These are the store's own rules, so voice, MCP and the
+ * page cannot disagree.
  */
-const SPARSE_MAPS: ReadonlySet<string> = new Set(['navVisibility']);
+const navTarget = (leaf: string): [ViewId, string | undefined] => {
+  const [view, tab] = leaf.split('/');
+  return [view as ViewId, tab];
+};
+
+const readNav = (map: NavVisibility, leaf: string): boolean => {
+  const [view, tab] = navTarget(leaf);
+  return tab === undefined ? isNavViewShown(map, view) : isNavItemShown(map, view, tab);
+};
+
+const writeNav = (map: NavVisibility, leaf: string, shown: boolean): NavVisibility => {
+  const [view, tab] = navTarget(leaf);
+  return tab === undefined ? setNavViewShown(map, view, shown) : setNavItemShown(map, view, tab, shown);
+};
 
 /**
  * What a ui-store action does beyond writing its own field, so a write through
@@ -140,8 +160,8 @@ export function uiSettingHandler(spec: SettingSpec): SettingKeyHandler<State> {
   const read = (state: State): unknown => {
     const value = (state as unknown as Record<string, unknown>)[root];
     if (leaf === null) return value;
+    if (root === 'navVisibility') return readNav(state.navVisibility, leaf);
     const map = (value ?? {}) as Record<string, unknown>;
-    // A sparse map (navVisibility) leaves an absent leaf at its default.
     return leaf in map ? map[leaf] : spec.default;
   };
   return {
@@ -149,11 +169,10 @@ export function uiSettingHandler(spec: SettingSpec): SettingKeyHandler<State> {
     patch: (state, value) => {
       const side = effects?.patch?.(value) ?? {};
       if (leaf === null) return { ...side, [root]: value } as Partial<State>;
-      const map = ((state as unknown as Record<string, unknown>)[root] ?? {}) as Record<string, unknown>;
-      if (SPARSE_MAPS.has(root) && Object.is(value, spec.default)) {
-        const { [leaf]: _dropped, ...rest } = map;
-        return { ...side, [root]: rest } as Partial<State>;
+      if (root === 'navVisibility') {
+        return { ...side, navVisibility: writeNav(state.navVisibility, leaf, value === true) };
       }
+      const map = ((state as unknown as Record<string, unknown>)[root] ?? {}) as Record<string, unknown>;
       return { ...side, [root]: { ...map, [leaf]: value } } as Partial<State>;
     },
     ...(effects?.afterWrite ? { afterWrite: effects.afterWrite } : {}),

@@ -125,10 +125,12 @@ export function useRailGroupReorder(): void {
       if (key === null || !isRailGroupKey(key)) return;
       event.preventDefault();
       const order = normalizeRailGroupOrder(useUiStore.getState().navGroupOrder);
-      const at = order.indexOf(key);
-      const to = event.key === 'ArrowUp' ? at - 1 : at + 1;
-      if (to < 0 || to >= order.length) return;
-      setOrder(moveRailGroup(order, key, to));
+      // One place among the groups on screen: an empty group has no header, so stepping over it is one press.
+      const shown = order.filter((k) => document.querySelector(`${RAIL_NAV_SELECTOR} [aria-controls="${SECTION_PREFIX}${k}"]`));
+      const up = event.key === 'ArrowUp';
+      const neighbour = shown[shown.indexOf(key) + (up ? -1 : 1)];
+      if (neighbour === undefined) return;
+      setOrder(moveRailGroup(order, key, railGroupDropIndex(order, key, neighbour, !up)));
       focusHeader(key);
     };
 
