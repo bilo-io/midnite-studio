@@ -203,6 +203,8 @@ export type TerminalHost = {
   useWorkspaces?: () => readonly TerminalWorkspace[];
   /** Names and actions for the "Graphs" group. A hook. Absent: runs are listed under a generic name, with no actions. */
   useGraphRuns?: () => TerminalGraphRuns;
+  /** The ids of these runs that are still going, for the group's arc. A hook. Absent: no arc. */
+  useRunningGraphRuns?: (runs: readonly TerminalGraphRunRef[]) => ReadonlySet<string>;
   /** Installed local Ollama models shown in the `+` picker's "Local" section. */
   useLocalModels?: () => readonly TerminalLocalModel[] | undefined;
   /** How a "Local" row opens: the preferred coding CLI (`null` = Ollama's chat) and the bare Ollama row's model. */

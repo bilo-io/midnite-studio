@@ -67,6 +67,11 @@ export const STUDIO_WORKFLOWS_HOST = {
   },
   // #1699: an agent node may run as one of your agents.
   useAgentProfiles: useStudioAgentProfilesForPicker,
+  useRunTarget: () => {
+    const repoId = useUiStore((s) => s.selectedRepoId);
+    const worktreePath = useUiStore((s) => s.selectedWorktreePath);
+    return useMemo(() => (repoId ? { repoId, ...(worktreePath ? { worktreePath } : {}) } : undefined), [repoId, worktreePath]);
+  },
   useNodeSessions: (run) => {
     const sessions = useTerminalStore((s) => s.sessions);
     const states = useTerminalStore((s) => s.states);

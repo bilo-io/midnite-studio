@@ -167,7 +167,8 @@ export const workflowsMain = defineFeatureMain<WorkflowsMainServices>({
     ipc.handle(
       CHANNELS.workflowRun,
       schemas.WorkflowRunRequest,
-      async ({ workflowId }) => runWorkflow(workflowId),
+      async ({ workflowId, repoId, worktreePath }) =>
+        runWorkflow(workflowId, undefined, repoId ? { repoId, ...(worktreePath ? { worktreePath } : {}) } : undefined),
       (issue) => failure(issue),
     );
 

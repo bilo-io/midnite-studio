@@ -648,10 +648,11 @@ describe('TerminalSessionList — the Graphs group', () => {
     workflowRunRef: { workflowId: 'wf-1', runId, nodeId: `n-${id}` },
   });
 
-  function renderGraphs(graphRuns?: TerminalGraphRuns) {
+  function renderGraphs(graphRuns?: TerminalGraphRuns, running: string[] = []) {
     const host = {
       ...createDefaultTerminalHost('studio'),
       ...(graphRuns ? { useGraphRuns: () => graphRuns } : {}),
+      useRunningGraphRuns: () => new Set(running),
     };
     return render(
       <FrameChromeProvider chrome={createFrameChrome().chrome}>
@@ -716,6 +717,18 @@ describe('TerminalSessionList — the Graphs group', () => {
     act(() => useTerminalStore.setState({ activeId: 'rebuild' }));
     fireEvent.keyDown(list, { key: 'ArrowDown' });
     expect(useTerminalStore.getState().activeId).toBe('plain');
+  });
+
+  it('orbits a dashed arc while a listed run is going, and not for a shell left open by a finished one', () => {
+    useTerminalStore.setState({ states: { build: 'open' } });
+    const { unmount } = renderGraphs({ names }, ['some-other-run']);
+    expect(screen.queryByTestId('terminal-graphs-arc')).toBeNull();
+    unmount();
+
+    renderGraphs({ names }, ['run-2']);
+    expect(screen.getByTestId('terminal-graphs-arc').className).toContain('loops-group-orbit graphs-group-orbit');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Graphs' }));
+    expect(screen.getByTestId('terminal-graphs-arc').getAttribute('data-expanded')).toBe('false');
   });
 
   it('is absent when no graph has started a session', () => {

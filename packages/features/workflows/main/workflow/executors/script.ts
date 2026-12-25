@@ -52,7 +52,7 @@ export function createScriptExecutor(deps: NodePtyDeps = defaultNodePtyDeps): No
     const config = node.config;
     if (config.command.trim() === '') return { ok: false, error: 'This node has no command.' };
 
-    const cwd = config.cwd?.trim() || homedir();
+    const cwd = config.cwd?.trim() || context.cwd || homedir();
     const typed = `${envPrefix(config.env)}${config.command}; exit $?`;
 
     const started = await deps.startSession({

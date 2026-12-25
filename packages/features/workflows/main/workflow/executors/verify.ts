@@ -89,12 +89,12 @@ export type HeadlessScriptResult =
  */
 export async function runHeadlessScript(
   config: Pick<WorkflowVerifyExitCodeCheck | WorkflowVerifyTestCountsCheck, 'command' | 'cwd' | 'env'>,
-  context: Pick<ExecutorContext, 'signal' | 'timeoutMs'>,
+  context: Pick<ExecutorContext, 'signal' | 'timeoutMs' | 'cwd'>,
   deps: Pick<VerifyExecutorDeps, 'spawn' | 'now'>,
 ): Promise<HeadlessScriptResult> {
   if (config.command.trim() === '') return { ok: false, error: 'This node has no command.' };
 
-  const cwd = config.cwd?.trim() || homedir();
+  const cwd = config.cwd?.trim() || context.cwd || homedir();
   const script = `${envPrefix(config.env)}${config.command}`;
 
   let cancelled = false;

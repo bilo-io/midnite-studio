@@ -249,7 +249,7 @@ export function CommandForm({ node, onChange, onInterpolatableFocus }: NodeFormP
           onFocus={interpolatable(onInterpolatableFocus, config.command, (command) => update({ command }))}
         />
       </Field>
-      <Field label="Working directory" hint="Optional — defaults to the OS home directory.">
+      <Field label="Working directory" hint="Optional — defaults to the selected repository, or your home folder for a scheduled run.">
         <TextField label="Working directory" value={config.cwd ?? ''} onChange={(cwd) => update({ cwd: cwd || undefined })} />
       </Field>
       <KeyValueRows

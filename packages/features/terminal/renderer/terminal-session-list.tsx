@@ -86,6 +86,7 @@ import {
 const EMPTY_GLOW_SESSIONS: readonly ActivityGlowSessionInput[] = [];
 const EMPTY_WORKSPACES: readonly TerminalWorkspace[] = [];
 const NO_GRAPH_RUNS: TerminalGraphRuns = { names: undefined };
+const NO_RUN_IDS: ReadonlySet<string> = new Set();
 
 export { groupSessionsByFolder, groupSessionsByWorkspace, LOOPS_GROUP, normalizeFolderPath, reorderSessionsByGroupOrder };
 
@@ -741,14 +742,28 @@ function GraphsGroupRow({
   const { IconButton } = useFrameChrome();
   const profiles = host.useAgentProfiles?.();
   const { names, revealRun, openKillSwitch } = host.useGraphRuns?.() ?? NO_GRAPH_RUNS;
+  const running = host.useRunningGraphRuns?.(runs) ?? NO_RUN_IDS;
+  const open = isOpen(GRAPHS_GROUP);
   const holdsActive = (run: GraphRunGroup) => run.items.some((s) => s.id === activeId);
 
   return (
-    <div data-testid="terminal-graphs-group">
+    <div className="relative" data-testid="terminal-graphs-group">
+      {/*
+        The Loops group's orbiting arc with a dashed ring. It follows the run,
+        not its terminals: an agent's shell stays open after its step is done.
+      */}
+      {runs.some((run) => running.has(run.runId)) ? (
+        <span
+          aria-hidden
+          data-testid="terminal-graphs-arc"
+          data-expanded={open ? 'true' : 'false'}
+          className="loops-group-orbit graphs-group-orbit pointer-events-none absolute inset-0 z-20"
+        />
+      ) : null}
       <ExplorerGroup
         title="Graphs"
         count={runs.reduce((sum, run) => sum + run.items.length, 0)}
-        open={isOpen(GRAPHS_GROUP)}
+        open={open}
         onToggle={() => onToggle(GRAPHS_GROUP)}
         bodyId="terminal-graphs"
         guideLine={runs.some(holdsActive) ? 'active' : 'muted'}

@@ -1939,11 +1939,12 @@ describe('workflow contract', () => {
     }
   });
 
-  it('scopes nothing to a repository — workflows are global, like councils', () => {
+  it('scopes only a run to a repository — workflows themselves are global, like councils', () => {
+    expect(schemas.WorkflowRunRequest.safeParse({ workflowId: 'w1' }).success).toBe(true);
+    expect(Object.keys(schemas.WorkflowRunRequest.shape)).toContain('repoId');
     for (const schema of [
       schemas.WorkflowSaveRequest,
       schemas.WorkflowDeleteRequest,
-      schemas.WorkflowRunRequest,
       schemas.WorkflowCancelRequest,
       schemas.WorkflowGateDecideRequest,
       schemas.WorkflowRunsListRequest,

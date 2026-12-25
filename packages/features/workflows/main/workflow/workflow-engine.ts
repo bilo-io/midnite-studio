@@ -115,6 +115,8 @@ export type EngineDeps = {
    * schedule tick.
    */
   triggerPayload?: unknown;
+  /** The folder this run's steps start in; kept on the run so a resume uses it again. */
+  cwd?: string;
 };
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -544,6 +546,7 @@ export async function startWorkflowRun(
       }),
     ),
     edges: workflow.edges.map((edge) => ({ ...edge })),
+    ...(deps.cwd ? { cwd: deps.cwd } : {}),
     startedAt: now,
   };
   // Persisted before anything launches: this is the frozen snapshot, and a
@@ -1136,6 +1139,7 @@ async function runNode(
       reportSessionId,
       reportWaiting,
       triggerPayload: deps.triggerPayload,
+      ...(deps.cwd ? { cwd: deps.cwd } : {}),
       promptPrefix: framePrefix,
       deniedActions: policyCheck.denied,
     }).then(
