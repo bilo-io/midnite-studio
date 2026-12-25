@@ -136,6 +136,18 @@ describe('terminal main', () => {
       setPtyPorts(null);
     });
 
+    it('tells the watcher what is written to a pty', async () => {
+      const ctx = createRecordingContext();
+      terminalMain.register(ctx, services());
+      setPtyPorts({ inproc: { setAgentWatcher: () => {}, writePty: () => {} } } as unknown as PtyPorts);
+      const noteInput = vi.fn();
+      setAgentWatcher({ track: () => {}, noteOutput: () => {}, noteInput, untrack: () => {}, currentAgentId: () => null });
+      await ctx.invoke(CHANNELS.ptyInput, { ptyId: 'p1', data: '\x1b[I' });
+      expect(noteInput).toHaveBeenCalledWith('p1', '\x1b[I');
+      setAgentWatcher(null);
+      setPtyPorts(null);
+    });
+
     it('ptySnapshot omits cols and rows when no live pty is known', async () => {
       const ctx = createRecordingContext();
       terminalMain.register(ctx, services());

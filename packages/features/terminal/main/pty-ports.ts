@@ -11,6 +11,7 @@ import type { BrokerClient, EngineKeyReader, RuntimeWindow } from '@midnite/stud
 export type PtyAgentWatcher = {
   track: (ptyId: string, pid: number, declaredAgentId: string | null) => void;
   noteOutput: (ptyId: string) => void;
+  noteInput?: (ptyId: string, data: string) => void;
   untrack: (ptyId: string) => void;
   currentAgentId: (ptyId: string) => string | null;
   currentForeground?: (ptyId: string) => PtyForeground | undefined;

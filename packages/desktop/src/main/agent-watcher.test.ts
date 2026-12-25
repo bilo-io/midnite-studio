@@ -5,6 +5,7 @@ import type { ProcessRow } from './agent-process';
 import {
   createAgentWatcher,
   QUIET_MS,
+  REPORT_PROBE_MS,
   ROWS_TTL_MS,
   type AgentWatcherDeps,
   type Timer,
@@ -595,4 +596,102 @@ describe('the foreground answer a reattaching pane asks for', () => {
     expect(h.emittedCommands).toEqual([]);
     expect(watcher.currentForeground('pty-1')).toBeUndefined();
   });
+});
+
+describe('mouse and focus reports keeping the pty from ever going quiet', () => {
+  const MOVE = '\x1b[<35;4;4M';
+
+  /**
+   * A pointer moving over a pane whose pty echoes each report, every 100 ms, output landing while
+   * the process table is being read too.
+   */
+  const move = async (h: Harness, watcher: ReturnType<typeof createAgentWatcher>, ms: number) => {
+    for (let elapsed = 0; elapsed < ms; elapsed += 100) {
+      watcher.noteInput('pty-1', MOVE);
+      watcher.noteOutput('pty-1');
+      h.clock.advance(100);
+      watcher.noteOutput('pty-1');
+      await settle();
+    }
+  };
+
+  const start = (rows: ProcessRow[]) => {
+    const h = harness(rows);
+    const watcher = createAgentWatcher(h.deps);
+    watcher.track('pty-1', SHELL_PID, null);
+    return { h, watcher };
+  };
+  const prompt = { ptyId: 'pty-1', command: null, atPrompt: true };
+
+  it('still finds the prompt, within the debounce of the first report', async () => {
+    const { h, watcher } = start(shellOnly);
+    await move(h, watcher, QUIET_MS);
+    expect(h.emittedCommands).toEqual([prompt]);
+  });
+
+  it('keeps the snapshot answer unknown when output arrived during that read', async () => {
+    const { h, watcher } = start(shellOnly);
+    await move(h, watcher, QUIET_MS);
+    expect(watcher.currentForeground('pty-1')).toBeUndefined();
+  });
+
+  it('probes a live program at most once an interval, and never calls it a prompt', async () => {
+    const { h, watcher } = start(withClaude);
+    await move(h, watcher, 6 * REPORT_PROBE_MS);
+    expect(h.reads()).toBeGreaterThan(0);
+    expect(h.reads()).toBeLessThanOrEqual(6);
+    expect(h.emittedCommands).toEqual([{ ptyId: 'pty-1', command: 'claude' }]);
+  });
+
+  it('reaches a program that dies mid-motion, once the interval has passed', async () => {
+    const { h, watcher } = start(withClaude);
+    await move(h, watcher, QUIET_MS);
+    h.setRows(shellOnly);
+    await move(h, watcher, REPORT_PROBE_MS);
+    expect(h.emittedCommands).toContainEqual(prompt);
+  });
+
+  it('adds no probe to plain streaming output', async () => {
+    const { h, watcher } = start(shellOnly);
+    for (let elapsed = 0; elapsed < 4 * REPORT_PROBE_MS; elapsed += 100) {
+      watcher.noteOutput('pty-1');
+      h.clock.advance(100);
+      await settle();
+    }
+    expect(h.reads()).toBe(0);
+  });
+
+  it('schedules nothing for reports that draw no output', () => {
+    const { h, watcher } = start(withClaude);
+    watcher.noteInput('pty-1', MOVE);
+    h.clock.advance(4 * REPORT_PROBE_MS);
+    expect(h.reads()).toBe(0);
+  });
+
+  it.each([
+    ['a command line', './tui\r'],
+    ['a report with typing behind it', `${MOVE}q`],
+    ['a reply to a query', '\x1b[?1;2c'],
+  ])('does not trust output during the read after %s', async (_name, typed) => {
+    const { h, watcher } = start(shellOnly);
+    await move(h, watcher, QUIET_MS - 200);
+    watcher.noteInput('pty-1', typed);
+    await move(h, watcher, 200);
+    expect(h.reads()).toBe(1);
+    expect(h.emittedCommands).toEqual([]);
+  });
+
+  it.each(['\x1b[I', '\x1b[O', '\x1b[<0;3;4m', '\x1b[35;4;4M', '\x1b[M !!', `${MOVE}${MOVE}`])(
+    'counts %j as a report',
+    async (report) => {
+      const { h, watcher } = start(shellOnly);
+      watcher.noteInput('pty-1', report);
+      for (let elapsed = 0; elapsed < QUIET_MS; elapsed += 100) {
+        watcher.noteOutput('pty-1');
+        h.clock.advance(100);
+        await settle();
+      }
+      expect(h.reads()).toBe(1);
+    },
+  );
 });

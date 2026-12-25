@@ -91,6 +91,23 @@ export const QUIET_MS = 1500;
  */
 export const ROWS_TTL_MS = 250;
 
+/**
+ * The most often reports written to a pty may force a probe past {@link QUIET_MS}.
+ *
+ * A program killed with mouse reporting on leaves its shell echoing every report, so while the pointer
+ * moves the pty is never quiet, the debounce never fires and the prompt that turns reporting off is
+ * never seen. So a report sets a deadline, {@link QUIET_MS} away, that output cannot push back.
+ *
+ * Worst case is a live mouse-driven TUI redrawing under a moving pointer: one probe per window, 12 a
+ * minute, 367 ms of CPU by the figures above, 0.61% of one core. Output without reports costs nothing
+ * extra, and reports that draw no output schedule nothing.
+ */
+export const REPORT_PROBE_MS = 5000;
+
+/** A write that is only xterm's own mouse or focus reports: nothing anyone typed. */
+// eslint-disable-next-line no-control-regex
+const POINTER_REPORTS = /^(?:\x1b\[(?:[IO]|<\d+;\d+;\d+[Mm]|\d+;\d+;\d+M|M[\s\S]{3}))+$/;
+
 /** What `pty-service` calls; see {@link createAgentWatcher} for the real one. */
 export type AgentWatcher = {
   /**
@@ -100,6 +117,8 @@ export type AgentWatcher = {
   track: (ptyId: string, pid: number, declaredAgentId: string | null) => void;
   /** Output arrived — restart this pty's quiet timer. */
   noteOutput: (ptyId: string) => void;
+  /** Bytes are being written to the pty; see {@link REPORT_PROBE_MS}. */
+  noteInput: (ptyId: string, data: string) => void;
   /** The pty is gone. Cancels any pending probe; emits nothing. */
   untrack: (ptyId: string) => void;
   /**
@@ -161,6 +180,12 @@ type Tracked = {
   /** Counts output; a probe's answer holds only while this has not moved. */
   outputs: number;
   answered: { outputs: number; foreground: PtyForeground } | null;
+  /** When something other than a pointer report was last written. */
+  typedAt: number;
+  /** When output may no longer push the next probe back, set by a pointer report. */
+  deadline: number | null;
+  /** When a probe last ran on such a deadline. */
+  forcedAt: number;
 };
 
 export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
@@ -188,6 +213,10 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     if (!entry) return;
     entry.pending = null;
     const outputs = entry.outputs;
+    const startedAt = deps.now();
+    const forced = entry.deadline !== null && startedAt >= entry.deadline;
+    if (forced) entry.forcedAt = startedAt;
+    entry.deadline = null;
 
     const [rows, roster] = await Promise.all([rowsNow(), deps.listRoster()]);
     /*
@@ -211,8 +240,11 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     const fg = foregroundOf(rows, still.pid);
     const command = fg ? commandLabel(fg.args) : null;
     // Output during the read means a program may just have started: "nothing running" cannot be
-    // trusted, and that output has already scheduled the probe that will answer properly.
-    if (command !== null || still.outputs === outputs) {
+    // trusted, and that output has already scheduled the probe that will answer properly. The exception
+    // is a forced probe with nothing typed lately: starting a program takes input, so what is arriving
+    // is the shell echoing reports, and waiting for it to stop is what never happens.
+    const echo = forced && still.typedAt <= startedAt - QUIET_MS;
+    if (command !== null || still.outputs === outputs || echo) {
       const atPrompt = command === null && atShellPrompt(rows, still.pid);
       const foreground: PtyForeground = { command, ...(atPrompt ? { atPrompt: true } : {}) };
       still.answered = { outputs, foreground };
@@ -282,6 +314,9 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
         lastCommand: null,
         outputs: 0,
         answered: null,
+        typedAt: -Infinity,
+        deadline: null,
+        forcedAt: -Infinity,
       });
     },
 
@@ -292,7 +327,24 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
       // should be read once it stops rather than in the middle of a build log.
       entry.outputs += 1;
       entry.pending?.cancel();
-      entry.pending = deps.setTimer(() => void probe(ptyId), QUIET_MS);
+      const left = entry.deadline === null ? QUIET_MS : entry.deadline - deps.now();
+      // A deadline long gone was for output that never came; this output is debounced as usual.
+      if (left < -QUIET_MS) entry.deadline = null;
+      const delay = left < -QUIET_MS ? QUIET_MS : Math.max(0, Math.min(QUIET_MS, left));
+      entry.pending = deps.setTimer(() => void probe(ptyId), delay);
+    },
+
+    noteInput: (ptyId, data) => {
+      const entry = tracked.get(ptyId);
+      if (!entry) return;
+      const now = deps.now();
+      if (!POINTER_REPORTS.test(data)) {
+        entry.typedAt = now;
+        return;
+      }
+      if (entry.deadline === null || now - entry.deadline > QUIET_MS) {
+        entry.deadline = Math.max(now + QUIET_MS, entry.forcedAt + REPORT_PROBE_MS);
+      }
     },
 
     untrack: (ptyId) => {

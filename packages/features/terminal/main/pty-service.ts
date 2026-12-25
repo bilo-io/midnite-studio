@@ -804,6 +804,7 @@ async function createPtyUnconfined(options: {
 }
 
 export function writePty(ptyId: string, data: string): void {
+  agentWatcher?.noteInput?.(ptyId, data);
   for (const observer of ptyInputObservers) {
     try {
       observer(ptyId, data);
