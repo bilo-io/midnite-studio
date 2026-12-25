@@ -1,3 +1,4 @@
+import type { PtyForeground } from '@midnite/studio-shared';
 import { TextDecoder } from 'node:util';
 
 import { EVENT_CHANNELS, SCROLLBACK_BYTES, type SessionActivity } from '@midnite/studio-shared';
@@ -238,6 +239,18 @@ async function trackWithWatcher(
 /** The agent currently tracked for `ptyId`, or `null` when none is recognised. */
 export function agentIdFor(ptyId: string): string | null {
   return agentWatcher?.currentAgentId(ptyId) ?? null;
+}
+
+/** What holds `ptyId`'s foreground, or `undefined` when the probe cannot say. */
+export function foregroundFor(ptyId: string): PtyForeground | undefined {
+  return agentWatcher?.currentForeground?.(ptyId);
+}
+
+/** To the pty's subscribers as well as the main window: a detached panel turns modes off too. */
+export function emitCommandChanged(event: { ptyId: string } & PtyForeground): void {
+  for (const win of subscribersFor(event.ptyId)) {
+    win.webContents.send(EVENT_CHANNELS.ptyCommandChanged, event);
+  }
 }
 
 export function setAgentWatcher(watcher: AgentWatcher | null): void {
@@ -791,6 +804,7 @@ async function createPtyUnconfined(options: {
 }
 
 export function writePty(ptyId: string, data: string): void {
+  agentWatcher?.noteInput?.(ptyId, data);
   for (const observer of ptyInputObservers) {
     try {
       observer(ptyId, data);

@@ -1,6 +1,7 @@
-import type { AgentDefinition } from '@midnite/studio-shared';
+import type { AgentDefinition, PtyForeground } from '@midnite/studio-shared';
 
 import {
+  atShellPrompt,
   commandLabel,
   foregroundOf,
   matchRunningAgent,
@@ -12,8 +13,8 @@ import {
  * When to look at a pty's process tree, and what to tell the renderer.
  *
  * `agent-process.ts` next door knows how to *read* the process table; this
- * module decides *when*, remembers what it last said, and speaks only when the
- * answer changes.
+ * module decides *when*, remembers what it last said, and speaks when the
+ * answer changes (and, so panes can tidy up, whenever a shell is at its prompt).
  *
  * ## Why this is its own file
  *
@@ -82,13 +83,34 @@ export const QUIET_MS = 1500;
  * stale, long enough that the common case is one subprocess rather than one per
  * terminal.
  *
- * **Must stay below {@link QUIET_MS}**, and a test asserts it. A probe fires
+ * **Must stay below {@link QUIET_MS}**, and a test asserts it. A debounced probe fires
  * `QUIET_MS` after the last output, so a snapshot reused at the TTL's limit was
  * still taken *after* whatever that output was announcing. Raise this above
  * `QUIET_MS` and "the agent just started" becomes answerable from a snapshot
  * taken before it did — in both directions, with nothing else failing.
+ *
+ * A probe forced by {@link REPORT_PROBE_MS} follows no silence, so that argument does not cover it:
+ * it always reads afresh. A program may have started since another pty's read, and calling its pane
+ * "at the prompt" would turn off the reporting it just turned on.
  */
 export const ROWS_TTL_MS = 250;
+
+/**
+ * The most often reports written to a pty may force a probe past {@link QUIET_MS}.
+ *
+ * A program killed with mouse reporting on leaves its shell echoing every report, so while the pointer
+ * moves the pty is never quiet, the debounce never fires and the prompt that turns reporting off is
+ * never seen. So a report sets a deadline, {@link QUIET_MS} away, that output cannot push back.
+ *
+ * Worst case is a live mouse-driven TUI redrawing under a moving pointer: one probe per window, 12 a
+ * minute, 367 ms of CPU by the figures above, 0.61% of one core. Output without reports costs nothing
+ * extra, and reports that draw no output schedule nothing.
+ */
+export const REPORT_PROBE_MS = 5000;
+
+/** A write that is only xterm's own mouse or focus reports: nothing anyone typed. */
+// eslint-disable-next-line no-control-regex
+const POINTER_REPORTS = /^(?:\x1b\[(?:[IO]|<\d+;\d+;\d+[Mm]|\d+;\d+;\d+M|M[\s\S]{3}))+$/;
 
 /** What `pty-service` calls; see {@link createAgentWatcher} for the real one. */
 export type AgentWatcher = {
@@ -99,6 +121,8 @@ export type AgentWatcher = {
   track: (ptyId: string, pid: number, declaredAgentId: string | null) => void;
   /** Output arrived — restart this pty's quiet timer. */
   noteOutput: (ptyId: string) => void;
+  /** Bytes are being written to the pty; see {@link REPORT_PROBE_MS}. */
+  noteInput: (ptyId: string, data: string) => void;
   /** The pty is gone. Cancels any pending probe; emits nothing. */
   untrack: (ptyId: string) => void;
   /**
@@ -109,6 +133,11 @@ export type AgentWatcher = {
    * to pick which agent's markers apply to a chunk, without a second probe.
    */
   currentAgentId: (ptyId: string) => string | null;
+  /**
+   * What holds the pty's foreground, for a pane that is reattaching. `undefined` is unknown: never
+   * probed, or output has arrived since.
+   */
+  currentForeground: (ptyId: string) => PtyForeground | undefined;
 };
 
 export type AgentWatcherDeps = {
@@ -119,12 +148,11 @@ export type AgentWatcherDeps = {
   /** Send the change to the renderer. Called only when the answer differs. */
   emit: (event: { ptyId: string; agentId: string | null }) => void;
   /**
-   * Send a foreground-command change to the renderer. Called only when the
-   * answer differs — same change-only contract as {@link emit}, same
-   * QUIET_MS/ROWS_TTL_MS cadence, and read off the SAME `ps` snapshot rather
-   * than a second read.
+   * Send the foreground to the renderer: after every probe that finds the shell at its prompt, and
+   * otherwise only when the answer differs. Same QUIET_MS/ROWS_TTL_MS cadence as {@link emit}, read
+   * off the SAME `ps` snapshot rather than a second read.
    */
-  emitCommand: (event: { ptyId: string; command: string | null }) => void;
+  emitCommand: (event: { ptyId: string } & PtyForeground) => void;
   /** `setTimeout`, as a seam — a test drives the debounce rather than waiting. */
   setTimer: (fn: () => void, ms: number) => Timer;
   /** `Date.now`, as a seam for the shared-read TTL. */
@@ -153,6 +181,15 @@ type Tracked = {
    * cannot recognise a form, since it names whatever `ps` actually shows.
    */
   lastCommand: string | null;
+  /** Counts output; a probe's answer holds only while this has not moved. */
+  outputs: number;
+  answered: { outputs: number; foreground: PtyForeground } | null;
+  /** When something other than a pointer report was last written. */
+  typedAt: number;
+  /** When output may no longer push the next probe back, set by a pointer report. */
+  deadline: number | null;
+  /** When a probe last ran on such a deadline. */
+  forcedAt: number;
 };
 
 export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
@@ -167,9 +204,10 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
    */
   let cached: { at: number; rows: Promise<ProcessRow[] | null> } | null = null;
 
-  const rowsNow = (): Promise<ProcessRow[] | null> => {
+  /** `fresh` neither reuses a read nor joins one in flight; its own is shared like any other. */
+  const rowsNow = (fresh: boolean): Promise<ProcessRow[] | null> => {
     const at = deps.now();
-    if (cached && at - cached.at < ROWS_TTL_MS) return cached.rows;
+    if (!fresh && cached && at - cached.at < ROWS_TTL_MS) return cached.rows;
     const rows = deps.readRows();
     cached = { at, rows };
     return rows;
@@ -179,8 +217,13 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     const entry = tracked.get(ptyId);
     if (!entry) return;
     entry.pending = null;
+    const outputs = entry.outputs;
+    const startedAt = deps.now();
+    const forced = entry.deadline !== null && startedAt >= entry.deadline;
+    if (forced) entry.forcedAt = startedAt;
+    entry.deadline = null;
 
-    const [rows, roster] = await Promise.all([rowsNow(), deps.listRoster()]);
+    const [rows, roster] = await Promise.all([rowsNow(forced), deps.listRoster()]);
     /*
       A read that failed says nothing, and saying nothing is the right answer:
       reporting `null` on a machine where `ps` is unavailable would strip every
@@ -201,9 +244,26 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     */
     const fg = foregroundOf(rows, still.pid);
     const command = fg ? commandLabel(fg.args) : null;
-    if (command !== still.lastCommand) {
-      still.lastCommand = command;
-      deps.emitCommand({ ptyId, command });
+    // Output during the read means a program may just have started: "nothing running" cannot be
+    // trusted, and that output has already scheduled the probe that will answer properly. The exception
+    // is a forced probe with nothing typed lately: what is arriving is then taken to be the shell
+    // echoing reports, and waiting for it to stop is what never happens. Not certain: `a; b`, a loop
+    // or `initialInput` (written past `writePty`) start programs with nothing typed. Resetting one
+    // takes the read falling in the gap before it and its modes arriving while that read runs.
+    const echo = forced && still.typedAt <= startedAt - QUIET_MS;
+    if (command !== null || still.outputs === outputs || echo) {
+      const atPrompt = command === null && atShellPrompt(rows, still.pid);
+      const foreground: PtyForeground = { command, ...(atPrompt ? { atPrompt: true } : {}) };
+      still.answered = { outputs, foreground };
+      /*
+        Change-only, except that a prompt is reported every time it is seen. A program that started
+        and died between two probes was never observed, so "prompt" then "prompt" is exactly when a
+        pane still holds the modes it left on; turning them off twice costs nothing.
+      */
+      if (atPrompt || command !== still.lastCommand) {
+        still.lastCommand = command;
+        deps.emitCommand({ ptyId, ...foreground });
+      }
     }
 
     const agentId = matchRunningAgent(rows, still.pid, roster);
@@ -259,6 +319,11 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
         observed: false,
         pending: null,
         lastCommand: null,
+        outputs: 0,
+        answered: null,
+        typedAt: -Infinity,
+        deadline: null,
+        forcedAt: -Infinity,
       });
     },
 
@@ -267,8 +332,26 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
       if (!entry) return;
       // Reset, not "start if idle": the point is silence, and a chatty terminal
       // should be read once it stops rather than in the middle of a build log.
+      entry.outputs += 1;
       entry.pending?.cancel();
-      entry.pending = deps.setTimer(() => void probe(ptyId), QUIET_MS);
+      const left = entry.deadline === null ? QUIET_MS : entry.deadline - deps.now();
+      // A deadline long gone was for output that never came; this output is debounced as usual.
+      if (left < -QUIET_MS) entry.deadline = null;
+      const delay = left < -QUIET_MS ? QUIET_MS : Math.max(0, Math.min(QUIET_MS, left));
+      entry.pending = deps.setTimer(() => void probe(ptyId), delay);
+    },
+
+    noteInput: (ptyId, data) => {
+      const entry = tracked.get(ptyId);
+      if (!entry) return;
+      const now = deps.now();
+      if (!POINTER_REPORTS.test(data)) {
+        entry.typedAt = now;
+        return;
+      }
+      if (entry.deadline === null || now - entry.deadline > QUIET_MS) {
+        entry.deadline = Math.max(now + QUIET_MS, entry.forcedAt + REPORT_PROBE_MS);
+      }
     },
 
     untrack: (ptyId) => {
@@ -278,6 +361,11 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     },
 
     currentAgentId: (ptyId) => tracked.get(ptyId)?.lastKnown ?? null,
+
+    currentForeground: (ptyId) => {
+      const entry = tracked.get(ptyId);
+      return entry && entry.answered?.outputs === entry.outputs ? entry.answered.foreground : undefined;
+    },
   };
 }
 
@@ -285,7 +373,7 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
 export function realAgentWatcherDeps(
   listRoster: () => Promise<readonly AgentDefinition[]>,
   emit: (event: { ptyId: string; agentId: string | null }) => void,
-  emitCommand: (event: { ptyId: string; command: string | null }) => void,
+  emitCommand: (event: { ptyId: string } & PtyForeground) => void,
 ): AgentWatcherDeps {
   return {
     readRows: readProcessRows,

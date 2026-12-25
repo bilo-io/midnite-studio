@@ -1064,7 +1064,7 @@ export type MidniteStudioBridge = {
      * thing from never having been told.
      */
     onAgentChanged: (handler: (e: z.infer<typeof S.PtyAgentChangedEvent>) => void) => Unsubscribe;
-    /** The shell's foreground process changed — see the channel's own doc. */
+    /** The pty's foreground: on a change, and again after each probe at a prompt — see the channel's doc. */
     onCommandChanged: (
       handler: (e: z.infer<typeof S.PtyCommandChangedEvent>) => void,
     ) => Unsubscribe;

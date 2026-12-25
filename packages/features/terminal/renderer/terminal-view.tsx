@@ -5,7 +5,7 @@ import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { bridge, createReplayReplyGuard, shouldEscapeTerminal, useSessionRevealFade } from '@midnite/studio-frame';
+import { bridge, createReplayReplyGuard, REPORTING_MODES_OFF, shouldEscapeTerminal, useSessionRevealFade } from '@midnite/studio-frame';
 import { useTerminalHost } from './host';
 import { EndedStrip } from './ended-banner';
 import { enableUnicode11 } from './enable-unicode11';
@@ -14,6 +14,7 @@ import { createInputQueue, type InputQueue } from './input-queue';
 import { isXtermFocusReport, isXtermMouseReport, shouldWakeDeadPane } from './is-xterm-focus-report';
 import { parseOsc7 } from './parse-osc7';
 import { prepareProfileStart } from './profile-launch';
+import { applyForeground } from './apply-foreground';
 import { createReplayGate, gateLiveWrite, replayLiveHandoff, writeAtSourceSize, type ReplayGate } from './replay-gate';
 import { createSizeSync, type SizeSync } from './size-sync';
 import { attachTerminalLinks } from './terminal-links';
@@ -181,7 +182,11 @@ export function TerminalView({
     [writeToTerm],
   );
 
-  const { connectionState, error, start, sendInput, sendResize, ptyId } = useTerminalIpc(session, write);
+  const resetReporting = useCallback(() => {
+    termRef.current?.write(REPORTING_MODES_OFF);
+  }, []);
+
+  const { connectionState, error, start, sendInput, sendResize, ptyId } = useTerminalIpc(session, write, resetReporting);
 
   // Refs so the mount effect can stay dependency-free and run exactly once.
   const sendInputRef = useRef(sendInput);
@@ -645,20 +650,25 @@ export function TerminalView({
             // Container stopped being measurable mid-fit.
           }
           // A live program that asked for focus reports still has to hear about this pane's focus,
-          // unless the process probe last saw the pty back at a bare prompt (`null`, not unprobed).
+          // unless main says the pty is back at its shell's prompt.
+          let atPrompt = false;
           const focus = {
             send: (report: string) => {
               if (stateRef.current === 'open') sendInputRef.current(report);
             },
-            allowed: () => !cancelled && useTerminalStore.getState().foregroundCommand[session.id] !== null,
+            allowed: () => !cancelled && !atPrompt,
           };
           replayGateRef.current = replayLiveHandoff(
             () => api.pty.snapshot({ ptyId }),
-            (snap) =>
+            (snap) => {
+              atPrompt = applyForeground(session, snap.foreground);
               writeAtSourceSize(
                 { resize: (cols, rows) => term.resize(cols, rows), write: (bytes) => replayGuard.write(term, bytes, focus) },
                 snap,
-              ),
+              );
+              // After the replay, ahead of the held live chunks: the program that set them is gone.
+              if (atPrompt) term.write(REPORTING_MODES_OFF);
+            },
             writeToTerm,
             () => cancelled,
             () =>

@@ -2113,11 +2113,23 @@ export const PtyKillRequest = z.object({ ptyId: z.string() });
  * resolving.
  */
 export const PtySnapshotRequest = z.object({ ptyId: z.string().min(1) });
+/**
+ * What holds a pty's foreground, from main's process probe. `command: null` means no program does;
+ * `atPrompt` is the stronger claim that the pty's own shell is at its prompt with nothing suspended,
+ * which is what a pane needs before it turns reporting modes off.
+ */
+export const PtyForegroundSchema = z.object({
+  command: z.string().min(1).nullable(),
+  atPrompt: z.boolean().optional(),
+});
+export type PtyForeground = z.infer<typeof PtyForegroundSchema>;
 export const PtySnapshotResponse = z.object({
   bytes: z.instanceof(Uint8Array),
   /** The pty's current size, so the replay can be parsed at the width the bytes were written for. */
   cols: z.number().int().positive().optional(),
   rows: z.number().int().positive().optional(),
+  /** Absent means unknown (never probed, output since, or an older main). */
+  foreground: PtyForegroundSchema.optional(),
 });
 export const PtyExitEvent = z.object({
   ptyId: z.string(),
@@ -2148,12 +2160,10 @@ export const PtyAgentChangedEvent = z.object({
  * The shell's foreground process changed, from the `ps stat` `+` flag.
  *
  * `command: null` means the shell is back at a bare prompt — held by the
- * renderer's auto-namer, which never overwrites a name with a null.
+ * renderer's auto-namer, which never overwrites a name with a null. Repeats while the shell stays at
+ * its prompt, so it is not an edge: see the channel's doc.
  */
-export const PtyCommandChangedEvent = z.object({
-  ptyId: z.string().min(1),
-  command: z.string().min(1).nullable(),
-});
+export const PtyCommandChangedEvent = PtyForegroundSchema.extend({ ptyId: z.string().min(1) });
 
 /**
  * A live pty's guessed activity changed, from main's process-tree-adjacent

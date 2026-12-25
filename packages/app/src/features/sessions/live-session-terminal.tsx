@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { createReplayReplyGuard } from '@midnite/studio-frame';
+import { createReplayReplyGuard, REPORTING_MODES_OFF } from '@midnite/studio-frame';
 import { SCROLLBACK_BYTES, type TerminalSession } from '@midnite/studio-shared';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
@@ -11,6 +11,7 @@ import { shouldEscapeTerminal } from '../../services/keybindings/use-keybindings
 import { resolveTerminalPalette } from '../themes/resolve-palette';
 import { enableUnicode11 } from '../terminal/enable-unicode11';
 import { terminalFontOptions } from '../terminal/terminal-font';
+import { applyForeground } from '../terminal/apply-foreground';
 import { createReplayGate, gateLiveWrite, replayLiveHandoff, type ReplayGate } from '../terminal/replay-gate';
 import { useTerminalIpc } from '../terminal/use-terminal-ipc';
 import { useTerminalStore } from '../terminal/terminal-store';
@@ -59,7 +60,7 @@ export function LiveSessionTerminal({ session }: { session: TerminalSession }) {
     gateLiveWrite(replayGateRef.current, bytes, (b) => writeToTermRef.current(b));
   };
 
-  const { connectionState, error } = useTerminalIpc(session, write);
+  const { connectionState, error } = useTerminalIpc(session, write, () => writeToTermRef.current(REPORTING_MODES_OFF));
   const connectionStateRef = useRef(connectionState);
   connectionStateRef.current = connectionState;
 
@@ -106,17 +107,19 @@ export function LiveSessionTerminal({ session }: { session: TerminalSession }) {
     const api = bridge();
     if (ptyId && api) {
       replayGateRef.current = replayLiveHandoff(
-        () => api.pty.snapshot({ ptyId }).then(({ bytes }) => bytes),
-        (bytes) => {
+        () => api.pty.snapshot({ ptyId }),
+        ({ bytes, foreground }) => {
+          const atPrompt = applyForeground(session, foreground);
           if (bytes.length > 0) {
             replayGuard.write(term, bytes, {
               send: (report) => {
                 if (connectionStateRef.current === 'open') useTerminalStore.getState().sendInput(session.id, report);
               },
-              // `null` is the probe saying the pty is back at a bare prompt; unprobed is `undefined`.
-              allowed: () => !cancelled && useTerminalStore.getState().foregroundCommand[session.id] !== null,
+              allowed: () => !cancelled && !atPrompt,
             });
           }
+          // After the replay, ahead of the held live chunks: the program that set them is gone.
+          if (atPrompt) term.write(REPORTING_MODES_OFF);
         },
         (bytes) => term.write(bytes),
         () => cancelled,

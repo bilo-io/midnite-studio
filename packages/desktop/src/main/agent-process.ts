@@ -470,6 +470,25 @@ export function foregroundOf(rows: readonly ProcessRow[], rootPid: number): Proc
   return best;
 }
 
+/** Login shells a pty is opened with; an unrecognised root is never called a prompt. */
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'fish', 'dash', 'ksh', 'tcsh', 'csh', 'nu', 'pwsh']);
+
+/**
+ * Whether the pty is sitting at its own shell's prompt — stricter than {@link foregroundOf} answering
+ * `null`, because a pane turns the terminal's reporting modes off on the strength of it. The root must
+ * be a shell that holds the foreground, running nothing but flags (`exec ./tui.sh` leaves a shell too:
+ * `bash ./tui.sh`), with nothing else holding it and
+ * nothing suspended: a Ctrl+Z'd program gets its modes back on `fg` only if nobody took them away.
+ */
+export function atShellPrompt(rows: readonly ProcessRow[], rootPid: number): boolean {
+  const root = rows.find((row) => row.pid === rootPid);
+  if (!root?.stat.includes('+')) return false;
+  const [argv0 = '', ...rest] = root.args.trim().split(/\s+/);
+  if (!SHELLS.has(basename(argv0).replace(/^-/, ''))) return false;
+  if (!rest.every((arg) => arg.startsWith('-'))) return false;
+  return descendantsOf(rows, rootPid).every(({ row }) => !row.stat.includes('+') && !row.stat.startsWith('T'));
+}
+
 /** How long a shell's auto-name can run before it is truncated. */
 const COMMAND_LABEL_MAX = 40;
 

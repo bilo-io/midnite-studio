@@ -1976,6 +1976,9 @@ export const EVENT_CHANNELS = {
    * `command: null` means the shell is back at a bare prompt with nothing in
    * the foreground; a non-null value is held by the renderer until the next
    * change, so a session's auto-name survives the command finishing.
+   *
+   * Not an edge: besides changes, it is sent after every probe that finds the shell at its prompt
+   * (`atPrompt`), and to every window subscribed to the pty.
    */
   ptyCommandChanged: 'mstudio:pty:command-changed',
   /**

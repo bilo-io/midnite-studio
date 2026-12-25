@@ -166,6 +166,7 @@ import {
   sessionIdFor,
   setActivityDetector,
   setAgentWatcher,
+  emitCommandChanged,
 } from './pty-service';
 import { registerLoopRunsHandlers } from './ipc/loop-runs-handlers';
 import { registerLoopDriverHandlers } from './ipc/loop-driver-handlers';
@@ -677,12 +678,7 @@ export const startStudioMain: StartStudioMain = () => {
                 win.webContents.send(EVENT_CHANNELS.ptyAgentChanged, event);
               }
             },
-            (event) => {
-              const win = getMainWindow();
-              if (win && !win.isDestroyed()) {
-                win.webContents.send(EVENT_CHANNELS.ptyCommandChanged, event);
-              }
-            },
+            emitCommandChanged,
           ),
         ),
       );

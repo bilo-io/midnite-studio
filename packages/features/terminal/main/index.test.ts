@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { createRecordingContext } from '@midnite/studio-runtime';
-import { CHANNELS } from '@midnite/studio-shared';
+import { CHANNELS, EVENT_CHANNELS } from '@midnite/studio-shared';
 
 import { terminalMain, type TerminalMainServices } from './index';
 import type { PtyPorts } from './pty-ports';
-import { setPtyPorts, subscribersFor } from './pty-service';
+import { emitCommandChanged, setPtyPorts, setAgentWatcher, subscribersFor } from './pty-service';
 import { setTerminalPorts } from './terminal-service';
 
 setTerminalPorts({
@@ -82,6 +82,13 @@ describe('terminal main', () => {
     setPtyPorts({ windows: { main: () => null, fromId: () => win } } as unknown as PtyPorts);
     await ctx.invoke(CHANNELS.ptySubscribe, { ptyId: 'p-sub' }, win);
     expect(subscribersFor('p-sub').map((w) => w.id)).toEqual([7]);
+    // A command event reaches a subscriber that is not the main window.
+    emitCommandChanged({ ptyId: 'p-sub', command: null, atPrompt: true });
+    expect(win.webContents.send).toHaveBeenCalledWith(EVENT_CHANNELS.ptyCommandChanged, {
+      ptyId: 'p-sub',
+      command: null,
+      atPrompt: true,
+    });
     await ctx.invoke(CHANNELS.ptyUnsubscribe, { ptyId: 'p-sub' }, win);
     expect(subscribersFor('p-sub')).toEqual([]);
     setPtyPorts(null);
@@ -105,6 +112,39 @@ describe('terminal main', () => {
       expect(Array.from(res.bytes)).toEqual([65, 66]);
       expect(res.cols).toBe(132);
       expect(res.rows).toBe(43);
+      setPtyPorts(null);
+    });
+
+    it('ptySnapshot says what is in the foreground when the watcher knows, and omits it when not', async () => {
+      const ctx = createRecordingContext();
+      terminalMain.register(ctx, services());
+      setPtyPorts({ ...portsWith(null), inproc: { ...portsWith(null).inproc, setAgentWatcher: () => {} } });
+      let answer: { command: null; atPrompt: true } | undefined = { command: null, atPrompt: true };
+      setAgentWatcher({
+        track: () => {},
+        noteOutput: () => {},
+        untrack: () => {},
+        currentAgentId: () => null,
+        currentForeground: () => answer,
+      });
+      const known = (await ctx.invoke(CHANNELS.ptySnapshot, { ptyId: 'p1' })) as Record<string, unknown>;
+      expect(known['foreground']).toEqual({ command: null, atPrompt: true });
+      answer = undefined;
+      const unknown = (await ctx.invoke(CHANNELS.ptySnapshot, { ptyId: 'p1' })) as Record<string, unknown>;
+      expect(Object.keys(unknown)).toEqual(['bytes']);
+      setAgentWatcher(null);
+      setPtyPorts(null);
+    });
+
+    it('tells the watcher what is written to a pty', async () => {
+      const ctx = createRecordingContext();
+      terminalMain.register(ctx, services());
+      setPtyPorts({ inproc: { setAgentWatcher: () => {}, writePty: () => {} } } as unknown as PtyPorts);
+      const noteInput = vi.fn();
+      setAgentWatcher({ track: () => {}, noteOutput: () => {}, noteInput, untrack: () => {}, currentAgentId: () => null });
+      await ctx.invoke(CHANNELS.ptyInput, { ptyId: 'p1', data: '\x1b[I' });
+      expect(noteInput).toHaveBeenCalledWith('p1', '\x1b[I');
+      setAgentWatcher(null);
       setPtyPorts(null);
     });
 

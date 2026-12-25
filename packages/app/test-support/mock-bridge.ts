@@ -2684,7 +2684,7 @@ export function buildMockBridge(data: MockFixtures) {
           agentHandlers.splice(agentHandlers.indexOf(handler), 1);
         };
       },
-      onCommandChanged: (handler: (e: { ptyId: string; command: string | null }) => void) => {
+      onCommandChanged: (handler: (e: { ptyId: string; command: string | null; atPrompt?: boolean }) => void) => {
         commandHandlers.push(handler);
         return () => {
           commandHandlers.splice(commandHandlers.indexOf(handler), 1);
