@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { STARTUP_TABS } from '../startup-tabs';
+
 import {
   composeFeatureIds,
   FEATURE_SETTINGS_PAGES,
@@ -74,18 +76,78 @@ export const SETTINGS_PAGE_IDS = composeFeatureIds(
 export type SettingsPageId = RegisteredSettingsPageId;
 
 /**
- * Settings ▸ Sidebar's sidenav visibility map — sparse, same semantics as
- * `NavVisibility` in `app`: absent/`true` = shown, `false` = hidden.
+ * The views the rail splits into one row per tab. Each row has its own switch in Settings ▸ Sidebar; `app`'s
+ * `nav-groups.test.ts` holds this to the rail's own rows.
  */
-export type NavVisibility = Partial<Record<ViewId, boolean>>;
+export const NAV_VIEW_TABS = {
+  media: ['library', 'doc', 'image', 'audio', 'video'],
+  books: ['overview', 'journal', 'accounts', 'reports', 'tax', 'import'],
+  startup: STARTUP_TABS,
+  science: ['notebooks', 'templates', 'reference'],
+  health: ['today', 'biometrics', 'nutrition', 'workouts', 'progress'],
+} as const satisfies Partial<Record<ViewId, readonly string[]>>;
 
-/** Drop unknown view ids and non-booleans from a persisted blob. */
+/** One rail row of a tabbed view: `media/image`. */
+export type NavItemKey = `${keyof typeof NAV_VIEW_TABS}/${string}`;
+
+/**
+ * Settings ▸ Sidebar's sidenav visibility map — sparse, same semantics as
+ * `NavVisibility` in `app`: absent/`true` = shown, `false` = hidden. A view id
+ * covers every row of that view; a `<view>/<tab>` key covers one.
+ */
+export type NavVisibility = Partial<Record<ViewId | NavItemKey, boolean>>;
+
+const tabsOf = (view: ViewId): readonly string[] =>
+  (NAV_VIEW_TABS as Partial<Record<ViewId, readonly string[]>>)[view] ?? [];
+
+const itemKey = (view: ViewId, tab: string) => `${view}/${tab}` as NavItemKey;
+
+/** Whether one rail row is shown: the view's switch and, for a tab row, its own. */
+export function isNavItemShown(map: NavVisibility, view: ViewId, tab?: string): boolean {
+  return map[view] !== false && (tab === undefined || map[itemKey(view, tab)] !== false);
+}
+
+/** Whether any of a view's rows is shown. A tabbed view is hidden only when all of them are. */
+export function isNavViewShown(map: NavVisibility, view: ViewId): boolean {
+  const tabs = tabsOf(view);
+  return tabs.length === 0 ? map[view] !== false : tabs.some((tab) => isNavItemShown(map, view, tab));
+}
+
+/**
+ * Show or hide a whole view. Hiding keeps the per-row choices for when it returns; showing drops them only if
+ * they would leave nothing on screen.
+ */
+export function setNavViewShown(map: NavVisibility, view: ViewId, shown: boolean): NavVisibility {
+  if (!shown) return { ...map, [view]: false };
+  const next = { ...map };
+  delete next[view];
+  if (!isNavViewShown(next, view)) for (const tab of tabsOf(view)) delete next[itemKey(view, tab)];
+  return next;
+}
+
+/** Show or hide one row. Showing a row of a wholly hidden view shows that row only. */
+export function setNavItemShown(map: NavVisibility, view: ViewId, tab: string, shown: boolean): NavVisibility {
+  const key = itemKey(view, tab);
+  if (!shown) return { ...map, [key]: false };
+  const next = { ...map };
+  if (!isNavViewShown(map, view)) {
+    delete next[view];
+    for (const other of tabsOf(view)) next[itemKey(view, other)] = false;
+  }
+  delete next[key];
+  return next;
+}
+
+/** Drop unknown keys and non-booleans from a persisted blob. */
 export function parseNavVisibility(raw: unknown): NavVisibility {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const record = raw as Record<string, unknown>;
   const out: NavVisibility = {};
   for (const view of VIEW_IDS) {
     if (record[view] === false) out[view] = false;
+    for (const tab of tabsOf(view)) {
+      if (record[itemKey(view, tab)] === false) out[itemKey(view, tab)] = false;
+    }
   }
   // `projects` was renamed `tasks` — a blob written before that (and not yet
   // through `ui-store.ts`'s v31 migration) keeps its hidden-Projects choice.
