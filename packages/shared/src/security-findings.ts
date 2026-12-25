@@ -352,6 +352,66 @@ export const REMEDIATION_ACTION_LABEL: Record<RemediationActionId, string> = {
 /** Actions that act without a confirm: they change nothing on the machine (Phase 120 Theme H). */
 export const REMEDIATION_UNCONFIRMED: ReadonlySet<RemediationActionId> = new Set<RemediationActionId>(['mute', 'report-issue', 'copy-fix-command']);
 
+/** Tooltips for the three findings-ledger status transitions, shared by Guardian and Guard. */
+export const LEDGER_ACTION_TOOLTIP: Record<'acknowledge' | 'resolve' | 'reopen', string> = {
+  acknowledge: 'Mark this finding as seen and under review — keeps it in the ledger without resolving it.',
+  resolve: 'Mark this finding as fixed and close it in the ledger.',
+  reopen: 'Return this finding to open status so it appears in active triage and sweeps again.',
+};
+
+/**
+ * Exhaustive human explanation for a remediation action button tooltip.
+ * Prefers the producer's explicit `action.description` when present.
+ */
+export function remediationActionTooltip(action: RemediationAction): string {
+  const custom = action.description?.trim();
+  if (custom) return custom;
+  switch (action.id) {
+    case 'pause-session':
+      return `Pause agent session ${action.sessionId} so it stops issuing tool calls while you inspect this finding (asks to confirm first).`;
+    case 'kill-process-group':
+      return `Terminate process group for PID ${action.pid} to stop the flagged activity immediately (asks to confirm first).`;
+    case 'bootout-launch-item':
+      return `Unload launch item ${action.path} from ${action.domain} so it cannot keep running or restart at login (asks to confirm first).`;
+    case 'quarantine-file':
+      return `Move ${action.path} into Midnyte quarantine so it cannot execute while keeping a copy for review (asks to confirm first).`;
+    case 'restore-file':
+      return `Restore ${action.path} from quarantine back to its original location (asks to confirm first).`;
+    case 'revoke-mcp-server':
+      return `Revoke MCP server "${action.serverName}" from the trusted allowlist so agents can no longer call its tools (asks to confirm first).`;
+    case 'chmod-600':
+      return `Restrict file permissions on ${action.path} to owner read/write only (chmod 600) (asks to confirm first).`;
+    case 'report-issue':
+      return `Open a pre-filled issue report for "${action.title}" — changes nothing on your machine.`;
+    case 'open-in-agents':
+      return 'Open this finding in a new Agents chat thread as untrusted context for investigation.';
+    case 'mute':
+      return 'Mute this finding so it stops alerting in open views — changes nothing on your machine and can be reopened later.';
+    case 'update-package':
+      return `Update ${action.name} from ${action.from} to ${action.to} on a new branch and open a PR (asks to confirm first).`;
+    case 'pin-package':
+      return `Pin a dependency override for ${action.name} from ${action.from} to ${action.to} to remediate the advisory.`;
+    case 'remove-package':
+      return `Remove ${action.name}@${action.version} from the project on a new branch (asks to confirm first).`;
+    case 'open-system-settings':
+      return `Open macOS System Settings (${action.pane}) so you can change the setting directly (asks to confirm first).`;
+    case 'copy-fix-command':
+      return `Copy "${action.command}" to your clipboard so you can review and run it yourself — nothing is executed automatically.`;
+    case 'move-to-vault':
+      return `Import the plaintext secret in ${action.path}${action.line ? `:${action.line}` : ''} into Midnyte Vault (asks to confirm first).`;
+    case 'redact-line':
+      return `Blank out the exposed secret on line ${action.line} of ${action.path} (asks to confirm first).`;
+    case 'rotate':
+      return `Open ${action.url} to revoke and rotate the exposed credential at its provider.`;
+    case 'open-tab':
+      return `Open ${action.url} in the embedded browser so you can inspect the flagged site (asks to confirm first).`;
+    case 'close-tab':
+      return `Close the open browser tab (${action.tabId}) currently on the flagged site (asks to confirm first).`;
+    case 'forget-origin':
+      return `Clear cookies, cache, and stored browser data for ${action.origin} (asks to confirm first).`;
+  }
+}
+
 export const FindingActionResultSchema = z.object({
   id: RemediationActionIdSchema,
   at: z.number().int().nonnegative(),
