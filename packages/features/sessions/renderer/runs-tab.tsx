@@ -20,7 +20,7 @@ const VERDICT_OPTIONS: readonly { id: RunVerdictFilter; label: string }[] = [
 const KIND_LABEL: Record<RunListItem['kind'], string> = {
   loop: 'Loop',
   council: 'Council',
-  workflow: 'Workflow',
+  workflow: 'Graph',
   session: 'Session',
 };
 
@@ -96,7 +96,7 @@ export function RunsTab({
           <LuListFilter className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
           <label
             className="inline-flex items-center gap-1.5 text-muted-foreground"
-            title="Council and workflow runs carry no repository: they are listed only under All repositories."
+            title="Council and graph runs carry no repository: they are listed only under All repositories."
           >
             <input
               type="checkbox"
@@ -163,7 +163,7 @@ export function RunsTab({
               <EmptyState
                 icon={LuHistory}
                 title="No runs yet"
-                body="Loop, council, workflow and agent-session runs are listed here once one has run."
+                body="Loop, council, graph and agent-session runs are listed here once one has run."
               />
             </div>
           ) : runs.data.runs.length === 0 ? (
@@ -173,7 +173,7 @@ export function RunsTab({
                 title="No runs match these filters"
                 body={
                   scopeRepoId !== undefined
-                    ? `${runs.data.total} run${runs.data.total === 1 ? '' : 's'} recorded — none in this repository with this verdict and skill. Council and workflow runs carry no repository, so they show under All repositories.`
+                    ? `${runs.data.total} run${runs.data.total === 1 ? '' : 's'} recorded — none in this repository with this verdict and skill. Council and graph runs carry no repository, so they show under All repositories.`
                     : `${runs.data.total} run${runs.data.total === 1 ? '' : 's'} recorded — none with this verdict and skill.`
                 }
                 action={
