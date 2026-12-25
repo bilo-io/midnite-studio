@@ -5,6 +5,7 @@ import { FrameChromeProvider } from '@midnite/studio-frame';
 
 import { SCIENCE_CHROME, ScienceDialogHost } from './compose/science-chrome';
 import { NotebooksView } from './views/notebooks-view';
+import { ReferenceView } from './views/reference-view';
 import { TemplatesView } from './views/templates-view';
 
 /**
@@ -16,7 +17,13 @@ export function SciencePane({ view, onView }: { view: string; onView: (view: str
   return (
     <QueryClientProvider client={client}>
       <FrameChromeProvider chrome={SCIENCE_CHROME}>
-        {view === 'templates' ? <TemplatesView onView={onView} /> : <NotebooksView onView={onView} />}
+        {view === 'templates' ? (
+          <TemplatesView onView={onView} />
+        ) : view === 'reference' ? (
+          <ReferenceView />
+        ) : (
+          <NotebooksView onView={onView} />
+        )}
         <ScienceDialogHost />
       </FrameChromeProvider>
     </QueryClientProvider>

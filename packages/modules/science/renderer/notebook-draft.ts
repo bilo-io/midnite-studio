@@ -122,3 +122,13 @@ export function moveCell(cells: ScienceCell[], index: number, delta: -1 | 1): Sc
   next.splice(to, 0, cell!);
   return next;
 }
+
+/** Duplicates cell `index` with a fresh id, inserting the copy immediately after it. */
+export function duplicateCell(cells: ScienceCell[], index: number): ScienceCell[] {
+  const source = cells[index];
+  if (!source) return cells;
+  const copy: ScienceCell = { ...source, id: newCellId() };
+  const next = [...cells];
+  next.splice(index + 1, 0, copy);
+  return next;
+}

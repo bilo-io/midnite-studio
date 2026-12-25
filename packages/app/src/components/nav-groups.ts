@@ -353,7 +353,7 @@ export function moveRailGroup(order: unknown, key: string, toIndex: number): Rai
 }
 
 const BOOKS_TAB_SET = new Set<string>(['overview', 'journal', 'accounts', 'reports', 'tax', 'import']);
-const SCIENCE_TAB_SET = new Set<string>(['notebooks', 'templates']);
+const SCIENCE_TAB_SET = new Set<string>(['notebooks', 'templates', 'reference']);
 const HEALTH_TAB_SET = new Set<string>(['today', 'biometrics', 'nutrition', 'workouts', 'progress']);
 
 /** The route a rail row links to — `/<view>/<tab>` for tabbed rows, the view's own path otherwise. */
