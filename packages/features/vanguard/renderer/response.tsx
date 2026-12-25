@@ -1,8 +1,9 @@
-import { bridge, useFrameChrome } from '@midnite/studio-frame';
+import { bridge, ControlTooltip, useFrameChrome } from '@midnite/studio-frame';
 import {
   REMEDIATION_ACTION_LABEL,
   REMEDIATION_PENDING,
   REMEDIATION_UNCONFIRMED,
+  remediationActionTooltip,
   type ActionBlastRadius,
   type QuarantineEntry,
   type RemediationAction,
@@ -14,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LuFolderOpen } from 'react-icons/lu';
 
 import { ActionButton } from './action-button';
+import { useVanguardHost } from './host';
 
 /**
  * Response actions in the view (Phase 120 Theme H). Every action but Mute and Report issue asks main for its
@@ -164,7 +166,7 @@ function actionsFor(finding: SecurityFinding, state: VanguardResponseStateRespon
   ];
 }
 
-/** The action buttons. A disabled one carries its reason as its title; {@link UnavailableNotes} spells it out. */
+/** The action buttons. A disabled one carries its reason in its tooltip; {@link UnavailableNotes} spells it out. */
 export function FindingActions({
   finding,
   state,
@@ -175,20 +177,28 @@ export function FindingActions({
   onMessage: (message: { text: string; error: boolean } | null) => void;
 }) {
   const { run, busy } = useResponseAction(onMessage);
+  const host = useVanguardHost();
   return (
     <>
       {actionsFor(finding, state).map((action, index) => {
         const reason = unavailableReason(action.id, state.unavailable);
+        const disabled = reason !== null || busy;
         return (
-          <ActionButton
+          <ControlTooltip
             key={`${action.id}-${index}`}
-            action={action.id}
-            disabled={reason !== null || busy}
-            title={reason ?? action.description}
-            onClick={() => void run(finding.id, action)}
+            TooltipComponent={host.Tooltip}
+            label={reason ?? remediationActionTooltip(action)}
+            side="top"
+            disabled={disabled}
           >
-            {ACTION_LABEL[action.id]}
-          </ActionButton>
+            <ActionButton
+              action={action.id}
+              disabled={disabled}
+              onClick={() => void run(finding.id, action)}
+            >
+              {ACTION_LABEL[action.id]}
+            </ActionButton>
+          </ControlTooltip>
         );
       })}
     </>

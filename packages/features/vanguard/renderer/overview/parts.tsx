@@ -1,7 +1,7 @@
-import { LoadingRegion, useNow } from '@midnite/studio-frame';
+import { LoadingRegion, SEVERITY_STYLE, useNow } from '@midnite/studio-frame';
 import type { SecurityFindingSeverity } from '@midnite/studio-shared';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { LuCircleAlert, LuCircleDot, LuInfo, LuOctagonAlert, LuRotateCcw, LuTriangleAlert } from 'react-icons/lu';
+import { LuRotateCcw, LuTriangleAlert } from 'react-icons/lu';
 
 import { useCountUp } from './use-count-up';
 
@@ -11,16 +11,46 @@ import { useCountUp } from './use-count-up';
  */
 export const HOLD_WHEN_BLURRED = '[html[data-window-focused=false]_&]:[animation-play-state:paused]';
 
-/** One severity, one colour, one glyph and one word, wherever it is drawn. The colours are the Findings tab's own. */
+/** One severity, one colour, one glyph and one word, wherever it is drawn. Derived from `@midnite/studio-frame`. */
 export const SEVERITY_LOOK: Record<
   SecurityFindingSeverity,
   { label: string; icon: ComponentType<{ className?: string }>; fill: string; stroke: string; text: string }
 > = {
-  critical: { label: 'Critical', icon: LuOctagonAlert, fill: 'bg-red-600', stroke: 'stroke-red-600', text: 'text-red-600 dark:text-red-500' },
-  high: { label: 'High', icon: LuTriangleAlert, fill: 'bg-orange-500', stroke: 'stroke-orange-500', text: 'text-orange-600 dark:text-orange-400' },
-  medium: { label: 'Medium', icon: LuCircleAlert, fill: 'bg-amber-400', stroke: 'stroke-amber-400', text: 'text-amber-600 dark:text-amber-400' },
-  low: { label: 'Low', icon: LuInfo, fill: 'bg-sky-500', stroke: 'stroke-sky-500', text: 'text-sky-600 dark:text-sky-400' },
-  info: { label: 'Info', icon: LuCircleDot, fill: 'bg-muted-foreground/60', stroke: 'stroke-muted-foreground/60', text: 'text-muted-foreground' },
+  critical: {
+    label: SEVERITY_STYLE.critical.label,
+    icon: SEVERITY_STYLE.critical.icon,
+    fill: SEVERITY_STYLE.critical.fill,
+    stroke: SEVERITY_STYLE.critical.stroke,
+    text: SEVERITY_STYLE.critical.text,
+  },
+  high: {
+    label: SEVERITY_STYLE.high.label,
+    icon: SEVERITY_STYLE.high.icon,
+    fill: SEVERITY_STYLE.high.fill,
+    stroke: SEVERITY_STYLE.high.stroke,
+    text: SEVERITY_STYLE.high.text,
+  },
+  medium: {
+    label: SEVERITY_STYLE.medium.label,
+    icon: SEVERITY_STYLE.medium.icon,
+    fill: SEVERITY_STYLE.medium.fill,
+    stroke: SEVERITY_STYLE.medium.stroke,
+    text: SEVERITY_STYLE.medium.text,
+  },
+  low: {
+    label: SEVERITY_STYLE.low.label,
+    icon: SEVERITY_STYLE.low.icon,
+    fill: SEVERITY_STYLE.low.fill,
+    stroke: SEVERITY_STYLE.low.stroke,
+    text: SEVERITY_STYLE.low.text,
+  },
+  info: {
+    label: SEVERITY_STYLE.info.label,
+    icon: SEVERITY_STYLE.info.icon,
+    fill: SEVERITY_STYLE.info.fill,
+    stroke: SEVERITY_STYLE.info.stroke,
+    text: SEVERITY_STYLE.info.text,
+  },
 };
 
 export const plural = (n: number, noun: string): string => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`;

@@ -8,6 +8,12 @@ import type { VanguardManifest } from '../manifest';
  */
 export { vanguardManifest, type VanguardManifest } from '../manifest';
 export { AgentPauseModal } from './agent-pause-modal';
+export {
+  VanguardHostProvider,
+  type VanguardFixHandle,
+  type VanguardHost,
+  type VanguardTooltipProps,
+} from './host';
 export { VanguardSettingsPage } from './settings/vanguard-page';
 export { useVanguardUi } from './vanguard-ui-store';
 

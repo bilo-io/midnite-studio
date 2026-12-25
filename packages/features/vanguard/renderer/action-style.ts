@@ -1,74 +1,10 @@
-import type { RemediationActionId } from '@midnite/studio-shared';
-import {
-  LuArrowUpFromLine,
-  LuBot,
-  LuCircleCheck,
-  LuClipboardCopy,
-  LuEraser,
-  LuExternalLink,
-  LuEye,
-  LuFileWarning,
-  LuKeyRound,
-  LuLock,
-  LuLockKeyhole,
-  LuOctagonX,
-  LuPackageMinus,
-  LuPause,
-  LuPin,
-  LuPowerOff,
-  LuRotateCcw,
-  LuSettings,
-  LuShieldOff,
-  LuSquareArrowOutUpRight,
-  LuTrash2,
-  LuUnplug,
-  LuVolumeX,
-  LuX,
-} from 'react-icons/lu';
-import type { IconType } from 'react-icons';
-
-/**
- * What an action does, which decides its colour. `destructive` stops or removes something, `fix` repairs or
- * updates, `protective` contains a threat (or undoes a containment, so it warrants a second look), and
- * `neutral` only informs or navigates. The icon and the label carry the meaning too: colour is never alone.
- */
-export type ActionTone = 'destructive' | 'fix' | 'protective' | 'neutral';
-
-/** The response actions plus the three the findings ledger takes itself. */
-export type VanguardActionId = RemediationActionId | 'acknowledge' | 'resolve' | 'reopen';
-
-/** Text shades are chosen for contrast on a 10% tint over the light and dark backgrounds. */
-export const TONE_CLASS: Record<ActionTone, string> = {
-  destructive: 'border-red-500/50 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-300',
-  fix: 'border-emerald-500/50 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-300',
-  protective: 'border-amber-500/60 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300',
-  neutral: 'border-sky-500/40 bg-sky-500/10 text-sky-800 hover:bg-sky-500/20 dark:text-sky-300',
-};
-
-/** Exhaustive: a new `RemediationActionId` fails typecheck until it is given a tone and an icon. */
-export const ACTION_STYLE: Record<VanguardActionId, { tone: ActionTone; icon: IconType }> = {
-  'pause-session': { tone: 'protective', icon: LuPause },
-  'kill-process-group': { tone: 'destructive', icon: LuOctagonX },
-  'bootout-launch-item': { tone: 'destructive', icon: LuPowerOff },
-  'quarantine-file': { tone: 'protective', icon: LuFileWarning },
-  'restore-file': { tone: 'protective', icon: LuRotateCcw },
-  'revoke-mcp-server': { tone: 'destructive', icon: LuUnplug },
-  'chmod-600': { tone: 'fix', icon: LuLock },
-  'report-issue': { tone: 'neutral', icon: LuExternalLink },
-  'open-in-agents': { tone: 'neutral', icon: LuBot },
-  mute: { tone: 'neutral', icon: LuVolumeX },
-  'update-package': { tone: 'fix', icon: LuArrowUpFromLine },
-  'pin-package': { tone: 'fix', icon: LuPin },
-  'remove-package': { tone: 'destructive', icon: LuPackageMinus },
-  'open-system-settings': { tone: 'neutral', icon: LuSettings },
-  'copy-fix-command': { tone: 'neutral', icon: LuClipboardCopy },
-  'move-to-vault': { tone: 'fix', icon: LuLockKeyhole },
-  'redact-line': { tone: 'destructive', icon: LuEraser },
-  rotate: { tone: 'fix', icon: LuKeyRound },
-  'open-tab': { tone: 'neutral', icon: LuSquareArrowOutUpRight },
-  'close-tab': { tone: 'destructive', icon: LuX },
-  'forget-origin': { tone: 'destructive', icon: LuTrash2 },
-  acknowledge: { tone: 'neutral', icon: LuEye },
-  resolve: { tone: 'fix', icon: LuCircleCheck },
-  reopen: { tone: 'protective', icon: LuShieldOff },
-};
+// Shared security action tones & icons moved to `@midnite/studio-frame` so Guardian and Guard share one visual system.
+export {
+  ACTION_STYLE,
+  AI_ACTION_CLASS,
+  AI_DISABLED_CLASS,
+  AI_GLOW_HOVER,
+  TONE_CLASS,
+  type ActionTone,
+  type VanguardActionId,
+} from '@midnite/studio-frame';
