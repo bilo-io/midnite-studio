@@ -1,10 +1,18 @@
 import { defineFeatureMain } from '@midnite/studio-runtime';
 
 import { vanguardManifest } from '../manifest';
+import { registerCyberThreatsHandlers } from './cyber-threats/handlers';
 import { registerFindingsHandlers, type FindingsHandlersServices } from './findings-handlers';
 import { registerSensorHandlers, type SensorHandlersServices } from './sensor-handlers';
 
 export { vanguardManifest, type VanguardManifest } from '../manifest';
+export { registerCyberThreatsHandlers, type CyberThreatsHandlersServices } from './cyber-threats/handlers';
+export {
+  createCyberThreatsService,
+  type CyberThreatsFetch,
+  type CyberThreatsService,
+  type CyberThreatsServiceOptions,
+} from './cyber-threats/service';
 export { registerFindingsHandlers, type FindingsHandlersServices } from './findings-handlers';
 export { registerSensorHandlers, type SensorHandlersServices } from './sensor-handlers';
 export {
@@ -98,5 +106,6 @@ export const vanguardMain = defineFeatureMain<VanguardMainServices>({
       response: services.response ?? (async () => (await services.service()).response),
     });
     registerSensorHandlers(ctx, services);
+    registerCyberThreatsHandlers(ctx, services);
   },
 });

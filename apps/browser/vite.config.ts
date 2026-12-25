@@ -20,6 +20,7 @@ export default defineConfig({
       '@midnite/studio-frame/graph': at('../../packages/frame/src/graph/index.ts'),
       '@midnite/studio-frame/diff': at('../../packages/frame/src/diff/index.ts'),
       '@midnite/studio-frame/viewport3d': at('../../packages/frame/src/viewport3d/index.ts'),
+      '@midnite/studio-frame/globe': at('../../packages/frame/src/globe/index.ts'),
       '@midnite/studio-frame': at('../../packages/frame/src/index.ts'),
       '@midnite/studio-feature-report/renderer': at('../../packages/features/report/renderer/index.ts'),
       '@midnite/studio-feature-browser/renderer': at('../../packages/features/browser/renderer/index.ts'),

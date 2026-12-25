@@ -233,6 +233,15 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
     minW: 3,
     minH: 5,
   },
+  'vanguard-cyber-globe': {
+    id: 'vanguard-cyber-globe',
+    title: 'Global cyberattacks',
+    description: 'Interactive 3D hologram globe of global cyberattacks by country and date.',
+    source: 'none',
+    category: 'security',
+    minW: 4,
+    minH: 9,
+  },
   clock: {
     id: 'clock',
     title: 'Clock',
@@ -297,6 +306,7 @@ export const WIDGET_FEATURE: Partial<Record<WidgetId, FeatureToggleId>> = {
   'fin-markets': 'finance',
   'fin-transactions': 'finance',
   'fin-news': 'finance',
+  'vanguard-cyber-globe': 'vanguard',
 };
 
 export const isWidgetFeatureOff = (id: WidgetId, disabled: readonly FeatureToggleId[]): boolean => {

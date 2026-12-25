@@ -19,6 +19,7 @@ import {
   LuCoins,
   LuCreditCard,
   LuGitPullRequest,
+  LuGlobe,
   LuHeartPulse,
   LuHistory,
   LuLayoutGrid,
@@ -47,6 +48,7 @@ import {
   NewsWidget,
   TransactionsWidget,
 } from '@midnite/studio-feature-finance/renderer';
+import { CyberattackGlobeWidget } from '@midnite/studio-feature-vanguard/renderer';
 
 import { BrandMark } from '../../components/brand';
 import type { MenuItem } from '../../components/context-menu';
@@ -147,6 +149,7 @@ const WIDGET_ICON: Record<WidgetId, IconComponent> = {
   'fin-markets': LuLayoutGrid,
   'fin-transactions': LuReceipt,
   'fin-news': LuNewspaper,
+  'vanguard-cyber-globe': LuGlobe,
   clock: LuClock,
   date: LuCalendarDays,
   scratchpad: LuStickyNote,
@@ -440,6 +443,12 @@ export function DashboardView() {
               return <TransactionsWidget />;
             case 'fin-news':
               return <NewsWidget />;
+            case 'vanguard-cyber-globe':
+              return (
+                <div className={`${NO_DRAG_CLASS} h-full w-full`}>
+                  <CyberattackGlobeWidget standalone />
+                </div>
+              );
             case 'clock':
               return <ClockWidget />;
             case 'date':

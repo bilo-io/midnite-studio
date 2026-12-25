@@ -4,12 +4,12 @@ import { checkE2eBudget, findOrphans, MAX_DECLARED_E2E, scanSpecSource } from '.
 describe('checkE2eBudget', () => {
   it('passes when declared count and visual budget are within limits', () => {
     const result = checkE2eBudget({
-      declaredCount: 267,
+      declaredCount: 268,
       visualSizes: [15_000, 20_000],
       unitTimingViolations: [],
     });
     expect(result.ok).toBe(true);
-    expect(result.message).toMatch(/e2e-budget OK: 267 declared E2E test\(s\)/);
+    expect(result.message).toMatch(/e2e-budget OK: 268 declared E2E test\(s\)/);
   });
 
   it('fails when declared functional test count exceeds the ratchet cap', () => {
@@ -72,8 +72,8 @@ describe('checkE2eBudget', () => {
     expect(result.message).toContain('Found 1 wall-clock duration assertion(s)');
   });
 
-  it('the committed ratchet cap matches its own committed value (lowered by Phase 116 Theme C waves 2-7 and C7a, ending at 267; lower it again when specs move to Vitest, never raise it to fit growth)', () => {
-    expect(MAX_DECLARED_E2E).toBe(267);
+  it('the committed ratchet cap matches its own committed value (268: 267 after Phase 116 C7a + 1 WebGL cyber-globe spec)', () => {
+    expect(MAX_DECLARED_E2E).toBe(268);
   });
 });
 

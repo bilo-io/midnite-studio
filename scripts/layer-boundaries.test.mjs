@@ -226,6 +226,7 @@ const REJECTED = [
   ["the frame graph imports Studio's ui-store (relative path)", FRAME_GRAPH, '../../../app/src/store/ui-store', 'Nothing below an app imports one'],
   ["the frame diff imports Studio's highlighter (package name)", FRAME_DIFF, '@midnite/studio-app/lib/highlighter', 'Nothing below an app imports one'],
   ['the frame graph imports the runtime', FRAME_GRAPH, '@midnite/studio-runtime', 'main-process only'],
+  ['the frame globe imports a feature', 'packages/frame/src/globe/index.ts', '@midnite/studio-feature-vanguard/renderer', 'The frame never imports a feature'],
   // --- Theme G: Studio's entries take one seam each; its composition takes none ------------------
   ["Studio's composition imports its renderer internals", STUDIO_COMPOSITION, '@midnite/studio-app/boot', 'An app never imports another app'],
   ["Studio's renderer entry reaches past the boot seam", STUDIO_RENDERER_ENTRY, '@midnite/studio-app/store/ui-store', 'nothing deeper'],
@@ -331,6 +332,8 @@ const ALLOWED = [
   ['an app imports the media shell and a media tab', APP, '@midnite/studio-feature-media-docs/renderer'],
   // Theme O slice 2: an app composes the frame's graph and diff entries; Coder's main reads git itself.
   ['an app imports the frame graph entry', APP, '@midnite/studio-frame/graph'],
+  ['a feature renderer imports the frame globe entry', FEATURE_RENDERER, '@midnite/studio-frame/globe'],
+  ['an app imports the frame globe entry', APP, '@midnite/studio-frame/globe'],
   ['a suite app imports the frame diff entry', SUITE_APP, '@midnite/studio-frame/diff'],
   ["Coder's git main imports git-engine", CODER_MAIN, '@midnite/studio-git-engine'],
   ["Coder's git main imports the runtime", CODER_MAIN, '@midnite/studio-runtime'],

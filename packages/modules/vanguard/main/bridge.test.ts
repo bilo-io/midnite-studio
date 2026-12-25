@@ -36,6 +36,7 @@ describe('createVanguardBridge', () => {
     ]);
     expect(Object.keys(bridge.vanguard).sort()).toEqual([
       'connections',
+      'cyberThreats',
       'findings',
       'malware',
       'onAgentPaused',
@@ -49,6 +50,7 @@ describe('createVanguardBridge', () => {
       'settings',
       'viewOpened',
     ]);
+    expect(Object.keys(bridge.vanguard.cyberThreats).sort()).toEqual(['get', 'onChanged', 'refresh']);
     expect(Object.keys(bridge.vanguard.malware).sort()).toEqual(['cancel', 'scan', 'status']);
     expect(Object.keys(bridge.vanguard.findings).sort()).toEqual([
       'act',
@@ -66,11 +68,15 @@ describe('createVanguardBridge', () => {
     await bridge.vanguard.sensors();
     await bridge.vanguard.setSettings({ cadenceSeconds: 60 });
     await bridge.vanguard.viewOpened();
+    await bridge.vanguard.cyberThreats.get();
+    await bridge.vanguard.cyberThreats.refresh();
     expect(vi.mocked(ipc.invoke).mock.calls.map((call) => call[0])).toEqual([
       CHANNELS.securityFindingsList,
       CHANNELS.vanguardSensors,
       CHANNELS.vanguardSettingsSet,
       CHANNELS.vanguardViewOpened,
+      CHANNELS.vanguardCyberThreatsGet,
+      CHANNELS.vanguardCyberThreatsRefresh,
     ]);
   });
 
@@ -80,5 +86,10 @@ describe('createVanguardBridge', () => {
     expect(listeners.get(EVENT_CHANNELS.securityFindingsChanged)?.size).toBe(1);
     off();
     expect(listeners.get(EVENT_CHANNELS.securityFindingsChanged)?.size).toBe(0);
+
+    const offCyber = createVanguardBridge(ipc).vanguard.cyberThreats.onChanged(() => undefined);
+    expect(listeners.get(EVENT_CHANNELS.vanguardCyberThreatsChanged)?.size).toBe(1);
+    offCyber();
+    expect(listeners.get(EVENT_CHANNELS.vanguardCyberThreatsChanged)?.size).toBe(0);
   });
 });

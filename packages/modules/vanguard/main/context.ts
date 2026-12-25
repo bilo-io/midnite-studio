@@ -96,6 +96,7 @@ export async function prepareVanguard(
     record: (finding) => ledger.record(finding),
     autostart: 'always',
     onChanged: () => el.send(EVENT_CHANNELS.vanguardChanged, undefined),
+    onCyberThreatsChanged: () => el.send(EVENT_CHANNELS.vanguardCyberThreatsChanged, undefined),
     log: (level, message) => el.log.write(level, message),
     // Theme H. Every action but Phase 121's pair; pausing reaches the host's sessions through the shared
     // broker, so it works only while Studio's broker is up. Studio itself and its broker are never a target.

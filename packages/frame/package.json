@@ -10,7 +10,8 @@
     "./knowledge": "./src/knowledge/index.ts",
     "./graph": "./src/graph/index.ts",
     "./diff": "./src/diff/index.ts",
-    "./viewport3d": "./src/viewport3d/index.ts"
+    "./viewport3d": "./src/viewport3d/index.ts",
+    "./globe": "./src/globe/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -34,6 +35,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "sigma": "^3.0.3",
+    "three": "^0.187.0",
     "vis-network": "^10.1.5",
     "zustand": "^5.0.2"
   },
@@ -49,6 +51,7 @@
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^25.0.1",
     "react": "^19.0.0",

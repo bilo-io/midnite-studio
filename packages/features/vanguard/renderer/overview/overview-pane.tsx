@@ -1,10 +1,22 @@
 import { CASCADE_STEP_MS, sameBoardLayout, useWindowFocusGate, WidgetBoard, WidgetPicker } from '@midnite/studio-frame';
 import type { VanguardTab } from '@midnite/studio-shared';
 import { useCallback, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
-import { LuArrowUpRight, LuCheck, LuLayoutGrid, LuPencil, LuPlus, LuRotateCcw, LuTriangleAlert } from 'react-icons/lu';
+import {
+  LuArrowUpRight,
+  LuCheck,
+  LuLayoutGrid,
+  LuMaximize2,
+  LuPencil,
+  LuPlus,
+  LuRefreshCw,
+  LuRotateCcw,
+  LuTriangleAlert,
+} from 'react-icons/lu';
 
 import { useVanguardUi } from '../vanguard-ui-store';
+import { CyberattackGlobeWidget } from './cyber-globe-widget';
 import { derivePosture, summariseConnections, summariseFindings, summariseSensors } from './overview-derive';
+import { Ago } from './parts';
 import { useOverviewBoard } from './overview-store';
 import { OVERVIEW_DEFAULT_LAYOUT, OVERVIEW_WIDGET_GROUPS, OVERVIEW_WIDGETS, type OverviewWidgetId } from './overview-widgets';
 import { useOverviewData } from './use-overview-data';
@@ -23,7 +35,7 @@ import {
 } from './widgets';
 
 /** The tab each widget summarises: where its header link, and a click on its empty space, goes. */
-const WIDGET_TAB: Record<OverviewWidgetId, { tab: VanguardTab; label: string }> = {
+const WIDGET_TAB: Partial<Record<OverviewWidgetId, { tab: VanguardTab; label: string }>> = {
   posture: { tab: 'findings', label: 'Findings' },
   severity: { tab: 'findings', label: 'Findings' },
   urgent: { tab: 'findings', label: 'Findings' },
@@ -52,10 +64,12 @@ export function OverviewPane() {
   const reset = useOverviewBoard((s) => s.reset);
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [globeExpanded, setGlobeExpanded] = useState(false);
+  const [globeRefreshSignal, setGlobeRefreshSignal] = useState(0);
   useWindowFocusGate(true);
 
   const data = useOverviewData();
-  const { findings, sensors, connections, scan, response } = data;
+  const { findings, sensors, connections, scan, response, cyberThreats } = data;
   const findingsSummary = useMemo(() => (findings.data ? summariseFindings(findings.data, Date.now()) : null), [findings.data]);
   const sensorsSummary = useMemo(() => (sensors.data ? summariseSensors(sensors.data) : null), [sensors.data]);
   const connectionsSummary = useMemo(() => (connections.data ? summariseConnections(connections.data.connections) : null), [connections.data]);
@@ -70,6 +84,15 @@ export function OverviewPane() {
 
   const content = (id: OverviewWidgetId): ReactNode => {
     switch (id) {
+      case 'cyber-globe':
+        return (
+          <CyberattackGlobeWidget
+            live={cyberThreats}
+            expanded={globeExpanded}
+            onExpandedChange={setGlobeExpanded}
+            refreshSignal={globeRefreshSignal}
+          />
+        );
       case 'posture':
         return <PostureWidget posture={posture} />;
       case 'severity':
@@ -95,10 +118,18 @@ export function OverviewPane() {
 
   /** A click on a widget's own space opens its tab; its rows, buttons and the posture's rule do their own thing. */
   const openFrom = useCallback((event: MouseEvent, id: OverviewWidgetId): void => {
-    if ((event.target as Element).closest('button, a, summary, details, input') !== null) return;
+    const target = WIDGET_TAB[id];
+    if (!target) return;
+    if (
+      (event.target as Element).closest(
+        'button, a, summary, details, input, textarea, select, canvas, [data-globe-interactive]',
+      ) !== null
+    ) {
+      return;
+    }
     // Text the user has just selected is a copy in progress, not a click.
     if (window.getSelection()?.isCollapsed === false) return;
-    useVanguardUi.getState().setTab(WIDGET_TAB[id].tab);
+    useVanguardUi.getState().setTab(target.tab);
   }, []);
 
   return (
@@ -172,22 +203,59 @@ export function OverviewPane() {
           onLayoutChange={setLayout}
           stackBelow={STACK_BELOW}
           tileClassName={(id) => (id === 'posture' && posture ? POSTURE_LOOK[posture.level].tile : '')}
-          renderHeaderExtra={(id) =>
-            editing ? null : (
+          renderHeaderExtra={(id) => {
+            if (editing) return null;
+            if (id === 'cyber-globe') {
+              const snap = cyberThreats.data?.ok
+                ? cyberThreats.data.snapshot
+                : cyberThreats.data?.cached;
+              return (
+                <div className="flex items-center gap-1">
+                  {snap && snap.fetchedAt > 0 ? (
+                    <span className="hidden text-[10px] text-muted-foreground sm:inline">
+                      {snap.stale ? 'Cached ' : ''}
+                      <Ago at={snap.fetchedAt} />
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-label="Refresh Global cyberattacks"
+                    title="Refresh threat feeds"
+                    onClick={() => setGlobeRefreshSignal((n) => n + 1)}
+                    className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <LuRefreshCw aria-hidden className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Expand Global cyberattacks"
+                    title="Expand Global Cyberattack Map"
+                    data-testid="cyber-globe-expand"
+                    onClick={() => setGlobeExpanded(true)}
+                    className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <LuMaximize2 aria-hidden className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            }
+            const target = WIDGET_TAB[id];
+            if (!target) return null;
+            return (
               <button
                 type="button"
-                aria-label={`${OVERVIEW_WIDGETS[id].title}: open ${WIDGET_TAB[id].label}`}
-                title={`Open ${WIDGET_TAB[id].label}`}
-                onClick={() => useVanguardUi.getState().setTab(WIDGET_TAB[id].tab)}
+                aria-label={`${OVERVIEW_WIDGETS[id].title}: open ${target.label}`}
+                title={`Open ${target.label}`}
+                onClick={() => useVanguardUi.getState().setTab(target.tab)}
                 className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <LuArrowUpRight aria-hidden className="h-3.5 w-3.5" />
               </button>
-            )
-          }
+            );
+          }}
           renderWidget={(id) => (
             <div
-              className={`h-full animate-fade-in-up ${editing ? '' : 'cursor-pointer'}`}
+              className={`h-full animate-fade-in-up ${!editing && Boolean(WIDGET_TAB[id]) ? 'cursor-pointer' : ''}`}
               style={{ animationDelay: `${(place.get(id) ?? 0) * CASCADE_STEP_MS * 2}ms` }}
               onClick={editing ? undefined : (event) => openFrom(event, id)}
             >

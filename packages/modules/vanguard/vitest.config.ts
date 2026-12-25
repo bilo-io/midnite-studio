@@ -13,6 +13,7 @@ export default defineConfig({
       '@midnite/studio-shared': at('../../shared/src/index.ts'),
       '@midnite/studio-feature-report/main': at('../../features/report/main/index.ts'),
       '@midnite/studio-feature-report/renderer': at('../../features/report/renderer/index.ts'),
+      '@midnite/studio-frame/globe': at('../../frame/src/globe/index.ts'),
       '@midnite/studio-frame': at('../../frame/src/index.ts'),
       '@midnite/studio-runtime': at('../../runtime/src/index.ts'),
       '@midnite/studio-feature-vanguard/main': at('../../features/vanguard/main/index.ts'),

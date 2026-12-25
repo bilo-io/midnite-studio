@@ -6202,6 +6202,7 @@ export * from './security-findings';
 // Vanguard sensors and settings (Phase 120 Theme B).
 export * from '../vanguard';
 export * from '../vanguard-network';
+export * from '../cyber-threats';
 
 // The tool-call policy and its approval card (Phase 121 Theme B).
 export {

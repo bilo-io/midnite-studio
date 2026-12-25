@@ -124,6 +124,8 @@ export async function startVanguardSensors(userData: string): Promise<void> {
     record: (finding) => ledger.record(finding),
     autostart: 'after-view-opened',
     onChanged: () => broadcastToAllWindows(EVENT_CHANNELS.vanguardChanged, undefined),
+    onCyberThreatsChanged: () =>
+      broadcastToAllWindows(EVENT_CHANNELS.vanguardCyberThreatsChanged, undefined),
     sensorDeps: {
       repos: async () => (await listRepos()).map((repo) => ({ repoId: repo.id, path: repo.path })),
       // Live ptys only. An agent pty carries the pty-env.ts fingerprint (agentId); a plain shell does not,

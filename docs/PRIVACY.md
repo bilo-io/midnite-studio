@@ -39,6 +39,12 @@ The app makes these on its own, without you asking, while the feature is in use.
 | `pypi.org` | guard | GET only: the public metadata of a package name found in the user’s repositories | Guard vulnerability feeds (OSV, CISA KEV, NVD, npm, PyPI, URLhaus, Apple software updates) (on by default) |
 | `urlhaus.abuse.ch` | guard | nothing about the user — a plain GET of the public online-URL list (CC0), matched on this Mac | Guard vulnerability feeds (OSV, CISA KEV, NVD, npm, PyPI, URLhaus, Apple software updates) (on by default) |
 | `swscan.apple.com` | guard | nothing chosen by Midnite: the Mac’s own `softwareupdate -l` asks Apple which updates are pending, as macOS does itself | Guard vulnerability feeds (OSV, CISA KEV, NVD, npm, PyPI, URLhaus, Apple software updates) (on by default) |
+| `api.ransomware.live` | vanguard | GET only: public recent ransomware victim list (ISO country and date), no identifiers | Global cyberattack map feeds (Ransomware.live, GDELT, threat-intel RSS) (on by default) |
+| `api.gdeltproject.org` | vanguard | GET only: public global cyberattack news index (GDELT 2.0 DOC), no identifiers | Global cyberattack map feeds (Ransomware.live, GDELT, threat-intel RSS) (on by default) |
+| `therecord.media` | vanguard | GET only: public cybersecurity news RSS feed, no identifiers | Global cyberattack map feeds (Ransomware.live, GDELT, threat-intel RSS) (on by default) |
+| `thehackernews.com` | vanguard | GET only: public cybersecurity news Atom/RSS feed, no identifiers | Global cyberattack map feeds (Ransomware.live, GDELT, threat-intel RSS) (on by default) |
+| `www.bleepingcomputer.com` | vanguard | GET only: public cybersecurity news RSS feed, no identifiers | Global cyberattack map feeds (Ransomware.live, GDELT, threat-intel RSS) (on by default) |
+| `www.cisa.gov` | vanguard | GET only: public CISA cybersecurity advisories RSS feed, no identifiers | Global cyberattack map feeds (Ransomware.live, GDELT, threat-intel RSS) (on by default) |
 | `midnite-apps.vercel.app` | launcher | GET only: the app catalog, no identifiers | Launcher: refresh the app catalog at start (on by default) |
 | `account.midnyte.studio` | remote-config | GET only: feature flags, banners and ad cadence, no identifiers | Remote config (feature flags, banners and ad cadence) (on by default) |
 | `raw.githubusercontent.com` | launcher | GET only: the Studio update feed and each app’s public changelog, no identifiers | Launcher: check for Studio updates at start (on by default) |
