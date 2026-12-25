@@ -3,6 +3,9 @@ import type { WorkflowTemplate } from './types';
 /** Where a run keeps the files its steps hand to each other, relative to the repository it runs in. */
 const DIR = '.midnite/sdlc';
 
+/** The hand-over files are working notes; a repository that wants them in its history already tracks them. */
+const KEEP_OUT = `Leave ${DIR} out of your commits unless the repository already tracks it.`;
+
 /**
  * A whole software lifecycle, after "The AI-native SDLC playbook": every stage is one agent that reads the
  * file the stage before it wrote and writes its own, with a person deciding at the three points the playbook
@@ -105,8 +108,8 @@ export const sdlcTemplate: WorkflowTemplate = {
           agentId: 'claude',
           prompt: [
             `Carry out ${DIR}/plan.md against ${DIR}/spec.md, on a branch of its own. Follow the repository's own conventions, and write the tests the spec asks for.`,
-            `If ${DIR}/review.md or ${DIR}/test.md exists, this is another pass: fix every blocking finding and failure in them first.`,
-            'When the work departs from the plan, update the plan to match. Do not open a pull request.',
+            `If ${DIR}/review.md or ${DIR}/test.md exists, this is another pass: stay on the same branch, and fix every blocking finding and failure in them first.`,
+            `When the work departs from the plan, update the plan to match. ${KEEP_OUT} Do not open a pull request.`,
           ].join('\n\n'),
         },
       },
@@ -174,7 +177,7 @@ export const sdlcTemplate: WorkflowTemplate = {
         config: {
           agentId: 'claude',
           prompt: [
-            `Commit any work left on this branch, push it and open a pull request. Base the description on ${DIR}/intent.md, ${DIR}/spec.md and the evidence in ${DIR}/test.md.`,
+            `Commit any work left on this branch, push it and open a pull request. Base the description on ${DIR}/intent.md, ${DIR}/spec.md and the evidence in ${DIR}/test.md. ${KEEP_OUT}`,
             'Then watch its checks and fix what fails. Stop there: do not merge it, and do not deploy to production.',
           ].join('\n\n'),
         },
