@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type RefObject } from 'react';
 
 import {
   DEFAULT_LOOP_SCHEDULE,
@@ -15,7 +15,7 @@ import {
 
 import { useLoopsHost } from './host';
 import { LoopComposer } from './loop-composer';
-import { GuardFindings } from './guard-findings';
+import { GuardFindingsFlyout } from './guard-findings';
 import { LoopHistory } from './loop-history';
 import { contributorOptions } from './loop-option-row';
 import { LoopDriverControls } from './loop-driver-controls';
@@ -37,14 +37,22 @@ const NO_USERS: string[] = [];
  * feature, and is watched, slept and closed there like any other session.
  * Nothing spawns on mount.
  */
+const NOOP = () => undefined;
+
 export function LoopTab({
   loop,
   active,
   runs,
+  guardFindingsOpen = false,
+  onCloseGuardFindings,
+  guardTriggerRef,
 }: {
   loop: LoopDefinition;
   active: boolean;
   runs: LoopRunRecord[];
+  guardFindingsOpen?: boolean;
+  onCloseGuardFindings?: () => void;
+  guardTriggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const selectedRepoId = useLoopsState((s) => s.selectedRepoId);
   const selectedWorktreePath = useLoopsState((s) => s.selectedWorktreePath);
@@ -187,7 +195,7 @@ export function LoopTab({
   const runAgentId = profile?.baseAgentId ?? agentId;
   // The roster's own command, not the id — see `useLoopSession`'s note.
   const command = agents.agents.find((a) => a.id === runAgentId)?.command ?? runAgentId;
-  const { start, fixFinding, arm } = useLoopSession(runLoop, {
+  const { start, fixFinding, sweepFindings, arm } = useLoopSession(runLoop, {
     repoId: selectedRepoId,
     cwd,
     basePrompt,
@@ -208,80 +216,86 @@ export function LoopTab({
   });
 
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto" data-testid="loop-form">
-      <LoopComposer
-        loop={loop}
-        checked={checked}
-        choiceIds={choiceIds}
-        agents={agents.agents}
-        agentId={runAgentId}
-        profiles={profiles ?? []}
-        {...(agentProfileId === undefined ? {} : { agentProfileId })}
-        {...(profileDeleted ? { profileNotice: `Your custom agent was deleted, so this loop runs as ${agents.agents.find((a) => a.id === agentId)?.label ?? agentId}.` } : {})}
-        model={model}
-        effort={effort}
-        schedule={schedule}
-        extras={extras}
-        skills={skills}
-        skillSuggestions={knownSkills.data ?? []}
-        reviewUsers={reviewUsers}
-        contributorOptions={contributors}
-        autoRotatePercent={autoRotatePercent}
-        disabled={!repo || blocked}
-        disabledReason={
-          repo && custom
-            ? 'Turn on an option — the base prompt alone gives the loop nothing to do.'
-            : repo
-              ? // Patrol's base is a bare `/loop`: with no task box checked there
-                // is no skill on the line at all, so a dispatch would launch an
-                // agent and tell it nothing. The autonomy radio does not count — a
-                // standing rule is not a task. Held here rather than in
-                // `composeLoopPrompt`, which is pure and has no business refusing
-                // to compose.
-                'Pick a task — Routine, Review PRs, Reply to PRs, Security review or Triage only.'
-              : 'Select a repository first.'
-        }
-        onToggle={(modifierId, on) => setCheck(loop.id, modifierId, on)}
-        onSkill={(modifierId, skill) => setSkill(loop.id, modifierId, skill)}
-        onReviewUsers={(users) => setRunOptions(loop.id, { reviewUsers: users })}
-        onAutoRotate={(percent) => setRunOptions(loop.id, { autoRotatePercent: percent })}
-        onChoice={(choiceId, optionId) => setChoice(loop.id, choiceId, optionId)}
-        onAgent={(next) => {
-          const picked = profiles?.find((entry) => entry.id === next);
-          setAgentProfile?.(loop.id, picked ? picked.id : null);
-          setAgent(loop.id, picked ? picked.baseAgentId : next);
-        }}
-        onModel={(next: LoopModel) => setModel(loop.id, next)}
-        onEffort={(next) => setRunOptions(loop.id, { effort: next })}
-        onSchedule={(next) => setSchedule(loop.id, next)}
-        onExtras={(text) => setExtras(loop.id, text)}
-        onStart={start}
-        repoId={selectedRepoId}
-        verifySuiteId={verifySuiteId}
-        onVerifySuite={(suiteId) => setVerifySuite(loop.id, suiteId)}
-        drive={{
-          meta: driverState?.status === 'armed' ? 'Armed' : 'Off',
-          body: (
-            <LoopDriverControls
-              state={driverState}
-              maxIterations={maxIterations}
-              stopOn={stopOn}
-              canArm={Boolean(repo) && Boolean(cwd) && !blocked}
-              onMaxIterations={(max) => setMaxIterations(loop.id, max)}
-              onStopOn={(next) => setStopOn(loop.id, next)}
-              onArm={() => arm({ maxIterations, stopOn })}
-              onDisarm={() => void disarmLoopDriver(loop.id)}
-            />
-          ),
-        }}
-      />
+    <div className="relative flex h-full w-full flex-col">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="loop-form">
+        <LoopComposer
+          loop={loop}
+          checked={checked}
+          choiceIds={choiceIds}
+          agents={agents.agents}
+          agentId={runAgentId}
+          profiles={profiles ?? []}
+          {...(agentProfileId === undefined ? {} : { agentProfileId })}
+          {...(profileDeleted ? { profileNotice: `Your custom agent was deleted, so this loop runs as ${agents.agents.find((a) => a.id === agentId)?.label ?? agentId}.` } : {})}
+          model={model}
+          effort={effort}
+          schedule={schedule}
+          extras={extras}
+          skills={skills}
+          skillSuggestions={knownSkills.data ?? []}
+          reviewUsers={reviewUsers}
+          contributorOptions={contributors}
+          autoRotatePercent={autoRotatePercent}
+          disabled={!repo || blocked}
+          disabledReason={
+            repo && custom
+              ? 'Turn on an option — the base prompt alone gives the loop nothing to do.'
+              : repo
+                ? // Patrol's base is a bare `/loop`: with no task box checked there
+                  // is no skill on the line at all, so a dispatch would launch an
+                  // agent and tell it nothing. The autonomy radio does not count — a
+                  // standing rule is not a task. Held here rather than in
+                  // `composeLoopPrompt`, which is pure and has no business refusing
+                  // to compose.
+                  'Pick a task — Routine, Review PRs, Reply to PRs, Security review or Triage only.'
+                : 'Select a repository first.'
+          }
+          onToggle={(modifierId, on) => setCheck(loop.id, modifierId, on)}
+          onSkill={(modifierId, skill) => setSkill(loop.id, modifierId, skill)}
+          onReviewUsers={(users) => setRunOptions(loop.id, { reviewUsers: users })}
+          onAutoRotate={(percent) => setRunOptions(loop.id, { autoRotatePercent: percent })}
+          onChoice={(choiceId, optionId) => setChoice(loop.id, choiceId, optionId)}
+          onAgent={(next) => {
+            const picked = profiles?.find((entry) => entry.id === next);
+            setAgentProfile?.(loop.id, picked ? picked.id : null);
+            setAgent(loop.id, picked ? picked.baseAgentId : next);
+          }}
+          onModel={(next: LoopModel) => setModel(loop.id, next)}
+          onEffort={(next) => setRunOptions(loop.id, { effort: next })}
+          onSchedule={(next) => setSchedule(loop.id, next)}
+          onExtras={(text) => setExtras(loop.id, text)}
+          onStart={start}
+          repoId={selectedRepoId}
+          verifySuiteId={verifySuiteId}
+          onVerifySuite={(suiteId) => setVerifySuite(loop.id, suiteId)}
+          drive={{
+            meta: driverState?.status === 'armed' ? 'Armed' : 'Off',
+            body: (
+              <LoopDriverControls
+                state={driverState}
+                maxIterations={maxIterations}
+                stopOn={stopOn}
+                canArm={Boolean(repo) && Boolean(cwd) && !blocked}
+                onMaxIterations={(max) => setMaxIterations(loop.id, max)}
+                onStopOn={(next) => setStopOn(loop.id, next)}
+                onArm={() => arm({ maxIterations, stopOn })}
+                onDisarm={() => void disarmLoopDriver(loop.id)}
+              />
+            ),
+          }}
+        />
+        <LoopHistory runs={runs} />
+      </div>
       {loop.id === 'guard' ? (
-        <GuardFindings
+        <GuardFindingsFlyout
+          open={Boolean(guardFindingsOpen && active)}
+          onClose={onCloseGuardFindings ?? NOOP}
+          {...(guardTriggerRef ? { triggerRef: guardTriggerRef } : {})}
           runs={runs}
           onFixWithAgent={selectedRepoId && cwd ? fixFinding : undefined}
+          onSweepFindings={selectedRepoId && cwd ? sweepFindings : undefined}
         />
       ) : null}
-      <LoopHistory runs={runs} />
     </div>
   );
 }

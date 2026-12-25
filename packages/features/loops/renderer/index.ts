@@ -43,6 +43,8 @@ export { useLoopSession, type LoopSessionControls } from './use-loop-session';
 export { FabLoopHalo, fabGlowClass, useAnyLoopRunning, type LoopsRunning } from './fab-loop-halo';
 export { FabLaunchers } from './fab-launchers';
 export { LoopComposer } from './loop-composer';
+export { GuardFindingsFlyout, type GuardFindingsFlyoutProps } from './guard-findings';
+export { GuardFindingsTrigger, type GuardFindingsTriggerProps } from './guard-findings-trigger';
 export { LoopTab } from './loop-tab';
 export {
   LoopOptionRow,

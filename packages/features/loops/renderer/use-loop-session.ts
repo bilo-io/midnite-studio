@@ -1,8 +1,10 @@
 import {
   composeLoopPrompt,
   guardFixPrompt,
+  guardSweepPrompt,
   loopEffortArgs,
   loopModelArgs,
+  type GuardSweepConfig,
   type LoopDefinition,
   type LoopEffort,
   type LoopModel,
@@ -23,6 +25,11 @@ export type LoopSessionControls = {
   fixFinding: (
     finding: Pick<SecurityFinding, 'fingerprint' | 'severity' | 'title' | 'detail' | 'evidence'>,
   ) => void;
+  /** Launches `/midnite-agents` to sweep open Guard findings on separate branches and open PRs. */
+  sweepFindings: (
+    findings: readonly SecurityFinding[],
+    config: GuardSweepConfig,
+  ) => Promise<boolean>;
   /**
    * Phase 94 Theme C: hand this loop to main's driver. Each iteration runs the
    * line once (no `/loop` — the driver is the loop now) in a fresh session.
@@ -215,6 +222,44 @@ export function useLoopSession(
     [repoId, cwd, agentId, agentProfileId, model, effort, command, loop, host],
   );
 
+  const sweepFindings = useCallback(
+    async (
+      findings: readonly SecurityFinding[],
+      config: GuardSweepConfig,
+    ): Promise<boolean> => {
+      if (!repoId || !cwd || findings.length === 0) return false;
+      const composedPrompt = guardSweepPrompt(findings, config);
+      const modelArgs = agentProfileId ? [] : loopModelArgs(agentId, model);
+      const effortArgs = agentProfileId ? [] : loopEffortArgs(agentId, effort);
+      try {
+        const sessionId = await host.startAgent({
+          repoId,
+          cwd,
+          title: `${loop.label}: sweep`,
+          prompt: composedPrompt,
+          agentId,
+          command,
+          extraArgs: [...modelArgs, ...effortArgs],
+          loopId: loop.id,
+          ...(agentProfileId === undefined ? {} : { agentProfileId }),
+          ...launchLabel(modelArgs, model, effortArgs, effort),
+          autoSend: true,
+        });
+        void recordLoopStart({
+          loopId: loop.id,
+          sessionId,
+          composedPrompt,
+          checkedModifierIds: [],
+          ...(modelArgs.length > 0 ? { model } : {}),
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [repoId, cwd, agentId, agentProfileId, model, effort, command, loop, host],
+  );
+
   const arm = useCallback(
     ({ maxIterations, stopOn }: { maxIterations: number; stopOn: LoopStopOn }) => {
       if (!repoId || !cwd) return;
@@ -271,7 +316,7 @@ export function useLoopSession(
     ],
   );
 
-  return { start, fixFinding, arm };
+  return { start, fixFinding, sweepFindings, arm };
 }
 
 /** The model and effort ids the row label shows — only those that actually went out as flags. */
