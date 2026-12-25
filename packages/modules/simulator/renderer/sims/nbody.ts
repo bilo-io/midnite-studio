@@ -58,22 +58,23 @@ export function createNBody(): SimEngine<NBodyParams, NBodyState> {
     }
   };
 
-  const energy = () => {
+  const energies = () => {
     const { G, softening } = params;
     const eps2 = softening * softening;
-    let e = 0;
+    let kinetic = 0;
+    let potential = 0;
     for (let i = 0; i < n; i++) {
       const v2 = vel[3 * i]! ** 2 + vel[3 * i + 1]! ** 2 + vel[3 * i + 2]! ** 2;
-      e += 0.5 * mass[i]! * v2;
+      kinetic += 0.5 * mass[i]! * v2;
       for (let j = i + 1; j < n; j++) {
         const dx = pos[3 * j]! - pos[3 * i]!;
         const dy = pos[3 * j + 1]! - pos[3 * i + 1]!;
         const dz = pos[3 * j + 2]! - pos[3 * i + 2]!;
         const r = Math.sqrt(dx * dx + dy * dy + dz * dz + eps2);
-        if (r > 0) e -= (G * mass[i]! * mass[j]!) / r;
+        if (r > 0) potential -= (G * mass[i]! * mass[j]!) / r;
       }
     }
-    return e;
+    return { kinetic, potential, energy: kinetic + potential };
   };
 
   const kick = (h: number) => {
@@ -100,7 +101,7 @@ export function createNBody(): SimEngine<NBodyParams, NBodyState> {
       });
       tick = 0;
       accelerate();
-      e0 = energy();
+      e0 = energies().energy;
     },
     step() {
       const h = params.dt;
@@ -115,8 +116,13 @@ export function createNBody(): SimEngine<NBodyParams, NBodyState> {
       return 3 * n;
     },
     stats() {
-      const e = energy();
-      return { energy: e, energyDrift: e0 === 0 ? Math.abs(e) : Math.abs(e - e0) / Math.abs(e0) };
+      const { kinetic, potential, energy } = energies();
+      return {
+        kinetic,
+        potential,
+        energy,
+        energyDrift: e0 === 0 ? Math.abs(energy) : Math.abs(energy - e0) / Math.abs(e0),
+      };
     },
     serialise: () => ({ pos: Array.from(pos), vel: Array.from(vel), e0, tick }),
     restore(s) {

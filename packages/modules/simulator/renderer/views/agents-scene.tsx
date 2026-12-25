@@ -1,5 +1,5 @@
 import { OrbitControls } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   BoxGeometry,
@@ -251,6 +251,92 @@ function EnclosureFrame({ box, showGrid }: { box: number; showGrid: boolean }) {
   );
 }
 
+export type AgentsCameraPreset = 'corner' | 'top' | 'side' | 'reset';
+export type AgentsCameraPresetRequest = { id: AgentsCameraPreset; seq: number };
+
+function agentPresetPose(preset: AgentsCameraPreset, box: number): [number, number, number] {
+  const c = box / 2;
+  switch (preset) {
+    case 'top':
+      return [c, c - box * 0.02, box * 2.1];
+    case 'side':
+      return [c + box * 1.9, c, c];
+    case 'corner':
+    case 'reset':
+    default:
+      return [c + box * 1.3, c - box * 1.3, c + box];
+  }
+}
+
+function AgentsCameraController({
+  box,
+  cameraPreset,
+}: {
+  box: number;
+  cameraPreset?: AgentsCameraPresetRequest | null;
+}) {
+  const c = box / 2;
+  const { camera } = useThree();
+  const controlsRef = useRef<{ target: { x: number; y: number; z: number }; update(): void } | null>(null);
+  const goalPos = useRef<Vector3 | null>(null);
+  const goalTarget = useRef<Vector3 | null>(null);
+  const lastSeq = useRef<number>(-1);
+
+  useEffect(() => {
+    if (!cameraPreset || cameraPreset.seq === lastSeq.current) return;
+    lastSeq.current = cameraPreset.seq;
+    const pose = agentPresetPose(cameraPreset.id, box);
+    goalPos.current = new Vector3(pose[0], pose[1], pose[2]);
+    goalTarget.current = new Vector3(c, c, c);
+  }, [cameraPreset, box, c]);
+
+  useFrame((_, delta) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const alpha = Math.min(1, delta * 6);
+    if (goalPos.current) {
+      camera.position.lerp(goalPos.current, alpha);
+      if (camera.position.distanceTo(goalPos.current) < box * 0.01) {
+        camera.position.copy(goalPos.current);
+        goalPos.current = null;
+      }
+      controls.update();
+    }
+    if (goalTarget.current) {
+      controls.target.x += (goalTarget.current.x - controls.target.x) * alpha;
+      controls.target.y += (goalTarget.current.y - controls.target.y) * alpha;
+      controls.target.z += (goalTarget.current.z - controls.target.z) * alpha;
+      if (
+        Math.hypot(
+          controls.target.x - goalTarget.current.x,
+          controls.target.y - goalTarget.current.y,
+          controls.target.z - goalTarget.current.z,
+        ) < box * 0.01
+      ) {
+        controls.target.x = goalTarget.current.x;
+        controls.target.y = goalTarget.current.y;
+        controls.target.z = goalTarget.current.z;
+        goalTarget.current = null;
+      }
+      controls.update();
+    }
+  });
+
+  return (
+    <OrbitControls
+      ref={controlsRef as never}
+      makeDefault
+      target={[c, c, c]}
+      enableDamping
+      dampingFactor={0.08}
+      onStart={() => {
+        goalPos.current = null;
+        goalTarget.current = null;
+      }}
+    />
+  );
+}
+
 export type AgentsSceneProps = {
   store: AgentStoreRef;
   box: number;
@@ -261,6 +347,7 @@ export type AgentsSceneProps = {
   trails?: boolean;
   showGrid?: boolean;
   quality?: RenderQuality;
+  cameraPreset?: AgentsCameraPresetRequest | null;
 };
 
 /**
@@ -285,7 +372,7 @@ export function AgentsScene(p: AgentsSceneProps) {
       <hemisphereLight args={['#cbd5e1', '#0f172a', 0.7]} />
       <directionalLight position={[c + p.box, c - p.box, p.box * 2]} intensity={1.35} color="#f8fafc" />
       <directionalLight position={[-p.box, c + p.box * 1.4, p.box * 0.8]} intensity={0.65} color="#818cf8" />
-      <OrbitControls makeDefault target={[c, c, c]} enableDamping dampingFactor={0.08} />
+      <AgentsCameraController box={p.box} cameraPreset={p.cameraPreset} />
       <EnclosureFrame box={p.box} showGrid={showGrid} />
       <Agents store={p.store} stride={p.stride} max={p.max} maxSpeed={p.maxSpeed} colors={p.colors} />
       {trails && <AgentTrails store={p.store} stride={p.stride} max={p.max} />}

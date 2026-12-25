@@ -20,6 +20,15 @@ export function createElementaryEngine(): SimEngine<ElementaryParams, Elementary
   let rows = new Uint8Array(0);
   let row = 0;
   let generation = 0;
+  let population = 0;
+  let births = 0;
+  let deaths = 0;
+
+  const count = () => {
+    let p = 0;
+    for (let i = 0; i < rows.length; i++) p += rows[i]!;
+    population = p;
+  };
 
   return {
     get capacity() {
@@ -37,6 +46,9 @@ export function createElementaryEngine(): SimEngine<ElementaryParams, Elementary
         const rand = mulberry32(seed);
         for (let x = 0; x < w; x++) rows[x] = rand() < 0.5 ? 1 : 0;
       }
+      births = 0;
+      deaths = 0;
+      count();
     },
     step() {
       // Scrolling moves the newest row up one slot, so the source is then the row just above the last one.
@@ -45,25 +57,40 @@ export function createElementaryEngine(): SimEngine<ElementaryParams, Elementary
       else row += 1;
       const to = row * w;
       const src = to - w;
+      let b = 0;
+      let d = 0;
       for (let x = 0; x < w; x++) {
         const l = rows[src + (x === 0 ? w - 1 : x - 1)]!;
         const c = rows[src + x]!;
         const r = rows[src + (x === w - 1 ? 0 : x + 1)]!;
-        rows[to + x] = (rule >> ((l << 2) | (c << 1) | r)) & 1;
+        const alive = (rule >> ((l << 2) | (c << 1) | r)) & 1;
+        rows[to + x] = alive;
+        if (c === 0 && alive === 1) b += 1;
+        else if (c === 1 && alive === 0) d += 1;
       }
+      births = b;
+      deaths = d;
       generation += 1;
+      count();
     },
     snapshot(out) {
       for (let i = 0; i < rows.length; i++) out[i] = rows[i]!;
       return rows.length;
     },
-    stats: () => ({ generation }),
+    stats: () => ({
+      generation,
+      population,
+      births,
+      deaths,
+      density: rows.length === 0 ? 0 : (population / rows.length) * 100,
+    }),
     serialise: () => ({ rows: rows.slice(), row, generation }),
     restore(state) {
       if (state.rows.length !== w * h) throw new Error('Diagram size does not match');
       rows.set(state.rows);
       row = state.row;
       generation = state.generation;
+      count();
     },
   };
 }

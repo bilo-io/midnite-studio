@@ -1,16 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { SimScenario } from '@midnite/studio-shared';
+
+import { CameraPresetBar, type CameraPresetOption } from '../components/camera-preset-bar';
+import { InspectorDrawer, InspectorSection, ParameterControl } from '../components/parameter-inspector';
+import { AgentIcon, PresetGallery, type PresetGalleryItem } from '../components/preset-gallery';
 import { ScenarioPanel } from '../components/scenario-panel';
 import { Sparkline } from '../components/sparkline';
+import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
 import { useSim } from '../engine/sim-worker-factory';
 import type { TicksPerFrame } from '../engine/types';
 import { BOIDS_DEFAULTS, BOIDS_MAX, BOIDS_MIN, BOIDS_STRIDE, type BoidsParams } from '../sims/boids';
 import { AGENT_CAP, PREDPREY_DEFAULTS, PREDPREY_STRIDE, type PredPreyParams } from '../sims/predprey';
 import { decodeBoidsState, decodePredPreyState, parseBoidsParams, parsePredPreyParams } from '../sims/scenario-codec';
-import type { SimScenario } from '@midnite/studio-shared';
 import type { RenderQuality } from '../sims/visual-helpers';
-import { AgentsScene, type AgentStoreRef } from './agents-scene';
+import {
+  AgentsScene,
+  type AgentsCameraPreset,
+  type AgentsCameraPresetRequest,
+  type AgentStoreRef,
+} from './agents-scene';
 
 type Env = 'boids' | 'predprey';
 
@@ -20,29 +30,61 @@ const PREDPREY_COLOURS: [string, string] = ['#22c55e', '#ef4444'];
 /** The last stretch of population counts the sparkline keeps (one sample per drawn frame). */
 export const HISTORY = 2000;
 
-function Slider({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void }) {
-  return (
-    <label className="flex items-center justify-between gap-2 text-xs">
-      {label}
-      <input aria-label={label} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-      <span className="w-12 text-right tabular-nums">{value}</span>
-    </label>
-  );
-}
+const AGENT_CAMERA_OPTIONS: readonly CameraPresetOption<AgentsCameraPreset>[] = [
+  { id: 'corner', label: 'Corner' },
+  { id: 'top', label: 'Top' },
+  { id: 'side', label: 'Side' },
+  { id: 'reset', label: 'Reset' },
+];
 
-/** Agent environments: flocking and predator-prey (Phase 127 Theme E). */
+type BoidsArchetypeId = 'tight-flock' | 'murmuration' | 'loose-swarm';
+const BOIDS_ARCHETYPES: Record<BoidsArchetypeId, BoidsParams> = {
+  'tight-flock': { ...BOIDS_DEFAULTS, count: 400, separation: 1.5, alignment: 1.6, cohesion: 1.4, radius: 6, maxSpeed: 4.5 },
+  murmuration: { ...BOIDS_DEFAULTS, count: 900, separation: 1.2, alignment: 2.2, cohesion: 1.1, radius: 7, maxSpeed: 6 },
+  'loose-swarm': { ...BOIDS_DEFAULTS, count: 250, separation: 2.4, alignment: 0.4, cohesion: 0.6, radius: 4, maxSpeed: 3.5 },
+};
+
+const BOIDS_GALLERY: readonly PresetGalleryItem<BoidsArchetypeId>[] = [
+  { id: 'tight-flock', title: 'Tight flock', blurb: 'High alignment and cohesive turns', badge: '400', icon: <AgentIcon kind="flock" /> },
+  { id: 'murmuration', title: 'Murmuration', blurb: 'Dense fast ribboning starlings', badge: '900', icon: <AgentIcon kind="murmur" /> },
+  { id: 'loose-swarm', title: 'Loose swarm', blurb: 'Strong separation, agile dispersion', badge: '250', icon: <AgentIcon kind="swarm" /> },
+];
+
+type PPArchetypeId = 'balanced' | 'predator-boom' | 'prey-surge';
+const PP_ARCHETYPES: Record<PPArchetypeId, PredPreyParams> = {
+  balanced: { ...PREDPREY_DEFAULTS },
+  'predator-boom': { ...PREDPREY_DEFAULTS, prey: 220, predators: 60, predatorBirth: 0.08, eatGain: 50 },
+  'prey-surge': { ...PREDPREY_DEFAULTS, prey: 600, predators: 12, preyBirth: 0.012, eatGain: 35 },
+};
+
+const PP_GALLERY: readonly PresetGalleryItem<PPArchetypeId>[] = [
+  { id: 'balanced', title: 'Balanced cycle', blurb: 'Classic oscillating ecosystem', badge: '300 / 20', icon: <AgentIcon kind="ecosystem" /> },
+  { id: 'predator-boom', title: 'Predator boom', blurb: 'Dense hunters with high gain', badge: '220 / 60', icon: <AgentIcon kind="boom" /> },
+  { id: 'prey-surge', title: 'Prey surge', blurb: 'Rapid grazing and few predators', badge: '600 / 12', icon: <AgentIcon kind="surge" /> },
+];
+
+/** Agent environments: flocking and predator-prey (Phase 127 Theme E, upgraded Phase 158 Theme H). */
 export function AgentsView() {
   const [env, setEnv] = useState<Env>('boids');
   const [boids, setBoids] = useState<BoidsParams>(BOIDS_DEFAULTS);
   const [pp, setPP] = useState<PredPreyParams>(PREDPREY_DEFAULTS);
+  const [boidsArchetype, setBoidsArchetype] = useState<BoidsArchetypeId | undefined>(undefined);
+  const [ppArchetype, setPpArchetype] = useState<PPArchetypeId | undefined>('balanced');
   const [seed, setSeed] = useState(1);
   const [speed, setSpeed] = useState<TicksPerFrame>(1);
   const [trails, setTrails] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [quality, setQuality] = useState<RenderQuality>('standard');
+  const [cameraPreset, setCameraPreset] = useState<AgentsCameraPresetRequest | null>(null);
+  const [, setHistoryVer] = useState(0);
   const params = env === 'boids' ? boids : pp;
   const store = useRef<AgentStoreRef['current']>({ data: new Float32Array(0), len: 0 }) as AgentStoreRef;
   const history = useRef<{ prey: number[]; predators: number[] }>({ prey: [], predators: [] });
+
+  const clearHistory = () => {
+    history.current = { prey: [], predators: [] };
+    setHistoryVer((n) => n + 1);
+  };
 
   const onFrame = useCallback(({ data, stats }: { data: Float32Array; stats: Record<string, number> }) => {
     const s = store.current;
@@ -134,28 +176,43 @@ export function AgentsView() {
         onSeed={setSeed}
         tick={sim.tick}
         stats={env === 'boids' ? sim.stats : { prey: sim.stats.prey ?? 0, predators: sim.stats.predators ?? 0 }}
+        snapshotName={`agents-${env}`}
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          <SimCanvasFrame playing={sim.playing} onPlay={sim.play} onPause={sim.pause} onStep={sim.step}>
-            <div className="h-[calc(100vh-18rem)] min-h-64">
-              <AgentsScene
-                key={env}
-                store={store}
-                box={params.box}
-                stride={stride}
-                max={env === 'boids' ? BOIDS_MAX : AGENT_CAP}
-                maxSpeed={env === 'boids' ? boids.maxSpeed : 6}
-                colors={env === 'boids' ? BOID_COLOURS : PREDPREY_COLOURS}
-                trails={trails}
-                showGrid={showGrid}
-                quality={quality}
+          <div className="relative flex-1 min-h-64">
+            <SimCanvasFrame className="h-full" playing={sim.playing} onPlay={sim.play} onPause={sim.pause} onStep={sim.step}>
+              <div className="h-[calc(100vh-18rem)] min-h-64">
+                <AgentsScene
+                  key={env}
+                  store={store}
+                  box={params.box}
+                  stride={stride}
+                  max={env === 'boids' ? BOIDS_MAX : AGENT_CAP}
+                  maxSpeed={env === 'boids' ? boids.maxSpeed : 6}
+                  colors={env === 'boids' ? BOID_COLOURS : PREDPREY_COLOURS}
+                  trails={trails}
+                  showGrid={showGrid}
+                  quality={quality}
+                  cameraPreset={cameraPreset}
+                />
+              </div>
+            </SimCanvasFrame>
+            <div className="pointer-events-none absolute top-3 left-3 z-10">
+              <CameraPresetBar
+                ariaLabel="Agent camera presets"
+                options={AGENT_CAMERA_OPTIONS}
+                activeId={cameraPreset?.id}
+                onSelect={(id) => setCameraPreset((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }))}
               />
             </div>
-          </SimCanvasFrame>
+            <div className="pointer-events-none absolute top-3 right-3 z-10">
+              <TelemetryHud kind={env} storageKey={`agents-${env}`} stats={sim.stats} />
+            </div>
+          </div>
           {env === 'predprey' && (
-            <div className="border-t border-border p-2">
-              <Sparkline series={series} />
+            <div className="border-t border-border bg-card/40 p-2">
+              <Sparkline series={series} onClear={clearHistory} />
               {sim.stats.atCap === 1 && (
                 <p role="status" className="text-xs text-muted-foreground">
                   Population cap reached
@@ -164,8 +221,9 @@ export function AgentsView() {
             </div>
           )}
         </div>
-        <aside aria-label="Environment settings" className="flex w-72 shrink-0 flex-col gap-2 overflow-y-auto border-l border-border p-3 text-sm">
-          <div role="radiogroup" aria-label="Environment" className="flex gap-1">
+
+        <InspectorDrawer label="Environment settings" storageKey="agents" title="Agent Inspector">
+          <div role="radiogroup" aria-label="Environment" className="flex gap-1 rounded-md border border-border bg-background/70 p-0.5">
             {(['boids', 'predprey'] as const).map((e) => (
               <button
                 key={e}
@@ -173,36 +231,67 @@ export function AgentsView() {
                 role="radio"
                 aria-checked={env === e}
                 onClick={() => setEnv(e)}
-                className={`flex-1 rounded border border-border px-2 py-1 text-xs ${env === e ? 'bg-accent text-accent-foreground' : ''}`}
+                className={`flex-1 rounded px-2 py-1 text-xs font-medium transition-colors ${
+                  env === e ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                }`}
               >
                 {e === 'boids' ? 'Flocking' : 'Predator–prey'}
               </button>
             ))}
           </div>
+
           {sim.error !== null && (
             <p role="alert" className="text-xs text-destructive">
               {sim.error}
             </p>
           )}
-          {env === 'boids' ? (
-            <>
-              <Slider label="Count" value={boids.count} min={BOIDS_MIN} max={BOIDS_MAX} step={10} onChange={(count) => setBoids({ ...boids, count })} />
-              <Slider label="Separation" value={boids.separation} min={0} max={5} step={0.1} onChange={(separation) => setBoids({ ...boids, separation })} />
-              <Slider label="Alignment" value={boids.alignment} min={0} max={5} step={0.1} onChange={(alignment) => setBoids({ ...boids, alignment })} />
-              <Slider label="Cohesion" value={boids.cohesion} min={0} max={5} step={0.1} onChange={(cohesion) => setBoids({ ...boids, cohesion })} />
-              <Slider label="Radius" value={boids.radius} min={1} max={20} step={0.5} onChange={(radius) => setBoids({ ...boids, radius })} />
-              <Slider label="Max speed" value={boids.maxSpeed} min={1} max={12} step={0.5} onChange={(maxSpeed) => setBoids({ ...boids, maxSpeed })} />
-            </>
-          ) : (
-            <>
-              <Slider label="Prey" value={pp.prey} min={0} max={2000} step={10} onChange={(prey) => setPP({ ...pp, prey })} />
-              <Slider label="Predators" value={pp.predators} min={0} max={500} step={5} onChange={(predators) => setPP({ ...pp, predators })} />
-              <Slider label="Prey birth" value={pp.preyBirth} min={0} max={0.05} step={0.001} onChange={(preyBirth) => setPP({ ...pp, preyBirth })} />
-              <Slider label="Predator birth" value={pp.predatorBirth} min={0} max={0.2} step={0.005} onChange={(predatorBirth) => setPP({ ...pp, predatorBirth })} />
-              <Slider label="Eat gain" value={pp.eatGain} min={5} max={80} step={5} onChange={(eatGain) => setPP({ ...pp, eatGain })} />
-            </>
-          )}
-          <div className="mt-1 flex flex-col gap-1.5 border-t border-border pt-2">
+
+          <InspectorSection title="Initial Conditions" storageKey={`agents-init-${env}`}>
+            {env === 'boids' ? (
+              <PresetGallery
+                ariaLabel="Flocking archetypes"
+                items={BOIDS_GALLERY}
+                selectedId={boidsArchetype}
+                onSelect={(id) => {
+                  setBoidsArchetype(id);
+                  setBoids(BOIDS_ARCHETYPES[id]);
+                }}
+              />
+            ) : (
+              <PresetGallery
+                ariaLabel="Predator-prey archetypes"
+                items={PP_GALLERY}
+                selectedId={ppArchetype}
+                onSelect={(id) => {
+                  setPpArchetype(id);
+                  setPP(PP_ARCHETYPES[id]);
+                }}
+              />
+            )}
+          </InspectorSection>
+
+          <InspectorSection title="Physics" storageKey={`agents-physics-${env}`}>
+            {env === 'boids' ? (
+              <>
+                <ParameterControl label="Count" value={boids.count} defaultValue={BOIDS_DEFAULTS.count} min={BOIDS_MIN} max={BOIDS_MAX} step={10} onChange={(count) => { setBoidsArchetype(undefined); setBoids({ ...boids, count }); }} />
+                <ParameterControl label="Separation" value={boids.separation} defaultValue={BOIDS_DEFAULTS.separation} min={0} max={5} step={0.1} onChange={(separation) => { setBoidsArchetype(undefined); setBoids({ ...boids, separation }); }} />
+                <ParameterControl label="Alignment" value={boids.alignment} defaultValue={BOIDS_DEFAULTS.alignment} min={0} max={5} step={0.1} onChange={(alignment) => { setBoidsArchetype(undefined); setBoids({ ...boids, alignment }); }} />
+                <ParameterControl label="Cohesion" value={boids.cohesion} defaultValue={BOIDS_DEFAULTS.cohesion} min={0} max={5} step={0.1} onChange={(cohesion) => { setBoidsArchetype(undefined); setBoids({ ...boids, cohesion }); }} />
+                <ParameterControl label="Radius" value={boids.radius} defaultValue={BOIDS_DEFAULTS.radius} min={1} max={20} step={0.5} unit="u" onChange={(radius) => { setBoidsArchetype(undefined); setBoids({ ...boids, radius }); }} />
+                <ParameterControl label="Max speed" value={boids.maxSpeed} defaultValue={BOIDS_DEFAULTS.maxSpeed} min={1} max={12} step={0.5} unit="u/s" onChange={(maxSpeed) => { setBoidsArchetype(undefined); setBoids({ ...boids, maxSpeed }); }} />
+              </>
+            ) : (
+              <>
+                <ParameterControl label="Prey" value={pp.prey} defaultValue={PREDPREY_DEFAULTS.prey} min={0} max={2000} step={10} onChange={(prey) => { setPpArchetype(undefined); setPP({ ...pp, prey }); }} />
+                <ParameterControl label="Predators" value={pp.predators} defaultValue={PREDPREY_DEFAULTS.predators} min={0} max={500} step={5} onChange={(predators) => { setPpArchetype(undefined); setPP({ ...pp, predators }); }} />
+                <ParameterControl label="Prey birth" value={pp.preyBirth} defaultValue={PREDPREY_DEFAULTS.preyBirth} min={0} max={0.05} step={0.001} onChange={(preyBirth) => { setPpArchetype(undefined); setPP({ ...pp, preyBirth }); }} />
+                <ParameterControl label="Predator birth" value={pp.predatorBirth} defaultValue={PREDPREY_DEFAULTS.predatorBirth} min={0} max={0.2} step={0.005} onChange={(predatorBirth) => { setPpArchetype(undefined); setPP({ ...pp, predatorBirth }); }} />
+                <ParameterControl label="Eat gain" value={pp.eatGain} defaultValue={PREDPREY_DEFAULTS.eatGain} min={5} max={80} step={5} onChange={(eatGain) => { setPpArchetype(undefined); setPP({ ...pp, eatGain }); }} />
+              </>
+            )}
+          </InspectorSection>
+
+          <InspectorSection title="Visuals" storageKey="agents-visuals">
             <label className="flex items-center gap-2 text-xs">
               <input type="checkbox" aria-label="Motion trails" checked={trails} onChange={(e) => setTrails(e.target.checked)} />
               Motion trails
@@ -212,10 +301,10 @@ export function AgentsView() {
               Ground grid
             </label>
             <label className="flex items-center justify-between gap-2 text-xs">
-              Quality
+              <span>Quality</span>
               <select
                 aria-label="Quality"
-                className="rounded border border-border bg-background px-1 py-0.5 text-xs"
+                className="rounded border border-border bg-background px-1.5 py-0.5 text-xs"
                 value={quality}
                 onChange={(e) => setQuality(e.target.value as RenderQuality)}
               >
@@ -223,9 +312,10 @@ export function AgentsView() {
                 <option value="high">High (bloom)</option>
               </select>
             </label>
-          </div>
+          </InspectorSection>
+
           <ScenarioPanel kinds={['boids', 'predprey']} kind={env} capture={capture} apply={apply} />
-        </aside>
+        </InspectorDrawer>
       </div>
     </section>
   );

@@ -2,8 +2,8 @@
 export type SimKind = 'life' | 'elementary' | 'nbody' | 'boids' | 'predprey';
 
 /** Ticks advanced per 60 Hz interval; below 1 means a tick every 1 / n intervals. */
-export type TicksPerFrame = 0.25 | 0.5 | 1 | 2 | 4;
-export const SPEEDS: readonly TicksPerFrame[] = [0.25, 0.5, 1, 2, 4];
+export type TicksPerFrame = 0.25 | 1 | 2 | 4 | 8;
+export const SPEEDS: readonly TicksPerFrame[] = [0.25, 1, 2, 4, 8];
 
 /**
  * What every sandbox implements (Phase 127 Theme B.1). Deterministic: the same `seed` and `params` always
