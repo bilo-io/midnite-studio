@@ -1,3 +1,5 @@
+import { realpath } from 'node:fs/promises';
+
 import { computeTestDiscovery } from '@midnite/studio-git-engine';
 import {
   testSuiteFingerprint,
@@ -33,6 +35,8 @@ export type VerifyRunRequest = {
   runId: string;
   repoId: string;
   suiteId: string;
+  /** Where the run's session worked; absent on a record that predates it. */
+  cwd?: string;
 };
 
 export type RunVerifierDeps = {
@@ -50,6 +54,12 @@ export type RunVerifierDeps = {
   /** Defaults to the runner's {@link TEST_RUN_TIMEOUT_MS} — ten minutes. */
   timeoutMs?: number;
 };
+
+/** Same directory once symlinks are resolved. A linked worktree nested under the checkout is not the same one. */
+async function sameDirectory(a: string, b: string): Promise<boolean> {
+  const resolve = (path: string) => realpath(path).catch(() => path);
+  return (await resolve(a)) === (await resolve(b));
+}
 
 async function discoverSuite(repoId: string, repoRoot: string, suiteId: string): Promise<TestSuite | null> {
   const packages = await computeTestDiscovery({ repoId, repoRoot });
@@ -134,9 +144,14 @@ export function createRunVerifier(deps: RunVerifierDeps): RunVerifier {
 
   async function verifyRun(req: VerifyRunRequest): Promise<AgentRunVerdict> {
     const repoRoot = await deps.workdir(req.repoId).catch(() => null);
-    const verdict = repoRoot
-      ? await enqueue(repoRoot, () => check(req, repoRoot)).catch(() => unavailable(req.suiteId, now(), 'no-suite'))
-      : unavailable(req.suiteId, now(), 'no-suite');
+    let verdict: AgentRunVerdict;
+    if (!repoRoot) verdict = unavailable(req.suiteId, now(), 'no-suite');
+    // The suite would run against a tree the agent did not work in: neither a pass nor a fail of its work.
+    else if (req.cwd !== undefined && !(await sameDirectory(req.cwd, repoRoot))) {
+      verdict = unavailable(req.suiteId, now(), 'other-checkout');
+    } else {
+      verdict = await enqueue(repoRoot, () => check(req, repoRoot)).catch(() => unavailable(req.suiteId, now(), 'no-suite'));
+    }
     await deps.record?.(req.runId, verdict).catch(() => undefined);
     return verdict;
   }

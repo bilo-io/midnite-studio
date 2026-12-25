@@ -105,7 +105,7 @@ export function setGuardSummaryProvider(provider: (() => Promise<LoopRunFindings
  * verdict. Fire-and-forget: the verdict lands on the run through
  * {@link setLoopRunVerdict} whenever the suite finishes.
  */
-type LoopRunVerifier = (req: { runId: string; repoId: string; suiteId: string }) => Promise<unknown>;
+type LoopRunVerifier = (req: { runId: string; repoId: string; suiteId: string; cwd?: string }) => Promise<unknown>;
 let verifier: LoopRunVerifier | null = null;
 export function setLoopRunVerifier(next: LoopRunVerifier | null): void {
   verifier = next;
@@ -134,6 +134,7 @@ export async function startLoopRun(req: {
   findingFingerprint?: string | undefined;
   repoId?: string | undefined;
   verifySuiteId?: string | undefined;
+  cwd?: string | undefined;
 }): Promise<LoopRunRecord> {
   const findingsSummary =
     req.findingsSummary ?? (req.loopId === 'guard' ? await guardSummaryProvider?.().catch(() => undefined) : undefined);
@@ -155,6 +156,7 @@ export async function startLoopRun(req: {
       ...(req.repoId === undefined ? {} : { repoId: req.repoId }),
       // A suite with no repository to resolve it against is no Check at all.
       ...(req.verifySuiteId === undefined || req.repoId === undefined ? {} : { verifySuiteId: req.verifySuiteId }),
+      ...(req.cwd === undefined ? {} : { cwd: req.cwd }),
       status: 'running',
     };
     /*
@@ -210,6 +212,7 @@ async function finalize(
   // The iteration is over — Stop or exit alike — so its Check runs now, outside
   // the ledger's lock: a suite takes minutes, and the ledger must not wait on it.
   if (ended?.verifySuiteId && ended.repoId && verifier) {
-    void verifier({ runId: ended.id, repoId: ended.repoId, suiteId: ended.verifySuiteId }).catch(() => undefined);
+    const req = { runId: ended.id, repoId: ended.repoId, suiteId: ended.verifySuiteId };
+    void verifier(ended.cwd === undefined ? req : { ...req, cwd: ended.cwd }).catch(() => undefined);
   }
 }

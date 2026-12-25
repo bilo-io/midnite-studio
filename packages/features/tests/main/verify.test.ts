@@ -141,6 +141,23 @@ describe('verifyRun', () => {
     expect((await pending).outcome).toBe('fail');
   });
 
+  it('does not check a run that worked in another worktree: unavailable, and nothing spawns', async () => {
+    const { verifier, exec, recorded } = harness();
+    const verdict = await verifier.verifyRun({ runId: 'r1', repoId: 'repo', suiteId: SUITE.id, cwd: '/repo/.worktrees/x' });
+    expect(verdict).toMatchObject({ outcome: 'unavailable', reason: 'other-checkout' });
+    expect(exec.commands).toEqual([]);
+    expect(recorded).toHaveLength(1);
+  });
+
+  it('checks a run that worked in the checkout itself', async () => {
+    const { verifier, exec } = harness();
+    const done = verifier.verifyRun({ runId: 'r1', repoId: 'repo', suiteId: SUITE.id, cwd: '/repo' });
+    await vi.waitFor(() => expect(exec.children).toHaveLength(1));
+    exec.children[0]!.stdout(VITEST_PASS);
+    exec.children[0]!.close(0);
+    expect((await done).outcome).toBe('pass');
+  });
+
   it('refuses an untrusted suite as unavailable, and spawns nothing', async () => {
     const store = trustStore('untrusted');
     const { verifier, exec, recorded } = harness({ trust: () => store });

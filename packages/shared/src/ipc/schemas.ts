@@ -2645,6 +2645,11 @@ export const LoopRunStartRequest = z.object({
    */
   repoId: z.string().min(1).optional(),
   verifySuiteId: z.string().min(1).optional(),
+  /**
+   * The session's working directory, so a Check can say `unavailable` for a run that worked outside the
+   * checkout it runs in. Compared, never executed in.
+   */
+  cwd: z.string().min(1).optional(),
 });
 export const LoopRunStartResponse = GitOpResultOf(LoopRunRecordSchema);
 

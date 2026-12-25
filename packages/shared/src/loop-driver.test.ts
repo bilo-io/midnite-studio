@@ -182,6 +182,12 @@ describe('the re-prompt', () => {
     expect(composeIterationPrompt('/loop /x', undefined)).toBe('/loop /x');
   });
 
+  it('redacts before it caps, so a token cut by the cap does not slip through half-whole', () => {
+    const message = `${'x'.repeat(LOOP_FAILURE_BLOCK_CAP.messageChars - 14)} ghp_${'A1b2'.repeat(9)}`;
+    const failing = verdict('fail', { failed: 1, failures: [{ name: 't', file: null, message }] });
+    expect(composeIterationPrompt('/loop /x', failing)).not.toContain('ghp_');
+  });
+
   it('carries the failures in a fenced block, redacted before it is composed', () => {
     const prompt = composeIterationPrompt('/loop /x', failing, '/Users/alice');
     expect(prompt.startsWith('/loop /x\n\n')).toBe(true);

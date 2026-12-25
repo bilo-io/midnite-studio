@@ -18,6 +18,7 @@ const REASON_LABEL: Record<TestRunReason, string> = {
   'not-installed': 'runner not installed',
   'timed-out': 'timed out',
   'parse-failed': 'output unreadable',
+  'other-checkout': 'ran in another worktree',
 };
 
 export function verdictPill(run: LoopRunRecord): VerdictPillModel | null {

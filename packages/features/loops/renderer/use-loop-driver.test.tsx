@@ -75,6 +75,7 @@ describe('useLoopDriverHost', () => {
       model: 'opus-5',
       repoId: 'repo-1',
       verifySuiteId: 'app::test',
+      cwd: '/repo',
     });
     unmount();
     expect(onIteration).toBeNull();
