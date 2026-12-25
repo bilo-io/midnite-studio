@@ -52,7 +52,7 @@ async function goHome(page: Page): Promise<void> {
   await link.click();
 }
 
-test('the brand mark navigates to the landing page', async ({ page }) => {
+test('the brand mark navigates to the landing page', { tag: '@smoke' }, async ({ page }) => {
   await open(page);
   await goHome(page);
 

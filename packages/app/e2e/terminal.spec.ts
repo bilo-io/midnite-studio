@@ -205,7 +205,7 @@ const passedThrough = (sizes: number[], from: number, to: number) =>
   sizes.some((size) => size > Math.min(from, to) + 8 && size < Math.max(from, to) - 8);
 
 test.describe('terminal panel', () => {
-  test('opens on Ctrl+` and starts one shell for the selected worktree', async ({ page }) => {
+  test('opens on Ctrl+` and starts one shell for the selected worktree', { tag: '@smoke' }, async ({ page }) => {
     await open(page);
     await expect(page.getByRole('button', { name: 'New terminal or agent' })).toHaveCount(0);
 

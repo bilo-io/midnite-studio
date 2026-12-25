@@ -132,7 +132,7 @@ test('the toolbar icon buttons stay visible and clickable when the totals text i
   await expect(page.getByTestId('diff-view')).toHaveCount(0);
 });
 
-test('the commit textarea grows with content and shrinks back after committing', async ({
+test('the commit textarea grows with content and shrinks back after committing', { tag: '@smoke' }, async ({
   page,
 }) => {
   await open(page);
