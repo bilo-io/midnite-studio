@@ -68,7 +68,7 @@ async function open(page: Page): Promise<void> {
   await freezeClock(page);
   // Wider than the 360px default: there the live row's mode chip and age leave its name no width at all, which is
   // a bug to fix in the row (reported from Phase 82 Theme D), not a state to pin.
-  await seedUiState(page, { sessionsListWidth: 480 });
+  await seedUiState(page, { layout: { sessionsListWidth: 480 } });
   await installMockBridge(page, data);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Worktrees' })).toBeVisible();
