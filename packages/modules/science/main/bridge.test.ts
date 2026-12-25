@@ -18,7 +18,7 @@ describe('createScienceBridge', () => {
   it('exposes only science and report', () => {
     const bridge = createScienceBridge(fakeIpc());
     expect(Object.keys(bridge)).toEqual(['science', 'report']);
-    expect(Object.keys(bridge.science).sort()).toEqual(['create', 'importStructure', 'importTable', 'list', 'read', 'remove', 'rename', 'write']);
+    expect(Object.keys(bridge.science).sort()).toEqual(['create', 'exportNotebook', 'importNotebook', 'importStructure', 'importTable', 'list', 'read', 'remove', 'rename', 'write']);
   });
 
   it('sends every method as an op on the one channel', async () => {

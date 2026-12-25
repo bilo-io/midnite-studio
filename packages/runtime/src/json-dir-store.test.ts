@@ -57,6 +57,15 @@ describe('createJsonDirStore', () => {
     expect(existsSync(join(dir, 'it-zzzzzzzzzzzz.json'))).toBe(false);
   });
 
+  it('only counts a garbage file when asked not to quarantine', async () => {
+    const { dir, store } = await setup();
+    await store.write({ id: store.mintId(), updatedAt: '2026-01-01T00:00:00.000Z', n: 1 });
+    writeFileSync(join(dir, 'it-zzzzzzzzzzzz.json'), '{not json');
+    const before = readdirSync(dir).sort();
+    expect(await store.list({ quarantine: false })).toMatchObject({ items: [{ n: 1 }], quarantined: 1 });
+    expect(readdirSync(dir).sort()).toEqual(before);
+  });
+
   it('refuses an id outside the pattern', async () => {
     const { store } = await setup();
     expect(() => store.pathOf('../x')).toThrow();

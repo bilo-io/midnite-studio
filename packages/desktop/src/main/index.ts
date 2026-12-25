@@ -746,6 +746,10 @@ export const startStudioMain: StartStudioMain = () => {
             const win = getMainWindow();
             return win && !win.isDestroyed() ? dialog.showOpenDialog(win, opts) : dialog.showOpenDialog(opts);
           },
+          showSaveDialog: async (opts) => {
+            const win = getMainWindow();
+            return win && !win.isDestroyed() ? dialog.showSaveDialog(win, opts) : dialog.showSaveDialog(opts);
+          },
         });
         simulatorModuleMain.register(moduleCtx, { userData: app.getPath('userData') });
         healthModuleMain.register(moduleCtx, {
