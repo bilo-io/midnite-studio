@@ -27,7 +27,6 @@ type SuiteDashboardState = {
   togglePinTab: (id: string) => void;
   setLayout: (tabId: string, layout: SuiteWidgetLayout[]) => void;
   addWidget: (tabId: string, id: SuiteWidgetId) => void;
-  removeWidget: (tabId: string, id: SuiteWidgetId) => void;
   setScratch: (tabId: string, scratch: string) => void;
   resetBoard: (tabId: string) => void;
 };
@@ -111,16 +110,6 @@ export function getSuiteDashboardStore(
             const size = SUITE_WIDGETS[id].defaultSize;
             const layout = [...current.layout, { i: id, x: 0, y: maxY, w: size.w, h: size.h }];
             return { boards: { ...s.boards, [tabId]: { ...current, layout } } };
-          }),
-        removeWidget: (tabId, id) =>
-          set((s) => {
-            const current = s.boards[tabId] ?? seedDefault();
-            return {
-              boards: {
-                ...s.boards,
-                [tabId]: { ...current, layout: current.layout.filter((item) => item.i !== id) },
-              },
-            };
           }),
         setScratch: (tabId, scratch) =>
           set((s) => {

@@ -9,6 +9,7 @@ import { BOIDS_DEFAULTS, BOIDS_MAX, BOIDS_MIN, BOIDS_STRIDE, type BoidsParams } 
 import { AGENT_CAP, PREDPREY_DEFAULTS, PREDPREY_STRIDE, type PredPreyParams } from '../sims/predprey';
 import { decodeBoidsState, decodePredPreyState, parseBoidsParams, parsePredPreyParams } from '../sims/scenario-codec';
 import type { SimScenario } from '@midnite/studio-shared';
+import type { RenderQuality } from '../sims/visual-helpers';
 import { AgentsScene, type AgentStoreRef } from './agents-scene';
 
 type Env = 'boids' | 'predprey';
@@ -36,6 +37,9 @@ export function AgentsView() {
   const [pp, setPP] = useState<PredPreyParams>(PREDPREY_DEFAULTS);
   const [seed, setSeed] = useState(1);
   const [speed, setSpeed] = useState<TicksPerFrame>(1);
+  const [trails, setTrails] = useState(false);
+  const [showGrid, setShowGrid] = useState(true);
+  const [quality, setQuality] = useState<RenderQuality>('standard');
   const params = env === 'boids' ? boids : pp;
   const store = useRef<AgentStoreRef['current']>({ data: new Float32Array(0), len: 0 }) as AgentStoreRef;
   const history = useRef<{ prey: number[]; predators: number[] }>({ prey: [], predators: [] });
@@ -141,7 +145,11 @@ export function AgentsView() {
                 box={params.box}
                 stride={stride}
                 max={env === 'boids' ? BOIDS_MAX : AGENT_CAP}
+                maxSpeed={env === 'boids' ? boids.maxSpeed : 6}
                 colors={env === 'boids' ? BOID_COLOURS : PREDPREY_COLOURS}
+                trails={trails}
+                showGrid={showGrid}
+                quality={quality}
               />
             </div>
           </SimCanvasFrame>
@@ -194,6 +202,28 @@ export function AgentsView() {
               <Slider label="Eat gain" value={pp.eatGain} min={5} max={80} step={5} onChange={(eatGain) => setPP({ ...pp, eatGain })} />
             </>
           )}
+          <div className="mt-1 flex flex-col gap-1.5 border-t border-border pt-2">
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" aria-label="Motion trails" checked={trails} onChange={(e) => setTrails(e.target.checked)} />
+              Motion trails
+            </label>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" aria-label="Ground grid" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />
+              Ground grid
+            </label>
+            <label className="flex items-center justify-between gap-2 text-xs">
+              Quality
+              <select
+                aria-label="Quality"
+                className="rounded border border-border bg-background px-1 py-0.5 text-xs"
+                value={quality}
+                onChange={(e) => setQuality(e.target.value as RenderQuality)}
+              >
+                <option value="standard">Standard</option>
+                <option value="high">High (bloom)</option>
+              </select>
+            </label>
+          </div>
           <ScenarioPanel kinds={['boids', 'predprey']} kind={env} capture={capture} apply={apply} />
         </aside>
       </div>

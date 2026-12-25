@@ -73,6 +73,11 @@ describe('Vanguard shell', () => {
     render(<VanguardApp />);
     const rail = screen.getByRole('navigation', { name: 'Views' });
     expect(within(rail).getByRole('link', { name: 'Sensors' })).toBeDefined();
+    // The page's Overview is this row: listed once, under the suite's own name for it, and open first.
+    expect(within(rail).getAllByRole('link', { name: 'Dashboard' })).toHaveLength(1);
+    expect(within(rail).queryByRole('link', { name: 'Overview' })).toBeNull();
+    expect(await screen.findByRole('tab', { name: 'Dashboard', selected: true })).toBeDefined();
+    expect(screen.queryByTestId('suite-dashboard-view')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const settings = await screen.findByTestId('suite-settings');
     for (const label of ['Appearance', 'Keyboard shortcuts', 'Guardian']) {
@@ -96,7 +101,7 @@ describe('Vanguard as a host pane (Phase 124 E.3)', () => {
     const { VanguardPane } = await import('./vanguard-pane');
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { rerender } = render(<VanguardPane view="findings" onView={() => undefined} />);
-    for (const view of ['sensors', 'findings']) {
+    for (const view of ['sensors', 'dashboard', 'findings']) {
       rerender(<VanguardPane view={view} onView={() => undefined} />);
       await act(async () => {
         await new Promise((r) => setTimeout(r, 20));

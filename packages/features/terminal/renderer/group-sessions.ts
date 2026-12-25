@@ -27,11 +27,53 @@ const OTHER_GROUP = '__other__';
 /** The collapse key of the "Loops" group — not a path, so it can never collide with a folder's. */
 export const LOOPS_GROUP = '__loops__';
 
+/** The collapse key of the "Graphs" group, which holds one nested group per run. */
+export const GRAPHS_GROUP = '__graphs__';
+
+/** The collapse key of one graph run inside {@link GRAPHS_GROUP}. */
+export function graphRunCollapseKey(run: { workflowId: string; runId: string }): string {
+  return `graph:${run.workflowId}:${run.runId}`;
+}
+
+/** The collapse key of the read-only output tabs' group (Guardian action runs). */
+export const OUTPUT_GROUP = '__output__';
+
 /** Collapse key prefix for workspace accordions (`ws:<id>`), which can never collide with a folder path. */
 export const WORKSPACE_GROUP_PREFIX = 'ws:';
 
 export function workspaceCollapseKey(workspaceId: string): string {
   return `${WORKSPACE_GROUP_PREFIX}${workspaceId}`;
+}
+
+export type GraphRunGroup = {
+  workflowId: string;
+  runId: string;
+  items: TerminalSession[];
+};
+
+/** Whether a graph run's `agent`/`script` node started this session. */
+export function isGraphSession(session: Pick<TerminalSession, 'workflowRunRef'>): boolean {
+  return session.workflowRunRef !== undefined;
+}
+
+/** One group per graph run, newest run first; a run's rows keep the list's own order, so dragging them sticks. */
+export function groupSessionsByGraphRun(sessions: readonly TerminalSession[]): GraphRunGroup[] {
+  const byRun = new Map<string, GraphRunGroup & { startedAt: number }>();
+  for (const session of sessions) {
+    const ref = session.workflowRunRef;
+    if (!ref) continue;
+    const key = graphRunCollapseKey(ref);
+    const existing = byRun.get(key);
+    if (existing) {
+      existing.items.push(session);
+      existing.startedAt = Math.min(existing.startedAt, session.createdAt);
+    } else {
+      byRun.set(key, { workflowId: ref.workflowId, runId: ref.runId, items: [session], startedAt: session.createdAt });
+    }
+  }
+  return [...byRun.values()]
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .map(({ workflowId, runId, items }) => ({ workflowId, runId, items }));
 }
 
 /** Normalize a folder path (strip trailing slashes while keeping `/`) and extract its basename. */

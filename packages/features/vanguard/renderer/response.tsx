@@ -11,6 +11,9 @@ import {
   type VanguardResponseStateResponse,
 } from '@midnite/studio-shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LuFolderOpen } from 'react-icons/lu';
+
+import { ActionButton } from './action-button';
 
 /**
  * Response actions in the view (Phase 120 Theme H). Every action but Mute and Report issue asks main for its
@@ -84,13 +87,18 @@ export function useResponseAction(onMessage: (message: { text: string; error: bo
     async (findingId: string, action: RemediationAction, confirmed?: string): Promise<void> => {
       if (acting.current) return;
       acting.current = true;
+      // A confirmed action can take minutes; its steps stream into a terminal, and the page says it is under way.
+      if (confirmed) onMessage({ text: 'Running…', error: false });
       let result;
       try {
         result = await bridge()?.vanguard.findings.act({ findingId, action, ...(confirmed ? { confirmed } : {}) });
       } finally {
         acting.current = false;
       }
-      if (!result) return;
+      if (!result) {
+        onMessage(null);
+        return;
+      }
       if (!result.ok) {
         onMessage({ text: failureText(result), error: true });
         return;
@@ -172,16 +180,15 @@ export function FindingActions({
       {actionsFor(finding, state).map((action, index) => {
         const reason = unavailableReason(action.id, state.unavailable);
         return (
-          <button
+          <ActionButton
             key={`${action.id}-${index}`}
-            type="button"
+            action={action.id}
             disabled={reason !== null || busy}
             title={reason ?? action.description}
             onClick={() => void run(finding.id, action)}
-            className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
           >
             {ACTION_LABEL[action.id]}
-          </button>
+          </ActionButton>
         );
       })}
     </>
@@ -228,14 +235,13 @@ function QuarantineRow({ entry, onMessage }: { entry: QuarantineEntry; onMessage
           {entry.findingTitle} · {size(entry.size)} · deleted in {days(entry.expiresAt - Date.now())}
         </p>
       </div>
-      <button
-        type="button"
+      <ActionButton
+        action="restore-file"
         disabled={busy}
         onClick={() => void run(entry.findingId, { id: 'restore-file', findingId: entry.findingId, path: entry.originalPath })}
-        className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50"
       >
         Restore
-      </button>
+      </ActionButton>
     </li>
   );
 }
@@ -252,9 +258,9 @@ export function QuarantineCard() {
     <section aria-label="Quarantine" className="flex flex-col gap-2 rounded-lg border border-border p-3">
       <header className="flex items-center gap-2">
         <h3 className="flex-1 text-sm font-medium">Quarantine</h3>
-        <button type="button" onClick={() => void open()} className="rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">
+        <ActionButton tone="neutral" icon={LuFolderOpen} onClick={() => void open()}>
           Open quarantine folder
-        </button>
+        </ActionButton>
       </header>
       {state.quarantine.length === 0 ? (
         <p className="text-[11px] text-muted-foreground">Nothing is in quarantine.</p>

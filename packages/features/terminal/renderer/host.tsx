@@ -129,6 +129,18 @@ export type TerminalWorkspace = {
   color: string | null;
 };
 
+export type TerminalGraphRunRef = { workflowId: string; runId: string };
+
+/** What the app knows about graph runs, for the "Graphs" group's headers. */
+export type TerminalGraphRuns = {
+  /** Graph names by id; `undefined` while loading. */
+  names: ReadonlyMap<string, string> | undefined;
+  /** Show the run in the Graphs view. Absent: no button (a popped-out terminal has no such view). */
+  revealRun?: (ref: TerminalGraphRunRef) => void;
+  /** Open the kill switch scoped to this run. Absent: no button. */
+  openKillSwitch?: (ref: TerminalGraphRunRef) => void;
+};
+
 export type TerminalHost = {
   /** The app this window belongs to; every session it opens is stamped with it. */
   appId: SuiteAppId;
@@ -189,6 +201,10 @@ export type TerminalHost = {
   prepareProfileLaunch?: PrepareProfileLaunch;
   /** Workspaces for grouping folder accordions in the session list (Phase 155 Theme D). */
   useWorkspaces?: () => readonly TerminalWorkspace[];
+  /** Names and actions for the "Graphs" group. A hook. Absent: runs are listed under a generic name, with no actions. */
+  useGraphRuns?: () => TerminalGraphRuns;
+  /** The ids of these runs that are still going, for the group's arc. A hook. Absent: no arc. */
+  useRunningGraphRuns?: (runs: readonly TerminalGraphRunRef[]) => ReadonlySet<string>;
   /** Installed local Ollama models shown in the `+` picker's "Local" section. */
   useLocalModels?: () => readonly TerminalLocalModel[] | undefined;
   /** How a "Local" row opens: the preferred coding CLI (`null` = Ollama's chat) and the bare Ollama row's model. */

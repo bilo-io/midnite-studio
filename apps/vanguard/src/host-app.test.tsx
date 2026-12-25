@@ -51,6 +51,20 @@ describe('Vanguard host', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Guardian' })).toBeDefined());
   });
 
+  it('opens on its own Dashboard, which follows the page into another tab and back', async () => {
+    render(<VanguardHostApp />);
+    const rail = screen.getByRole('navigation', { name: 'Views' });
+    const current = () => rail.querySelector('a[aria-current="page"]')?.getAttribute('data-view');
+    expect(within(rail).getAllByRole('link', { name: 'Dashboard' })).toHaveLength(1);
+    expect(await screen.findByTestId('guardian-overview')).toBeDefined();
+    expect(current()).toBe('dashboard');
+    fireEvent.click(screen.getByRole('tab', { name: 'Sensors' }));
+    await waitFor(() => expect(current()).toBe('sensors'));
+    fireEvent.click(within(rail).getByRole('link', { name: 'Dashboard' }));
+    expect(await screen.findByTestId('guardian-overview')).toBeDefined();
+    expect(screen.queryByTestId('suite-dashboard-view')).toBeNull();
+  });
+
   it("routes a rail click to that module's view", async () => {
     render(<VanguardHostApp />);
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Views' })).getByRole('link', { name: 'Monitor' }));

@@ -346,6 +346,15 @@ describe('Vanguard view', () => {
   });
 });
 
+describe('the Findings filters', () => {
+  it('stick to the top of the scroll view on an opaque background', () => {
+    renderPage();
+    const bar = screen.getByTestId('findings-filters');
+    for (const name of ['sticky', 'top-0', 'bg-background']) expect(bar.className.split(' ')).toContain(name);
+    expect(screen.getByTestId('vanguard-scroll').contains(bar)).toBe(true);
+  });
+});
+
 describe('the malware scan card on the Sensors tab', () => {
   const engines = (yara: boolean) => [
     { id: 'yara', label: 'YARA', installed: yara },

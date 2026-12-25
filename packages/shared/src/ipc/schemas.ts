@@ -2243,6 +2243,28 @@ export const TerminalForgetRequest = z.object({
 /** The full ordered id list, not a moved-from/moved-to pair — idempotent on replay. */
 export const TerminalReorderRequest = z.object({ sessionIds: z.array(z.string().min(1)) });
 
+/**
+ * Read-only output tabs. Main mints every id, so the shape is exact: a renderer can only name one of these,
+ * never a pty or a saved session.
+ */
+export const TerminalOutputId = z.string().regex(/^output-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+/** How a run ended; `null` while it is still going. */
+const TerminalOutputEnd = z.object({ ok: z.boolean() });
+export const TerminalOutputEntry = z.object({ session: TerminalSessionSchema, ended: TerminalOutputEnd.nullable() });
+export type TerminalOutputEntry = z.infer<typeof TerminalOutputEntry>;
+export const TerminalOutputListResponse = z.object({ outputs: z.array(TerminalOutputEntry) });
+export const TerminalOutputRequest = z.object({ sessionId: TerminalOutputId });
+/** `end` is the offset just past `text`, counted in UTF-16 units from the run's first character. */
+export const TerminalOutputSnapshotResponse = z.object({ text: z.string(), end: z.number().int().nonnegative() });
+export const TerminalOutputOpenedEvent = z.object({ session: TerminalSessionSchema });
+export const TerminalOutputDataEvent = z.object({
+  sessionId: TerminalOutputId,
+  offset: z.number().int().nonnegative(),
+  text: z.string(),
+});
+export type TerminalOutputDataEvent = z.infer<typeof TerminalOutputDataEvent>;
+export const TerminalOutputEndedEvent = TerminalOutputEnd.extend({ sessionId: TerminalOutputId });
+
 /** The envelope every terminal recovery op answers in — an error is a value, never a throw across IPC. */
 const TerminalOpError = z.object({ ok: z.literal(false), kind: z.literal('error'), message: z.string() });
 
@@ -3833,7 +3855,12 @@ export const WorkflowDeleteResponse = GitOpResultSchema;
  * `tests-handlers.ts` — not with the finished result. A run can take minutes;
  * progress arrives on `workflowRunChanged`.
  */
-export const WorkflowRunRequest = z.object({ workflowId: z.string().min(1) });
+export const WorkflowRunRequest = z.object({
+  workflowId: z.string().min(1),
+  /** The repository (and worktree) the run works in. Main resolves the folder; the renderer never sends a path to trust. */
+  repoId: z.string().min(1).optional(),
+  worktreePath: z.string().min(1).optional(),
+});
 export const WorkflowRunResponse = GitOpResultOf(WorkflowRunSchema);
 
 export const WorkflowCancelRequest = z.object({ runId: z.string().min(1) });

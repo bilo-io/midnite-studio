@@ -359,6 +359,14 @@ export type WorkflowReservedInterpolationRoot = (typeof WORKFLOW_RESERVED_INTERP
  */
 export const WORKFLOW_AGENT_DONE_MARKER = 'MIDNITE_WORKFLOW_NODE_DONE';
 
+/**
+ * How a prompt names the marker without containing it. The terminal shows the
+ * prompt too (the shell echoes the command, the agent shows its own input), so
+ * a marker written out there would finish the node before the agent did.
+ */
+export const WORKFLOW_AGENT_DONE_MARKER_SPELLED =
+  'the words "MIDNITE_WORKFLOW_NODE_" and "DONE" joined together with nothing between them';
+
 /** `/(ok|fail)/` capture group, tolerant of surrounding text on the same line. */
 export const WORKFLOW_AGENT_DONE_MARKER_PATTERN = new RegExp(
   `${WORKFLOW_AGENT_DONE_MARKER}(?::\\s*(ok|fail))?`,
@@ -371,7 +379,7 @@ export const WORKFLOW_AGENT_DONE_MARKER_PATTERN = new RegExp(
  * test can assert the exact wording the agent is told, once.
  */
 export function agentNodeDonePrompt(prompt: string): string {
-  return `${prompt}\n\nWhen you have completely finished this task, print a line containing exactly "${WORKFLOW_AGENT_DONE_MARKER}: ok" (or "${WORKFLOW_AGENT_DONE_MARKER}: fail" if you could not complete it), then stop.`;
+  return `${prompt}\n\nWhen you have completely finished this task, print one line made of ${WORKFLOW_AGENT_DONE_MARKER_SPELLED}, followed by ": ok" (or ": fail" if you could not complete it), then stop.`;
 }
 
 /**
@@ -406,8 +414,8 @@ export type WorkflowAgentConfig = z.infer<typeof WorkflowAgentConfigSchema>;
  * (`executors/script.ts`), exactly like a plain shell session, and settles on
  * the shell's own exit status (`; exit $?`, `council-runner.ts`'s own
  * pattern). `cwd` is optional because workflows are global, not per-repo (this
- * module's own doc comment) — unset runs from the OS home directory, the same
- * fallback `council-runner.ts`'s one-shot ptys use.
+ * module's own doc comment) — unset runs in the run's own folder
+ * ({@link WorkflowRunSchema}`.cwd`), and in the home directory when it has none.
  */
 export const WorkflowScriptConfigSchema = z.object({
   command: z.string().default(''),
@@ -2064,6 +2072,8 @@ export const WorkflowRunSchema = z.object({
   nodes: z.array(WorkflowNodeRunSchema),
   edges: z.array(WorkflowEdgeSchema),
   error: z.string().optional(),
+  /** The folder this run's steps start in: the repository it was started for. Unset runs from the home directory. */
+  cwd: z.string().min(1).optional(),
   startedAt: z.number().int().nonnegative(),
   endedAt: z.number().int().nonnegative().optional(),
   /**

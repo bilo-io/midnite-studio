@@ -40,7 +40,10 @@ import { defaultNodePtyDeps, NODE_PTY_POLL_MS, type NodePtyDeps } from './node-p
  * transcript, not the pty's own exit. A pty that DOES exit early (the user
  * killed the session, the shell crashed) still settles the node — as a
  * failure, via `onExit` — so a closed session can never leave a node stuck
- * `running` until the outer per-node deadline.
+ * `running` until the outer per-node deadline. Neither can an agent the user
+ * quits (or whose trust prompt they decline): the shell outlives it, so the
+ * line typed into it ends with {@link AGENT_EXIT_NOTICE}, which only prints
+ * once the CLI has returned.
  *
  * **{@link runAgentToDoneMarker}** is this executor's core — roster lookup,
  * launch resolution, the pty session and the idle poll — factored out
@@ -58,6 +61,15 @@ import { defaultNodePtyDeps, NODE_PTY_POLL_MS, type NodePtyDeps } from './node-p
  */
 
 const AGENT_OUTPUT_CAP_BYTES = 200_000;
+
+/**
+ * Typed after the agent's command, so the shell reports that the CLI returned.
+ * An unassigned OSC sequence: terminals swallow it, so nothing shows, and the
+ * echoed command line cannot match because it holds the escapes as text. No
+ * `$?`, which fish refuses to parse.
+ */
+const AGENT_EXIT_NOTICE = String.raw`; printf '\033]6973;graph-agent-exit\007'`;
+const AGENT_EXIT_SEQUENCE = '\x1b]6973;graph-agent-exit\x07';
 
 export type AgentNodeOutput = {
   output: string;
@@ -120,12 +132,12 @@ export function parseAgentDoneMarker(bufferText: string): 'ok' | 'fail' | null {
 export async function runAgentToDoneMarker<T>(
   config: AgentLaunchConfig,
   node: { id: string; label: string },
-  context: Pick<Parameters<NodeExecutor>[1], 'workflowId' | 'runId' | 'reportSessionId' | 'signal'>,
+  context: Pick<Parameters<NodeExecutor>[1], 'workflowId' | 'runId' | 'reportSessionId' | 'signal' | 'cwd'>,
   deps: NodePtyDeps,
   watch: AgentDoneMarkerWatch<T>,
 ): Promise<NodeOutcome> {
   const prompt = watch.buildPrompt(config.prompt);
-  const cwd = homedir();
+  const cwd = context.cwd ?? homedir();
 
   // #1699: a custom agent's whole line comes from main's launch service (its prompt, model and private
   // tool socket), with this node's task as the first prompt. Only a deleted one falls back to the roster.
@@ -135,6 +147,7 @@ export async function runAgentToDoneMarker<T>(
     const prepared = await profilePorts.prepareLaunch(config.agentProfileId, cwd, prompt);
     if (prepared.kind === 'error') return { ok: false, error: prepared.message };
     if (prepared.kind === 'ready') {
+      const line = prepared.line + AGENT_EXIT_NOTICE;
       const started = await deps.startSession({
         workflowId: context.workflowId,
         runId: context.runId,
@@ -143,13 +156,13 @@ export async function runAgentToDoneMarker<T>(
         agentId: prepared.baseAgentId,
         nodeLabel: node.label,
         cwd,
-        initialInput: `${prepared.line}\r`,
+        initialInput: `${line}\r`,
         profileId: config.agentProfileId,
         profileLaunchId: prepared.launchId,
       });
       if (!started.ok) return { ok: false, error: started.message };
       await context.reportSessionId(started.session.id);
-      return watchSession(started.ptyId, prepared.line, context, deps, watch, undefined);
+      return watchSession(started.ptyId, line, context, deps, watch, undefined);
     }
     profileFallback = 'deleted';
   } else if (config.agentProfileId) {
@@ -180,7 +193,7 @@ export async function runAgentToDoneMarker<T>(
     ...agentInteractiveArgs(agent.id),
     shellQuote(toAgentPrompt(prompt, agent.id)),
   ];
-  const invocation = words.join(' ');
+  const invocation = words.join(' ') + AGENT_EXIT_NOTICE;
 
   const started = await deps.startSession({
     workflowId: context.workflowId,
@@ -213,6 +226,8 @@ function watchSession<T>(
     let truncated = false;
     let marker: T | null = null;
     let settled = false;
+    /** The end of the last chunk, so an exit notice split across two is still seen. */
+    let tail = '';
 
     const finish = (outcome: NodeOutcome) => {
       if (settled) return;
@@ -222,9 +237,9 @@ function watchSession<T>(
       resolve(outcome);
     };
 
-    const maybeSettle = () => {
+    const maybeSettle = (agentExited = false) => {
       if (marker === null || settled) return;
-      if (deps.activityFor(ptyId) !== 'idle') return;
+      if (!agentExited && deps.activityFor(ptyId) !== 'idle') return;
       const output: AgentNodeOutput = {
         output: cleanCapturedOutput(new TextDecoder().decode(buffer), invocation),
         truncated,
@@ -253,7 +268,11 @@ function watchSession<T>(
         if (marker === null) {
           marker = watch.parseMarker(new TextDecoder().decode(buffer));
         }
-        maybeSettle();
+        const text = tail + new TextDecoder().decode(bytes);
+        const agentExited = text.includes(AGENT_EXIT_SEQUENCE);
+        tail = text.slice(-AGENT_EXIT_SEQUENCE.length);
+        maybeSettle(agentExited);
+        if (agentExited) finish({ ok: false, error: 'The agent was closed before it finished this step.' });
       },
       () => {
         // The shell ended before this executor decided the node was done —

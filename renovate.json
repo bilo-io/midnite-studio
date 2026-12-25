@@ -39,6 +39,19 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "apps/mobile runs in Expo Go, which ships one fixed native build of react-native and of every react-native-* module per SDK. A newer JS package than that build can crash on a phone while types and tests pass (#1740 and #1676 proposed exactly that), so Renovate leaves these alone and they move only with the SDK: on an expo monorepo PR, run `pnpm -C apps/mobile exec expo install --check` and take the versions it names for them. See docs/MOBILE.md.",
+      "matchFileNames": [
+        "apps/mobile/package.json"
+      ],
+      "matchPackageNames": [
+        "react",
+        "react-dom",
+        "react-native",
+        "react-native-*"
+      ],
+      "enabled": false
+    },
+    {
       "matchDepTypes": [
         "devDependencies"
       ],

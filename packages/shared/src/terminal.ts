@@ -33,10 +33,14 @@ export type TerminalSessionKind = z.infer<typeof TerminalSessionKindSchema>;
  * all three, so persistence (`terminals.json`), the broker's restart
  * survival and the activity pipeline all apply unchanged.
  *
+ * `output` is the exception: a read-only tab main streams text into (a Guardian
+ * action's run). It has no pty and takes no input, the panel lists it, and it
+ * is never written to `terminals.json` or the session history.
+ *
  * Optional with `main` as the implied default, so every `terminals.json`
  * written before this field existed parses — and reads — exactly as before.
  */
-export const TerminalSurfaceSchema = z.enum(['main', 'fab', 'kanban']);
+export const TerminalSurfaceSchema = z.enum(['main', 'fab', 'kanban', 'output']);
 export type TerminalSurface = z.infer<typeof TerminalSurfaceSchema>;
 
 /**

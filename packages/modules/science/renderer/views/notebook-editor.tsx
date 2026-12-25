@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import { LuArrowDown, LuArrowUp, LuPlus, LuTrash2 } from 'react-icons/lu';
+import { LuArrowDown, LuArrowUp, LuCopy, LuPlus, LuTrash2 } from 'react-icons/lu';
 
-import { bridge, noBridge } from '@midnite/studio-frame';
+import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
 import type { ScienceCell, ScienceNotebook } from '@midnite/studio-shared';
 
 import type { PlotSamples } from '../plot/sample';
-import { blankCell, createNotebookDraft, moveCell, type CellKind } from '../notebook-draft';
+import { blankCell, createNotebookDraft, duplicateCell, moveCell, type CellKind } from '../notebook-draft';
 import { useCompute } from '../compute/compute-worker-factory';
 import { ComputeResult } from './compute-cell';
 import { MoleculeCellView } from './molecule-cell';
@@ -20,18 +20,27 @@ const KINDS: { kind: CellKind; label: string }[] = [
   { kind: 'molecule', label: 'Molecule' },
 ];
 
+const VIEW_SHORTCUTS: Record<string, string> = {
+  '1': 'notebooks',
+  '2': 'templates',
+  '3': 'reference',
+};
+
 type Props = {
   notebook: ScienceNotebook;
   /** A write or rename landed: the list refreshes. */
   onSaved: () => void;
+  /** Optional view switcher so Cmd/Ctrl+1..3 can jump between Science sub-views. */
+  onView?: (view: string) => void;
 };
 
 /**
- * One notebook's editor (Phase 126 Theme C.2): title, cells with a hover toolbar, an Add cell menu, and an
- * autosaving draft. Keyed by notebook id by its parent, so switching notebooks remounts it and the old
- * draft flushes on unmount.
+ * One notebook's editor (Phase 126 Theme C.2, Phase 158 Theme A): title, cells with a hover toolbar using
+ * `useFrameChrome().IconButton`, an Add cell menu, scoped keyboard shortcuts, and an autosaving draft. Keyed by
+ * notebook id by its parent, so switching notebooks remounts it and the old draft flushes on unmount.
  */
-export function NotebookEditor({ notebook, onSaved }: Props) {
+export function NotebookEditor({ notebook, onSaved, onView }: Props) {
+  const { IconButton } = useFrameChrome();
   const draft = useMemo(
     () =>
       createNotebookDraft({
@@ -55,6 +64,23 @@ export function NotebookEditor({ notebook, onSaved }: Props) {
   const compute = useCompute(cells);
   const [title, setTitle] = useState(state.notebook.title);
   const [adding, setAdding] = useState(false);
+  const [activeCellId, setActiveCellId] = useState<string | null>(cells[0]?.id ?? null);
+  const cellRefs = useRef(new Map<string, HTMLElement>());
+
+  const focusCell = (cellId: string | undefined) => {
+    if (!cellId) return;
+    setActiveCellId(cellId);
+    const section = cellRefs.current.get(cellId);
+    if (!section) return;
+    const focusable = section.querySelector<HTMLElement>('textarea, input, button, [tabindex="0"]');
+    if (focusable) focusable.focus();
+    else section.focus();
+  };
+
+  const focusNextCell = (fromIndex: number) => {
+    const next = cells[fromIndex + 1];
+    if (next) focusCell(next.id);
+  };
 
   const commitTitle = async () => {
     const next = title.trim();
@@ -72,8 +98,48 @@ export function NotebookEditor({ notebook, onSaved }: Props) {
 
   const setCell = (id: string, next: ScienceCell) => draft.setCells((cs) => cs.map((c) => (c.id === id ? next : c)));
 
+  const activeIndex = activeCellId !== null ? cells.findIndex((c) => c.id === activeCellId) : -1;
+
+  const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && !e.shiftKey && !e.altKey && e.key in VIEW_SHORTCUTS && onView) {
+      e.preventDefault();
+      onView(VIEW_SHORTCUTS[e.key]!);
+      return;
+    }
+    if (activeIndex < 0) return;
+
+    if (e.altKey && !mod && e.key === 'ArrowUp') {
+      if (activeIndex > 0) {
+        e.preventDefault();
+        draft.setCells((cs) => moveCell(cs, activeIndex, -1));
+      }
+      return;
+    }
+    if (e.altKey && !mod && e.key === 'ArrowDown') {
+      if (activeIndex < cells.length - 1) {
+        e.preventDefault();
+        draft.setCells((cs) => moveCell(cs, activeIndex, 1));
+      }
+      return;
+    }
+    if (mod && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+      e.preventDefault();
+      draft.setCells((cs) => duplicateCell(cs, activeIndex));
+      return;
+    }
+    if (mod && !e.shiftKey && e.key === 'Enter') {
+      e.preventDefault();
+      focusNextCell(activeIndex);
+    }
+  };
+
   return (
-    <div className="flex h-full min-w-0 flex-col" data-testid="notebook-editor">
+    <div
+      className="flex h-full min-w-0 flex-col bg-background"
+      data-testid="notebook-editor"
+      onKeyDown={handleEditorKeyDown}
+    >
       <header className="flex items-center gap-3 border-b border-border px-4 py-2">
         <input
           aria-label="Notebook title"
@@ -94,27 +160,68 @@ export function NotebookEditor({ notebook, onSaved }: Props) {
         ) : null}
       </header>
       <div className="flex-1 space-y-3 overflow-auto p-4">
-        {cells.map((cell, index) => (
-          <section key={cell.id} data-cell-kind={cell.kind} className="group relative rounded-md border border-transparent p-1 hover:border-border">
-            <div className="absolute right-1 top-1 hidden gap-1 group-hover:flex">
-              <button type="button" aria-label="Move cell up" disabled={index === 0} onClick={() => draft.setCells((cs) => moveCell(cs, index, -1))}>
-                <LuArrowUp aria-hidden />
-              </button>
-              <button type="button" aria-label="Move cell down" disabled={index === cells.length - 1} onClick={() => draft.setCells((cs) => moveCell(cs, index, 1))}>
-                <LuArrowDown aria-hidden />
-              </button>
-              <button type="button" aria-label="Delete cell" onClick={() => draft.setCells((cs) => cs.filter((c) => c.id !== cell.id))}>
-                <LuTrash2 aria-hidden />
-              </button>
-            </div>
-            <CellBody cell={cell} samples={compute.samples[cell.id]} onChange={(next) => setCell(cell.id, next)} />
-            {cell.kind === 'compute' ? <ComputeResult result={compute.results[cell.id]} pending={compute.pending} /> : null}
-          </section>
-        ))}
+        {cells.map((cell, index) => {
+          const isActive = activeCellId === cell.id;
+          return (
+            <section
+              key={cell.id}
+              ref={(el) => {
+                if (el) cellRefs.current.set(cell.id, el);
+                else cellRefs.current.delete(cell.id);
+              }}
+              tabIndex={-1}
+              data-cell-id={cell.id}
+              data-cell-kind={cell.kind}
+              data-active={isActive ? 'true' : 'false'}
+              onFocusCapture={() => setActiveCellId(cell.id)}
+              onMouseDown={() => setActiveCellId(cell.id)}
+              className={`group relative rounded-md border p-1 transition-colors ${
+                isActive ? 'border-border/80 bg-muted/20' : 'border-transparent hover:border-border'
+              }`}
+            >
+              <div className="absolute right-1 top-1 hidden items-center gap-0.5 rounded-md border border-border bg-background/95 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
+                <IconButton
+                  icon={LuArrowUp}
+                  label="Move cell up"
+                  size="sm"
+                  disabled={index === 0}
+                  onClick={() => draft.setCells((cs) => moveCell(cs, index, -1))}
+                />
+                <IconButton
+                  icon={LuArrowDown}
+                  label="Move cell down"
+                  size="sm"
+                  disabled={index === cells.length - 1}
+                  onClick={() => draft.setCells((cs) => moveCell(cs, index, 1))}
+                />
+                <IconButton
+                  icon={LuCopy}
+                  label="Duplicate cell"
+                  size="sm"
+                  onClick={() => draft.setCells((cs) => duplicateCell(cs, index))}
+                />
+                <IconButton
+                  icon={LuTrash2}
+                  label="Delete cell"
+                  size="sm"
+                  tone="danger"
+                  onClick={() => draft.setCells((cs) => cs.filter((c) => c.id !== cell.id))}
+                />
+              </div>
+              <CellBody
+                cell={cell}
+                samples={compute.samples[cell.id]}
+                onChange={(next) => setCell(cell.id, next)}
+                onCommit={() => focusNextCell(index)}
+              />
+              {cell.kind === 'compute' ? <ComputeResult result={compute.results[cell.id]} pending={compute.pending} /> : null}
+            </section>
+          );
+        })}
         <div className="relative">
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm"
+            className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted"
             aria-haspopup="menu"
             aria-expanded={adding}
             onClick={() => setAdding((v) => !v)}
@@ -130,7 +237,9 @@ export function NotebookEditor({ notebook, onSaved }: Props) {
                   role="menuitem"
                   className="rounded px-2 py-1 text-sm hover:bg-muted"
                   onClick={() => {
-                    draft.setCells((cs) => [...cs, blankCell(kind)]);
+                    const next = blankCell(kind);
+                    draft.setCells((cs) => [...cs, next]);
+                    setActiveCellId(next.id);
                     setAdding(false);
                   }}
                 >
@@ -146,10 +255,20 @@ export function NotebookEditor({ notebook, onSaved }: Props) {
 }
 
 /** The body of one cell. The compute cell's result row is drawn by the parent; each kind has its own body view. */
-function CellBody({ cell, samples, onChange }: { cell: ScienceCell; samples: PlotSamples | undefined; onChange: (cell: ScienceCell) => void }) {
+function CellBody({
+  cell,
+  samples,
+  onChange,
+  onCommit,
+}: {
+  cell: ScienceCell;
+  samples: PlotSamples | undefined;
+  onChange: (cell: ScienceCell) => void;
+  onCommit?: () => void;
+}) {
   switch (cell.kind) {
     case 'markdown':
-      return <MarkdownCell source={cell.source} onChange={(source) => onChange({ ...cell, source })} />;
+      return <MarkdownCell source={cell.source} onChange={(source) => onChange({ ...cell, source })} onCommit={onCommit} />;
     case 'compute':
       return (
         <textarea

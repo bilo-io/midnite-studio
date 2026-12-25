@@ -13,5 +13,5 @@
   },
   "include": ["main/**/*", "manifest.ts"],
   "exclude": ["dist", "node_modules"],
-  "references": [{ "path": "../../shared" }, { "path": "../../runtime" }, { "path": "../../features/report/tsconfig.main.json" }, { "path": "../../features/sessions/tsconfig.main.json" }, { "path": "../../features/vanguard/tsconfig.main.json" }]
+  "references": [{ "path": "../../shared" }, { "path": "../../runtime" }, { "path": "../../features/report/tsconfig.main.json" }, { "path": "../../features/sessions/tsconfig.main.json" }, { "path": "../../features/terminal/tsconfig.main.json" }, { "path": "../../features/vanguard/tsconfig.main.json" }]
 }

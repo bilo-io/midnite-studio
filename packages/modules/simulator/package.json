@@ -24,9 +24,11 @@
     "@midnite/studio-shared": "workspace:*",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.1",
+    "@react-three/postprocessing": "^3.2.2",
     "@tanstack/react-query": "^5.62.0",
+    "postprocessing": "^6.39.6",
     "react-icons": "^5.7.0",
-    "three": "^0.186.1",
+    "three": "^0.187.0",
     "zod": "^4.0.0",
     "zustand": "^5.0.3"
   },

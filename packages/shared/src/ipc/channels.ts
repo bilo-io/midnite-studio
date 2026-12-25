@@ -614,6 +614,14 @@ export const CHANNELS = {
   terminalEndSessions: 'mstudio:terminal:end-sessions',
   /** End every session still running in a previous build's broker. */
   terminalEndPreviousBuild: 'mstudio:terminal:end-previous-build',
+  /**
+   * Read-only output tabs (a Guardian action's live run). Their own channels, not the pty ones: nothing
+   * on this path can carry input, so a tab can never reach the run it shows.
+   */
+  terminalOutputList: 'mstudio:terminal:output-list',
+  terminalOutputSnapshot: 'mstudio:terminal:output-snapshot',
+  /** Drops the tab's buffer. The run it was showing carries on. */
+  terminalOutputClose: 'mstudio:terminal:output-close',
   /** Built-in agents merged with the user's `agents.json`. */
   agentList: 'mstudio:agent:list',
   /** Force an install re-probe (bypasses the TTL); answers with the fresh snapshot. */
@@ -2040,6 +2048,12 @@ export const EVENT_CHANNELS = {
    * restored one, then follows its `ptyData`/`ptyExit` like any other.
    */
   workflowNodeSessionStarted: 'mstudio:workflow:node-session-started',
+  /** Main opened a read-only output tab: adopt it and bring it into view. */
+  terminalOutputOpened: 'mstudio:terminal:output-opened',
+  /** Text for one output tab, with the offset it starts at so a snapshot and a live chunk never overlap. */
+  terminalOutputData: 'mstudio:terminal:output-data',
+  /** The run behind an output tab ended. The tab stays readable. */
+  terminalOutputEnded: 'mstudio:terminal:output-ended',
   /** A studio's status changed — see `VideoStudioChangedEventSchema`. */
   videoStudioChanged: 'mstudio:video:studio-changed',
   /** A render's status/progress advanced — see `VideoRenderProgressEventSchema`. */

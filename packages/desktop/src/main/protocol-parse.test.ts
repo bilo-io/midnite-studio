@@ -75,6 +75,7 @@ describe('parseDeepLink', () => {
     expect(parseDeepLink(studioViewLink('startup', 'invoices'))).toEqual({ kind: 'view', view: 'startup', tab: 'invoices' });
     expect(parseDeepLink('midnite-studio://view?id=startup&tab=findings')).toEqual({ kind: 'view', view: 'startup' });
     expect(parseDeepLink('midnite-studio://view?id=vanguard&tab=roadmap')).toEqual({ kind: 'view', view: 'vanguard' });
+    expect(parseDeepLink('midnite-studio://view?id=vanguard&tab=overview')).toEqual({ kind: 'view', view: 'vanguard', tab: 'overview' });
   });
 
   it('parses a settings page, dropping an unknown page or one on another view', () => {

@@ -17,9 +17,11 @@ import { resolveTerminalPalette } from '../features/themes/resolve-palette';
 import { revealSession } from '../features/terminal/reveal-session';
 import { resolveWorkspaceIconUrl, useWorkspacesStore } from '../features/repos/workspaces-store';
 import { WORKSPACE_COLORS } from '../features/repos/workspaces-section';
+import { bridge } from '../services/bridge';
 import { openLinkFromEvent } from '../services/open-in-midnite';
 import { useRepoLogo, useRepos } from '../services/queries';
 import { DEFAULT_LAYOUT, LAYOUT_BOUNDS, useUiStore } from '../store/ui-store';
+import { revealGraphRun, useGraphNames, useRunningGraphRuns } from './graph-runs';
 import { useLocalLaunchGuard } from './local-launch-guard';
 import { StudioLoopMark } from './loop-mark';
 import { studioPrepareProfileLaunch, useStudioAgentProfiles } from './profile-launch';
@@ -155,6 +157,13 @@ export const STUDIO_TERMINAL_HOST = {
   useLocalModels: useStudioLocalModels,
   useLocalLaunch: useStudioLocalLaunch,
   useLocalLaunchGuard,
+  useGraphRuns: () => {
+    const names = useGraphNames();
+    // The Graphs view and the kill switch are mounted in the main window only.
+    if ((bridge()?.windowRole ?? 'main') !== 'main') return { names };
+    return { names, revealRun: revealGraphRun, openKillSwitch: (ref) => useUiStore.getState().openKillSwitch(ref) };
+  },
+  useRunningGraphRuns,
   useWorkspaces: () => {
     const workspaces = useWorkspacesStore((s) => s.workspaces);
     const reposData = useRepos().data;

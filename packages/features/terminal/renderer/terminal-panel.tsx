@@ -10,7 +10,8 @@ import { resolveSessionAgent } from './session-agent';
 import { useMountedSessionIds } from './session-mount-policy';
 import { TerminalHeader } from './terminal-header';
 import { TerminalSessionList } from './terminal-session-list';
-import { brokerStatusText, inMainPanel, isLoopSession, resolveSessionAgentId, useTerminalStore } from './terminal-store';
+import { brokerStatusText, inMainPanel, isLoopSession, isOutputSession, resolveSessionAgentId, useTerminalStore } from './terminal-store';
+import { LazyOutputView } from './lazy-output-view';
 import { LazyTerminalView } from './lazy-terminal-view';
 import { ReattachedNote } from './reattached-note';
 import { createRevealOnce } from './legacy-reveal';
@@ -174,7 +175,7 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal, workspace }: T
   */
   const hasLegacy = sessions.some((s) => (s as { legacy?: boolean }).legacy);
   // A loop session always lists: its "Loops" header and mark are how you tell a loop's run from a shell.
-  const listable = sessions.length > 1 || hasLegacy || sessions.some(isLoopSession);
+  const listable = sessions.length > 1 || hasLegacy || sessions.some((s) => isLoopSession(s) || isOutputSession(s));
   const showList = listable && listOpen;
   const noticeVisible = useLegacyNoticeVisible();
   // A previous-build notice lives in the session list; opened once per launch so it is seen without a click.
@@ -196,7 +197,9 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal, workspace }: T
   });
 
   const headerPath = activeLiveCwd ?? active?.cwd ?? cwd;
-  const workspaceName = workspace && cwd && headerPath === cwd ? workspace.name : undefined;
+  // An output tab stands in no folder: the header names the action it shows.
+  const outputName = active && isOutputSession(active) ? (active.name ?? active.title) : undefined;
+  const workspaceName = outputName ?? (workspace && cwd && headerPath === cwd ? workspace.name : undefined);
 
   return (
     // Named for the e2e suite: the panel's own box is what maximizing changes,
@@ -246,6 +249,8 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal, workspace }: T
           {sessions.map((session) =>
             session.id === sessionsPaneSessionId ? (
               <YieldedToSessionsPage key={session.id} sessionId={session.id} hidden={session.id !== activeId} />
+            ) : mountedSessionIdSet.has(session.id) && isOutputSession(session) ? (
+              <HostedOutputView key={session.id} sessionId={session.id} active={session.id === activeId} />
             ) : mountedSessionIdSet.has(session.id) ? (
               <LazyTerminalView
                 key={session.id}
@@ -292,6 +297,25 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal, workspace }: T
 
       {showList && listTween.mounted ? null : <ReattachedNote />}
     </div>
+  );
+}
+
+/** An output tab in the panel's stack: the app's font, palette and link handling over the read-only view. */
+function HostedOutputView({ sessionId, active }: { sessionId: string; active: boolean }) {
+  const host = useTerminalHost();
+  const state = useTerminalStore((s) => s.states[sessionId]);
+  const exitCode = useTerminalStore((s) => s.exitCodes[sessionId]);
+  return (
+    <LazyOutputView
+      sessionId={sessionId}
+      active={active}
+      ended={state === 'exited' ? { ok: exitCode === 0 } : null}
+      font={host.useFont()}
+      theme={host.terminalTheme}
+      subscribeTheme={host.subscribeTheme}
+      openLink={host.openLink}
+      layoutClassName="absolute inset-0"
+    />
   );
 }
 

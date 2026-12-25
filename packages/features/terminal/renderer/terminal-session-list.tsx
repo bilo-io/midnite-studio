@@ -23,32 +23,43 @@ import {
   type SuiteAppId,
   type TerminalSession,
 } from '@midnite/studio-shared';
+import { IoIosGitNetwork } from 'react-icons/io';
 import {
+  LuCheck,
+  LuExternalLink,
   LuFolderGit2,
   LuHistory,
   LuLayers,
   LuMoon,
+  LuOctagonX,
   LuPanelLeft,
   LuPanelRight,
   LuPencil,
   LuPower,
   LuRepeat,
   LuRotateCcw,
+  LuShieldCheck,
   LuX,
 } from 'react-icons/lu';
 
 import {
+  graphRunCollapseKey,
+  GRAPHS_GROUP,
   groupSessionsByFolder,
+  groupSessionsByGraphRun,
   groupSessionsByWorkspace,
+  isGraphSession,
   LOOPS_GROUP,
+  OUTPUT_GROUP,
   normalizeFolderPath,
   reorderSessionsByGroupOrder,
   workspaceCollapseKey,
   type FolderGroup,
+  type GraphRunGroup,
   type WorkspaceGroup,
 } from './group-sessions';
 import { useShowAllApps, visibleInApp } from './app-filter';
-import { useTerminalHost, type TerminalWorkspace } from './host';
+import { useTerminalHost, type TerminalGraphRuns, type TerminalWorkspace } from './host';
 import { closeSessionWithConfirm } from './close-session';
 import { LoopSessionLabel } from './loop-session-label';
 import { endSessionsWithConfirm, previousBuildSessions } from './end-sessions';
@@ -63,6 +74,7 @@ import {
   inMainPanel,
   isAgentRow,
   isLoopSession,
+  isOutputSession,
   resolveSessionAgentId,
   sessionLabel,
   sessionPhase,
@@ -73,6 +85,8 @@ import {
 /** A stable empty `sessions` array — `useActivityGlow` does no memoising of its own, so a fresh `[]` literal every render would defeat nothing here, but a shared reference costs nothing to reach for either. */
 const EMPTY_GLOW_SESSIONS: readonly ActivityGlowSessionInput[] = [];
 const EMPTY_WORKSPACES: readonly TerminalWorkspace[] = [];
+const NO_GRAPH_RUNS: TerminalGraphRuns = { names: undefined };
+const NO_RUN_IDS: ReadonlySet<string> = new Set();
 
 export { groupSessionsByFolder, groupSessionsByWorkspace, LOOPS_GROUP, normalizeFolderPath, reorderSessionsByGroupOrder };
 
@@ -124,7 +138,14 @@ export function TerminalSessionList({
     so they read as a set of their own.
   */
   const loopSessions = useMemo(() => sessions.filter(isLoopSession), [sessions]);
-  const folderSessions = useMemo(() => sessions.filter((s) => !isLoopSession(s)), [sessions]);
+  // A graph node's session belongs to its run, not to the folder it happened to start in.
+  const graphRuns = useMemo(() => groupSessionsByGraphRun(sessions), [sessions]);
+  const folderSessions = useMemo(
+    () => sessions.filter((s) => !isLoopSession(s) && !isOutputSession(s) && !isGraphSession(s)),
+    [sessions],
+  );
+  // A Guardian action's run is not a shell in a folder: its tabs read as a set of their own, newest first.
+  const outputSessions = useMemo(() => sessions.filter(isOutputSession).reverse(), [sessions]);
   const workspaces = host.useWorkspaces?.() ?? EMPTY_WORKSPACES;
   const repoGroups = useMemo(
     () => groupSessionsByFolder(folderSessions, liveCwd),
@@ -137,7 +158,9 @@ export function TerminalSessionList({
   const { isOpen, toggle } = useCollapsedGroups();
   const visibleSessions = useMemo(
     () => [
+      ...(outputSessions.length > 0 && isOpen(OUTPUT_GROUP) ? outputSessions : []),
       ...(loopSessions.length > 0 && isOpen(LOOPS_GROUP) ? loopSessions : []),
+      ...(isOpen(GRAPHS_GROUP) ? graphRuns.filter((run) => isOpen(graphRunCollapseKey(run))).flatMap((run) => run.items) : []),
       ...workspaceGroups.flatMap((ws) =>
         isOpen(workspaceCollapseKey(ws.id))
           ? ws.folders.filter((g) => isOpen(g.repoId)).flatMap((g) => g.items)
@@ -145,7 +168,7 @@ export function TerminalSessionList({
       ),
       ...ungroupedFolders.filter((g) => isOpen(g.repoId)).flatMap((g) => g.items),
     ],
-    [loopSessions, workspaceGroups, ungroupedFolders, isOpen],
+    [outputSessions, loopSessions, graphRuns, workspaceGroups, ungroupedFolders, isOpen],
   );
 
   /*
@@ -290,11 +313,39 @@ export function TerminalSessionList({
       onKeyDown={onKeyDown}
     >
       <div className="hide-scrollbar min-h-0 flex-1 overflow-y-auto pb-1">
+        {outputSessions.length > 0 ? (
+          <ExplorerGroup
+            title="Guardian"
+            count={outputSessions.length}
+            open={isOpen(OUTPUT_GROUP)}
+            onToggle={() => toggle(OUTPUT_GROUP)}
+            bodyId="terminal-guardian-runs"
+            guideLine={outputSessions.some((s) => s.id === activeId) ? 'active' : 'muted'}
+            leading={<LuShieldCheck aria-hidden className="h-3 w-3 shrink-0" />}
+          >
+            {outputSessions.map((session) => (
+              <OutputRow key={session.id} session={session} active={session.id === activeId} />
+            ))}
+          </ExplorerGroup>
+        ) : null}
         {loopSessions.length > 0 ? (
           <LoopsGroupRow
             items={loopSessions}
             open={isOpen(LOOPS_GROUP)}
             onToggle={() => toggle(LOOPS_GROUP)}
+            activeId={activeId}
+            agents={agents}
+            liveAgentId={liveAgentId}
+            legacy={legacy}
+            tagApps={tagApps}
+            sessions={sessions}
+          />
+        ) : null}
+        {graphRuns.length > 0 ? (
+          <GraphsGroupRow
+            runs={graphRuns}
+            isOpen={isOpen}
+            onToggle={toggle}
             activeId={activeId}
             agents={agents}
             liveAgentId={liveAgentId}
@@ -656,6 +707,172 @@ function LoopsGroupRow({
           ))}
         </SortableList>
       </ExplorerGroup>
+    </div>
+  );
+}
+
+/**
+ * The "Graphs" group: every session a graph run's agent and script nodes
+ * started, one nested accordion per run headed by the graph's name. Like
+ * "Loops" it is pinned above the folders and offers no "new session" picker:
+ * only running a graph puts a row here.
+ */
+function GraphsGroupRow({
+  runs,
+  isOpen,
+  onToggle,
+  activeId,
+  agents,
+  liveAgentId,
+  legacy,
+  tagApps,
+  sessions,
+}: {
+  runs: GraphRunGroup[];
+  isOpen: (key: string) => boolean;
+  onToggle: (key: string) => void;
+  activeId: string | null;
+  agents: AgentDefinition[];
+  liveAgentId: Record<string, string | null>;
+  legacy: Record<string, boolean>;
+  tagApps: boolean;
+  sessions: TerminalSession[];
+}) {
+  const host = useTerminalHost();
+  const { IconButton } = useFrameChrome();
+  const profiles = host.useAgentProfiles?.();
+  const { names, revealRun, openKillSwitch } = host.useGraphRuns?.() ?? NO_GRAPH_RUNS;
+  const running = host.useRunningGraphRuns?.(runs) ?? NO_RUN_IDS;
+  const open = isOpen(GRAPHS_GROUP);
+  const holdsActive = (run: GraphRunGroup) => run.items.some((s) => s.id === activeId);
+
+  return (
+    <div className="relative" data-testid="terminal-graphs-group">
+      {/*
+        The Loops group's orbiting arc with a dashed ring. It follows the run,
+        not its terminals: an agent's shell stays open after its step is done.
+      */}
+      {runs.some((run) => running.has(run.runId)) ? (
+        <span
+          aria-hidden
+          data-testid="terminal-graphs-arc"
+          data-expanded={open ? 'true' : 'false'}
+          className="loops-group-orbit graphs-group-orbit pointer-events-none absolute inset-0 z-20"
+        />
+      ) : null}
+      <ExplorerGroup
+        title="Graphs"
+        count={runs.reduce((sum, run) => sum + run.items.length, 0)}
+        open={open}
+        onToggle={() => onToggle(GRAPHS_GROUP)}
+        bodyId="terminal-graphs"
+        guideLine={runs.some(holdsActive) ? 'active' : 'muted'}
+        leading={<IoIosGitNetwork aria-hidden className="h-3 w-3 shrink-0" />}
+      >
+        <div className="pl-3">
+          {runs.map((run) => {
+            const key = graphRunCollapseKey(run);
+            const ref = { workflowId: run.workflowId, runId: run.runId };
+            const title = names?.get(run.workflowId) ?? 'Graph';
+            return (
+              <ExplorerGroup
+                key={key}
+                title={title}
+                count={run.items.length}
+                open={isOpen(key)}
+                onToggle={() => onToggle(key)}
+                bodyId={`terminal-graph-run-${run.runId}`}
+                guideLine={holdsActive(run) ? 'active' : 'muted'}
+                leading={<IoIosGitNetwork aria-hidden className="h-3 w-3 shrink-0" />}
+                trailing={
+                  <>
+                    {revealRun ? (
+                      <IconButton
+                        icon={LuExternalLink}
+                        size="sm"
+                        label={`Show this run of ${title} in Graphs`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          revealRun(ref);
+                        }}
+                      />
+                    ) : null}
+                    {openKillSwitch ? (
+                      <IconButton
+                        icon={LuOctagonX}
+                        size="sm"
+                        label={`Kill switch for ${title}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openKillSwitch(ref);
+                        }}
+                      />
+                    ) : null}
+                  </>
+                }
+              >
+                <SortableList
+                  ids={run.items.map((s) => s.id)}
+                  onReorder={(reordered) => reorderWithinGroup(sessions, reordered)}
+                >
+                  {run.items.map((session) => (
+                    <SessionRow
+                      key={session.id}
+                      session={session}
+                      active={session.id === activeId}
+                      agent={resolveSessionAgent(session, agents, profiles)}
+                      runningAgent={resolveSessionAgent(session, agents, profiles, resolveSessionAgentId(session, liveAgentId) ?? null)}
+                      resolvedAgentId={resolveSessionAgentId(session, liveAgentId)}
+                      isAgentRow={isAgentRow(session, liveAgentId)}
+                      legacy={Boolean(legacy[session.id])}
+                      appTag={tagApps ? sessionAppId(session) : undefined}
+                    />
+                  ))}
+                </SortableList>
+              </ExplorerGroup>
+            );
+          })}
+        </div>
+      </ExplorerGroup>
+    </div>
+  );
+}
+
+/** A read-only output tab's row: what ran, how it ended, and a close. No rename, sleep or drag. */
+function OutputRow({ session, active }: { session: TerminalSession; active: boolean }) {
+  const { IconButton } = useFrameChrome();
+  const running = useTerminalStore((s) => s.states[session.id] === 'open');
+  const exitCode = useTerminalStore((s) => s.exitCodes[session.id]);
+  const name = session.name ?? session.title;
+  return (
+    <div
+      data-session-row
+      data-output-row={running ? 'running' : exitCode === 0 ? 'done' : 'failed'}
+      className={`group flex w-full items-center gap-1.5 py-1.5 pl-6 pr-2 text-xs ${active ? 'bg-accent/60' : 'hover:bg-accent/30'}`}
+    >
+      {running ? (
+        <Spinner className="h-3 w-3 shrink-0" />
+      ) : exitCode === 0 ? (
+        <LuCheck aria-label="Finished" className="h-3 w-3 shrink-0 text-emerald-500" />
+      ) : (
+        <LuX aria-label="Failed" className="h-3 w-3 shrink-0 text-destructive" />
+      )}
+      <button
+        type="button"
+        aria-current={active ? 'true' : undefined}
+        onClick={() => useTerminalStore.getState().setActive(session.id)}
+        className="min-w-0 flex-1 truncate text-left"
+        data-session-name
+      >
+        {name}
+      </button>
+      <IconButton
+        icon={LuX}
+        size="sm"
+        className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+        label={running ? `Close ${name} (the action keeps running)` : `Close ${name}`}
+        onClick={() => useTerminalStore.getState().closeSession(session.id)}
+      />
     </div>
   );
 }

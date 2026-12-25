@@ -22,7 +22,7 @@ export function VaultHome({ embedded = false }: { embedded?: boolean } = {}) {
         </span>
         <p className="text-sm font-semibold leading-tight">{VAULT_APP.name}</p>
       </header>}
-      <main className="min-h-0 flex-1 overflow-auto" aria-label="Vault">
+      <main className="min-h-0 flex-1 overflow-hidden" aria-label="Vault">
         <Suspense fallback={<p className="p-4 text-xs text-muted-foreground">Loading the vault…</p>}>
           <VaultPage />
         </Suspense>

@@ -1,5 +1,5 @@
 // vitest/jsdom: composition and the home view over a mock bridge — none of it needs a real browser.
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { vaultManifest } from '@midnite/studio-feature-vault/renderer';
@@ -55,12 +55,19 @@ describe('Vault home view', () => {
   it('renders the vault view framed as Vault, with an honest empty state', async () => {
     render(<VaultApp />);
     expect(screen.getByText('Midnyte Vault')).toBeDefined();
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Secrets' })).toBeDefined());
-    for (const name of ['Forge accounts', 'Database logins', 'Web-app sign-ins']) {
-      expect(screen.getByRole('heading', { name })).toBeDefined();
+    // No pop-out windows here: the header leads with the plain glyph and offers no detach.
+    const header = await screen.findByTestId('vault-header');
+    expect(within(header).getByTestId('vault-mark')).toBeDefined();
+    expect(within(header).getByRole('heading', { name: 'Vault' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /window/ })).toBeNull();
+    for (const [tab, name] of [['Secrets', 'Secrets'], ['Forge', 'Forge accounts'], ['Databases', 'Database logins']] as const) {
+      fireEvent.click(screen.getByRole('tab', { name: tab }));
+      expect(screen.getByRole('heading', { level: 2, name })).toBeDefined();
+      if (tab !== 'Secrets') expect(await screen.findByText(/runtime migration is switched on/)).toBeDefined();
     }
-    await waitFor(() => expect(screen.getAllByText(/runtime migration is switched on/).length).toBe(2));
     // The sign-ins are Studio's partitions: said plainly, with nothing to press.
+    fireEvent.click(screen.getByRole('tab', { name: 'Web apps' }));
+    expect(screen.getByRole('heading', { name: 'Web-app sign-ins' })).toBeDefined();
     expect(await screen.findByText(/live in Midnyte Studio’s own browser sessions/)).toBeDefined();
     expect(screen.queryByRole('button', { name: /^Sign (in to|out of)/ })).toBeNull();
   });

@@ -17,9 +17,11 @@ export function createSensorRunProcess(options: {
         if (opts?.signal?.aborted) kill();
         else opts?.signal?.addEventListener('abort', kill, { once: true });
       },
+      ...(opts?.onStderr ? { onStderr: opts.onStderr } : {}),
       sink: {
         push: (chunk) => {
           stdout += chunk;
+          opts?.onStdout?.(chunk);
         },
         finish: () => ({ ok: true, data: stdout }),
       },

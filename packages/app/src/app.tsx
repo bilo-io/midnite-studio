@@ -137,6 +137,7 @@ import { loadTerminalView } from './features/terminal/lazy-terminal-view';
 import { TerminalPanel } from './features/terminal/terminal-panel';
 import { useAgentActivity } from './features/terminal/use-agent-activity';
 import { useSessionExits } from './features/terminal/use-session-exits';
+import { useStudioOutputSessions } from './features/terminal/use-output-sessions';
 import { useWorkflowNodeSessions } from './features/terminal/use-workflow-node-sessions';
 import { useWaitingGateToasts } from '@midnite/studio-feature-workflows/renderer';
 import { useCaptureShortcutLanding } from '@midnite/studio-feature-capture/renderer';
@@ -1952,6 +1953,8 @@ export function App() {
   // above, so a run with every workflow-adjacent view unmounted still lands
   // its sessions in the store.
   useWorkflowNodeSessions();
+  // A confirmed Guardian action streams into a read-only terminal tab, opened from main.
+  useStudioOutputSessions();
   // Phase 97 Theme D — the notification bell's "workflow waiting on you"
   // entry, for the identical reason: a gate can start waiting with the
   // Workflows view unmounted.

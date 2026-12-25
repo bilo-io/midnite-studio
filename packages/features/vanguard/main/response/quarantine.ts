@@ -80,6 +80,8 @@ export interface QuarantineStore {
     mode: number;
     uid: number;
     allowRules: readonly string[];
+    /** Told each step as it starts. */
+    note?: (step: string) => void;
   }): Promise<{ ok: true; manifest: QuarantineManifest } | { ok: false; error: string }>;
   /**
    * Make the quarantined copy readable for a re-scan, check it is byte-identical to what went in, and hand it
@@ -88,6 +90,7 @@ export interface QuarantineStore {
   restore(
     findingId: string,
     inspect: (dataPath: string, manifest: QuarantineManifest) => Promise<{ ok: true } | { ok: false; error: string }>,
+    note?: (step: string) => void,
   ): Promise<{ ok: true; manifest: QuarantineManifest } | { ok: false; error: string }>;
   /** Make the copy readable, check it is byte-identical, hand it to `fn`, then back to 0000. Never restores. */
   peek<T>(
@@ -228,7 +231,7 @@ export function createQuarantineStore(deps: QuarantineDeps): QuarantineStore {
     },
 
     async put(input) {
-      const { finding } = input;
+      const { finding, note } = input;
       if (!safeFindingDir(finding.id)) return { ok: false, error: 'This finding cannot be quarantined (its id is not a safe folder name).' };
       const fileName = basename(input.path);
       if (!safeFileName(fileName)) return { ok: false, error: `${input.path} does not end in a file name Guardian can keep.` };
@@ -239,6 +242,7 @@ export function createQuarantineStore(deps: QuarantineDeps): QuarantineStore {
       } catch {
         return { ok: false, error: `${dirname(input.path)} no longer exists.` };
       }
+      note?.('Recording the file’s mode and extended attributes, so a restore can put them back.');
       const xattrs = await readXattrs(deps.runProcess, input.path).catch(() => []);
       const rootError = await ensureRoot().catch((error: unknown) => String(error));
       if (rootError) return { ok: false, error: rootError };
@@ -274,6 +278,7 @@ export function createQuarantineStore(deps: QuarantineDeps): QuarantineStore {
       try {
         await mkdir(dataDir, { mode: DIR_MODE });
         await writeFile(join(entry, 'manifest.json'), `${JSON.stringify(manifestValue, null, 2)}\n`, { mode: FILE_MODE, flag: 'wx' });
+        note?.(`Moving ${input.path} into the quarantine folder.`);
         await moveFile(input.path, dataPath, input.sha256, 'in');
       } catch (error) {
         await rm(entry, { recursive: true, force: true });
@@ -281,10 +286,12 @@ export function createQuarantineStore(deps: QuarantineDeps): QuarantineStore {
       }
       // A link swapped in between the checks and the rename moves the link, never what it points at; put it
       // back and refuse rather than keep it.
+      note?.('Checking that what arrived is the same file (sha256).');
       const moved = await lstat(dataPath);
       if (moved.isSymbolicLink() || !moved.isFile() || (await sha256NoFollow(dataPath)) !== input.sha256) {
         // Back where it came from, but never over something that has appeared there since: a regular file by a
         // hard link (which cannot overwrite), a link by a rename only once the path is checked to be empty.
+        note?.('It is not the same file. Putting it back.');
         const back = moved.isFile()
           ? await link(dataPath, input.path).then(
               () => true,
@@ -306,6 +313,7 @@ export function createQuarantineStore(deps: QuarantineDeps): QuarantineStore {
             : `${input.path} changed while it was being quarantined, and something now sits at that path; what was moved stays in ${dataDir}.`,
         };
       }
+      note?.('Setting its mode to 0000, so nothing can read or run it.');
       try {
         await chmodNoFollow(dataPath, 0);
       } catch (error) {
@@ -314,17 +322,19 @@ export function createQuarantineStore(deps: QuarantineDeps): QuarantineStore {
       return { ok: true, manifest: manifestValue };
     },
 
-    async restore(findingId, inspect) {
+    async restore(findingId, inspect, note) {
       const read = await manifest(findingId);
       if (!read.ok) return read;
       const { manifest: m, dataPath } = read;
       let restored = false;
       try {
+        note?.('Checking that the quarantined copy is unchanged (sha256).');
         await chmodNoFollow(dataPath, 0o400);
         if ((await sha256NoFollow(dataPath)) !== m.sha256) {
           return { ok: false, error: 'The quarantined copy no longer matches what was quarantined; it stays where it is.' };
         }
         const verified = await lstat(dataPath);
+        note?.('Scanning it again.');
         const verdict = await inspect(dataPath, m);
         if (!verdict.ok) return verdict;
         // The re-scan takes a while: the copy must still be the very file that was hashed.
@@ -347,6 +357,7 @@ export function createQuarantineStore(deps: QuarantineDeps): QuarantineStore {
         if (parentReal !== m.realParent) {
           return { ok: false, error: `${dirname(m.originalPath)} now resolves somewhere else; the file stays in quarantine.` };
         }
+        note?.(`Moving it back to ${m.originalPath}. Nothing already there is replaced.`);
         await moveFile(dataPath, m.originalPath, m.sha256, 'out');
         restored = true;
         const landed = await lstat(m.originalPath);
@@ -354,6 +365,7 @@ export function createQuarantineStore(deps: QuarantineDeps): QuarantineStore {
           await unlink(m.originalPath).catch(() => undefined);
           return { ok: false, error: `What arrived at ${m.originalPath} was not the quarantined file; it was removed.` };
         }
+        note?.('Restoring its mode and extended attributes.');
         await chmodNoFollow(m.originalPath, m.mode);
         await reapplyXattrs(deps.runProcess, m.originalPath, m.xattrs);
         await rm(join(dir, findingId), { recursive: true, force: true });

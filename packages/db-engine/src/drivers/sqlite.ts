@@ -13,7 +13,7 @@ type BetterSqlite3Db = InstanceType<BetterSqlite3Ctor>;
 /**
  * `better-sqlite3` is the repo's second native module. It loads under plain
  * Node for `db-engine`'s own bare-vitest run and under **Electron 45** (Node
- * 24.22 / Chromium 156) for the packaged app. Since 13.0 it is an N-API addon
+ * 24.24 / Chromium 156) for the packaged app. Since 13.0 it is an N-API addon
  * (node-addon-api), so one binary serves both runtimes; before that it was a
  * per-ABI rebuild, and v12 no longer compiled against Electron 45's V8.
  * `rebuild-native.mjs` still lists it beside `node-pty`.

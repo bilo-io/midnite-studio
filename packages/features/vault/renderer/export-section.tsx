@@ -184,11 +184,11 @@ export function ExportSection(): React.ReactElement {
   };
 
   return (
-    <section className="rounded-lg border border-border bg-card p-4">
+    <section aria-labelledby="vault-backup">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2">
         <div className="flex items-center gap-2">
           <LuFileArchive className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold">Encrypted Backup & Restore</h2>
+          <h2 id="vault-backup" className="text-sm font-medium">Encrypted Backup & Restore</h2>
           <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-400">
             midnite-vault-export-v1
           </span>

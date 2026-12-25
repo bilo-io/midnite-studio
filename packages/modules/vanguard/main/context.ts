@@ -8,6 +8,7 @@ import {
   resolveByFingerprint,
   type VanguardService,
 } from '@midnite/studio-feature-vanguard/main';
+import { createOutputSessions } from '@midnite/studio-feature-terminal/main';
 import {
   guestSessionRecord,
   readHostSessions,
@@ -81,6 +82,13 @@ export async function prepareVanguard(
         : [];
     });
   };
+  const outputs = createOutputSessions({
+    appId: 'vanguard',
+    emit: (channel, payload) => {
+      el.send(channel, payload);
+      return true;
+    },
+  });
   const service = await createVanguardService({
     userData: el.userData,
     homeDir: el.homeDir,
@@ -93,6 +101,7 @@ export async function prepareVanguard(
     // broker, so it works only while Studio's broker is up. Studio itself and its broker are never a target.
     response: {
       issueApp: 'midnite-vanguard',
+      openRunOutput: ({ title, repoId }) => outputs.open({ title, group: 'Guardian', cwd: el.homeDir, repoId: repoId ?? 'guardian' }),
       // Never a file target: this app's bundle, Studio's, the runtime's shared data (vault, host record) and
       // Studio's userData, which its host record locates through the terminal list it names.
       protectedPaths: () => {
@@ -152,7 +161,7 @@ export async function prepareVanguard(
     hostSessions: () => readHostSessions(readRuntimeHostRecord(el.runtimeDirectory)?.sessionsFile),
   };
   return {
-    mount: { module: vanguardModuleMain, services: { vanguard, sessions } },
+    mount: { module: vanguardModuleMain, services: { vanguard, sessions, outputs: { outputs, warn: (issue: string) => el.log.write('warn', issue) } } },
     service,
     broker,
     shutdown: async () => {
