@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ComputeResult } from './compute-cell';
@@ -20,5 +20,45 @@ describe('ComputeResult', () => {
     expect(screen.queryByText('Computing…')).toBeNull();
     rerender(<ComputeResult result={undefined} pending />);
     expect(screen.getByText('Computing…')).toBeTruthy();
+  });
+  it('renders multi-line output with All lines / Last line toggle and highlights clashes', () => {
+    const { container } = render(
+      <ComputeResult
+        pending={false}
+        result={{
+          ok: true,
+          text: '6',
+          lines: [
+            { line: 1, source: 'a = 2', ok: true, text: '2', tex: 'a=2', assignedName: 'a' },
+            { line: 2, source: 'a = 6', ok: true, text: '6', tex: 'a=6', assignedName: 'a', warning: 'Redefines "a" earlier in this cell' },
+          ],
+        }}
+      />,
+    );
+    expect(container.querySelector('[data-line-number="1"]')).not.toBeNull();
+    expect(container.querySelector('[data-line-number="2"]')?.getAttribute('data-line-status')).toBe('warning');
+    expect(screen.getByText(/Redefines "a"/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Last line' }));
+    expect(container.querySelector('[data-line-number="1"]')).toBeNull();
+    expect(container.querySelector('[data-line-number="2"]')).not.toBeNull();
+  });
+  it('highlights failing line number in multi-line output', () => {
+    const { container } = render(
+      <ComputeResult
+        pending={false}
+        result={{
+          ok: false,
+          line: 2,
+          message: 'Undefined symbol nope',
+          lines: [
+            { line: 1, source: 'a = 1', ok: true, text: '1' },
+            { line: 2, source: 'nope', ok: false, message: 'Undefined symbol nope' },
+          ],
+        }}
+      />,
+    );
+    const errRow = container.querySelector('[data-line-number="2"]');
+    expect(errRow?.getAttribute('data-line-status')).toBe('error');
+    expect(screen.getByRole('alert').textContent).toContain('Line 2:');
   });
 });

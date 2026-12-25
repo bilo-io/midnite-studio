@@ -1,5 +1,7 @@
 import { create, all, type EvalFunction, type FactoryFunctionMap, type MathJsInstance, type MathNode } from 'mathjs';
 
+import { createComputeHelpers } from './helpers';
+
 /**
  * One mathjs instance per module load (Phase 126 Theme D.1). A notebook can arrive as a file, so its
  * expressions are untrusted. The functions that reach JavaScript or build new functions (`import`,
@@ -34,4 +36,15 @@ export function compile(expr: string): EvalFunction {
   const node = parse(expr);
   assertAllowed(node);
   return node.compile();
+}
+
+const HELPERS = createComputeHelpers(math, parse, assertAllowed);
+
+/** Returns a fresh evaluation scope seeded with the safe built-in compute helpers (`diff`, `simp`, `nint`, `nroot`). */
+export function createBaseScope(): Map<string, unknown> {
+  const scope = new Map<string, unknown>();
+  for (const [name, fn] of Object.entries(HELPERS)) {
+    scope.set(name, fn);
+  }
+  return scope;
 }
