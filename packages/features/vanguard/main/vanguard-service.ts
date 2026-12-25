@@ -5,6 +5,11 @@ import type { NewSecurityFinding, SecurityFinding } from '@midnite/studio-shared
 import { createResponseActions, type GuardBrowser, type GuardSecretStore, type ResponseActions, type ResponseSession } from './actions';
 import type { OpenRunOutput } from './response/run-log';
 import { createConnectionStore, type ConnectionStore } from './network-sensor';
+import {
+  createCyberThreatsService,
+  type CyberThreatsFetch,
+  type CyberThreatsService,
+} from './cyber-threats/service';
 import { createMalwareScanner, MALWARE_SENSOR_ID, type MalwareScanner } from './malware/scanner';
 import { createQuarantineStore, type QuarantineStore } from './response/quarantine';
 import { builtinSensors, type VanguardSensorDeps } from './sensors';
@@ -35,6 +40,10 @@ export interface VanguardServiceOptions {
   /** Studio: `'after-view-opened'`. Vanguard's own app: `'always'`. */
   autostart: 'always' | 'after-view-opened';
   onChanged: () => void;
+  /** Emitted when the global cyberattack map snapshot updates. */
+  onCyberThreatsChanged?: () => void;
+  /** Injectable fetch for cyber-threat feeds; defaults to `guardedFetchFor('vanguard')`. */
+  cyberThreatsFetch?: CyberThreatsFetch;
   log?: (level: SensorLogLevel, message: string) => void;
   /** Overridable for tests; defaults to a file store under `userData`. */
   store?: VanguardStore;
@@ -94,6 +103,8 @@ export interface VanguardService {
   response: ResponseActions;
   /** Theme F: on-demand scans, the queue downloads and flagged files are added to, and engine status. */
   scanner: MalwareScanner;
+  /** Global cyberattack map feed aggregator & disk cache. */
+  cyberThreats: CyberThreatsService;
 }
 
 /**
@@ -179,5 +190,11 @@ export async function createVanguardService(
   });
   // Files past their retention go at start; the response-state read purges again, so a long-running app does too.
   void quarantine.purge().catch((error: unknown) => options.log?.('warn', `quarantine purge: ${String(error)}`));
-  return { host, settings, connections, quarantineDir, quarantine, response, scanner };
+  const cyberThreats = createCyberThreatsService({
+    userData: options.userData,
+    ...(options.cyberThreatsFetch ? { fetchImpl: options.cyberThreatsFetch } : {}),
+    ...(options.onCyberThreatsChanged ? { onChanged: options.onCyberThreatsChanged } : {}),
+    ...(options.log ? { log: options.log } : {}),
+  });
+  return { host, settings, connections, quarantineDir, quarantine, response, scanner, cyberThreats };
 }

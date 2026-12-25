@@ -41,8 +41,15 @@ export const vanguardManifest = defineFeatureManifest({
     CHANNELS.vanguardMalwareStatus,
     CHANNELS.vanguardMalwareScan,
     CHANNELS.vanguardMalwareScanCancel,
+    CHANNELS.vanguardCyberThreatsGet,
+    CHANNELS.vanguardCyberThreatsRefresh,
   ],
-  events: [EVENT_CHANNELS.securityFindingsChanged, EVENT_CHANNELS.vanguardChanged, EVENT_CHANNELS.vanguardAgentPaused],
+  events: [
+    EVENT_CHANNELS.securityFindingsChanged,
+    EVENT_CHANNELS.vanguardChanged,
+    EVENT_CHANNELS.vanguardAgentPaused,
+    EVENT_CHANNELS.vanguardCyberThreatsChanged,
+  ],
   mcpTools: [],
 });
 

@@ -474,6 +474,11 @@ const bridge: Pick<
       scan: (req) => call(CHANNELS.vanguardMalwareScan, req),
       cancel: () => call(CHANNELS.vanguardMalwareScanCancel),
     },
+    cyberThreats: {
+      get: () => call(CHANNELS.vanguardCyberThreatsGet),
+      refresh: () => call(CHANNELS.vanguardCyberThreatsRefresh),
+      onChanged: (handler) => subscribe(EVENT_CHANNELS.vanguardCyberThreatsChanged, handler),
+    },
     onChanged: (handler) => subscribe(EVENT_CHANNELS.vanguardChanged, handler),
   },
   ops: {
