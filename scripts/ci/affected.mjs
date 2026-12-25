@@ -1,46 +1,48 @@
 #!/usr/bin/env node
-// affected: graph-aware affected CI detector (Phase 159 Theme A, #2025).
+// affected: decides which CI lanes a push or PR needs (Phase 159). `ci.yml`'s `detect-changes` job runs it
+// before anything is installed, so it uses only node, git and files on disk (project-graph.mjs).
 //
-// Determines which CI lanes must run for a PR, push, or manual dispatch:
-//   - runFull: true on push to main, full-suite trigger files, empty diff, or moon failure
-//   - docsOnly: true when every changed file matches DOCS_SKILLS_ONLY
-//   - runMacos: true only on main, fix/*, hotfix/*, release/vX.Y.Z, vX.Y.Z,
-//               PR label `run-macos`, or workflow_dispatch
-//   - runNode / runAppTest / runNative / runE2e / runSkillsCheck derived from
-//     the transitive affected moon projects and the NODE_PROJECTS / NATIVE_PROJECTS
-//     source of truth in scripts/gate-projects-check.mjs.
+// Changed files -> the projects that own them -> everything that depends on those -> lanes. The rule in every
+// doubtful case (a push to main, a manual run, gate machinery, an unknown root file, an error) is the full suite.
 //
-// Usage:
-//   node scripts/ci/affected.mjs \
-//     --base <ref> --head <ref> \
-//     --event <pull_request|push|workflow_dispatch> \
-//     --branch <name> --labels <csv> \
-//     [--json] [--github-output <path>]
-//
-// Pure ESM, zero extra dependencies, self-contained so it runs before any build.
+//   node scripts/ci/affected.mjs --base <ref> --head <ref> --event <pull_request|push|workflow_dispatch>
+//        --branch <name> --labels <csv> [--github-output <path>]
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NATIVE_PROJECTS, NODE_PROJECTS } from '../gate-projects-check.mjs';
+import { NATIVE_PROJECTS } from '../gate-projects-check.mjs';
+import { selectE2e } from './e2e-select.mjs';
+import { ownerOf, readProjects, withDependents } from './project-graph.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const NODE_PROJECT_SET = new Set(NODE_PROJECTS);
-const NATIVE_PROJECT_SET = new Set(NATIVE_PROJECTS);
-
+/** A change here can alter any project's result, or the gate itself. */
 export const FULL_SUITE_TRIGGERS = [
   'package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
+  '.npmrc',
+  '.prototools',
+  'patches/**',
   'tsconfig.base.json',
   'eslint.config.mjs',
-  '.github/workflows/ci.yml',
+  'moon.yml',
   '.moon/**',
+  'vitest.config.ts',
+  'vitest.node-gate.config.ts',
+  '.github/workflows/ci.yml',
+  'scripts/ci/**',
+  'scripts/gate-projects-check.mjs',
+  'scripts/node-gate-groups.mjs',
+  'scripts/test-node.mjs',
+  'scripts/typecheck-node.mjs',
+  'scripts/vitest-isolate-gh.mjs',
   'packages/shared/**',
 ];
 
+/** Prose, skills and the onboarding kit: no project compiles or tests them. */
 export const DOCS_SKILLS_ONLY = [
   'docs/**',
   '**/*.md',
@@ -50,6 +52,13 @@ export const DOCS_SKILLS_ONLY = [
   'templates/midnite-overrides/**',
 ];
 
+/** The docs a test or a build does read, and the projects that read them. Kept whole by affected.test.mjs. */
+export const DOC_READERS = {
+  'docs/APPS.md': ['app'],
+  'docs/GAME_STANDARD.md': ['shared'],
+  'docs/PRIVACY.md': ['shared', 'website'],
+};
+
 export const SKILLS_CHECK_TRIGGERS = [
   '.agents/skills/**',
   '.claude/skills/**',
@@ -58,312 +67,166 @@ export const SKILLS_CHECK_TRIGGERS = [
   'scripts/skills/**',
 ];
 
+/** Files of the workspace root that only the repo-wide `scripts/**` tests can notice. */
+export const ROOT_TEST_ONLY = ['scripts/**', '.github/**', '.githooks/**'];
+
 function normalizePath(filePath) {
   return String(filePath).replaceAll('\\', '/').replace(/^\.\//, '').trim();
 }
 
-function matchesPattern(filePath, pattern) {
-  if (pattern.endsWith('/**')) {
-    const prefix = pattern.slice(0, -3);
-    return filePath === prefix || filePath.startsWith(`${prefix}/`);
-  }
-  if (pattern.startsWith('**/*')) {
-    return filePath.endsWith(pattern.slice(4));
-  }
-  if (pattern.startsWith('**/')) {
-    const suffix = pattern.slice(3);
-    return filePath === suffix || filePath.endsWith(`/${suffix}`);
-  }
+export function matchesPattern(filePath, pattern) {
+  if (pattern.endsWith('/**')) return filePath.startsWith(pattern.slice(0, -2));
+  if (pattern.startsWith('**/*')) return filePath.endsWith(pattern.slice(4));
   return filePath === pattern;
 }
 
-function findMatchingPattern(files, patterns) {
-  for (const file of files) {
-    for (const pattern of patterns) {
-      if (matchesPattern(file, pattern)) return file;
-    }
-  }
-  return null;
-}
-
-function normalizeBranch(branch, ref) {
-  const candidate = branch || ref || '';
-  return candidate.replace(/^refs\/heads\//, '').replace(/^refs\/tags\//, '');
-}
+const matchesAny = (file, patterns) => patterns.some((pattern) => matchesPattern(file, pattern));
 
 function normalizeLabels(labels) {
-  if (Array.isArray(labels)) {
-    return labels.map((l) => String(l).trim()).filter(Boolean);
-  }
-  if (typeof labels === 'string' && labels.trim()) {
-    return labels
-      .split(',')
-      .map((l) => l.trim())
-      .filter(Boolean);
-  }
-  return [];
+  const list = Array.isArray(labels) ? labels : String(labels ?? '').split(',');
+  return list.map((l) => String(l).trim()).filter(Boolean);
 }
 
+const normalizeBranch = (name) => String(name ?? '').replace(/^refs\/(heads|tags)\//, '');
+
 /**
- * Determine whether macOS CI lanes (`gate-native`, `e2e`) are allowed to run.
- *
- * @param {{ event?: string, branch?: string, ref?: string, labels?: string[] | string }} input
- * @returns {boolean}
+ * Whether the macOS lanes (`gate-native`, `e2e`) may run: on main, fix, hotfix and release branches, a manual
+ * run, or a PR labelled `run-macos`. A feature branch leaves the five macOS runners to those.
  */
-export function shouldRunMacos({ event = 'pull_request', branch = '', ref = '', labels = [] }) {
+export function shouldRunMacos({ event = 'pull_request', branch = '', labels = [] }) {
   if (event === 'workflow_dispatch') return true;
-  const resolvedBranch = normalizeBranch(branch, ref);
-  if (resolvedBranch === 'main') return true;
-  if (/^(fix|hotfix)\//.test(resolvedBranch)) return true;
-  if (/^(release\/)?v\d+\.\d+\.\d+/.test(resolvedBranch)) return true;
+  const name = normalizeBranch(branch);
+  if (name === 'main' || /^(fix|hotfix)\//.test(name) || /^(release\/)?v\d+\.\d+\.\d+/.test(name)) return true;
   return normalizeLabels(labels).includes('run-macos');
 }
 
 /**
- * Pure classifier for CI affected lanes — zero git/moon subprocesses.
- *
- * @param {{
- *   files?: string[],
- *   event?: string,
- *   branch?: string,
- *   ref?: string,
- *   labels?: string[] | string,
- *   affectedProjects?: string[],
- *   moonError?: Error | string | null,
- * }} input
- * @returns {{
- *   runFull: boolean,
- *   docsOnly: boolean,
- *   runMacos: boolean,
- *   runSkillsCheck: boolean,
- *   runNode: boolean,
- *   runAppTest: boolean,
- *   runNative: boolean,
- *   runE2e: boolean,
- *   affectedProjects: string[],
- *   reason: string,
- * }}
+ * @param {{ files?: string[], event?: string, branch?: string, labels?: string[] | string,
+ *   projects?: import('./project-graph.mjs').Project[], error?: Error | string | null }} input
  */
-export function classifyChanges({
-  files = [],
-  event = 'pull_request',
-  branch = '',
-  ref = '',
-  labels = [],
-  affectedProjects = [],
-  moonError = null,
-} = {}) {
-  const normalizedFiles = files.map(normalizePath).filter(Boolean);
-  const resolvedBranch = normalizeBranch(branch, ref);
-  const runMacos = shouldRunMacos({ event, branch: resolvedBranch, labels });
-  const touchesSkills = Boolean(findMatchingPattern(normalizedFiles, SKILLS_CHECK_TRIGGERS));
-  const cleanAffected = [...new Set((affectedProjects ?? []).filter(Boolean))].sort();
+export function classifyChanges({ files = [], event = 'pull_request', branch = '', labels = [], projects = [], error = null } = {}) {
+  const changed = files.map(normalizePath).filter(Boolean);
+  const runMacos = shouldRunMacos({ event, branch, labels });
+  const runSkillsCheck = changed.some((f) => matchesAny(f, SKILLS_CHECK_TRIGGERS));
 
-  const fullResult = (reason) => ({
+  const full = (reason) => ({
     runFull: true,
     docsOnly: false,
     runMacos,
     runSkillsCheck: true,
+    runRootTests: true,
     runNode: true,
     runAppTest: true,
     runNative: runMacos,
     runE2e: runMacos,
-    affectedProjects: cleanAffected,
+    affectedProjects: [],
+    lintPaths: ['.'],
+    nativeTypecheck: runMacos ? [] : [...NATIVE_PROJECTS],
+    e2e: selectE2e({ runMacos, runFull: true }),
     reason,
   });
 
-  if (event === 'push' && resolvedBranch === 'main') {
-    return fullResult('push to main');
+  if (event === 'workflow_dispatch') return full('manual run');
+  if (event === 'push' && normalizeBranch(branch) === 'main') return full('push to main');
+  if (error) return full(`fallback: ${error instanceof Error ? error.message : error}`);
+  if (changed.length === 0) return full('empty diff');
+// A README inside packages/shared is still prose.
+  const trigger = changed.find((f) => matchesAny(f, FULL_SUITE_TRIGGERS) && !f.endsWith('.md'));
+  if (trigger) return full(`full-suite trigger: ${trigger}`);
+
+  const direct = new Set();
+  const readers = new Set();
+  let rootTests = false;
+  for (const file of changed) {
+    if (matchesAny(file, DOCS_SKILLS_ONLY)) {
+      for (const id of DOC_READERS[file] ?? []) readers.add(id);
+      // A skill's own shell or node script is tested by the repo-wide suite.
+      if (matchesAny(file, SKILLS_CHECK_TRIGGERS) && /\.(sh|mjs|py)$/.test(file)) rootTests = true;
+      continue;
+    }
+    const owner = ownerOf(file, projects);
+    if (owner) direct.add(owner);
+    else if (matchesAny(file, ROOT_TEST_ONLY)) rootTests = true;
+    else return full(`unowned file: ${file}`);
   }
 
-  const fullTriggerFile = findMatchingPattern(normalizedFiles, FULL_SUITE_TRIGGERS);
-  if (fullTriggerFile) {
-    return fullResult(`full-suite trigger: ${fullTriggerFile}`);
-  }
-
-  if (normalizedFiles.length === 0) {
-    return fullResult('empty diff fallback');
-  }
-
-  const isDocsSkillsOnly = normalizedFiles.every((file) =>
-    DOCS_SKILLS_ONLY.some((pattern) => matchesPattern(file, pattern)),
-  );
-  if (isDocsSkillsOnly) {
-    return {
-      runFull: false,
-      docsOnly: true,
-      runMacos,
-      runSkillsCheck: touchesSkills,
-      runNode: false,
-      runAppTest: false,
-      runNative: false,
-      runE2e: false,
-      affectedProjects: [],
-      reason: touchesSkills ? 'docs/skills-only change' : 'docs-only change',
-    };
-  }
-
-  if (moonError) {
-    const message = typeof moonError === 'string' ? moonError : moonError.message || 'unknown error';
-    return fullResult(`moon fallback: ${message}`);
-  }
-
-  if (cleanAffected.length === 0) {
-    return fullResult('no affected projects reported for non-docs change');
-  }
-
-  const hasApp = cleanAffected.includes('app');
-  const hasNative = cleanAffected.some((id) => NATIVE_PROJECT_SET.has(id));
-  const hasNode =
-    cleanAffected.some((id) => NODE_PROJECT_SET.has(id) && id !== 'app') ||
-    cleanAffected.includes('root');
-
+  const affected = [...new Set([...withDependents(direct, projects), ...readers])].sort();
+  const code = affected.length > 0 || changed.some((f) => !matchesAny(f, DOCS_SKILLS_ONLY));
+  const native = affected.filter((id) => NATIVE_PROJECTS.includes(id));
+  const e2e = selectE2e({ runMacos: runMacos && direct.size > 0, files: changed, affectedProjects: withDependents(direct, projects) });
+  const sourceOf = new Map(projects.map((p) => [p.id, p.source]));
   return {
     runFull: false,
-    docsOnly: false,
+    docsOnly: !code && !rootTests,
     runMacos,
-    runSkillsCheck: touchesSkills,
-    runNode: hasNode,
-    runAppTest: hasApp,
-    runNative: runMacos && hasNative,
-    runE2e: runMacos && (hasApp || hasNative || cleanAffected.length > 0),
-    affectedProjects: cleanAffected,
-    reason: `affected projects: ${cleanAffected.join(', ')}`,
+    runSkillsCheck,
+    // These read files all over the workspace (layer boundaries, workflow files), so every code change runs them.
+    runRootTests: rootTests || code,
+    runNode: affected.length > 0,
+    runAppTest: affected.includes('app'),
+    runNative: runMacos && native.length > 0,
+    runE2e: e2e.mode !== 'skip',
+    affectedProjects: affected,
+    lintPaths: code ? ['scripts', ...affected.map((id) => sourceOf.get(id)).filter(Boolean)] : [],
+    nativeTypecheck: runMacos ? [] : native,
+    e2e,
+    reason: affected.length > 0 ? `changed: ${[...direct, ...readers].sort().join(', ')}` : code || rootTests ? 'repo scripts only' : 'docs/skills only',
   };
 }
 
-/**
- * Format classification output as clean `key=value` lines for `$GITHUB_OUTPUT`.
- *
- * @param {ReturnType<typeof classifyChanges>} result
- * @returns {string}
- */
-export function formatGithubOutput(result) {
-  const reason = String(result.reason ?? '')
-    .replace(/[\r\n]+/g, ' ')
-    .trim();
-  return (
-    [
-      `run_full=${result.runFull}`,
-      `docs_only=${result.docsOnly}`,
-      `run_macos=${result.runMacos}`,
-      `run_skills_check=${result.runSkillsCheck}`,
-      `run_node=${result.runNode}`,
-      `run_app_test=${result.runAppTest}`,
-      `run_native=${result.runNative}`,
-      `run_e2e=${result.runE2e}`,
-      `affected_projects=${(result.affectedProjects ?? []).join(',')}`,
-      `reason=${reason}`,
-    ].join('\n') + '\n'
-  );
+/** The result as `key=value` lines for `$GITHUB_OUTPUT`. */
+export function formatGithubOutput(r) {
+  return `${[
+    `run_full=${r.runFull}`,
+    `docs_only=${r.docsOnly}`,
+    `run_macos=${r.runMacos}`,
+    `run_skills_check=${r.runSkillsCheck}`,
+    `run_root_tests=${r.runRootTests}`,
+    `run_node=${r.runNode}`,
+    `run_app_test=${r.runAppTest}`,
+    `run_native=${r.runNative}`,
+    `run_e2e=${r.runE2e}`,
+    `affected_projects=${r.affectedProjects.join(',')}`,
+    `lint_paths=${r.lintPaths.join(' ')}`,
+    `native_typecheck=${r.nativeTypecheck.map((id) => `${id}:typecheck`).join(' ')}`,
+    `e2e_mode=${r.e2e.mode}`,
+    `e2e_shards=${JSON.stringify(r.e2e.shards)}`,
+    `e2e_grep=${r.e2e.grep}`,
+    `reason=${String(r.reason).replace(/[\r\n]+/g, ' ').trim()}`,
+  ].join('\n')}\n`;
 }
 
-/**
- * Parse `moon query projects --affected --json` output into project ids.
- *
- * @param {string} raw
- * @returns {string[]}
- */
-export function parseAffectedProjects(raw) {
-  const parsed = JSON.parse(raw);
-  if (!parsed || !Array.isArray(parsed.projects)) {
-    throw new Error('moon output missing projects array');
-  }
-  return parsed.projects.map((p) => p?.id).filter((id) => typeof id === 'string' && id.length > 0);
-}
-
-function getChangedFiles(base, head) {
-  const output = execFileSync('git', ['diff', '--name-only', `${base}...${head}`], {
-    cwd: repoRoot,
+/** The files the head changed since it left the base. Renames count on both sides. */
+export function changedFiles(base, head, cwd = repoRoot) {
+  const out = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', `${base}...${head}`], {
+    cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 64 * 1024 * 1024,
   });
-  return output
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
-
-function queryMoonAffected(base, head) {
-  try {
-    const raw = execFileSync(
-      'pnpm',
-      ['exec', 'moon', 'query', 'projects', '--affected', '--base', base, '--head', head, '--json'],
-      {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        maxBuffer: 64 * 1024 * 1024,
-      },
-    );
-    return { affectedProjects: parseAffectedProjects(raw), moonError: null };
-  } catch (err) {
-    return { affectedProjects: [], moonError: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-function readFlag(argv, name, fallback) {
-  const idx = argv.indexOf(name);
-  if (idx >= 0 && idx + 1 < argv.length) return argv[idx + 1];
-  return fallback;
+  return out.split('\0').filter(Boolean);
 }
 
 function main(argv) {
-  const base = readFlag(argv, '--base', 'origin/main');
-  const head = readFlag(argv, '--head', 'HEAD');
-  const event = readFlag(argv, '--event', process.env.GITHUB_EVENT_NAME || 'pull_request');
-  const branch = readFlag(
-    argv,
-    '--branch',
-    process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || '',
-  );
-  const labels = readFlag(argv, '--labels', '');
-  const githubOutputPath = readFlag(argv, '--github-output', '');
-
-  let files = [];
-  let diffError = null;
+  const flag = (name, fallback) => {
+    const at = argv.indexOf(name);
+    return at >= 0 && at + 1 < argv.length ? argv[at + 1] : fallback;
+  };
+  const input = {
+    event: flag('--event', process.env.GITHUB_EVENT_NAME || 'pull_request'),
+    branch: flag('--branch', process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || ''),
+    labels: flag('--labels', ''),
+  };
+  let result;
   try {
-    files = getChangedFiles(base, head);
-  } catch (err) {
-    diffError = err instanceof Error ? err.message : String(err);
+    const files = changedFiles(flag('--base', 'origin/main'), flag('--head', 'HEAD'));
+    result = classifyChanges({ ...input, files, projects: readProjects(repoRoot) });
+  } catch (error) {
+    result = classifyChanges({ ...input, error: error instanceof Error ? error : String(error) });
   }
-
-  let affectedProjects = [];
-  let moonError = diffError;
-  if (!diffError && files.length > 0) {
-    const preCheck = classifyChanges({
-      files,
-      event,
-      branch,
-      labels,
-      affectedProjects: [],
-      moonError: null,
-    });
-    // Skip invoking moon when main push, full-suite trigger, or docs/skills-only already decided.
-    if (preCheck.reason === 'no affected projects reported for non-docs change') {
-      const queried = queryMoonAffected(base, head);
-      affectedProjects = queried.affectedProjects;
-      moonError = queried.moonError;
-    }
-  }
-
-  const result = classifyChanges({
-    files,
-    event,
-    branch,
-    labels,
-    affectedProjects,
-    moonError,
-  });
-
-  if (githubOutputPath) {
-    appendFileSync(githubOutputPath, formatGithubOutput(result), 'utf8');
-  }
-
+  const outputPath = flag('--github-output', '');
+  if (outputPath) appendFileSync(outputPath, formatGithubOutput(result), 'utf8');
   console.log(JSON.stringify(result, null, 2));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2));
-}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

@@ -41,7 +41,7 @@ async function throwIn(page: import('@playwright/test').Page): Promise<void> {
   );
 }
 
-test('a throwing view leaves the rail usable and remounts fresh on return', async ({ page }) => {
+test('a throwing view leaves the rail usable and remounts fresh on return', { tag: '@smoke' }, async ({ page }) => {
   await open(page);
   await goTo(page, 'History');
   await throwIn(page);

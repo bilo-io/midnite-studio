@@ -119,7 +119,7 @@ const rail = (page: Page, name: string) => page.getByRole('link', { name, exact:
 /** See `clickRailLink` in `mock-bridge.ts` for why a plain `.click()` races the rail's own hover-expand. */
 const clickRail = clickRailLink;
 
-test('standing in Actions when it disappears lands you on the graph', async ({ page }) => {
+test('standing in Actions when it disappears lands you on the graph', { tag: '@smoke' }, async ({ page }) => {
   await open(page);
   await clickRail(page, 'Actions');
   await expect(rail(page, 'Actions')).toHaveAttribute('aria-current', 'page');
