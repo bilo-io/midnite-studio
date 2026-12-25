@@ -56,7 +56,7 @@ async function openCommit(page: Page, data: MockFixtures = withRemote): Promise<
 const files = (page: Page) => page.getByTestId('commit-files');
 const identities = (page: Page) => page.getByTestId('commit-identities');
 
-test('the metadata collapses to its header, and the choice survives a reload', async ({ page }) => {
+test('the metadata collapses to its header, and the choice survives a reload', { tag: '@smoke' }, async ({ page }) => {
   await openCommit(page);
 
   // Open by default: the message and the identities are what the inspector is

@@ -87,8 +87,23 @@ export async function runWithConcurrency(items, concurrency, worker) {
   return results;
 }
 
-export async function main() {
-  const targets = buildTypecheckTargets(NODE_PROJECTS, projectDir, repoRoot);
+/**
+ * The projects to check: all of them, or the node-portable ones among `--only=<ids>`.
+ *
+ * @param {string[]} argv
+ * @returns {string[]}
+ */
+export function selectProjects(argv) {
+  const only = argv.find((a) => a.startsWith('--only='))?.slice('--only='.length);
+  return only === undefined ? NODE_PROJECTS : NODE_PROJECTS.filter((id) => only.split(',').includes(id));
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const targets = buildTypecheckTargets(selectProjects(argv), projectDir, repoRoot);
+  if (targets.length === 0) {
+    console.log('typecheck-node OK: no node-portable package is affected.');
+    return;
+  }
 
   const missing = targets.filter((t) => !existsSync(t.configPath));
   if (missing.length > 0) {
@@ -127,7 +142,7 @@ export async function main() {
     process.exit(1);
   }
 
-  console.log(`typecheck-node OK: all ${targets.length} node-portable packages passed typecheck (${elapsed}s, concurrency ${concurrency}).`);
+  console.log(`typecheck-node OK: ${targets.length} node-portable package(s) passed typecheck (${elapsed}s, concurrency ${concurrency}).`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

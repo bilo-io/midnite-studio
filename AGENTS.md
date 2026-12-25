@@ -265,9 +265,9 @@ explanatory messages. If a boundary rule fires, the fix is an IPC channel, not a
   (measured: peak simultaneous `macos-14` jobs was exactly 5; in one run 13 of 16 macOS jobs were
   cancelled having never started a step). Jobs drained in 3-4 sequential batches, each paying a
   fresh macOS VM boot, and the wild variance was the tell — queueing, not slower tests. So
-  `gate-node` and `gate-node-app-test` (sharded 2 ways, Phase 116 Theme D) are on `ubuntu-*` and
-  `e2e` is sharded **4 ways**: with `gate-native` (1 job) and `e2e` (4 shards), total PR macOS
-  jobs are exactly 5, fitting the 5-job cap with zero queueing. Past the cap, extra shards
+  `gate-node` and `gate-node-app-test` (sharded 4 ways, Phase 159 Theme D) are on `ubuntu-*` and
+  `e2e` is sharded **4 ways**: with `gate-native` (1 job) and `e2e` (4 shards), a run's macOS
+  jobs are at most 5, fitting the 5-job cap with zero queueing. Past the cap, extra shards
   buy no parallelism and cost a VM boot, install and browser download each. **This is not a partial un-deferring of Linux** — those two jobs are zod, React,
   Vite and jsdom, where the runner OS is invisible; nothing the product depends on is validated
   there. The rule is unchanged in the direction that matters: **never move a job that exercises
@@ -285,6 +285,19 @@ explanatory messages. If a boundary rule fires, the fix is an IPC channel, not a
   visual baselines — is `MSTUDIO_CROSS_PLATFORM=1 moon run root:visual-regen`, which refuses
   without that variable (`scripts/visual-regen.mjs`). Un-deferring a platform is a decision, not
   a drive-by: do not add a `ubuntu-*`/`windows-*` leg to a default gate without one.
+- **CI runs what a change affects, and macOS only where it counts.** (Phase 159.) `ci.yml`'s
+  `detect-changes` job runs [`scripts/ci/affected.mjs`](scripts/ci/affected.mjs): changed files → the
+  projects that own them → everything that depends on those → lanes. **The macOS jobs (`gate-native`,
+  `e2e`) run only on `main`, `fix/*`, `hotfix/*` and release branches**; a feature PR is Linux-only
+  unless it carries the `run-macos` label (add it, then "Re-run all jobs"). So a feature branch that
+  touches `desktop`, `git-engine` or `runtime` gets them typechecked but **not tested** before it lands:
+  run `moon run desktop:test git-engine:test runtime:test` locally, or add the label. Docs and
+  skills changes run only the static guards. Every doubt means the full suite: `packages/shared`, the
+  gate's own files, a root file nothing claims, any error. `ci-gate` is the verdict: it fails when a lane was
+  skipped that `detect-changes` did not rule out. Three things to keep in step, each with a test that
+  fails when you forget: a new e2e spec names what it covers in `SPEC_OWNERS`
+  (`scripts/ci/e2e-select.mjs`), a doc that a test reads is listed in `DOC_READERS` (`affected.mjs`),
+  and a new gating job is added to `ci-gate`'s `needs`.
 - **The test pyramid is righted, and the convention stops it inverting again.**
   (Phase 82, [`docs/TESTING.md`](docs/TESTING.md)). Tests live across three distinct layers:
   **vitest/jsdom** is the default for all logic, store transitions, DOM text/roles, and views

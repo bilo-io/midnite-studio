@@ -65,7 +65,7 @@ async function openSettings(page: Page): Promise<void> {
   await expect(page.getByRole('navigation', { name: 'Settings pages' })).toBeVisible();
 }
 
-test('settings is one bottom entry, not a workspace nav item', async ({ page }) => {
+test('settings is one bottom entry, not a workspace nav item', { tag: '@smoke' }, async ({ page }) => {
   await installMockBridge(page, settingsFixtures);
   await page.goto('/');
 

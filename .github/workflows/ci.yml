@@ -126,8 +126,14 @@ concurrency:
 # keeps every job that has real macOS behaviour to validate ON macOS — `e2e`
 # (the `Meta+k` platform tax) and `gate-native` (dugite, node-pty, plus hostile
 # locale tests folded in Phase 116 Theme D) — and sends only the genuinely
-# platform-agnostic jobs back to Linux. That leaves exactly 5 macOS jobs on a
-# PR run (1 gate-native + 4 e2e shards), fitting the cap with zero queueing.
+# platform-agnostic jobs back to Linux. That leaves at most 5 macOS jobs on a
+# run (1 gate-native + 4 e2e shards), fitting the cap with zero queueing.
+#
+# That held for one run at a time; several open PRs still queued behind each
+# other for hours. So since Phase 159 the macOS jobs run only on main, fix/*,
+# hotfix/* and release branches, or on a PR labelled `run-macos` — see
+# `detect-changes`. A feature PR is checked on Linux and its macOS lanes run
+# when it lands on main.
 #
 # **This is not a partial un-deferring of Linux.** Nothing is validated on Linux
 # that the product depends on; `gate-node` and `gate-node-app-test` are zod,
@@ -139,6 +145,70 @@ env:
   ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
 jobs:
+  # Phase 159: which lanes this change needs. scripts/ci/affected.mjs maps the changed files to the projects
+  # that own them and everything that depends on those, and every other job reads its answer. No install: it
+  # needs only node and git, so it costs seconds.
+  #
+  #   docs/skills only    gate-node runs its static guards (skills-check included) and nothing else runs
+  #   code                only the affected projects' typecheck, lint and tests; app:test when Studio mounts them
+  #   macOS lanes         only on main, fix/*, hotfix/* and release branches, or with the `run-macos` label
+  #   any doubt           the full suite: a push to main, a manual run, packages/shared, the gate's own files,
+  #                       a root file nothing claims, or an error
+  #
+  # Adding the label does not start a run: add it, then "Re-run all jobs". The label is read from the API, since a
+  # re-run replays the original event, which does not carry it.
+  detect-changes:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    # Replaces the workflow default, so `contents: read` has to be repeated.
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run_full: ${{ steps.affected.outputs.run_full }}
+      docs_only: ${{ steps.affected.outputs.docs_only }}
+      run_skills_check: ${{ steps.affected.outputs.run_skills_check }}
+      run_root_tests: ${{ steps.affected.outputs.run_root_tests }}
+      run_node: ${{ steps.affected.outputs.run_node }}
+      run_app_test: ${{ steps.affected.outputs.run_app_test }}
+      run_native: ${{ steps.affected.outputs.run_native }}
+      run_e2e: ${{ steps.affected.outputs.run_e2e }}
+      affected_projects: ${{ steps.affected.outputs.affected_projects }}
+      lint_paths: ${{ steps.affected.outputs.lint_paths }}
+      native_typecheck: ${{ steps.affected.outputs.native_typecheck }}
+      e2e_mode: ${{ steps.affected.outputs.e2e_mode }}
+      e2e_shards: ${{ steps.affected.outputs.e2e_shards }}
+      e2e_grep: ${{ steps.affected.outputs.e2e_grep }}
+      reason: ${{ steps.affected.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The diff is taken from the merge base.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+
+      - name: Which lanes does this change need?
+        id: affected
+        # Branch names and labels are the PR author's text: they reach the script through env, never inline.
+        run: |
+          set -o pipefail
+          labels="$EVENT_LABELS"
+          if [ -n "$PR" ]; then
+            labels="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '[.[].name] | join(",")')" || labels="$EVENT_LABELS"
+          fi
+          node scripts/ci/affected.mjs --base "origin/$BASE" --head HEAD --event "$GITHUB_EVENT_NAME" \
+            --branch "$BRANCH" --labels "$labels" --github-output "$GITHUB_OUTPUT" | tee affected.json
+          { echo '### Lanes'; echo '```json'; cat affected.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.base_ref || 'main' }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          EVENT_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+
   # Phase 82 Theme E — `gate` split by platform.
   #
   # Before this split, one `gate` job ran `moon run :typecheck :lint :test` —
@@ -176,6 +246,7 @@ jobs:
   # platform-agnostic and has no business paying macOS's 10x billing rate on a
   # private repo.
   gate-node:
+    needs: [detect-changes]
     # shared, app, website, db-engine. None of these import `electron` or shell
     # out to a real git binary in their test suites (git-engine is the one
     # exception, and it is on gate-native below).
@@ -275,7 +346,10 @@ jobs:
       # - root:test-node runs Vitest over the node packages + root tests in four sequential groups
       #   (scripts/test-node.mjs; one process over all of them ran out of heap)
       # (app:test runs sharded in gate-node-app-test below).
+      #
+      # This is the full form; the affected-only one follows (Phase 159 Theme C).
       - name: Typecheck, lint, test (node-portable packages, app:test excluded)
+        if: needs.detect-changes.outputs.run_full == 'true'
         run: pnpm exec moon run root:typecheck-node root:lint-all root:test-node
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -286,6 +360,46 @@ jobs:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
           NEON_PARENT_BRANCH_ID: ${{ secrets.NEON_PARENT_BRANCH_ID }}
+
+      # The same three runners over the affected projects only. Each step runs even after another failed, so one
+      # push can fix everything. `test-node` always adds the repo-wide scripts suite, whose tests read files
+      # across the workspace.
+      - name: Typecheck (affected)
+        if: ${{ !cancelled() && needs.detect-changes.outputs.run_full != 'true' && needs.detect-changes.outputs.run_node == 'true' }}
+        run: node scripts/typecheck-node.mjs "--only=$AFFECTED"
+        env:
+          AFFECTED: ${{ needs.detect-changes.outputs.affected_projects }}
+
+      - name: Lint (affected)
+        if: ${{ !cancelled() && needs.detect-changes.outputs.run_full != 'true' && needs.detect-changes.outputs.lint_paths != '' }}
+        # Unquoted on purpose: a space-separated list of project folders, read off disk by project-graph.mjs.
+        run: pnpm exec eslint $LINT_PATHS
+        env:
+          LINT_PATHS: ${{ needs.detect-changes.outputs.lint_paths }}
+
+      - name: Test (affected, app:test excluded)
+        if: ${{ !cancelled() && needs.detect-changes.outputs.run_full != 'true' && needs.detect-changes.outputs.run_root_tests == 'true' }}
+        run: node scripts/test-node.mjs "--only=${AFFECTED:-root}"
+        env:
+          AFFECTED: ${{ needs.detect-changes.outputs.affected_projects }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          NEON_PARENT_BRANCH_ID: ${{ secrets.NEON_PARENT_BRANCH_ID }}
+
+      # git-engine, desktop and runtime are tested on macOS only, which a feature branch does not get. Their
+      # types hold on any OS, so a break shows here and not first on main. Never their tests.
+      - name: Typecheck native packages (macOS lanes deferred)
+        if: ${{ !cancelled() && needs.detect-changes.outputs.native_typecheck != '' }}
+        run: pnpm exec moon run $TARGETS
+        env:
+          TARGETS: ${{ needs.detect-changes.outputs.native_typecheck }}
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Why this much ran
+        if: ${{ !cancelled() }}
+        run: echo "$REASON"
+        env:
+          REASON: ${{ needs.detect-changes.outputs.reason }}
 
   # Phase 82 Theme H — `app:test` sharded out of `gate-node` into its own
   # matrix job, the same fix Phase 56 applied to Playwright
@@ -373,13 +487,16 @@ jobs:
   gate-node-app-test:
     # `ubuntu-26.04` for the same reason as `gate-node` above: these are jsdom
     # unit tests with no macOS behaviour in them. Reduced from 4 shards to 2 in
-    # Phase 116 Theme D to save two Ubuntu runner setups and ~170s of duplicate
-    # install overhead while keeping shard wall-clock balanced.
+    # Phase 116 Theme D to save two runner setups, and back to 4 in Phase 159
+    # Theme D: the suite had grown to 8-10m a shard, and this job now runs only
+    # when something Studio's renderer mounts changed.
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_app_test == 'true'
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -405,8 +522,8 @@ jobs:
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: 'app:test (shard ${{ matrix.shard }}/2)'
-        run: pnpm exec moon run app:test -- --shard=${{ matrix.shard }}/2
+      - name: 'app:test (shard ${{ matrix.shard }}/4)'
+        run: pnpm exec moon run app:test -- --shard=${{ matrix.shard }}/4
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -416,6 +533,10 @@ jobs:
     # links node-pty against Electron's native module ABI, and hostile locale
     # testing (Phase 116 Theme D folded gate-locale in here to eliminate a 321s
     # macOS VM boot and free a macOS runner slot).
+    #
+    # Deferred on feature branches (Phase 159 Theme D): see detect-changes.
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_native == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -732,9 +853,13 @@ jobs:
     # target from the phase doc is not reachable on macOS at 4 slots and is
     # dropped: 425 tests at one worker is ~900s of content per shard.
     # Risk to watch: the worst shard (1378s) is 92% of the 25m timeout below.
+    # Phase 159 Theme E: deferred on feature branches. Elsewhere a change that maps to a few specs runs those plus
+    # the `@smoke` tests in one job (scripts/ci/e2e-select.mjs), and anything shared runs all four shards.
     # Owed: a fresh run on `main` (Actions budget is billing-locked, last run
     # that executed jobs was 2026-10-31) to confirm the numbers against today's
     # suite, which has grown since.
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_e2e == 'true'
     runs-on: macos-15
     timeout-minutes: 25
     strategy:
@@ -742,7 +867,7 @@ jobs:
       # three quarters of a broken suite behind whichever shard happened to fail.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.detect-changes.outputs.e2e_shards) }}
     steps:
       - uses: actions/checkout@v7
 
@@ -815,8 +940,17 @@ jobs:
       # Theme H emptied that list and retired the ratchet, so CI now blocks on
       # the same suite a human runs locally.
       - name: E2E (shard ${{ matrix.shard }}/4)
+        if: needs.detect-changes.outputs.e2e_mode == 'full'
         run: pnpm exec moon run app:e2e -- --shard=${{ matrix.shard }}/4
         env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: E2E (smoke and the affected specs)
+        if: needs.detect-changes.outputs.e2e_mode == 'targeted'
+        # Not `moon run app:e2e -- --grep`: moon hands its arguments to a shell again, which chokes on the regex.
+        run: pnpm exec moon run shared:build && pnpm -C packages/app exec playwright test --grep "$GREP"
+        env:
+          GREP: ${{ needs.detect-changes.outputs.e2e_grep }}
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # `trace: 'retain-on-failure'` — so this only has something to upload when
@@ -952,53 +1086,34 @@ jobs:
     # cap for a build whose bytes are identical on Linux. Not a PR comment: `$GITHUB_STEP_SUMMARY`
     # needs no token and no job-level `permissions:` block (which would REPLACE the workflow
     # default, see `package` below).
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.run_app_test == 'true'
     runs-on: ubuntu-26.04
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Does this change touch the renderer bundle?
-        # A docs PR does not need a build. Workflow-level `paths:` would also silence the other
-        # jobs, so the filter is a step; pushes to main always report.
-        id: scope
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "relevant=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(packages/app/|packages/shared/|pnpm-lock\.yaml$)'; then
-            echo "relevant=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "relevant=false" >> "$GITHUB_OUTPUT"
-            echo "No change under packages/app, packages/shared or pnpm-lock.yaml; skipping the bundle report." >> "$GITHUB_STEP_SUMMARY"
-          fi
 
       - name: GitHub Packages auth (user-level npmrc)
-        if: steps.scope.outputs.relevant == 'true'
         # pnpm 10 ignores env-expanded auth in the project .npmrc; user-level is honoured.
         run: echo "//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}" >> ~/.npmrc
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-        if: steps.scope.outputs.relevant == 'true'
         with:
           version: 10.34.10
 
       - uses: actions/setup-node@v7
-        if: steps.scope.outputs.relevant == 'true'
         with:
           node-version: 24.24.0
           cache: pnpm
 
       - name: Install
-        if: steps.scope.outputs.relevant == 'true'
         run: pnpm install --frozen-lockfile
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the renderer
-        if: steps.scope.outputs.relevant == 'true'
         run: pnpm exec moon run app:build
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1007,13 +1122,27 @@ jobs:
         # Phase 157 Theme F: the one job that builds the renderer checks the BUILT HTML too
         # (gate-node's vitest covers every renderer's source HTML on every PR). The job is
         # continue-on-error, so a hit shows red on this check without blocking the merge.
-        if: steps.scope.outputs.relevant == 'true'
         run: node scripts/no-third-party-scripts.mjs packages/app/dist
 
       - name: Write the bundle table to the job summary
-        if: steps.scope.outputs.relevant == 'true'
         # No `--assert`: this reports, the exit code stays 0 on a breach.
         run: node scripts/perf/bundle-report.mjs --json | node scripts/perf/bundle-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+  # Phase 159 Theme B: one check that says whether this run is good. GitHub shows a skipped job as passing, so a
+  # wrong `if:` above would look green; this fails unless detect-changes ruled the skipped lane out.
+  # `perf-report` only reports, and `db-integration`/`visual` are opt-in, so none of them is here.
+  ci-gate:
+    needs: [detect-changes, gate-node, gate-audit, gate-node-app-test, gate-native, e2e]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Every needed lane passed
+        run: node scripts/ci/ci-gate.mjs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
 
   package:
     # Packaging is macOS-arm64 only and slow, so it runs on main rather than on

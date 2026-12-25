@@ -155,7 +155,7 @@ const rgb = (value: string): number[] =>
   (value.match(/[\d.]+/g) ?? []).map(Number).slice(0, 3);
 
 test.describe('commit selection colour', () => {
-  test('tints the selected row with its own lane hue, not the accent', async ({ page }) => {
+  test('tints the selected row with its own lane hue, not the accent', { tag: '@smoke' }, async ({ page }) => {
     await openGraph(page);
 
     const row = rowFor(page, 'feat(graph): resizable columns');
