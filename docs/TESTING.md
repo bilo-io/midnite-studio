@@ -62,13 +62,23 @@ moon run root:visual-budget       # Verify visual baseline PNG count and size ca
 
 Committed visual baselines are strictly **Linux-only** to avoid cross-platform font rendering drift
 (e.g., macOS CoreText vs Linux FreeType/HarfBuzz). Baselines live under
-`packages/app/e2e/visual/__screenshots__/linux/`.
+`packages/app/e2e/visual/__screenshots__/<spec file>/<name>-linux.png`.
 
 ### Hard Budget Caps
 - **Max baselines:** 100 PNGs
 - **Max total size:** 3 MB
 - **Crop rule:** Every visual test **must** call `.toHaveScreenshot()` on a component `Locator`,
   **never** on a full `Page`. A locator crop is 10–20 KB; a full-page capture is 100+ KB.
+
+### What earns a baseline
+A surface whose appearance can break while every text, role and class assertion still passes: lane colours,
+diff washes, gradient borders, state glows, a danger treatment. The cap is a ceiling, not a target.
+
+- **Freeze the clock before `goto`** (`freezeClock`) when the crop shows an age or a date. Freezing it only
+  at capture leaves a baseline that drifts a day per day.
+- **Hide what draws itself:** WebGL and particle canvases, Monaco's caret and the floating FAB. Reduced motion
+  and Playwright's `animations: 'disabled'` reach CSS only.
+- **Both themes** only where the colours differ by theme. One is enough for a shape or a glow.
 
 ### Regenerating Baselines
 
@@ -89,6 +99,16 @@ documented in `packages/app/playwright.visual.config.ts`'s header — the offici
 `mcr.microsoft.com/playwright:v1.66.0-noble` image, `--ignore-scripts` on the install, and
 `pnpm exec` from `packages/app` rather than `npx` or `moon`. All three of those are load-bearing;
 that header explains why.
+
+**Without Docker, let CI render them.** Never commit a macOS render as `-linux.png`.
+
+1. Put the `cross-platform` label on the PR, **then push**: the job reads the labels in the push's own
+   event, so re-running an older run does not pick up a new label.
+2. A missing or changed baseline fails the `visual` job, which uploads `visual-diff-report`. Each
+   `<name>-actual.png` in it is the Linux render (the `-retry1` folders are repeats).
+3. Look at every image, reject any that is blank, still loading or clipped, and copy the rest to
+   `__screenshots__/<spec file>/<name>-linux.png`.
+4. Push, and see the job pass; re-run it once to prove the baselines are stable.
 
 The `visual` job in CI is gated behind the `cross-platform` PR label or the `cross_platform`
 `workflow_dispatch` input, so regenerated baselines need one of those to be verified. The

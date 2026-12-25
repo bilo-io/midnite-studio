@@ -45,6 +45,7 @@ import { defineConfig, devices } from '@playwright/test';
  *     npm install -g pnpm@10.34.10 &&
  *     echo '//npm.pkg.github.com/:_authToken='\$GITHUB_PACKAGES_TOKEN >> ~/.npmrc &&
  *     pnpm install --frozen-lockfile --ignore-scripts &&
+ *     pnpm --filter @midnite/studio-shared build &&
  *     cd packages/app && pnpm exec playwright test --config playwright.visual.config.ts -u"
  *
  * Three things about that command are NOT the obvious one-liner a docker recipe would otherwise
@@ -59,9 +60,9 @@ import { defineConfig, devices } from '@playwright/test';
  *     it ships no `make`/build-essential, so `better-sqlite3`'s and `node-pty`'s native builds
  *     (desktop's and git-engine's dependencies, never this package's) fail the install outright
  *     without it.
- *  3. Deliberately NOT `pnpm exec moon run app:visual` (which would also build `shared` first,
- *     one command instead of two) — `vite.config.ts` already aliases `@midnite/studio-shared`
- *     straight to `../shared/src/index.ts`, so nothing here needs `shared` built at all, and
+ *  3. Deliberately NOT `pnpm exec moon run app:visual` (one command, which would build `shared`
+ *     too). `shared` does have to be built, because `vite.config.ts` loads desktop's CSP module and
+ *     that resolves `@midnite/studio-shared` through its built entry, but
  *     going through moon pulls in `@moonrepo/cli`'s own platform-specific optional native binary
  *     (`@moonrepo/core-<platform>-<arch>-*`). Fine on a genuinely fresh checkout, but a dev's
  *     REAL checkout usually already has a host (macOS/Windows) `node_modules` on disk before

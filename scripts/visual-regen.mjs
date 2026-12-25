@@ -40,6 +40,8 @@ const INNER = [
   // pnpm 10 drops env-expanded auth from the project .npmrc; the user-level one is honoured.
   'echo "//npm.pkg.github.com/:_authToken=$GITHUB_PACKAGES_TOKEN" >> ~/.npmrc',
   'pnpm install --frozen-lockfile --ignore-scripts',
+  // `packages/app/vite.config.ts` loads desktop's CSP module, which resolves `shared` through its built entry.
+  'pnpm --filter @midnite/studio-shared build',
   'cd packages/app && pnpm exec playwright test --config playwright.visual.config.ts -u',
 ].join(' && ');
 
