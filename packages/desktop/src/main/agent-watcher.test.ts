@@ -753,4 +753,52 @@ describe('the deadline a report sets', () => {
     expect(h.emittedCommands.filter((event) => event.ptyId === 'pty-1')).toEqual([{ ptyId: 'pty-1', command: 'vim' }]);
     expect(watcher.currentForeground('pty-1')).toEqual({ command: 'vim' });
   });
+
+  // Node's `setTimeout` can fire a millisecond before `Date.now()` reaches the time it was set for.
+  describe('when the timer fires a millisecond early', () => {
+    const early = (rows: ProcessRow[]) => {
+      const h = harness(rows);
+      const watcher = createAgentWatcher({
+        ...h.deps,
+        setTimer: (fn, ms) => h.clock.setTimer(fn, Math.max(0, ms - 1)),
+      });
+      watcher.track('pty-1', SHELL_PID, null);
+      return { h, watcher };
+    };
+
+    it('still reads the process table afresh', async () => {
+      const otherShell: ProcessRow = { ...shellOnly[0]!, pid: 70_000 };
+      const vim: ProcessRow = { ...shellOnly[0]!, pid: 70_100, ppid: SHELL_PID, stat: 'S+', args: 'vim' };
+      const { h, watcher } = early([...shellOnly, otherShell]);
+      watcher.track('pty-2', otherShell.pid, null);
+
+      watcher.noteOutput('pty-2');
+      h.clock.advance(20);
+      watcher.noteInput('pty-1', MOVE);
+      h.clock.advance(QUIET_MS - 20);
+      await settle();
+      expect(h.reads()).toBe(1);
+
+      watcher.noteInput('pty-1', 'vim\r');
+      h.setRows([...shellOnly, otherShell, vim]);
+      watcher.noteOutput('pty-1');
+      h.clock.advance(19);
+      await settle();
+
+      expect(h.emittedCommands.filter((event) => event.ptyId === 'pty-1')).toEqual([{ ptyId: 'pty-1', command: 'vim' }]);
+    });
+
+    it('still finds the prompt while the shell echoes reports', async () => {
+      const { h, watcher } = early(shellOnly);
+      for (let elapsed = 0; elapsed < QUIET_MS; elapsed += 100) {
+        watcher.noteInput('pty-1', MOVE);
+        watcher.noteOutput('pty-1');
+        h.clock.advance(99);
+        watcher.noteOutput('pty-1');
+        await settle();
+        h.clock.advance(1);
+      }
+      expect(h.emittedCommands).toEqual([{ ptyId: 'pty-1', command: null, atPrompt: true }]);
+    });
+  });
 });
