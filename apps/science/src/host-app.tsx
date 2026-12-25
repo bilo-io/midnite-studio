@@ -2,8 +2,9 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { createSuiteMonitorSegment } from '@midnite/studio-feature-monitor/renderer';
 import { ReportIssueHost } from '@midnite/studio-feature-report/renderer';
-import { bridge, FrameChromeProvider, ModuleViewRouter, SuiteAppShell, type ModulePane } from '@midnite/studio-frame';
+import { FrameChromeProvider, ModuleViewRouter, SuiteAppShell, type ModulePane } from '@midnite/studio-frame';
 import {
+  appendToNotebook,
   SCIENCE_APP,
   SCIENCE_CHROME,
   SciencePane,
@@ -11,11 +12,12 @@ import {
 } from '@midnite/studio-module-science/renderer';
 import {
   EmbeddedSimCard,
+  requestScenario,
   SimulatorPane,
   type EmbedScenarioPayload,
   type ExportRunPayload,
 } from '@midnite/studio-module-simulator/renderer';
-import { simViewForKind, type ScienceCell, type ScienceSimulationCell } from '@midnite/studio-shared';
+import { simViewForKind, type ScienceSimulationCell } from '@midnite/studio-shared';
 
 import { SCIENCE_HOST_NAV } from './host-nav';
 
@@ -28,28 +30,11 @@ export const SCIENCE_PANES: Readonly<Record<string, ModulePane>> = {
   simulator: SimulatorPane,
 };
 
-function makeCellId(): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let out = 'c-';
-  for (let i = 0; i < 8; i += 1) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
-}
+// The scenario panel shows each outcome beside its button; the suite shell has no toasts to add to it.
+const embedInNotebook = (payload: EmbedScenarioPayload) => appendToNotebook({ kind: 'simulation', ...payload });
 
-async function appendCellToActiveNotebook(cell: ScienceCell): Promise<void> {
-  const api = bridge()?.science;
-  if (!api) return;
-  const listRes = await api.list();
-  if (!listRes.ok) return;
-  const first = listRes.value.notebooks[0];
-  if (!first) {
-    await api.create({ title: 'Simulator notes', discipline: 'physics', cells: [cell] });
-    return;
-  }
-  const readRes = await api.read({ id: first.id });
-  if (!readRes.ok) return;
-  const nb = readRes.value.notebook;
-  await api.write({ notebook: { ...nb, cells: [...nb.cells, cell] } });
-}
+const exportRunToTable = ({ title, columns, rows }: ExportRunPayload) =>
+  appendToNotebook({ kind: 'table', name: title, columns, rows });
 
 /**
  * Midnite Science as a host (Phase 126 Theme A.4): the suite shell over a rail of module groups and the view
@@ -60,6 +45,7 @@ export function ScienceHostApp() {
   const [view, setView] = useState<string>(SCIENCE_APP.home);
 
   const openSimulation = useCallback((cell: ScienceSimulationCell) => {
+    requestScenario({ id: cell.scenarioId, kind: cell.simKind });
     setView(simViewForKind(cell.simKind));
   }, []);
 
@@ -82,29 +68,6 @@ export function ScienceHostApp() {
     [],
   );
 
-  const handleEmbedInNotebook = useCallback(async (payload: EmbedScenarioPayload) => {
-    await appendCellToActiveNotebook({
-      kind: 'simulation',
-      id: makeCellId(),
-      scenarioId: payload.scenarioId,
-      simKind: payload.simKind,
-      title: payload.title,
-      seed: payload.seed,
-      paramsSnapshot: payload.paramsSnapshot,
-    });
-  }, []);
-
-  const handleExportRunToTable = useCallback(async (payload: ExportRunPayload) => {
-    if (payload.columns.length === 0) return;
-    await appendCellToActiveNotebook({
-      kind: 'table',
-      id: makeCellId(),
-      name: payload.title,
-      columns: payload.columns,
-      rows: payload.rows,
-    });
-  }, []);
-
   const panes = useMemo<Readonly<Record<string, ModulePane>>>(
     () => ({
       science: (props) => (
@@ -117,12 +80,12 @@ export function ScienceHostApp() {
       simulator: (props) => (
         <SimulatorPane
           {...props}
-          onEmbedInNotebook={handleEmbedInNotebook}
-          onExportRunToTable={handleExportRunToTable}
+          onEmbedInNotebook={embedInNotebook}
+          onExportRunToTable={exportRunToTable}
         />
       ),
     }),
-    [renderSimulationCell, openSimulation, handleEmbedInNotebook, handleExportRunToTable],
+    [renderSimulationCell, openSimulation],
   );
 
   return (

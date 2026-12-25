@@ -1,21 +1,24 @@
 import { useCallback } from 'react';
 
-import { bridge } from '@midnite/studio-frame';
+import { reportFailure, useToastStore } from '@midnite/studio-frame';
 import {
+  appendToNotebook,
   SCIENCE_NAV_GROUP,
   scienceManifest,
   SciencePane,
+  type NotebookAppendResult,
   type RenderSimulationCell,
 } from '@midnite/studio-module-science/renderer';
 import {
   EmbeddedSimCard,
+  requestScenario,
   SIMULATOR_NAV_GROUP,
   simulatorManifest,
   SimulatorPane,
   type EmbedScenarioPayload,
   type ExportRunPayload,
 } from '@midnite/studio-module-simulator/renderer';
-import { simViewForKind, type ScienceCell, type ScienceSimulationCell } from '@midnite/studio-shared';
+import { simViewForKind, type ScienceSimulationCell } from '@midnite/studio-shared';
 
 import {
   useScienceUi,
@@ -24,28 +27,22 @@ import {
   type SimulatorTab,
 } from './science-ui-store';
 
-function makeCellId(): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let out = 'c-';
-  for (let i = 0; i < 8; i += 1) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
+/** Says where a cell went, with a way to go and see it, or why it did not. */
+function announce(result: NotebookAppendResult): NotebookAppendResult {
+  if (result.ok) {
+    useToastStore.getState().addToast({
+      message: `Added to “${result.value.title}”`,
+      status: 'success',
+      action: { label: 'Open notebook', onAction: () => useScienceUi.getState().setTab('notebooks') },
+    });
+  } else reportFailure(result);
+  return result;
 }
 
-async function appendCellToActiveNotebook(cell: ScienceCell): Promise<void> {
-  const api = bridge()?.science;
-  if (!api) return;
-  const listRes = await api.list();
-  if (!listRes.ok) return;
-  const first = listRes.value.notebooks[0];
-  if (!first) {
-    await api.create({ title: 'Simulator notes', discipline: 'physics', cells: [cell] });
-    return;
-  }
-  const readRes = await api.read({ id: first.id });
-  if (!readRes.ok) return;
-  const nb = readRes.value.notebook;
-  await api.write({ notebook: { ...nb, cells: [...nb.cells, cell] } });
-}
+const embedInNotebook = async (payload: EmbedScenarioPayload) => announce(await appendToNotebook({ kind: 'simulation', ...payload }));
+
+const exportRunToTable = async ({ title, columns, rows }: ExportRunPayload) =>
+  announce(await appendToNotebook({ kind: 'table', name: title, columns, rows }));
 
 const SCIENCE_VIEW_IDS = new Set<string>(['notebooks', 'templates', 'reference']);
 const SIM_VIEW_IDS = new Set<string>(['sim-automata', 'sim-worlds', 'sim-agents']);
@@ -69,6 +66,7 @@ export function ScienceView() {
 
   const openSimulation = useCallback(
     (cell: ScienceSimulationCell) => {
+      requestScenario({ id: cell.scenarioId, kind: cell.simKind });
       setSection('simulator');
       setSimView(simViewForKind(cell.simKind));
     },
@@ -93,29 +91,6 @@ export function ScienceView() {
     ),
     [],
   );
-
-  const handleEmbedInNotebook = useCallback(async (payload: EmbedScenarioPayload) => {
-    await appendCellToActiveNotebook({
-      kind: 'simulation',
-      id: makeCellId(),
-      scenarioId: payload.scenarioId,
-      simKind: payload.simKind,
-      title: payload.title,
-      seed: payload.seed,
-      paramsSnapshot: payload.paramsSnapshot,
-    });
-  }, []);
-
-  const handleExportRunToTable = useCallback(async (payload: ExportRunPayload) => {
-    if (payload.columns.length === 0) return;
-    await appendCellToActiveNotebook({
-      kind: 'table',
-      id: makeCellId(),
-      name: payload.title,
-      columns: payload.columns,
-      rows: payload.rows,
-    });
-  }, []);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -206,8 +181,8 @@ export function ScienceView() {
                 setSimView(next as SimulatorTab);
               }
             }}
-            onEmbedInNotebook={handleEmbedInNotebook}
-            onExportRunToTable={handleExportRunToTable}
+            onEmbedInNotebook={embedInNotebook}
+            onExportRunToTable={exportRunToTable}
           />
         </div>
       </div>
