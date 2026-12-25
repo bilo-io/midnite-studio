@@ -11,6 +11,7 @@ import {
   type ForgeHostRepoEgress,
   type ForgeHostRunnerCaps,
   type ForgeHostRunnerHardening,
+  type ForgeHostRunnerSandboxStatus,
   type ForgeHostSettings,
 } from '@midnite/studio-shared';
 
@@ -478,6 +479,8 @@ export const sandboxSquidConfigFile = (runnerRoot: string): string => join(runne
 export const sandboxProxyPasswdFile = (runnerRoot: string): string => join(runnerRoot, 'egress', 'passwd');
 /** The repo runners the last start ran, so a stop (or a later start) finds one whose repo has since been removed. */
 export const sandboxRepoRunnersFile = (runnerRoot: string): string => join(runnerRoot, 'egress', 'repo-runners.json');
+/** The fingerprint of the sandbox that is up, written once a start has finished (Theme E). */
+export const sandboxFingerprintFile = (runnerRoot: string): string => join(runnerRoot, 'egress', 'applied.sha256');
 /** A repo runner's own data folder: its `.runner` registration and its `config.yaml`. */
 export const sandboxRepoRunnerRoot = (runnerRoot: string, grant: Pick<EgressRepoGrant, 'id'>): string => join(runnerRoot, 'repos', grant.id);
 export const sandboxRunnerConfigFile = (runnerRoot: string): string => join(runnerRoot, SANDBOX_RUNNER_CONFIG);
@@ -531,11 +534,9 @@ export function sandboxExecutorSpec(options: { image: string; runnerRoot: string
   };
 }
 
-/** `off`: available as an opt-in setting, not turned on. */
-export type SandboxGuaranteeStatus = 'enforced' | 'advisory' | 'off' | 'not-enforceable';
-export type SandboxGuarantee = { id: string; status: SandboxGuaranteeStatus; note: string };
+export type SandboxGuarantee = ForgeHostRunnerSandboxStatus['guarantees'][number];
 
-/** What holds on a given runtime, for the log at each start and the docs. */
+/** What holds on a given runtime, for the log at each start, the dashboard and the docs. */
 export function sandboxGuarantees(kind: ContainerRuntimeKind, chosen: SandboxHardening = {}): SandboxGuarantee[] {
   if (kind === 'apple-container')
     return [{ id: 'runner', status: 'not-enforceable', note: 'Apple container has no Docker API; the runner does not run here.' }];

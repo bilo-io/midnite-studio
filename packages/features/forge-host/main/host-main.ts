@@ -21,6 +21,7 @@ import {
   type ForgeHostRun,
   type ForgeHostPicker,
   type ForgeHostRequest,
+  type ForgeHostRunnerSandboxStatus,
   type ForgeHostRunnersStatus,
   type ForgeHostRuntimeStatus,
   type ForgeHostSettings,
@@ -52,6 +53,8 @@ export type MirrorCandidates = { open?: readonly MirrorConfigRepo[]; reachable?:
 export type ForgeHostRunnersPort = {
   row(): Promise<ForgeHostRunnersStatus>;
   remove(id: number): Promise<GitOpResult>;
+  /** Theme E: what the sandbox gives on this runtime and whether it is what is running; undefined while it is off. */
+  sandboxStatus?(): Promise<ForgeHostRunnerSandboxStatus | undefined>;
   /** Theme E: a repo's recent runs, and a run's artefacts downloaded into quarantine. Optional so a fake may omit them. */
   runs?(owner: string, repo: string): Promise<GitOpResult<ForgeHostRun[]>>;
   downloadArtifacts?(owner: string, repo: string, runId: number): Promise<GitOpResult<{ dir: string; manifest: { files: readonly unknown[] }; skippedExpired: number }>>;
@@ -219,6 +222,7 @@ async function status(services: ForgeHostServices): Promise<ForgeHostStatus> {
     runtime: forgeRows.runtime,
     forge: forgeRows.forge,
     runners: services.runners ? await services.runners.row() : { state: 'not-set-up', theme: 'D' },
+    ...(await Promise.resolve().then(() => services.runners?.sandboxStatus?.()).then((runnerSandbox) => (runnerSandbox ? { runnerSandbox } : {}), () => ({}))),
     mirrors,
     ...(await Promise.resolve().then(() => services.forge?.exposure?.()).then((exposure) => (exposure ? { exposure } : {}), () => ({}))),
     ...(services.drill ? await services.drill.status().then((drill) => ({ drill }), () => ({})) : {}),

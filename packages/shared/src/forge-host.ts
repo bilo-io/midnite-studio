@@ -525,6 +525,19 @@ export const ForgeHostExposureStatusSchema = z.object({
 export type ForgeHostExposureStatus = z.infer<typeof ForgeHostExposureStatusSchema>;
 
 /**
+ * The runner sandbox's dashboard section (Theme E), present only while the sandbox is switched on and the runtime is
+ * known. `guarantees` is what the sandbox gives on this runtime: `off` is an opt-in setting not turned on, and
+ * `not-enforceable` is said outright, never left for the user to assume. `state` says whether that is what is running:
+ * `applied` is a sandbox built from the saved settings, `pending` a runner still up from earlier ones, and
+ * `not-running` no runner at all.
+ */
+export const ForgeHostRunnerSandboxStatusSchema = z.object({
+  state: z.enum(['applied', 'pending', 'not-running']),
+  guarantees: z.array(z.object({ id: z.string(), status: z.enum(['enforced', 'advisory', 'off', 'not-enforceable']), note: z.string() })),
+});
+export type ForgeHostRunnerSandboxStatus = z.infer<typeof ForgeHostRunnerSandboxStatusSchema>;
+
+/**
  * The host runner's dashboard section (Theme L). `guarantees` restates Theme E's container guarantees for a host job,
  * most of which do not hold; `findings` are this Mac's isolation premises; `refusals` are macOS jobs the trust gate
  * turned away; `recent` are the supervisor's last finished jobs.
@@ -566,6 +579,8 @@ export const ForgeHostStatusSchema = z.object({
   runtime: ForgeHostRuntimeStatusSchema,
   forge: ForgeHostForgeStatusSchema,
   runners: ForgeHostRunnersStatusSchema,
+  /** The runner sandbox (Theme E). Absent while it is off, or before a runtime is known. */
+  runnerSandbox: ForgeHostRunnerSandboxStatusSchema.optional(),
   mirrors: ForgeHostMirrorsStatusSchema,
   storage: z.object({
     roots: z.array(ForgeHostStorageRootSchema),

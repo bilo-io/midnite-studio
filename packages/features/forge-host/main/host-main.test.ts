@@ -216,6 +216,17 @@ describe('forgeHostMain — the local forge (Theme B)', () => {
     expect((await bare({ op: 'hostRunnerSetup' })).ok).toBe(false);
   });
 
+  it('Theme E: the sandbox section reaches the status schema-valid; off, absent or unreadable, it is left out', async () => {
+    const row = async () => ({ state: 'unregistered' as const });
+    const remove = async () => ({ ok: true as const, value: undefined });
+    const section = { state: 'pending' as const, guarantees: [{ id: 'disk', status: 'not-enforceable' as const, note: 'n' }] };
+    const read = async (runners: object) => ForgeHostStatusSchema.parse((await mount({ forge: forgePort(), runners: { row, remove, ...runners } })({ op: 'status' })).value).runnerSandbox;
+    expect(await read({ sandboxStatus: async () => section })).toEqual(section);
+    expect(await read({ sandboxStatus: async () => undefined })).toBeUndefined();
+    expect(await read({ sandboxStatus: async () => Promise.reject(new Error('boom')) })).toBeUndefined();
+    expect(await read({})).toBeUndefined();
+  });
+
   it('serves the runtime and forge rows from the port, schema-valid', async () => {
     const call = mount({ forge: forgePort() });
     const res = await call({ op: 'status' });
