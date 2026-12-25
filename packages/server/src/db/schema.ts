@@ -198,7 +198,7 @@ export const subscriptions = pgTable(
 
 /**
  * What Stripe tells us about a saved payment method, and nothing more: the
- * card number, CVC and billing address stay at Stripe. `schema.test.ts` pins
+ * full number, security code and billing address stay at Stripe. `schema.test.ts` pins
  * this column list; widening it is a deliberate, reviewed change.
  */
 export const paymentMethods = pgTable(

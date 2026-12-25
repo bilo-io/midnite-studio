@@ -28,6 +28,8 @@ export interface UpgradeGateSurface {
   key: string;
   name?: string;
   description?: string;
+  /** Sell this tier for a surface no access flag describes (ad-free): open while the plan is below it. */
+  minTier?: Tier;
 }
 
 interface UpgradeGateStoreState {
@@ -125,6 +127,8 @@ export interface UpgradeGateProps {
   minTier: Tier;
   name?: string;
   description?: string;
+  /** Overrides the flag lookup, for a gate its host has already decided is locked. */
+  locked?: boolean;
   onClose: () => void;
 }
 
@@ -132,14 +136,15 @@ export interface UpgradeGateProps {
  * Full-screen upgrade gate modal (Phase 157 Theme C).
  * Focus-trapped, Escape closes, auto-closes once `flagKey` is no longer locked.
  */
-export function UpgradeGate({ flagKey, minTier, name, description, onClose }: UpgradeGateProps) {
+export function UpgradeGate({ flagKey, minTier, name, description, locked: forced, onClose }: UpgradeGateProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   useFocusTrap(containerRef, true);
 
   const titleId = useId();
   const descId = useId();
 
-  const locked = useAccess(flagKey).state === 'locked';
+  const flagLocked = useAccess(flagKey).state === 'locked';
+  const locked = forced ?? flagLocked;
   useEffect(() => {
     if (!locked) {
       onClose();
@@ -310,7 +315,17 @@ export function UpgradeGate({ flagKey, minTier, name, description, onClose }: Up
 export function UpgradeGateHost() {
   const active = useUpgradeGateStore((s) => s.active);
   const close = useUpgradeGateStore((s) => s.close);
-  const minTier = lockedTierOf(useAccess(active?.key ?? ''));
+  const flagTier = lockedTierOf(useAccess(active?.key ?? ''));
+  const planId = useEntitlementsStore((s) => s.entitlements.planId);
+  const paidTier = active?.minTier && planId === 'free' ? active.minTier : null;
+  const minTier = active?.minTier ? paidTier : flagTier;
+
+  // The host unmounts an unlocked gate before its own auto-close can run, so clear the surface here too:
+  // a stale one would refuse every later gate and leave ads held back.
+  const stale = active !== null && minTier === null;
+  useEffect(() => {
+    if (stale) close();
+  }, [stale, close]);
 
   if (!active || minTier === null) return null;
 
@@ -318,6 +333,7 @@ export function UpgradeGateHost() {
     <UpgradeGate
       flagKey={active.key}
       minTier={minTier}
+      {...(active.minTier ? { locked: true } : {})}
       name={active.name}
       description={active.description}
       onClose={close}
