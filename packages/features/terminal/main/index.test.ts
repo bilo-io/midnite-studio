@@ -5,7 +5,7 @@ import { CHANNELS } from '@midnite/studio-shared';
 
 import { terminalMain, type TerminalMainServices } from './index';
 import type { PtyPorts } from './pty-ports';
-import { setPtyPorts, subscribersFor } from './pty-service';
+import { setPtyPorts, setAgentWatcher, subscribersFor } from './pty-service';
 import { setTerminalPorts } from './terminal-service';
 
 setTerminalPorts({
@@ -105,6 +105,27 @@ describe('terminal main', () => {
       expect(Array.from(res.bytes)).toEqual([65, 66]);
       expect(res.cols).toBe(132);
       expect(res.rows).toBe(43);
+      setPtyPorts(null);
+    });
+
+    it('ptySnapshot says what is in the foreground when the watcher knows, and omits it when not', async () => {
+      const ctx = createRecordingContext();
+      terminalMain.register(ctx, services());
+      setPtyPorts({ ...portsWith(null), inproc: { ...portsWith(null).inproc, setAgentWatcher: () => {} } });
+      let answer: { command: null; atPrompt: true } | undefined = { command: null, atPrompt: true };
+      setAgentWatcher({
+        track: () => {},
+        noteOutput: () => {},
+        untrack: () => {},
+        currentAgentId: () => null,
+        currentForeground: () => answer,
+      });
+      const known = (await ctx.invoke(CHANNELS.ptySnapshot, { ptyId: 'p1' })) as Record<string, unknown>;
+      expect(known['foreground']).toEqual({ command: null, atPrompt: true });
+      answer = undefined;
+      const unknown = (await ctx.invoke(CHANNELS.ptySnapshot, { ptyId: 'p1' })) as Record<string, unknown>;
+      expect(Object.keys(unknown)).toEqual(['bytes']);
+      setAgentWatcher(null);
       setPtyPorts(null);
     });
 

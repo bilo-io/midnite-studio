@@ -1,3 +1,4 @@
+import type { PtyForeground } from '@midnite/studio-shared';
 import type { BrokerClient, EngineKeyReader, RuntimeWindow } from '@midnite/studio-runtime';
 
 /**
@@ -12,6 +13,7 @@ export type PtyAgentWatcher = {
   noteOutput: (ptyId: string) => void;
   untrack: (ptyId: string) => void;
   currentAgentId: (ptyId: string) => string | null;
+  currentForeground?: (ptyId: string) => PtyForeground | undefined;
 };
 
 export type PtyConfinePrepared = { ok: true; profile: string; release: () => void } | { ok: false; message: string };

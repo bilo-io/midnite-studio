@@ -6,6 +6,7 @@ import {
   createPty,
   fetchScrollbackSnapshot,
   killPty,
+  foregroundFor,
   livePtyFor,
   resizePty,
   sessionIdFor,
@@ -234,7 +235,9 @@ export const terminalMain = defineFeatureMain<TerminalMainServices>({
         const bytes = new Uint8Array(trimScrollback(await fetchScrollbackSnapshot(sessionId), SCROLLBACK_BYTES));
         // The size the pty last had, so the renderer parses these bytes at the width they were written for.
         const live = livePtyFor(sessionId);
-        return { bytes, ...(live ? { cols: live.cols, rows: live.rows } : {}) };
+        // Asked after the bytes are in hand: output since then would make the answer unknown.
+        const foreground = foregroundFor(ptyId);
+        return { bytes, ...(live ? { cols: live.cols, rows: live.rows } : {}), ...(foreground ? { foreground } : {}) };
       },
       () => ({ bytes: new Uint8Array(0) }),
     );

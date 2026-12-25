@@ -64,7 +64,7 @@ type Harness = {
   deps: AgentWatcherDeps;
   clock: ReturnType<typeof fakeClock>;
   emitted: { ptyId: string; agentId: string | null }[];
-  emittedCommands: { ptyId: string; command: string | null }[];
+  emittedCommands: { ptyId: string; command: string | null; atPrompt?: boolean }[];
   /** What the next `ps` read returns. `null` models a read that failed. */
   setRows: (rows: ProcessRow[] | null) => void;
   reads: () => number;
@@ -73,7 +73,7 @@ type Harness = {
 function harness(initial: ProcessRow[] | null = shellOnly): Harness {
   const clock = fakeClock();
   const emitted: { ptyId: string; agentId: string | null }[] = [];
-  const emittedCommands: { ptyId: string; command: string | null }[] = [];
+  const emittedCommands: { ptyId: string; command: string | null; atPrompt?: boolean }[] = [];
   let rows = initial;
   let reads = 0;
 
@@ -442,7 +442,7 @@ describe('createAgentWatcher', () => {
 
       expect(h.emittedCommands).toEqual([
         { ptyId: 'pty-1', command: 'pnpm dev' },
-        { ptyId: 'pty-1', command: null },
+        { ptyId: 'pty-1', command: null, atPrompt: true },
       ]);
     });
 
@@ -509,5 +509,83 @@ describe('createAgentWatcher', () => {
       watcher.untrack('pty-1');
       expect(watcher.currentAgentId('pty-1')).toBeNull();
     });
+  });
+});
+
+describe('the foreground answer a reattaching pane asks for', () => {
+  const row = (pid: number, stat: string, args: string, ppid = SHELL_PID): ProcessRow => ({
+    pid,
+    ppid,
+    stat,
+    rssBytes: 0,
+    cpuPercent: 0,
+    args,
+  });
+  const atPrompt = { command: null, atPrompt: true };
+
+  const probed = async (rows: ProcessRow[]) => {
+    const h = harness(rows);
+    const watcher = createAgentWatcher(h.deps);
+    watcher.track('pty-1', SHELL_PID, null);
+    watcher.noteOutput('pty-1');
+    h.clock.advance(QUIET_MS);
+    await settle();
+    return { h, watcher };
+  };
+
+  it('is unknown until something has been probed, and tells a bare prompt from that', async () => {
+    const h = harness(shellOnly);
+    const watcher = createAgentWatcher(h.deps);
+    watcher.track('pty-1', SHELL_PID, null);
+    expect(watcher.currentForeground('pty-1')).toBeUndefined();
+    expect(watcher.currentForeground('never-tracked')).toBeUndefined();
+
+    watcher.noteOutput('pty-1');
+    h.clock.advance(QUIET_MS);
+    await settle();
+    expect(watcher.currentForeground('pty-1')).toEqual(atPrompt);
+    expect(h.emittedCommands).toEqual([{ ptyId: 'pty-1', ...atPrompt }]);
+  });
+
+  it.each([
+    ['a login shell spelled -zsh', [row(SHELL_PID, 'Ss+', '-zsh', 1)], atPrompt],
+    ['a background job', [...shellOnly, row(2, 'S', 'sleep 100')], atPrompt],
+    ['a running program', withClaude, { command: 'claude' }],
+    ['ssh', [row(SHELL_PID, 'Ss', '-zsh', 1), row(2, 'S+', 'ssh host')], { command: 'ssh host' }],
+    ['a nested shell', [row(SHELL_PID, 'Ss', '-zsh', 1), row(2, 'S+', 'bash')], { command: 'bash' }],
+    ['a suspended TUI', [...shellOnly, row(2, 'T', 'vim')], { command: null }],
+    ['a shell replaced by exec', [row(SHELL_PID, 'Ss+', 'vim notes', 1)], { command: null }],
+  ])('answers %s', async (_name, rows, expected) => {
+    const { watcher } = await probed(rows);
+    expect(watcher.currentForeground('pty-1')).toEqual(expected);
+  });
+
+  // Also the program that starts and dies between two probes: nothing but the prompt is ever seen.
+  it('is unknown once output has arrived, and reports the prompt again after it', async () => {
+    const { h, watcher } = await probed(shellOnly);
+
+    watcher.noteOutput('pty-1');
+    expect(watcher.currentForeground('pty-1')).toBeUndefined();
+    h.clock.advance(QUIET_MS);
+    await settle();
+
+    expect(h.emittedCommands).toEqual([
+      { ptyId: 'pty-1', ...atPrompt },
+      { ptyId: 'pty-1', ...atPrompt },
+    ]);
+    expect(h.reads()).toBe(2);
+  });
+
+  it('does not call a pty idle when output arrived while the table was being read', async () => {
+    const h = harness(shellOnly);
+    const watcher = createAgentWatcher(h.deps);
+    watcher.track('pty-1', SHELL_PID, null);
+    watcher.noteOutput('pty-1');
+    h.clock.advance(QUIET_MS);
+    watcher.noteOutput('pty-1'); // a program starting just as the probe answers
+    await settle();
+
+    expect(h.emittedCommands).toEqual([]);
+    expect(watcher.currentForeground('pty-1')).toBeUndefined();
   });
 });

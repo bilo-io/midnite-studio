@@ -1,6 +1,7 @@
-import type { AgentDefinition } from '@midnite/studio-shared';
+import type { AgentDefinition, PtyForeground } from '@midnite/studio-shared';
 
 import {
+  atShellPrompt,
   commandLabel,
   foregroundOf,
   matchRunningAgent,
@@ -12,8 +13,8 @@ import {
  * When to look at a pty's process tree, and what to tell the renderer.
  *
  * `agent-process.ts` next door knows how to *read* the process table; this
- * module decides *when*, remembers what it last said, and speaks only when the
- * answer changes.
+ * module decides *when*, remembers what it last said, and speaks when the
+ * answer changes (and, so panes can tidy up, whenever a shell is at its prompt).
  *
  * ## Why this is its own file
  *
@@ -109,6 +110,11 @@ export type AgentWatcher = {
    * to pick which agent's markers apply to a chunk, without a second probe.
    */
   currentAgentId: (ptyId: string) => string | null;
+  /**
+   * What holds the pty's foreground, for a pane that is reattaching. `undefined` is unknown: never
+   * probed, or output has arrived since.
+   */
+  currentForeground: (ptyId: string) => PtyForeground | undefined;
 };
 
 export type AgentWatcherDeps = {
@@ -119,12 +125,11 @@ export type AgentWatcherDeps = {
   /** Send the change to the renderer. Called only when the answer differs. */
   emit: (event: { ptyId: string; agentId: string | null }) => void;
   /**
-   * Send a foreground-command change to the renderer. Called only when the
-   * answer differs — same change-only contract as {@link emit}, same
-   * QUIET_MS/ROWS_TTL_MS cadence, and read off the SAME `ps` snapshot rather
-   * than a second read.
+   * Send the foreground to the renderer: after every probe that finds the shell at its prompt, and
+   * otherwise only when the answer differs. Same QUIET_MS/ROWS_TTL_MS cadence as {@link emit}, read
+   * off the SAME `ps` snapshot rather than a second read.
    */
-  emitCommand: (event: { ptyId: string; command: string | null }) => void;
+  emitCommand: (event: { ptyId: string } & PtyForeground) => void;
   /** `setTimeout`, as a seam — a test drives the debounce rather than waiting. */
   setTimer: (fn: () => void, ms: number) => Timer;
   /** `Date.now`, as a seam for the shared-read TTL. */
@@ -153,6 +158,9 @@ type Tracked = {
    * cannot recognise a form, since it names whatever `ps` actually shows.
    */
   lastCommand: string | null;
+  /** Counts output; a probe's answer holds only while this has not moved. */
+  outputs: number;
+  answered: { outputs: number; foreground: PtyForeground } | null;
 };
 
 export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
@@ -179,6 +187,7 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     const entry = tracked.get(ptyId);
     if (!entry) return;
     entry.pending = null;
+    const outputs = entry.outputs;
 
     const [rows, roster] = await Promise.all([rowsNow(), deps.listRoster()]);
     /*
@@ -201,9 +210,21 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     */
     const fg = foregroundOf(rows, still.pid);
     const command = fg ? commandLabel(fg.args) : null;
-    if (command !== still.lastCommand) {
-      still.lastCommand = command;
-      deps.emitCommand({ ptyId, command });
+    // Output during the read means a program may just have started: "nothing running" cannot be
+    // trusted, and that output has already scheduled the probe that will answer properly.
+    if (command !== null || still.outputs === outputs) {
+      const atPrompt = command === null && atShellPrompt(rows, still.pid);
+      const foreground: PtyForeground = { command, ...(atPrompt ? { atPrompt: true } : {}) };
+      still.answered = { outputs, foreground };
+      /*
+        Change-only, except that a prompt is reported every time it is seen. A program that started
+        and died between two probes was never observed, so "prompt" then "prompt" is exactly when a
+        pane still holds the modes it left on; turning them off twice costs nothing.
+      */
+      if (atPrompt || command !== still.lastCommand) {
+        still.lastCommand = command;
+        deps.emitCommand({ ptyId, ...foreground });
+      }
     }
 
     const agentId = matchRunningAgent(rows, still.pid, roster);
@@ -259,6 +280,8 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
         observed: false,
         pending: null,
         lastCommand: null,
+        outputs: 0,
+        answered: null,
       });
     },
 
@@ -267,6 +290,7 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
       if (!entry) return;
       // Reset, not "start if idle": the point is silence, and a chatty terminal
       // should be read once it stops rather than in the middle of a build log.
+      entry.outputs += 1;
       entry.pending?.cancel();
       entry.pending = deps.setTimer(() => void probe(ptyId), QUIET_MS);
     },
@@ -278,6 +302,11 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
     },
 
     currentAgentId: (ptyId) => tracked.get(ptyId)?.lastKnown ?? null,
+
+    currentForeground: (ptyId) => {
+      const entry = tracked.get(ptyId);
+      return entry && entry.answered?.outputs === entry.outputs ? entry.answered.foreground : undefined;
+    },
   };
 }
 
@@ -285,7 +314,7 @@ export function createAgentWatcher(deps: AgentWatcherDeps): AgentWatcher {
 export function realAgentWatcherDeps(
   listRoster: () => Promise<readonly AgentDefinition[]>,
   emit: (event: { ptyId: string; agentId: string | null }) => void,
-  emitCommand: (event: { ptyId: string; command: string | null }) => void,
+  emitCommand: (event: { ptyId: string } & PtyForeground) => void,
 ): AgentWatcherDeps {
   return {
     readRows: readProcessRows,

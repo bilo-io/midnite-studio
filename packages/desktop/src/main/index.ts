@@ -166,6 +166,7 @@ import {
   sessionIdFor,
   setActivityDetector,
   setAgentWatcher,
+  subscribersFor,
 } from './pty-service';
 import { registerLoopRunsHandlers } from './ipc/loop-runs-handlers';
 import { registerLoopDriverHandlers } from './ipc/loop-driver-handlers';
@@ -678,8 +679,8 @@ export const startStudioMain: StartStudioMain = () => {
               }
             },
             (event) => {
-              const win = getMainWindow();
-              if (win && !win.isDestroyed()) {
+              // The pty's subscribers as well as the main window: a detached panel turns modes off too.
+              for (const win of subscribersFor(event.ptyId)) {
                 win.webContents.send(EVENT_CHANNELS.ptyCommandChanged, event);
               }
             },
