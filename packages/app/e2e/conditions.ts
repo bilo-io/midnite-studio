@@ -101,5 +101,5 @@ export async function pixelsSettledAfter(
  * of the title bar taken before this has whichever width the timer allowed.
  */
 export async function pageLabelFolded(page: Page): Promise<void> {
-  await expect(page.locator('header .breadcrumb-page-label')).toHaveAttribute('data-revealed', 'false');
+  await expect(page.locator('.breadcrumb-page-label')).toHaveAttribute('data-revealed', 'false');
 }

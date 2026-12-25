@@ -95,10 +95,8 @@ test('the title bar\'s live-agent count and a running loop launcher', async ({ p
   await page.mouse.move(0, 0);
   await pageLabelFolded(page);
   await animationsSettled(page);
-  // The whole bar, because the launcher's glow spills past the cluster's own box. The pill shows live weather.
-  await expect(page.locator('header').first()).toHaveScreenshot('titlebar-agents-live.png', {
-    mask: [page.getByTestId('titlebar-status-pill')],
-  });
+  // The whole bar, because the launcher's glow spills past the cluster's own box.
+  await expect(page.locator('header').first()).toHaveScreenshot('titlebar-agents-live.png');
 });
 
 test('the "+" tile under the pointer in Media ▸ Images', async ({ page }) => {
