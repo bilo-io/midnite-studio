@@ -128,4 +128,13 @@ describe('NotebookEditor', () => {
     });
     expect(screen.getByRole('alert').textContent).toContain('Not saved');
   });
+
+  it('toggles the Variables inspector drawer', () => {
+    mount();
+    expect(screen.queryByTestId('variables-inspector')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle variables inspector' }));
+    expect(screen.getByTestId('variables-inspector')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close variables inspector' }));
+    expect(screen.queryByTestId('variables-inspector')).toBeNull();
+  });
 });

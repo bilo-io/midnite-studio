@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
-import { LuArrowDown, LuArrowUp, LuCopy, LuPlus, LuTrash2 } from 'react-icons/lu';
+import { LuArrowDown, LuArrowUp, LuCopy, LuPlus, LuTrash2, LuVariable } from 'react-icons/lu';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
 import type { ScienceCell, ScienceNotebook } from '@midnite/studio-shared';
@@ -13,6 +13,7 @@ import { MoleculeCellView } from './molecule-cell';
 import { PlotCellView } from './plot-cell';
 import { MarkdownCell } from './markdown-cell';
 import { TableCellView } from './table-cell';
+import { VariablesInspector } from './variables-inspector';
 
 const KINDS: { kind: CellKind; label: string }[] = [
   { kind: 'markdown', label: 'Text' },
@@ -67,7 +68,28 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
   const [title, setTitle] = useState(state.notebook.title);
   const [adding, setAdding] = useState(false);
   const [activeCellId, setActiveCellId] = useState<string | null>(cells[0]?.id ?? null);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const cellRefs = useRef(new Map<string, HTMLElement>());
+
+  const insertSymbolIntoActiveCell = (symbol: string) => {
+    const active = activeCellId !== null ? cells.find((c) => c.id === activeCellId) : undefined;
+    const target =
+      active?.kind === 'compute'
+        ? active
+        : [...cells].reverse().find((c) => c.kind === 'compute');
+    if (target) {
+      const sep = target.source !== '' && !/[\s(+\-*/^,=[{]$/.test(target.source) ? ' ' : '';
+      const nextSource = `${target.source}${sep}${symbol}`;
+      setCell(target.id, { ...target, source: nextSource });
+      setActiveCellId(target.id);
+      const section = cellRefs.current.get(target.id);
+      section?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+      return;
+    }
+    const created = { ...blankCell('compute'), source: symbol };
+    draft.setCells((cs) => [...cs, created]);
+    setActiveCellId(created.id);
+  };
 
   const focusCell = (cellId: string | undefined) => {
     if (!cellId) return;
@@ -160,8 +182,24 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
         ) : state.dirty ? (
           <span className="text-xs opacity-60">Saving…</span>
         ) : null}
+        <button
+          type="button"
+          aria-pressed={inspectorOpen}
+          aria-label="Toggle variables inspector"
+          onClick={() => setInspectorOpen((v) => !v)}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${
+            inspectorOpen ? 'border-[#06b6d4]/60 bg-muted font-medium' : 'border-border hover:bg-muted'
+          }`}
+        >
+          <LuVariable className="h-3.5 w-3.5 text-[#06b6d4]" aria-hidden />
+          <span>Variables</span>
+          {compute.variables.length > 0 ? (
+            <span className="rounded-full bg-background/80 px-1.5 text-[10px] opacity-80">{compute.variables.length}</span>
+          ) : null}
+        </button>
       </header>
-      <div className="flex-1 space-y-3 overflow-auto p-4">
+      <div className="flex min-h-0 flex-1">
+        <div className="flex-1 space-y-3 overflow-auto p-4">
         {cells.map((cell, index) => {
           const isActive = activeCellId === cell.id;
           return (
@@ -251,6 +289,14 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
             </div>
           ) : null}
         </div>
+      </div>
+      {inspectorOpen ? (
+        <VariablesInspector
+          variables={compute.variables}
+          onInsert={insertSymbolIntoActiveCell}
+          onClose={() => setInspectorOpen(false)}
+        />
+      ) : null}
       </div>
     </div>
   );
