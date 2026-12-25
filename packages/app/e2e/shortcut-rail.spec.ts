@@ -151,7 +151,7 @@ test('hovering reveals a name without changing the surface', async ({ page }) =>
  * The two controls Theme C moved out of the title bar. Asserting the title bar
  * no longer has them is half the point — one control, one home.
  */
-test('the palette and Go-to-File live only on the rail', async ({ page }) => {
+test('the palette and Go-to-File live only on the rail', { tag: '@smoke' }, async ({ page }) => {
   await open(page);
   await expect(page.getByTestId('palette-toggle')).toBeVisible();
   await expect(page.getByTestId('files-toggle')).toBeVisible();
