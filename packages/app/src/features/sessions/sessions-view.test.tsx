@@ -1335,7 +1335,7 @@ describe('SessionsView', () => {
       expect(within(splitRow!).getByRole('separator', { name: 'Resize the sessions list' })).toBeTruthy();
     });
 
-    it('toggles between Sessions and Loops and renders Workflows and Councils as disabled TBA tabs', async () => {
+    it('toggles between Sessions and Loops and renders Graphs and Councils as disabled TBA tabs', async () => {
       historyResult.mockReturnValue({
         data: [
           closedSession({
@@ -1379,7 +1379,8 @@ describe('SessionsView', () => {
       const workflowsTab = screen.getByTestId('sessions-category-workflows') as HTMLButtonElement;
       const councilsTab = screen.getByTestId('sessions-category-councils') as HTMLButtonElement;
 
-      // Workflows and Councils are disabled with TBA badges.
+      // Graphs and Councils are disabled with TBA badges.
+      expect(workflowsTab.textContent).toContain('Graphs');
       expect(workflowsTab.disabled).toBe(true);
       expect(workflowsTab.textContent).toContain('TBA');
       expect(councilsTab.disabled).toBe(true);

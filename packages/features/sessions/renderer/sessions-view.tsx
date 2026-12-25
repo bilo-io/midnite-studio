@@ -121,7 +121,7 @@ const SESSION_CATEGORIES: readonly {
 }[] = [
   { id: 'sessions', label: 'Sessions', enabled: true },
   { id: 'loops', label: 'Loops', enabled: true },
-  { id: 'workflows', label: 'Workflows', enabled: false, tooltip: 'Workflows — TBA' },
+  { id: 'workflows', label: 'Graphs', enabled: false, tooltip: 'Graphs — TBA' },
   { id: 'councils', label: 'Councils', enabled: false, tooltip: 'Councils — TBA' },
 ];
 
@@ -927,7 +927,7 @@ function WorkflowRunSessionsGroup({
   const host = useSessionsHost();
   const { IconButton } = useFrameChrome();
   const workflows = host.workflows;
-  const title = workflowName ?? 'Workflow';
+  const title = workflowName ?? 'Graph';
   const ref = { workflowId: group.workflowId, runId: group.runId };
 
   // Workflows belong to the Agents app; the host reveals the run (Studio: its Workflows view, through
@@ -956,10 +956,10 @@ function WorkflowRunSessionsGroup({
       trailing={
         <>
           {workflows ? (
-            <IconButton icon={LuExternalLink} label="Reveal this run in the Workflows view" size="sm" onClick={reveal} />
+            <IconButton icon={LuExternalLink} label="Show this run in Graphs" size="sm" onClick={reveal} />
           ) : null}
           {openKillSwitch ? (
-            <IconButton icon={LuOctagonX} label="Kill switch for this workflow" size="sm" onClick={kill} />
+            <IconButton icon={LuOctagonX} label="Kill switch for this graph" size="sm" onClick={kill} />
           ) : null}
         </>
       }

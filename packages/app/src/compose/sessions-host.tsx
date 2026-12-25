@@ -5,7 +5,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { AgentAuditView } from '@midnite/studio-feature-mcp-tools/renderer';
 import { ChatPane, useChatEvents, useChatsStore } from '@midnite/studio-feature-chats/renderer';
 import { pushCouncilEntry } from '@midnite/studio-feature-councils/renderer';
-import { useWorkflowRevealStore, useWorkflows } from '@midnite/studio-feature-workflows/renderer';
 import type { ManagedSession, SessionsHost } from '@midnite/studio-feature-sessions/renderer';
 import { useGraphStore, useKnowledgeFiltersStore } from '@midnite/studio-frame';
 import type {
@@ -31,10 +30,10 @@ import { isOutputSession, resolveSessionAgentId, useTerminalStore } from '../fea
 import { useAgents } from '../features/terminal/use-agents';
 import { useCascadeReveal, useRevealCount } from '../lib/use-cascade-reveal';
 import { bridge } from '../services/bridge';
-import { requestHandoff } from '../services/handoff';
 import { useRefreshSessionHistory, useRepos, useSessionHistory } from '../services/queries';
 import { useSessionsStore } from '../store/sessions-store';
 import { DEFAULT_LAYOUT, LAYOUT_BOUNDS, useUiStore, type FabTab } from '../store/ui-store';
+import { revealGraphRun, useGraphNames } from './graph-runs';
 import { selectRepoForSessionOrChat } from './select-repo-for-item';
 
 /**
@@ -95,11 +94,6 @@ function useCommits(): readonly Commit[] {
 function useLoopIdBySession(): ReadonlyMap<string, string> {
   const runs = useLoopRuns().data;
   return useMemo(() => new Map(runs.map((run) => [run.sessionId, run.loopId])), [runs]);
-}
-
-function useWorkflowNames(): ReadonlyMap<string, string> | undefined {
-  const data = useWorkflows().data;
-  return useMemo(() => (data ? new Map(data.map((w) => [w.id, w.name])) : undefined), [data]);
 }
 
 function useRepoNames(): ReadonlyMap<string, string> {
@@ -182,13 +176,9 @@ export const STUDIO_SESSIONS_HOST = {
     },
   },
   workflows: {
-    useWorkflowNames,
+    useWorkflowNames: useGraphNames,
     Icon: VIEW_ICON.workflows,
-    revealRun: (ref) => {
-      useWorkflowRevealStore.getState().reveal(ref);
-      // Workflows belong to the Agents app; Studio's hand-off seam navigates in-process.
-      void requestHandoff({ app: 'agents', view: 'workflows' });
-    },
+    revealRun: revealGraphRun,
     openKillSwitch: (ref) => useUiStore.getState().openKillSwitch(ref),
   },
   loops: { useLoopIdBySession, loopIcon },

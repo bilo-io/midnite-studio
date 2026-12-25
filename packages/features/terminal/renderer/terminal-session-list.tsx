@@ -23,12 +23,15 @@ import {
   type SuiteAppId,
   type TerminalSession,
 } from '@midnite/studio-shared';
+import { IoIosGitNetwork } from 'react-icons/io';
 import {
   LuCheck,
+  LuExternalLink,
   LuFolderGit2,
   LuHistory,
   LuLayers,
   LuMoon,
+  LuOctagonX,
   LuPanelLeft,
   LuPanelRight,
   LuPencil,
@@ -40,18 +43,23 @@ import {
 } from 'react-icons/lu';
 
 import {
+  graphRunCollapseKey,
+  GRAPHS_GROUP,
   groupSessionsByFolder,
+  groupSessionsByGraphRun,
   groupSessionsByWorkspace,
+  isGraphSession,
   LOOPS_GROUP,
   OUTPUT_GROUP,
   normalizeFolderPath,
   reorderSessionsByGroupOrder,
   workspaceCollapseKey,
   type FolderGroup,
+  type GraphRunGroup,
   type WorkspaceGroup,
 } from './group-sessions';
 import { useShowAllApps, visibleInApp } from './app-filter';
-import { useTerminalHost, type TerminalWorkspace } from './host';
+import { useTerminalHost, type TerminalGraphRuns, type TerminalWorkspace } from './host';
 import { closeSessionWithConfirm } from './close-session';
 import { LoopSessionLabel } from './loop-session-label';
 import { endSessionsWithConfirm, previousBuildSessions } from './end-sessions';
@@ -77,6 +85,7 @@ import {
 /** A stable empty `sessions` array — `useActivityGlow` does no memoising of its own, so a fresh `[]` literal every render would defeat nothing here, but a shared reference costs nothing to reach for either. */
 const EMPTY_GLOW_SESSIONS: readonly ActivityGlowSessionInput[] = [];
 const EMPTY_WORKSPACES: readonly TerminalWorkspace[] = [];
+const NO_GRAPH_RUNS: TerminalGraphRuns = { names: undefined };
 
 export { groupSessionsByFolder, groupSessionsByWorkspace, LOOPS_GROUP, normalizeFolderPath, reorderSessionsByGroupOrder };
 
@@ -128,7 +137,12 @@ export function TerminalSessionList({
     so they read as a set of their own.
   */
   const loopSessions = useMemo(() => sessions.filter(isLoopSession), [sessions]);
-  const folderSessions = useMemo(() => sessions.filter((s) => !isLoopSession(s) && !isOutputSession(s)), [sessions]);
+  // A graph node's session belongs to its run, not to the folder it happened to start in.
+  const graphRuns = useMemo(() => groupSessionsByGraphRun(sessions), [sessions]);
+  const folderSessions = useMemo(
+    () => sessions.filter((s) => !isLoopSession(s) && !isOutputSession(s) && !isGraphSession(s)),
+    [sessions],
+  );
   // A Guardian action's run is not a shell in a folder: its tabs read as a set of their own, newest first.
   const outputSessions = useMemo(() => sessions.filter(isOutputSession).reverse(), [sessions]);
   const workspaces = host.useWorkspaces?.() ?? EMPTY_WORKSPACES;
@@ -145,6 +159,7 @@ export function TerminalSessionList({
     () => [
       ...(outputSessions.length > 0 && isOpen(OUTPUT_GROUP) ? outputSessions : []),
       ...(loopSessions.length > 0 && isOpen(LOOPS_GROUP) ? loopSessions : []),
+      ...(isOpen(GRAPHS_GROUP) ? graphRuns.filter((run) => isOpen(graphRunCollapseKey(run))).flatMap((run) => run.items) : []),
       ...workspaceGroups.flatMap((ws) =>
         isOpen(workspaceCollapseKey(ws.id))
           ? ws.folders.filter((g) => isOpen(g.repoId)).flatMap((g) => g.items)
@@ -152,7 +167,7 @@ export function TerminalSessionList({
       ),
       ...ungroupedFolders.filter((g) => isOpen(g.repoId)).flatMap((g) => g.items),
     ],
-    [outputSessions, loopSessions, workspaceGroups, ungroupedFolders, isOpen],
+    [outputSessions, loopSessions, graphRuns, workspaceGroups, ungroupedFolders, isOpen],
   );
 
   /*
@@ -317,6 +332,19 @@ export function TerminalSessionList({
             items={loopSessions}
             open={isOpen(LOOPS_GROUP)}
             onToggle={() => toggle(LOOPS_GROUP)}
+            activeId={activeId}
+            agents={agents}
+            liveAgentId={liveAgentId}
+            legacy={legacy}
+            tagApps={tagApps}
+            sessions={sessions}
+          />
+        ) : null}
+        {graphRuns.length > 0 ? (
+          <GraphsGroupRow
+            runs={graphRuns}
+            isOpen={isOpen}
+            onToggle={toggle}
             activeId={activeId}
             agents={agents}
             liveAgentId={liveAgentId}
@@ -677,6 +705,119 @@ function LoopsGroupRow({
             />
           ))}
         </SortableList>
+      </ExplorerGroup>
+    </div>
+  );
+}
+
+/**
+ * The "Graphs" group: every session a graph run's agent and script nodes
+ * started, one nested accordion per run headed by the graph's name. Like
+ * "Loops" it is pinned above the folders and offers no "new session" picker:
+ * only running a graph puts a row here.
+ */
+function GraphsGroupRow({
+  runs,
+  isOpen,
+  onToggle,
+  activeId,
+  agents,
+  liveAgentId,
+  legacy,
+  tagApps,
+  sessions,
+}: {
+  runs: GraphRunGroup[];
+  isOpen: (key: string) => boolean;
+  onToggle: (key: string) => void;
+  activeId: string | null;
+  agents: AgentDefinition[];
+  liveAgentId: Record<string, string | null>;
+  legacy: Record<string, boolean>;
+  tagApps: boolean;
+  sessions: TerminalSession[];
+}) {
+  const host = useTerminalHost();
+  const { IconButton } = useFrameChrome();
+  const profiles = host.useAgentProfiles?.();
+  const { names, revealRun, openKillSwitch } = host.useGraphRuns?.() ?? NO_GRAPH_RUNS;
+  const holdsActive = (run: GraphRunGroup) => run.items.some((s) => s.id === activeId);
+
+  return (
+    <div data-testid="terminal-graphs-group">
+      <ExplorerGroup
+        title="Graphs"
+        count={runs.reduce((sum, run) => sum + run.items.length, 0)}
+        open={isOpen(GRAPHS_GROUP)}
+        onToggle={() => onToggle(GRAPHS_GROUP)}
+        bodyId="terminal-graphs"
+        guideLine={runs.some(holdsActive) ? 'active' : 'muted'}
+        leading={<IoIosGitNetwork aria-hidden className="h-3 w-3 shrink-0" />}
+      >
+        <div className="pl-3">
+          {runs.map((run) => {
+            const key = graphRunCollapseKey(run);
+            const ref = { workflowId: run.workflowId, runId: run.runId };
+            const title = names?.get(run.workflowId) ?? 'Graph';
+            return (
+              <ExplorerGroup
+                key={key}
+                title={title}
+                count={run.items.length}
+                open={isOpen(key)}
+                onToggle={() => onToggle(key)}
+                bodyId={`terminal-graph-run-${run.runId}`}
+                guideLine={holdsActive(run) ? 'active' : 'muted'}
+                leading={<IoIosGitNetwork aria-hidden className="h-3 w-3 shrink-0" />}
+                trailing={
+                  <>
+                    {revealRun ? (
+                      <IconButton
+                        icon={LuExternalLink}
+                        size="sm"
+                        label={`Show this run of ${title} in Graphs`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          revealRun(ref);
+                        }}
+                      />
+                    ) : null}
+                    {openKillSwitch ? (
+                      <IconButton
+                        icon={LuOctagonX}
+                        size="sm"
+                        label={`Kill switch for ${title}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openKillSwitch(ref);
+                        }}
+                      />
+                    ) : null}
+                  </>
+                }
+              >
+                <SortableList
+                  ids={run.items.map((s) => s.id)}
+                  onReorder={(reordered) => reorderWithinGroup(sessions, reordered)}
+                >
+                  {run.items.map((session) => (
+                    <SessionRow
+                      key={session.id}
+                      session={session}
+                      active={session.id === activeId}
+                      agent={resolveSessionAgent(session, agents, profiles)}
+                      runningAgent={resolveSessionAgent(session, agents, profiles, resolveSessionAgentId(session, liveAgentId) ?? null)}
+                      resolvedAgentId={resolveSessionAgentId(session, liveAgentId)}
+                      isAgentRow={isAgentRow(session, liveAgentId)}
+                      legacy={Boolean(legacy[session.id])}
+                      appTag={tagApps ? sessionAppId(session) : undefined}
+                    />
+                  ))}
+                </SortableList>
+              </ExplorerGroup>
+            );
+          })}
+        </div>
       </ExplorerGroup>
     </div>
   );

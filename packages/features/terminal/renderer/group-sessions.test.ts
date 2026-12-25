@@ -1,7 +1,7 @@
 import type { TerminalSession } from '@midnite/studio-shared';
 import { describe, expect, it } from 'vitest';
 
-import { groupSessionsByFolder, groupSessionsByWorkspace } from './group-sessions';
+import { groupSessionsByFolder, groupSessionsByGraphRun, groupSessionsByWorkspace } from './group-sessions';
 import type { TerminalWorkspace } from './host';
 
 const row = (id: string, over: Partial<TerminalSession> = {}): TerminalSession => ({
@@ -97,5 +97,29 @@ describe('groupSessionsByWorkspace', () => {
     const result = groupSessionsByWorkspace(folders, []);
     expect(result.workspaces).toEqual([]);
     expect(result.ungrouped).toEqual(folders);
+  });
+});
+
+describe('groupSessionsByGraphRun', () => {
+  const node = (id: string, workflowId: string, runId: string, createdAt: number) =>
+    row(id, { createdAt, workflowRunRef: { workflowId, runId, nodeId: `node-${id}` } });
+
+  it('makes one group per run, newest run first, keeping each run’s list order', () => {
+    const groups = groupSessionsByGraphRun([
+      node('b', 'wf', 'run-1', 2),
+      row('plain'),
+      node('a', 'wf', 'run-1', 1),
+      node('c', 'wf', 'run-2', 5),
+      node('d', 'other', 'run-3', 3),
+    ]);
+    expect(groups.map((g) => [g.workflowId, g.runId, g.items.map((s) => s.id)])).toEqual([
+      ['wf', 'run-2', ['c']],
+      ['other', 'run-3', ['d']],
+      ['wf', 'run-1', ['b', 'a']],
+    ]);
+  });
+
+  it('is empty when no session came from a graph', () => {
+    expect(groupSessionsByGraphRun([row('a')])).toEqual([]);
   });
 });
