@@ -12,6 +12,8 @@
  *   node scripts/perf/idle-cpu.mjs                    # focused, 5 min
  *   node scripts/perf/idle-cpu.mjs --blurred          # window sent to the back
  *   node scripts/perf/idle-cpu.mjs --seconds=120      # shorter window
+ *   node scripts/perf/idle-cpu.mjs --blurred --loop=armed     # with an armed, waiting loop driver
+ *   node scripts/perf/idle-cpu.mjs --blurred --loop=disarmed  # its control (see ./loop-arm.mjs)
  *   node scripts/perf/idle-cpu.mjs --json
  *   node scripts/perf/idle-cpu.mjs --blurred --assert # ...and fail on a spawned git/gh child
  *
@@ -69,6 +71,7 @@ import {
   stop,
 } from './electron-run.mjs';
 import { classifyProcess } from './classify-process.mjs';
+import { DEVTOOLS_LINE, armRequest, evaluateInApp, loopStateProblem } from './loop-arm.mjs';
 
 /** How often the subprocess census samples `ps` during the idle window. */
 const POLL_INTERVAL_MS = 2_000;
@@ -283,6 +286,12 @@ if (isMain) {
   const asJson = flag('json');
   const doAssert = flag('assert');
   const repo = mainWorktree(resolve(value('repo', REPO_ROOT)));
+  const loopMode = value('loop', null);
+
+  if (loopMode !== null && loopMode !== 'armed' && loopMode !== 'disarmed') {
+    console.error(`--loop must be armed or disarmed, got ${loopMode}`);
+    process.exit(2);
+  }
 
   if (!Number.isFinite(seconds) || seconds < 10) {
     console.error(`--seconds must be at least 10, got ${value('seconds', '300')}`);
@@ -293,12 +302,38 @@ if (isMain) {
 
   const profile = await seedProfile(repo, EXPECTED);
   process.stderr.write(`launching for a ${seconds}s ${blurred ? 'blurred' : 'focused'} window…\n`);
-  const run = await launch({ profile, repo, until: (m) => EXPECTED.every((n) => m.has(n)) });
+  // `--loop` opens a DevTools port in both modes, so the armed run and its control differ only in the arm.
+  let devtoolsUrl = null;
+  const run = await launch({
+    profile,
+    repo,
+    extraArgs: loopMode ? ['--remote-debugging-port=0'] : [],
+    until: (m) => EXPECTED.every((n) => m.has(n)) && (!loopMode || devtoolsUrl !== null),
+    onLine: (line) => {
+      devtoolsUrl ??= DEVTOOLS_LINE.exec(line.trim())?.[1] ?? null;
+    },
+  });
+  // A DevTools call that throws must not leave the launched app (and its broker) running.
+  const inApp = async (expression) => {
+    try {
+      return await evaluateInApp(devtoolsUrl, expression);
+    } catch (error) {
+      console.error(`could not reach the app over DevTools — ${error.message}`);
+      await stop(run.child, profile);
+      discardProfile(profile);
+      process.exit(2);
+    }
+  };
 
   if (!run.child.pid) {
     console.error('the app did not start');
     discardProfile(profile);
     process.exit(2);
+  }
+
+  if (loopMode === 'armed') {
+    const armed = await inApp(`window.midniteStudio.loopDriver.arm(${JSON.stringify(armRequest(new Date(), repo))})`);
+    process.stderr.write(`armed: ${JSON.stringify(armed)}\n`);
   }
 
   let blurOk = true;
@@ -349,6 +384,7 @@ if (isMain) {
 
   const cpuPercentOfOneCore = computeCpuDeltas(before, after, elapsedS);
   const mainRss = rssMb(run.child.pid);
+  const drivers = loopMode ? (await inApp('window.midniteStudio.loopDriver.state()')).value.drivers : null;
 
   await stop(run.child, profile);
   discardProfile(profile);
@@ -359,6 +395,7 @@ if (isMain) {
     cpuPercentOfOneCore,
     ...(withSeries ? { series } : {}),
     mainRssMb: mainRss,
+    ...(loopMode ? { loop: { mode: loopMode, drivers } } : {}),
     subprocessSpawns: {
       git: census.gitSpawns.length,
       gh: census.ghSpawns.length,
@@ -393,6 +430,14 @@ if (isMain) {
     if (report.subprocessSpawns.gh > 0) {
       console.log(`    gh:  ${census.ghSpawns.join('\n         ')}`);
     }
+    if (loopMode) console.log(`  loop driver (${loopMode}): ${JSON.stringify(drivers)}\n`);
+  }
+
+  // A run whose driver was not in the state being measured is not a measurement of it.
+  const loopProblem = loopMode ? loopStateProblem(loopMode, drivers) : null;
+  if (loopProblem) {
+    console.error(`loop driver check failed: ${loopProblem}`);
+    process.exit(1);
   }
 
   if (doAssert) {

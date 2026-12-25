@@ -111,7 +111,7 @@ const table = EXPECTED.map((name) => {
 });
 
 if (asJson) {
-  console.log(JSON.stringify({ runs, table, rssMb: results.map((r) => r.rssMb), missing }, null, 2));
+  console.log(JSON.stringify({ runs, table, rssMb: results.map((r) => r.rssMb), perRun: results.map((r) => Object.fromEntries(r.marks)), missing }, null, 2));
 } else {
   const width = Math.max(...EXPECTED.map((n) => n.length));
   console.log(`\ncold start — packaged-equivalent, ${runs} run${runs === 1 ? '' : 's'} (median)\n`);
