@@ -28,7 +28,7 @@ describe('ci-gate', () => {
 
   it('waits for every gating job, and skips by the outputs the workflow uses', () => {
     const yml = readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/ci.yml'), 'utf8');
-    const job = (name) => yml.split(new RegExp(`^  ${name}:$`, 'm'))[1].split(/^  [\w-]+:$/m)[0];
+    const job = (name) => yml.split(new RegExp(`^  ${name}:$`, 'm'))[1].split(/^ {2}[\w-]+:$/m)[0];
     expect(job('ci-gate')).toContain('needs: [detect-changes, gate-node, gate-audit, gate-node-app-test, gate-native, e2e]');
     for (const [name, output] of Object.entries(SKIPPABLE)) expect(job(name)).toContain(`if: needs.detect-changes.outputs.${output} == 'true'`);
   });

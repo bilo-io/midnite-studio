@@ -947,7 +947,8 @@ jobs:
 
       - name: E2E (smoke and the affected specs)
         if: needs.detect-changes.outputs.e2e_mode == 'targeted'
-        run: pnpm exec moon run app:e2e -- --grep "$GREP"
+        # Not `moon run app:e2e -- --grep`: moon hands its arguments to a shell again, which chokes on the regex.
+        run: pnpm exec moon run shared:build && pnpm -C packages/app exec playwright test --grep "$GREP"
         env:
           GREP: ${{ needs.detect-changes.outputs.e2e_grep }}
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}

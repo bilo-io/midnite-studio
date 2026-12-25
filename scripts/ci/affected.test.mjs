@@ -37,6 +37,10 @@ describe('the full suite', () => {
     },
   );
 
+  it('names the file that asked for it', () => {
+    expect(classify(['packages/shared/README.md', 'packages/shared/src/a.ts']).reason).toBe('full-suite trigger: packages/shared/src/a.ts');
+  });
+
   it('answers every doubt: an error, an empty diff, a root file nothing claims', () => {
     expect(classify([], { error: new Error('no merge base') })).toMatchObject({ ...everything, reason: 'fallback: no merge base' });
     expect(classify([])).toMatchObject(everything);

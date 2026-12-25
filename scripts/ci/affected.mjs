@@ -130,9 +130,9 @@ export function classifyChanges({ files = [], event = 'pull_request', branch = '
   if (event === 'push' && normalizeBranch(branch) === 'main') return full('push to main');
   if (error) return full(`fallback: ${error instanceof Error ? error.message : error}`);
   if (changed.length === 0) return full('empty diff');
-  const trigger = changed.find((f) => matchesAny(f, FULL_SUITE_TRIGGERS));
-  // A README inside packages/shared is still prose.
-  if (trigger && changed.some((f) => matchesAny(f, FULL_SUITE_TRIGGERS) && !f.endsWith('.md'))) return full(`full-suite trigger: ${trigger}`);
+// A README inside packages/shared is still prose.
+  const trigger = changed.find((f) => matchesAny(f, FULL_SUITE_TRIGGERS) && !f.endsWith('.md'));
+  if (trigger) return full(`full-suite trigger: ${trigger}`);
 
   const direct = new Set();
   const readers = new Set();
