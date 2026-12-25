@@ -20,9 +20,8 @@ import { animationsSettled, nextFrames, resizeViewport } from './conditions';
  * `src/features/terminal/terminal-panel-live.test.tsx` (the real panel with the pane stubbed; the probe and detector land as store
  * writes, and the chord goes through the keybinding dispatcher). Everything else stays: it needs the xterm pane, a pty create or
  * kill, real layout or computed stylesheet CSS (including the session-list dock side, which is `flex-row-reverse` plus geometry).
- * "an agent session keeps its mark until the probe contradicts it" stays because it looks like it fails against the app today (worth a separate look):
- * `resolveSessionAgentId` returns `undefined` for a probed-`null` session and `resolveSessionAgent`'s default parameter then
- * falls back to `session.agentId`, so the row keeps Claude's mark.
+ * "an agent session keeps its mark until the probe contradicts it" stays because it reads the row glyph's computed colour (the bug it
+ * caught, a probed-`null` session keeping Claude's mark, was fixed in #1852 and also has a Vitest case in `session-agent.test.ts`).
  *
  * Phase 116 Theme C, wave C5a: twelve more moved to `src/features/terminal/terminal-session-probe.test.tsx` (the `+` menu roster,
  * the process probe and activity glyphs reaching the session list, sleep, the header's path text).
