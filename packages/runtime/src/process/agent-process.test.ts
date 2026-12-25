@@ -13,6 +13,7 @@ import {
   matchRunningAgent,
   parsePsOutput,
   parsePsTable,
+  probeTarget,
   type ProcessRow,
 } from './agent-process';
 
@@ -439,5 +440,24 @@ describe('isOurProcess', () => {
 
   it('rejects unrelated process not spawned by midnite or ptys', () => {
     expect(isOurProcess(3000, sampleRows, [2000], 1000)).toBe(false);
+  });
+});
+
+describe('probeTarget', () => {
+  /**
+   * A roster `command` is a command LINE — `agents-store.test.ts` documents
+   * `claude --dangerously-skip-permissions` as a supported override, and the
+   * renderer types the whole thing into a shell. `command -v` takes a NAME, so
+   * handing it the line finds nothing and reports a working agent as missing:
+   * the probe disagreeing with the launch about the one thing it exists to
+   * predict.
+   */
+  it('takes the program name out of a command line with flags', () => {
+    expect(probeTarget('claude --dangerously-skip-permissions')).toBe('claude');
+    expect(probeTarget('  codex   --model o3  ')).toBe('codex');
+  });
+
+  it('leaves a bare command alone', () => {
+    expect(probeTarget('agy')).toBe('agy');
   });
 });

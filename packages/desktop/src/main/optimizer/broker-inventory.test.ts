@@ -2,7 +2,7 @@ import { basename } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { descendantsOf, type ProcessRow } from '../agent-process';
+import { descendantsOf, type ProcessRow } from '@midnite/studio-runtime';
 import {
   brokerArgvSocket,
   classifyBrokers,

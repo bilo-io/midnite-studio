@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ProcessRow } from '../agent-process';
+import type { ProcessRow } from '@midnite/studio-runtime';
 import type { BrokerInventory } from './broker-inventory';
 import { CACHE_ID, planFreeRam, runFreeRam, type FreeRamBrokerSession, type FreeRamDeps } from './free-ram';
 

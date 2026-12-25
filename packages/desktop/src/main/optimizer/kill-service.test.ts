@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { parsePsTable, type ProcessRow } from '../agent-process';
+import { parsePsTable, type ProcessRow } from '@midnite/studio-runtime';
 import { classifyBrokers, EMPTY_INVENTORY } from './broker-inventory';
 import { agentOwnerLabels, getProcessTableResult, killProcess, killTree } from './kill-service';
 

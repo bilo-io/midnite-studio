@@ -6,7 +6,6 @@ import {
   parseAgentVersion,
   parseProbeOutput,
   probeAgents,
-  probeTarget,
   PROBE_TTL_MS,
   resetAgentProbeCache,
 } from './agent-probe';
@@ -197,25 +196,6 @@ describe('parseAgentVersion', () => {
     ['command not found', null],
   ])('parses %j as %j', (input, expected) => {
     expect(parseAgentVersion(input)).toBe(expected);
-  });
-});
-
-describe('probeTarget', () => {
-  /**
-   * A roster `command` is a command LINE — `agents-store.test.ts` documents
-   * `claude --dangerously-skip-permissions` as a supported override, and the
-   * renderer types the whole thing into a shell. `command -v` takes a NAME, so
-   * handing it the line finds nothing and reports a working agent as missing:
-   * the probe disagreeing with the launch about the one thing it exists to
-   * predict.
-   */
-  it('takes the program name out of a command line with flags', () => {
-    expect(probeTarget('claude --dangerously-skip-permissions')).toBe('claude');
-    expect(probeTarget('  codex   --model o3  ')).toBe('codex');
-  });
-
-  it('leaves a bare command alone', () => {
-    expect(probeTarget('agy')).toBe('agy');
   });
 });
 

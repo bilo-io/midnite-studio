@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import type { ProcessInfo } from '@midnite/studio-shared';
 import type { ProcessMetric } from 'electron';
 
-import { descendantsOf, isOurProcess, type ProcessRow } from '../agent-process';
+import { descendantsOf, isOurProcess, type ProcessRow } from '@midnite/studio-runtime';
 
 /**
  * Derives a clean process command name from an argv string.
