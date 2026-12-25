@@ -72,3 +72,22 @@ export function fillImage(image: { data: Uint8ClampedArray }, cells: ArrayLike<n
     d[o + 3] = 255;
   }
 }
+
+/** Writes a cell-age heatmap snapshot into `image` using a colour lookup function. */
+export function fillHeatmapImage(
+  image: { data: Uint8ClampedArray },
+  ages: Uint16Array,
+  count: number,
+  colorForAge: (age: number) => readonly [number, number, number],
+): void {
+  const d = image.data;
+  const n = Math.min(count, ages.length);
+  for (let i = 0; i < n; i++) {
+    const c = colorForAge(ages[i]!);
+    const o = i * 4;
+    d[o] = c[0];
+    d[o + 1] = c[1];
+    d[o + 2] = c[2];
+    d[o + 3] = 255;
+  }
+}

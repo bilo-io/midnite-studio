@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { ELEMENTARY_MAX_WIDTH, ELEMENTARY_MIN_WIDTH, type ElementaryParams } from '../sims/elementary';
 import { LIFE_PRESETS, parseRule, RULE_HINT, type LifeParams } from '../sims/life';
 import { parseRle, PATTERNS, fitProblem, type RlePattern } from '../sims/rle';
+import type { AutomataColorMode } from '../sims/visual-helpers';
 
 export type Mode = 'life' | 'elementary';
 
@@ -20,6 +21,12 @@ type Props = {
   onElementary(params: ElementaryParams): void;
   /** Stamps a pattern at the grid centre; returns an error message when it cannot (too big, no grid yet). */
   onStamp(pattern: RlePattern): string | null;
+  onPreviewPattern?: (pattern: RlePattern | null) => void;
+  previewActive?: boolean;
+  colorMode?: AutomataColorMode;
+  onColorMode?: (mode: AutomataColorMode) => void;
+  showGrid?: boolean;
+  onShowGrid?: (show: boolean) => void;
   gridSize: [number, number];
   /** Rendered at the foot of the panel (the scenario list). */
   children?: ReactNode;
@@ -122,6 +129,23 @@ export function AutomataPanel(p: Props) {
             <button className="flex-1 rounded bg-muted px-2 py-1 text-sm" onClick={() => stamp(parseRle(PATTERNS.find((x) => x.name === pattern)!.rle))}>
               Stamp
             </button>
+            <button
+              className={`flex-1 rounded px-2 py-1 text-sm ${p.previewActive ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}
+              onClick={() => {
+                if (p.previewActive) {
+                  p.onPreviewPattern?.(null);
+                  return;
+                }
+                const parsed = parseRle(PATTERNS.find((x) => x.name === pattern)!.rle);
+                if ('error' in parsed) setProblem(parsed.error);
+                else {
+                  setProblem(null);
+                  p.onPreviewPattern?.(parsed);
+                }
+              }}
+            >
+              {p.previewActive ? 'Cancel' : 'Place…'}
+            </button>
             <button className="flex-1 rounded bg-muted px-2 py-1 text-sm" onClick={() => setPasting(true)}>
               Paste RLE…
             </button>
@@ -146,7 +170,7 @@ export function AutomataPanel(p: Props) {
             </div>
           )}
           {problem !== null && <span role="alert" className="text-xs text-destructive">{problem}</span>}
-          <p className="text-xs text-muted-foreground">Drag to draw, right-drag or Alt to erase, Shift-drag to pan, wheel to zoom.</p>
+          <p className="text-xs text-muted-foreground">Drag to draw, right-drag or Alt to erase, middle/Space/Shift-drag to pan, wheel to zoom.</p>
         </>
       ) : (
         <>
@@ -180,6 +204,29 @@ export function AutomataPanel(p: Props) {
           </label>
         </>
       )}
+      <div className="flex flex-col gap-1.5 border-t border-border pt-2">
+        <label className={label}>
+          Coloring
+          <select
+            aria-label="Coloring"
+            className={field}
+            value={p.colorMode ?? 'classic'}
+            onChange={(e) => p.onColorMode?.(e.target.value as AutomataColorMode)}
+          >
+            <option value="classic">Classic monochrome</option>
+            <option value="heatmap">Age heatmap</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            aria-label="Gridlines"
+            checked={p.showGrid ?? true}
+            onChange={(e) => p.onShowGrid?.(e.target.checked)}
+          />
+          Gridlines (when zoomed in)
+        </label>
+      </div>
       {p.children}
     </aside>
   );

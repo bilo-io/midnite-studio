@@ -1,10 +1,28 @@
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls, Stars } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { BufferAttribute, BufferGeometry, Line, LineBasicMaterial, type Mesh } from 'three';
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Line,
+  LineBasicMaterial,
+  SpriteMaterial,
+  type Group,
+} from 'three';
 
+import { PostEffects } from '../components/post-effects';
 import type { Body } from '../sims/nbody';
 import { TRAIL_LENGTH, type Trails } from '../sims/trails';
+import {
+  isStarBody,
+  lerpCameraTarget,
+  resolveCameraFollowTarget,
+  writeTrailColorRamp,
+  type CameraFollowTarget,
+  type RenderQuality,
+} from '../sims/visual-helpers';
 
 /** What the view's frame callback fills and the scene reads each render frame. */
 export type NBodyStore = { positions: Float32Array; trails: Trails };
@@ -12,19 +30,81 @@ export type NBodyStore = { positions: Float32Array; trails: Trails };
 export type StoreRef = { current: NBodyStore };
 export type CameraTarget = { x: number; y: number; z: number };
 
-function BodyMesh({ body, index, store, scale }: { body: Body; index: number; store: StoreRef; scale: number }) {
-  const ref = useRef<Mesh>(null);
+const COSMIC_BG = '#050814';
+
+/** Builds a soft radial glow texture for star coronas (returns `null` outside a DOM canvas). */
+function createCoronaTexture(): CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const half = size / 2;
+  const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.22, 'rgba(255,248,220,0.75)');
+  grad.addColorStop(0.55, 'rgba(255,210,130,0.18)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function BodyMesh({
+  body,
+  index,
+  store,
+  scale,
+  isStar,
+  coronaTexture,
+}: {
+  body: Body;
+  index: number;
+  store: StoreRef;
+  scale: number;
+  isStar: boolean;
+  coronaTexture: CanvasTexture | null;
+}) {
+  const groupRef = useRef<Group>(null);
+  const haloMaterial = useMemo(() => {
+    if (!isStar || !coronaTexture) return null;
+    return new SpriteMaterial({
+      map: coronaTexture,
+      color: body.color,
+      transparent: true,
+      opacity: 0.72,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+  }, [body.color, coronaTexture, isStar]);
+
+  useEffect(() => () => haloMaterial?.dispose(), [haloMaterial]);
+
   useFrame(() => {
-    const m = ref.current;
+    const g = groupRef.current;
     const p = store.current.positions;
-    if (m === null || p.length < 3 * index + 3) return;
-    m.position.set(p[3 * index]!, p[3 * index + 1]!, p[3 * index + 2]!);
+    if (g === null || p.length < 3 * index + 3) return;
+    g.position.set(p[3 * index]!, p[3 * index + 1]!, p[3 * index + 2]!);
   });
+
+  const radius = Math.max(body.radius * scale, 1e-4);
   return (
-    <mesh ref={ref} scale={Math.max(body.radius * scale, 1e-4)}>
-      <sphereGeometry args={[1, 24, 16]} />
-      <meshStandardMaterial color={body.color} emissive={body.color} emissiveIntensity={0.35} />
-    </mesh>
+    <group ref={groupRef}>
+      <mesh scale={radius}>
+        <sphereGeometry args={[1, 48, 32]} />
+        {isStar ? (
+          <meshStandardMaterial color={body.color} emissive={body.color} emissiveIntensity={1.6} roughness={0.25} metalness={0.05} toneMapped={false} />
+        ) : (
+          <meshStandardMaterial color={body.color} emissive={body.color} emissiveIntensity={0.28} roughness={0.55} metalness={0.18} />
+        )}
+      </mesh>
+      {haloMaterial && <sprite material={haloMaterial} scale={[radius * 5.2, radius * 5.2, 1]} />}
+    </group>
   );
 }
 
@@ -32,8 +112,16 @@ function TrailLine({ body, index, store }: { body: Body; index: number; store: S
   const line = useMemo(() => {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(TRAIL_LENGTH * 3), 3));
-    return new Line(g, new LineBasicMaterial({ color: body.color, transparent: true, opacity: 0.7 }));
-  }, [body.color]);
+    g.setAttribute('color', new BufferAttribute(new Float32Array(TRAIL_LENGTH * 3), 3));
+    const mat = new LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    });
+    return new Line(g, mat);
+  }, []);
+
   useEffect(
     () => () => {
       line.geometry.dispose();
@@ -41,33 +129,126 @@ function TrailLine({ body, index, store }: { body: Body; index: number; store: S
     },
     [line],
   );
+
   useFrame(() => {
-    const attr = line.geometry.getAttribute('position') as BufferAttribute;
+    const posAttr = line.geometry.getAttribute('position') as BufferAttribute;
+    const colAttr = line.geometry.getAttribute('color') as BufferAttribute;
     const t = store.current.trails;
-    const n = t.count > index ? t.write(index, attr.array as Float32Array) : 0;
-    attr.needsUpdate = true;
+    const n = t.count > index ? t.write(index, posAttr.array as Float32Array) : 0;
+    writeTrailColorRamp(colAttr.array as Float32Array, n, body.color);
+    posAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
     line.geometry.setDrawRange(0, n);
   });
+
   return <primitive object={line} />;
 }
 
-/** The 3D scene (Phase 127 Theme D.3): z-up, orbit controls, a sphere and an optional trail per body. */
-export function NBodyScene(p: { bodies: Body[]; store: StoreRef; bodyScale: number; trails: boolean; distance: number; target: CameraTarget }) {
+function OrbitalReferenceGrid({ distance }: { distance: number }) {
+  const gridSize = Math.max(2, distance * 2.2);
   return (
-    <Canvas camera={{ position: [0, -p.distance, p.distance * 0.6], up: [0, 0, 1], fov: 50, near: p.distance / 1e4, far: p.distance * 1e3 }}>
-      <ambientLight intensity={0.7} />
-      <directionalLight position={[1, -1, 2]} intensity={1.2} />
-      <OrbitControls
-        makeDefault
-        onChange={(e) => {
-          const t = (e?.target as { target: CameraTarget } | undefined)?.target;
-          if (t) Object.assign(p.target, { x: t.x, y: t.y, z: t.z });
-        }}
-      />
+    <group>
+      <gridHelper args={[gridSize, 24, '#334155', '#1e293b']} rotation={[Math.PI / 2, 0, 0]} />
+      <axesHelper args={[gridSize * 0.35]} />
+    </group>
+  );
+}
+
+function CameraController({
+  bodies,
+  store,
+  target,
+  followMode,
+}: {
+  bodies: Body[];
+  store: StoreRef;
+  target: CameraTarget;
+  followMode: CameraFollowTarget;
+}) {
+  const controlsRef = useRef<{ target: { x: number; y: number; z: number }; update(): void } | null>(null);
+
+  useFrame((_, delta) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const desired = resolveCameraFollowTarget(followMode, bodies, store.current.positions);
+    if (!desired) return;
+    const next = lerpCameraTarget(controls.target, desired, Math.min(1, delta * 5));
+    controls.target.x = next.x;
+    controls.target.y = next.y;
+    controls.target.z = next.z;
+    controls.update();
+    Object.assign(target, next);
+  });
+
+  return (
+    <OrbitControls
+      ref={controlsRef as never}
+      makeDefault
+      enableDamping
+      dampingFactor={0.08}
+      onChange={(e) => {
+        const t = (e?.target as { target: CameraTarget } | undefined)?.target;
+        if (t) Object.assign(target, { x: t.x, y: t.y, z: t.z });
+      }}
+    />
+  );
+}
+
+export type NBodySceneProps = {
+  bodies: Body[];
+  store: StoreRef;
+  bodyScale: number;
+  trails: boolean;
+  distance: number;
+  target: CameraTarget;
+  showGrid?: boolean;
+  followMode?: CameraFollowTarget;
+  quality?: RenderQuality;
+};
+
+/**
+ * The 3D n-body scene (Phase 127 Theme D.3, upgraded Phase 158 Theme G): z-up, cosmic starfield,
+ * luminous star halos with optional selective bloom, vertex-color fading trails, reference grid,
+ * and smooth camera follow.
+ */
+export function NBodyScene(p: NBodySceneProps) {
+  const showGrid = p.showGrid ?? false;
+  const followMode = p.followMode ?? 'none';
+  const quality = p.quality ?? 'standard';
+  const coronaTexture = useMemo(() => createCoronaTexture(), []);
+
+  useEffect(() => () => coronaTexture?.dispose(), [coronaTexture]);
+
+  const starsRadius = Math.max(100, p.distance * 12);
+
+  return (
+    <Canvas
+      camera={{ position: [0, -p.distance, p.distance * 0.6], up: [0, 0, 1], fov: 50, near: p.distance / 1e4, far: p.distance * 1e3 }}
+      data-quality={quality}
+      data-grid={showGrid ? 'on' : 'off'}
+      data-trails={p.trails ? 'on' : 'off'}
+    >
+      <color attach="background" args={[COSMIC_BG]} />
+      <fog attach="fog" args={[COSMIC_BG, p.distance * 4, p.distance * 24]} />
+      <Stars radius={starsRadius} depth={starsRadius * 0.5} count={2400} factor={3.2} saturation={0.15} fade speed={0.25} />
+      <ambientLight intensity={0.35} />
+      <hemisphereLight args={['#93c5fd', '#0f172a', 0.45]} />
+      <directionalLight position={[p.distance, -p.distance, p.distance * 1.6]} intensity={1.35} color="#f8fafc" />
+      <CameraController bodies={p.bodies} store={p.store} target={p.target} followMode={followMode} />
+      {showGrid && <OrbitalReferenceGrid distance={p.distance} />}
       {p.bodies.map((b, i) => (
-        <BodyMesh key={`${i}-${b.name}`} body={b} index={i} store={p.store} scale={p.bodyScale} />
+        <BodyMesh
+          key={`${i}-${b.name}`}
+          body={b}
+          index={i}
+          store={p.store}
+          scale={p.bodyScale}
+          isStar={isStarBody(p.bodies, i)}
+          coronaTexture={coronaTexture}
+        />
       ))}
       {p.trails && p.bodies.map((b, i) => <TrailLine key={`t${i}-${b.name}`} body={b} index={i} store={p.store} />)}
+      <PostEffects quality={quality} intensity={0.58} luminanceThreshold={1.0} />
     </Canvas>
   );
 }
