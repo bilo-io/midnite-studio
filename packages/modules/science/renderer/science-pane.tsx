@@ -20,7 +20,7 @@ export function SciencePane({ view, onView }: { view: string; onView: (view: str
         {view === 'templates' ? (
           <TemplatesView onView={onView} />
         ) : view === 'reference' ? (
-          <ReferenceView />
+          <ReferenceView onView={onView} />
         ) : (
           <NotebooksView onView={onView} />
         )}
