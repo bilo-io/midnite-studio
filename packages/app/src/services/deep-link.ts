@@ -133,8 +133,9 @@ export function useDeepLinks(): void {
               void import('@midnite/studio-module-science/renderer')
                 .then(({ openNotebook }) => openNotebook(notebook))
                 .then((res) => {
-                  if (!res.ok) addToast({ message: `Couldn't open that notebook: ${res.kind === 'error' ? res.message : 'unknown error'}`, status: 'error' });
-                });
+                  if (!res.ok) throw new Error(res.kind === 'error' ? res.message : 'unknown error');
+                })
+                .catch((e: unknown) => addToast({ message: `Couldn't open that notebook: ${e instanceof Error ? e.message : String(e)}`, status: 'error' }));
             }
           } else if (tab !== undefined) useUiStore.getState().setMediaTab(tab as MediaTab);
           if (link.page !== undefined && view === 'settings') useUiStore.getState().setSettingsPage(link.page);
