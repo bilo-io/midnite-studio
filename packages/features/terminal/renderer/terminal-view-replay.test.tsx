@@ -146,11 +146,12 @@ describe('TerminalView replaying a live pty snapshot', () => {
 
 describe('TerminalView replaying a TUI that still wants focus reports', () => {
   /** The pane takes focus while the snapshot is still in flight, as it does on a reveal. */
-  const replay = async (autoFocus = true) => {
+  const replay = async (autoFocus = true, beforeAnswer?: () => void) => {
     live();
     let answer!: (value: { bytes: Uint8Array }) => void;
     snapshot.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await act(async () => void mount(autoFocus));
+    beforeAnswer?.();
     await act(async () => answer({ bytes: enc(RUNNING) }));
     await parsed();
   };
@@ -162,6 +163,17 @@ describe('TerminalView replaying a TUI that still wants focus reports', () => {
 
   it('says nothing for a pane without focus', async () => {
     await replay(false);
+    expect(sent()).toEqual([]);
+  });
+
+  // A window blur leaves the textarea as `activeElement`; only xterm knows the focus went.
+  it('says nothing when the window lost focus but the textarea is still the active element', async () => {
+    await replay(true, () => {
+      const textarea = document.querySelector('textarea')!;
+      expect(document.activeElement).toBe(textarea);
+      act(() => void textarea.dispatchEvent(new FocusEvent('blur')));
+      expect(document.activeElement).toBe(textarea);
+    });
     expect(sent()).toEqual([]);
   });
 

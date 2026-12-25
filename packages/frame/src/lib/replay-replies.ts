@@ -83,7 +83,8 @@ export function createReplayReplyGuard(): ReplayReplyGuard {
     },
     blocks(data) {
       if (parsing === 0 || !isXtermAutoReply(data)) return false;
-      if (data === '\x1b[I' || data === '\x1b[O') droppedFocus = true;
+      // The last report wins: xterm's own `O` means a window blur the textarea cannot show.
+      if (data === '\x1b[I' || data === '\x1b[O') droppedFocus = data === '\x1b[I';
       return true;
     },
   };
