@@ -1682,6 +1682,19 @@ html[data-motion='reduced'] .tab-loop-active-arc::after {
     linear-gradient(to left, #000 0, transparent 16px);
 }
 
+/* The "Graphs" group wears the same arc with its ring cut into dashes, one
+ * strip per edge, so the two groups can be told apart at a glance. */
+.graphs-group-orbit::before {
+  padding: 0;
+  --dash: #000 0 7px, transparent 7px 13px;
+  mask:
+    repeating-linear-gradient(to right, var(--dash)) top / 100% 2px no-repeat,
+    repeating-linear-gradient(to right, var(--dash)) bottom / 100% 2px no-repeat,
+    repeating-linear-gradient(to bottom, var(--dash)) left / 2px 100% no-repeat,
+    repeating-linear-gradient(to bottom, var(--dash)) right / 2px 100% no-repeat;
+  mask-composite: add;
+}
+
 html:not([data-window-focused='false']) .loops-group-orbit {
   animation-play-state: running;
 }

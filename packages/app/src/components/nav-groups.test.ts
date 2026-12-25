@@ -101,6 +101,7 @@ describe('the rail groups', () => {
     expect(labels('science')).toEqual([
       ['Notebooks', 'science'],
       ['Templates', 'science'],
+      ['Reference', 'science'],
     ]);
     expect(labels('health')).toEqual([
       ['Today', 'health'],

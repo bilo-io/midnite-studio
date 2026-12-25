@@ -57,6 +57,8 @@ export type ExecutorContext = {
    */
   workflowId: string;
   runId: string;
+  /** The folder the run works in. A node's own working directory wins; unset means the home directory. */
+  cwd?: string;
   /**
    * Record this node's `TerminalSession` id onto the run (Phase 95 Theme J),
    * as soon as `agent`/`script` know it — not only once the node settles.

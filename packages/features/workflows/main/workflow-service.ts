@@ -12,6 +12,7 @@ import {
   type WorkflowRun,
 } from '@midnite/studio-shared';
 
+import { workflowsPorts } from './ports';
 import { pollGateApprovals, type WaitingLinkedGate } from './workflow/gate-forge-service';
 import {
   cancelWorkflowRun,
@@ -98,6 +99,9 @@ export function configureWorkflows(
   runsLoading = null;
   onWorkflowsChangedThunk = () => undefined;
 }
+
+/** The repository, and optionally one of its worktrees, a run works in. */
+export type WorkflowRunTarget = { repoId: string; worktreePath?: string };
 
 function emitChanged(run: WorkflowRun): void {
   // The composer's `emit` is a no-op when the window is gone (a send to a destroyed window would throw).
@@ -240,8 +244,8 @@ async function saveRun(run: WorkflowRun): Promise<void> {
   await runsStore.save(runs);
 }
 
-function engineDeps(triggerPayload?: unknown): EngineDeps {
-  return { saveRun, getRun, emitChanged, defaultTimeoutMs, triggerPayload };
+function engineDeps(triggerPayload?: unknown, cwd?: string): EngineDeps {
+  return { saveRun, getRun, emitChanged, defaultTimeoutMs, triggerPayload, ...(cwd ? { cwd } : {}) };
 }
 
 /**
@@ -250,15 +254,27 @@ function engineDeps(triggerPayload?: unknown): EngineDeps {
  * PR's own facts for a `forge-pr` fire (`trigger-scheduler.ts`'s only caller
  * of this with a payload). Every other caller of `runWorkflow` — the IPC
  * handler, MCP, the scheduler's own `schedule` tick — passes none.
+ *
+ * `target` is the repository the steps work in: the one selected in the app
+ * for a Run click, the watched one for a pull request trigger. A schedule or
+ * an MCP call names none, and its steps start in the home directory.
  */
 export async function runWorkflow(
   workflowId: string,
   triggerPayload?: unknown,
+  target?: WorkflowRunTarget,
 ): Promise<GitOpResult<WorkflowRun>> {
   const workflow = await getWorkflow(workflowId);
   if (!workflow) return failure('That graph no longer exists.');
   await ensureRunsLoaded();
-  return startWorkflowRun(workflow, engineDeps(triggerPayload));
+  let cwd: string | undefined;
+  if (target) {
+    // Refused rather than quietly started somewhere else: an agent must not work in a folder nobody chose.
+    const resolved = await workflowsPorts().repos?.resolveWorkdir(target.repoId, target.worktreePath);
+    if (!resolved) return failure('The selected repository or worktree is no longer available. Select another and run again.');
+    cwd = resolved;
+  }
+  return startWorkflowRun(workflow, engineDeps(triggerPayload, cwd));
 }
 
 export async function cancelRun(runId: string): Promise<GitOpResult> {
@@ -273,7 +289,7 @@ export async function resumeRun(runId: string): Promise<GitOpResult<WorkflowRun>
   if (!run) return failure('That run no longer exists.');
   const workflow = await getWorkflow(run.workflowId);
   if (!workflow) return failure('The graph this run belongs to no longer exists.');
-  return resumeWorkflowRun(workflow, run, engineDeps());
+  return resumeWorkflowRun(workflow, run, engineDeps(undefined, run.cwd));
 }
 
 /**

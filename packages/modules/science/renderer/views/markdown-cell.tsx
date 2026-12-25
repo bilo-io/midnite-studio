@@ -11,11 +11,18 @@ const REMARK = [remarkGfm, remarkMath];
 const REHYPE: [typeof rehypeKatex, { throwOnError: boolean; strict: string }][] = [[rehypeKatex, { throwOnError: false, strict: 'ignore' }]];
 
 /**
- * A markdown cell (Phase 126 Theme C.3): rendered by default, a monospace textarea in edit mode.
- * Double-click the rendered view to edit; Shift+Enter in the textarea renders again. That is an editing
- * key of the focused textarea, not a command — `Mod+Enter` stays `status.commit`.
+ * A markdown cell (Phase 126 Theme C.3, Phase 158 Theme A): rendered by default, a monospace textarea in edit
+ * mode. Double-click the rendered view to edit; Shift+Enter or Cmd/Ctrl+Enter in the textarea renders again.
  */
-export function MarkdownCell({ source, onChange }: { source: string; onChange: (source: string) => void }) {
+export function MarkdownCell({
+  source,
+  onChange,
+  onCommit,
+}: {
+  source: string;
+  onChange: (source: string) => void;
+  onCommit?: () => void;
+}) {
   const [editing, setEditing] = useState(source === '');
   const area = useRef<HTMLTextAreaElement>(null);
 
@@ -39,9 +46,10 @@ export function MarkdownCell({ source, onChange }: { source: string; onChange: (
         className="w-full resize-none rounded-md border border-border bg-background p-2 font-mono text-sm outline-none focus:border-ring"
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && e.shiftKey) {
+          if (e.key === 'Enter' && (e.shiftKey || e.metaKey || e.ctrlKey)) {
             e.preventDefault();
             setEditing(false);
+            if (e.metaKey || e.ctrlKey) onCommit?.();
           }
         }}
       />

@@ -37,6 +37,7 @@ Take the invocation's arguments. Split off a leading `-word` shorthand if there 
 | `-triage` | `/midnite-triage` | |
 | `-issue` | `/midnite-address-issue` | |
 | `-maintain` | `/midnite-maintain` | |
+| `-security-watch` | `/midnite-security-watch` | |
 | `-deploy`, `-release` | `/midnite-deploy` | Prep alone → `/midnite-release-prep`. |
 | `-pr` | `/midnite-pr-create` | |
 | `-retro` | `/midnite-retro` | |

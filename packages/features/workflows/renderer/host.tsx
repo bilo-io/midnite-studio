@@ -114,6 +114,8 @@ export type WorkflowsHost = {
   useDismiss: (active: boolean, onDismiss: () => void, options?: WorkflowsDismissOptions) => void;
   /** The persisted pane sizes and collapse flags. A hook. */
   useLayout: () => WorkflowsLayout;
+  /** The repository selected in the app, which a run started here works in. A hook. Absent: runs start in the home folder. */
+  useRunTarget?: () => { repoId: string; worktreePath?: string } | undefined;
   /**
    * The live terminal sessions of one run, grouped by node id, in the shape the activity glow
    * reads. A hook; an app with no terminal sessions answers an empty map.

@@ -483,7 +483,7 @@ export function ScriptForm({ node, onChange, onInterpolatableFocus }: NodeFormPr
           }
         />
       </Field>
-      <Field label="Working directory" hint="Optional — defaults to the OS home directory (graphs are not repo-scoped).">
+      <Field label="Working directory" hint="Optional — defaults to the selected repository, or your home folder for a scheduled run.">
         <TextField label="Working directory" value={config.cwd ?? ''} onChange={(cwd) => update({ cwd: cwd || undefined })} />
       </Field>
       <KeyValueRows
@@ -579,7 +579,7 @@ export function VerifyForm({ node, onChange, onInterpolatableFocus }: NodeFormPr
           <Field label="Command" hint="Run headlessly (no terminal, no interactive shell) — only the exit code and stdout are read.">
             <TextArea label="Command" value={config.command} onChange={(command) => onChange({ ...node, config: { ...config, command } })} rows={3} />
           </Field>
-          <Field label="Working directory" hint="Optional — defaults to the OS home directory.">
+          <Field label="Working directory" hint="Optional — defaults to the selected repository, or your home folder for a scheduled run.">
             <TextField
               label="Working directory"
               value={config.cwd ?? ''}

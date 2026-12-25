@@ -24,7 +24,7 @@ describe('Suite Dashboard per-app configuration', () => {
   });
 
   it('gives each app a non-empty default dashboard layout using only allowed widgets', () => {
-    const apps = ['agents', 'git', 'mind', 'vanguard', 'media', 'gamedev', 'browser', 'health', 'science', 'startup'] as const;
+    const apps = ['agents', 'git', 'mind', 'media', 'gamedev', 'browser', 'health', 'science', 'startup'] as const;
     for (const app of apps) {
       const allowed = new Set(allowedWidgetsForApp(app).map((w) => w.id));
       const layout = defaultLayoutForApp(app);

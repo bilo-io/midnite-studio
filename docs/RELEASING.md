@@ -103,7 +103,7 @@ After Studio's `release` and `publish-feed`, the `publish-suite` job:
 
 | Writes in `bilo-io/midnite-apps` | What |
 |---|---|
-| Release `midnite-launcher/vX.Y.Z` | launcher dmg/zip/blockmaps, `latest-mac.yml`, every `midnite-<app>-X.Y.Z-bundle.zip` |
+| Release `midnite-launcher/vX.Y.Z` | launcher dmg/zip/blockmaps, its SBOM, `latest-mac.yml`, every `midnite-<app>-X.Y.Z-bundle.zip`, and its own `SHA256SUMS` over the dmg, the zips and the SBOM |
 | `catalog.json` (repo root) | `scripts/build-catalog.mjs` over the uploaded files: one version everywhere, real sizes and SHA-256; Studio's entry points at its own release's zip |
 | `midnite-launcher/feed/latest-mac.yml` | the launcher's `generic` updater feed (`apps/launcher/electron-builder.yml`) |
 | `midnite-<id>/CHANGELOG.md` | the launcher's and every app's changelog except Studio's, mirrored from `apps/<id>/CHANGELOG.md` by `publish-feed-changelog.mjs --all` — created on an app's first release, every missing released section back-filled, a re-run changes nothing |
@@ -111,8 +111,9 @@ After Studio's `release` and `publish-feed`, the `publish-suite` job:
 
 ## What the installer verifies (Phase 91 Theme H)
 
-`release.yml`'s `release` job writes **`SHA256SUMS`** (`<sha256>  <basename>` for every dmg and zip)
-and uploads it with the release. `install.sh` and the launcher's in-app install check the zip's
+`release.yml`'s `assemble` job writes a **`SHA256SUMS`** (`<sha256>  <basename>` for every dmg, zip and
+SBOM) for the Studio release and another for the launcher release, and each is uploaded with its own
+release; `shasum -a 256 -c SHA256SUMS --ignore-missing` checks whatever was downloaded beside it. `install.sh` and the launcher's in-app install check the zip's
 SHA-256 **before extracting it**, then `codesign --verify --deep --strict` on the extracted bundle
 **before** swapping it in — a broken seal refuses. `spctl --assess` runs too, but **a Gatekeeper
 rejection only warns**: every build is ad hoc signed until notarisation lands, Gatekeeper rejects
@@ -243,7 +244,7 @@ Chromium-floor step), then builds `catalog.json` with the URLs it *would* have a
 launcher's own `parseCatalog` (`scripts/validate-catalog.mjs`). It publishes nothing: the Studio and
 launcher releases and every checkout/commit/push to `bilo-io/midnite-apps` are skipped. Read the run
 summary (packed bundles, the Browser floor outcome) and download `release-assembly` (`catalog.json`,
-`SHA256SUMS`, `summary.md`) and `dry-run-feed-preview` / `dry-run-suite-preview` (the files that would
+`SHA256SUMS`, `launcher/SHA256SUMS`, `summary.md`) and `dry-run-feed-preview` / `dry-run-suite-preview` (the files that would
 have been committed).
 
 The `meta` job asserts every `apps/*` and `packages/desktop` version equals the release version

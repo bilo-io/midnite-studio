@@ -116,7 +116,8 @@ export type WorkflowsForgePorts = {
 
 /** Working-copy reads for a `git-status` node. Absent in an app with no repository registry. */
 export type WorkflowsRepoPorts = {
-  resolveWorkdir(repoId: string): Promise<string | null>;
+  /** `null` when the repository, or that worktree of it, is gone. */
+  resolveWorkdir(repoId: string, worktreePath?: string): Promise<string | null>;
   currentBranch(path: string): Promise<string | null>;
   revParse(path: string, rev: string): Promise<string | null>;
   readStatusCounts(path: string): Promise<StatusCounts>;

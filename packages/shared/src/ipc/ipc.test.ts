@@ -1300,6 +1300,16 @@ describe('terminal and pty schemas', () => {
     rows: 24,
   };
 
+  const OUTPUT_SESSION = {
+    id: 'output-01234567-89ab-cdef-0123-456789abcdef',
+    kind: 'shell' as const,
+    title: 'Guardian',
+    cwd: '/repo',
+    repoId: 'r1',
+    createdAt: 1,
+    surface: 'output' as const,
+  };
+
   /**
    * Each row: the schema, one payload that must parse, and payloads that must
    * not — each paired with what it is actually testing, so a failure names the
@@ -1514,6 +1524,46 @@ describe('terminal and pty schemas', () => {
       schema: schemas.TerminalEndSessionsResponse,
       valid: { ok: true, ended: ['s1', 's2'] },
       invalid: [['ended as a count', { ok: true, ended: 2 }]],
+    },
+    {
+      name: 'TerminalOutputRequest',
+      schema: schemas.TerminalOutputRequest,
+      valid: { sessionId: 'output-01234567-89ab-cdef-0123-456789abcdef' },
+      invalid: [
+        ['a pty id', { sessionId: 'pty-1' }],
+        ['a saved session id', { sessionId: '01234567-89ab-cdef-0123-456789abcdef' }],
+        ['a path tacked on', { sessionId: 'output-01234567-89ab-cdef-0123-456789abcdef/../x' }],
+      ],
+    },
+    {
+      name: 'TerminalOutputListResponse',
+      schema: schemas.TerminalOutputListResponse,
+      valid: { outputs: [{ session: OUTPUT_SESSION, ended: null }] },
+      invalid: [['an entry with no end state', { outputs: [{ session: OUTPUT_SESSION }] }]],
+    },
+    {
+      name: 'TerminalOutputSnapshotResponse',
+      schema: schemas.TerminalOutputSnapshotResponse,
+      valid: { text: 'a', end: 1 },
+      invalid: [['a negative offset', { text: 'a', end: -1 }]],
+    },
+    {
+      name: 'TerminalOutputOpenedEvent',
+      schema: schemas.TerminalOutputOpenedEvent,
+      valid: { session: OUTPUT_SESSION },
+      invalid: [['no session', {}]],
+    },
+    {
+      name: 'TerminalOutputDataEvent',
+      schema: schemas.TerminalOutputDataEvent,
+      valid: { sessionId: OUTPUT_SESSION.id, offset: 0, text: 'a' },
+      invalid: [['another kind of id', { sessionId: 's1', offset: 0, text: 'a' }]],
+    },
+    {
+      name: 'TerminalOutputEndedEvent',
+      schema: schemas.TerminalOutputEndedEvent,
+      valid: { sessionId: OUTPUT_SESSION.id, ok: true },
+      invalid: [['no verdict', { sessionId: OUTPUT_SESSION.id }]],
     },
     {
       name: 'NotesListResponse',
@@ -1764,6 +1814,12 @@ describe('terminal and pty schemas', () => {
       terminalRecoverDetached: ['TerminalRecoverDetachedResponse'],
       terminalEndSessions: ['TerminalEndSessionsRequest', 'TerminalEndSessionsResponse'],
       terminalEndPreviousBuild: ['TerminalEndSessionsResponse'],
+      terminalOutputList: ['TerminalOutputListResponse'],
+      terminalOutputSnapshot: ['TerminalOutputRequest', 'TerminalOutputSnapshotResponse'],
+      terminalOutputClose: ['TerminalOutputRequest'],
+      terminalOutputOpened: ['TerminalOutputOpenedEvent'],
+      terminalOutputData: ['TerminalOutputDataEvent'],
+      terminalOutputEnded: ['TerminalOutputEndedEvent'],
     };
 
     const channelKeys = [...Object.keys(CHANNELS), ...Object.keys(EVENT_CHANNELS)]
@@ -1883,11 +1939,12 @@ describe('workflow contract', () => {
     }
   });
 
-  it('scopes nothing to a repository — workflows are global, like councils', () => {
+  it('scopes only a run to a repository — workflows themselves are global, like councils', () => {
+    expect(schemas.WorkflowRunRequest.safeParse({ workflowId: 'w1' }).success).toBe(true);
+    expect(Object.keys(schemas.WorkflowRunRequest.shape)).toContain('repoId');
     for (const schema of [
       schemas.WorkflowSaveRequest,
       schemas.WorkflowDeleteRequest,
-      schemas.WorkflowRunRequest,
       schemas.WorkflowCancelRequest,
       schemas.WorkflowGateDecideRequest,
       schemas.WorkflowRunsListRequest,

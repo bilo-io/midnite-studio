@@ -8,7 +8,7 @@ import type { Config } from 'tailwindcss';
  */
 const config: Config = {
   presets: [frameTailwindPreset],
-  content: frameContent(__dirname, ['vanguard', 'vault', 'optimizer', 'monitor'], ['vanguard', 'vault', 'cleaner', 'monitor']),
+  content: frameContent(__dirname, ['vanguard', 'terminal', 'vault', 'optimizer', 'monitor'], ['vanguard', 'vault', 'cleaner', 'monitor']),
 };
 
 export default config;

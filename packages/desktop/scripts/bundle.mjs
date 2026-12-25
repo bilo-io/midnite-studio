@@ -110,7 +110,7 @@ const alias = {
 const common = {
   bundle: true,
   platform: 'node',
-  // Electron 45 runs Node 24.22 (Chromium 156).
+  // Electron 45 runs Node 24.24 (Chromium 156).
   target: 'node24',
   format: 'cjs',
   sourcemap: wantSourcemap,

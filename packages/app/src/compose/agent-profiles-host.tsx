@@ -5,6 +5,7 @@ import { bridge } from '@midnite/studio-frame';
 import { ALL_APPS_INSTALLED, listMcpToolIds, MCP_TOOLS, modelsForAgent, type ChatSkill } from '@midnite/studio-shared';
 
 import { resolveAgentIcon } from '../components/icons';
+import { showToast } from '../components/toast-host';
 import { useAgents } from '../features/terminal/use-agents';
 import { openExternal } from '../services/queries';
 import { useUiStore } from '../store/ui-store';
@@ -45,5 +46,6 @@ export const STUDIO_AGENT_PROFILES_HOST = {
   useMcpTools: () => STUDIO_MCP_TOOLS,
   useLaunchProfile: useStudioLaunchProfile,
   useLiveSessionCount: useStudioLiveSessionCount,
+  showToast: (toast) => void showToast(toast),
   openExternal,
 } satisfies AgentProfilesHost;

@@ -46,6 +46,7 @@ export {
   type TerminalAgentAvatarProps,
   type TerminalLoopMarkProps,
   type TerminalWorkspace,
+  type TerminalGraphRuns,
   type TerminalHost,
   type LocalLaunchGuard,
 } from './host';
@@ -146,6 +147,7 @@ export {
   onMainSurface,
   inMainPanel,
   isLoopSession,
+  isOutputSession,
   isAgentRow,
   cleanAutoName,
   sessionLabel,
@@ -176,6 +178,8 @@ export {
 export {
   useSessionExits,
 } from './use-session-exits';
+export { useOutputSessions } from './use-output-sessions';
+export { LazyOutputView, type OutputViewProps } from './lazy-output-view';
 export {
   useTerminalIpc,
 } from './use-terminal-ipc';

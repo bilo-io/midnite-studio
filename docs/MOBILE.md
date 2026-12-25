@@ -13,6 +13,10 @@ moon run mobile:start                           # expo start; scan the QR with E
 
 - **Expo Go only.** No custom native modules, no dev client, no EAS builds. Anything that needs native code is out of
   scope until a later phase.
+- **Expo picks the native versions.** Expo Go carries one fixed native build of `react-native` and each `react-native-*`
+  module per SDK, so those versions follow the installed `expo`, not the newest release. After an `expo` bump run
+  `pnpm -C apps/mobile exec expo install --check` and take what it names. Its `typescript` and `@types/react` lines are
+  expected: the workspace pins those. Renovate is told to leave the native packages alone (`renovate.json`).
 - **User setup, still owed:** `EXPO_PUBLIC_GITHUB_CLIENT_ID` needs a GitHub OAuth App with **Device Flow enabled**,
   registered by the repo owner. Until it is set, device-flow sign-in is unavailable and the **personal access token**
   option on the sign-in screen is the fallback (it works today, with no setup).

@@ -1088,6 +1088,15 @@ export type MidniteStudioBridge = {
     endSessions: (req: In<typeof S.TerminalEndSessionsRequest>) => Promise<z.infer<typeof S.TerminalEndSessionsResponse>>;
     /** End every session still running in a previous build's broker. */
     endPreviousBuild: () => Promise<z.infer<typeof S.TerminalEndSessionsResponse>>;
+    /** Read-only tabs main streams into (a Guardian action's live run). There is no input call, by design. */
+    output: {
+      list: () => Promise<z.infer<typeof S.TerminalOutputListResponse>>;
+      snapshot: (req: In<typeof S.TerminalOutputRequest>) => Promise<z.infer<typeof S.TerminalOutputSnapshotResponse>>;
+      close: (req: In<typeof S.TerminalOutputRequest>) => void;
+      onOpened: (handler: (event: z.infer<typeof S.TerminalOutputOpenedEvent>) => void) => () => void;
+      onData: (handler: (event: z.infer<typeof S.TerminalOutputDataEvent>) => void) => () => void;
+      onEnded: (handler: (event: z.infer<typeof S.TerminalOutputEndedEvent>) => void) => () => void;
+    };
   };
 
   /**

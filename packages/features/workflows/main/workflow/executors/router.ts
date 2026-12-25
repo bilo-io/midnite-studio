@@ -1,5 +1,6 @@
 import {
   WORKFLOW_AGENT_DONE_MARKER,
+  WORKFLOW_AGENT_DONE_MARKER_SPELLED,
   WORKFLOW_ROUTER_DEFAULT_PORT_ID,
   type WorkflowRouterCase,
 } from '@midnite/studio-shared';
@@ -30,7 +31,7 @@ export const WORKFLOW_ROUTER_DONE_MARKER_PATTERN = new RegExp(`${WORKFLOW_AGENT_
  */
 export function routerAgentLabelPrompt(prompt: string, cases: readonly WorkflowRouterCase[]): string {
   const options = cases.map((routerCase) => `"${routerCase.id}" (${routerCase.label})`).join(', ');
-  return `${prompt}\n\nChoose exactly one of these routes: ${options}. When you have decided, print a line containing exactly "${WORKFLOW_AGENT_DONE_MARKER}: route=<id>", using exactly one of those ids, then stop.`;
+  return `${prompt}\n\nChoose exactly one of these routes: ${options}. When you have decided, print one line made of ${WORKFLOW_AGENT_DONE_MARKER_SPELLED}, followed by ": route=<id>", using exactly one of those ids, then stop.`;
 }
 
 /**

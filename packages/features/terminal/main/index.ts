@@ -29,6 +29,14 @@ export { terminalManifest, type TerminalManifest } from '../manifest';
 export { agentFingerprintEnv, agentKeyEnv } from './pty-env';
 export * from './pty-service';
 export type * from './pty-ports';
+export {
+  createOutputSessions,
+  outputSessionsMain,
+  type OutputSessions,
+  type OutputSessionsDeps,
+  type OutputSessionsServices,
+  type OutputTab,
+} from './output-sessions';
 export { createAgentsStore, mergeAgents, type AgentsStore } from './agents-store';
 export {
   createSessionHistoryStore,

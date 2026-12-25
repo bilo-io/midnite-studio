@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { __resetAppFilter } from './app-filter';
 import { createDefaultTerminalHost } from './default-host';
-import { TerminalHostProvider, type TerminalWorkspace } from './host';
+import { TerminalHostProvider, type TerminalGraphRuns, type TerminalWorkspace } from './host';
 import { reorderSessionsByGroupOrder, TerminalSessionList } from './terminal-session-list';
 import { useTerminalStore } from './terminal-store';
 
@@ -634,5 +634,106 @@ describe('TerminalSessionList — workspace accordions', () => {
     expect(container.querySelector('[id^="terminal-workspace-"]')).toBeNull();
     expect(screen.getByRole('button', { name: 'Collapse alpha' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Collapse beta' })).toBeTruthy();
+  });
+});
+
+describe('TerminalSessionList — the Graphs group', () => {
+  const nodeRow = (id: string, runId: string, createdAt: number): TerminalSession => ({
+    ...row(id),
+    cwd: '/repos/shared',
+    repoId: 'workflow',
+    title: 'Workflow',
+    name: id,
+    createdAt,
+    workflowRunRef: { workflowId: 'wf-1', runId, nodeId: `n-${id}` },
+  });
+
+  function renderGraphs(graphRuns?: TerminalGraphRuns, running: string[] = []) {
+    const host = {
+      ...createDefaultTerminalHost('studio'),
+      ...(graphRuns ? { useGraphRuns: () => graphRuns } : {}),
+      useRunningGraphRuns: () => new Set(running),
+    };
+    return render(
+      <FrameChromeProvider chrome={createFrameChrome().chrome}>
+        <TerminalHostProvider host={host}>
+          <TerminalSessionList agents={[...BUILTIN_AGENTS]} width={200} />
+        </TerminalHostProvider>
+      </FrameChromeProvider>,
+    );
+  }
+
+  beforeEach(() => {
+    useTerminalStore.setState({
+      sessions: [
+        { ...row('plain'), cwd: '/repos/shared' },
+        nodeRow('build', 'run-1', 1),
+        nodeRow('review', 'run-1', 2),
+        nodeRow('rebuild', 'run-2', 9),
+      ],
+      states: {},
+      liveCwd: {},
+      activeId: 'plain',
+    });
+  });
+
+  const names = new Map([['wf-1', 'Nightly release']]);
+
+  it('lists node sessions once, per run under "Graphs", and leaves the folder to ordinary terminals', () => {
+    const { container } = renderGraphs({ names });
+    const group = screen.getByTestId('terminal-graphs-group');
+    expect(within(group).getByRole('button', { name: 'Collapse Graphs' })).toBeTruthy();
+    expect(within(group).getAllByRole('button', { name: 'Collapse Nightly release' })).toHaveLength(2);
+    expect([...group.querySelectorAll('[data-session-name]')].map((n) => n.textContent)).toEqual(['rebuild', 'build', 'review']);
+    expect(container.querySelectorAll('[data-session-row]')).toHaveLength(4);
+    expect(within(group).queryByText('plain')).toBeNull();
+  });
+
+  it('shows and stops a run through the host, without folding its group', () => {
+    const revealRun = vi.fn();
+    const openKillSwitch = vi.fn();
+    renderGraphs({ names, revealRun, openKillSwitch });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show this run of Nightly release in Graphs' })[1]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kill switch for Nightly release' })[0]!);
+    expect(revealRun).toHaveBeenCalledWith({ workflowId: 'wf-1', runId: 'run-1' });
+    expect(openKillSwitch).toHaveBeenCalledWith({ workflowId: 'wf-1', runId: 'run-2' });
+    expect(screen.getByText('build')).toBeTruthy();
+    expect(screen.getByText('rebuild')).toBeTruthy();
+  });
+
+  it('falls back to a generic name with no actions when the app supplies none', () => {
+    renderGraphs();
+    expect(screen.getAllByRole('button', { name: 'Collapse Graph' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Kill switch|Show this run/ })).toBeNull();
+  });
+
+  it('arrow keys walk the rows in the order shown, skipping a folded run', () => {
+    renderGraphs({ names });
+    const list = document.querySelector('[data-session-list]')!;
+    act(() => useTerminalStore.setState({ activeId: 'rebuild' }));
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    expect(useTerminalStore.getState().activeId).toBe('build');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Collapse Nightly release' })[1]!);
+    act(() => useTerminalStore.setState({ activeId: 'rebuild' }));
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    expect(useTerminalStore.getState().activeId).toBe('plain');
+  });
+
+  it('orbits a dashed arc while a listed run is going, and not for a shell left open by a finished one', () => {
+    useTerminalStore.setState({ states: { build: 'open' } });
+    const { unmount } = renderGraphs({ names }, ['some-other-run']);
+    expect(screen.queryByTestId('terminal-graphs-arc')).toBeNull();
+    unmount();
+
+    renderGraphs({ names }, ['run-2']);
+    expect(screen.getByTestId('terminal-graphs-arc').className).toContain('loops-group-orbit graphs-group-orbit');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Graphs' }));
+    expect(screen.getByTestId('terminal-graphs-arc').getAttribute('data-expanded')).toBe('false');
+  });
+
+  it('is absent when no graph has started a session', () => {
+    useTerminalStore.setState({ sessions: [row('plain')] });
+    renderGraphs({ names });
+    expect(screen.queryByTestId('terminal-graphs-group')).toBeNull();
   });
 });

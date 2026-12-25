@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { z } from 'zod';
 
 import { useVaultHost } from './host';
+import { BUTTON, DANGER_BUTTON } from './ui';
 
 type SignIns = z.infer<typeof schemas.WebAppsSignInsResponse>;
 
@@ -56,7 +57,7 @@ export function WebAppSignInsSection() {
     });
 
   return (
-    <section aria-labelledby="vault-web-apps" className="rounded-lg border border-border p-4">
+    <section aria-labelledby="vault-web-apps">
       <h2 id="vault-web-apps" className="mb-1 text-sm font-medium">
         Web-app sign-ins
       </h2>
@@ -77,12 +78,12 @@ export function WebAppSignInsSection() {
               </span>
             </span>
             {openWebApp ? (
-              <button type="button" onClick={() => openWebApp(app.id)} aria-label={`Sign in to ${app.label}`}>
+              <button type="button" onClick={() => openWebApp(app.id)} aria-label={`Sign in to ${app.label}`} className={BUTTON}>
                 Sign in
               </button>
             ) : null}
             {app.cookieCount > 0 ? (
-              <button type="button" onClick={() => signOut(app)} aria-label={`Sign out of ${app.label}`}>
+              <button type="button" onClick={() => signOut(app)} aria-label={`Sign out of ${app.label}`} className={DANGER_BUTTON}>
                 Sign out
               </button>
             ) : null}

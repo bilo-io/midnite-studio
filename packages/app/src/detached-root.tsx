@@ -18,6 +18,7 @@ import { FabPanel } from './components/fab-panel';
 import { CompanionPanel, useCompanionEnabledSync } from '@midnite/studio-feature-companion/renderer';
 import { ReposPanel } from './features/repos/repos-panel';
 import { TerminalPanel } from './features/terminal/terminal-panel';
+import { DetachedOutputTabs } from './features/terminal/use-output-sessions';
 import { useBroadcastSync } from './services/broadcast-sync';
 import { useCommandHandlers } from './services/keybindings/use-command-handlers';
 import { useKeybindings } from './services/keybindings/use-keybindings';
@@ -261,6 +262,7 @@ function DetachedShell({ role }: { role: Exclude<WindowRole, 'main'> }) {
           <CompanionBootstrap />
         </Suspense>
       ) : null}
+      {role === 'terminal' ? <DetachedOutputTabs /> : null}
       <DetachedContent role={role} />
     </DetachedWindowFrame>
   );

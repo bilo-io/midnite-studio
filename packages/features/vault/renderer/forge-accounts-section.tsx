@@ -1,6 +1,9 @@
 import { bridge, useFrameChrome } from '@midnite/studio-frame';
 import type { ForgeAccount } from '@midnite/studio-shared';
 import { useCallback, useEffect, useState } from 'react';
+import { LuPlus } from 'react-icons/lu';
+
+import { BUTTON, DANGER_BUTTON, INPUT, STICKY_BAR } from './ui';
 
 const KINDS = ['github', 'gitlab', 'bitbucket', 'azure', 'forgejo'] as const;
 
@@ -55,8 +58,19 @@ export function ForgeAccountsSection() {
     });
 
   return (
-    <section aria-labelledby="vault-forge" className="rounded-lg border border-border p-4">
-      <h2 id="vault-forge" className="mb-3 text-sm font-medium">Forge accounts</h2>
+    <section aria-labelledby="vault-forge">
+      <div className={`${STICKY_BAR} mb-2 flex flex-col gap-2`}>
+        <h2 id="vault-forge" className="text-sm font-medium">Forge accounts</h2>
+        <form className="flex flex-wrap items-center gap-2 text-xs" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+          <select aria-label="Provider" className={INPUT} value={kind} onChange={(e) => setKind(e.target.value as (typeof KINDS)[number])}>
+            {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+          </select>
+          <input aria-label="Host" placeholder="host (github.com)" value={host} onChange={(e) => setHost(e.target.value)} className={INPUT} />
+          <input aria-label="Access token" type="password" autoComplete="off" placeholder="access token" value={token} onChange={(e) => setToken(e.target.value)} className={INPUT} />
+          <button type="submit" className={BUTTON}><LuPlus aria-hidden className="size-3" />Add account</button>
+          {error ? <span role="alert" className="text-destructive">{error}</span> : null}
+        </form>
+      </div>
       {accounts?.length === 0 ? (
         <p className="mb-3 text-xs text-muted-foreground">
           No accounts yet. Until the runtime migration is switched on, this list is empty in a standalone Vault.
@@ -70,19 +84,10 @@ export function ForgeAccountsSection() {
               <span className="block text-muted-foreground">{account.kind} · {account.host}</span>
             </span>
             <span>{account.delegated === 'gh' ? 'Delegated to gh' : account.hasToken ? 'Token stored' : 'No token'}</span>
-            <button type="button" onClick={() => remove(account)}>Remove</button>
+            <button type="button" onClick={() => remove(account)} className={DANGER_BUTTON}>Remove</button>
           </li>
         ))}
       </ul>
-      <form className="mt-3 flex flex-wrap items-center gap-2 text-xs" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <select aria-label="Provider" value={kind} onChange={(e) => setKind(e.target.value as (typeof KINDS)[number])}>
-          {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
-        </select>
-        <input aria-label="Host" placeholder="host (github.com)" value={host} onChange={(e) => setHost(e.target.value)} className="rounded border border-border bg-background px-2 py-1" />
-        <input aria-label="Access token" type="password" autoComplete="off" placeholder="access token" value={token} onChange={(e) => setToken(e.target.value)} className="rounded border border-border bg-background px-2 py-1" />
-        <button type="submit">Add account</button>
-        {error ? <span role="alert" className="text-destructive">{error}</span> : null}
-      </form>
     </section>
   );
 }

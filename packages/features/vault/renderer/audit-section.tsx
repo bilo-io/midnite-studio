@@ -72,8 +72,8 @@ export function AuditSection() {
   };
 
   return (
-    <section aria-labelledby="vault-audit" className="rounded-lg border border-border p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section aria-labelledby="vault-audit" className="flex h-full min-h-0 flex-col p-4">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
             <h2 id="vault-audit" className="text-sm font-medium">Audit Log</h2>
@@ -115,12 +115,12 @@ export function AuditSection() {
       </div>
 
       {exportMessage ? (
-        <div className="mb-3 rounded bg-muted/60 p-2 text-xs text-foreground">
+        <div className="mb-3 shrink-0 rounded bg-muted/60 p-2 text-xs text-foreground">
           {exportMessage}
         </div>
       ) : null}
 
-      <div className="mb-3 flex flex-wrap gap-2 text-xs">
+      <div className="mb-3 flex shrink-0 flex-wrap gap-2 text-xs">
         <label className="flex items-center gap-1.5">
           <span className="text-muted-foreground">App:</span>
           <select
@@ -154,12 +154,12 @@ export function AuditSection() {
         </label>
       </div>
 
-      <div className="max-h-72 overflow-y-auto rounded border border-border">
+      <div data-testid="audit-scroll" className="min-h-0 flex-1 overflow-auto rounded border border-border">
         {entries.length === 0 ? (
           <p className="p-4 text-center text-xs text-muted-foreground">No audit entries matching filter.</p>
         ) : (
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 border-b border-border bg-muted/40 text-[11px] font-medium text-muted-foreground">
+            <thead className="sticky top-0 z-10 border-b border-border bg-muted text-[11px] font-medium text-muted-foreground">
               <tr>
                 <th className="px-3 py-1.5">Seq</th>
                 <th className="px-3 py-1.5">Time</th>

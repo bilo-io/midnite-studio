@@ -31,6 +31,9 @@ export const terminalManifest = defineFeatureManifest({
     CHANNELS.terminalRecoverDetached,
     CHANNELS.terminalEndSessions,
     CHANNELS.terminalEndPreviousBuild,
+    CHANNELS.terminalOutputList,
+    CHANNELS.terminalOutputSnapshot,
+    CHANNELS.terminalOutputClose,
   ],
   /** One-way: a keystroke has no answer worth awaiting. */
   sends: [CHANNELS.ptyInput],
@@ -40,6 +43,9 @@ export const terminalManifest = defineFeatureManifest({
     EVENT_CHANNELS.ptyAgentChanged,
     EVENT_CHANNELS.ptyCommandChanged,
     EVENT_CHANNELS.ptyActivity,
+    EVENT_CHANNELS.terminalOutputOpened,
+    EVENT_CHANNELS.terminalOutputData,
+    EVENT_CHANNELS.terminalOutputEnded,
   ],
   mcpTools: [],
 });

@@ -111,7 +111,7 @@ dashboard state; nothing here deploys on its own.
      ignores env-expanded auth in the repo's `.npmrc`, so `installCommand` writes it to the build
      machine's `~/.npmrc` first, exactly as CI does.
    - `ENABLE_EXPERIMENTAL_COREPACK=1` — so Vercel uses the root `packageManager` pnpm
-     (10.34.9) rather than guessing one from the lockfile.
+     (10.34.10) rather than guessing one from the lockfile.
    - Every key in [`.env.example`](.env.example). `DATABASE_URL` comes from the Neon integration
      (next step) — do not set it by hand. Groups not yet used (auth, stripe, admin) can wait until
      their theme lands.

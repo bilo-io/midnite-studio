@@ -66,6 +66,8 @@ export const PAGE_WINDOW_ROLES = [
   'models',
   'agents',
   'notes',
+  'vault',
+  'vanguard',
 ] as const satisfies readonly ViewId[];
 
 /*

@@ -134,9 +134,9 @@ jobs:
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: 10.34.9
+          version: 10.34.10
 
       - uses: actions/setup-node@v7
         with:
@@ -350,9 +350,9 @@ jobs:
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: 10.34.9
+          version: 10.34.10
       - uses: actions/setup-node@v7
         with:
           node-version: 24.24.0
@@ -546,9 +546,9 @@ jobs:
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: 10.34.9
+          version: 10.34.10
 
       - uses: actions/setup-node@v7
         with:
@@ -575,6 +575,31 @@ jobs:
           done < <(find studio -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*-sbom.cdx.json' \) -print0 | sort -z)
           [ -s assembly/SHA256SUMS ] || { echo "::error::no dmg/zip found to checksum"; exit 1; }
           cat assembly/SHA256SUMS
+
+      # The launcher release's own SHA256SUMS: the same format over what `publish-suite` publishes
+      # there (the launcher's dmg, zip and SBOM, and every app bundle zip). In a subdirectory because
+      # both files are published as `SHA256SUMS`, each to its own release; `release` names
+      # `assembly/SHA256SUMS` exactly, so this one never reaches the Studio release.
+      - name: Write the launcher's SHA256SUMS
+        shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p assembly/launcher
+          : > assembly/launcher/SHA256SUMS
+          while IFS= read -r -d '' f; do
+            printf '%s  %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$(basename "$f")" >> assembly/launcher/SHA256SUMS
+          done < <(
+            {
+              find launcher -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*-sbom.cdx.json' \) -print0
+              find bundles -maxdepth 1 -type f -name '*.zip' -print0
+            } | sort -z
+          )
+          for f in "midnite-launcher-$VERSION-arm64.dmg" "midnite-launcher-$VERSION-arm64.zip"; do
+            grep -qF "  $f" assembly/launcher/SHA256SUMS || { echo "::error::$f is not in the launcher's SHA256SUMS"; exit 1; }
+          done
+          cat assembly/launcher/SHA256SUMS
 
       # The URLs are deterministic (tag + asset name), so the catalog can be built and validated BEFORE
       # the releases that will serve them exist.
@@ -748,9 +773,9 @@ jobs:
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: 10.34.9
+          version: 10.34.10
 
       - uses: actions/setup-node@v7
         with:
@@ -894,9 +919,9 @@ jobs:
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: 10.34.9
+          version: 10.34.10
 
       - uses: actions/setup-node@v7
         with:
@@ -951,6 +976,7 @@ jobs:
             launcher/latest-mac.yml
             launcher/*-sbom.cdx.json
             bundles/*.zip
+            assembly/launcher/SHA256SUMS
 
       - name: Checkout bilo-io/midnite-apps
         if: ${{ needs.meta.outputs.dry_run == 'false' }}
