@@ -207,7 +207,7 @@ export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell
         </button>
       </header>
       <div className="flex min-h-0 flex-1">
-        <div className="flex-1 space-y-3 overflow-auto p-4">
+        <div className="flex-1 space-y-3 overflow-auto px-4 pb-4 pt-9">
         {cells.map((cell, index) => {
           const isActive = activeCellId === cell.id;
           return (
@@ -227,7 +227,8 @@ export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell
                 isActive ? 'border-border/80 bg-muted/20' : 'border-transparent hover:border-border'
               }`}
             >
-              <div className="absolute right-1 top-1 hidden items-center gap-0.5 rounded-md border border-border bg-background/95 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
+              {/* Above the cell, not over it: a cell keeps its own buttons in that corner. */}
+              <div className="absolute bottom-full right-1 z-10 hidden items-center gap-0.5 rounded-md border border-border bg-background/95 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
                 <IconButton
                   icon={LuArrowUp}
                   label="Move cell up"

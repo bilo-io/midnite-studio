@@ -1,5 +1,6 @@
 // vitest/jsdom: the panel over a fake `window.midniteStudio.simulator` bridge.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameChromeProvider } from '@midnite/studio-frame';
@@ -58,6 +59,18 @@ describe('ScenarioPanel', () => {
     mount();
     expect(await screen.findByText('Glider')).toBeTruthy();
     expect(screen.queryByText('Orbit')).toBeNull();
+  });
+
+  it('still loads its list when StrictMode mounts it twice', async () => {
+    install([scenario()]);
+    render(
+      <StrictMode>
+        <FrameChromeProvider chrome={SIMULATOR_CHROME}>
+          <ScenarioPanel kinds={['life']} kind="life" capture={async () => ({ seed: 1, params: {} })} apply={() => null} />
+        </FrameChromeProvider>
+      </StrictMode>,
+    );
+    expect(await screen.findByText('Glider')).toBeTruthy();
   });
 
   it('asks for a title on Save, then lists the new scenario', async () => {
