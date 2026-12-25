@@ -88,6 +88,9 @@ export {
   ReattachedNote,
 } from './reattached-note';
 export {
+  applyForeground,
+} from './apply-foreground';
+export {
   createReplayGate,
   gateLiveWrite,
   replayLiveHandoff,

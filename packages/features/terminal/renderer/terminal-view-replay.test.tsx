@@ -9,7 +9,8 @@ import { useTerminalStore } from './terminal-store';
 import { TerminalView } from './terminal-view';
 
 /** A real xterm behind the real component: the queries in replayed output must never reach the pty. */
-const { snapshot, input, create, onDataHandlers } = vi.hoisted(() => ({
+const { snapshot, input, create, onDataHandlers, commandHandlers } = vi.hoisted(() => ({
+  commandHandlers: [] as Array<(payload: { ptyId: string; command: string | null; atPrompt?: boolean }) => void>,
   snapshot: vi.fn(),
   input: vi.fn(),
   create: vi.fn(),
@@ -33,7 +34,10 @@ vi.mock('@midnite/studio-frame', async (importOriginal) => ({
       onExit: () => () => {},
       onActivity: () => () => {},
       onAgentChanged: () => () => {},
-      onCommandChanged: () => () => {},
+      onCommandChanged: (handler: (payload: { ptyId: string; command: string | null; atPrompt?: boolean }) => void) => {
+        commandHandlers.push(handler);
+        return () => {};
+      },
     },
   }),
 }));
@@ -70,7 +74,8 @@ afterEach(() => {
   terms = [];
   afterFirstWrite = null;
   onDataHandlers.length = 0;
-  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {}, replay: {}, foregroundCommand: {} });
+  commandHandlers.length = 0;
+  useTerminalStore.setState({ sessions: [], states: {}, ptyIds: {}, errors: {}, replay: {}, foregroundCommand: {}, atPrompt: {} });
 });
 
 const mount = (autoFocus = true) =>
@@ -146,13 +151,13 @@ describe('TerminalView replaying a live pty snapshot', () => {
 
 describe('TerminalView replaying a TUI that still wants focus reports', () => {
   /** The pane takes focus while the snapshot is still in flight, as it does on a reveal. */
-  const replay = async (autoFocus = true, beforeAnswer?: () => void) => {
+  const replay = async (autoFocus = true, beforeAnswer?: () => void, foreground?: { command: string | null; atPrompt?: boolean }) => {
     live();
-    let answer!: (value: { bytes: Uint8Array }) => void;
+    let answer!: (value: { bytes: Uint8Array; foreground?: { command: string | null; atPrompt?: boolean } }) => void;
     snapshot.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await act(async () => void mount(autoFocus));
     beforeAnswer?.();
-    await act(async () => answer({ bytes: enc(RUNNING) }));
+    await act(async () => answer({ bytes: enc(RUNNING), ...(foreground ? { foreground } : {}) }));
     await parsed();
   };
 
@@ -177,10 +182,88 @@ describe('TerminalView replaying a TUI that still wants focus reports', () => {
     expect(sent()).toEqual([]);
   });
 
-  it('says nothing when the probe last saw a bare shell prompt', async () => {
-    useTerminalStore.setState({ foregroundCommand: { s1: null } });
-    await replay();
+  it('says nothing when main answers that the pty is at a bare shell prompt', async () => {
+    await replay(true, undefined, { command: null, atPrompt: true });
     expect(sent()).toEqual([]);
+  });
+});
+
+/** A TUI that died without cleaning up: focus and mouse reporting on, plus the shell's own bracketed paste. */
+const DIED = '\x1b[?1004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?2004h';
+const AT_PROMPT = { command: null, atPrompt: true };
+
+describe('TerminalView after the program that turned reporting on has gone', () => {
+  const modes = () => terms[0]!.modes;
+  /** Blur and focus the pane, as a user clicking away and back does. */
+  const refocus = () => {
+    input.mockClear();
+    const textarea = document.querySelector('textarea')!;
+    act(() => void textarea.dispatchEvent(new FocusEvent('blur')));
+    act(() => void textarea.dispatchEvent(new FocusEvent('focus')));
+  };
+  const reattach = async (answer: { foreground?: { command: string | null; atPrompt?: boolean } }) => {
+    live();
+    snapshot.mockResolvedValue({ bytes: enc(DIED), ...answer });
+    await act(async () => void mount());
+    await parsed();
+  };
+  const emit = async (event: { command: string | null; atPrompt?: boolean }) => {
+    await act(async () => commandHandlers.forEach((h) => h({ ptyId: 'pty-1', ...event })));
+    await parsed();
+  };
+  const expectOff = () => {
+    expect(modes().sendFocusMode).toBe(false);
+    expect(modes().mouseTrackingMode).toBe('none');
+    expect(modes().bracketedPasteMode).toBe(true);
+    refocus();
+    expect(sent()).toEqual([]);
+  };
+  const expectOn = () => {
+    expect(modes().sendFocusMode).toBe(true);
+    expect(modes().mouseTrackingMode).toBe('any');
+    refocus();
+    expect(sent()).toEqual(['\x1b[O', '\x1b[I']);
+  };
+
+  it('turns the modes off when it dies while the pane is mounted', async () => {
+    await reattach({ foreground: { command: 'claude' } });
+    expectOn();
+    await emit(AT_PROMPT);
+    expectOff();
+  });
+
+  it('turns them off on remount when it died while the pane was unmounted', async () => {
+    useTerminalStore.setState({ foregroundCommand: { s1: 'claude' } });
+    await reattach({ foreground: AT_PROMPT });
+    expectOff();
+    expect(useTerminalStore.getState().foregroundCommand['s1']).toBeNull();
+  });
+
+  it('turns them off after a reload, when the store remembers nothing', async () => {
+    await reattach({ foreground: AT_PROMPT });
+    expectOff();
+  });
+
+  it('keeps them for a running program', async () => {
+    await reattach({ foreground: { command: 'claude' } });
+    expectOn();
+  });
+
+  it('resets nothing when main does not know, whatever the store last heard', async () => {
+    useTerminalStore.setState({ foregroundCommand: { s1: null }, atPrompt: { s1: true } });
+    await reattach({});
+    expectOn();
+  });
+
+  it('leaves a program in the snapshot alone when the prompt event beat the reply', async () => {
+    live();
+    let answer!: (value: { bytes: Uint8Array }) => void;
+    snapshot.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await act(async () => void mount());
+    await act(async () => commandHandlers.forEach((h) => h({ ptyId: 'pty-1', ...AT_PROMPT })));
+    await act(async () => answer({ bytes: enc(DIED) }));
+    await parsed();
+    expectOn();
   });
 });
 

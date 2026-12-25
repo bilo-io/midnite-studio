@@ -265,6 +265,7 @@ export {
 
 // Small shared behaviour.
 export { isEditableTarget, useEditableFocus } from './lib/use-editable-focus';
+export { REPORTING_MODES_OFF } from './lib/reporting-modes';
 export { createReplayReplyGuard, isXtermAutoReply, type FocusRestore, type ReplayReplyGuard } from './lib/replay-replies';
 export { useFocusTrap } from './lib/use-focus-trap';
 export { relativeAge, relativeAgeFromIso } from './lib/relative-age';

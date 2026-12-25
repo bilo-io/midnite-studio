@@ -7,6 +7,7 @@ import {
 import { useCallback, useEffect, useRef } from 'react';
 
 import { bridge } from '@midnite/studio-frame';
+import { applyForeground } from './apply-foreground';
 import { useTerminalStore, type ConnectionState } from './terminal-store';
 
 export type { ConnectionState };
@@ -25,7 +26,12 @@ export type { ConnectionState };
  * the terminal exists. The visible symptom was a dead pane after switching
  * worktree.
  */
-export function useTerminalIpc(session: TerminalSession, onData: (bytes: Uint8Array) => void) {
+export function useTerminalIpc(
+  session: TerminalSession,
+  onData: (bytes: Uint8Array) => void,
+  /** A change event said the pty is at its shell's prompt: the pane turns reporting modes off. */
+  onAtPrompt?: () => void,
+) {
   const ptyId = useTerminalStore((s) => s.ptyIds[session.id]);
   const connectionState = useTerminalStore((s) => s.states[session.id] ?? 'idle');
   const error = useTerminalStore((s) => s.errors[session.id]);
@@ -34,6 +40,8 @@ export function useTerminalIpc(session: TerminalSession, onData: (bytes: Uint8Ar
   // it in a ref means the IPC subscription is created once and never churns.
   const onDataRef = useRef(onData);
   onDataRef.current = onData;
+  const onAtPromptRef = useRef(onAtPrompt);
+  onAtPromptRef.current = onAtPrompt;
 
   // Read the live pty id inside callbacks without making them change identity.
   const ptyIdRef = useRef<string | undefined>(ptyId);
@@ -66,6 +74,7 @@ export function useTerminalIpc(session: TerminalSession, onData: (bytes: Uint8Ar
         next probe landed.
       */
       store.setLiveAgentId(session.id, undefined);
+      store.clearAtPrompt(session.id);
     });
     /*
       What is actually running in this pty, from main's process probe. Arrives
@@ -78,17 +87,13 @@ export function useTerminalIpc(session: TerminalSession, onData: (bytes: Uint8Ar
     /*
       What the shell's foreground process is, from main's `ps stat` probe
       (Theme E) — replacing the keystroke-reconstruction naming that got
-      arrow-key sequences wrong. A non-null command also names a SHELL
-      session; an agent's name comes from its own OSC title instead, so this
-      never touches `autoNames` for one. `null` updates only `foregroundCommand`
-      (read by the row's close-confirm) — a bare-prompt answer holds the
-      session's displayed name rather than clearing it.
+      arrow-key sequences wrong. `null` updates the store without renaming: a
+      bare-prompt answer holds the session's displayed name. A pty known to be
+      at its prompt also has the pane turn off modes a dead program left on.
     */
-    const offCommand = api.pty.onCommandChanged(({ ptyId: id, command }) => {
+    const offCommand = api.pty.onCommandChanged(({ ptyId: id, ...foreground }) => {
       if (ptyIdRef.current !== id) return;
-      const store = useTerminalStore.getState();
-      store.setForegroundCommand(session.id, command);
-      if (command && session.kind === 'shell') store.setAutoName(session.id, command);
+      if (applyForeground({ id: session.id, kind: session.kind }, foreground)) onAtPromptRef.current?.();
     });
     /*
       The activity guess is NOT subscribed here. This hook lives inside

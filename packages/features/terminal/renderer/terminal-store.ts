@@ -225,6 +225,8 @@ type TerminalState = {
    * to name it after. Absent means never probed.
    */
   foregroundCommand: Record<string, string | null>;
+  /** True while main last said the session's pty sits at its shell's prompt. Absent means not known to. */
+  atPrompt: Record<string, boolean>;
   /**
    * Bumped to move keyboard focus into the active session's xterm without
    * changing which session is active.
@@ -354,7 +356,8 @@ type TerminalState = {
    * displayed name is held rather than cleared when the shell returns to a
    * bare prompt.
    */
-  setForegroundCommand: (sessionId: string, command: string | null) => void;
+  setForegroundCommand: (sessionId: string, command: string | null, atPrompt?: boolean) => void;
+  clearAtPrompt: (sessionId: string) => void;
   setExitCode: (sessionId: string, exitCode: number) => void;
 
   dismissReattachedNote: () => void;
@@ -412,6 +415,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
   liveCwd: {},
   liveAgentId: {},
   foregroundCommand: {},
+  atPrompt: {},
   focusSignal: 0,
   suppressAutoFocus: false,
 
@@ -821,11 +825,17 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       return { liveAgentId: next };
     }),
 
-  setForegroundCommand: (sessionId, command) =>
+  setForegroundCommand: (sessionId, command, atPrompt = false) =>
     set((state) => {
-      if (state.foregroundCommand[sessionId] === command) return state;
-      return { foregroundCommand: { ...state.foregroundCommand, [sessionId]: command } };
+      if (state.foregroundCommand[sessionId] === command && (state.atPrompt[sessionId] ?? false) === atPrompt) return state;
+      return {
+        foregroundCommand: { ...state.foregroundCommand, [sessionId]: command },
+        atPrompt: { ...state.atPrompt, [sessionId]: atPrompt },
+      };
     }),
+
+  clearAtPrompt: (sessionId) =>
+    set((state) => (state.atPrompt[sessionId] ? { atPrompt: { ...state.atPrompt, [sessionId]: false } } : state)),
 
   setExitCode: (sessionId, exitCode) =>
     set((state) => ({ exitCodes: { ...state.exitCodes, [sessionId]: exitCode } })),
@@ -1004,6 +1014,7 @@ function dropKey(
   | 'liveCwd'
   | 'liveAgentId'
   | 'foregroundCommand'
+  | 'atPrompt'
   | 'legacy'
 > {
   const ptyIds = { ...state.ptyIds };
@@ -1019,6 +1030,7 @@ function dropKey(
   const liveCwd = { ...state.liveCwd };
   const liveAgentId = { ...state.liveAgentId };
   const foregroundCommand = { ...state.foregroundCommand };
+  const atPrompt = { ...state.atPrompt };
   const legacy = { ...state.legacy };
   delete ptyIds[sessionId];
   delete states[sessionId];
@@ -1033,6 +1045,7 @@ function dropKey(
   delete liveCwd[sessionId];
   delete liveAgentId[sessionId];
   delete foregroundCommand[sessionId];
+  delete atPrompt[sessionId];
   delete legacy[sessionId];
   return {
     ptyIds,
@@ -1048,6 +1061,7 @@ function dropKey(
     liveCwd,
     liveAgentId,
     foregroundCommand,
+    atPrompt,
     legacy,
   };
 }
