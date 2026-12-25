@@ -97,6 +97,19 @@ describe('useBroadcastSync (Theme E)', () => {
     expect(useUiStore.getState().selectedRepoId).toBe('repo-9');
   });
 
+  it('relays a workspace pinned in this window, so the other window does not write it away', () => {
+    const { relay } = installBridge();
+    mount();
+    useUiStore.getState().toggleTerminalWorkspacePin('ws-relayed');
+    expect(relay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'ui',
+        payload: expect.objectContaining({ terminalPinnedWorkspaces: ['ws-relayed'] }),
+      }),
+    );
+    useUiStore.setState({ terminalPinnedWorkspaces: [] });
+  });
+
   it('a duplicate message id applies once', () => {
     const { emit } = installBridge();
     mount();
