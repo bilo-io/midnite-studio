@@ -80,6 +80,7 @@ import { registerLedgerHandlers, releaseLedgerOnQuit } from './ipc/ledger-handle
 import { registerStartupHandlers } from './ipc/startup-handlers';
 import { healthModuleMain } from '@midnite/studio-module-health/main';
 import { scienceModuleMain } from '@midnite/studio-module-science/main';
+import { simulatorModuleMain } from '@midnite/studio-module-simulator/main';
 import { configureSecrets, configureVaultGrants, registerSecretsHandlers } from './ipc/secrets-handlers';
 import { createSecretsVault } from './secrets-vault';
 import {
@@ -746,6 +747,7 @@ export const startStudioMain: StartStudioMain = () => {
             return win && !win.isDestroyed() ? dialog.showOpenDialog(win, opts) : dialog.showOpenDialog(opts);
           },
         });
+        simulatorModuleMain.register(moduleCtx, { userData: app.getPath('userData') });
         healthModuleMain.register(moduleCtx, {
           userData: app.getPath('userData'),
           showSaveDialog: async (opts) => {

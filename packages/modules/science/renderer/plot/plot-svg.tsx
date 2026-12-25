@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState, type PointerEvent as ReactPointerEvent, type RefObject, type WheelEvent as ReactWheelEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { SciencePlotFit, SciencePlotMode } from '@midnite/studio-shared';
 
 import { fitLinear, fitPolynomial, seriesPoints } from './regression';
@@ -101,11 +101,14 @@ function svgPoint(svg: SVGSVGElement | null, clientX: number, clientY: number): 
 
 /**
  * Interactive 2D SVG plot (Phase 126 Theme E.2, Phase 158 Theme D):
- * supports line/scatter/bar modes, hover crosshair + tooltip, drag/wheel zoom with transient state,
+ * supports line/scatter/bar modes, hover crosshair + tooltip, drag and pinch (or Cmd/Ctrl+wheel) zoom with
+ * transient state; a plain wheel scrolls the notebook past the plot. Also an
  * optional regression overlay with equation + R² badge, and optional title/axis labels.
  */
 export function PlotSvg({ samples, y, mode = 'line', fit, title, xLabel, yLabel, svgRef }: PlotSvgProps) {
   const clipId = useId();
+  const localRef = useRef<SVGSVGElement | null>(null);
+  const ownRef = svgRef ?? localRef;
   const [zoom, setZoom] = useState<ZoomBounds | null>(null);
   const [drag, setDrag] = useState<DragBox | null>(null);
   const [hover, setHover] = useState<HoverPoint | null>(null);
@@ -226,8 +229,10 @@ export function PlotSvg({ samples, y, mode = 'line', fit, title, xLabel, yLabel,
     }
   };
 
-  const handleWheel = (e: ReactWheelEvent<SVGSVGElement>) => {
-    const pt = svgPoint(e.currentTarget, e.clientX, e.clientY);
+  const handleWheel = (e: WheelEvent) => {
+    // A trackpad pinch arrives as a wheel event with `ctrlKey` set.
+    if (!e.ctrlKey && !e.metaKey) return;
+    const pt = svgPoint(ownRef.current, e.clientX, e.clientY);
     if (pt.x < left || pt.x > W - RIGHT || pt.y < top || pt.y > H - bottom) return;
     e.preventDefault();
     const factor = e.deltaY < 0 ? 0.85 : 1 / 0.85;
@@ -249,6 +254,17 @@ export function PlotSvg({ samples, y, mode = 'line', fit, title, xLabel, yLabel,
     }
   };
 
+  // React attaches `onWheel` as a passive listener, where `preventDefault` does nothing and the page zooms too.
+  const wheelRef = useRef(handleWheel);
+  wheelRef.current = handleWheel;
+  useEffect(() => {
+    const svg = ownRef.current;
+    if (svg === null) return;
+    const onWheel = (e: WheelEvent) => wheelRef.current(e);
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
+  }, [ownRef]);
+
   const tooltipLeftPct = hover ? Math.min(82, Math.max(2, (hover.px / W) * 100 + 2)) : 0;
   const tooltipTopPct = hover ? Math.max(2, Math.min(72, (hover.py / H) * 100 - 10)) : 0;
 
@@ -265,7 +281,7 @@ export function PlotSvg({ samples, y, mode = 'line', fit, title, xLabel, yLabel,
           </button>
         ) : null}
         <svg
-          ref={svgRef}
+          ref={ownRef}
           viewBox={`0 0 ${W} ${H}`}
           width="100%"
           role="img"
@@ -278,7 +294,6 @@ export function PlotSvg({ samples, y, mode = 'line', fit, title, xLabel, yLabel,
             setHover(null);
             if (drag) setDrag(null);
           }}
-          onWheel={handleWheel}
         >
           <defs>
             <clipPath id={clipId}>

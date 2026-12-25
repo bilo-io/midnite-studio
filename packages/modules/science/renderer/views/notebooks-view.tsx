@@ -1,16 +1,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 import { LuCopy, LuLayoutTemplate, LuPin, LuPlus, LuSearch, LuTrash2, LuX, LuPencil } from 'react-icons/lu';
 import { PiFlaskFill } from 'react-icons/pi';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
-import { SCIENCE_DISCIPLINES, type ScienceDiscipline, type ScienceNotebook, type ScienceNotebookSummary } from '@midnite/studio-shared';
+import { SCIENCE_DISCIPLINES, type ScienceDiscipline, type ScienceNotebook, type ScienceNotebookSummary, type ScienceSimulationCell } from '@midnite/studio-shared';
 
+import { onNotebooksChanged } from '../notebook-append';
 import { blankCell, newCellId } from '../notebook-draft';
 import { relativeTime } from '../relative-time';
 import { scienceUiStore, type ScienceSortBy } from '../science-ui-store';
 import { NotebookEditor } from './notebook-editor';
+import type { RenderSimulationCell } from './simulation-cell';
 
 const LIST_KEY = ['science', 'list'] as const;
 
@@ -21,7 +23,15 @@ const SORT_OPTIONS: { value: ScienceSortBy; label: string }[] = [
 ];
 
 /** The notebook list on the left, the open-notebook tab bar and editor on the right (Phase 126 Theme C.1, Phase 158 Theme A). */
-export function NotebooksView({ onView }: { onView: (view: string) => void }) {
+export function NotebooksView({
+  onView,
+  renderSimulationCell,
+  onOpenSimulation,
+}: {
+  onView: (view: string) => void;
+  renderSimulationCell?: RenderSimulationCell;
+  onOpenSimulation?: (cell: ScienceSimulationCell) => void;
+}) {
   const client = useQueryClient();
   const chrome = useFrameChrome();
   const { IconButton } = chrome;
@@ -41,7 +51,8 @@ export function NotebooksView({ onView }: { onView: (view: string) => void }) {
     queryKey: LIST_KEY,
     queryFn: async () => (await bridge()?.science?.list()) ?? noBridge<{ notebooks: ScienceNotebookSummary[]; quarantined: number }>(),
   });
-  const refresh = () => void client.invalidateQueries({ queryKey: LIST_KEY });
+  const refresh = useCallback(() => client.invalidateQueries({ queryKey: LIST_KEY }), [client]);
+  useEffect(() => onNotebooksChanged(refresh), [refresh]);
 
   const result = list.data;
   const notebooks: ScienceNotebookSummary[] = useMemo(
@@ -98,16 +109,18 @@ export function NotebooksView({ onView }: { onView: (view: string) => void }) {
   });
 
   useEffect(() => {
-    if (!result?.ok) return;
+    // A list still being refetched may predate a notebook that was just created and opened.
+    if (!result?.ok || list.isFetching) return;
     if (lastId !== null && !byId.has(lastId)) ui.getState().setLastNotebookId(null);
-  }, [lastId, result, byId, ui]);
+  }, [lastId, result, list.isFetching, byId, ui]);
 
   const create = async () => {
     const res =
       (await bridge()?.science?.create({ title: 'Untitled notebook', discipline: 'general', cells: [blankCell('markdown')] })) ?? noBridge();
     if (res.ok) {
+      // Listed first: an id the list does not know yet falls back to none.
+      await refresh();
       ui.getState().openTab(res.value.notebook.id);
-      refresh();
     }
   };
 
@@ -123,8 +136,9 @@ export function NotebooksView({ onView }: { onView: (view: string) => void }) {
         cells,
       })) ?? noBridge();
     if (res.ok) {
+      // Listed first: an id the list does not know yet falls back to none.
+      await refresh();
       ui.getState().openTab(res.value.notebook.id);
-      refresh();
     }
   };
 
@@ -142,7 +156,7 @@ export function NotebooksView({ onView }: { onView: (view: string) => void }) {
           if (res.ok) {
             ui.getState().closeTab(n.id);
             if (ui.getState().lastNotebookId === n.id) ui.getState().setLastNotebookId(null);
-            refresh();
+            void refresh();
           }
         })();
       },
@@ -153,7 +167,7 @@ export function NotebooksView({ onView }: { onView: (view: string) => void }) {
     const next = title.trim();
     if (next === '' || next === n.title) return;
     const res = (await bridge()?.science?.rename({ id: n.id, title: next })) ?? noBridge();
-    if (res.ok) refresh();
+    if (res.ok) void refresh();
   };
 
   const empty = result?.ok === true && notebooks.length === 0;
@@ -347,7 +361,14 @@ export function NotebooksView({ onView }: { onView: (view: string) => void }) {
         ) : null}
         <div className="min-h-0 flex-1">
           {selectedId !== null && open.data?.ok ? (
-            <NotebookEditor key={selectedId} notebook={open.data.value.notebook} onSaved={refresh} onView={onView} />
+            <NotebookEditor
+              key={selectedId}
+              notebook={open.data.value.notebook}
+              onSaved={() => void refresh()}
+              onView={onView}
+              renderSimulationCell={renderSimulationCell}
+              onOpenSimulation={onOpenSimulation}
+            />
           ) : selectedId !== null && open.data && !open.data.ok ? (
             <p role="alert" className="p-6 text-sm">
               {open.data.kind === 'error' ? open.data.message : 'Could not open the notebook.'}

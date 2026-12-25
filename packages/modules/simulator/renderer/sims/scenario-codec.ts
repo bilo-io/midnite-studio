@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { SimKind } from '@midnite/studio-shared';
+
 import { ELEMENTARY_MAX_WIDTH, ELEMENTARY_MIN_WIDTH, type ElementaryParams, type ElementaryState } from './elementary';
 import { LIFE_MAX, LIFE_MIN, parseRule, type LifeParams, type LifeState } from './life';
 import { BOIDS_MAX, BOIDS_MIN, type BoidsParams, type BoidsState } from './boids';
@@ -138,4 +140,32 @@ export function decodeBoidsState(raw: unknown, params: BoidsParams): BoidsState 
 /** The agent array's length is checked by the engine (it owns the field count); this bounds it. */
 export function decodePredPreyState(raw: unknown): PredPreyState | null {
   return result(z.object({ agents: floats(8 * AGENT_CAP), draws: int(0, Number.MAX_SAFE_INTEGER), tick: int(0, Number.MAX_SAFE_INTEGER) }).safeParse(raw));
+}
+
+/** A stored scenario's start state for its kind, or `null` when there is none or it does not fit `params`. */
+export function decodeScenarioState(kind: SimKind, raw: unknown, params: unknown): unknown {
+  if (raw === undefined) return null;
+  switch (kind) {
+    case 'life':
+      return decodeLifeState(raw, params as LifeParams);
+    case 'elementary':
+      return decodeElementaryState(raw, params as ElementaryParams);
+    case 'nbody':
+      return decodeNBodyState(raw, params as NBodyParams);
+    case 'boids':
+      return decodeBoidsState(raw, params as BoidsParams);
+    case 'predprey':
+      return decodePredPreyState(raw);
+  }
+}
+
+/** Whether two JSON values are the same, whatever the order of their keys. An `undefined` property counts as absent. */
+export function sameJson(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
+  return [...keys].every((k) => sameJson(x[k], y[k]));
 }

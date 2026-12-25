@@ -3,15 +3,17 @@ import { useStore } from 'zustand';
 import { LuArrowDown, LuArrowUp, LuCopy, LuPlus, LuTrash2, LuVariable } from 'react-icons/lu';
 
 import { bridge, noBridge, useFrameChrome } from '@midnite/studio-frame';
-import type { ScienceCell, ScienceNotebook, ScienceTableCell } from '@midnite/studio-shared';
+import type { ScienceCell, ScienceNotebook, ScienceSimulationCell, ScienceTableCell } from '@midnite/studio-shared';
 
 import type { PlotSamples } from '../plot/sample';
+import { trackOpenDraft } from '../notebook-append';
 import { blankCell, createNotebookDraft, duplicateCell, moveCell, type CellKind } from '../notebook-draft';
 import { useCompute } from '../compute/compute-worker-factory';
 import { ComputeResult } from './compute-cell';
 import { MoleculeCellView } from './molecule-cell';
 import { PlotCellView } from './plot-cell';
 import { MarkdownCell } from './markdown-cell';
+import { SimulationCellView, type RenderSimulationCell } from './simulation-cell';
 import { TableCellView } from './table-cell';
 import { VariablesInspector } from './variables-inspector';
 
@@ -21,6 +23,7 @@ const KINDS: { kind: CellKind; label: string }[] = [
   { kind: 'plot', label: 'Plot' },
   { kind: 'table', label: 'Table' },
   { kind: 'molecule', label: 'Molecule' },
+  { kind: 'simulation', label: 'Simulation' },
 ];
 
 const VIEW_SHORTCUTS: Record<string, string> = {
@@ -35,6 +38,10 @@ type Props = {
   onSaved: () => void;
   /** Optional view switcher so Cmd/Ctrl+1..3 can jump between Science sub-views. */
   onView?: (view: string) => void;
+  /** Host-injected renderer for `simulation` cells (keeps Science decoupled from Simulator). */
+  renderSimulationCell?: RenderSimulationCell;
+  /** Called when a user clicks "Open in Simulator" on a simulation cell. */
+  onOpenSimulation?: (cell: ScienceSimulationCell) => void;
 };
 
 /**
@@ -42,7 +49,7 @@ type Props = {
  * `useFrameChrome().IconButton`, an Add cell menu, scoped keyboard shortcuts, and an autosaving draft. Keyed by
  * notebook id by its parent, so switching notebooks remounts it and the old draft flushes on unmount.
  */
-export function NotebookEditor({ notebook, onSaved, onView }: Props) {
+export function NotebookEditor({ notebook, onSaved, onView, renderSimulationCell, onOpenSimulation }: Props) {
   const { IconButton } = useFrameChrome();
   const draft = useMemo(
     () =>
@@ -55,12 +62,8 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [notebook.id],
   );
-  useEffect(
-    () => () => {
-      void draft.flush().finally(() => draft.dispose());
-    },
-    [draft],
-  );
+  // Registered so a cell added from outside (Simulator's "Embed in notebook") lands in this draft; released with a flush.
+  useEffect(() => trackOpenDraft(notebook.id, draft), [notebook.id, draft]);
 
   const state = useStore(draft);
   const cells = state.notebook.cells;
@@ -72,6 +75,7 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
   const [title, setTitle] = useState(state.notebook.title);
   const [adding, setAdding] = useState(false);
   const [activeCellId, setActiveCellId] = useState<string | null>(cells[0]?.id ?? null);
+  const [activeSimulationCellId, setActiveSimulationCellId] = useState<string | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const cellRefs = useRef(new Map<string, HTMLElement>());
 
@@ -203,7 +207,7 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
         </button>
       </header>
       <div className="flex min-h-0 flex-1">
-        <div className="flex-1 space-y-3 overflow-auto p-4">
+        <div className="flex-1 space-y-3 overflow-auto px-4 pb-4 pt-9">
         {cells.map((cell, index) => {
           const isActive = activeCellId === cell.id;
           return (
@@ -223,7 +227,8 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
                 isActive ? 'border-border/80 bg-muted/20' : 'border-transparent hover:border-border'
               }`}
             >
-              <div className="absolute right-1 top-1 hidden items-center gap-0.5 rounded-md border border-border bg-background/95 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
+              {/* Above the cell, not over it: a cell keeps its own buttons in that corner. */}
+              <div className="absolute bottom-full right-1 z-10 hidden items-center gap-0.5 rounded-md border border-border bg-background/95 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
                 <IconButton
                   icon={LuArrowUp}
                   label="Move cell up"
@@ -249,12 +254,20 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
                   label="Delete cell"
                   size="sm"
                   tone="danger"
-                  onClick={() => draft.setCells((cs) => cs.filter((c) => c.id !== cell.id))}
+                  onClick={() => {
+                    if (activeSimulationCellId === cell.id) setActiveSimulationCellId(null);
+                    draft.setCells((cs) => cs.filter((c) => c.id !== cell.id));
+                  }}
                 />
               </div>
               <CellBody
                 cell={cell}
                 samples={compute.samples[cell.id]}
+                simulationActive={activeSimulationCellId === cell.id}
+                onActivateSimulation={() => setActiveSimulationCellId(cell.id)}
+                onDeactivateSimulation={() => setActiveSimulationCellId((cur) => (cur === cell.id ? null : cur))}
+                onOpenSimulation={onOpenSimulation}
+                renderSimulationCell={renderSimulationCell}
                 tableCells={tableCells}
                 onChange={(next) => setCell(cell.id, next)}
                 onCommit={() => focusNextCell(index)}
@@ -311,12 +324,22 @@ export function NotebookEditor({ notebook, onSaved, onView }: Props) {
 function CellBody({
   cell,
   samples,
+  simulationActive,
+  onActivateSimulation,
+  onDeactivateSimulation,
+  onOpenSimulation,
+  renderSimulationCell,
   tableCells,
   onChange,
   onCommit,
 }: {
   cell: ScienceCell;
   samples: PlotSamples | undefined;
+  simulationActive: boolean;
+  onActivateSimulation: () => void;
+  onDeactivateSimulation: () => void;
+  onOpenSimulation?: (cell: ScienceSimulationCell) => void;
+  renderSimulationCell?: RenderSimulationCell;
   tableCells: readonly ScienceTableCell[];
   onChange: (cell: ScienceCell) => void;
   onCommit?: () => void;
@@ -341,5 +364,17 @@ function CellBody({
       return <MoleculeCellView cell={cell} onChange={onChange} />;
     case 'table':
       return <TableCellView cell={cell} onChange={onChange} />;
+    case 'simulation':
+      return (
+        <SimulationCellView
+          cell={cell}
+          active={simulationActive}
+          onActivate={onActivateSimulation}
+          onDeactivate={onDeactivateSimulation}
+          onOpenInSimulator={() => onOpenSimulation?.(cell)}
+          onChange={onChange}
+          renderSimulationCell={renderSimulationCell}
+        />
+      );
   }
 }

@@ -8,6 +8,8 @@
  */
 import { z } from 'zod';
 
+import { SimKindSchema, SimScenarioIdSchema } from './simulator';
+
 export const ScienceNotebookIdSchema = z.string().regex(/^nb-[a-z0-9]{12}$/);
 export type ScienceNotebookId = z.infer<typeof ScienceNotebookIdSchema>;
 
@@ -86,6 +88,18 @@ export const ScienceTableCellSchema = z.object({
 });
 export type ScienceTableCell = z.infer<typeof ScienceTableCellSchema>;
 
+export const ScienceSimulationCellSchema = z.object({
+  kind: z.literal('simulation'),
+  id: CellIdSchema,
+  scenarioId: SimScenarioIdSchema,
+  simKind: SimKindSchema,
+  title: z.string().min(1).max(200),
+  seed: z.number().int(),
+  paramsSnapshot: z.record(z.string(), z.unknown()).optional(),
+  notes: z.string().max(1_000).optional(),
+});
+export type ScienceSimulationCell = z.infer<typeof ScienceSimulationCellSchema>;
+
 const ScienceCellV1Schema = z.discriminatedUnion('kind', [
   ScienceMarkdownCellSchema,
   ScienceComputeCellSchema,
@@ -99,6 +113,7 @@ export const ScienceCellSchema = z.discriminatedUnion('kind', [
   SciencePlotCellSchema,
   ScienceMoleculeCellSchema,
   ScienceTableCellSchema,
+  ScienceSimulationCellSchema,
 ]);
 export type ScienceCell = z.infer<typeof ScienceCellSchema>;
 

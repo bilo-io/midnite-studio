@@ -30,6 +30,8 @@ export function blankCell(kind: CellKind): ScienceCell {
       return { kind, id, name: '', format: 'xyz', text: '' };
     case 'table':
       return { kind, id, name: 'Table', columns: ['x', 'y'], rows: [] };
+    case 'simulation':
+      return { kind, id, scenarioId: 'sim-000000000000', simKind: 'life', title: 'New simulation', seed: 42 };
   }
 }
 

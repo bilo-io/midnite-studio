@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PLOT_COLORS, PlotSvg, niceTicks } from './plot-svg';
 import { samplePlot, type PlotCell, type PlotSamples } from './sample';
@@ -92,7 +92,7 @@ describe('PlotSvg', () => {
     expect(tooltip.textContent).toContain('y = 5');
   });
 
-  it('supports drag-to-zoom, wheel zoom, and Reset zoom', () => {
+  it('supports drag-to-zoom and Reset zoom', () => {
     const { container } = render(<PlotSvg samples={linearSamples} y={{ min: 0, max: 10 }} />);
     const svg = container.querySelector('svg')!;
     mockRect(svg);
@@ -106,8 +106,29 @@ describe('PlotSvg', () => {
 
     fireEvent.click(screen.getByText('Reset zoom'));
     expect(screen.queryByText('Reset zoom')).toBeNull();
+  });
 
-    fireEvent.wheel(svg, { clientX: 320, clientY: 180, deltaY: -100 });
+  it('leaves a plain wheel to the page', () => {
+    const { container } = render(<PlotSvg samples={linearSamples} y={{ min: 0, max: 10 }} />);
+    const svg = container.querySelector('svg')!;
+    mockRect(svg);
+    // `fireEvent` answers false when the event was cancelled.
+    expect(fireEvent.wheel(svg, { clientX: 320, clientY: 180, deltaY: -100 })).toBe(true);
+    expect(screen.queryByText('Reset zoom')).toBeNull();
+  });
+
+  it.each([
+    ['a pinch', { ctrlKey: true }],
+    ['Cmd+wheel', { metaKey: true }],
+  ])('zooms on %s and stops the page from zooming or scrolling', (_name, modifier) => {
+    const add = vi.spyOn(SVGSVGElement.prototype, 'addEventListener');
+    const { container } = render(<PlotSvg samples={linearSamples} y={{ min: 0, max: 10 }} />);
+    // jsdom cancels passive listeners too, so the option itself is what proves the browser will honour it.
+    expect(add.mock.calls.filter(([type]) => type === 'wheel').map(([, , options]) => options)).toEqual([{ passive: false }]);
+    add.mockRestore();
+    const svg = container.querySelector('svg')!;
+    mockRect(svg);
+    expect(fireEvent.wheel(svg, { clientX: 320, clientY: 180, deltaY: -100, ...modifier })).toBe(false);
     expect(screen.getByText('Reset zoom')).toBeTruthy();
   });
 });

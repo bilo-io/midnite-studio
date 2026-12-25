@@ -1,5 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const appendToNotebook = vi.hoisted(() => vi.fn());
+const requestScenario = vi.hoisted(() => vi.fn());
 
 vi.mock('@midnite/studio-module-science/renderer', async () => {
   const { LuBookOpen, LuLayoutTemplate, LuNotebookText } = await import('react-icons/lu');
@@ -17,9 +20,13 @@ vi.mock('@midnite/studio-module-science/renderer', async () => {
         { id: 'reference', label: 'Reference', icon: LuBookOpen },
       ],
     },
-    SciencePane: ({ view }: { view: string; onView: (v: string) => void }) => (
+    appendToNotebook,
+    SciencePane: ({ view, onOpenSimulation }: { view: string; onOpenSimulation: (cell: object) => void }) => (
       <div data-testid="mock-science-pane" data-view={view}>
         Science:{view}
+        <button type="button" onClick={() => onOpenSimulation({ scenarioId: 'sim-aaaaaaaaaaaa', simKind: 'nbody' })}>
+          open cell
+        </button>
       </div>
     ),
   };
@@ -41,18 +48,25 @@ vi.mock('@midnite/studio-module-simulator/renderer', async () => {
         { id: 'sim-agents', label: 'Agent environments', icon: LuBird },
       ],
     },
-    SimulatorPane: ({ view }: { view: string; onView: (v: string) => void }) => (
+    requestScenario,
+    SimulatorPane: ({ view, onExportRunToTable }: { view: string; onExportRunToTable: (payload: object) => void }) => (
       <div data-testid="mock-simulator-pane" data-view={view}>
         Simulator:{view}
+        <button type="button" onClick={() => onExportRunToTable({ title: 'Run', simKind: 'life', columns: ['tick'], rows: [[0]] })}>
+          export
+        </button>
       </div>
     ),
   };
 });
 
+import { useToastStore } from '@midnite/studio-frame';
+
 import { useScienceUi } from './science-ui-store';
 import { ScienceView } from './science-view';
 
 beforeEach(() => {
+  useToastStore.getState().clearToasts();
   useScienceUi.setState({
     section: 'science',
     scienceView: 'notebooks',
@@ -95,5 +109,32 @@ describe('ScienceView', () => {
     const simPanel = screen.getByTestId('mock-simulator-pane').parentElement!;
     expect(sciencePanel.hidden).toBe(true);
     expect(simPanel.hidden).toBe(false);
+  });
+
+  it('says where an exported run went, with a way back to the notebook', async () => {
+    appendToNotebook.mockResolvedValue({ ok: true, value: { id: 'nb-aaaaaaaaaaaa', title: 'Lab notes' } });
+    useScienceUi.setState({ section: 'simulator' });
+    render(<ScienceView />);
+    fireEvent.click(screen.getByText('export'));
+    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
+    expect(appendToNotebook).toHaveBeenCalledWith({ kind: 'table', name: 'Run', columns: ['tick'], rows: [[0]] });
+    const [toast] = useToastStore.getState().toasts;
+    expect(toast).toMatchObject({ message: 'Added to “Lab notes”', status: 'success' });
+    toast!.action!.onAction();
+    expect(useScienceUi.getState()).toMatchObject({ section: 'science', scienceView: 'notebooks' });
+  });
+
+  it('reports a failed export', async () => {
+    appendToNotebook.mockResolvedValue({ ok: false, kind: 'error', message: 'disk full' });
+    render(<ScienceView />);
+    fireEvent.click(screen.getByText('export'));
+    await waitFor(() => expect(useToastStore.getState().toasts).toMatchObject([{ message: 'disk full', status: 'error' }]));
+  });
+
+  it("opens a cell's scenario in the view for its kind", () => {
+    render(<ScienceView />);
+    fireEvent.click(screen.getByText('open cell'));
+    expect(requestScenario).toHaveBeenCalledWith({ id: 'sim-aaaaaaaaaaaa', kind: 'nbody' });
+    expect(useScienceUi.getState()).toMatchObject({ section: 'simulator', simView: 'sim-worlds' });
   });
 });

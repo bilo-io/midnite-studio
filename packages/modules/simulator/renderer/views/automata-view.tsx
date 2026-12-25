@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { ScenarioPanel } from '../components/scenario-panel';
+import { ScenarioPanel, type EmbedScenarioPayload, type ExportRunPayload, type NotebookActionResult } from '../components/scenario-panel';
 import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
 import { useSim } from '../engine/sim-worker-factory';
+import { useTelemetryLog } from '../engine/use-telemetry-log';
 import type { SimFrame } from '../engine/use-sim';
 import type { TicksPerFrame } from '../engine/types';
 import { ELEMENTARY_DEFAULTS, ELEMENTARY_MAX_WIDTH, ELEMENTARY_MIN_WIDTH, type ElementaryParams } from '../sims/elementary';
@@ -33,7 +34,13 @@ const POST_EVERY_MS = 50;
  * Emergence: Life-like and elementary cellular automata (Phase 127 Theme C.4). Opens on a seeded random Life
  * grid, paused, so it is never blank. The worker owns the generations; edits go back as a `restore`.
  */
-export function AutomataView() {
+export function AutomataView({
+  onEmbedInNotebook,
+  onExportRunToTable,
+}: {
+  onEmbedInNotebook?: (payload: EmbedScenarioPayload) => Promise<NotebookActionResult>;
+  onExportRunToTable?: (payload: ExportRunPayload) => Promise<NotebookActionResult>;
+} = {}) {
   const [mode, setMode] = useState<Mode>('life');
   const [life, setLife] = useState<LifeParams>(LIFE_DEFAULTS);
   const [elementary, setElementary] = useState<ElementaryParams>(ELEMENTARY_DEFAULTS);
@@ -91,6 +98,7 @@ export function AutomataView() {
   };
 
   const sim = useSim(mode, { params: mode === 'life' ? life : elementary, seed, onFrame });
+  const runTable = useTelemetryLog(mode, sim.tick, sim.stats);
   const resetRef = useRef(sim.reset);
   resetRef.current = sim.reset;
   const setSpeedRef = useRef(sim.setSpeed);
@@ -250,7 +258,16 @@ export function AutomataView() {
           onShowGrid={setShowGrid}
           gridSize={[w, h]}
         >
-          <ScenarioPanel kinds={['life', 'elementary']} kind={mode} capture={capture} apply={apply} />
+          <ScenarioPanel
+            kinds={['life', 'elementary']}
+            kind={mode}
+            capture={capture}
+            apply={apply}
+            onEmbedInNotebook={onEmbedInNotebook}
+            onExportRunToTable={
+              onExportRunToTable ? () => onExportRunToTable({ title: `${mode === 'life' ? 'Game of Life' : 'Elementary CA'} run`, simKind: mode, ...runTable() }) : undefined
+            }
+          />
         </AutomataPanel>
       </div>
     </section>

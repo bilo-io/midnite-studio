@@ -1,12 +1,14 @@
 // vitest/jsdom: the panel over a fake `window.midniteStudio.simulator` bridge.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameChromeProvider } from '@midnite/studio-frame';
 import type { SimScenario, SimScenarioSummary } from '@midnite/studio-shared';
 
 import { SIMULATOR_CHROME, SimulatorDialogHost } from '../compose/simulator-chrome';
-import { ScenarioPanel } from './scenario-panel';
+import { requestScenario } from '../scenario-events';
+import { ScenarioPanel, type NotebookActionResult } from './scenario-panel';
 
 const scenario = (over: Partial<SimScenario> = {}): SimScenario => ({
   version: 1,
@@ -59,6 +61,18 @@ describe('ScenarioPanel', () => {
     expect(screen.queryByText('Orbit')).toBeNull();
   });
 
+  it('still loads its list when StrictMode mounts it twice', async () => {
+    install([scenario()]);
+    render(
+      <StrictMode>
+        <FrameChromeProvider chrome={SIMULATOR_CHROME}>
+          <ScenarioPanel kinds={['life']} kind="life" capture={async () => ({ seed: 1, params: {} })} apply={() => null} />
+        </FrameChromeProvider>
+      </StrictMode>,
+    );
+    expect(await screen.findByText('Glider')).toBeTruthy();
+  });
+
   it('asks for a title on Save, then lists the new scenario', async () => {
     const api = install([]);
     mount();
@@ -88,5 +102,45 @@ describe('ScenarioPanel', () => {
     expect(await screen.findByText('disk gone')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('No saved scenarios yet.')).toBeTruthy();
+  });
+
+  const withNotebook = (props: Partial<Parameters<typeof ScenarioPanel>[0]>) =>
+    render(
+      <FrameChromeProvider chrome={SIMULATOR_CHROME}>
+        <ScenarioPanel kinds={['life']} kind="life" capture={async () => ({ seed: 3, params: { rule: 'B3/S23' } })} apply={() => null} {...props} />
+      </FrameChromeProvider>,
+    );
+
+  it('saves an unsaved run before embedding it, then names the notebook it went to', async () => {
+    const api = install([]);
+    const onEmbedInNotebook = vi.fn(async (): Promise<NotebookActionResult> => ({ ok: true, value: { title: 'Lab notes' } }));
+    withNotebook({ onEmbedInNotebook });
+    await screen.findByText('No saved scenarios yet.');
+    fireEvent.click(screen.getByRole('button', { name: 'Embed in notebook' }));
+    expect(await screen.findByText('Added to “Lab notes”')).toBeTruthy();
+    expect(api.save).toHaveBeenCalledTimes(1);
+    expect(onEmbedInNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({ scenarioId: 'sim-bbbbbbbbbbbb', simKind: 'life', seed: 3, paramsSnapshot: { rule: 'B3/S23' } }),
+    );
+  });
+
+  it('shows why an export failed instead of claiming it worked', async () => {
+    install([]);
+    withNotebook({ onExportRunToTable: async () => ({ ok: false, kind: 'error', message: 'disk full' }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Export run to table' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('disk full');
+    expect(screen.queryByText(/Added to/)).toBeNull();
+  });
+
+  it('opens a scenario asked for from outside, and leaves one of another kind for its own view', async () => {
+    install([scenario()]);
+    const apply = vi.fn(() => null);
+    requestScenario({ id: 'sim-aaaaaaaaaaaa', kind: 'nbody' });
+    mount(apply);
+    await screen.findByText('Glider');
+    expect(apply).not.toHaveBeenCalled();
+    act(() => requestScenario({ id: 'sim-aaaaaaaaaaaa', kind: 'life' }));
+    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Glider/ }).getAttribute('aria-current')).toBe('true'));
   });
 });
