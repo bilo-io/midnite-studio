@@ -1,270 +1,129 @@
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
-import {
-  DOCS_SKILLS_ONLY,
-  FULL_SUITE_TRIGGERS,
-  classifyChanges,
-  formatGithubOutput,
-  parseAffectedProjects,
-  shouldRunMacos,
-} from './affected.mjs';
+import { classifyChanges, DOC_READERS, formatGithubOutput, FULL_SUITE_TRIGGERS, shouldRunMacos } from './affected.mjs';
+import { readProjects } from './project-graph.mjs';
+
+const projects = readProjects();
+const classify = (files, rest = {}) => classifyChanges({ files, branch: 'feature/x', projects, ...rest });
 
 describe('shouldRunMacos', () => {
-  it('enables macOS on main, fix/*, hotfix/*, release/vX.Y.Z, vX.Y.Z, run-macos label, and workflow_dispatch', () => {
-    expect(shouldRunMacos({ branch: 'main' })).toBe(true);
-    expect(shouldRunMacos({ ref: 'refs/heads/main' })).toBe(true);
-    expect(shouldRunMacos({ branch: 'fix/crash-on-quit' })).toBe(true);
-    expect(shouldRunMacos({ branch: 'hotfix/urgent-patch' })).toBe(true);
-    expect(shouldRunMacos({ branch: 'release/v1.2.3' })).toBe(true);
-    expect(shouldRunMacos({ branch: 'v1.2.3' })).toBe(true);
-    expect(shouldRunMacos({ branch: 'feature/p159-ci-a', labels: ['run-macos'] })).toBe(true);
-    expect(shouldRunMacos({ branch: 'feature/p159-ci-a', labels: 'ci, run-macos' })).toBe(true);
-    expect(shouldRunMacos({ branch: 'feature/p159-ci-a', event: 'workflow_dispatch' })).toBe(true);
+  it.each(['main', 'refs/heads/main', 'fix/crash', 'hotfix/urgent', 'release/v1.2.3', 'v1.2.3'])('runs on %s', (branch) => {
+    expect(shouldRunMacos({ branch })).toBe(true);
   });
 
-  it('disables macOS on feature branches without run-macos', () => {
-    expect(shouldRunMacos({ branch: 'feature/p159-ci-a', event: 'pull_request' })).toBe(false);
-    expect(shouldRunMacos({ branch: 'feature/ui-tweak', labels: ['docs'] })).toBe(false);
-    expect(shouldRunMacos({ ref: 'refs/heads/feature/x' })).toBe(false);
+  it('stays off on a feature branch until it is labelled or run by hand', () => {
+    expect(shouldRunMacos({ branch: 'feature/x' })).toBe(false);
+    expect(shouldRunMacos({ branch: 'feature/x', labels: 'docs' })).toBe(false);
+    expect(shouldRunMacos({ branch: 'feature/x', labels: 'ci, run-macos' })).toBe(true);
+    expect(shouldRunMacos({ branch: 'feature/x', event: 'workflow_dispatch' })).toBe(true);
   });
 });
 
-describe('classifyChanges', () => {
-  it('marks docs-only changes as docsOnly with no test/native/e2e lanes', () => {
-    const result = classifyChanges({
-      files: ['docs/TESTING.md', 'README.md'],
-      event: 'pull_request',
-      branch: 'feature/docs-update',
-    });
-    expect(result).toEqual({
-      runFull: false,
-      docsOnly: true,
-      runMacos: false,
-      runSkillsCheck: false,
-      runNode: false,
-      runAppTest: false,
-      runNative: false,
-      runE2e: false,
-      affectedProjects: [],
-      reason: 'docs-only change',
-    });
+describe('the full suite', () => {
+  const everything = { runFull: true, docsOnly: false, runSkillsCheck: true, runRootTests: true, runNode: true, runAppTest: true };
+
+  it('runs on main and by hand, whatever changed', () => {
+    expect(classify(['docs/x.md'], { event: 'push', branch: 'refs/heads/main' })).toMatchObject({ ...everything, runNative: true, runE2e: true });
+    expect(classify(['docs/x.md'], { event: 'workflow_dispatch' })).toMatchObject({ ...everything, runNative: true, runE2e: true });
   });
 
-  it('marks skills-only changes as docsOnly with runSkillsCheck enabled', () => {
-    const result = classifyChanges({
-      files: ['.agents/skills/midnite-plan/SKILL.md', 'templates/midnite/SKILL.md'],
-      event: 'pull_request',
-      branch: 'feature/skills-tweak',
-    });
-    expect(result).toEqual({
-      runFull: false,
-      docsOnly: true,
-      runMacos: false,
-      runSkillsCheck: true,
-      runNode: false,
-      runAppTest: false,
-      runNative: false,
-      runE2e: false,
-      affectedProjects: [],
-      reason: 'docs/skills-only change',
-    });
+  it.each(['packages/shared/src/index.ts', 'pnpm-lock.yaml', '.github/workflows/ci.yml', 'scripts/ci/affected.mjs', 'scripts/test-node.mjs', 'patches/a.patch', 'moon.yml'])(
+    'runs for %s, with the macOS lanes still following the branch',
+    (file) => {
+      expect(classify([file])).toMatchObject({ ...everything, runNative: false, runE2e: false, nativeTypecheck: ['git-engine', 'desktop', 'runtime'] });
+      expect(classify([file], { branch: 'fix/x' })).toMatchObject({ ...everything, runNative: true, runE2e: true, nativeTypecheck: [] });
+    },
+  );
+
+  it('answers every doubt: an error, an empty diff, a root file nothing claims', () => {
+    expect(classify([], { error: new Error('no merge base') })).toMatchObject({ ...everything, reason: 'fallback: no merge base' });
+    expect(classify([])).toMatchObject(everything);
+    expect(classify(['brand-new.config.js'])).toMatchObject({ ...everything, reason: 'unowned file: brand-new.config.js' });
+    // A deleted project's files have no owner any more.
+    expect(classify(['packages/features/gone/index.ts'])).toMatchObject(everything);
+  });
+});
+
+describe('docs and skills', () => {
+  it('skip every test lane', () => {
+    const r = classify(['docs/TESTING.md', 'README.md', 'packages/shared/README.md'], { branch: 'fix/docs' });
+    expect(r).toMatchObject({ docsOnly: true, runNode: false, runAppTest: false, runNative: false, runE2e: false, runRootTests: false, runSkillsCheck: false, lintPaths: [] });
   });
 
-  it('routes a single module change on feature/* with macOS disabled', () => {
-    const result = classifyChanges({
-      files: ['packages/modules/science/src/index.ts'],
-      event: 'pull_request',
-      branch: 'feature/science-tweaks',
-      affectedProjects: ['module-science'],
-    });
-    expect(result).toEqual({
-      runFull: false,
-      docsOnly: false,
-      runMacos: false,
-      runSkillsCheck: false,
-      runNode: true,
-      runAppTest: false,
-      runNative: false,
-      runE2e: false,
-      affectedProjects: ['module-science'],
-      reason: 'affected projects: module-science',
-    });
+  it('still check the skill mirrors, and test a skill script', () => {
+    expect(classify(['.agents/skills/midnite-plan/SKILL.md'])).toMatchObject({ docsOnly: true, runSkillsCheck: true, runRootTests: false });
+    expect(classify(['.agents/skills/midnite-git-cleanup/cleanup.sh'])).toMatchObject({ docsOnly: false, runSkillsCheck: true, runRootTests: true, runNode: false });
   });
 
-  it('routes a single module change on fix/* with runMacos and runE2e enabled', () => {
-    const result = classifyChanges({
-      files: ['packages/modules/science/src/index.ts'],
-      event: 'pull_request',
-      branch: 'fix/science-bug',
-      affectedProjects: ['module-science'],
-    });
-    expect(result.runMacos).toBe(true);
-    expect(result.runNode).toBe(true);
-    expect(result.runAppTest).toBe(false);
-    expect(result.runNative).toBe(false);
-    expect(result.runE2e).toBe(true);
+  it('run the projects that read a doc', () => {
+    expect(classify(['docs/PRIVACY.md'])).toMatchObject({ docsOnly: false, runNode: true, affectedProjects: ['shared', 'website'] });
+    expect(classify(['docs/APPS.md'])).toMatchObject({ runAppTest: true });
   });
 
-  it('routes an app change to runAppTest without runNode when only app is affected', () => {
-    const result = classifyChanges({
-      files: ['packages/app/src/main.tsx'],
-      event: 'pull_request',
-      branch: 'feature/app-ui',
-      affectedProjects: ['app'],
-    });
-    expect(result.runFull).toBe(false);
-    expect(result.runNode).toBe(false);
-    expect(result.runAppTest).toBe(true);
-    expect(result.runNative).toBe(false);
-    expect(result.runE2e).toBe(false);
+  it('list every doc that source or tests read', () => {
+    const root = path.resolve(import.meta.dirname, '../..');
+    const grep = execFileSync('git', ['grep', '-hE', '(from |readFileSync|import\\.meta\\.glob|readFile\\().*docs/[A-Za-z_-]+\\.md', '--', 'packages/*.ts', 'packages/*.tsx', 'apps/*.ts', 'apps/*.tsx'], { cwd: root, encoding: 'utf8' });
+    const read = new Set([...grep.matchAll(/\.\.\/(docs\/[A-Za-z_-]+\.md)/g)].map((m) => m[1]));
+    expect([...read].sort()).toEqual(Object.keys(DOC_READERS).sort());
+  });
+});
+
+describe('a code change', () => {
+  it('reaches everything that depends on it', () => {
+    const r = classify(['packages/modules/simulator/renderer/index.ts']);
+    expect(r).toMatchObject({ runFull: false, docsOnly: false, runNode: true, runAppTest: true, runRootTests: true, runNative: false, runE2e: false });
+    expect(r.affectedProjects).toEqual(['app', 'app-science', 'desktop', 'module-simulator', 'studio']);
+    expect(r.nativeTypecheck).toEqual(['desktop']);
+    expect(r.lintPaths).toContain('packages/desktop');
   });
 
-  it('gates desktop and git-engine native lanes behind runMacos', () => {
-    const onFeature = classifyChanges({
-      files: ['packages/desktop/src/main/index.ts', 'packages/git-engine/src/index.ts'],
-      event: 'pull_request',
-      branch: 'feature/desktop-refactor',
-      affectedProjects: ['desktop', 'git-engine'],
-    });
-    expect(onFeature.runMacos).toBe(false);
-    expect(onFeature.runNative).toBe(false);
-    expect(onFeature.runE2e).toBe(false);
-
-    const onFix = classifyChanges({
-      files: ['packages/desktop/src/main/index.ts'],
-      event: 'pull_request',
-      branch: 'fix/pty-leak',
-      affectedProjects: ['desktop'],
-    });
-    expect(onFix.runMacos).toBe(true);
-    expect(onFix.runNative).toBe(true);
-    expect(onFix.runE2e).toBe(true);
-
-    const withLabel = classifyChanges({
-      files: ['packages/git-engine/src/index.ts'],
-      event: 'pull_request',
-      branch: 'feature/git-perf',
-      labels: ['run-macos'],
-      affectedProjects: ['git-engine'],
-    });
-    expect(withLabel.runMacos).toBe(true);
-    expect(withLabel.runNative).toBe(true);
-    expect(withLabel.runE2e).toBe(true);
+  it('that touches only the app still typechecks and lints it', () => {
+    const r = classify(['packages/app/src/app.tsx']);
+    expect(r).toMatchObject({ runNode: true, runAppTest: true });
+    expect(r.lintPaths).toContain('packages/app');
   });
 
-  it('triggers full suite on packages/shared/** changes', () => {
-    const result = classifyChanges({
-      files: ['packages/shared/src/index.ts'],
-      event: 'pull_request',
-      branch: 'feature/shared-schema',
-      affectedProjects: ['shared', 'app'],
-    });
-    expect(result.runFull).toBe(true);
-    expect(result.runNode).toBe(true);
-    expect(result.runAppTest).toBe(true);
-    expect(result.runSkillsCheck).toBe(true);
-    // feature/* without run-macos still keeps macOS off
-    expect(result.runMacos).toBe(false);
-    expect(result.runNative).toBe(false);
-    expect(result.runE2e).toBe(false);
-    expect(result.reason).toContain('full-suite trigger: packages/shared/src/index.ts');
+  it('that no app mounts leaves the app suite and macOS alone', () => {
+    expect(classify(['packages/website/src/main.tsx'], { branch: 'fix/site' })).toMatchObject({ runNode: true, runAppTest: false, runNative: false, runE2e: false });
+    expect(classify(['apps/launcher/src/main/ipc.ts'], { branch: 'fix/launcher' })).toMatchObject({ runAppTest: false, runNative: false, runE2e: false });
   });
 
-  it('triggers full suite on pnpm-lock.yaml changes', () => {
-    const result = classifyChanges({
-      files: ['pnpm-lock.yaml'],
-      event: 'pull_request',
-      branch: 'release/v1.2.3',
-    });
-    expect(result.runFull).toBe(true);
-    expect(result.runMacos).toBe(true);
-    expect(result.runNative).toBe(true);
-    expect(result.runE2e).toBe(true);
-    expect(result.reason).toBe('full-suite trigger: pnpm-lock.yaml');
+  it('runs the native lane where macOS is on, and only typechecks where it is not', () => {
+    expect(classify(['packages/desktop/src/main/index.ts'], { branch: 'fix/pty' })).toMatchObject({ runNative: true, nativeTypecheck: [] });
+    // The browser suite mocks the bridge and never loads desktop.
+    expect(classify(['packages/desktop/src/main/index.ts'], { branch: 'fix/pty' }).runE2e).toBe(false);
+    expect(classify(['packages/desktop/src/main/index.ts'], { labels: 'run-macos' })).toMatchObject({ runNative: true });
+    expect(classify(['packages/desktop/src/main/index.ts'])).toMatchObject({ runNative: false, nativeTypecheck: ['desktop'] });
   });
 
-  it('triggers full suite on push to main', () => {
-    const result = classifyChanges({
-      files: ['docs/README.md'],
-      event: 'push',
-      ref: 'refs/heads/main',
+  it('to a repo script runs the scripts suite and nothing else', () => {
+    expect(classify(['scripts/sbom.mjs', '.github/workflows/release.yml'], { branch: 'fix/sbom' })).toMatchObject({
+      docsOnly: false, runRootTests: true, runNode: false, runAppTest: false, runNative: false, runE2e: false, lintPaths: ['scripts'],
     });
-    expect(result.runFull).toBe(true);
-    expect(result.docsOnly).toBe(false);
-    expect(result.runMacos).toBe(true);
-    expect(result.runNode).toBe(true);
-    expect(result.runAppTest).toBe(true);
-    expect(result.runNative).toBe(true);
-    expect(result.runE2e).toBe(true);
-    expect(result.reason).toBe('push to main');
-  });
-
-  it('falls back to full suite when moon errors', () => {
-    const result = classifyChanges({
-      files: ['packages/modules/science/src/index.ts'],
-      event: 'pull_request',
-      branch: 'fix/moon-broken',
-      moonError: new Error('moon crashed'),
-    });
-    expect(result.runFull).toBe(true);
-    expect(result.runNode).toBe(true);
-    expect(result.runAppTest).toBe(true);
-    expect(result.runNative).toBe(true);
-    expect(result.runE2e).toBe(true);
-    expect(result.reason).toBe('moon fallback: moon crashed');
-  });
-
-  it('falls back to full suite on empty diff', () => {
-    const result = classifyChanges({
-      files: [],
-      event: 'pull_request',
-      branch: 'feature/empty',
-    });
-    expect(result.runFull).toBe(true);
-    expect(result.reason).toBe('empty diff fallback');
-  });
-
-  it('exports the documented trigger lists', () => {
-    expect(FULL_SUITE_TRIGGERS).toContain('packages/shared/**');
-    expect(FULL_SUITE_TRIGGERS).toContain('pnpm-lock.yaml');
-    expect(DOCS_SKILLS_ONLY).toContain('docs/**');
-    expect(DOCS_SKILLS_ONLY).toContain('.agents/skills/**');
   });
 });
 
 describe('formatGithubOutput', () => {
-  it('writes clean snake_case key=value lines', () => {
-    const result = classifyChanges({
-      files: ['packages/modules/science/src/index.ts'],
-      event: 'pull_request',
-      branch: 'feature/science',
-      affectedProjects: ['module-science'],
-    });
-    const output = formatGithubOutput(result);
-    expect(output).toBe(
-      [
-        'run_full=false',
-        'docs_only=false',
-        'run_macos=false',
-        'run_skills_check=false',
-        'run_node=true',
-        'run_app_test=false',
-        'run_native=false',
-        'run_e2e=false',
-        'affected_projects=module-science',
-        'reason=affected projects: module-science',
-        '',
-      ].join('\n'),
-    );
+  it('writes one key=value line per output', () => {
+    const lines = formatGithubOutput(classify(['packages/modules/simulator/a.ts'], { branch: 'fix/x' })).trimEnd().split('\n');
+    expect(lines).toContain('run_node=true');
+    expect(lines).toContain('affected_projects=app,app-science,desktop,module-simulator,studio');
+    expect(lines).toContain('e2e_shards=[1]');
+    expect(lines).toContain('e2e_grep=@smoke');
+    expect(lines).toContain('native_typecheck=');
+    expect(lines.every((l) => /^[a-z0-9_]+=/.test(l) && l === l.trimEnd())).toBe(true);
   });
-});
 
-describe('parseAffectedProjects', () => {
-  it('extracts project ids and rejects invalid payloads', () => {
-    expect(parseAffectedProjects(JSON.stringify({ projects: [{ id: 'app' }, { id: 'module-science' }] }))).toEqual([
-      'app',
-      'module-science',
-    ]);
-    expect(() => parseAffectedProjects('not json')).toThrow();
-    expect(() => parseAffectedProjects(JSON.stringify({ ok: true }))).toThrow(/projects/);
+  it('keeps an error message on one line', () => {
+    expect(formatGithubOutput(classify([], { error: 'a\nrun_full=false' }))).toContain('reason=fallback: a run_full=false\n');
+  });
+
+  it('names files that exist as triggers', () => {
+    const root = path.resolve(import.meta.dirname, '../..');
+    for (const t of FULL_SUITE_TRIGGERS) {
+      expect(execFileSync('git', ['ls-files', '--', t.replace('/**', '')], { cwd: root, encoding: 'utf8' }), t).not.toBe('');
+    }
   });
 });
