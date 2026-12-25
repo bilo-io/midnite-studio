@@ -3,13 +3,22 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScienceCell } from '@midnite/studio-shared';
 
 import type { PlotSamples } from '../plot/sample';
-import type { CellResult } from './evaluate';
+import type { CellResult, VariableEntry } from './evaluate';
 
 /** The slice of `Worker` the hook uses, so a test can inject a fake. */
 export type ComputeWorkerLike = {
   postMessage(message: { runId: number; cells: ScienceCell[] }): void;
   terminate(): void;
-  onmessage: ((event: { data: { runId: number; results: Record<string, CellResult>; samples?: Record<string, PlotSamples> } }) => void) | null;
+  onmessage:
+    | ((event: {
+        data: {
+          runId: number;
+          results: Record<string, CellResult>;
+          samples?: Record<string, PlotSamples>;
+          variables?: VariableEntry[];
+        };
+      }) => void)
+    | null;
 };
 export type ComputeWorkerFactory = () => ComputeWorkerLike;
 
@@ -22,6 +31,8 @@ export type ComputeState = {
   results: Record<string, CellResult>;
   /** Each plot cell's sampled series, by cell id. */
   samples: Record<string, PlotSamples>;
+  /** Snapshot of user-defined variables in the final compute scope. */
+  variables: VariableEntry[];
   /** A run has been pending for longer than the spinner delay. */
   pending: boolean;
 };
@@ -33,7 +44,7 @@ export type ComputeState = {
  */
 export function createUseCompute(factory: ComputeWorkerFactory | null) {
   return function useCompute(cells: readonly ScienceCell[]): ComputeState {
-    const [state, setState] = useState<ComputeState>({ results: {}, samples: {}, pending: false });
+    const [state, setState] = useState<ComputeState>({ results: {}, samples: {}, variables: [], pending: false });
     const worker = useRef<ComputeWorkerLike | null>(null);
     const runId = useRef(0);
 
@@ -47,7 +58,12 @@ export function createUseCompute(factory: ComputeWorkerFactory | null) {
         w.onmessage = (event) => {
           if (event.data.runId !== runId.current) return;
           clearTimers();
-          setState({ results: event.data.results, samples: event.data.samples ?? {}, pending: false });
+          setState({
+            results: event.data.results,
+            samples: event.data.samples ?? {},
+            variables: event.data.variables ?? [],
+            pending: false,
+          });
         };
         worker.current = w;
       };
@@ -61,7 +77,7 @@ export function createUseCompute(factory: ComputeWorkerFactory | null) {
       }
       const computeCells = cells.filter((c) => c.kind === 'compute');
       if (computeCells.length === 0 && !cells.some((c) => c.kind === 'plot')) {
-        setState({ results: {}, samples: {}, pending: false });
+        setState({ results: {}, samples: {}, variables: [], pending: false });
         return;
       }
       debounce = setTimeout(() => {
@@ -77,7 +93,7 @@ export function createUseCompute(factory: ComputeWorkerFactory | null) {
           spawn();
           const stopped: Record<string, CellResult> = {};
           for (const c of computeCells) stopped[c.id] = { ok: false, line: 1, message: STOPPED_MESSAGE };
-          setState({ results: stopped, samples: {}, pending: false });
+          setState({ results: stopped, samples: {}, variables: [], pending: false });
         }, COMPUTE_TIMEOUT_MS);
         worker.current!.postMessage({ runId: id, cells: [...cells] });
       }, COMPUTE_DEBOUNCE_MS);
