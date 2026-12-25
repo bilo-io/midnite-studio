@@ -46,6 +46,7 @@ export {
   type TerminalAgentAvatarProps,
   type TerminalLoopMarkProps,
   type TerminalWorkspace,
+  type TerminalWorkspacePins,
   type TerminalGraphRuns,
   type TerminalHost,
   type LocalLaunchGuard,

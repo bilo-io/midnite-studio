@@ -12,8 +12,11 @@ export type FolderGroup = {
 export type WorkspaceGroup = {
   id: string;
   name: string;
+  folderPath: string;
   iconUrl: string | null;
   color: string | null;
+  /** Listed whether or not it has sessions. */
+  pinned: boolean;
   folders: FolderGroup[];
 };
 
@@ -115,13 +118,17 @@ export function groupSessionsByFolder(
 
 /**
  * Assign each folder group from {@link groupSessionsByFolder} to the workspace
- * {@link workspaceForCwd} returns for its `cwd`. Preserves first-encounter workspace
- * order so drag-reordering workspaces persists via session order. Workspaces with no
- * sessions are omitted.
+ * {@link workspaceForCwd} returns for its `cwd`.
+ *
+ * Pinned workspaces come first, in `pinnedIds` order, and are listed even with no
+ * sessions. The rest keep first-encounter order, so drag-reordering them persists via
+ * session order, and are omitted once their last session closes. A pin whose workspace
+ * no longer exists is skipped.
  */
 export function groupSessionsByWorkspace(
   folderGroups: readonly FolderGroup[],
   workspaces: readonly TerminalWorkspace[],
+  pinnedIds: readonly string[] = [],
 ): GroupedByWorkspace {
   if (workspaces.length === 0) {
     return { workspaces: [], ungrouped: [...folderGroups] };
@@ -130,6 +137,24 @@ export function groupSessionsByWorkspace(
   const byId = new Map(workspaces.map((ws) => [ws.id, ws]));
   const grouped = new Map<string, WorkspaceGroup>();
   const ungrouped: FolderGroup[] = [];
+  const addGroup = (ws: TerminalWorkspace, pinned: boolean): WorkspaceGroup => {
+    const group: WorkspaceGroup = {
+      id: ws.id,
+      name: ws.name,
+      folderPath: ws.folderPath,
+      iconUrl: ws.iconUrl,
+      color: ws.color,
+      pinned,
+      folders: [],
+    };
+    grouped.set(ws.id, group);
+    return group;
+  };
+
+  for (const id of pinnedIds) {
+    const ws = byId.get(id);
+    if (ws && !grouped.has(id)) addGroup(ws, true);
+  }
 
   for (const folder of folderGroups) {
     const wsId = folder.cwd ? workspaceForCwd(workspaces, folder.cwd) : null;
@@ -138,18 +163,7 @@ export function groupSessionsByWorkspace(
       ungrouped.push(folder);
       continue;
     }
-    const existing = grouped.get(ws.id);
-    if (existing) {
-      existing.folders.push(folder);
-    } else {
-      grouped.set(ws.id, {
-        id: ws.id,
-        name: ws.name,
-        iconUrl: ws.iconUrl,
-        color: ws.color,
-        folders: [folder],
-      });
-    }
+    (grouped.get(ws.id) ?? addGroup(ws, false)).folders.push(folder);
   }
 
   return {

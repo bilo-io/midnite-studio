@@ -31,7 +31,7 @@ import { useWorkbenchStore, type WorkbenchTab } from '@midnite/studio-feature-da
  * The allowlist is deliberately narrow, not a whole-store mirror: `ui-store`
  * persists ~60 fields, and syncing all of them would have two windows fighting
  * over pane sizes. Only `selectedRepoId`, `selectedWorktreePath`, the
- * `*Detached` flags, the companion settings the popout speaks with
+ * `*Detached` flags, the terminal's pinned workspaces, the companion settings the popout speaks with
  * (`COMPANION_SYNC_KEYS`), the whole of `appearance-store`, `browser-store` (tabs,
  * groups, `activeTabId` — both windows can render the strip after Theme D), and
  * theme flips travel. `terminal-store` does NOT sync — it is deliberately
@@ -293,6 +293,7 @@ type UiSlice = Pick<
   | 'fabDetached'
   | 'companionDetached'
   | 'browserDetached'
+  | 'terminalPinnedWorkspaces'
   | (typeof COMPANION_SYNC_KEYS)[number]
 >;
 
@@ -305,6 +306,9 @@ function pickUi(state: UiState): UiSlice {
     fabDetached: state.fabDetached,
     companionDetached: state.companionDetached,
     browserDetached: state.browserDetached,
+    // Both windows persist this whole store: a pin made in a popped-out terminal and not relayed would
+    // be overwritten by the main window's next write.
+    terminalPinnedWorkspaces: state.terminalPinnedWorkspaces,
     companionVoices: state.companionVoices,
     companionVolume: state.companionVolume,
     companionSpeakAloud: state.companionSpeakAloud,

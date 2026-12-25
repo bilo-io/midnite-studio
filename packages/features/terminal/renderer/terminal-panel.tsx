@@ -175,7 +175,15 @@ export function TerminalPanel({ cwd, repoId, repoName, fitSignal, workspace }: T
   */
   const hasLegacy = sessions.some((s) => (s as { legacy?: boolean }).legacy);
   // A loop session always lists: its "Loops" header and mark are how you tell a loop's run from a shell.
-  const listable = sessions.length > 1 || hasLegacy || sessions.some((s) => isLoopSession(s) || isOutputSession(s));
+  // So does a pinned workspace, with however few sessions: its header is where you start the next one.
+  const workspaces = host.useWorkspaces?.();
+  const pins = host.useWorkspacePins?.();
+  const hasPinnedWorkspace = workspaces?.some((ws) => pins?.ids.includes(ws.id)) ?? false;
+  const listable =
+    sessions.length > 1 ||
+    hasLegacy ||
+    hasPinnedWorkspace ||
+    sessions.some((s) => isLoopSession(s) || isOutputSession(s));
   const showList = listable && listOpen;
   const noticeVisible = useLegacyNoticeVisible();
   // A previous-build notice lives in the session list; opened once per launch so it is seen without a click.
