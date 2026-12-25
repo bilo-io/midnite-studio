@@ -39,7 +39,7 @@ export function SeverityAccordion({
     <section
       aria-label={`${severity} findings`}
       data-severity={severity}
-      className={`rounded-lg border ${style.border} bg-card/40`}
+      className={`min-w-0 rounded-lg border ${style.border} bg-card/40`}
     >
       <ControlTooltip TooltipComponent={TooltipComponent} label={resolvedTooltip} side="top">
         <button
@@ -47,7 +47,7 @@ export function SeverityAccordion({
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={bodyId}
-          className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${open ? 'rounded-t-lg' : 'rounded-lg'} ${style.headerBg}`}
+          className={`flex w-full min-w-0 items-center gap-2 px-2.5 py-1.5 text-left transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${open ? 'rounded-t-lg' : 'rounded-lg'} ${style.headerBg}`}
         >
           <LuChevronRight
             aria-hidden
@@ -68,8 +68,8 @@ export function SeverityAccordion({
           </span>
         </button>
       </ControlTooltip>
-      <Collapse open={open} id={bodyId} bleed>
-        <div className="border-t border-border/50 p-1.5">{children}</div>
+      <Collapse open={open} id={bodyId} bleed className="grid-cols-1 [&>*]:min-w-0">
+        <div className="min-w-0 border-t border-border/50 p-1.5">{children}</div>
       </Collapse>
     </section>
   );

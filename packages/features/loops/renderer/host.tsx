@@ -289,6 +289,8 @@ export type LoopsHost = {
   resolveAgentIcon: (agent: { id: string; icon?: string }) => IconComponent;
   /** Escape, an outside press, focus leaving, Tab and window blur — the app's one dismissal rule set. */
   useDismissable: (options: LoopsDismissOptions) => void;
+  /** Layered Escape-only dismissal integrated with the host's dismissal stack (for Flyouts/dialogs). */
+  useDismiss?: (active: boolean, onDismiss: () => void, options?: { layer?: 'inline' | 'menu' | 'popover' | 'dialog' }) => void;
 };
 
 const LoopsHostContext = createContext<LoopsHost | null>(null);

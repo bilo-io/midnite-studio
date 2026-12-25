@@ -22,6 +22,7 @@ import { AiComposer, useComposerMic } from '../components/ai-thread';
 import { resolveAgentIcon } from '../components/icons';
 import { IconSelect, MultiIconSelect } from '../components/select/icon-select';
 import { Tooltip } from '../components/tooltip';
+import { useDismiss } from '../components/use-dismiss';
 import { useDismissable } from '../components/use-dismissable';
 import { openNotes } from '../features/notes/notes-window';
 import { useSetupStore } from '../features/setup/setup-store';
@@ -132,6 +133,10 @@ export const STUDIO_LOOPS_HOST = {
       windowBlur: true,
       onDismiss: () => onDismiss(),
     });
+  },
+  // Layered Escape-only dismissal for overlays like GuardFindingsFlyout that stay open on Tab/blur.
+  useDismiss: (active, onDismiss, options) => {
+    useDismiss(active, onDismiss, { layer: options?.layer ?? 'popover' });
   },
 } satisfies LoopsHost;
 

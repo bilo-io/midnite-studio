@@ -115,14 +115,18 @@ function evidenceLine(item: SecurityFinding['evidence'][number]): string {
 
 function FindingDetail({ finding }: { finding: SecurityFinding }) {
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [fixing, setFixing] = useState(false);
   const response = useResponseState();
   const host = useVanguardHost();
   const fix = host.useFixFinding?.(finding);
   const fixRuns = host.useFixRuns?.() ?? EMPTY_RUNS;
   const fixRun = useMemo(() => latestFixRun(fixRuns, finding.fingerprint), [fixRuns, finding.fingerprint]);
   const scroller = useRef<HTMLElement>(null);
+  const activeFindingId = useRef(finding.id);
+  activeFindingId.current = finding.id;
   useEffect(() => {
     setMessage(null);
+    setFixing(false);
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [finding.id]);
   const setStatus = async (status: SecurityFindingStatus): Promise<void> => {
@@ -130,19 +134,33 @@ function FindingDetail({ finding }: { finding: SecurityFinding }) {
     setMessage(result && !result.ok ? { text: failureText(result), error: true } : null);
   };
   const onFixWithAgent = async (): Promise<void> => {
-    if (!fix?.canFix) return;
+    if (!fix?.canFix || fixing) return;
+    const startedFor = finding.id;
+    setFixing(true);
     setMessage(null);
-    const result = await fix.fix();
-    if (result?.message) {
-      setMessage({ text: result.message, error: !result.ok });
-    } else if (result === undefined) {
-      setMessage({
-        text: 'Started an agent run scoped to this finding. It works on a branch and opens a PR; read it before merging.',
-        error: false,
-      });
+    try {
+      const result = await fix.fix();
+      if (activeFindingId.current !== startedFor) return;
+      if (result?.message) {
+        setMessage({ text: result.message, error: !result.ok });
+      } else if (result === undefined) {
+        setMessage({
+          text: 'Started an agent run scoped to this finding. It works on a branch and opens a PR; read it before merging.',
+          error: false,
+        });
+      }
+    } catch (error) {
+      if (activeFindingId.current === startedFor) {
+        setMessage({
+          text: error instanceof Error ? error.message : 'Could not start an agent run for this finding.',
+          error: true,
+        });
+      }
+    } finally {
+      if (activeFindingId.current === startedFor) setFixing(false);
     }
   };
-  const canFix = Boolean(fix?.canFix);
+  const canFix = Boolean(fix?.canFix) && !fixing;
   return (
     <section ref={scroller} aria-label="Finding detail" className={`${DETAIL_STICKY} flex flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-4`}>
       <header className="flex flex-col gap-1">
@@ -171,7 +189,13 @@ function FindingDetail({ finding }: { finding: SecurityFinding }) {
         <FindingActions finding={finding} state={response} onMessage={setMessage} />
         <ControlTooltip
           TooltipComponent={host.Tooltip}
-          label={canFix ? FIX_WITH_AGENT_TOOLTIP : (fix?.reason ?? STANDALONE_FIX_TOOLTIP)}
+          label={
+            fixing
+              ? 'Starting agent run…'
+              : canFix
+                ? FIX_WITH_AGENT_TOOLTIP
+                : (fix?.reason ?? STANDALONE_FIX_TOOLTIP)
+          }
           side="top"
           disabled={!canFix}
         >
@@ -181,7 +205,7 @@ function FindingDetail({ finding }: { finding: SecurityFinding }) {
             disabled={!canFix}
             onClick={() => void onFixWithAgent()}
           >
-            Fix with agent
+            {fixing ? 'Starting…' : 'Fix with agent'}
           </FindingActionButton>
         </ControlTooltip>
         {finding.status !== 'acknowledged' && finding.status !== 'resolved' ? (

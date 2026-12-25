@@ -40,11 +40,13 @@ function resolveTargetRepo(
     .map((item) => item.path);
   if (pathEvidences.length > 0) {
     let best: TargetRepo | undefined;
+    let bestLen = -1;
     for (const repo of repos) {
       const normalized = repo.path.endsWith('/') ? repo.path.slice(0, -1) : repo.path;
       const matched = pathEvidences.some((p) => p === normalized || p.startsWith(`${normalized}/`));
-      if (matched && (!best || normalized.length > best.path.length)) {
+      if (matched && normalized.length > bestLen) {
         best = repo;
+        bestLen = normalized.length;
       }
     }
     if (best) return best;

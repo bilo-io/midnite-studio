@@ -540,4 +540,36 @@ describe('Guardian Findings accordions and AI Fix with agent', () => {
     await waitFor(() => expect(fix).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('Started an agent run scoped to this finding.')).toBeDefined();
   });
+
+  it('prevents duplicate launches on double-click and ignores stale completions after switching findings', async () => {
+    let resolveFix!: (v: { ok: boolean; message?: string }) => void;
+    const fix = vi.fn().mockReturnValue(new Promise((resolve) => (resolveFix = resolve)));
+    const host: VanguardHost = {
+      useFixFinding: () => ({ canFix: true, fix }),
+      useFixRuns: () => [],
+    };
+    const kit = createFrameChrome();
+    render(
+      <FrameChromeProvider chrome={kit.chrome}>
+        <VanguardHostProvider host={host}>
+          <VanguardPage />
+          <kit.DialogHost />
+        </VanguardHostProvider>
+      </FrameChromeProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /New LaunchAgent/ }));
+    const btn = (await screen.findByRole('button', { name: 'Fix with agent' })) as HTMLButtonElement;
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(fix).toHaveBeenCalledTimes(1);
+    expect(btn.disabled).toBe(true);
+
+    // Switch to the second finding before the first promise settles.
+    fireEvent.click(screen.getByRole('button', { name: /Odd env/ }));
+    resolveFix({ ok: true, message: 'Stale message for finding 1' });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Stale message for finding 1')).toBeNull();
+  });
 });

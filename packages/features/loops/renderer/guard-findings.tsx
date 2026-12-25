@@ -28,7 +28,7 @@ import {
   type SecurityFindingSeverity,
   type SecurityFindingStatus,
 } from '@midnite/studio-shared';
-import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   LuChevronsUpDown,
   LuClipboardCopy,
@@ -84,6 +84,22 @@ export type GuardFindingsFlyoutProps = {
  * AI gradient-border "Fix with agent", exhaustive tooltips, and `/midnite-agents`
  * "Sweep now" with defaults + optional parameter drawer).
  */
+function useFallbackEscapeDismiss(active: boolean, onDismiss: () => void): void {
+  const latest = useRef(onDismiss);
+  latest.current = onDismiss;
+  useEffect(() => {
+    if (!active) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      event.preventDefault();
+      latest.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [active]);
+}
+
 export function GuardFindingsFlyout({
   open,
   onClose,
@@ -93,7 +109,9 @@ export function GuardFindingsFlyout({
   onSweepFindings,
 }: GuardFindingsFlyoutProps) {
   const { findings, loaded } = useGuardFindings();
-  const Tooltip = useLoopsHost().Tooltip;
+  const { Tooltip, useDismiss = useFallbackEscapeDismiss } = useLoopsHost();
+  const flyoutRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
   const [rescanning, setRescanning] = useState(false);
   const [sweepingAgents, setSweepingAgents] = useState(false);
   const [sweepConfig, setSweepConfig] = useState<GuardSweepConfig>(DEFAULT_GUARD_SWEEP_CONFIG);
@@ -128,18 +146,14 @@ export function GuardFindingsFlyout({
     triggerRef?.current?.focus();
   }, [onClose, triggerRef]);
 
+  useDismiss(open, handleClose, { layer: 'popover' });
+
   useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
-      // Do not dismiss the Flyout while a blast-radius Confirm modal is open above it.
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      event.preventDefault();
-      handleClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleClose]);
+    if (open && !wasOpenRef.current) {
+      flyoutRef.current?.focus({ preventScroll: true });
+    }
+    wasOpenRef.current = open;
+  }, [open]);
 
   const rescanNow = useCallback((): void => {
     setRescanning(true);
@@ -195,19 +209,21 @@ export function GuardFindingsFlyout({
         }`}
       />
       <div
+        ref={flyoutRef}
+        tabIndex={-1}
         data-testid="guard-findings-flyout"
         role={open ? 'dialog' : undefined}
         aria-label={open ? 'Guard findings' : undefined}
         aria-hidden={!open}
         inert={!open}
-        className={`absolute inset-2.5 z-20 flex flex-col overflow-hidden rounded-xl border border-border/75 bg-popover/80 text-popover-foreground shadow-2xl backdrop-blur-xl ring-1 ring-foreground/5 origin-top-right transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-popover/75 dark:ring-white/10 motion-reduce:transition-none motion-reduce:transform-none ${
+        className={`absolute inset-2.5 z-20 flex flex-col overflow-hidden rounded-xl border border-border/75 bg-popover/80 text-popover-foreground shadow-2xl backdrop-blur-xl ring-1 ring-foreground/5 origin-top-right transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus:outline-none dark:bg-popover/75 dark:ring-white/10 motion-reduce:transition-none motion-reduce:transform-none ${
           open ? 'pointer-events-auto scale-100 opacity-100' : 'pointer-events-none scale-[0.88] opacity-0'
         }`}
       >
         {/* Sticky header */}
         <header className="shrink-0 border-b border-border/70 bg-popover/50 px-3 py-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
               <LuShieldAlert
                 aria-hidden
                 className={`h-4 w-4 shrink-0 ${worst ? SEVERITY_STYLE[worst].text : 'text-muted-foreground'}`}
@@ -217,7 +233,7 @@ export function GuardFindingsFlyout({
                 {visible.length}
               </span>
             </div>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex min-w-0 flex-wrap items-center gap-1">
               <ControlTooltip
                 TooltipComponent={Tooltip}
                 label={
@@ -290,7 +306,7 @@ export function GuardFindingsFlyout({
           </div>
 
           {/* Filter & accordion bar */}
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 text-[10px]">
             <ControlTooltip
               TooltipComponent={Tooltip}
               label="Filter findings by category (vulnerabilities, secrets, config, agents, and more)."
@@ -300,7 +316,7 @@ export function GuardFindingsFlyout({
                 aria-label="Filter by category"
                 value={filter.category}
                 onChange={(e) => setFilter({ ...filter, category: e.target.value as GuardFindingFilter['category'] })}
-                className="rounded-md border border-border bg-background/80 px-1.5 py-0.5 text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-w-0 max-w-full rounded-md border border-border bg-background/80 px-1.5 py-0.5 text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="all">All categories</option>
                 {categories.map((c) => (
@@ -319,7 +335,7 @@ export function GuardFindingsFlyout({
                 aria-label="Filter by status"
                 value={filter.status}
                 onChange={(e) => setFilter({ ...filter, status: e.target.value as GuardFindingFilter['status'] })}
-                className="rounded-md border border-border bg-background/80 px-1.5 py-0.5 text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-w-0 rounded-md border border-border bg-background/80 px-1.5 py-0.5 text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="open">Open</option>
                 <option value="all">All</option>
@@ -334,7 +350,7 @@ export function GuardFindingsFlyout({
                 <button
                   type="button"
                   onClick={toggleAllGroups}
-                  className="ml-auto inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/70 px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                  className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/70 px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                 >
                   <LuChevronsUpDown aria-hidden className="h-3 w-3 shrink-0" />
                   {allExpanded ? 'Collapse all' : 'Expand all'}
@@ -344,25 +360,25 @@ export function GuardFindingsFlyout({
           </div>
 
           {/* Optional inline /midnite-agents Sweep configuration drawer */}
-          <Collapse open={configOpen}>
+          <Collapse open={configOpen} className="grid-cols-1 [&>*]:min-w-0">
             <div
               data-testid="guard-sweep-config"
-              className="mt-2 flex flex-col gap-2 rounded-lg border border-border/80 bg-background/80 p-2.5 text-[11px]"
+              className="mt-2 flex min-w-0 flex-col gap-2 rounded-lg border border-border/80 bg-background/80 p-2.5 text-[11px]"
             >
               <p className="text-[10px] font-medium text-muted-foreground">
                 Configure <span className="font-mono text-foreground">/midnite-agents</span> sweep parameters
               </p>
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
+                <label className="flex min-w-0 flex-col gap-0.5 text-[10px] text-muted-foreground">
                   Mode
                   <select
                     aria-label="Sweep mode"
                     value={sweepConfig.mode}
                     onChange={(e) => setSweepConfig((c) => ({ ...c, mode: e.target.value as GuardSweepMode }))}
-                    className="rounded-md border border-border bg-background px-1.5 py-1 text-[11px] text-foreground"
+                    className="min-w-0 rounded-md border border-border bg-background px-1.5 py-1 text-[11px] text-foreground"
                   >
-                    <option value="fleet">Fleet (parallel PRs)</option>
-                    <option value="swarm">Swarm (staged pipeline)</option>
+                    <option value="fleet">Fleet (parallel)</option>
+                    <option value="swarm">Swarm (staged)</option>
                   </select>
                 </label>
                 <label className="flex flex-col gap-0.5 text-[10px] text-muted-foreground">
@@ -470,7 +486,7 @@ export function GuardFindingsFlyout({
         </header>
 
         {/* Scrollable findings body */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-2.5">
           {!loaded ? (
             <p className="py-6 text-center text-xs text-muted-foreground">Loading findings…</p>
           ) : groups.length === 0 ? (
@@ -479,7 +495,7 @@ export function GuardFindingsFlyout({
               <p className="text-xs text-muted-foreground">No findings from the last sweep.</p>
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className="flex min-w-0 flex-col gap-2">
               {groups.map((g, index) => {
                 const newCount = g.findings.filter(isNewSinceLastSweep).length;
                 const expanded = isGroupOpen(g.severity, index);
@@ -498,7 +514,7 @@ export function GuardFindingsFlyout({
                     }
                     TooltipComponent={Tooltip}
                   >
-                    <div className="flex flex-col gap-1">
+                    <div className="flex min-w-0 flex-col gap-1">
                       {g.findings.map((f) => (
                         <FindingRow
                           key={f.id}
@@ -598,7 +614,7 @@ function FindingRow({
   );
 
   return (
-    <div className="rounded-md border border-border/60 bg-background/60 px-2 py-1.5">
+    <div className="min-w-0 rounded-md border border-border/60 bg-background/60 px-2 py-1.5">
       <ControlTooltip
         TooltipComponent={Tooltip}
         label={`${finding.title} — click to ${open ? 'hide' : 'view'} details, evidence, and remediation actions.`}
@@ -608,7 +624,7 @@ function FindingRow({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex w-full items-center gap-1.5 text-left text-[11px] text-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+          className="flex w-full min-w-0 items-center gap-1.5 text-left text-[11px] text-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
         >
           <span className="shrink-0 rounded border border-border/60 bg-muted/70 px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
             {finding.category}
@@ -627,7 +643,7 @@ function FindingRow({
         </button>
       </ControlTooltip>
       {open ? (
-        <div className="mt-1.5 space-y-2 rounded-md border border-border/50 bg-muted/40 p-2 text-[11px] text-muted-foreground">
+        <div className="mt-1.5 min-w-0 space-y-2 rounded-md border border-border/50 bg-muted/40 p-2 text-[11px] text-muted-foreground">
           <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
             <SeverityBadge severity={finding.severity} />
             <span>

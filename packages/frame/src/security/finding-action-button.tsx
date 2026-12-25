@@ -11,7 +11,7 @@ import {
 } from './finding-action-style';
 
 const BASE =
-  'inline-flex items-center rounded-md border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none';
+  'inline-flex items-center rounded-md border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none';
 
 const SIZE_CLASS = {
   sm: { button: 'gap-1.5 px-2.5 py-1.5 text-xs', icon: 'h-3.5 w-3.5 shrink-0' },

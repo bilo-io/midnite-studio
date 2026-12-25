@@ -41,7 +41,9 @@ describe('FindingActionButton', () => {
     expect(btn.className).toContain('gradient-border');
     expect(btn.className).toContain('gradient-border--hover');
     expect(btn.className).toContain('after:hidden');
+    expect(btn.className).toContain('!border-[1.5px]');
     expect(btn.className).toContain(AI_GLOW_HOVER);
+    expect(btn.className).not.toContain('disabled:pointer-events-none');
   });
 
   it('falls back to neutral disabled classes without gradient or glow when tone="ai" is disabled', () => {
@@ -92,13 +94,14 @@ describe('ControlTooltip', () => {
     const wrapper = tip.firstElementChild as HTMLElement;
     expect(wrapper.tagName).toBe('SPAN');
     expect(wrapper.getAttribute('tabindex')).toBe('0');
+    expect(wrapper.className).toContain('[&>*]:pointer-events-none');
     const btn = screen.getByRole('button', { name: 'Locked' }) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(btn.getAttribute('title')).toBeNull();
   });
 
-  it('falls back to native title attribute when TooltipComponent is omitted', () => {
-    render(
+  it('falls back to native title attribute when TooltipComponent is omitted, and omits title when label is empty', () => {
+    const { rerender } = render(
       <ControlTooltip label="Standalone tooltip" disabled>
         <button type="button" disabled>
           Locked
@@ -108,5 +111,12 @@ describe('ControlTooltip', () => {
     const btn = screen.getByRole('button', { name: 'Locked' }) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(btn.title).toBe('Standalone tooltip');
+
+    rerender(
+      <ControlTooltip label="">
+        <button type="button">Unlocked</button>
+      </ControlTooltip>,
+    );
+    expect(screen.getByRole('button', { name: 'Unlocked' }).getAttribute('title')).toBeNull();
   });
 });

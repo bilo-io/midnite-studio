@@ -70,10 +70,12 @@ describe('GuardFindingsTrigger', () => {
     expect(trigger.className).toContain('bg-background');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    // Closed state should not attach a tooltip that collides with the expanding pill.
-    expect(screen.queryByTestId('fake-tooltip')).toBeNull();
+    // Closed state passes empty label so Tooltip stays mounted stably without popping over the expanding pill.
+    expect(screen.getByTestId('fake-tooltip').getAttribute('data-label')).toBe('');
 
     const breakdown = screen.getByTestId('guard-findings-breakdown');
+    expect(breakdown.className).toContain('grid-cols-[0fr]');
+    expect(breakdown.className).toContain('grid-rows-[0fr]');
     expect(breakdown.textContent).toContain('Findings');
     for (const severity of SEVERITY_ORDER) {
       const chip = breakdown.querySelector(`[data-severity-chip="${severity}"]`) as HTMLElement;
@@ -95,13 +97,24 @@ describe('GuardFindingsTrigger', () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it('stays compact with active ring and close tooltip when open', async () => {
-    render(wrap(<GuardFindingsTrigger open={true} onToggle={() => undefined} />));
+  it('keeps the exact same button DOM node across open toggles so focus is never lost', async () => {
+    const { rerender } = render(wrap(<GuardFindingsTrigger open={false} onToggle={() => undefined} />));
     await waitFor(() => expect(screen.getByTestId('guard-findings-total').textContent).toBe('3'));
-    const trigger = screen.getByTestId('guard-findings-trigger');
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(trigger.className).toContain('ring-primary/40');
+    const before = screen.getByTestId('guard-findings-trigger');
+    before.focus();
+    expect(document.activeElement).toBe(before);
+
+    rerender(wrap(<GuardFindingsTrigger open={true} onToggle={() => undefined} />));
+    const whileOpen = screen.getByTestId('guard-findings-trigger');
+    expect(whileOpen).toBe(before);
+    expect(document.activeElement).toBe(before);
+    expect(whileOpen.getAttribute('aria-expanded')).toBe('true');
+    expect(whileOpen.className).toContain('ring-primary/40');
+    expect(screen.getByTestId('guard-findings-breakdown').className).toContain('grid-rows-[0fr]');
     expect(screen.getByTestId('fake-tooltip').getAttribute('data-label')).toBe('Close Guard findings (Esc)');
+
+    rerender(wrap(<GuardFindingsTrigger open={false} onToggle={() => undefined} />));
+    expect(screen.getByTestId('guard-findings-trigger')).toBe(before);
   });
 
   it('degrades calmly to 0 when bridge().vanguard is absent', () => {

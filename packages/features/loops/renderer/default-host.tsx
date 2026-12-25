@@ -194,7 +194,7 @@ const EMPTY_TERMINAL: LoopsTerminalState = {
 const defaultAgentIcon: IconComponent = LuBot;
 
 function DefaultTooltip({ label, children }: LoopsTooltipProps) {
-  return <span title={typeof label === 'string' ? label : undefined}>{children}</span>;
+  return <span title={typeof label === 'string' && label ? label : undefined}>{children}</span>;
 }
 
 function DefaultIconSelect({ ariaLabel, options, value, onChange, isDisabled }: LoopsIconSelectProps) {
@@ -245,6 +245,23 @@ function DefaultExtrasComposer(props: LoopsExtrasComposerProps) {
       </button>
     </div>
   );
+}
+
+/** Escape closes the surface unless a modal dialog sits above it. */
+function useDefaultDismiss(active: boolean, onDismiss: () => void): void {
+  const latest = useRef(onDismiss);
+  latest.current = onDismiss;
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      event.preventDefault();
+      latest.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
 }
 
 /** Escape and an outside press close it; the app's layered rule set is Studio's. */
@@ -301,6 +318,7 @@ export function createDefaultLoopsHost(appId: SuiteAppId, options: DefaultLoopsH
     ExtrasComposer: DefaultExtrasComposer,
     resolveAgentIcon: () => defaultAgentIcon,
     useDismissable: useDefaultDismissable,
+    useDismiss: useDefaultDismiss,
   };
 }
 

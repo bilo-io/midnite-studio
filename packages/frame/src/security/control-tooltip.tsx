@@ -30,14 +30,14 @@ export function ControlTooltip({
   children: ReactElement<Record<string, unknown>>;
 }) {
   if (!TooltipComponent) {
-    return cloneElement(children, { title: label });
+    return cloneElement(children, { title: label || undefined });
   }
   if (disabled) {
     return (
       <TooltipComponent label={label} side={side}>
         <span
           tabIndex={0}
-          className="inline-flex cursor-not-allowed rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex cursor-not-allowed rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>*]:pointer-events-none"
         >
           {children}
         </span>

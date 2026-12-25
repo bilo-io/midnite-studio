@@ -13,7 +13,10 @@ export function useGuardFindings(): { findings: SecurityFinding[]; loaded: boole
 
   useEffect(() => {
     const api = bridge()?.vanguard?.findings;
-    if (!api) return;
+    if (!api) {
+      setLoaded(true);
+      return;
+    }
     let live = true;
     const refetch = (): void => {
       void api
@@ -23,7 +26,9 @@ export function useGuardFindings(): { findings: SecurityFinding[]; loaded: boole
           setFindings(r.findings);
           setLoaded(true);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (live) setLoaded(true);
+        });
     };
     refetch();
     const off = api.onChanged(refetch);

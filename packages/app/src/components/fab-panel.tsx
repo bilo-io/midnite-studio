@@ -311,7 +311,7 @@ export function FabPanel({ isOpen, width }: FabPanelProps) {
         */}
         <div
           data-testid="fab-panel-loop-row"
-          className={`relative flex min-h-8 shrink-0 items-center justify-between gap-2 border-b border-border px-2 py-1${
+          className={`relative flex min-h-[34px] shrink-0 items-center justify-between gap-2 border-b border-border px-2 py-1${
             activeFabTab === 'guard' ? ' pr-[76px]' : ''
           }`}
           style={

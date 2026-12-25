@@ -1,12 +1,14 @@
 import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
-import { DEFAULT_GUARD_SWEEP_CONFIG, type LoopRunRecord, type SecurityFinding } from '@midnite/studio-shared';
+import { DEFAULT_GUARD_SWEEP_CONFIG, DEFAULT_LOOPS, type LoopRunRecord, type SecurityFinding } from '@midnite/studio-shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createDefaultLoopsHost } from './default-host';
 import { GuardFindingsFlyout } from './guard-findings';
-import { LoopsHostProvider, type LoopsTooltipProps } from './host';
+import { LoopsHostProvider, type LoopsHost, type LoopsTooltipProps } from './host';
+import { LoopTab } from './loop-tab';
 
 const makeFinding = (over: Partial<SecurityFinding>): SecurityFinding => ({
   id: 'f-crit',
@@ -42,9 +44,9 @@ const preview = vi.fn();
 const setStatus = vi.fn();
 const guardSweepNow = vi.fn();
 
-function renderFlyout(ui: ReactElement) {
+function renderFlyout(ui: ReactElement, hostOverrides?: Partial<LoopsHost>) {
   const kit = createFrameChrome();
-  const host = { ...createDefaultLoopsHost('studio'), Tooltip: FakeTooltip };
+  const host = { ...createDefaultLoopsHost('studio'), Tooltip: FakeTooltip, ...hostOverrides };
   return render(
     <FrameChromeProvider chrome={kit.chrome}>
       <LoopsHostProvider host={host}>
@@ -284,5 +286,61 @@ describe('GuardFindingsFlyout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect((screen.getByLabelText('Sweep mode') as HTMLSelectElement).value).toBe('fleet');
     expect((screen.getByLabelText('Sweep scope') as HTMLSelectElement).value).toBe('critical-high');
+  });
+
+  it('registers Escape through host.useDismiss at popover layer, focuses Flyout on open, and restores trigger focus', () => {
+    const onClose = vi.fn();
+    const captured: { dismiss?: () => void } = {};
+    const useDismissSpy = vi.fn((active: boolean, dismiss: () => void) => {
+      captured.dismiss = active ? dismiss : undefined;
+    });
+    const triggerRef = createRef<HTMLButtonElement>();
+    renderFlyout(
+      <>
+        <button ref={triggerRef} type="button">
+          Trigger
+        </button>
+        <GuardFindingsFlyout open={true} onClose={onClose} triggerRef={triggerRef} />
+      </>,
+      { useDismiss: useDismissSpy },
+    );
+
+    expect(useDismissSpy).toHaveBeenCalledWith(true, expect.any(Function), { layer: 'popover' });
+    expect(document.activeElement).toBe(screen.getByTestId('guard-findings-flyout'));
+
+    captured.dismiss?.();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(triggerRef.current);
+  });
+
+  it('finishes loading calmly when bridge().vanguard is absent or list() rejects', async () => {
+    window.midniteStudio = {} as unknown as typeof window.midniteStudio;
+    renderFlyout(<GuardFindingsFlyout open={true} onClose={() => undefined} />);
+    expect(await screen.findByText('No findings from the last sweep.')).toBeDefined();
+
+    cleanup();
+    list.mockRejectedValueOnce(new Error('IPC unavailable'));
+    window.midniteStudio = {
+      vanguard: { findings: { list, onChanged: () => () => undefined } },
+    } as unknown as typeof window.midniteStudio;
+    renderFlyout(<GuardFindingsFlyout open={true} onClose={() => undefined} />);
+    expect(await screen.findByText('No findings from the last sweep.')).toBeDefined();
+  });
+
+  it('marks background #loop-form inert while GuardFindingsFlyout is open', () => {
+    const guardLoop = DEFAULT_LOOPS.find((l) => l.id === 'guard')!;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderFlyout(
+      <QueryClientProvider client={client}>
+        <LoopTab
+          loop={guardLoop}
+          active={true}
+          runs={[]}
+          guardFindingsOpen={true}
+          onCloseGuardFindings={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId('loop-form').hasAttribute('inert')).toBe(true);
   });
 });

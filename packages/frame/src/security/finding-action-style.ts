@@ -42,8 +42,8 @@ export type VanguardActionId = RemediationActionId | 'acknowledge' | 'resolve' |
 export const AI_GLOW_HOVER =
   'hover:shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_0_14px_-2px_rgba(59,130,246,0.55),0_0_26px_-4px_rgba(236,72,153,0.5)] focus-visible:shadow-[0_0_0_1px_rgba(139,92,246,0.35),0_0_14px_-2px_rgba(59,130,246,0.55),0_0_26px_-4px_rgba(236,72,153,0.5)]';
 
-/** Enabled AI action styling: resting conic gradient border, animated spin + layered glow on hover. */
-export const AI_ACTION_CLASS = `gradient-border gradient-border--hover after:hidden border-transparent text-foreground motion-safe:transition-shadow ${AI_GLOW_HOVER}`;
+/** Enabled AI action styling: resting conic gradient border, animated spin + layered glow on hover with constant 1.5px border width (zero hover shift). */
+export const AI_ACTION_CLASS = `gradient-border gradient-border--hover after:hidden !border-[1.5px] border-transparent text-foreground motion-safe:transition-shadow ${AI_GLOW_HOVER}`;
 
 /** Disabled AI action styling: crisp neutral surface with no spinning border or glow. */
 export const AI_DISABLED_CLASS = 'border-border bg-muted/40 text-muted-foreground opacity-50';

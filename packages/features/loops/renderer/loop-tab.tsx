@@ -215,9 +215,15 @@ export function LoopTab({
     verifySuiteId,
   });
 
+  const flyoutOpen = loop.id === 'guard' && Boolean(guardFindingsOpen && active);
+
   return (
     <div className="relative flex h-full w-full flex-col">
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="loop-form">
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        data-testid="loop-form"
+        inert={flyoutOpen}
+      >
         <LoopComposer
           loop={loop}
           checked={checked}

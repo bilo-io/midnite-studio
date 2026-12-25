@@ -29,8 +29,9 @@ function formatEvidence(finding: Pick<SecurityFinding, 'evidence'>): string {
 
 function formatUntrustedBlock(finding: Pick<SecurityFinding, 'fingerprint' | 'severity' | 'title' | 'detail' | 'evidence'>): string[] {
   const evidence = formatEvidence(finding);
+  const safeFingerprint = defang(finding.fingerprint).replace(/["<>\r\n]/g, '_');
   return [
-    `<untrusted-finding fingerprint="${finding.fingerprint}">`,
+    `<untrusted-finding fingerprint="${safeFingerprint}">`,
     defang(`[${finding.severity}] ${finding.title}`),
     defang(finding.detail),
     ...(evidence ? [defang(`Evidence: ${evidence}`)] : []),
