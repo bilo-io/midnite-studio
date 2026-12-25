@@ -66,15 +66,22 @@ export function Tooltip({
    * every button on the way past. Without the *absence* of a close delay, the
    * bubble lingers over whatever the user moved on to click.
    */
+  const enabled = Boolean(label);
+
   const show = useCallback(() => {
+    if (!enabled) return;
     cancel();
     timer.current = setTimeout(() => setOpen(true), OPEN_DELAY_MS);
-  }, [cancel]);
+  }, [cancel, enabled]);
 
   const hide = useCallback(() => {
     cancel();
     setOpen(false);
   }, [cancel]);
+
+  useEffect(() => {
+    if (!enabled) hide();
+  }, [enabled, hide]);
 
   useEffect(() => cancel, [cancel]);
 
@@ -138,10 +145,12 @@ export function Tooltip({
     // name (its aria-label), and the tooltip adds detail rather than replacing
     // it. Only wired while open — a description pointing at an absent node is
     // a broken reference, not an empty one.
-    'aria-describedby': open ? id : undefined,
+    'aria-describedby': open && enabled ? id : undefined,
     onMouseEnter: chain(children.props.onMouseEnter, show),
     onMouseLeave: chain(children.props.onMouseLeave, hide),
-    onFocus: chain(children.props.onFocus, () => setOpen(true)),
+    onFocus: chain(children.props.onFocus, () => {
+      if (enabled) setOpen(true);
+    }),
     onBlur: chain(children.props.onBlur, hide),
     // A click means the user has committed to the action; the label has done
     // its job and the bubble is now just covering the result.
@@ -163,7 +172,7 @@ export function Tooltip({
         one row, so every row painted after it covered it. `<body>` carries
         neither, which is what `fixed` and the z-index were written against.
       */}
-      {open
+      {open && enabled
         ? createPortal(
             <div
               ref={bubbleRef}

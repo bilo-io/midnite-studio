@@ -1,9 +1,10 @@
 // vitest/jsdom: the view over a mock bridge — filters, grouping, detail and the Sensors tab need no real browser.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createFrameChrome, FrameChromeProvider } from '@midnite/studio-frame';
-import type { SecurityFinding } from '@midnite/studio-shared';
+import type { LoopRunRecord, SecurityFinding } from '@midnite/studio-shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { VanguardHostProvider, type VanguardHost } from './host';
 import { VanguardPage } from './vanguard-page';
 import { useVanguardUi } from './vanguard-ui-store';
 
@@ -471,5 +472,104 @@ describe('the quarantine card on the Sensors tab', () => {
     await waitFor(() => expect(act_).toHaveBeenCalledWith({ findingId: 'f9', action: { id: 'restore-file', findingId: 'f9', path: '~/Downloads/a.bin' } }));
     fireEvent.click(screen.getByRole('button', { name: 'Open quarantine folder' }));
     await waitFor(() => expect(openQuarantine).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('Guardian Findings accordions and AI Fix with agent', () => {
+  it('renders severity groups as color-coded collapsible accordions open by default', async () => {
+    renderPage();
+    const highRegion = await screen.findByRole('region', { name: 'high findings' });
+    expect(highRegion.className).toContain('border-orange-500/35');
+    const toggle = screen.getByRole('button', { name: /^High\s+1$/i });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('renders Fix with agent disabled with standalone tooltip when no VanguardHostProvider is mounted', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /New LaunchAgent/ }));
+    const btn = (await screen.findByRole('button', { name: 'Fix with agent' })) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('data-tone')).toBe('ai');
+    expect(btn.title).toContain('Midnite Studio');
+  });
+
+  it('renders AI-styled Fix with agent enabled via VanguardHostProvider and displays live fixRun status', async () => {
+    const fix = vi.fn().mockResolvedValue({
+      ok: true,
+      message: 'Started an agent run scoped to this finding.',
+    });
+    const runs: LoopRunRecord[] = [
+      {
+        id: 'run-1',
+        loopId: 'guard',
+        sessionId: 'sess-1',
+        composedPrompt: 'fix',
+        checkedModifierIds: [],
+        findingFingerprint: 'fp1',
+        startedAt: 1_700_000_000_000,
+        status: 'running',
+      },
+    ];
+    const host: VanguardHost = {
+      useFixFinding: () => ({ canFix: true, fix }),
+      useFixRuns: () => runs,
+    };
+    const kit = createFrameChrome();
+    render(
+      <FrameChromeProvider chrome={kit.chrome}>
+        <VanguardHostProvider host={host}>
+          <VanguardPage />
+          <kit.DialogHost />
+        </VanguardHostProvider>
+      </FrameChromeProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /New LaunchAgent/ }));
+    const btn = (await screen.findByRole('button', { name: 'Fix with agent' })) as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    expect(btn.getAttribute('data-tone')).toBe('ai');
+    expect(btn.className).toContain('gradient-border');
+    expect(btn.className).toContain('gradient-border--hover');
+    expect(btn.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.getByText(/Agent run running/)).toBeDefined();
+
+    fireEvent.click(btn);
+    await waitFor(() => expect(fix).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Started an agent run scoped to this finding.')).toBeDefined();
+  });
+
+  it('prevents duplicate launches on double-click and ignores stale completions after switching findings', async () => {
+    let resolveFix!: (v: { ok: boolean; message?: string }) => void;
+    const fix = vi.fn().mockReturnValue(new Promise((resolve) => (resolveFix = resolve)));
+    const host: VanguardHost = {
+      useFixFinding: () => ({ canFix: true, fix }),
+      useFixRuns: () => [],
+    };
+    const kit = createFrameChrome();
+    render(
+      <FrameChromeProvider chrome={kit.chrome}>
+        <VanguardHostProvider host={host}>
+          <VanguardPage />
+          <kit.DialogHost />
+        </VanguardHostProvider>
+      </FrameChromeProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /New LaunchAgent/ }));
+    const btn = (await screen.findByRole('button', { name: 'Fix with agent' })) as HTMLButtonElement;
+    fireEvent.click(btn);
+    fireEvent.click(btn);
+    expect(fix).toHaveBeenCalledTimes(1);
+    expect(btn.disabled).toBe(true);
+
+    // Switch to the second finding before the first promise settles.
+    fireEvent.click(screen.getByRole('button', { name: /Odd env/ }));
+    resolveFix({ ok: true, message: 'Stale message for finding 1' });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Stale message for finding 1')).toBeNull();
   });
 });

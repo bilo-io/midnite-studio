@@ -95,6 +95,24 @@ export { ConfinedBadge } from './security/confined-badge';
 export { InjectionBanner } from './security/injection-banner';
 export { useInjectionScans, type ScanItem } from './security/use-injection-scans';
 export { ToolApprovalCard, ToolApprovalHost, useToolApprovalQueue } from './security/tool-approval-card';
+export { ControlTooltip, type SecurityTooltipProps } from './security/control-tooltip';
+export {
+  SEVERITY_ORDER,
+  SEVERITY_STYLE,
+  SeverityBadge,
+  type SeverityStyle,
+} from './security/severity-style';
+export { SeverityAccordion } from './security/severity-accordion';
+export {
+  ACTION_STYLE,
+  AI_ACTION_CLASS,
+  AI_DISABLED_CLASS,
+  AI_GLOW_HOVER,
+  TONE_CLASS,
+  type ActionTone,
+  type VanguardActionId,
+} from './security/finding-action-style';
+export { FindingActionButton, type FindingActionButtonProps } from './security/finding-action-button';
 
 // Notifications.
 export { useToastStore, type Toast, type ToastAction, type ToastState, type ToastStatus } from './toast-store';

@@ -1,5 +1,15 @@
-import { bridge } from '@midnite/studio-frame';
 import {
+  bridge,
+  ControlTooltip,
+  FindingActionButton,
+  SEVERITY_ORDER,
+  SeverityAccordion,
+  SeverityBadge,
+  useCollapsedGroups,
+} from '@midnite/studio-frame';
+import {
+  LEDGER_ACTION_TOOLTIP,
+  type LoopRunRecord,
   type NetworkConnection,
   type SecurityFinding,
   type SecurityFindingCategory,
@@ -11,9 +21,10 @@ import {
   type VanguardTab,
 } from '@midnite/studio-shared';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { LuLayoutDashboard, LuNetwork, LuPlay, LuRadar, LuShieldAlert, LuShieldCheck } from 'react-icons/lu';
+import { LuLayoutDashboard, LuNetwork, LuPlay, LuRadar, LuShieldAlert, LuShieldCheck, LuSparkles } from 'react-icons/lu';
 
 import { ActionButton } from './action-button';
+import { useVanguardHost } from './host';
 import { MalwareScanCard } from './malware-scan-card';
 import { OverviewPane } from './overview/overview-pane';
 import { GuardianHeader } from './page-header';
@@ -21,7 +32,6 @@ import { ACTION_LABEL, FindingActions, QuarantineCard, UnavailableNotes, useResp
 import { useConnections, useFindings, useSensors } from './use-vanguard';
 import { useVanguardUi } from './vanguard-ui-store';
 
-const SEVERITIES: readonly SecurityFindingSeverity[] = ['critical', 'high', 'medium', 'low', 'info'];
 const SOURCES: readonly SecurityFindingSource[] = ['vanguard', 'guard', 'agents'];
 const CATEGORIES: readonly SecurityFindingCategory[] = ['persistence', 'process', 'network', 'integrity', 'malware', 'agent', 'vulnerability', 'config', 'secret', 'supply-chain', 'site'];
 const STATUSES: readonly SecurityFindingStatus[] = ['open', 'acknowledged', 'resolved', 'muted'];
@@ -34,13 +44,14 @@ const TAB_ICON: Record<VanguardTab, typeof LuShieldAlert> = {
   network: LuNetwork,
 };
 
-const SEVERITY_CLASS: Record<SecurityFindingSeverity, string> = {
-  critical: 'bg-red-600 text-white',
-  high: 'bg-orange-500 text-white',
-  medium: 'bg-amber-400 text-black',
-  low: 'bg-sky-500 text-white',
-  info: 'bg-muted text-muted-foreground',
-};
+const EMPTY_RUNS: readonly LoopRunRecord[] = [];
+const FIX_WITH_AGENT_TOOLTIP =
+  'Start an AI agent session scoped to this finding. Works on a new branch and opens a PR for review — never pushes to main.';
+const STANDALONE_FIX_TOOLTIP = 'Open this finding in Midnite Studio to launch an agent fix.';
+
+function latestFixRun(runs: readonly LoopRunRecord[], fingerprint: string): LoopRunRecord | undefined {
+  return runs.filter((r) => r.findingFingerprint === fingerprint).sort((a, b) => b.startedAt - a.startedAt)[0];
+}
 
 /**
  * Sensors a later theme of Phase 120 will register. Shown as "not installed yet" until the host reports one
@@ -83,10 +94,6 @@ function Select<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
-function SeverityBadge({ severity }: { severity: SecurityFindingSeverity }) {
-  return <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${SEVERITY_CLASS[severity]}`}>{severity}</span>;
-}
-
 function failureText(result: { ok: false; kind: string } & { message?: string }): string {
   return result.message ?? 'That did not go through.';
 }
@@ -108,16 +115,52 @@ function evidenceLine(item: SecurityFinding['evidence'][number]): string {
 
 function FindingDetail({ finding }: { finding: SecurityFinding }) {
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [fixing, setFixing] = useState(false);
   const response = useResponseState();
+  const host = useVanguardHost();
+  const fix = host.useFixFinding?.(finding);
+  const fixRuns = host.useFixRuns?.() ?? EMPTY_RUNS;
+  const fixRun = useMemo(() => latestFixRun(fixRuns, finding.fingerprint), [fixRuns, finding.fingerprint]);
   const scroller = useRef<HTMLElement>(null);
+  const activeFindingId = useRef(finding.id);
+  activeFindingId.current = finding.id;
   useEffect(() => {
     setMessage(null);
+    setFixing(false);
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [finding.id]);
   const setStatus = async (status: SecurityFindingStatus): Promise<void> => {
     const result = await bridge()?.vanguard.findings.setStatus({ id: finding.id, status });
     setMessage(result && !result.ok ? { text: failureText(result), error: true } : null);
   };
+  const onFixWithAgent = async (): Promise<void> => {
+    if (!fix?.canFix || fixing) return;
+    const startedFor = finding.id;
+    setFixing(true);
+    setMessage(null);
+    try {
+      const result = await fix.fix();
+      if (activeFindingId.current !== startedFor) return;
+      if (result?.message) {
+        setMessage({ text: result.message, error: !result.ok });
+      } else if (result === undefined) {
+        setMessage({
+          text: 'Started an agent run scoped to this finding. It works on a branch and opens a PR; read it before merging.',
+          error: false,
+        });
+      }
+    } catch (error) {
+      if (activeFindingId.current === startedFor) {
+        setMessage({
+          text: error instanceof Error ? error.message : 'Could not start an agent run for this finding.',
+          error: true,
+        });
+      }
+    } finally {
+      if (activeFindingId.current === startedFor) setFixing(false);
+    }
+  };
+  const canFix = Boolean(fix?.canFix) && !fixing;
   return (
     <section ref={scroller} aria-label="Finding detail" className={`${DETAIL_STICKY} flex flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-4`}>
       <header className="flex flex-col gap-1">
@@ -144,22 +187,54 @@ function FindingDetail({ finding }: { finding: SecurityFinding }) {
       ) : null}
       <div className="flex flex-wrap gap-2">
         <FindingActions finding={finding} state={response} onMessage={setMessage} />
+        <ControlTooltip
+          TooltipComponent={host.Tooltip}
+          label={
+            fixing
+              ? 'Starting agent run…'
+              : canFix
+                ? FIX_WITH_AGENT_TOOLTIP
+                : (fix?.reason ?? STANDALONE_FIX_TOOLTIP)
+          }
+          side="top"
+          disabled={!canFix}
+        >
+          <FindingActionButton
+            tone="ai"
+            icon={LuSparkles}
+            disabled={!canFix}
+            onClick={() => void onFixWithAgent()}
+          >
+            {fixing ? 'Starting…' : 'Fix with agent'}
+          </FindingActionButton>
+        </ControlTooltip>
         {finding.status !== 'acknowledged' && finding.status !== 'resolved' ? (
-          <ActionButton action="acknowledge" onClick={() => void setStatus('acknowledged')}>
-            Acknowledge
-          </ActionButton>
+          <ControlTooltip TooltipComponent={host.Tooltip} label={LEDGER_ACTION_TOOLTIP.acknowledge} side="top">
+            <ActionButton action="acknowledge" onClick={() => void setStatus('acknowledged')}>
+              Acknowledge
+            </ActionButton>
+          </ControlTooltip>
         ) : null}
         {finding.status !== 'resolved' ? (
-          <ActionButton action="resolve" onClick={() => void setStatus('resolved')}>
-            Resolve
-          </ActionButton>
+          <ControlTooltip TooltipComponent={host.Tooltip} label={LEDGER_ACTION_TOOLTIP.resolve} side="top">
+            <ActionButton action="resolve" onClick={() => void setStatus('resolved')}>
+              Resolve
+            </ActionButton>
+          </ControlTooltip>
         ) : (
-          <ActionButton action="reopen" onClick={() => void setStatus('open')}>
-            Reopen
-          </ActionButton>
+          <ControlTooltip TooltipComponent={host.Tooltip} label={LEDGER_ACTION_TOOLTIP.reopen} side="top">
+            <ActionButton action="reopen" onClick={() => void setStatus('open')}>
+              Reopen
+            </ActionButton>
+          </ControlTooltip>
         )}
       </div>
       <UnavailableNotes finding={finding} state={response} />
+      {fixRun ? (
+        <p className="text-[11px] text-muted-foreground">
+          Agent run {fixRun.status} (started {new Date(fixRun.startedAt).toLocaleString()}).
+        </p>
+      ) : null}
       {finding.actions && finding.actions.length > 0 ? (
         <div>
           <h3 className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Actions taken</h3>
@@ -208,6 +283,8 @@ function FindingsPane({ only, emptyText }: { only?: SecurityFindingCategory; emp
   const [seed] = useState(() => (only ? null : useVanguardUi.getState().findingsSeed));
   const [filters, setFilters] = useState<Filters>({ severity: seed?.severity ?? '', source: '', category: seed?.category ?? '', status: seed?.status ?? 'open' });
   const [selected, setSelected] = useState<string | null>(seed?.findingId ?? null);
+  const host = useVanguardHost();
+  const groups = useCollapsedGroups();
   const { findings, loaded } = useFindings({
     ...(filters.severity ? { severity: filters.severity } : {}),
     ...(filters.source ? { source: filters.source } : {}),
@@ -215,7 +292,7 @@ function FindingsPane({ only, emptyText }: { only?: SecurityFindingCategory; emp
     ...(filters.status ? { status: filters.status } : {}),
   });
   const grouped = useMemo(
-    () => SEVERITIES.map((severity) => ({ severity, items: findings.filter((f) => f.severity === severity) })).filter((g) => g.items.length > 0),
+    () => SEVERITY_ORDER.map((severity) => ({ severity, items: findings.filter((f) => f.severity === severity) })).filter((g) => g.items.length > 0),
     [findings],
   );
   const current = findings.find((f) => f.id === selected) ?? null;
@@ -224,7 +301,7 @@ function FindingsPane({ only, emptyText }: { only?: SecurityFindingCategory; emp
     <div className="flex flex-1 flex-col" style={{ '--filter-h': `${filterHeight}px` } as CSSProperties}>
       {/* Sticks to the top of the tab's scroll view; opaque, so rows do not show through. */}
       <div ref={filterBar} data-testid="findings-filters" className="sticky top-0 z-10 -mx-6 flex flex-wrap gap-3 border-b border-border bg-background px-6 py-3">
-        {only ? null : <Select label="Severity" value={filters.severity} options={SEVERITIES} onChange={(severity) => setFilters((f) => ({ ...f, severity }))} />}
+        {only ? null : <Select label="Severity" value={filters.severity} options={SEVERITY_ORDER} onChange={(severity) => setFilters((f) => ({ ...f, severity }))} />}
         <Select label="Source" value={filters.source} options={SOURCES} onChange={(source) => setFilters((f) => ({ ...f, source }))} />
         {only ? null : <Select label="Category" value={filters.category} options={CATEGORIES} onChange={(category) => setFilters((f) => ({ ...f, category }))} />}
         <Select label="Status" value={filters.status} options={STATUSES} onChange={(status) => setFilters((f) => ({ ...f, status }))} />
@@ -236,12 +313,16 @@ function FindingsPane({ only, emptyText }: { only?: SecurityFindingCategory; emp
         </div>
       ) : (
         <div className="flex flex-1 flex-col gap-4 pt-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:items-start">
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             {grouped.map(({ severity, items }) => (
-              <section key={severity} aria-label={`${severity} findings`}>
-                <h3 className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">
-                  {severity} ({items.length})
-                </h3>
+              <SeverityAccordion
+                key={severity}
+                severity={severity}
+                count={items.length}
+                open={groups.isOpen(severity)}
+                onToggle={() => groups.toggle(severity)}
+                TooltipComponent={host.Tooltip}
+              >
                 <ul className="flex flex-col gap-1">
                   {items.map((finding) => (
                     <li key={finding.id}>
@@ -249,16 +330,18 @@ function FindingsPane({ only, emptyText }: { only?: SecurityFindingCategory; emp
                         type="button"
                         aria-current={finding.id === selected ? 'true' : undefined}
                         onClick={() => setSelected(finding.id)}
-                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs hover:bg-accent ${finding.id === selected ? 'border-primary' : 'border-border'}`}
+                        className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs hover:bg-accent ${finding.id === selected ? 'border-primary bg-accent/40' : 'border-border/70 bg-background/60'}`}
                       >
                         <SeverityBadge severity={finding.severity} />
                         <span className="min-w-0 flex-1 truncate">{finding.title}</span>
-                        <span className="text-[10px] text-muted-foreground">{finding.category}</span>
+                        <span className="shrink-0 rounded border border-border/60 bg-muted/70 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                          {finding.category}
+                        </span>
                       </button>
                     </li>
                   ))}
                 </ul>
-              </section>
+              </SeverityAccordion>
             ))}
           </div>
           {current ? <FindingDetail finding={current} /> : <p className="text-xs text-muted-foreground md:sticky md:top-[calc(var(--filter-h)+0.75rem)]">Select a finding to see its evidence and what you can do about it.</p>}

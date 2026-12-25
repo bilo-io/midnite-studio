@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, RefObject } from 'react';
 import { LuPlus, LuSquareArrowOutUpRight, LuX } from 'react-icons/lu';
 
@@ -9,6 +9,7 @@ import { loopAccentColor } from '../features/loops/loop-glow';
 import { loopIcon } from '../features/loops/loop-icons';
 import { loopSpectrumProps } from '../features/loops/loop-spectrum';
 import { loopLabel, useAllLoops } from '../features/loops/use-all-loops';
+import { GuardFindingsTrigger } from '../features/loops/guard-findings-trigger';
 import { LoopTab } from '../features/loops/loop-tab';
 import { useAllLoopStatuses, type LoopStatus } from '../features/loops/loop-status';
 import { useLoopRuns } from '../features/loops/use-loop-runs';
@@ -58,9 +59,15 @@ export function FabPanel({ isOpen, width }: FabPanelProps) {
   const statuses = useAllLoopStatuses(loopIds);
   const createCustomLoop = useUiStore((s) => s.createCustomLoop);
   const stripRef = useRef<HTMLDivElement>(null);
+  const guardTriggerRef = useRef<HTMLButtonElement>(null);
+  const [guardFindingsOpen, setGuardFindingsOpen] = useState(false);
   useActiveTabInView(stripRef, activeFabTab, isOpen);
   const companionState = useCompanionStore((s) => s.state);
   const runs = useLoopRuns();
+
+  useEffect(() => {
+    if (activeFabTab !== 'guard' || !isOpen) setGuardFindingsOpen(false);
+  }, [activeFabTab, isOpen]);
 
   usePruneSupersededSessions(activeFabTab);
   useHydrateOnOpen(isOpen);
@@ -304,7 +311,9 @@ export function FabPanel({ isOpen, width }: FabPanelProps) {
         */}
         <div
           data-testid="fab-panel-loop-row"
-          className="flex shrink-0 items-center border-b border-border px-2 py-1.5"
+          className={`relative flex min-h-[34px] shrink-0 items-center justify-between gap-2 border-b border-border px-2 py-1${
+            activeFabTab === 'guard' ? ' pr-[76px]' : ''
+          }`}
           style={
             (loopEnabled[activeFabTab] ?? true)
               ? { backgroundColor: 'rgb(var(--fab-spec-3))' }
@@ -318,6 +327,13 @@ export function FabPanel({ isOpen, width }: FabPanelProps) {
             onToggle={(_id, on) => setLoopEnabled(activeFabTab, on)}
             className={(loopEnabled[activeFabTab] ?? true) ? '!text-white' : ''}
           />
+          {activeFabTab === 'guard' ? (
+            <GuardFindingsTrigger
+              open={guardFindingsOpen}
+              onToggle={() => setGuardFindingsOpen((v) => !v)}
+              triggerRef={guardTriggerRef}
+            />
+          ) : null}
         </div>
 
         {/*
@@ -348,6 +364,13 @@ export function FabPanel({ isOpen, width }: FabPanelProps) {
                 loop={loop}
                 active={activeFabTab === loop.id}
                 runs={runs.data.filter((run) => run.loopId === loop.id)}
+                {...(loop.id === 'guard'
+                  ? {
+                      guardFindingsOpen,
+                      onCloseGuardFindings: () => setGuardFindingsOpen(false),
+                      guardTriggerRef,
+                    }
+                  : {})}
               />
             </div>
           ))}
