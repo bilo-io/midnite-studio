@@ -1,4 +1,4 @@
-import type { ScienceCell } from '@midnite/studio-shared';
+import type { ScienceCell, ScienceTableCell } from '@midnite/studio-shared';
 
 import { compile } from '../compute/math';
 
@@ -8,6 +8,39 @@ export type PlotCell = Extract<ScienceCell, { kind: 'plot' }>;
 export type PlotSamples = { xs: number[]; series: { label: string; ys: number[] }[] };
 
 export const PLOT_SAMPLES = 512;
+
+/** Builds `PlotSamples` directly from a `table` cell, sorting rows by the x column. Non-numeric cells become `NaN`. */
+export function sampleTablePlot(
+  table: ScienceTableCell,
+  xColumn: string,
+  yColumns: readonly string[],
+): PlotSamples {
+  const xIdx = table.columns.indexOf(xColumn);
+  if (xIdx < 0 || yColumns.length === 0) return { xs: [], series: [] };
+  const yIndices = yColumns.map((col) => table.columns.indexOf(col)).filter((idx) => idx >= 0);
+  const validYCols = yColumns.filter((_, i) => table.columns.indexOf(yColumns[i]!) >= 0);
+  if (yIndices.length === 0) return { xs: [], series: [] };
+
+  const entries: { x: number; ys: number[] }[] = [];
+  for (const row of table.rows) {
+    const rawX = row[xIdx];
+    const x = typeof rawX === 'number' && Number.isFinite(rawX) ? rawX : Number.NaN;
+    if (!Number.isFinite(x)) continue;
+    const ys = yIndices.map((idx) => {
+      const v = row[idx];
+      return typeof v === 'number' && Number.isFinite(v) ? v : Number.NaN;
+    });
+    entries.push({ x, ys });
+  }
+  entries.sort((a, b) => a.x - b.x);
+  return {
+    xs: entries.map((e) => e.x),
+    series: validYCols.map((label, sIdx) => ({
+      label,
+      ys: entries.map((e) => e.ys[sIdx]!),
+    })),
+  };
+}
 
 /**
  * Samples every series of a plot cell at `PLOT_SAMPLES` evenly spaced x values (Phase 126 Theme E.1). Each
