@@ -2039,6 +2039,9 @@ importers:
       '@midnite/studio-module-science':
         specifier: workspace:*
         version: link:../modules/science
+      '@midnite/studio-module-simulator':
+        specifier: workspace:*
+        version: link:../modules/simulator
       '@midnite/studio-module-startup':
         specifier: workspace:*
         version: link:../modules/startup

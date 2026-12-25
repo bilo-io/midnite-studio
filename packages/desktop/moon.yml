@@ -103,6 +103,8 @@ dependsOn:
     scope: 'development'
   - id: 'module-science'
     scope: 'development'
+  - id: 'module-simulator'
+    scope: 'development'
   - id: 'module-health'
     scope: 'development'
   - id: 'app'
@@ -163,6 +165,7 @@ tasks:
       # tsconfig references modules/startup/tsconfig.main.json (tool-manifests.ts reads its mcp-manifest).
       - 'module-startup:build'
       - 'module-science:build'
+      - 'module-simulator:build'
       - 'module-health:build'
     inputs:
       - 'src/**/*'
@@ -301,6 +304,7 @@ tasks:
       # The Startup module's main half: Studio mounts it (ipc/startup-handlers.ts).
       - 'module-startup:build'
       - 'module-science:build'
+      - 'module-simulator:build'
       - 'module-health:build'
       - '~:bundle'
     inputs:
