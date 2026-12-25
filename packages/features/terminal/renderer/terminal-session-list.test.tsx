@@ -733,6 +733,43 @@ describe('TerminalSessionList — the workspace header', () => {
     expect(screen.queryByLabelText('Pin Core')).toBeNull();
     expect(screen.getByLabelText('New session in Core')).toBeTruthy();
   });
+
+  it('reveals a subtle, thin pin icon only on header hover/focus for both unpinned and pinned workspaces', () => {
+    useTerminalStore.setState({
+      sessions: [inFolder('s1', '/work/core'), inFolder('s2', '/work/side')],
+      activeId: 's1',
+    });
+    renderWorkspaces(['core']);
+
+    const pinnedBtn = screen.getByRole('button', { name: 'Unpin Core' });
+    const unpinnedBtn = screen.getByRole('button', { name: 'Pin Side' });
+
+    for (const btn of [pinnedBtn, unpinnedBtn]) {
+      expect(btn.className).toContain('opacity-0');
+      expect(btn.className).toContain('group-hover/explorer-header:opacity-100');
+      expect(btn.className).toContain('group-focus-visible/explorer-header:opacity-100');
+      expect(btn.className).toContain('group-has-[:focus-visible]/explorer-header:opacity-100');
+      expect(btn.className).toContain('[&_svg]:stroke-[1.5]');
+      expect(btn.className).toContain('[&_svg]:h-3');
+      expect(btn.className).toContain('[&_svg]:w-3');
+      expect(btn.className).not.toContain('[&_svg]:fill-current');
+    }
+
+    expect(pinnedBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(pinnedBtn.className).toContain('text-primary/80');
+    expect(pinnedBtn.className).toContain('[&_svg]:fill-primary/20');
+
+    expect(unpinnedBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(unpinnedBtn.className).toContain('text-muted-foreground/75');
+
+    // Toggling updates label, aria-pressed, and subtle pinned styling while staying hidden at rest.
+    fireEvent.click(unpinnedBtn);
+    const newlyPinned = screen.getByRole('button', { name: 'Unpin Side' });
+    expect(newlyPinned.getAttribute('aria-pressed')).toBe('true');
+    expect(newlyPinned.className).toContain('opacity-0');
+    expect(newlyPinned.className).toContain('[&_svg]:stroke-[1.5]');
+    expect(newlyPinned.className).toContain('[&_svg]:fill-primary/20');
+  });
 });
 
 describe('TerminalSessionList — the Graphs group', () => {

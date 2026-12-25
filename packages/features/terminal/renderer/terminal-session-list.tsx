@@ -542,8 +542,12 @@ function WorkspaceGroupRow({
               icon={LuPin}
               size="sm"
               label={workspace.pinned ? `Unpin ${workspace.name}` : `Pin ${workspace.name}`}
-              // A pinned workspace shows its pin at rest; that is what says why an empty one is listed.
-              className={workspace.pinned ? '[&_svg]:fill-current' : REVEAL_ON_HEADER}
+              aria-pressed={workspace.pinned}
+              className={`${REVEAL_ON_HEADER} [&_svg]:h-3 [&_svg]:w-3 [&_svg]:stroke-[1.5] ${
+                workspace.pinned
+                  ? 'text-primary/80 hover:text-primary [&_svg]:fill-primary/20'
+                  : 'text-muted-foreground/75 hover:text-foreground'
+              }`}
               onClick={onTogglePin}
             />
           ) : null}
