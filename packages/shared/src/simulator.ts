@@ -17,6 +17,22 @@ export const SIM_KINDS = ['life', 'elementary', 'nbody', 'boids', 'predprey'] as
 export const SimKindSchema = z.enum(SIM_KINDS);
 export type SimKind = z.infer<typeof SimKindSchema>;
 
+export type SimViewId = 'sim-automata' | 'sim-worlds' | 'sim-agents';
+
+/** Maps a simulation kind to the Simulator view that hosts it. */
+export function simViewForKind(kind: SimKind): SimViewId {
+  switch (kind) {
+    case 'life':
+    case 'elementary':
+      return 'sim-automata';
+    case 'nbody':
+      return 'sim-worlds';
+    case 'boids':
+    case 'predprey':
+      return 'sim-agents';
+  }
+}
+
 /** Longest serialised scenario the store writes. */
 export const SIM_SCENARIO_MAX_BYTES = 8 * 1024 * 1024;
 

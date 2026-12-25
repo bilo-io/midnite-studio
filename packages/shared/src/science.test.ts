@@ -23,6 +23,17 @@ const tableCell = {
   sourceFile: 'readings.csv',
 };
 
+const simulationCell = {
+  kind: 'simulation' as const,
+  id: 'c-ffffffff',
+  scenarioId: 'sim-abcdefghij12',
+  simKind: 'nbody' as const,
+  title: 'Sun-Earth-Moon',
+  seed: 1,
+  paramsSnapshot: { G: 1, dt: 0.01 },
+  notes: 'Baseline orbit',
+};
+
 const notebook: ScienceNotebook = {
   version: 2,
   id: 'nb-abcdefghij12',
@@ -36,6 +47,7 @@ const notebook: ScienceNotebook = {
     { kind: 'plot', id: 'c-cccccccc', series: [{ expr: 'sin(x)' }], x: { min: 0, max: 6.28 }, y: 'auto' },
     { kind: 'molecule', id: 'c-dddddddd', name: 'water', format: 'xyz', text: '3\n\nO 0 0 0\nH 0 0 1\nH 0 1 0' },
     tableCell,
+    simulationCell,
   ],
 };
 
@@ -49,7 +61,7 @@ describe('science schemas', () => {
     const v1 = {
       ...notebook,
       version: 1,
-      cells: notebook.cells.filter((c) => c.kind !== 'table'),
+      cells: notebook.cells.filter((c) => c.kind !== 'table' && c.kind !== 'simulation'),
     };
     expect(migrateScienceNotebook(v1)).toEqual({ ...v1, version: 2 });
   });
@@ -68,6 +80,16 @@ describe('science schemas', () => {
     expect(ScienceCellSchema.safeParse({ ...tableCell, rows: Array.from({ length: 10_001 }, () => [1]) }).success).toBe(false);
     expect(ScienceCellSchema.safeParse({ ...tableCell, name: '' }).success).toBe(false);
     expect(ScienceCellSchema.safeParse({ ...tableCell, sourceFile: 'x'.repeat(261) }).success).toBe(false);
+  });
+
+  it('validates simulation cell schema limits', () => {
+    expect(ScienceCellSchema.safeParse(simulationCell).success).toBe(true);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, paramsSnapshot: undefined, notes: undefined }).success).toBe(true);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, scenarioId: '../bad' }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, simKind: 'unknown' }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, title: '' }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, seed: 1.5 }).success).toBe(false);
+    expect(ScienceCellSchema.safeParse({ ...simulationCell, notes: 'x'.repeat(1_001) }).success).toBe(false);
   });
 
   it('rejects a path-shaped id', () => {
