@@ -1,5 +1,5 @@
 import { OrbitControls, Stars } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   AdditiveBlending,
@@ -9,6 +9,7 @@ import {
   Line,
   LineBasicMaterial,
   SpriteMaterial,
+  Vector3,
   type Group,
 } from 'three';
 
@@ -154,30 +155,100 @@ function OrbitalReferenceGrid({ distance }: { distance: number }) {
   );
 }
 
+export type NBodyCameraPreset = 'top' | 'side' | 'iso' | 'follow-com' | 'reset';
+export type CameraPresetRequest = { id: NBodyCameraPreset; seq: number };
+
+function presetPose(preset: NBodyCameraPreset, distance: number): { pos: [number, number, number]; target: [number, number, number] } {
+  switch (preset) {
+    case 'top':
+      return { pos: [0, -distance * 0.01, distance * 1.4], target: [0, 0, 0] };
+    case 'side':
+      return { pos: [distance * 1.25, 0, distance * 0.08], target: [0, 0, 0] };
+    case 'iso':
+      return { pos: [distance * 0.85, -distance * 0.85, distance * 0.72], target: [0, 0, 0] };
+    case 'follow-com':
+    case 'reset':
+    default:
+      return { pos: [0, -distance, distance * 0.6], target: [0, 0, 0] };
+  }
+}
+
 function CameraController({
   bodies,
   store,
   target,
   followMode,
+  distance,
+  cameraPreset,
 }: {
   bodies: Body[];
   store: StoreRef;
   target: CameraTarget;
   followMode: CameraFollowTarget;
+  distance: number;
+  cameraPreset?: CameraPresetRequest | null;
 }) {
+  const { camera } = useThree();
   const controlsRef = useRef<{ target: { x: number; y: number; z: number }; update(): void } | null>(null);
+  const goalPos = useRef<Vector3 | null>(null);
+  const goalTarget = useRef<Vector3 | null>(null);
+  const lastSeq = useRef<number>(-1);
+
+  useEffect(() => {
+    if (!cameraPreset || cameraPreset.seq === lastSeq.current) return;
+    lastSeq.current = cameraPreset.seq;
+    const pose = presetPose(cameraPreset.id, distance);
+    goalPos.current = new Vector3(pose.pos[0], pose.pos[1], pose.pos[2]);
+    goalTarget.current = new Vector3(pose.target[0], pose.target[1], pose.target[2]);
+  }, [cameraPreset, distance]);
 
   useFrame((_, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
-    const desired = resolveCameraFollowTarget(followMode, bodies, store.current.positions);
-    if (!desired) return;
-    const next = lerpCameraTarget(controls.target, desired, Math.min(1, delta * 5));
-    controls.target.x = next.x;
-    controls.target.y = next.y;
-    controls.target.z = next.z;
-    controls.update();
-    Object.assign(target, next);
+    const alpha = Math.min(1, delta * 6);
+
+    if (goalPos.current) {
+      camera.position.lerp(goalPos.current, alpha);
+      if (camera.position.distanceTo(goalPos.current) < distance * 0.005) {
+        camera.position.copy(goalPos.current);
+        goalPos.current = null;
+      }
+      controls.update();
+    }
+
+    const followDesired = resolveCameraFollowTarget(followMode, bodies, store.current.positions);
+    if (followDesired) {
+      goalTarget.current = null;
+      const next = lerpCameraTarget(controls.target, followDesired, Math.min(1, delta * 5));
+      controls.target.x = next.x;
+      controls.target.y = next.y;
+      controls.target.z = next.z;
+      controls.update();
+      Object.assign(target, next);
+    } else if (goalTarget.current) {
+      const next = lerpCameraTarget(
+        controls.target,
+        { x: goalTarget.current.x, y: goalTarget.current.y, z: goalTarget.current.z },
+        alpha,
+      );
+      controls.target.x = next.x;
+      controls.target.y = next.y;
+      controls.target.z = next.z;
+      if (
+        Math.hypot(
+          next.x - goalTarget.current.x,
+          next.y - goalTarget.current.y,
+          next.z - goalTarget.current.z,
+        ) < distance * 0.005
+      ) {
+        controls.target.x = goalTarget.current.x;
+        controls.target.y = goalTarget.current.y;
+        controls.target.z = goalTarget.current.z;
+        goalTarget.current = null;
+      }
+      controls.update();
+      Object.assign(target, { x: controls.target.x, y: controls.target.y, z: controls.target.z });
+    }
   });
 
   return (
@@ -186,6 +257,10 @@ function CameraController({
       makeDefault
       enableDamping
       dampingFactor={0.08}
+      onStart={() => {
+        goalPos.current = null;
+        goalTarget.current = null;
+      }}
       onChange={(e) => {
         const t = (e?.target as { target: CameraTarget } | undefined)?.target;
         if (t) Object.assign(target, { x: t.x, y: t.y, z: t.z });
@@ -204,6 +279,7 @@ export type NBodySceneProps = {
   showGrid?: boolean;
   followMode?: CameraFollowTarget;
   quality?: RenderQuality;
+  cameraPreset?: CameraPresetRequest | null;
 };
 
 /**
@@ -234,7 +310,14 @@ export function NBodyScene(p: NBodySceneProps) {
       <ambientLight intensity={0.35} />
       <hemisphereLight args={['#93c5fd', '#0f172a', 0.45]} />
       <directionalLight position={[p.distance, -p.distance, p.distance * 1.6]} intensity={1.35} color="#f8fafc" />
-      <CameraController bodies={p.bodies} store={p.store} target={p.target} followMode={followMode} />
+      <CameraController
+        bodies={p.bodies}
+        store={p.store}
+        target={p.target}
+        followMode={followMode}
+        distance={p.distance}
+        cameraPreset={p.cameraPreset}
+      />
       {showGrid && <OrbitalReferenceGrid distance={p.distance} />}
       {p.bodies.map((b, i) => (
         <BodyMesh

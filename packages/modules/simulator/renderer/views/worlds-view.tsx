@@ -4,7 +4,11 @@ import { LuPlus, LuTrash2 } from 'react-icons/lu';
 import { useFrameChrome } from '@midnite/studio-frame';
 import type { SimScenario } from '@midnite/studio-shared';
 
+import { CameraPresetBar, type CameraPresetOption } from '../components/camera-preset-bar';
+import { InspectorDrawer, InspectorSection, ParameterControl } from '../components/parameter-inspector';
+import { NBodyIcon, PresetGallery, type PresetGalleryItem } from '../components/preset-gallery';
 import { ScenarioPanel } from '../components/scenario-panel';
+import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
 import { useSim } from '../engine/sim-worker-factory';
 import type { TicksPerFrame } from '../engine/types';
@@ -13,7 +17,13 @@ import { NBODY_PRESETS, presetParams, type NBodyPresetId } from '../sims/nbody-p
 import { decodeNBodyState, parseNBodyParams } from '../sims/scenario-codec';
 import { createTrails } from '../sims/trails';
 import type { CameraFollowTarget, RenderQuality } from '../sims/visual-helpers';
-import { NBodyScene, type CameraTarget, type NBodyStore } from './nbody-scene';
+import {
+  NBodyScene,
+  type CameraPresetRequest,
+  type CameraTarget,
+  type NBodyCameraPreset,
+  type NBodyStore,
+} from './nbody-scene';
 
 const PALETTE = ['#f472b6', '#a78bfa', '#34d399', '#fb923c', '#22d3ee', '#facc15'];
 
@@ -22,6 +32,29 @@ export const sig4 = (v: number | undefined) => (v === undefined || !Number.isFin
 
 /** The furthest body from the origin, which sets how far back the camera starts. */
 const extent = (bodies: Body[]) => Math.max(1, ...bodies.map((b) => Math.hypot(b.x, b.y, b.z))) * 2.5;
+
+const NBODY_CAMERA_OPTIONS: readonly CameraPresetOption<NBodyCameraPreset>[] = [
+  { id: 'top', label: 'Top' },
+  { id: 'side', label: 'Side' },
+  { id: 'iso', label: 'Iso' },
+  { id: 'follow-com', label: 'Follow COM' },
+  { id: 'reset', label: 'Reset' },
+];
+
+const NBODY_BLURBS: Record<NBodyPresetId, string> = {
+  'sun-earth-moon': 'Three-body hierarchical orbit in AU',
+  'inner-solar': 'Mercury through Mars around the Sun',
+  'figure-eight': 'Periodic equal-mass choreography',
+  'binary-star': 'Circumbinary planet around twin suns',
+};
+
+const NBODY_GALLERY: readonly PresetGalleryItem<NBodyPresetId>[] = NBODY_PRESETS.map((p) => ({
+  id: p.id,
+  title: p.label,
+  blurb: NBODY_BLURBS[p.id],
+  badge: `${p.params().bodies.length} bodies`,
+  icon: <NBodyIcon variant={p.id} />,
+}));
 
 /** The right side panel's number field: edits locally, applies a valid value on Enter or blur, otherwise reverts. */
 function NumberField({ label, value, valid, onCommit }: { label: string; value: number; valid: (n: number) => boolean; onCommit: (n: number) => void }) {
@@ -34,11 +67,13 @@ function NumberField({ label, value, valid, onCommit }: { label: string; value: 
   };
   return (
     <label className="flex items-center justify-between gap-2 text-xs">
-      {label}
+      <span className="font-medium text-foreground/90">{label}</span>
       <input
         aria-label={label}
         aria-invalid={bad}
-        className={`w-28 rounded border bg-background px-1 py-0.5 tabular-nums ${bad ? 'border-destructive' : 'border-border'}`}
+        className={`w-28 rounded border bg-background px-1.5 py-0.5 text-right tabular-nums outline-none focus:ring-1 focus:ring-ring ${
+          bad ? 'border-destructive' : 'border-border'
+        }`}
         value={draft ?? String(value)}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -51,7 +86,7 @@ function NumberField({ label, value, valid, onCommit }: { label: string; value: 
   );
 }
 
-/** Virtual worlds: n-body gravity (Phase 127 Theme D). */
+/** Virtual worlds: n-body gravity (Phase 127 Theme D, upgraded Phase 158 Theme H). */
 export function WorldsView() {
   const { IconButton } = useFrameChrome();
   const [presetId, setPresetId] = useState<NBodyPresetId>('sun-earth-moon');
@@ -63,6 +98,7 @@ export function WorldsView() {
   const [showGrid, setShowGrid] = useState(true);
   const [followMode, setFollowMode] = useState<CameraFollowTarget>('none');
   const [quality, setQuality] = useState<RenderQuality>('standard');
+  const [cameraPreset, setCameraPreset] = useState<CameraPresetRequest | null>(null);
   const target = useRef<CameraTarget>({ x: 0, y: 0, z: 0 });
   const store = useRef<NBodyStore>({ positions: new Float32Array(0), trails: createTrails(0) });
 
@@ -130,6 +166,13 @@ export function WorldsView() {
     setBodyScale(next.G === 1 ? 1 : 50);
     target.current = { x: 0, y: 0, z: 0 };
   };
+
+  const selectCameraPreset = (id: NBodyCameraPreset) => {
+    if (id === 'follow-com') setFollowMode('com');
+    else if (id === 'reset') setFollowMode('none');
+    setCameraPreset((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+  };
+
   const atLimit = params.bodies.length >= MAX_BODIES;
   const addBody = () => {
     const t = target.current;
@@ -159,9 +202,10 @@ export function WorldsView() {
         onSeed={setSeed}
         tick={sim.tick}
         stats={{}}
+        snapshotName={`nbody-${presetId}`}
       />
       <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <SimCanvasFrame playing={sim.playing} onPlay={sim.play} onPause={sim.pause} onStep={sim.step}>
             <div className="h-[calc(100vh-12rem)] min-h-64">
               <NBodyScene
@@ -175,109 +219,143 @@ export function WorldsView() {
                 showGrid={showGrid}
                 followMode={followMode}
                 quality={quality}
+                cameraPreset={cameraPreset}
               />
             </div>
           </SimCanvasFrame>
+          <div className="pointer-events-none absolute top-3 left-3 z-10">
+            <CameraPresetBar
+              ariaLabel="N-body camera presets"
+              options={NBODY_CAMERA_OPTIONS}
+              activeId={cameraPreset?.id}
+              onSelect={selectCameraPreset}
+            />
+          </div>
+          <div className="pointer-events-none absolute top-3 right-3 z-10">
+            <TelemetryHud kind="nbody" storageKey="nbody" stats={sim.stats} />
+          </div>
         </div>
-        <aside aria-label="World settings" className="flex w-72 shrink-0 flex-col gap-2 overflow-y-auto border-l border-border p-3 text-sm">
-          <label className="flex flex-col gap-1 text-xs">
-            Preset
-            <select aria-label="Preset" className="rounded border border-border bg-background px-1 py-1 text-sm" value={presetId} onChange={(e) => choose(e.target.value as NBodyPresetId)}>
-              {NBODY_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <NumberField label="dt" value={params.dt} valid={(n) => n > 0} onCommit={(dt) => setParams({ ...params, dt })} />
-          <NumberField label="Softening" value={params.softening} valid={(n) => n >= 0} onCommit={(softening) => setParams({ ...params, softening })} />
-          <label className="flex items-center justify-between gap-2 text-xs">
-            Body scale
-            <input aria-label="Body scale" type="range" min={1} max={1000} value={bodyScale} onChange={(e) => setBodyScale(Number(e.target.value))} />
-            <span className="w-10 text-right tabular-nums">{bodyScale}×</span>
-          </label>
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" aria-label="Trails" checked={trails} onChange={(e) => setTrails(e.target.checked)} />
-            Trails
-          </label>
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" aria-label="Reference grid" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />
-            Reference grid
-          </label>
-          <label className="flex items-center justify-between gap-2 text-xs">
-            Camera follow
-            <select
-              aria-label="Camera follow"
-              className="rounded border border-border bg-background px-1 py-0.5 text-xs"
-              value={String(followMode)}
-              onChange={(e) => {
-                const v = e.target.value;
-                setFollowMode(v === 'none' || v === 'com' ? v : Number(v));
-              }}
-            >
-              <option value="none">Free orbit</option>
-              <option value="com">Center of mass</option>
-              {params.bodies.map((b, i) => (
-                <option key={`${i}-${b.name}`} value={String(i)}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center justify-between gap-2 text-xs">
-            Quality
-            <select
-              aria-label="Quality"
-              className="rounded border border-border bg-background px-1 py-0.5 text-xs"
-              value={quality}
-              onChange={(e) => setQuality(e.target.value as RenderQuality)}
-            >
-              <option value="standard">Standard</option>
-              <option value="high">High (bloom)</option>
-            </select>
-          </label>
-          <dl aria-label="Energy" className="grid grid-cols-2 gap-x-2 rounded border border-border p-2 text-xs tabular-nums">
-            <dt className="text-muted-foreground">Energy</dt>
-            <dd data-testid="energy">{sig4(sim.stats.energy)}</dd>
-            <dt className="text-muted-foreground">Energy drift</dt>
-            <dd data-testid="energy-drift">{sig4(sim.stats.energyDrift)}</dd>
-          </dl>
+
+        <InspectorDrawer label="World settings" storageKey="worlds" title="World Inspector">
+          <InspectorSection title="Initial Conditions" storageKey="worlds-init" badge={String(params.bodies.length)}>
+            <label className="flex flex-col gap-1 text-xs">
+              <span className="font-medium text-foreground/90">Preset</span>
+              <select
+                aria-label="Preset"
+                className="rounded border border-border bg-background px-1.5 py-1 text-xs"
+                value={presetId}
+                onChange={(e) => choose(e.target.value as NBodyPresetId)}
+              >
+                {NBODY_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <PresetGallery ariaLabel="N-body preset gallery" items={NBODY_GALLERY} selectedId={presetId} onSelect={choose} />
+          </InspectorSection>
+
+          <InspectorSection title="Physics" storageKey="worlds-physics">
+            <NumberField label="dt" value={params.dt} valid={(n) => n > 0} onCommit={(dt) => setParams({ ...params, dt })} />
+            <NumberField label="Softening" value={params.softening} valid={(n) => n >= 0} onCommit={(softening) => setParams({ ...params, softening })} />
+            <dl aria-label="Energy" className="grid grid-cols-2 gap-x-2 gap-y-0.5 rounded border border-border/70 bg-background/60 p-2 text-xs tabular-nums">
+              <dt className="text-muted-foreground">Energy</dt>
+              <dd data-testid="energy" className="text-right font-mono">{sig4(sim.stats.energy)}</dd>
+              <dt className="text-muted-foreground">Energy drift</dt>
+              <dd data-testid="energy-drift" className="text-right font-mono">{sig4(sim.stats.energyDrift)}</dd>
+            </dl>
+            <table aria-label="Bodies" className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-muted-foreground">
+                  <th>Name</th>
+                  <th>Mass</th>
+                  <th aria-label="Colour" />
+                  <th aria-label="Remove" />
+                </tr>
+              </thead>
+              <tbody>
+                {params.bodies.map((b, i) => (
+                  <tr key={`${i}-${b.name}`}>
+                    <td className="truncate pr-1">{b.name}</td>
+                    <td className="tabular-nums pr-1">{b.mass.toPrecision(3)}</td>
+                    <td>
+                      <span className="inline-block size-3 rounded-full align-middle" style={{ background: b.color }} />
+                    </td>
+                    <td>
+                      <IconButton icon={LuTrash2} label={`Remove ${b.name}`} onClick={() => setParams({ ...params, bodies: params.bodies.filter((_, k) => k !== i) })} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="flex items-center gap-2">
+              <IconButton icon={LuPlus} label="Add body" onClick={addBody} disabled={atLimit} />
+              {atLimit && <span className="text-xs text-muted-foreground">{MAX_BODIES} bodies is the limit</span>}
+            </div>
+          </InspectorSection>
+
+          <InspectorSection title="Visuals" storageKey="worlds-visuals">
+            <ParameterControl
+              label="Body scale"
+              value={bodyScale}
+              defaultValue={presetParams(presetId).G === 1 ? 1 : 50}
+              min={1}
+              max={1000}
+              step={1}
+              unit="×"
+              onChange={setBodyScale}
+            />
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" aria-label="Trails" checked={trails} onChange={(e) => setTrails(e.target.checked)} />
+              Trails
+            </label>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" aria-label="Reference grid" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />
+              Reference grid
+            </label>
+            <label className="flex items-center justify-between gap-2 text-xs">
+              <span>Camera follow</span>
+              <select
+                aria-label="Camera follow"
+                className="rounded border border-border bg-background px-1.5 py-0.5 text-xs"
+                value={String(followMode)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setFollowMode(v === 'none' || v === 'com' ? v : Number(v));
+                }}
+              >
+                <option value="none">Free orbit</option>
+                <option value="com">Center of mass</option>
+                {params.bodies.map((b, i) => (
+                  <option key={`${i}-${b.name}`} value={String(i)}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center justify-between gap-2 text-xs">
+              <span>Quality</span>
+              <select
+                aria-label="Quality"
+                className="rounded border border-border bg-background px-1.5 py-0.5 text-xs"
+                value={quality}
+                onChange={(e) => setQuality(e.target.value as RenderQuality)}
+              >
+                <option value="standard">Standard</option>
+                <option value="high">High (bloom)</option>
+              </select>
+            </label>
+          </InspectorSection>
+
           {sim.error !== null && (
             <p role="alert" className="text-xs text-destructive">
               {sim.error}
             </p>
           )}
-          <table aria-label="Bodies" className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-muted-foreground">
-                <th>Name</th>
-                <th>Mass</th>
-                <th aria-label="Colour" />
-                <th aria-label="Remove" />
-              </tr>
-            </thead>
-            <tbody>
-              {params.bodies.map((b, i) => (
-                <tr key={`${i}-${b.name}`}>
-                  <td className="truncate pr-1">{b.name}</td>
-                  <td className="tabular-nums pr-1">{b.mass.toPrecision(3)}</td>
-                  <td>
-                    <span className="inline-block size-3 rounded-full align-middle" style={{ background: b.color }} />
-                  </td>
-                  <td>
-                    <IconButton icon={LuTrash2} label={`Remove ${b.name}`} onClick={() => setParams({ ...params, bodies: params.bodies.filter((_, k) => k !== i) })} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="flex items-center gap-2">
-            <IconButton icon={LuPlus} label="Add body" onClick={addBody} disabled={atLimit} />
-            {atLimit && <span className="text-xs text-muted-foreground">{MAX_BODIES} bodies is the limit</span>}
-          </div>
+
           <ScenarioPanel kinds={['nbody']} kind="nbody" capture={capture} apply={apply} />
-        </aside>
+        </InspectorDrawer>
       </div>
     </section>
   );

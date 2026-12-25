@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ScenarioPanel } from '../components/scenario-panel';
+import { TelemetryHud } from '../components/telemetry-hud';
 import { SimCanvasFrame, Transport } from '../components/transport';
 import { useSim } from '../engine/sim-worker-factory';
 import type { SimFrame } from '../engine/use-sim';
@@ -205,6 +206,7 @@ export function AutomataView() {
         onSeed={setSeed}
         tick={sim.tick}
         stats={sim.stats}
+        snapshotName={`automata-${mode}`}
       />
       {sim.error !== null && (
         <p role="alert" className="px-3 py-1 text-xs text-destructive">
@@ -212,21 +214,26 @@ export function AutomataView() {
         </p>
       )}
       <div className="flex min-h-0 flex-1">
-        <SimCanvasFrame className="flex min-h-0 min-w-0 flex-1" playing={sim.playing} onPlay={sim.play} onPause={sim.pause} onStep={sim.step}>
-          <AutomataCanvas
-            w={w}
-            h={h}
-            canvasRef={canvasRef}
-            view={view}
-            onView={setView}
-            editable={mode === 'life'}
-            onStroke={onStroke}
-            showGrid={showGrid}
-            previewPattern={previewPattern}
-            onPlacePattern={onPlacePattern}
-            onCancelPreview={() => setPreviewPattern(null)}
-          />
-        </SimCanvasFrame>
+        <div className="relative flex min-h-0 min-w-0 flex-1">
+          <SimCanvasFrame className="flex min-h-0 min-w-0 flex-1" playing={sim.playing} onPlay={sim.play} onPause={sim.pause} onStep={sim.step}>
+            <AutomataCanvas
+              w={w}
+              h={h}
+              canvasRef={canvasRef}
+              view={view}
+              onView={setView}
+              editable={mode === 'life'}
+              onStroke={onStroke}
+              showGrid={showGrid}
+              previewPattern={previewPattern}
+              onPlacePattern={onPlacePattern}
+              onCancelPreview={() => setPreviewPattern(null)}
+            />
+          </SimCanvasFrame>
+          <div className="pointer-events-none absolute top-3 right-3 z-10">
+            <TelemetryHud kind={mode} storageKey={`automata-${mode}`} stats={sim.stats} />
+          </div>
+        </div>
         <AutomataPanel
           mode={mode}
           onMode={setMode}

@@ -3,7 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InspectorDrawer, InspectorSection, ParameterControl } from './parameter-inspector';
 
+const store = new Map<string, string>();
+const memoryStorage = {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => {
+    store.set(k, v);
+  },
+  removeItem: (k: string) => {
+    store.delete(k);
+  },
+  clear: () => {
+    store.clear();
+  },
+};
+
 beforeEach(() => {
+  Object.defineProperty(window, 'localStorage', { value: memoryStorage, configurable: true });
   window.localStorage.clear();
 });
 

@@ -47,7 +47,8 @@ describe('life engine', () => {
     for (let i = 0; i < 4; i++) e.step();
     const moved = near.map(([x, y]) => [(x + 1) % 64, (y + 1) % 64] as [number, number]);
     expect(alive(e)).toEqual(moved.sort((a, b) => a[1] - b[1] || a[0] - b[0]));
-    expect(e.stats()).toEqual({ population: 5, generation: 4 });
+    expect(e.stats()).toMatchObject({ population: 5, generation: 4, births: 2, deaths: 2 });
+    expect(e.stats().density).toBeCloseTo((5 / (64 * 64)) * 100, 6);
   });
 
   it('is deterministic from a seed and reports population', () => {
