@@ -95,3 +95,11 @@ export async function pixelsSettledAfter(
   await expect.poll(async () => (await locator.screenshot()).equals(before)).toBe(false);
   return pixelsStable(locator);
 }
+
+/**
+ * Resolves once the title bar's page crumb has folded its label away, `PAGE_LABEL_REVEAL_MS` after arrival. A crop
+ * of the title bar taken before this has whichever width the timer allowed.
+ */
+export async function pageLabelFolded(page: Page): Promise<void> {
+  await expect(page.locator('.breadcrumb-page-label')).toHaveAttribute('data-revealed', 'false');
+}
