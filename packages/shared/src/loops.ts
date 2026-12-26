@@ -699,6 +699,8 @@ export const LoopRunRecordSchema = z.object({
    */
   repoId: z.string().min(1).optional(),
   verifySuiteId: z.string().min(1).optional(),
+  /** Where the run's session worked. Only compared with the checkout the Check runs in; never run in. */
+  cwd: z.string().min(1).optional(),
   /** What that Check came back with. Absent while it runs, and on a run that has none. */
   verdict: AgentRunVerdictSchema.optional(),
   /**

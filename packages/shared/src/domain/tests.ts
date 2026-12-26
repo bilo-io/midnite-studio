@@ -119,6 +119,8 @@ export const TEST_RUN_REASONS = [
   'not-installed',
   'timed-out',
   'parse-failed',
+  /** Phase 94: a loop's Check, for a run that worked somewhere other than the checkout the suite runs in. */
+  'other-checkout',
 ] as const;
 export const TestRunReasonSchema = z.enum(TEST_RUN_REASONS);
 export type TestRunReason = z.infer<typeof TestRunReasonSchema>;

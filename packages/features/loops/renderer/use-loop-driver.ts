@@ -65,7 +65,7 @@ export async function startIteration(event: LoopDriverIterationEvent): Promise<v
       composedPrompt: event.prompt,
       checkedModifierIds: event.checkedModifierIds,
       ...(event.model === undefined ? {} : { model: event.model }),
-      ...(event.verifySuiteId === undefined ? {} : { repoId: event.repoId, verifySuiteId: event.verifySuiteId }),
+      ...(event.verifySuiteId === undefined ? {} : { repoId: event.repoId, verifySuiteId: event.verifySuiteId, cwd: event.cwd }),
     });
   } catch (error) {
     // Unrecorded, the driver abandons the loop after its dispatch timeout; say why now.

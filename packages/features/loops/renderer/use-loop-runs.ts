@@ -65,6 +65,8 @@ export async function recordLoopStart(req: {
   /** Phase 94 Theme B: the run's Check — both or neither. */
   repoId?: string;
   verifySuiteId?: string;
+  /** The session's directory, sent with a Check. */
+  cwd?: string;
 }): Promise<void> {
   const result = await bridge()?.loopRuns.start(req);
   if (result && !result.ok && result.kind === 'error') {

@@ -227,7 +227,8 @@ function cap(text: string, max: number): string {
  */
 export function loopFailureFragment(verdict: AgentRunVerdict | undefined, homeDir?: string): string | null {
   if (verdict?.outcome !== 'fail') return null;
-  const clean = (text: string, max: number): string => cap(stripTerminalControls(text), max);
+  // Redact BEFORE capping: a cap that cuts a token in half leaves a stub no pattern matches.
+  const clean = (text: string, max: number): string => cap(redactPaths(stripTerminalControls(text), homeDir), max);
   const shown = verdict.failures.slice(0, LOOP_FAILURE_BLOCK_CAP.failures);
   const lines = shown.map((failure) => {
     const message = clean(failure.message, LOOP_FAILURE_BLOCK_CAP.messageChars);

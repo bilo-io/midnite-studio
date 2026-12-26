@@ -158,7 +158,7 @@ export function useLoopSession(
           checkedModifierIds,
           // Absent, not `'default'`, when no flag went out.
           ...(modelArgs.length > 0 ? { model } : {}),
-          ...(loop.verifiable && verifySuiteId ? { repoId, verifySuiteId } : {}),
+          ...(loop.verifiable && verifySuiteId ? { repoId, verifySuiteId, cwd } : {}),
         });
       })
       // A start the host refused has already been reported; nothing was dispatched to record.

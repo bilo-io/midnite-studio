@@ -3,8 +3,10 @@ import type { RunListItem } from '@midnite/studio-shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_AGENT_SKILLS } from '@midnite/studio-frame';
+import { useUiStore } from '../../../store/ui-store';
 import { fixtures } from '../../../../test-support/fixtures';
 import { renderView } from '../../../../test-support/render';
+import { AGENT_COMMANDS } from '../../agent/agent-commands';
 import { AgentPage } from './agent-page';
 import { formatSkillTally, summariseSkillRuns, unresolvedSlashCommands } from './skill-run-tally';
 
@@ -87,5 +89,15 @@ describe('Skills rows on the agent page', () => {
     await waitFor(() => expect(screen.getAllByTestId('skill-unresolved-hint').length).toBeGreaterThan(0));
     const hints = screen.getAllByTestId('skill-unresolved-hint');
     expect(hints.every((el) => el.textContent?.startsWith('/loop '))).toBe(true);
+  });
+
+  it('keeps a renamed command\'s tally on its own row: the count follows the id, the label does not move', async () => {
+    useUiStore.getState().setAgentSkill('execBacklog', '/my-own-build');
+    renderView(<AgentPage />, { fixtures: { ...fixtures, runs: [run('a', 'execBacklog', 'pass')] } });
+    const field = await screen.findByDisplayValue('/my-own-build');
+    const label = AGENT_COMMANDS.find((c) => c.id === 'execBacklog')!.label;
+    expect(field.getAttribute('aria-label')).toBe(`Skill for ${label}`);
+    await waitFor(() => expect(screen.getAllByTestId('skill-run-tally').map((el) => el.textContent)).toContain('1 run · 1 green'));
+    useUiStore.getState().setAgentSkill('execBacklog', DEFAULT_AGENT_SKILLS.execBacklog);
   });
 });
